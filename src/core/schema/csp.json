@@ -193,7 +193,7 @@
          "stage": "construct", "value": "int", "doc": "The number of filters per class (at most the channel count)."},
         {"name": "classes", "type": "ignored", "default": null,
          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: Xdawn classes (a subset of the labels) is not served; pass classes=None (every class of y)",
-         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "The classes to filter; only None (every class) through C."},
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "items": "any", "doc": "The classes to filter; only None (every class) through C."},
         {"name": "estimator", "type": "enum", "default": "scm", "pack": {"word": 2}, "spellings": {"scm": 0},
          "refused": {"cov": "NotImplementedError: Xdawn: estimator='cov' is not served yet; use 'scm'",
                      "lwf": "NotImplementedError: Xdawn: estimator='lwf' is not served yet; use 'scm'",

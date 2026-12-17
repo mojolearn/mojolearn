@@ -610,7 +610,7 @@
       "unknown_kept": true,
       "params": [
         {"name": "params", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|list|str", "doc": "The group's parameters."},
-        {"name": "layers", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: param_groups['layers'] holds layer indices (integers >= 0)", "TypeError: param_groups['layers'] holds layer indices (integers >= 0)", "TypeError: param_groups['layers'] holds layer indices (integers >= 0)", ""], "stage": "construct", "value": "list|None", "doc": "Sequential: the layers whose parameters form the group."},
+        {"name": "layers", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: param_groups['layers'] holds layer indices (integers >= 0)", "TypeError: param_groups['layers'] holds layer indices (integers >= 0)", "TypeError: param_groups['layers'] holds layer indices (integers >= 0)", ""], "stage": "construct", "value": "list|None", "items": "number", "doc": "Sequential: the layers whose parameters form the group."},
         {"name": "lr", "type": "ignored", "default": null, "kind_texts": ["", "", "", "TypeError: lr must be a real number", ""], "stage": "construct", "value": "float|None", "doc": "The group's learning rate."},
         {"name": "weight_decay", "type": "ignored", "default": null, "kind_texts": ["", "", "", "TypeError: weight_decay must be a real number", ""], "stage": "construct", "value": "float|None", "doc": "The group's weight decay."},
         {"name": "momentum", "type": "ignored", "default": null, "kind_texts": ["", "", "", "TypeError: momentum must be a real number", ""], "stage": "construct", "value": "float|None", "doc": "The group's momentum."},

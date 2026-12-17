@@ -43,7 +43,7 @@
           "pack": {"count_tail": 4},
           "scalar_as_list": "all",
           "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
-          "stage": "fit_data", "value": "list|None",
+          "stage": "fit_data", "value": "list|None", "items": "number",
           "doc": "Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data."
         }
       ],
@@ -108,7 +108,7 @@
           "pack": {"count_tail": 4},
           "scalar_as_list": "all",
           "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
-          "stage": "fit_data", "value": "list|None",
+          "stage": "fit_data", "value": "list|None", "items": "number",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
         {
@@ -187,7 +187,7 @@
           "pack": {"count_tail": 4},
           "scalar_as_list": "all",
           "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
-          "stage": "fit_data", "value": "list|None",
+          "stage": "fit_data", "value": "list|None", "items": "number",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
         {
@@ -258,7 +258,7 @@
           "pack": {"count_tail": 4},
           "scalar_as_list": "all",
           "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
-          "stage": "fit_data", "value": "list|None",
+          "stage": "fit_data", "value": "list|None", "items": "number",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
         {
@@ -332,7 +332,7 @@
           "pack": {"count_tail": 4},
           "scalar_as_list": "all",
           "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
-          "stage": "fit_data", "value": "list|None",
+          "stage": "fit_data", "value": "list|None", "items": "number",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
         {

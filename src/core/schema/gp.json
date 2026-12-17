@@ -272,7 +272,7 @@
          "params": [
           {"name": "theta", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
            "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, and only optimizer=None runs",
-           "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Only None is accepted: the value computed during fit."},
+           "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "number", "doc": "Only None is accepted: the value computed during fit."},
           {"name": "eval_gradient", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
            "refuse_text": "Gradient can only be evaluated for theta!=None",
            "note": "audit-p3-m-gp: the door admits eval_gradient by `host_inference_scalar(args[1], context, True)` BEFORE its truth test (old door gpc_member_public_door): a tuple, list, array or dict is refused there in its words (old door host_inference_scalars_door), never judged truthy",

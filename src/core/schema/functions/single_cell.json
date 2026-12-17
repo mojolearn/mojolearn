@@ -48,10 +48,10 @@
       "params": [
         {"name": "index", "type": "ignored", "required": true, "default": null,
          "kind_texts": ["TypeError: name_positions: index must be a list of str, got {repr}", "TypeError: name_positions: index must be a list of str, got {repr}", "TypeError: name_positions: index must be a list of str, got {repr}", "", "TypeError: name_positions: index must be a list of str, got None"],
-         "stage": "construct", "value": "list", "doc": "The index's names, in order (var_names, or a categorical column's categories)."},
+         "stage": "construct", "value": "list", "items": "text", "doc": "The index's names, in order (var_names, or a categorical column's categories)."},
         {"name": "names", "type": "ignored", "default": null, "none_flag_word": 4,
          "kind_texts": ["TypeError: name_positions: names must be a list of str or None, got {repr}", "TypeError: name_positions: names must be a list of str or None, got {repr}", "TypeError: name_positions: names must be a list of str or None, got {repr}", "", ""],
-         "stage": "construct", "value": "list|None", "doc": "The names to find (None: the mask's set entries, or every position)."},
+         "stage": "construct", "value": "list|None", "items": "text", "doc": "The names to find (None: the mask's set entries, or every position)."},
         {"name": "missing_text", "type": "ignored", "default": null, "none_flag_word": 6,
          "kind_texts": ["TypeError: name_positions: missing_text must be a str or None, got {repr}", "TypeError: name_positions: missing_text must be a str or None, got {repr}", "TypeError: name_positions: missing_text must be a str or None, got {repr}", "", ""],
          "stage": "construct", "value": "str|None", "doc": "The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}')."}
@@ -72,10 +72,10 @@
       "params": [
         {"name": "index", "type": "ignored", "required": true, "default": null,
          "kind_texts": ["TypeError: category_codes: index must be a list of str, got {repr}", "TypeError: category_codes: index must be a list of str, got {repr}", "TypeError: category_codes: index must be a list of str, got {repr}", "", "TypeError: category_codes: index must be a list of str, got None"],
-         "stage": "construct", "value": "list", "doc": "The categories' names, in order (a categorical column's categories, or a factor's levels)."},
+         "stage": "construct", "value": "list", "items": "text", "doc": "The categories' names, in order (a categorical column's categories, or a factor's levels)."},
         {"name": "names", "type": "ignored", "default": null, "none_flag_word": 4,
          "kind_texts": ["TypeError: category_codes: names must be a list of str or None, got {repr}", "TypeError: category_codes: names must be a list of str or None, got {repr}", "TypeError: category_codes: names must be a list of str or None, got {repr}", "", ""],
-         "stage": "construct", "value": "list|None", "doc": "The category names to find (None: every category)."},
+         "stage": "construct", "value": "list|None", "items": "text", "doc": "The category names to find (None: every category)."},
         {"name": "missing_text", "type": "ignored", "default": null, "none_flag_word": 6,
          "kind_texts": ["TypeError: category_codes: missing_text must be a str or None, got {repr}", "TypeError: category_codes: missing_text must be a str or None, got {repr}", "TypeError: category_codes: missing_text must be a str or None, got {repr}", "", ""],
          "stage": "construct", "value": "str|None", "doc": "The words of the refusal of a name that is not a category: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}')."}
@@ -99,7 +99,7 @@
       "params": [
         {"name": "names", "type": "ignored", "required": true, "default": null,
          "kind_texts": ["TypeError: intersect_names: names must be a list of str, got {repr}", "TypeError: intersect_names: names must be a list of str, got {repr}", "TypeError: intersect_names: names must be a list of str, got {repr}", "", "TypeError: intersect_names: names must be a list of str, got None"],
-         "stage": "construct", "value": "list", "doc": "Every list's names, one list after another (each modality's obs_names)."}
+         "stage": "construct", "value": "list", "items": "text", "doc": "Every list's names, one list after another (each modality's obs_names)."}
       ],
       "outputs": [
         {"name": "keep", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "One flag per name, in the order given: the name is in every list."},

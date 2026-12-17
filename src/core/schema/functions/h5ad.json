@@ -18,7 +18,7 @@
          "stage": "construct", "value": "str", "doc": "The .h5ad file."},
         {"name": "keys", "type": "ignored", "default": null, "none_flag_word": 3,
          "kind_texts": ["TypeError: read_h5ad: keys must be a list of str, got {repr}", "TypeError: read_h5ad: keys must be a list of str, got {repr}", "TypeError: read_h5ad: keys must be a list of str, got {repr}", "", ""],
-         "stage": "construct", "value": "list|None", "doc": "The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members."}
+         "stage": "construct", "value": "list|None", "items": "text", "doc": "The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members."}
       ],
       "outputs": [
         {"name": "keys", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The key of each element read, in the order read."},

@@ -24,7 +24,7 @@
         {"name": "transform_input", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "ValueError: The `transform_input` parameter can only be set if metadata routing is enabled. You can enable metadata routing using `sklearn.set_config(enable_metadata_routing=True)`.",
          "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "list|None",
+         "stage": "fit", "value": "list|None", "items": "text",
          "doc": "Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have."},
         {"name": "memory", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "NotImplementedError: memory is not implemented: Pipeline caches no fitted transformer. Refused by name rather than accepted and ignored.",
@@ -85,7 +85,7 @@
          "doc": "The estimators in order (Python: given one by one); every one but the last is a transformer, and a step may be 'passthrough' or None."},
         {"name": "memory", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None",
          "doc": "As Pipeline's memory (only None is accepted, at fit)."},
-        {"name": "transform_input", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None",
+        {"name": "transform_input", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None", "items": "text",
          "doc": "As Pipeline's transform_input (only None is accepted, at fit)."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
          "doc": "As Pipeline's verbose (only False is accepted, at fit)."}

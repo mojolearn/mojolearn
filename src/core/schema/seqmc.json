@@ -78,21 +78,21 @@
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
-            "stage": "fit", "value": "list|None", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
+            "stage": "fit", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
          ],
          "output": "self"},
         {"name": "score", "doc": "The log-likelihood of the observations X under the fitted model, summed over the sequences given by `lengths` (None: X is one sequence), a float. Takes no y. Raises before fit.", "op": "SCORE", "inputs": ["X:F32[n,d]"], "python_no_y": true, "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "outputs": [
            {"name": "log_prob", "kind": "scalar", "dtype": "F64", "doc": "The log-likelihood of X (the sum over the sequences)."},
@@ -102,14 +102,14 @@
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "I64[n]"},
         {"name": "decode", "doc": "The most likely hidden state of each observation in X, with the fitted model: with 'viterbi' the single most likely path and its log-probability, with 'map' each observation's most probable state and the summed log posterior of those states. Sequences are split by `lengths`. Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "python_positional": ["lengths", "algorithm"],
@@ -117,7 +117,7 @@
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."},
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."},
            {"name": "algorithm", "type": "union", "default": null,
             "forms": [{"accept": "none", "words": {"0": 0}}, {"accept": "spelling", "spellings": {"viterbi": 1, "map": 2}, "words": {"0": "code"}, "enum_text": "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'"}],
             "kind_texts": ["ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'", "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'", "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'", "", "", "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'", "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'", "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'"],
@@ -222,21 +222,21 @@
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
-            "stage": "fit", "value": "list|None", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
+            "stage": "fit", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
          ],
          "output": "self"},
         {"name": "score", "doc": "The log-likelihood of the observations X under the fitted model, summed over the sequences given by `lengths` (None: X is one sequence), a float. Takes no y. Raises before fit.", "op": "SCORE", "inputs": ["X:F32[n,d]"], "python_no_y": true, "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "outputs": [
            {"name": "log_prob", "kind": "scalar", "dtype": "F64", "doc": "The log-likelihood of X (the sum over the sequences)."},
@@ -246,21 +246,21 @@
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "I64[n]"},
         {"name": "decode", "doc": "The most likely hidden state of each observation in X, with the fitted model: with 'viterbi' the single most likely path and its log-probability, with 'map' each observation's most probable state and the summed log posterior of those states. Sequences are split by `lengths`. Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "python_positional": ["lengths", "algorithm"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
-            "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."},
+            "stage": "call", "value": "list|None", "items": "number", "doc": "Length of each sequence in X; None means one sequence."},
            {"name": "algorithm", "type": "union", "default": null,
             "forms": [{"accept": "none", "words": {"0": 0}}, {"accept": "spelling", "spellings": {"viterbi": 1, "map": 2}, "words": {"0": "code"}, "enum_text": "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'"}],
             "kind_texts": ["ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'", "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'", "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'", "", "", "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'", "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'", "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'"],

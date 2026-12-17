@@ -189,6 +189,7 @@
           ],
           "stage": "fit_data",
           "value": "list|None",
+          "items": "number",
           "doc": "Class priors (nonnegative), renormalized when they do not sum to one; None uses the class frequencies."
         },
         {
@@ -545,6 +546,7 @@
           ],
           "stage": "fit_data",
           "value": "list|None",
+          "items": "number",
           "doc": "Class priors (nonnegative); None uses the class frequencies."
         },
         {

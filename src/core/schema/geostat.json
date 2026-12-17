@@ -464,7 +464,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Parameter of the unavailable 'external_Z' drift; must be None."},
         {"name": "functional_drift", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "ValueError: {estimator}: functional_drift belongs to a drift term that is not available; give its values as a 'specified' drift",
-         "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None", "doc": "Python drift functions are not available; must be None."},
+         "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None", "items": "any", "doc": "Python drift functions are not available; must be None."},
         {"name": "variogram_model", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_model_hook", "default": "spherical",
          "pack": {"word": 1},
          "kind_texts": [

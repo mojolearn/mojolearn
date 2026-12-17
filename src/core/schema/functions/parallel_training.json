@@ -18,7 +18,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."},
         {"name": "shard_tensors", "type": "int_list", "default": null, "pack": {"address": 1}, "c_only": true, "element_text": "TypeError: shard_tensors must be a list of integers",
          "kind_texts": ["TypeError: shard_tensors must be a list of integers", "TypeError: shard_tensors must be a list of integers", "TypeError: shard_tensors must be a list of integers", "TypeError: shard_tensors must be a list of integers", ""],
-         "stage": "construct", "value": "list|None", "doc": "The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor."}
+         "stage": "construct", "value": "list|None", "items": "number", "doc": "The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor."}
       ],
       "outputs": [
         {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The summed tensors as the result fields total_0 .. total_<T-1>, float32, each of its first-shard tensor's shape."}

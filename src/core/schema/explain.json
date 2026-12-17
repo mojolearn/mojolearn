@@ -28,7 +28,7 @@
          "enum_text": "NotImplementedError: TreeExplainer supports the path-dependent algorithm only",
          "kind_texts": ["TypeError: TreeExplainer settings must be exact strings", "TypeError: TreeExplainer settings must be exact strings", "TypeError: TreeExplainer settings must be exact strings", "", "TypeError: TreeExplainer settings must be exact strings"],
          "stage": "construct", "value": "str", "doc": "'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there)."},
-        {"name": "feature_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "list|None", "doc": "Kept as the feature_names parameter."},
+        {"name": "feature_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "Kept as the feature_names parameter."},
         {"name": "approximate", "type": "union", "default": false, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "bool", "words": {"7": "value"}}],
          "kind_texts": ["NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported", "NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported", "", "NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported", ""],
          "stage": "construct", "value": "bool|None", "doc": "Must be False (Saabas' approximation is not available)."},
