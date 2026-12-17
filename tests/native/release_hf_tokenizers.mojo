@@ -116,30 +116,30 @@ def _same_ids(got: List[Int], want: List[Int]) -> Bool:
     return True
 
 
-def _case_ids(ref: JsonDoc, entry: Int, key: String, mut ids: List[Int]) raises -> Bool:
+def _case_ids(answers: JsonDoc, entry: Int, key: String, mut ids: List[Int]) raises -> Bool:
     """The case's list of that name; False when it has none."""
-    var node = json_member(ref, entry, key)
-    if node < 0 or ref.kind[node] != JSON_ARRAY:
+    var node = json_member(answers, entry, key)
+    if node < 0 or answers.kind[node] != JSON_ARRAY:
         return False
-    for i in range(json_count(ref, node)):  # small-loop(a case's ids)
-        ids.append(json_number_int(ref, json_item(ref, node, i)))
+    for i in range(json_count(answers, node)):  # small-loop(a case's ids)
+        ids.append(json_number_int(answers, json_item(answers, node, i)))
     return True
 
 
-def check_hf_tokenizer(id: String, path: String, ref: JsonDoc, cases: Int) raises:
+def check_hf_tokenizer(id: String, path: String, answers: JsonDoc, cases: Int) raises:
     """One model (module note THE IDS, THE TEXT BACK) over its `cases` (the reference's array); every differing case
     named in the one raised error."""
-    require(cases >= 0 and ref.kind[cases] == JSON_ARRAY, id + ": the reference answers hold no cases for it")
+    require(cases >= 0 and answers.kind[cases] == JSON_ARRAY, id + ": the reference answers hold no cases for it")
     var tok = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", path))
     var wrong = String("")
-    var count = json_count(ref, cases)
+    var count = json_count(answers, cases)
     try:
         for c in range(count):  # small-loop(the model's cases, about thirty)
-            var entry = json_item(ref, cases, c)
-            var text = _text(ref, entry, String("text"), id)
-            var decoded = _text(ref, entry, String("decoded"), id)
+            var entry = json_item(answers, cases, c)
+            var text = _text(answers, entry, String("text"), id)
+            var decoded = _text(answers, entry, String("decoded"), id)
             var want = List[Int]()
-            require(_case_ids(ref, entry, String("ids"), want), id + ": case " + String(c) + " has no ids")
+            require(_case_ids(answers, entry, String("ids"), want), id + ": case " + String(c) + " has no ids")
             var got = _encoded(tok, text, False, id)
             if not _same_ids(got, want):
                 wrong += "\n  case " + String(c) + ": ids " + _shown(got) + ", Hugging Face's " + _shown(want)
@@ -152,7 +152,7 @@ def check_hf_tokenizer(id: String, path: String, ref: JsonDoc, cases: Int) raise
                 if back != decoded:
                     wrong += "\n  case " + String(c) + ": decode gives other text than Hugging Face's"
             var special = List[Int]()
-            if _case_ids(ref, entry, String("ids_special"), special):
+            if _case_ids(answers, entry, String("ids_special"), special):
                 got = _encoded(tok, text, True, id)
                 if not _same_ids(got, special):
                     wrong += ("\n  case " + String(c) + ": with special tokens " + _shown(got) + ", Hugging Face's "
@@ -170,12 +170,12 @@ def check_hf_tokenizers() raises:
     var table = JsonDoc()
     var root = _doc(String(HF_TOKENIZER_CASES), table)
     var reference = json_member(table, root, String("reference"))
-    var ref = JsonDoc()
-    var ref_root = _doc(_pinned_file(table, reference, String("reference answers")), ref)
-    var by_model = json_member(ref, ref_root, String("cases"))
-    var ref2 = JsonDoc()
-    var ref2_root = _doc(_pinned_file(table, json_member(table, root, String("reference2")), String("reference answers 2")), ref2)
-    var by_model2 = json_member(ref2, ref2_root, String("cases"))
+    var answers = JsonDoc()
+    var answers_root = _doc(_pinned_file(table, reference, String("reference answers")), answers)
+    var by_model = json_member(answers, answers_root, String("cases"))
+    var answers2 = JsonDoc()
+    var answers2_root = _doc(_pinned_file(table, json_member(table, root, String("reference2")), String("reference answers 2")), answers2)
+    var by_model2 = json_member(answers2, answers2_root, String("cases"))
     var models = json_member(table, root, String("models"))
     require(models >= 0 and table.kind[models] == JSON_OBJECT and json_count(table, models) > 0,
             String(HF_TOKENIZER_CASES) + " has no models")
@@ -186,13 +186,13 @@ def check_hf_tokenizers() raises:
         try:
             var path = _pinned_file(table, json_item(table, models, k), id)
             # every reference that holds the model
-            var first = json_member(ref, by_model, id)
-            var second = json_member(ref2, by_model2, id)
+            var first = json_member(answers, by_model, id)
+            var second = json_member(answers2, by_model2, id)
             require(first >= 0 or second >= 0, id + ": no reference holds it")
             if first >= 0:
-                check_hf_tokenizer(id, path, ref, first)
+                check_hf_tokenizer(id, path, answers, first)
             if second >= 0:
-                check_hf_tokenizer(id, path, ref2, second)
+                check_hf_tokenizer(id, path, answers2, second)
         except error:
             failures.note(id, error)
     failures.raise_if_any(String("release hf tokenizers"))
