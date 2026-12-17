@@ -21,15 +21,19 @@ Retry an interrupted upload with the same release step and files. The tool adds 
 If any uploaded file is unexpected or differs, inspect the draft before proceeding. For a published
 prerelease with incorrect assets, correct the source and freeze a new commit. Never reuse a published
 tag or replace files. A correction to an already distributed package needs a new version.
+If the final GitHub promotion fails after the tool has recorded both tags as pushed, retry the record
+step. It resumes the metadata edit without creating a second evidence commit or pushing tags again.
 
 ## Security inbox
 
 The local release command refreshes a private snapshot when starting a freeze and when asked to publish.
 The check uses the maintainer's GitHub CLI session. It reads open Dependabot and secret scanning alerts,
 draft advisories and incoming reports. A failed feed or disabled private reporting gives a warning.
-Check the snapshot before requesting publication. This is a review reminder and does not block a release.
+Check the snapshot before requesting publication. The command prints a reminder and continues.
+It does not start an AI service, send reports or wait for review. An agent preparing the release follows
+the instructions in `AGENTS.md`. A manual Actions dispatch skips this local check.
 
 Run `python3 tools/ops/security_inbox.py` for a fresh snapshot between releases. Exit status 1 means the
 snapshot is incomplete or the refresh failed. Check the timestamp. Only the local account should have
-access to `~/mojolearn-evidence/security/inbox.json`. Keep it out of Git, Actions and release artifacts.
+access to `~/mojolearn-security/inbox.json`. Keep it out of Git, Actions and release artifacts.
 No mailbox access or email forwarding is needed. GitHub notification preferences remain separate.

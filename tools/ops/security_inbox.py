@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 
 REPO = "mojolearn/mojolearn"
-INBOX = Path.home() / "mojolearn-evidence" / "security" / "inbox.json"
+INBOX = Path.home() / "mojolearn-security" / "inbox.json"
 FEEDS = {
     "dependabot": ("dependabot/alerts?state=open", ".number", ".security_advisory.severity"),
     "secret-scanning": ("secret-scanning/alerts?state=open", ".number", "null"),

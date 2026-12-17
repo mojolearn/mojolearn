@@ -1475,6 +1475,20 @@ class Release:
             return "skipped (not published to PyPI)"
         if not self.done("published") or self.state["steps"]["published"].get("publish") != "pypi":
             raise Owed("the PyPI installation check has not passed")
+        # A failure in the last GitHub edit happens AFTER both tags have been pushed.
+        # Retrying record must not write the evidence or create the same tags again.
+        receipt = self.state.get("tags_pushed", {})
+        if receipt.get("commit") != self.commit or receipt.get("tag") != self.candidate_tag:
+            receipt = dict(commit=self.commit, tag=self.candidate_tag, summary=self.record_and_tag())
+            self.state["tags_pushed"] = receipt
+            self.save()
+        rc = run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
+                  "--title", "Mojolearn %s" % self.version], self.rel / "logs" / "release-final.log", check=False)
+        if rc:
+            raise Failed("tags pushed, but GitHub promotion failed. See release-final.log and retry the record step")
+        return receipt["summary"]
+
+    def record_and_tag(self):
         # THE RELEASE EVIDENCE SET (tools/release_evidence_set.py): the core records of the one verification (every
         # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
         # the steps, at the one fixed directory, written only when the records still pass the ledger
@@ -1501,12 +1515,6 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        # Only release metadata changes here. Homebrew URLs keep the sealed candidate tag.
-        rc = run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
-             "--title", "Mojolearn %s" % self.version], self.rel / "logs" / "release-final.log", check=False)
-        if rc:
-            raise Failed("tags pushed, but promotion failed. See release-final.log and retry only gh release edit "
-                         + self.candidate_tag + " --repo " + REPO + " --prerelease=false --latest")
         return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
                                                                           go_tag, self.commit[:12])
 

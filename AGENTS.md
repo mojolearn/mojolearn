@@ -685,7 +685,7 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ### Private security alerts
 
-When preparing a release, read the fresh local summary in `~/mojolearn-evidence/security/inbox.json`
+When preparing a release, read the fresh local summary in `~/mojolearn-security/inbox.json`
 and flag any open alerts or unavailable feeds to Andrew privately before publishing. The release command
 refreshes it at freeze and on a publication request. To check on demand, run `python3 tools/ops/security_inbox.py`
 from a trusted checkout. Check the timestamp and command result. A failed refresh makes older data stale.

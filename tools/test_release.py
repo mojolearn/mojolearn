@@ -1252,3 +1252,25 @@ def test_publish_workflow_requires_the_dispatched_immutable_tag_before_downloadi
     assert download.index("--jq .immutable)") < download.index("gh release download")
     matlab = yaml.safe_load((directory / "matlab-toolbox.yml").read_text())
     assert "gate-inputs-" in matlab[True]["workflow_dispatch"]["inputs"]["tag"]["description"]
+
+
+def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch):
+    r = _immutable(tmp_path, monkeypatch)
+    r.args.publish = "pypi"
+    r.state["steps"]["published"] = dict(status="done", publish="pypi")
+    calls = []
+    r.record_and_tag = lambda: calls.append("tags") or "recorded"
+    results = iter([1, 0])
+
+    def edit(cmd, *args, **kwargs):
+        assert cmd[:4] == ["gh", "release", "edit", r.candidate_tag]
+        calls.append("promotion")
+        return next(results)
+
+    monkeypatch.setattr(RC, "run", edit)
+    with pytest.raises(RC.Failed, match="retry the record step"):
+        r.step_record()
+    resumed = RC.Release(r.args)
+    resumed.record_and_tag = lambda: pytest.fail("already tagged")
+    assert resumed.step_record() == "recorded"
+    assert calls == ["tags", "promotion", "promotion"]

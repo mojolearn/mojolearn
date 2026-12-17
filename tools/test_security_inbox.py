@@ -72,3 +72,16 @@ def test_release_notice_does_not_disclose_metadata_or_hide_a_failure(monkeypatch
     inbox.release_notice()
     output = capsys.readouterr().out
     assert "could not be written" in output and "private path" not in output
+
+
+def test_security_inbox_has_its_own_directory_and_refuses_redirects(tmp_path, monkeypatch):
+    assert inbox.INBOX == Path.home() / "mojolearn-security" / "inbox.json"
+    evidence = tmp_path / "mojolearn-evidence"
+    evidence.mkdir()
+    redirect = tmp_path / "mojolearn-security"
+    redirect.symlink_to(evidence, target_is_directory=True)
+    monkeypatch.setattr(inbox, "reporting_status", lambda: "enabled")
+    monkeypatch.setattr(inbox, "read_feed", lambda feed: dict(status="ok", alerts=[]))
+    with pytest.raises(PermissionError):
+        inbox.refresh(redirect / "inbox.json")
+    assert not list(evidence.iterdir())
