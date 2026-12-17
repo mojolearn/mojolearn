@@ -27139,3 +27139,23 @@ each marker now live. Nothing here was deleted or rewritten.
   refusals in `src/core/experiment_guards_neural.mojo` and import the module where it is to be read.
 - Records: four refusals and the inline TOMBSTONE in `src/core/experiment_guards_neural.mojo`; four rows in
   `docs/apple-fast/EXPERIMENTS.md`; no grid_controls entry named them.
+
+## HOST NAMES deleted: HostGBDT, HostForest, LanguageModelInference, host_model, host_predict, host_predict_proba (2026-12-17)
+
+- What they were: a second name for a feature whose ordinary name already ran on the GPU, running on the CPU only:
+  `HostGBDT` / `HostGBDT.from_file` (a saved gradient-boosting model), `HostForest` / `HostForest.from_file` (a saved
+  forest; its `device` argument was recorded and not obeyed), `LanguageModelInference` /
+  `LanguageModelInference.from_checkpoint` (the byte language model without optimizer state), and the functions
+  `host_model`, `host_predict`, `host_predict_proba` (a saved file loaded on the CPU).
+- Why deleted (Andrew, 2026-12-17: "why do they have different names? only difference should be device=gpu
+  device=cpu"): one name per feature, `device=` picks where it runs. Not an experiment: no define, no A/B.
+- What replaces each: `GradientBoosting.from_text(..., device=)` and `load_model(path, device=)`; the four forests'
+  `<Class>.from_arrays(..., device=)` and `load_model`; `SmallByteLanguageModelTrainer.for_inference(...)` /
+  `.for_inference_from_checkpoint(...)` (with `loss_bits`, `parameters_sha256`, `evaluate` for the loss) on the CPU and
+  on a GPU; `load_model(path, device=)` and the model's own `predict` / `predict_proba`.
+- Also deleted as unnecessary with them: the Gbdt member's kind 5, the forest member's kinds 2 / 3 and its saved-model
+  host route, the HostForest refusal mark FM_FLAG_HOST_SAVED, `MemberSchemaRecord.made_as`, the core entry
+  `mojolearn.host.functions.v1` (src/core/host_fn_entry.mojo) and the HostGBDT CPU-forward route rule.
+- Bits: the replacements' answers are the old ones on the CPU column; the GPU columns now answer them too. Verify lanes
+  were renamed (references re-recorded: the result file of agent task post091-one-name lists them).
+- Recoverable at: `31e9f5079a` (the branch base, before the first deletion commit). No patch: not an experiment.
