@@ -1009,9 +1009,10 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     # one block: the dense float32 X (two values a word), the keys, the info rows; every dense cell is written by
     # its piece (the coverage check above), so no zero-fill pass
     # lane w461 (safe input): the block's three sizes and their bytes cannot wrap (once per table)
-    var dense_words = checked_add(checked_mul(rows, cols, "a table's rows x columns"), 1, "a table's rows x columns") // 2
+    var cells = checked_mul(rows, cols, "a table's rows x columns")
+    var dense_words = checked_add(cells, 1, "a table's rows x columns") // 2
     var key_words = checked_mul(keyed, rows, "a table's keyed rows")
-    var info_words = keyed * TABLE_INFO_WORDS  # (keyed <= cols, a small count)
+    var info_words = keyed * TABLE_INFO_WORDS  # (keyed <= n_pieces: pieces of 96 bytes the caller holds, no wrap)
     var block_words = checked_add(checked_add(dense_words, key_words, "a table's words"), info_words, "a table's words")
     _ = checked_mul(block_words, 8, "a table's bytes")
     held = List[UInt64](unsafe_uninit_length=max(block_words, 1))
@@ -1043,7 +1044,8 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
             got = _cells(Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7]), n, dst, cols, kdst)
             if got.bad:
                 raise Error("ValueError: mojolearn core: " + name + " column " + String(feature) + ": a cell's tag "
-                            + "is not a MOJOLEARN_CELL_* word, its text offsets run backwards, or a buffer it needs is NULL")
+                            + "is not a MOJOLEARN_CELL_* word, its text offsets run backwards, or a buffer it "
+                            + "needs is NULL")
             if got.num_why == TABLE_WHY_OVERFLOW and got.key_why == TABLE_WHY_OVERFLOW:
                 # an integer outside int64 is refused in either role (the old door's PyLong read), where it is
                 raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, got.num_row + s, TABLE_WHERE_CELL, feature))
