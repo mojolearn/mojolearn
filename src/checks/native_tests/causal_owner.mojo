@@ -123,29 +123,27 @@ def run_program_route_checks() raises:
     var g = _local(CAUSAL_LAYER_TRANSFORMER)
     g.program_read = 0
     g.norm_eps = 1e-6
-    require(causal_program_route(g, True, 0, 2) == CAUSAL_ROUTE_PROGRAM, "fp32_v1 greedy read is the program")
+    require(causal_program_route(g, 2) == CAUSAL_ROUTE_PROGRAM, "fp32_v1 read is the program")
     g.head_packed = True
     g.fixed15 = True
     g.planes = True
-    require(causal_program_route(g, True, 0, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 default greedy read is the program")
-    require(causal_program_route(g, False, 1, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 FP32 sampling read is the program")
+    require(causal_program_route(g, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 default read is the program")
     g.head_packed = False
-    require(causal_program_route(g, True, 0, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 layers with an fp32_v1 head")
+    require(causal_program_route(g, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 layers with an fp32_v1 head")
     g.head_packed = True
     g.planes = False
-    require(causal_program_route(g, True, 0, 2) == "fixed15_v1 without the planes entry", "no planes entry")
+    require(causal_program_route(g, 2) == "fixed15_v1 without the planes entry", "no planes entry")
     g.planes = True
-    require(causal_program_route(g, False, 0, 2) == "the Float64 sampling policy runs on the host", "Float64 sampler")
     g.parallel = True
-    require(causal_program_route(g, True, 0, 2) == "distributed execution", "distributed")
+    require(causal_program_route(g, 2) == "distributed execution", "distributed")
     g.parallel = False
     g.program_read = -1
-    require(causal_program_route(g, True, 0, 2) == "no GPU decode program in this install", "CPU install")
+    require(causal_program_route(g, 2) == "no GPU decode program in this install", "CPU install")
     g.program_read = 0
-    require(causal_program_route(g, True, 0, 0) == "a model without layers", "no layers")
+    require(causal_program_route(g, 0) == "a model without layers", "no layers")
     var o = _local(CAUSAL_LAYER_OTHER)
     o.program_read = 0
-    require(causal_program_route(o, True, 0, 2) == "layer kind", "unknown kind")
+    require(causal_program_route(o, 2) == "layer kind", "unknown kind")
 
 
 def _state_refusal(model: CausalModelWords, state: CausalStateWords, batch: Int, length: Int) -> String:

@@ -40,7 +40,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
-from autograd.model_ops import OP_AGM_NEXT_TOKEN  # lane p090n-bytelm
+from autograd.model_ops import agm_next_token_launch  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, upload_cast_i32, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
@@ -5107,22 +5107,16 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
             count = N
         elif transform == OUT_NEXT_TOKEN:
-            # lane p090n-bytelm (admitted above): one thread a row over the logits on the executor; only the N int32
-            # ids come down
+            # lane p090n-bytelm (admitted above): the vocabulary split inside each row as well as over rows on the
+            # executor (agm_next_token_launch); only the N int32 ids come down
             var nt = _next_token_dims(spec)
             var picks = ex.alloc(N)
-            var q = Args()
-            q.p0 = dout
-            q.p1 = picks
-            q.i0 = nt[0]
-            q.i1 = nt[1]
-            q.i2 = 0
+            var dpos: Optional[FP] = None
             if positions != 0:
-                var dpos = ex.alloc(N)
-                ex.upload(dpos, FP(unsafe_from_address=positions), N)
-                q.p2 = dpos
-                q.i2 = 1
-            ex.launch[OP_AGM_NEXT_TOKEN](q, N)
+                var held = ex.alloc(N)
+                ex.upload(held, FP(unsafe_from_address=positions), N)
+                dpos = held
+            agm_next_token_launch(ex, dout, picks, N, nt[0], nt[1], dpos)
             ex.sync()
             ex.download(dst, picks, N)
             count = N

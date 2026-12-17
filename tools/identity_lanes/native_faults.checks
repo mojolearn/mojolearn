@@ -1619,3 +1619,6 @@ checks/native_tests/seed_stream_fork_check.mojo	core/sabotage/seed_stream_fork_t
 tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_nested_one_seed.patch
 # seed-stream-bag-meta-one-seed: ensemble/ensemble_member.mojo _fit_bag gives a Bagging over a meta-estimator with RandomStreams below it no keys, so every member's fits below take the stream's packed integer (0: it is never drawn); caught by tests/native/random_stream_nested_check.mojo test_bagging_over_a_meta_base (its fit against the same Bagging over tree(random_state=0))
 tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_bag_meta_one_seed.patch
+# sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:335 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
+# C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
+checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch

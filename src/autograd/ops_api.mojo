@@ -177,7 +177,7 @@ from autograd.embedding_ops import (
 )
 from autograd.generation_ops import (
     OPS_LM_PICK, OPS_LM_ALIVE, is_generation_op, generation_op_check, generation_op_name, lm_pick_run,
-    lm_alive_run, LM_PICK_SAMPLE,
+    lm_alive_run, lm_pick_scratch_words,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
@@ -3221,12 +3221,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ValueError: ops: lm_pick: the logits must hold floating-point values")
                 var lp = self.tape.value_of(self.ex, x[0])
                 var out = self.tape.reserve(self.ex, b)
-                var n_scratch = b * ints[1] if ints[3] == LM_PICK_SAMPLE else 1
-                var order = self.tape.reserve(self.ex, n_scratch)
-                var merge = self.tape.reserve(self.ex, n_scratch)
-                var weights = self.tape.reserve(self.ex, n_scratch)
+                var n_scratch = lm_pick_scratch_words(b, ints[1], ints[3])
+                var keys = self.tape.reserve(self.ex, n_scratch[0])
+                var order = self.tape.reserve(self.ex, n_scratch[0])
+                var work = self.tape.reserve(self.ex, n_scratch[1])
                 lm_pick_run(rebind[DeviceExec](self.ex), lp, self.shapes[lslot].count(), rp, n_rows, ints, fs,
-                            out, order, merge, weights)
+                            out, keys, order, work)
                 t = self.tape.variable(self.ex, out, b, 1, False)
                 int_result = True
             else:
