@@ -4,7 +4,9 @@
 """The device parameter of every estimator (lane checks-b): the standalone wrapper of
 checks/native_tests/parity_b_device_suite.mojo (its module note says what is checked and from which old tests)."""
 from std.testing import TestSuite
-from checks.native_tests.parity_b_device_suite import check_device_words, check_scaler_device_bytes
+from checks.native_tests.parity_b_device_suite import (
+    check_device_words, check_scaler_device_bytes, check_host_scaler_file,
+)
 
 
 def test_device_words() raises:
@@ -13,6 +15,10 @@ def test_device_words() raises:
 
 def test_scaler_device_bytes() raises:
     check_scaler_device_bytes()
+
+
+def test_host_scaler_file() raises:
+    check_host_scaler_file()
 
 
 def main() raises:
