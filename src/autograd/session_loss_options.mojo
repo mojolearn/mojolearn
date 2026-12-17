@@ -172,7 +172,7 @@ def slo_class_loss[E: Exec](
             raise Error("ValueError: ops: weight must hold one value per position (" + String(N) + "), got "
                         + String(tape.shape_of(position_weight.value()).count()))
         pw = Optional[Tensor](rn_as_shape(tape, ex, tape.detach(ex, position_weight.value()), ShapeN.matrix(N, 1)))
-    if reduction == REDUCTION_NONE or pw:
+    if reduction == REDUCTION_NONE or Bool(pw):
         # per-row losses: the terms -T logp summed along the classes (the fold, one launch a row block)
         var rows = tape.sum(ex, tape.loss_terms(ex, logp, T, LS_NLL, Float32(1)), AXIS_COLS)
         if pw:

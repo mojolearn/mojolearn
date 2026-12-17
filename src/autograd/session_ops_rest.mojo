@@ -444,7 +444,7 @@ def sor_bce_with_logits[E: Exec](
     _same_shape(tape, x, target, "binary_cross_entropy_with_logits")
     if not (pos_weight > Float32(0)):
         _refuse("binary_cross_entropy_with_logits", "pos_weight must be positive")
-    if weight or pos_weight_tensor:
+    if Bool(weight) or Bool(pos_weight_tensor):
         # torch's element weight and per-class pos_weight (autograd/session_loss_options.mojo); without them the
         # one-node loss of before
         return slo_bce_with_logits(tape, ex, x, target, reduction, pos_weight, weight, pos_weight_tensor)
@@ -470,7 +470,7 @@ def sor_nll_loss[E: Exec](
         _refuse(name, "target must hold one class id per row of input (" + String(N) + ")")
     var ids = tape.value_of(ex, target)
     var ignored = slo_admit_ids(tape, ex, ids, N, C, ignore_index, ids, False, name, "target class")
-    if ignored or weight or reduction == REDUCTION_NONE:
+    if ignored or Bool(weight) or reduction == REDUCTION_NONE:
         var ig = ignore_index if ignored else SLO_NO_IGNORE
         return slo_class_loss(tape, ex, x, ids, N, C, weight, ig, Float32(0), reduction, None,
                               slo_leading_shape(s))
