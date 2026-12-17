@@ -97,6 +97,8 @@
 #             line that is not the exact marker at its place; a marked file and a module it imports importing each
 #             other; a row of the lint's condition table whose proof no longer holds. It reads only; 2026-12-16;
 #             tools/tests/test_fast_only_lint.py)
+#   metalptr  tools/ops/check_metal_pointers.py                count = METALPTR FAIL lines (a kernel form that reads
+#             zeros on an Apple GPU only)
 #   mojonames tools/mojo_name_lint.py       count = NAMELINT FAIL lines (compile errors a reading finds: a reserved word
 #             as a name, an unresolved name or import, a raise out of a function without `raises`, ... outside
 #             tools/mojo_name_lint_allow.txt). The lint existed and nothing ran it: a parameter named `out` in a native
@@ -116,7 +118,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -143,6 +145,7 @@ script_of() {
         stage) echo tools/ops/merge_checks.sh ;;
         fastonly) echo tools/ops/fast_only_lint.py ;;
         mojonames) echo tools/mojo_name_lint.py ;;
+        metalptr) echo tools/ops/check_metal_pointers.py ;;
     esac
 }
 
@@ -172,6 +175,7 @@ run_one() {
         cprov) python3 tools/ops/check_c_provenance.py ;;
         fastonly) python3 tools/ops/fast_only_lint.py ;;
         mojonames) python3 tools/mojo_name_lint.py ;;
+        metalptr) python3 tools/ops/check_metal_pointers.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -233,6 +237,7 @@ for name in "${names[@]}"; do
         stage) count=$(grep -c '^STAGE ' "$log") ;;
         fastonly) count=$(grep -c '^FASTONLY REFUSE ' "$log") ;;
         mojonames) count=$(grep -c '^NAMELINT FAIL ' "$log") ;;
+        metalptr) count=$(grep -c '^METALPTR FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac

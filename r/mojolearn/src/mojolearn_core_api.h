@@ -191,7 +191,7 @@
  * sample_weight of rank 0 is one weight for every row. A strided sample_weight of rank 2 keeps its shape: a sequence
  * estimator takes it as one weight a step (n_records, max_length); every other estimator refuses it in words naming
  * the shape. weights_len counts a plain vector's elements, so a matrix is given strided (its shape), never as a vector.
- * COUNTS (ABI 11, lane AUDIT-W2-CAPI): a matrix whose rows x cols exceeds 2^59 elements (so its byte count would not fit
+ * COUNTS (ABI 11, lane AUDIT-W2-CAPI): a matrix whose rows x cols is 2^59 elements or more (so its byte count would not fit
  * an int64), a labels count above it, and more than 16777216 named values in one call are refused in words (return 2)
  * before anything is read: no buffer of that size can exist, and the product would wrap.
  *   mojolearn_core_last_error           buf may be NULL (asks the length)

@@ -9079,6 +9079,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].class_counts != 0:
             var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
             for j in range(len(slot[].states) if _multi_kind(kind) else 0):  # small-loop(the outputs' class counts)
+                # (core/member_meta_archive.mojo: a closing 0 ends the counts a file holds; nothing past it is read)
+                if given[j] < 1:
+                    raise Error("ValueError: a saved several-output model names fewer class counts than outputs")
                 counts.append(given[j])
         elif kind == META_MULTI_CLASSIFIER:
             counts = slot[].out_classes.copy()  # lane META-SAVE: META_BLOCK_OUT_CLASSES of the walk (empty: none)
