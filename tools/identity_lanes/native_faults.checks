@@ -1550,3 +1550,6 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw
 # trees-multi-device-argmax-drop-last: the device per-output argmax reads one class column fewer of every output block: the argmax-by-output case of checks/native_tests/trees_multi_output_device.mojo differs from the host vote's first maximum (gpu)
 # C smoke: none (identity.trees-multi.rf-predict on every GPU column)
 checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi_device_argmax_drop_last.patch
+# sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:335 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
+# C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
+checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch
