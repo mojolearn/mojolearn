@@ -793,7 +793,7 @@
     {"module": "tokenizer/bpe_model.mojo", "reason": "the BPE model over spellings per encoded piece; imports only the floor and leaves"},
     {"module": "tokenizer/decode_steps.mojo", "reason": "the decoder steps per decoded id list; imports only the floor and leaves"},
     {"module": "tokenizer/impl/regex.mojo", "reason": "the regular expressions of a tokenizer.json, compiled per load and matched per string; imports only the floor and leaves"},
-    {"module": "tokenizer/impl/unicode_properties_table.mojo", "reason": "a generated, tracked data table (tools/tokenizer/gen_unicode_properties.py) the unicode_steps leaf reads, no imports; imports only the floor and leaves"},
+    {"module": "tokenizer/impl/unicode_properties_table.mojo", "reason": "a generated, tracked data table (tools/tokenizer/gen_unicode_properties.py) the unicode_steps and unicode_nfc leaves read, no imports; imports only the floor and leaves"},
     {"module": "tokenizer/impl/unicode_steps_generated.mojo", "reason": "a generated data table (tools/tokenizer/gen_unicode_table.sh, not committed) the unicode_steps leaf reads, no imports; imports only the floor and leaves"},
     {"module": "tokenizer/impl/unicode_steps.mojo", "reason": "the character tables of the tokenizer steps, parsed once per load; imports only the floor and leaves"},
     {"module": "tokenizer/normalize_steps.mojo", "reason": "the normalizer steps per encoded string; imports only the floor and leaves"},

@@ -1,0 +1,12 @@
+diff --git a/tokenizer/impl/unicode_nfc.mojo b/tokenizer/impl/unicode_nfc.mojo
+--- a/tokenizer/impl/unicode_nfc.mojo
++++ b/tokenizer/impl/unicode_nfc.mojo
+@@ -219,7 +219,7 @@
+                         t.ccc[cp] = ccc
+             elif b[line] == 68 and len(fields) == 3:  # 'D' cp parts flag
+                 var cp = _hex_value(text, fields[0], ends[0])
+-                if not assigned_has(assigned, cp):
++                if False and not assigned_has(assigned, cp):  # SABOTAGE faults-nfc-unicode-limit: a decomposition of a character assigned after the reference's Unicode 9.0 is kept (NFC/NFD/NFKC/NFKD and BertNormalizer, every column)
+                     line = stop + 1
+                     continue  # assigned after the limit: no decomposition, no composition
+                 var parts = List[Int]()

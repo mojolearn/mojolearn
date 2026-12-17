@@ -18,7 +18,9 @@ whose steps read no table parses none:
                tools/tokenizer/gen_unicode_properties.py)
 """
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
-from tokenizer.impl.unicode_nfc import NfcTables, nfc_tables, utf8_append_codepoint
+from tokenizer.impl.unicode_nfc import (
+    NfcTables, nfc_tables, utf8_append_codepoint, normalization_assigned, assigned_has,
+)
 from tokenizer.impl.unicode_properties_table import UNICODE_PROPERTIES_TEXT, UNICODE_PROPERTIES_VERSION
 from tokenizer.impl.unicode_steps_generated import UNICODE_STEPS_TEXT, UNICODE_STEPS_VERSION
 
@@ -212,6 +214,8 @@ struct StepTables(Copyable, Movable):
         var names = String(UC_NAMES)
         var name_bytes = names.as_bytes()
         var next_cp = 0
+        var assigned = List[Int]()
+        var ages_read = False
         var line = 0
         while line < len(b):  # small-loop(the table's lines, once per load)
             var f = List[Int]()  # the fields' starts; the last is past the line's end
@@ -247,7 +251,12 @@ struct StepTables(Copyable, Movable):
                 row.extend(_hex_list(b, f[2], f[3] - 1))
                 self.fold_long.append(row^)
             elif tag == ord("K"):
-                self.forms.compat[cp] = _hex_list(b, f[2], f[3] - 1)
+                # the normalization forms' limit (tokenizer/impl/unicode_nfc.mojo NORMALIZATION_UNICODE_LIMIT)
+                if not ages_read:
+                    assigned = normalization_assigned()
+                    ages_read = True
+                if assigned_has(assigned, cp):
+                    self.forms.compat[cp] = _hex_list(b, f[2], f[3] - 1)
             else:
                 raise Error("RuntimeError: a Unicode table of the tokenizer has an unknown line")
         if next_cp < 0x110000:
@@ -270,6 +279,8 @@ struct StepTables(Copyable, Movable):
                 continue
             var f = row.split("\t")
             var tag = String(f[0])
+            if tag == "V":
+                continue  # the Age rows: the normalization forms read them (tokenizer/impl/unicode_nfc.mojo)
             if tag == "A":
                 self.alias_names.append(String(f[1]))
                 self.alias_of.append(String(f[2]))

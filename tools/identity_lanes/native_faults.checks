@@ -671,6 +671,9 @@ checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_routes
 # faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
 # columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
 checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
+# faults-nfc-unicode-limit: tokenizer/impl/unicode_nfc.mojo:222 a decomposition of a character assigned after Unicode
+# 9.0 (the reference library's tables) is kept. Caught by unicode_nfc_check case 8 (U+11935 U+11930 composes).
+checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/nfc_unicode_limit.patch
 # faults-unigram-tie-latest: tokenizer/unigram.mojo:338 of equal sums the latest start wins (every library: one host
 # form); models.Tokenizer.encode with a Unigram model. Caught by unigram_steps_check case 9 ('ab', 'aba', 'bab').
 checks/native_tests/unigram_steps_check.mojo	tokenizer/sabotage/unigram_tie_latest.patch

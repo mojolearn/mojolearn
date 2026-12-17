@@ -14,6 +14,9 @@ this code's output:
   5  U+0958 DEVANAGARI QA          -> U+0915 U+093C               a composition exclusion stays decomposed
   6  "hello"                       ASCII: the caller keeps its bytes (nfc_is_ascii)
   7  'a' U+0301 U+0301             -> U+00E1 U+0301 (C3 A1 CC 81) the second mark is blocked by the first (same class)
+  8  U+11935 U+11930               -> unchanged; NFD of U+11938 -> unchanged   the forms stop at Unicode 9.0, the
+                                                                  reference library's tables (13.0 added the pair)
+  9  'a' U+1DF6 U+0301             -> unchanged                   U+1DF6 (class 232 since 10.0) is a starter at 9.0
 
 The tables are parsed once per case (each case independent); the cases run across the host cores.
 """
@@ -21,9 +24,9 @@ from std.collections.string import chr
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from tokenizer.encoding import string_bytes
-from tokenizer.impl.unicode_nfc import nfc_tables, nfc_normalize, nfc_is_ascii
+from tokenizer.impl.unicode_nfc import nfc_tables, nfc_normalize, nfc_is_ascii, normalize_form
 
-comptime NFC_CASES = 8
+comptime NFC_CASES = 10
 
 
 def _hex(b: List[UInt8]) -> String:
@@ -80,10 +83,27 @@ def run_case(index: Int) raises:
         require(nfc_is_ascii(Span(given)), label + ": an ASCII text is not seen as ASCII")
         var accented: List[UInt8] = [0x65, 0xCC, 0x81]
         require(not nfc_is_ascii(Span(accented)), label + ": a non-ASCII text is seen as ASCII")
-    else:
+    elif index == 7:
         var given: List[UInt8] = [0x61, 0xCC, 0x81, 0xCC, 0x81]
         var want: List[UInt8] = [0xC3, 0xA1, 0xCC, 0x81]
         _expect(given, want, label)
+    elif index == 8:
+        # U+11935 U+11930: Unicode 13.0 made them compose to U+11938; the reference's tables are 9.0 and keep both
+        var given: List[UInt8] = [0xF0, 0x91, 0xA4, 0xB5, 0xF0, 0x91, 0xA4, 0xB0]
+        _expect(given, given.copy(), label + " (no composition after 9.0)")
+        # U+11938 has no decomposition there either (NFD keeps it)
+        var t = nfc_tables()
+        var one: List[UInt8] = [0xF0, 0x91, 0xA4, 0xB8]
+        var nfd = normalize_form[False, False](t, Span(one))
+        var same = len(nfd) == len(one)
+        for i in range(len(one)):  # small-loop(four bytes)
+            same = same and i < len(nfd) and nfd[i] == one[i]
+        require(same, label + ": NFD of U+11938 gave " + _hex(nfd) + ", want F0 91 A4 B8")
+    else:
+        # 'a' U+1DF6 U+0301: U+1DF6 has class 232 since Unicode 10.0; to the 9.0 tables it is a starter, so U+0301
+        # stays after it and nothing composes (16.0 would give U+00E1 U+1DF6)
+        var given: List[UInt8] = [0x61, 0xE1, 0xB7, 0xB6, 0xCC, 0x81]
+        _expect(given, given.copy(), label + " (class 0 after 9.0)")
 
 
 def _host_fixture(unit: Int) raises:

@@ -9,7 +9,9 @@ tokenizer/impl/unicode_nfc_generated.mojo (untracked) from Python's `unicodedata
 canonical decompositions with the primary-composite flag. `nfc_tables` parses that text ONCE (per tokenizer load: the
 record keeps the tables) and refuses a generated file of another version. Hangul syllables are algorithmic. The
 compatibility decompositions (`NfcTables.compat`) are the rows of tokenizer/impl/unicode_steps_generated.mojo, filled
-by tokenizer/impl/unicode_steps.mojo only for a file that names NFKC or NFKD.
+by tokenizer/impl/unicode_steps.mojo only for a file that names NFKC or NFKD. THE LIMIT: a character assigned after
+`NORMALIZATION_UNICODE_LIMIT` (the reference library's Unicode 9.0) is read with no class, no decomposition and no
+composition (`normalization_assigned`, the Age rows of tokenizer/impl/unicode_properties_table.mojo).
 
 THE ALGORITHM (UAX #15 section 3 and the Unicode reference composer), one body for the four forms
 (`normalize_form[compat, compose]`): full decomposition (recursive, Hangul by arithmetic; canonical, or with
@@ -25,6 +27,21 @@ the starter the scan before it left.
 """
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 from tokenizer.impl.unicode_nfc_generated import UNICODE_NFC_TEXT, UNICODE_NFC_VERSION
+from tokenizer.impl.unicode_properties_table import UNICODE_PROPERTIES_TEXT, UNICODE_PROPERTIES_VERSION
+
+comptime NORMALIZATION_UNICODE_LIMIT = 900
+"""The forms stop at Unicode 9.0 (major * 100 + minor): Hugging Face tokenizers 0.22.2 normalizes (its NFC, NFD,
+NFKC and NFKD steps, BertNormalizer's strip_accents: src/tokenizer/normalizer.rs:450-470) with the crate
+unicode-normalization-alignments 0.1.12, whose tables are Unicode 9.0.0 (its src/tables.rs:18 UNICODE_VERSION). A
+character assigned later has there no decomposition, no composition and combining class 0. Read from the crate's
+tables against the pinned 16.0 data: 120 code points with a nonzero class (e.g. U+1DF6..1DF9, U+0D3B, U+1ABF..), 21
+canonical decompositions, each a primary composite (U+105C9, U+105E4, U+11383.., U+11938, U+16121..16128,
+U+16D68..16D6A), and 170 compatibility decompositions (U+32FF, U+A7F2..A7F4, U+AB69, U+10781..107BA, U+1CCD6..1CCF9,
+U+1E030..1E06D, U+1F16C, U+1FBF0..1FBF9); none the other way, and no class or mapping of an older character differs
+(the stability policy). The crate orders marks by a stable sort and composes as the Unicode reference composer
+(its decompose.rs `push_back`/`sort_pending`, recompose.rs `next`): the same as `normalize_form`. The limit is the
+Age property of the one properties table (tools/tokenizer/gen_unicode_properties.py, DerivedAge.txt), applied when
+the tables are read; every other table of the library stays at the pinned version."""
 
 comptime _S_BASE = 0xAC00
 comptime _L_BASE = 0x1100
@@ -84,12 +101,94 @@ def _dec_value(text: String, begin: Int, end: Int) raises -> Int:
     return value
 
 
+def _age_code(b: Span[UInt8, _], begin: Int, end: Int) raises -> Int:
+    """An Age "X.Y" as X * 100 + Y."""
+    var major = 0
+    var minor = 0
+    var dot = False
+    for i in range(begin, end):  # small-loop(the characters of one age)
+        var c = Int(b[i])
+        if c == 46 and not dot:
+            dot = True
+        elif c >= 48 and c <= 57:
+            if dot:
+                minor = minor * 10 + (c - 48)
+            else:
+                major = major * 10 + (c - 48)
+        else:
+            raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo: a malformed Age field")
+    if not dot:
+        raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo: a malformed Age field")
+    return major * 100 + minor
+
+
+def normalization_assigned() raises -> List[Int]:
+    """[first, last] pairs, ascending and merged, of the code points assigned at or before
+    `NORMALIZATION_UNICODE_LIMIT`: the V (Age) rows of the properties table. Read once per tokenizer load."""
+    if String(UNICODE_PROPERTIES_VERSION) != String(UNICODE_VERSION_PINNED):
+        raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo is Unicode "
+                    + String(UNICODE_PROPERTIES_VERSION) + ", the tokenizer pins " + String(UNICODE_VERSION_PINNED)
+                    + "; run tools/tokenizer/gen_unicode_properties.py")
+    var pairs = List[Int]()
+    var text = String(UNICODE_PROPERTIES_TEXT)
+    var b = text.as_bytes()
+    var n = len(b)
+    var line = 0
+    var rows = 0
+    while line < n:  # small-loop(the table's lines, once per tokenizer load)
+        var stop = line
+        while stop < n and b[stop] != 10:  # small-loop(the bytes of one line)
+            stop += 1
+        if stop > line + 2 and b[line] == 86 and b[line + 1] == 9:  # 'V' TAB first TAB last TAB age
+            var f1 = line + 2
+            var f2 = f1
+            while f2 < stop and b[f2] != 9:  # small-loop(one hex field)
+                f2 += 1
+            var f3 = f2 + 1
+            while f3 < stop and b[f3] != 9:  # small-loop(one hex field)
+                f3 += 1
+            if f3 >= stop:
+                raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo: a malformed Age row")
+            rows += 1
+            if _age_code(b, f3 + 1, stop) <= NORMALIZATION_UNICODE_LIMIT:
+                var first = _hex_value(text, f1, f2)
+                var last = _hex_value(text, f2 + 1, f3)
+                var m = len(pairs)
+                if m > 0 and pairs[m - 1] + 1 == first:
+                    pairs[m - 1] = last
+                else:
+                    pairs.append(first)
+                    pairs.append(last)
+        line = stop + 1
+    if rows == 0:
+        raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo has no Age rows; run "
+                    + "tools/tokenizer/gen_unicode_properties.py")
+    return pairs^
+
+
+def assigned_has(pairs: List[Int], cp: Int) -> Bool:
+    """`cp` lies in one of the [first, last] pairs (binary search)."""
+    var lo = 0
+    var hi = len(pairs) // 2 - 1
+    while lo <= hi:  # small-loop(one binary search)
+        var mid = (lo + hi) // 2
+        if cp < pairs[2 * mid]:
+            hi = mid - 1
+        elif cp > pairs[2 * mid + 1]:
+            lo = mid + 1
+        else:
+            return True
+    return False
+
+
 def nfc_tables() raises -> NfcTables:
-    """The generated tables parsed (once per tokenizer load; the caller keeps them)."""
+    """The generated tables parsed (once per tokenizer load; the caller keeps them), without what the characters
+    assigned after `NORMALIZATION_UNICODE_LIMIT` carry."""
     if String(UNICODE_NFC_VERSION) != String(UNICODE_VERSION_PINNED):
         raise Error("RuntimeError: NFC tables: tokenizer/impl/unicode_nfc_generated.mojo is unicodedata "
                     + String(UNICODE_NFC_VERSION) + ", the tokenizer pins " + String(UNICODE_VERSION_PINNED)
                     + "; run tools/tokenizer/gen_unicode_table.sh")
+    var assigned = normalization_assigned()
     var t = NfcTables()
     var text = String(UNICODE_NFC_TEXT)
     var b = text.as_bytes()
@@ -116,9 +215,13 @@ def nfc_tables() raises -> NfcTables:
                 var last = _hex_value(text, fields[1], ends[1])
                 var ccc = _dec_value(text, fields[2], ends[2])
                 for cp in range(first, last + 1):  # small-loop(one combining-class range)
-                    t.ccc[cp] = ccc
+                    if assigned_has(assigned, cp):
+                        t.ccc[cp] = ccc
             elif b[line] == 68 and len(fields) == 3:  # 'D' cp parts flag
                 var cp = _hex_value(text, fields[0], ends[0])
+                if not assigned_has(assigned, cp):
+                    line = stop + 1
+                    continue  # assigned after the limit: no decomposition, no composition
                 var parts = List[Int]()
                 var p = fields[1]
                 var q = p
