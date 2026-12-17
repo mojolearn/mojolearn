@@ -108,6 +108,9 @@ def tree_end(value: SchemaValue, j: Int) raises -> Int:
             owed += 2 * count
         elif kind == TREE_LIST or kind == TREE_TUPLE:
             owed += count
+        if owed > n:  # (a count near 2^55 a node: refused before the sum can wrap past the test above)
+            raise Error("ValueError: mojolearn core C API: a TREE value's node " + String(at) + " says more children "
+                + "than its " + String(n) + " nodes hold")
         at += 1
     return at
 
