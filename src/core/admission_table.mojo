@@ -43,6 +43,7 @@ from core.admission_array import (
 )
 from core.admission_array import ADMIT_RANK_2  # lane interchange: a one-buffer Arrow X (`table_call_in`)
 from core.arrow_table_plan import arrow_fixed_list_strided, arrow_column_strided  # lane interchange
+from core.arrow_table_plan import arrow_span, arrow_buffers  # lane w461 (safe input): one Arrow span and buffers rule
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a text cell checked where it enters
 from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # lane interchange: `_arrow_numbers`
 from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
@@ -478,30 +479,13 @@ def _format_index(address: Int, mut signed: Bool) -> Int:
     return 0
 
 
-def _arrow_span(offset: Int, n: Int) raises:
-    """Lane w461 (safe input): an Arrow array's slots `offset` .. `offset + n` (and the offsets buffer's slot past
-    them), as byte offsets of at most 8-byte items, cannot wrap; `offset` and `n` are >= 0 here. Once per piece or
-    dictionary, before any element is read; the rows then read freely."""
-    _ = checked_mul(checked_add(checked_add(offset, n, "an Arrow array's offset + length"), 1,
-                                "an Arrow array's offset + length"), 8, "an Arrow array's byte offsets")
-
-
-def _arrow_buffers(a: _I64P, what: String) raises -> _I64P:
-    """Lane w461 (safe input): an ArrowArray's buffers array (its address word), refused when NULL (was read as an
-    address). Once per piece or dictionary."""
-    var at = Int(a[_ARRAY_BUFFERS])
-    if at == 0:
-        raise Error("TypeError: mojolearn: " + what + " is an Arrow array whose buffers are NULL")
-    return _I64P(unsafe_from_address=at)
-
-
 def _arrow_text_buffers(array: Int, what: String, mut validity: Int, mut offsets: Int, mut data: Int) raises:
     """The three buffers of a string / large_string ArrowArray (the old door's `_text_buffers`, its words)."""
     var a = _I64P(unsafe_from_address=array)
     if Int(a[_ARRAY_N_BUFFERS]) != 3:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow string array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (3 expected)")
-    var buffers = _arrow_buffers(a, what)
+    var buffers = arrow_buffers(a, what)
     validity = Int(buffers[0])
     offsets = Int(buffers[1])
     data = Int(buffers[2])
@@ -598,7 +582,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
     if rows != n:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
                     + " rows where its piece says " + String(n))
-    _arrow_span(offset, n)  # lane w461: once per piece
+    arrow_span(offset, n)  # lane w461: once per piece
     var width = 0
     var kind = _arrow_number_kind(schema, width)
     if Int(s[_SCHEMA_DICTIONARY]) != 0:
@@ -611,7 +595,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
         if Int(a[_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
                         + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-        var index_buffers = _arrow_buffers(a, what)
+        var index_buffers = arrow_buffers(a, what)
         var index_validity = Int(index_buffers[0])
         var indices = Int(index_buffers[1])
         if indices == 0 and n > 0:
@@ -625,11 +609,11 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
         var dict_offset = Int(da[_ARRAY_OFFSET])
         if dict_rows < 0 or dict_offset < 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
-        _arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
+        arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
         if Int(da[_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array with "
                         + String(Int(da[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-        var dict_buffers = _arrow_buffers(da, what)
+        var dict_buffers = arrow_buffers(da, what)
         var dict_validity = Int(dict_buffers[0])
         var dict_values = Int(dict_buffers[1])
         if dict_values == 0 and dict_rows > 0:
@@ -649,7 +633,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
     if Int(a[_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-    var buffers = _arrow_buffers(a, what)
+    var buffers = arrow_buffers(a, what)
     var validity = Int(buffers[0])
     var values = Int(buffers[1])
     if values == 0 and n > 0:
@@ -743,7 +727,7 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     if rows != n:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
                     + " rows where its piece says " + String(n))
-    _arrow_span(offset, n)  # lane w461: once per piece
+    arrow_span(offset, n)  # lane w461: once per piece
     var kp = CategoryKeyPtr(unsafe_from_address=keys)
     var wide = False
     var validity = 0
@@ -778,7 +762,7 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     if Int(a[_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-    var ab = _arrow_buffers(a, what)
+    var ab = arrow_buffers(a, what)
     validity = Int(ab[0])
     var indices = Int(ab[1])
     if indices == 0 and rows > 0:
@@ -792,7 +776,7 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     var dict_offset = Int(da[_ARRAY_OFFSET])
     if dict_rows < 0 or dict_offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
-    _arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
+    arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
     var dict_validity = 0
     var dict_offsets = 0
     var dict_data = 0
