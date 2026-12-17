@@ -25,18 +25,28 @@ written out here in float64, forward and gradient:
   8 interpolate antialias, 'bilinear' (1, 1, 1, 4) = (1, 2, 3, 4) to (1, 2): torch's triangle weights
     (3/7, 3/7, 1/7) and (1/7, 3/7, 3/7): (12/7, 23/7).
   9 pad 'circular' of (1, 3) = (1, 2, 3) by one before and two after the last axis: (3, 1, 2, 3, 1, 2).
+ 10 cross_entropy without ignore_index (code 28) and its weighted form (95): the code -100 refused, named with its
+    position; then codes (0, 2, 1) with reduction='none' and the caller's own mean of the three losses:
+    loss_i = -log_softmax(z)[i, c_i], dz = (softmax(z) - onehot(c)) / 3.
+ 11 multi_head_attention with a value that is not the key (self-attention, one head, E = 2, no bias):
+    Q = q Wq, K = q Wk, V = value Wv (the columns of in_proj_weight), P = softmax(Q K^T / sqrt(2)), y = P V Wo;
+    the gradient of sum(y) with respect to value is P^T (1 Wo^T) Wv^T. Planted fault
+    MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE[_HOST] (the key projected in place of the value) moves both.
 
 The device column runs every case on DeviceExec and HostExec and requires the same words. A planted fault
 (MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT[_HOST], autograd/session_loss_options.mojo: the class weight dropped from the
 smoothing part) moves case 1's value and gradient, which this check refuses.
 Serial by nature: the cases share the process-wide session table and the one device context.
 """
-from std.math import exp, log, log1p
+from std.math import exp, log, log1p, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
-from autograd.ops_api import OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE
+from autograd.ops_api import (
+    OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE, OPS_CROSS_ENTROPY, OPS_MEAN_N,
+)
+from autograd.per_step_ops import OPS_WEIGHTED_LOSS
 from autograd.rankn import ShapeN
-from autograd.session_ops_rest import SOR_NLL, SOR_CE_CLASSES, SOR_KL_DIV, SOR_BCE_POS_WEIGHT
+from autograd.session_ops_rest import SOR_NLL, SOR_CE_CLASSES, SOR_KL_DIV, SOR_BCE_POS_WEIGHT, SOR_MHA
 from autograd.session_ops_pool import OPS_POOL_INDICES, OPS_POOL_MAX2D
 from autograd.session_ops_resize import OPS_PAD_MODE, RSZ_PAD_CIRCULAR
 from autograd.session_resample import OPS_RESAMPLE, RS_LINEAR_AA
@@ -50,7 +60,7 @@ from sequence.exec_device import DeviceExec
 from checks.native_tests.ops_higher_common import tensor, total, values, gradient
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, check_cases_serial, require
 
-comptime CASES = 10
+comptime CASES = 12
 comptime _OPS_MSE = 24
 
 
@@ -317,7 +327,7 @@ def _case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) rais
         var got = values(s, y, od)
         _close(got, [12.0 / 7.0, 23.0 / 7.0], "interpolate bilinear antialias")
         out.extend(got.copy())
-    else:
+    elif which == 9:
         var d13: List[Int] = [1, 3]
         var hx = tensor(s, [Float32(1), Float32(2), Float32(3)], d13)
         var hs: List[Int] = [hx]
@@ -327,6 +337,127 @@ def _case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) rais
         var got = values(s, y, od)
         _close(got, [3.0, 1.0, 2.0, 3.0, 1.0, 2.0], "pad circular")
         out.extend(got.copy())
+    elif which == 10:
+        var z: List[Float32] = [0.5, -1.0, 2.0, 1.5, 0.25, -0.75, -2.0, 1.0, 0.0]
+        var d33: List[Int] = [3, 3]
+        var d31: List[Int] = [3, 1]
+        var d3: List[Int] = [3]
+        var hz = tensor(s, z, d33, True)
+        var hbad = tensor(s, [Float32(0), Float32(-100), Float32(2)], d31)
+        var hw = tensor(s, [Float32(1), Float32(1), Float32(1)], d3)
+        var mean: List[Int] = [0]
+        var wints: List[Int] = [OPS_CROSS_ENTROPY, 0]
+        var wfs: List[Float32] = [Float32(1)]
+        for form in range(2):  # small-loop(the plain form and the weighted one)
+            var refused = False
+            try:
+                if form == 0:
+                    var hb: List[Int] = [hz, hbad]
+                    _ = s.op(OPS_CROSS_ENTROPY, hb, mean, no_f)
+                else:
+                    var hbw: List[Int] = [hz, hbad, hw]
+                    _ = s.op(OPS_WEIGHTED_LOSS, hbw, wints, wfs)
+            except e:
+                refused = True
+                var said = String(e)
+                require("-100" in said and "position 1" in said and "ignore_index is None" in said,
+                        "cross_entropy: the refusal must name the code, its position and ignore_index, got " + said)
+            require(refused, "cross_entropy without ignore_index: the code -100 must be refused (form " + String(form)
+                    + ")")
+        var hc = tensor(s, [Float32(0), Float32(2), Float32(1)], d31)
+        var hs: List[Int] = [hz, hc]
+        var none: List[Int] = [3]
+        var rows = s.op(OPS_CROSS_ENTROPY, hs, none, no_f)
+        var mh: List[Int] = [rows]
+        var all_axes: List[Int] = [-1]
+        var m = s.op(OPS_MEAN_N, mh, all_axes, no_f)
+        s.backward(m, False)
+        var zw = _wide(z)
+        var codes: List[Int] = [0, 2, 1]
+        var want_rows = List[Float64]()
+        var gz = List[Float64](length=9, fill=0.0)
+        for r in range(3):  # small-loop(fixture)
+            want_rows.append(-_lsm(zw, r, codes[r], 3))
+            for c in range(3):  # small-loop(fixture)
+                gz[r * 3 + c] = (exp(_lsm(zw, r, c, 3)) - (1.0 if c == codes[r] else 0.0)) / 3.0
+        var rv = values(s, rows, d3)
+        _close(rv, want_rows, "cross_entropy reduction='none'")
+        var g = gradient(s, hz, d33)
+        _close(g, gz, "cross_entropy 'none' then the caller's own mean: the gradient of z")
+        out.extend(rv.copy())
+        out.extend(g.copy())
+    else:
+        var d122: List[Int] = [1, 2, 2]
+        var qv: List[Float32] = [1.0, 0.5, -0.5, 1.0]
+        var vv: List[Float32] = [2.0, 1.0, -1.0, 3.0]
+        var Wq: List[Float64] = [1.0, 0.5, 0.0, 1.0]
+        var Wk: List[Float64] = [0.25, -0.25, 0.75, 1.0]
+        var Wv: List[Float64] = [1.0, 2.0, -0.5, 0.25]
+        var Wo: List[Float64] = [1.0, 0.0, 0.5, 1.0]
+        # in_proj_weight (E, 3E) in the (in, out) layout: the columns [Wq | Wk | Wv]
+        var win = List[Float32](length=12, fill=Float32(0))
+        for i in range(2):  # small-loop(fixture)
+            for j in range(2):  # small-loop(fixture)
+                win[i * 6 + j] = Float32(Wq[i * 2 + j])
+                win[i * 6 + 2 + j] = Float32(Wk[i * 2 + j])
+                win[i * 6 + 4 + j] = Float32(Wv[i * 2 + j])
+        var wo32 = List[Float32](length=4, fill=Float32(0))
+        for i in range(4):  # small-loop(fixture)
+            wo32[i] = Float32(Wo[i])
+        var d26: List[Int] = [2, 6]
+        var d22: List[Int] = [2, 2]
+        var hq = tensor(s, qv, d122)
+        var hv = tensor(s, vv, d122, True)
+        var hw = tensor(s, win, d26)
+        var hwo = tensor(s, wo32, d22)
+        var hs: List[Int] = [hq, hq, hw, hwo, hv]
+        # heads 1, self-attention, no bias, not causal, no key lengths, not training, seed (0, 0), counter 0, no
+        # mask, a separate value (the last operand)
+        var ints: List[Int] = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+        var fs: List[Float32] = [Float32(0)]
+        var y = s.op(SOR_MHA, hs, ints, fs)
+        var root = total(s, y)
+        s.backward(root, False)
+        var Q = List[Float64](length=4, fill=0.0)
+        var K = List[Float64](length=4, fill=0.0)
+        var V = List[Float64](length=4, fill=0.0)
+        for t in range(2):  # small-loop(fixture)
+            for j in range(2):  # small-loop(fixture)
+                for i in range(2):  # small-loop(fixture)
+                    Q[t * 2 + j] += Float64(qv[t * 2 + i]) * Wq[i * 2 + j]
+                    K[t * 2 + j] += Float64(qv[t * 2 + i]) * Wk[i * 2 + j]
+                    V[t * 2 + j] += Float64(vv[t * 2 + i]) * Wv[i * 2 + j]
+        var P = List[Float64](length=4, fill=0.0)
+        var inv = 1.0 / sqrt(2.0)
+        for t in range(2):  # small-loop(fixture)
+            var s0 = (Q[t * 2] * K[0] + Q[t * 2 + 1] * K[1]) * inv
+            var s1 = (Q[t * 2] * K[2] + Q[t * 2 + 1] * K[3]) * inv
+            var mx = max(s0, s1)
+            var e0 = exp(s0 - mx)
+            var e1 = exp(s1 - mx)
+            P[t * 2] = e0 / (e0 + e1)
+            P[t * 2 + 1] = e1 / (e0 + e1)
+        var want = List[Float64](length=4, fill=0.0)
+        var dvalue = List[Float64](length=4, fill=0.0)
+        for t in range(2):  # small-loop(fixture)
+            for k in range(2):  # small-loop(fixture)
+                for j in range(2):  # small-loop(fixture)
+                    var ctx = P[t * 2] * V[j] + P[t * 2 + 1] * V[2 + j]
+                    want[t * 2 + k] += ctx * Wo[j * 2 + k]
+        # sum(y)'s gradient: d ctx[t, j] = sum_k Wo[j, k]; dV[u, j] = sum_t P[t, u] d ctx[t, j];
+        # d value[u, i] = sum_j dV[u, j] Wv[i, j]
+        for u in range(2):  # small-loop(fixture)
+            for i in range(2):  # small-loop(fixture)
+                for j in range(2):  # small-loop(fixture)
+                    var dctx = Wo[j * 2] + Wo[j * 2 + 1]
+                    var dv = (P[u] + P[2 + u]) * dctx
+                    dvalue[u * 2 + i] += dv * Wv[i * 2 + j]
+        var got = values(s, y, d122)
+        _close(got, want, "multi_head_attention with a separate value")
+        var gv = gradient(s, hv, d122)
+        _close(gv, dvalue, "multi_head_attention: the gradient of the value")
+        out.extend(got.copy())
+        out.extend(gv.copy())
     return out^
 
 
