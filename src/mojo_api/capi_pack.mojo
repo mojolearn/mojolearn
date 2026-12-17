@@ -43,6 +43,7 @@ from mojo_api.capi_extern import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_TREE, ADMIT_STRIDED_WORDS,
+    TREE_LIST,
     CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED, CAPI_VALUE_BOOLS,
     CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
     CAPI_RESULT_FIELD_WORDS, CAPI_RESULT_READ_WORDS, CAPI_ABI_VERSION, CAPI_SCHEMA_HASH,
@@ -174,6 +175,23 @@ def _address(values: List[Int64]) -> Int:
     return Int(values.unsafe_ptr()) if len(values) > 0 else 0
 
 
+def _holds_nul(text: String) -> Bool:
+    """Whether `text` holds a NUL byte (a TEXT value would end there: `CNamed.add` sends it as a TREE leaf)."""
+    var view = text.as_bytes()
+    for i in range(len(view)):  # small-loop(one text value's bytes, once per call)
+        if view[i] == 0:
+            return True
+    return False
+
+
+def _any_nul(items: List[String]) -> Bool:
+    """Whether one of `items` holds a NUL byte."""
+    for k in range(len(items)):  # small-loop(the items of one value, once per call)
+        if _holds_nul(items[k]):
+            return True
+    return False
+
+
 # ---- named values: the eight C arrays of capi `_c_named_into`
 
 
@@ -300,10 +318,40 @@ struct CNamed(Movable):
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
             integer = v.integer  # the exact int64 (ABI 5: integers stay integers)
         elif kind == SCHEMA_VALUE_TEXT:
-            if len(v.texts) > 0:
+            # A TEXT value ends at its NUL and a TEXTS value's items end at theirs (a text holding one was cut there, or
+            # split into two items, in silence): such a text travels as a TREE whose TEXT leaves carry their lengths
+            # (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it. The core takes it where it can
+            # (a tokenizer's text) and refuses it in its own words elsewhere.
+            if len(v.texts) > 0 and _any_nul(v.texts):
+                var count = len(v.texts)
+                var words = List[Int64](capacity=2 * (count + 1))
+                words.append(Int64(TREE_LIST | (count << 8)))  # the root: a list of `count` leaves
+                words.append(Int64(0))
+                var leaves = List[String](capacity=count + 1)
+                leaves.append(String(""))  # (the root's text)
+                for k in range(count):  # small-loop(the items of one value, once per call)
+                    words.append(Int64(SCHEMA_VALUE_TEXT))
+                    words.append(Int64(v.texts[k].byte_length() + 1))
+                    leaves.append(v.texts[k].copy())
+                kind = SCHEMA_VALUE_TREE
+                integer = Int64(count + 1)
+                handle = self._words(words^)
+                # the nodes' doubles, every one 0.0 (whose bits are the int64 0)
+                tuple_at = self._words(List[Int64](length=count + 1, fill=Int64(0)))
+                text = self._texts(leaves, True)
+                self.takes_handles = True
+            elif len(v.texts) > 0:
                 kind = CAPI_VALUE_TEXTS  # a list of texts: its items NUL-ended back to back
                 integer = Int64(len(v.texts))
                 text = self._texts(v.texts, True)
+            elif _holds_nul(v.text):
+                var words: List[Int64] = [Int64(SCHEMA_VALUE_TEXT), Int64(v.text.byte_length() + 1)]
+                kind = SCHEMA_VALUE_TREE
+                integer = Int64(1)  # one node: the TEXT leaf is the root
+                handle = self._words(words^)
+                tuple_at = self._words(List[Int64](length=1, fill=Int64(0)))  # its double, 0.0
+                text = self._text(v.text)  # (every byte, then the NUL that still ends the leaf)
+                self.takes_handles = True
             else:
                 text = self._text(v.text)
         elif kind == SCHEMA_VALUE_NUMBERS:
