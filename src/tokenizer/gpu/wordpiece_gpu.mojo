@@ -95,7 +95,7 @@ def _section_of(sec_off: I64P, nsec: Int, b: Int) -> Int:
 
 @always_inline
 def _is_punct(cp: Int, punct: I64P, npunct: Int) -> Bool:
-    """split_pretokenize.mojo `is_bert_punctuation`: ASCII punctuation or the crate's punctuation lists."""
+    """split_pretokenize.mojo `is_list_punctuation`: ASCII punctuation or the crate's punctuation lists."""
     if cp < 0:
         return False
     if cp < 0x80:

@@ -154,7 +154,7 @@ token `special_tokens` lacks, and a `Sequence` whose second template is given mo
 refuses each of these too).
 
 The "other", nonspacing mark and punctuation classes of these steps are the lists of the Rust crate Hugging Face
-calls (`unicode_categories` 0.1.1), in `impl/bert_classes_table.mojo` (tracked; `tools/tokenizer/gen_bert_classes.py`
+calls (`unicode_categories` 0.1.1), in `impl/category_lists_table.mojo` (tracked; `tools/tokenizer/gen_category_lists.py`
 writes it from the crate's source), not the pinned Unicode database. `checks/native_tests/wordpiece_check.mojo`
 checks the steps.
 

@@ -18,7 +18,7 @@ THE STEP (`bert_normalize`), each part over the whole text, in this order:
 
 "Other" and "nonspacing mark" are the lists of the Rust crate the format calls (unicode_categories 0.1.1: its Cc, Cf
 and Co lists, which hold no Cn and no Cs, with the three private use areas whole; its Mn list), kept in
-tokenizer/impl/bert_classes_table.mojo (tools/tokenizer/gen_bert_classes.py), not the pinned Unicode database's
+tokenizer/impl/category_lists_table.mojo (tools/tokenizer/gen_category_lists.py), not the pinned Unicode database's
 categories, which differ from them for characters assigned since.
   lowercase             every character replaced by its full lowercase, each alone (StepTables `append_lower`)
 
@@ -35,7 +35,7 @@ runs documents and pieces on every core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, json_member
 from tokenizer.impl.unicode_nfc import normalize_form
-from tokenizer.impl.bert_classes_table import BERT_OTHER_RANGES, BERT_MARK_NONSPACING_RANGES
+from tokenizer.impl.category_lists_table import CATEGORY_OTHER_RANGES, CATEGORY_MARK_NONSPACING_RANGES
 from tokenizer.impl.unicode_steps import StepTables, char_at
 from tokenizer.step_types import TextStep, NORM_BERT
 from tokenizer.vocab import added_white_space
@@ -105,8 +105,8 @@ def _hex6(table: Span[UInt8, _], at: Int) -> Int:
     return value
 
 
-def bert_class_has(table: StaticString, cp: Int) -> Bool:
-    """`cp` is in one of the class's runs (tokenizer/impl/bert_classes_table.mojo: records of twelve hex digits,
+def category_list_has(table: StaticString, cp: Int) -> Bool:
+    """`cp` is in one of the class's runs (tokenizer/impl/category_lists_table.mojo: records of twelve hex digits,
     first then last, ascending). Binary search in place; no allocation."""
     var view = table.as_bytes()
     var lo = 0
@@ -125,10 +125,10 @@ def bert_class_has(table: StaticString, cp: Int) -> Bool:
 @always_inline
 def _is_control(cp: Int) -> Bool:
     """bert.rs `is_control`: \\t \\n \\r are not; a character of the crate's `is_other` lists is (its Cc, Cf and Co
-    lists: no Cn, no Cs; tools/tokenizer/gen_bert_classes.py)."""
+    lists: no Cn, no Cs; tools/tokenizer/gen_category_lists.py)."""
     if cp == 9 or cp == 10 or cp == 13:
         return False
-    return bert_class_has(BERT_OTHER_RANGES, cp)
+    return category_list_has(CATEGORY_OTHER_RANGES, cp)
 
 
 def _copy_char(text: Span[UInt8, _], i: Int, w: Int, mut dst: List[UInt8]):
@@ -173,7 +173,7 @@ def drop_nonspacing_marks_bytes(tables: StepTables, text: Span[UInt8, _], mut ds
     var i = 0
     while i < len(text):  # small-loop(the bytes of one text: one pass)
         var c = char_at(text, i)
-        if c[0] >= 0x300 and bert_class_has(BERT_MARK_NONSPACING_RANGES, c[0]):
+        if c[0] >= 0x300 and category_list_has(CATEGORY_MARK_NONSPACING_RANGES, c[0]):
             if i == 0:
                 first_kept = False
         else:
