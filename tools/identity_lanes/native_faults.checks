@@ -1658,3 +1658,17 @@ tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inferenc
 # byte-inference-cpu-nonfinite-answered (audit w452a, 2026-12-17): training/byte_lm_member.mojo `_inference_query` skips the CPU column's non-finite logit scan, so a for_inference model's logits on the CPU column answer +inf where every GPU route refuses it (CPU column: the GPU's own device scan is unchanged); caught by tests/native/byte_lm_inference_device_check.mojo test_non_finite_logit_refused_on_every_column (logits of an overflowing head refused at flat index 8), a LINKED driver
 # C smoke: none (the verify's models hold no overflowing head)
 tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inference_cpu_nonfinite_answered.patch
+
+# ---- safe input, saved models (lane w463, 2026-12-17): one arm per class of gap fixed
+# safe-ivf-stored-lists (index range at load): cluster/ann_member_form.mojo ann_member_import leaves the IVF list offsets and row ids unchecked; IVFIndex/IVF-PQ load. Caught by safe_input_models test_ivf_gaps
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	cluster/sabotage/ann_stored_lists_unchecked.patch
+# safe-gbdt-text-leaf-fields (span / field count): gbdt/models/model_text.mojo load_model_text reads a `leaf` record's fields without its count; GradientBoosting load. Caught by safe_input_models test_gbdt_text_gaps (a two-field leaf)
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	gbdt/sabotage/text_leaf_fields_unchecked.patch
+# safe-scvi-layout-wrap (size that wraps): core/scvi_types.mojo ScviLayout._slot adds a product that wrapped; SCVI load and fit. Caught by safe_input_models test_scvi_layout
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	scvi/sabotage/layout_wrap_unchecked.patch
+# safe-gbdt-ns-walk (walk bound / termination): gbdt/models/non_symmetric_tree.mojo visit_bins pushes a right child past the nodes; GradientBoosting load of a non-symmetric text. Caught by safe_input_models test_ns_walk_bounded
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	gbdt/sabotage/ns_walk_unbounded.patch

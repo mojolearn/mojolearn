@@ -1,0 +1,15 @@
+diff --git a/cluster/ann_member_form.mojo b/cluster/ann_member_form.mojo
+index 13cef8ac1d..3d84877dd4 100644
+--- a/cluster/ann_member_form.mojo
++++ b/cluster/ann_member_form.mojo
+@@ -785,9 +785,7 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
+         # by every route that reads them (x_ann/abi_shell_impl.mojo `cagra_check_graph`, x_ann/resident.mojo:145,
+         # x_ann/ops_entry_device.mojo:256), so nothing is added for it.
+         var pq = kind == ANN_SEARCH_PQ
+-        ann_check_stored_lists(Int(f.offsets.unsafe_ptr()), f.n_lists, Int(f.indices.unsafe_ptr()), n,
+-                               Int(f.codes.unsafe_ptr()) if pq else 0, len(f.codes) if pq else 0,
+-                               (1 << f.pq_bits) if pq else 0)
++        _ = pq  # SABOTAGE: the stored lists unchecked
+         _ = len(f.offsets)  # read through their addresses above
+         _ = len(f.indices)
+         _ = len(f.codes)
