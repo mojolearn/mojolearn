@@ -162,7 +162,7 @@
     },
     {
       "function": "population_stability_index",
-      "fixture": "checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0",
+      "fixture": "the definition PSI = sum (a - e) ln(a / e) over the bins (the reference line of checks/oracle_fixtures/prep/population_stability_index.oracle): every term is 0 when both samples are the same, so PSI(x, x) = 0",
       "values": [{"key": "bins", "kind": "int", "integer": 2}],
       "arrays": [
         {"key": "expected", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]},
@@ -172,7 +172,7 @@
     },
     {
       "function": "characteristic_stability_index",
-      "fixture": "checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column",
+      "fixture": "the definition: each column's PSI = sum (a - e) ln(a / e) over its bins (the reference line of checks/oracle_fixtures/prep/characteristic_stability_index.oracle): every term is 0 when both samples are the same, so CSI(X, X) = 0 for every column",
       "values": [{"key": "bins", "kind": "int", "integer": 2}],
       "arrays": [
         {"key": "expected", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0]},
@@ -182,7 +182,7 @@
     },
     {
       "function": "ks_2samp",
-      "fixture": "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1",
+      "fixture": "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (the reference line of checks/oracle_fixtures/prep/ks_2samp.oracle): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1",
       "arrays": [
         {"key": "data1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]},
         {"key": "data2", "dtype": "F32", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}
