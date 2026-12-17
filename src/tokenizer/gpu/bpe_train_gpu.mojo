@@ -88,9 +88,10 @@ comptime MAX_SYMBOLS = (1 << 30) - BYTE_PAIRS
 #: some devices. A part holds fewer than 2^31 pre-tokens, so the set always keeps a free slot.
 comptime MAX_SET_SLOTS = 1 << 31
 
-#: The slots of the set one thread looks at in one launch, each with at most one compare of WORD_LONG bytes. The set is at
-#: most half full, so a probe is a few slots; text made so that its hashes meet would walk far, and walks on in the next
-#: launch instead of holding this one.
+#: The slots of the set one thread looks at in one launch, each with at most one compare of WORD_LONG bytes: at most a
+#: million byte compares, about a millisecond, on one thread. The set is at most half full, so a probe is a few slots
+#: (2.5 on average with linear probing); text made so that its hashes meet would walk far, and walks on in the next
+#: launch instead of holding this one. Fewer slots a launch would add launches for ordinary text's longer clusters.
 comptime SET_PROBES: Int = 256
 #: The set's own use of a state word that is the merge loop's: a pre-token is still looking for its slot.
 comptime SET_LEFT: Int = S_NSEL

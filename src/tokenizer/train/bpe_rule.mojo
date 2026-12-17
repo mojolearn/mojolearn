@@ -112,7 +112,10 @@ def merge_step[so: MutOrigin, //](seq: MutPointer[Int32, so], r: Int, n: Int, le
 #: about as long as the few extra steps the parts cost every merge (three launches on a GPU, a join of the parts' states
 #: on a host); below it one worker a word is as fast, and the words of a language are a few dozen bytes.
 comptime WORD_LONG: Int = 4096
-#: The ids of one part, the most one worker walks of a long word at a merge.
+#: The ids of one part, the most one worker walks of a long word at a merge: 10 to 20 microseconds of loads and compares.
+#: The parts' states are joined by one threadgroup (a host join, one GPU launch) that reads a word per part, at most 4096
+#: words a thread for 2^30 ids; smaller parts would make that join the longer step, larger ones would cut a word of one
+#: megabyte (1024 parts at this size) into fewer parts than a GPU runs threads at once, and lengthen every walk.
 comptime WORD_PART: Int = 1024
 
 # What the rewrite knows of the id it has just read (module note, 1).
