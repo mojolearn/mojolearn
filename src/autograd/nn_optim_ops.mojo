@@ -36,7 +36,9 @@ from autograd.amp_ops import (
     AMP_CELL_F5, AMP_CELL_F6, OP_AMP_PREPARE64, op_amp_prepare64,
     amp_scalars_at,  # amp-fix: a parameter group's scalars
 )
-from sequence.adafactor import op_lamb_upd, op_lamb_apply_all, op_af_alpha, op_af_row, op_af_col, op_af_vec, op_af_apply
+from sequence.adafactor import (
+    op_lamb_upd_with, op_lamb_apply_all, op_af_alpha_with, op_af_row_with, op_af_col_with, op_af_vec_with, op_af_apply,
+)
 from sequence.vecar import op_scale
 
 comptime OP_NNO_RADAM = 7540
@@ -56,6 +58,12 @@ comptime NNO_ACCUM_FINISH = 2
 def op_nno_radam(t: Int, a: Args):
     """p0 params, p1 grads, p2 first moment (s1), p3 second moment (s2); i2 flags (bit 0 decoupled weight decay);
     f0 lr, f1 beta1, f2 beta2, f3 eps, f4 weight_decay, f5 the step scale A, f6 1 when the step is rectified."""
+    op_nno_radam_with(t, a, a.f5, a.f6)
+
+
+@always_inline
+def op_nno_radam_with(t: Int, a: Args, f5: Float32, f6: Float32):
+    """op_nno_radam's one body with its two step scalars given (sequence/ops.mojo op_opt_with's rule)."""
     var p = ld(a.p0, t)
     var g = ld(a.p1, t)
     if a.f4 != Float32(0.0):
@@ -67,11 +75,11 @@ def op_nno_radam(t: Int, a: Args):
     var v = fma3(a.f2, ld(a.p3, t), mul(mul(sub(Float32(1.0), a.f2), g), g))
     st(a.p2, t, m)
     st(a.p3, t, v)
-    if a.f6 != Float32(0.0):
+    if f6 != Float32(0.0):
         var den = add(ftz(identical_sqrt(v)), a.f3)
-        st(a.p0, t, fma3(-a.f5, ftz(identical_div(m, den)), p))
+        st(a.p0, t, fma3(-f5, ftz(identical_div(m, den)), p))
     else:
-        st(a.p0, t, fma3(-a.f5, m, p))
+        st(a.p0, t, fma3(-f5, m, p))
 
 
 @always_inline
@@ -131,14 +139,10 @@ def op_amp_nno_step(t: Int, a: Args):
     """RAdam (i3 = 0: f5 A and f6 rectified from the cell) or Adadelta (i3 = 1), gated."""
     if _amp_skipped(a):
         return
-    var b = a
-    b.i1 = Int(a.p6.unsafe_load(AMP_CELL_TAKEN))
     if a.i3 == 0:
-        b.f5 = a.p6.unsafe_load(AMP_CELL_F5)
-        b.f6 = a.p6.unsafe_load(AMP_CELL_F6)
-        op_nno_radam(t, b)
+        op_nno_radam_with(t, a, a.p6.unsafe_load(AMP_CELL_F5), a.p6.unsafe_load(AMP_CELL_F6))
     else:
-        op_nno_adadelta(t, b)
+        op_nno_adadelta(t, a)
 
 
 @always_inline
@@ -147,21 +151,16 @@ def op_amp_lamb_upd(t: Int, a: Args):
     cell's own, or a parameter group's block)."""
     if _amp_skipped(a):
         return
-    var b = a
     var at = amp_scalars_at(a.i7)
-    b.f5 = a.p6.unsafe_load(at)
-    b.f6 = a.p6.unsafe_load(at + 1)
-    op_lamb_upd(t, b)
+    op_lamb_upd_with(t, a, a.p6.unsafe_load(at), a.p6.unsafe_load(at + 1))
 
 
 @always_inline
 def op_amp_af_alpha(t: Int, a: Args):
     """op_af_alpha with rho (f1) from the cell (its sign: f1 < 0 asks for maximize's negated rho). Not gated: it
     writes the step's scratch only."""
-    var b = a
     var rho = a.p6.unsafe_load(AMP_CELL_F6)
-    b.f1 = -rho if a.f1 < Float32(0.0) else rho
-    op_af_alpha(t, b)
+    op_af_alpha_with(a, -rho if a.f1 < Float32(0.0) else rho)
 
 
 @always_inline
@@ -169,14 +168,13 @@ def op_amp_af_ema(t: Int, a: Args, which: Int):
     """op_af_row (0), op_af_col (1) or op_af_vec (2) with the weight w (f0) from the cell, gated."""
     if _amp_skipped(a):
         return
-    var b = a
-    b.f0 = a.p6.unsafe_load(AMP_CELL_F5)
+    var w = a.p6.unsafe_load(AMP_CELL_F5)
     if which == 0:
-        op_af_row(t, b)
+        op_af_row_with(t, a, w)
     elif which == 1:
-        op_af_col(t, b)
+        op_af_col_with(t, a, w)
     else:
-        op_af_vec(t, b)
+        op_af_vec_with(t, a, w)
 
 
 @always_inline

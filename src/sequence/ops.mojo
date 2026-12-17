@@ -965,6 +965,14 @@ def op_opt(t: Int, a: Args):
     f0 lr, f1 beta1 / momentum / lr_decay, f2 beta2 / alpha, f3 eps,
     f4 weight_decay, f5 host scalar A, f6 host scalar B, f7 dampening /
     rmsprop momentum."""
+    op_opt_with(t, a, a.i1, a.f5, a.f6, a.f7)
+
+
+@always_inline
+def op_opt_with(t: Int, a: Args, step_no: Int, f5: Float32, f6: Float32, f7: Float32):
+    """op_opt's one body, with the step number (i1) and the host scalars (f5, f6, f7) given: the GradScaler's gated step
+    (autograd/amp_ops.mojo op_amp_step) reads them from the scaler's cell. GIVEN, NEVER WRITTEN INTO A COPY OF THE ARGS
+    (2026-12-17): a kernel that copies its Args and changes a field loses the pointers on Metal, and no store landed."""
     var kind = a.i0
     var p = ld(a.p0, t)
     var g = ld(a.p1, t)
@@ -978,10 +986,10 @@ def op_opt(t: Int, a: Args):
         var mu = a.f1
         if mu != Float32(0.0):
             var buf: Float32
-            if a.i1 == 1:
+            if step_no == 1:
                 buf = g
             else:
-                buf = fma3(mu, ld(a.p2, t), mul(sub(Float32(1.0), a.f7), g))
+                buf = fma3(mu, ld(a.p2, t), mul(sub(Float32(1.0), f7), g))
             st(a.p2, t, buf)
             if (a.i2 & 1) != 0:
                 g = fma3(mu, buf, g)
@@ -1000,8 +1008,8 @@ def op_opt(t: Int, a: Args):
         var v = fma3(b2, ld(a.p3, t), mul(mul(sub(Float32(1.0), b2), g), g))
         st(a.p2, t, m)
         st(a.p3, t, v)
-        var denom = add(ftz(identical_div(ftz(identical_sqrt(v)), a.f6)), a.f3)
-        st(a.p0, t, fma3(-a.f5, ftz(identical_div(m, denom)), p))
+        var denom = add(ftz(identical_div(ftz(identical_sqrt(v)), f6)), a.f3)
+        st(a.p0, t, fma3(-f5, ftz(identical_div(m, denom)), p))
     elif kind == OPT_RMSPROP:
         # torch.optim.RMSprop: v = alpha v + (1 - alpha) g^2; centered:
         # gavg = alpha gavg + (1 - alpha) g, avg = sqrt(v - gavg^2) + eps,
@@ -1022,7 +1030,7 @@ def op_opt(t: Int, a: Args):
             avg = add(ftz(identical_sqrt(var_)), a.f3)
         else:
             avg = add(ftz(identical_sqrt(v)), a.f3)
-        var mu = a.f7
+        var mu = f7
         if mu > Float32(0.0):
             var buf = fma3(mu, ld(a.p2, t), ftz(identical_div(g, avg)))
             st(a.p2, t, buf)
@@ -1039,7 +1047,7 @@ def op_opt(t: Int, a: Args):
         st(a.p2, t, m)
         st(a.p3, t, v)
         var den = add(ftz(identical_sqrt(v)), a.f3)
-        st(a.p0, t, add(p, ftz(identical_div(mul(-a.f5, m), den))))
+        st(a.p0, t, add(p, ftz(identical_div(mul(-f5, m), den))))
     elif kind == OPT_SK_SGD:
         # sklearn SGDOptimizer: vel = mu vel - lr g; nesterov: the step is
         # mu vel - lr g with the new vel, else vel; p += step
@@ -1077,7 +1085,7 @@ def op_opt(t: Int, a: Args):
         var u = ub if ub > ga else ga
         st(a.p2, t, m)
         st(a.p3, t, u)
-        st(a.p0, t, fma3(-a.f5, ftz(identical_div(m, u)), p))
+        st(a.p0, t, fma3(-f5, ftz(identical_div(m, u)), p))
     elif kind == OPT_NADAM:
         # torch NAdam: m.lerp_(g, 1 - b1); v = b2 v + (1 - b2) g g;
         # den = sqrt(v / bc2) + eps; p += c1 g / den; p += c2 m / den
@@ -1091,9 +1099,9 @@ def op_opt(t: Int, a: Args):
         var v = fma3(a.f2, ld(a.p3, t), mul(mul(sub(Float32(1.0), a.f2), g), g))
         st(a.p2, t, m)
         st(a.p3, t, v)
-        var den = add(ftz(identical_sqrt(ftz(identical_div(v, a.f5)))), a.f3)
-        var p1 = fma3(a.f6, ftz(identical_div(g, den)), p)
-        st(a.p0, t, fma3(a.f7, ftz(identical_div(m, den)), p1))
+        var den = add(ftz(identical_sqrt(ftz(identical_div(v, f5)))), a.f3)
+        var p1 = fma3(f6, ftz(identical_div(g, den)), p)
+        st(a.p0, t, fma3(f7, ftz(identical_div(m, den)), p1))
     elif kind == OPT_ADAGRAD:
         # torch.optim.Adagrad: clr = lr / (1 + (t - 1) lr_decay) (f5, host);
         # sum += g^2; p -= clr g / (sqrt(sum) + eps)
@@ -1102,7 +1110,7 @@ def op_opt(t: Int, a: Args):
         var s = fma3(g, g, ld(a.p3, t))
         st(a.p3, t, s)
         var std = add(ftz(identical_sqrt(s)), a.f3)
-        st(a.p0, t, fma3(-a.f5, ftz(identical_div(g, std)), p))
+        st(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))
 
 
 def op_fill(t: Int, a: Args):

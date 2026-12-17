@@ -121,12 +121,23 @@ def _sumsq_or_parts(p: FP, start: Int, n: Int, parts: FP, n_parts: Int) -> Float
 def op_af_alpha(t: Int, a: Args):
     """One thread: p1[1] = max(eps2, ||p0|| / sqrt(numel)) rho.
     i0 numel; f0 eps2, f1 rho; FAST: p2 the i2 partials of op_chunk_sumsq."""
-    af_alpha_tail(a, _sumsq_or_parts(a.p0, 0, a.i0, a.p2, a.i2))
+    op_af_alpha_with(a, a.f1)
+
+
+@always_inline
+def op_af_alpha_with(a: Args, rho: Float32):
+    """op_af_alpha with rho given (sequence/ops.mojo op_opt_with's rule: never a changed copy of the Args)."""
+    _af_alpha_of(a, _sumsq_or_parts(a.p0, 0, a.i0, a.p2, a.i2), rho)
 
 
 @always_inline
 def af_alpha_tail(a: Args, ss: Float32):
     """op_af_alpha from ||p0||^2 = ss (sequence/coop.mojo folds it too)."""
+    _af_alpha_of(a, ss, a.f1)
+
+
+@always_inline
+def _af_alpha_of(a: Args, ss: Float32, rho: Float32):
     var n = a.i0
     var rms = div(ftz(identical_sqrt(ss)), ftz(identical_sqrt(Float32(n))))
     # torch's max(eps2, rms): eps2 unless rms > eps2 (a NaN rms gives eps2).
@@ -137,28 +148,44 @@ def af_alpha_tail(a: Args, ss: Float32):
     # (sequence/checks/af_order_probe.mojo; ~/mojolearn-evidence/sequence/
     # adafactor_metal/dbgops*.txt). `max` is exact, so the bits are unchanged.
     var m = max(rms, a.f0)
-    st(a.p1, 1, mul(m, a.f1))
+    st(a.p1, 1, mul(m, rho))
 
 
 def op_af_row(t: Int, a: Args):
     """Row t of grad p0 [R, C]: p1[t] = lerp(p1[t], ||g_t||^2 / C, f0); i0 C."""
-    af_row_tail(a, t, _sumsq(a.p0, t * a.i0, a.i0, 1))
+    op_af_row_with(t, a, a.f0)
+
+
+@always_inline
+def op_af_row_with(t: Int, a: Args, w: Float32):
+    """op_af_row with its weight given (sequence/ops.mojo op_opt_with's rule), as the column and vector forms below."""
+    _af_row_of(a, t, _sumsq(a.p0, t * a.i0, a.i0, 1), w)
 
 
 @always_inline
 def af_row_tail(a: Args, t: Int, ss: Float32):
     """op_af_row from the row's ||g_t||^2 = ss (sequence/coop.mojo folds it too)."""
+    _af_row_of(a, t, ss, a.f0)
+
+
+@always_inline
+def _af_row_of(a: Args, t: Int, ss: Float32, w: Float32):
     var C = a.i0
     var nrm = ftz(identical_sqrt(ss))
-    st(a.p1, t, lerp(ld(a.p1, t), div(mul(nrm, nrm), Float32(C)), a.f0))
+    st(a.p1, t, lerp(ld(a.p1, t), div(mul(nrm, nrm), Float32(C)), w))
 
 
 def op_af_col(t: Int, a: Args):
     """Column t: p1[t] = lerp(p1[t], ||g_:,t||^2 / R, f0); i0 R, i1 C."""
+    op_af_col_with(t, a, a.f0)
+
+
+@always_inline
+def op_af_col_with(t: Int, a: Args, w: Float32):
     var R = a.i0
     var ss = _sumsq(a.p0, t, R, a.i1)
     var nrm = ftz(identical_sqrt(ss))
-    st(a.p1, t, lerp(ld(a.p1, t), div(mul(nrm, nrm), Float32(R)), a.f0))
+    st(a.p1, t, lerp(ld(a.p1, t), div(mul(nrm, nrm), Float32(R)), w))
 
 
 def op_af_rmean(t: Int, a: Args):
@@ -197,8 +224,13 @@ def op_af_update_mat(t: Int, a: Args):
 
 def op_af_vec(t: Int, a: Args):
     """p1[t] = lerp(p1[t], g^2, f0); p2[t] = rsqrt(max(p1[t], f1)) g."""
+    op_af_vec_with(t, a, a.f0)
+
+
+@always_inline
+def op_af_vec_with(t: Int, a: Args, w: Float32):
     var g = ld(a.p0, t)
-    var v = lerp(ld(a.p1, t), mul(g, g), a.f0)
+    var v = lerp(ld(a.p1, t), mul(g, g), w)
     st(a.p1, t, v)
     st(a.p2, t, _upd(v, g, a.f1))
 
@@ -249,6 +281,12 @@ def op_lamb_upd(t: Int, a: Args):
     (op_lamb_clip): g = g / c when c > 1, op_divs's statement (it ran as
     its own launch over the gradient before; the same division, no bit
     moves)."""
+    op_lamb_upd_with(t, a, a.f5, a.f6)
+
+
+@always_inline
+def op_lamb_upd_with(t: Int, a: Args, f5: Float32, f6: Float32):
+    """op_lamb_upd's one body with bc1 and sqrt(bc2) given (sequence/ops.mojo op_opt_with's rule)."""
     var g = ld(a.p1, t)
     if a.i0 != 0:
         var c = ld(a.p5, 0)
@@ -258,8 +296,8 @@ def op_lamb_upd(t: Int, a: Args):
     var v = fma3(a.f2, ld(a.p3, t), mul(mul(sub(Float32(1.0), a.f2), g), g))
     st(a.p2, t, m)
     st(a.p3, t, v)
-    var den = add(div(ftz(identical_sqrt(v)), a.f6), a.f3)
-    var u = div(div(m, a.f5), den)
+    var den = add(div(ftz(identical_sqrt(v)), f6), a.f3)
+    var u = div(div(m, f5), den)
     if a.f4 != Float32(0.0):
         u = fma3(a.f4, ld(a.p0, t), u)
     st(a.p4, t, u)

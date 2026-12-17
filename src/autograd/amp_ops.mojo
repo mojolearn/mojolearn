@@ -42,7 +42,7 @@
 # (OP_AMP_GATED_FIRST .. OP_AMP_GATED_LAST, bodies in autograd/nn_optim_ops.mojo), so the scaler skips their steps on
 # the device too.
 from std.memory import bitcast
-from sequence.ops import FP, Args, ld, st, mul, op_opt, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
+from sequence.ops import FP, Args, ld, st, mul, op_opt_with, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt, identical_pow64, pinned_mul_f64
 from core.d64_words import dsqrt64
@@ -337,13 +337,8 @@ def op_amp_step(t: Int, a: Args):
     var c = a.p5
     if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
         return
-    var b = a
     var at = amp_scalars_at(a.i7)
-    b.i1 = _word_int(c, AMP_CELL_TAKEN)
-    b.f5 = c.unsafe_load(at)
-    b.f6 = c.unsafe_load(at + 1)
-    b.f7 = c.unsafe_load(at + 2)
-    op_opt(t, b)
+    op_opt_with(t, a, _word_int(c, AMP_CELL_TAKEN), c.unsafe_load(at), c.unsafe_load(at + 1), c.unsafe_load(at + 2))
 
 
 @always_inline
