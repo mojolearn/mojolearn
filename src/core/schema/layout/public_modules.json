@@ -312,9 +312,6 @@
     "LabelSpreading": [
       "semi_supervised"
     ],
-    "LanguageModelInference": [
-      "language_model"
-    ],
     "Lars": [
       "linear_model"
     ],

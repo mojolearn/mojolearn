@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BYTE LANGUAGE MODEL'S CONSTRUCTION HOOKS (lane LM2, 2026-12-07; core/schema/lm_byte.json; SCHEMA_READER_SPEC
-C16 param hooks and C18 finish): the door's construction admission of `LanguageModelTrainer`, `LanguageModelInference`
+C16 param hooks and C18 finish): the door's construction admission of `LanguageModelTrainer` (and its for_inference constructors, which replaced LanguageModelInference)
 and `ByteLanguageModelConfig` in core, packing what the member's NEW words carry beyond the scalars
 (training/byte_lm_member.mojo module note: the shape, parameters, data schedule and checkpoint TAILS), in the core's
 word-packing convention (core/cluster_member_words.mojo: float32 words two per Float64 word and text eight bytes per
@@ -12,16 +12,16 @@ Float64 word, as BYTES: one copy, no per-value conversion in the member).
                                  parameters (a float32 vector of shape.n_total), the data schedule (a nonempty JSON
                                  object TEXT: walked, canonical, its vocabulary against the shape's); words 8 .. 10 and
                                  the three tails after word 10
-  byte_lm_inference_tails_hook   (param `parameters` of LanguageModelInference) the door's
+  byte_lm_inference_tails_hook   (param `parameters` of SmallByteLanguageModelTrainer.for_inference) the old door's
                                  `byte_lm_host_inference_construct`: the shape, then the parameters; words 3 .. 4 and the
                                  two tails after word 4
   byte_lm_source_hook            (param `path` / `encoded` of the named constructors from_checkpoint,
-                                 from_checkpoint_binary, from_checkpoint_bytes and LanguageModelInference.from_checkpoint,
+                                 from_checkpoint_binary, from_checkpoint_bytes and for_inference_from_checkpoint,
                                  grammar C56 / C58): the path's UTF-8 text (or the checkpoint's bytes), its byte count in
                                  word 10 (trainer) / 4 (inference) and the bytes after word 10 / 4; the file is read and
                                  admitted whole by the member's NEW
   byte_lm_late_option_hook       (lane lm2b; params `resident` of the trainer's restores, `threaded` / `threads` of
-                                 LanguageModelInference.from_checkpoint) packs them unrefused: the member refuses them
+                                 for_inference_from_checkpoint) packs them unrefused: the member refuses them
                                  after the file is read, the door's order
   byte_lm_config_finish          (finish of ByteLanguageModelConfig) the config's __post_init__ rule over its ten words
   (lane lm2b, leftovers3: `parameters` a DICT of the tensors' names in the two tails hooks is the C form of Python's
@@ -93,7 +93,7 @@ def _parameter_f32(value: SchemaValue, total: Int, name: String, float32_only: B
     """The parameters as `total` float32 values (the door's `training_words32_into(value, [total], name)`: a float32
     vector of that length, finite). The C value is an ARRAY (its float64 view, or LENT float64 words): a value that is
     not exactly a float32 is refused as the door refuses a buffer of another dtype when `float32_only` (the trainer),
-    else rounded once (LanguageModelInference's cast, `admit_nd_owned_f32`)."""
+    else rounded once (the old LanguageModelInference door's cast, `admit_nd_owned_f32`)."""
     ok = True
     var out = List[Float32]()
     if value.kind != SCHEMA_VALUE_ARRAY:
@@ -192,7 +192,7 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
 
 def byte_lm_inference_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                                  validate: Bool) raises:
-    """LanguageModelInference's tails (module note): word 3 the shape's spec word count, word 4 the parameter count;
+    """SmallByteLanguageModelTrainer.for_inference's tails (module note): word 3 the shape's spec word count, word 4 the parameter count;
     then, from word 5, the spec words and the parameters (float32, two a word). A dict of named tensors (and its packed
     low-bit forms) has no C value yet: refused naming the flat form (lm2-RESULT.md, not served)."""
     var ok = True
@@ -227,13 +227,16 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
                         validate: Bool) raises:
     """The named constructors' source (module note): a path's UTF-8 text (C58: the reader refused an empty text or a
     NUL inside) or, for from_checkpoint_bytes, the checkpoint's bytes (an ARRAY of byte values 0 .. 255: Python's
-    `bytes`, at most 2 MiB); its byte count in word 10 (the trainer, kind 0) or 4 (LanguageModelInference, kind 1)
+    `bytes`, at most 2 MiB); its byte count in word 10 (the trainer's restores, NEW kind word 0) or 4
+    (SmallByteLanguageModelTrainer.for_inference_from_checkpoint, NEW kind word 1; was LanguageModelInference's, whose
+    schema kind was 1: the named constructor now has the trainer's schema kind, so its name decides: one compare)
     and the bytes after it, eight a word."""
     ref value = finals[at]
-    var count_word = 10 if e.kind == 0 else 4
-    var first = _TRAINER_WORDS if e.kind == 0 else _INFERENCE_WORDS
+    var trainer = not e.name.endswith(".for_inference_from_checkpoint")
+    var count_word = 10 if trainer else 4
+    var first = _TRAINER_WORDS if trainer else _INFERENCE_WORDS
     var bytes = List[UInt8]()
-    if value.kind == SCHEMA_VALUE_BYTES and e.kind == 0:
+    if value.kind == SCHEMA_VALUE_BYTES and trainer:
         # lane lm2b: Python's `bytes` as the C BYTES value (one item, NUL bytes allowed: capi MOJOLEARN_VALUE_BYTES, the
         # param's "bytes": true): its bytes taken as they are, one copy (the ARRAY form below reads one float64 a byte)
         if value.integer != 1 or len(value.texts) != 1:
@@ -272,7 +275,7 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             bytes.append(UInt8(Int(b)))
     else:
         _ = schema_hook_refuse(validate, "TypeError: Byte-LM checkpoint capture must be immutable bytes"
-            if e.kind == 0 and value.kind != SCHEMA_VALUE_NONE else "TypeError: expected str, bytes or os.PathLike "
+            if trainer and value.kind != SCHEMA_VALUE_NONE else "TypeError: expected str, bytes or os.PathLike "
             + "object, not NoneType")
         return
     _grow(words, first)

@@ -70,7 +70,7 @@ the weights are the fit's quantized ones (a weight is truncated to the
 scale's unit, as in the fit's own split and leaf sums). A forest whose
 weights steer its bootstrap draw fits the drawn rows by count: its covers
 are the draws' counts. A model that holds no counts (an older model file, a
-HostForest from arrays given none) is refused without background data
+forest made by from_arrays given none) is refused without background data
 (xtrees/explain_member.mojo `_NO_COUNTS`); a node no
 background row reaches gives both children a zero fraction where shap would
 divide 0 / 0; a leaf whose merged path holds an element with zero and one
