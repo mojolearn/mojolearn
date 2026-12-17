@@ -92,7 +92,7 @@ def capi_handshake() raises:
         raise Error("RuntimeError: mojolearn Mojo API: the linked core library is of C interface " + String(abi)
             + " and schema " + String(schema) + "; this Mojo API was generated for C interface "
             + String(CAPI_ABI_VERSION) + " and schema " + String(CAPI_SCHEMA_HASH)
-            + ": link the library built from the same Mojolearn version (src/mojo_api/LINKING.md)")
+            + ": link the library built from the same Mojolearn version")
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(1))
 
 

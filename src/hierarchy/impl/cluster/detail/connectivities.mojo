@@ -198,17 +198,16 @@ def pairwise_distances(
         )
     if m > PAIRWISE_MAX_ROWS:
         raise Error(
-            "hierarchy.pairwise_distances: n_rows=" + String(m)
+            "AgglomerativeClustering: n_rows=" + String(m)
             + " > " + String(PAIRWISE_MAX_ROWS)
-            + "; their `int nnz = m * m` (connectivities.cuh:145) overflows"
-            " and the dense connectivity matrix is refused by name"
+            + "; the dense n x n connectivity matrix overflows its 32-bit"
+            " index past that. Fit at most " + String(PAIRWISE_MAX_ROWS) + " rows"
         )
     if metric != DISTANCE_L2_SQRT_EXPANDED and metric != DISTANCE_L2_EXPANDED:
         raise Error(
-            "hierarchy.pairwise_distances: metric=" + String(metric)
-            + " refused by name; only L2SqrtExpanded (1, cuML's 'euclidean'/"
-            "'l2') and L2Expanded (0) are implemented (pairwise_distance_kmeans"
-            " raises on every other metric too, kmeans_common.cuh:320)"
+            "AgglomerativeClustering: metric=" + String(metric)
+            + " is refused; only the Euclidean distance (1, 'euclidean' or"
+            " 'l2') and its square (0) are implemented"
         )
     var devices = hierarchy_device_count(dplan, m, sabotage)
     var nnz = m * m

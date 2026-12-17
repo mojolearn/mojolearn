@@ -424,10 +424,9 @@ def metric_from_name(name: String) raises -> Int:
         or name == "nan_euclidean"
     ):
         raise Error(
-            "kde: metric='"
+            "KernelDensity: metric='"
             + name
-            + "' is in cuML's pairwise_distances table but is NOT IMPLEMENTED"
-            " (kde/NOT_IMPLEMENTED.tsv); implemented: euclidean, l2, sqeuclidean, l1,"
+            + "' is not implemented; pass one of euclidean, l2, sqeuclidean, l1,"
             " cityblock, manhattan, chebyshev, cosine, minkowski"
         )
     raise Error("Unknown metric: " + name)

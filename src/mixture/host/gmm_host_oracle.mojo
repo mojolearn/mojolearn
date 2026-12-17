@@ -126,8 +126,7 @@ def gmmh_covariance_type_from_name(name: String) raises -> Int:
         raise Error(
             "GaussianMixture: covariance_type='"
             + name
-            + "' is NOT IMPLEMENTED. Only 'full' is implemented here;"
-            " mixture/NOT_IMPLEMENTED.tsv carries it"
+            + "' is NOT IMPLEMENTED; use covariance_type='full'"
         )
     raise Error(
         "GaussianMixture: covariance_type='"
@@ -147,8 +146,7 @@ def gmmh_init_params_from_name(name: String) raises -> Int:
         raise Error(
             "GaussianMixture: init_params='"
             + name
-            + "' is NOT IMPLEMENTED. 'kmeans' and 'random' are implemented"
-            " here; mixture/NOT_IMPLEMENTED.tsv carries it"
+            + "' is NOT IMPLEMENTED; use init_params='kmeans' or 'random'"
         )
     raise Error(
         "GaussianMixture: init_params='"

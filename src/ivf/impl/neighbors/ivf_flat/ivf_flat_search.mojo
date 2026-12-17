@@ -396,14 +396,11 @@ def _select_top_k(
         raise Error("ivf_flat: selection k exceeds the mode's bounded rank capacity " + String(IVF_SELECT_LIMIT))
     if k > length:
         raise Error(
-            "ivf_flat: a selection of k = "
+            "IVF-Flat search: k = "
             + String(k)
-            + " over a row of "
+            + " is more than the "
             + String(length)
-            + " elements. The implemented radix selector cannot take k > len --"
-            " no bucket satisfies `prev_count < k <= cur_count`, every"
-            " later pass drops every element, and last_filter reads a"
-            " buffer nothing wrote (knn_brute_force.mojo's own note)."
+            + " candidates it selects from; pass a smaller k"
         )
     comptime if PIN_DETERMINISM:
         # Ledger row 11 (DEVIATIONS 500/501), and `PIN_DETERMINISM`
