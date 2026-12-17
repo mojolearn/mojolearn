@@ -35,8 +35,8 @@ once at NEW.
 THE SCHEMA FORM (lane P3-M-MIX, 2026-12-06; Float64 words, 18 + data: what
 core/schema/mixture.json packs for a state made by name, the C library and
 every adapter over it): [0]-[3] as above, [4] random_state's int64 bits (-1:
-None, which the fit reads as seed 0, `_seed`'s rule, and `sample` refuses in
-the Python door's words), [5] init_params (0 'kmeans', 1 'random',
+None, which the fit reads as seed 0, `_seed`'s rule, and `sample` reads as a
+sampler's None, a new seed each call: core/seed_none.mojo), [5] init_params (0 'kmeans', 1 'random',
 2 'k-means++', 3 'random_from_data'), [6] covariance_type (0 'full', 1 'tied',
 2 'diag', 3 'spherical'), [7] n_init, [8] warm_start (0/1), [9]-[11]
 weights_init (given 0/1, rows, cols), [12]-[14] means_init, [15]-[17]
@@ -144,6 +144,7 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_FAMILY_QUERY
 from core.cluster_member_words import member_words_f32_slots
 from mixture.full_precisions import gmm_factor_count, gmm_full_precisions
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from mixture.mixture_door_run import (
     MIX_GMM, mixture_rows_cover, mixture_weights_size, mixture_means_shape, mixture_precision_values,
     mixture_precisions_finite, mixture_values_finite, gmm_information,
@@ -173,8 +174,6 @@ comptime _XC_KIND_BGMM = 5
 comptime _XC_BLOCK = MEMBER_BLOCK_FAMILY + 8
 comptime _XC_WARM = MEMBER_BLOCK_FAMILY + 47
 comptime _SEED_LOW63 = 0x7FFFFFFFFFFFFFFF
-comptime _TEXT_SAMPLE_SEED = ("mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got "
-    + "None; it is the key of every draw (DEVIATION 2791)")
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):
@@ -195,7 +194,7 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
     var log_det: List[Float32]
     var scalars: List[Float64]
     # lane P3-M-MIX, THE SCHEMA FORM (module docstring); the door form leaves them at their defaults
-    var seed_none: Bool          # random_state None (word 4 = -1): the fit's seed 0, `sample` refused
+    var seed_none: Bool          # random_state None (word 4 = -1): the fit's seed 0, `sample` a new seed each call
     var init_code: Int           # 0 'kmeans', 1 'random', 2 'k-means++', 3 'random_from_data'
     var covariance_code: Int     # 0 'full', 1 'tied', 2 'diag', 3 'spherical'
     var n_init: Int
@@ -476,13 +475,13 @@ def _sample_outputs(slot: _Slot, call: _Call):
     """OUTPUTS of THE SCHEMA FORM of sample(n_samples) (lane GENFIX3, AUDIT-W2-CORE "MEMBERS": core/member_host_door.mojo
     `member_host_call_result` asks it with the query and the option words): float32 `call.dst.rows` n_samples x
     out_cols features (the components, the method's second output, n_samples x 1 by its schema rank), n_samples read
-    as `_sample` reads it (option word 0, else 1). A call `_sample` refuses (unfitted, random_state None,
-    n_samples < 1) is answered 1 x 1: it refuses before it writes. One word read, once per sizing call."""
+    as `_sample` reads it (option word 0, else 1). A call `_sample` refuses (unfitted, n_samples < 1) is answered
+    1 x 1: it refuses before it writes. One word read, once per sizing call."""
     call[].classes = 0
     call[].out_dtype = MEMBER_F32
     call[].dst.rows = 1
     call[].out_cols = 1
-    if not slot[].fitted or slot[].seed_none:
+    if not slot[].fitted:
         return
     var n = 1
     if call[].param_count >= 1 and call[].params:
@@ -501,9 +500,8 @@ def _sample(slot: _Slot, call: _Call) raises:
     public door allocated them. X is not read.
     THE SCHEMA FORM (lane P3-M-MIX; the C library's `sample`, core/schema/mixture.json query 70): `call.flags`
     MEMBER_FIT_OPTIONS with the method's option word 0 = n_samples, or no words (n_samples 1, its default); the seed
-    is the state's random_state, refused when it is None, in the Python door's words and order
-    (bindings/member_xcluster_public_door.mojo `gmm_default_public_sample`: the fitted check,
-    [n_samples' type: the schema's call stage], random_state); `call.dst` n_samples x features and `call.y`
+    is the state's random_state (None: a new seed each call, core/seed_none.mojo SEED_NONE_SPLITTER), after the
+    fitted check and [n_samples' type: the schema's call stage]; `call.dst` n_samples x features and `call.y`
     n_samples x 1 (the caller sizes them from n_samples); n_samples < 1 meets the entry's own refusal (drawn into one
     held row, as the door draws into max(n, 1) rows). The Python door switches to this form in the Python pass."""
     var schema_form = (call[].flags & MEMBER_FIT_OPTIONS) != 0 or call[].param_count == 0
@@ -517,8 +515,11 @@ def _sample(slot: _Slot, call: _Call) raises:
         if call[].param_count >= 1 and call[].params:
             n = Int(_Words(unsafe_from_address=call[].params)[0])
         if slot[].seed_none:
-            raise Error(_TEXT_SAMPLE_SEED)
-        seed = UInt64(slot[].seed)
+            # a sampler's None (core/seed_none.mojo SEED_NONE_SPLITTER, as KernelDensity.sample): new draws each
+            # call, as scikit-learn's global generator gives them
+            seed = seed_of_none(SEED_NONE_SPLITTER, "GaussianMixture.sample")
+        else:
+            seed = UInt64(slot[].seed)
     else:
         if call[].param_count != 3 or not call[].params:
             raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"

@@ -1435,13 +1435,15 @@
      ]},
 
     {"name": "p3mix_default_sample_random_state_none",
-     "fixture": "capi/tests/smoke_p3mix.h:205-215 p3mix_default: GaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=1) refused in the door's words",
+     "fixture": "capi/tests/smoke_p3mix.h:205-215 p3mix_default: GaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=8) draws components in {0, 1} grouped ascending and finite rows, and a second call draws other rows (a sampler's None: a new seed each call)",
      "estimator": "GaussianMixture",
      "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "None"}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
-       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
-        "refusal": {"text": "mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got None; it is the key of every draw (DEVIATION 2791)"}}
+       {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
+        "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
+        "expect": [{"of": "x", "differs_from": "$s1.x"}]}
      ]},
 
     {"name": "p3mix_default_sample_before_fit",
