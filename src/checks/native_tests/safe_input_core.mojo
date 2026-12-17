@@ -27,7 +27,8 @@ from core.native_archive_codec import ArchiveCodecLibraries, archive_codec_libra
 from core.native_archive_npy import native_npy_layout
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    ArchiveClass, native_archive_arima_plan, native_archive_gpr_plan, native_archive_svm_plan, native_archive_svm_tail,
+    ArchiveClass, native_archive_arima_plan, native_archive_gpc_plan, native_archive_gpr_plan, native_archive_svm_plan,
+    native_archive_svm_tail,
 )
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import (
@@ -126,6 +127,36 @@ def _bzipped_zeros() raises -> List[UInt8]:
     return packed^
 
 
+def _lzma_zeros() raises -> List[UInt8]:
+    """_ZEROS zero bytes as a ZIP LZMA member (liblzma's own LZMA1 encoder, preset 6): the version and property-size
+    words, the five property bytes, then the raw stream. Its dictionary (8 MiB) is above the member's length, so the
+    load also holds the decoder's window to the length."""
+    var slot = MutPointer[ArchiveCodecLibraries, MutUntrackedOrigin](unsafe_from_address=archive_codec_library(14))
+    ref library = slot[].lzma.value()
+    var options = List[UInt64](length=32, fill=0)  # lzma_options_lzma (112 bytes in liblzma 5), preset below
+    require(library.get_function[UInt8]("lzma_lzma_preset")(options.unsafe_ptr(), UInt32(6)) == 0, "lzma_lzma_preset")
+    var filters: List[UInt64] = [0x4000000000000001, UInt64(Int(options.unsafe_ptr())), 0xFFFFFFFFFFFFFFFF, 0]
+    var properties = List[UInt8](length=5, fill=0)
+    require(library.get_function[Int32]("lzma_properties_encode")(filters.unsafe_ptr(), properties.unsafe_ptr()) == 0,
+            "lzma_properties_encode")
+    var plain = List[UInt8](length=_ZEROS, fill=0)
+    var packed = List[UInt8](length=1 << 16, fill=0)
+    var written = List[Int](length=1, fill=0)
+    var status = library.get_function[Int32]("lzma_raw_buffer_encode")(
+        filters.unsafe_ptr(), Int(0), plain.unsafe_ptr(), len(plain), packed.unsafe_ptr(), written.unsafe_ptr(),
+        len(packed))
+    _ = len(options)
+    _ = len(filters)
+    _ = len(plain)
+    require(status == 0, "lzma_raw_buffer_encode ended with " + String(status))
+    var bytes: List[UInt8] = [9, 4, 5, 0]
+    for i in range(5):
+        bytes.append(properties[i])
+    for i in range(written[0]):
+        bytes.append(packed[i])
+    return bytes^
+
+
 def _zstd_zeros() -> List[UInt8]:
     """_ZEROS zero bytes as a Zstandard frame of repeated-byte blocks of 128 KiB (the published format)."""
     var bytes: List[UInt8] = [0x28, 0xB5, 0x2F, 0xFD, 0x00, 0x38]  # the magic, no content size, a 128 KiB window
@@ -154,6 +185,20 @@ def _valid(which: Int) raises:
         for i in range(6):
             require(Int(block.owned[i]) == want[i], "C-order element " + String(i))
         _ = len(bytes)
+        # rank 3, 4-byte items (the gather over the host's cores: every byte of an item from its Fortran place)
+        var wide = _npy(String("<i4"), True, String("(2, 3, 2)"), 48)
+        var cube = NativeArchiveDecoded()
+        cube.layout = native_npy_layout(ArchiveSpan(Int(wide.unsafe_ptr()), len(wide)), 12)
+        var cells = archive_block_of(0, cube, 12, 1)
+        require(len(cells.owned) == 48, "the C-order bytes")
+        for i in range(2):
+            for j in range(3):
+                for k in range(2):
+                    var c = i * 6 + j * 2 + k
+                    var f = i + 2 * j + 6 * k
+                    for b in range(4):
+                        require(Int(cells.owned[4 * c + b]) == 4 * f + b, "C-order byte " + String(4 * c + b))
+        _ = len(wide)
     elif which == 2:
         # no element, and dimensions that multiply: what numpy.save writes for an empty array
         var bytes = _npy(String("<f4"), False, String("(0, 1099511627776)"), 0)
@@ -161,9 +206,11 @@ def _valid(which: Int) raises:
         require(layout.count == 0 and layout.payload.size == 0, "an empty array")
         _ = len(bytes)
     else:
-        # output far past the first buffer: it grows to the member's length and holds every byte
-        var method = 8 if which == 3 else (12 if which == 4 else 93)
-        var packed = _deflated_zeros() if which == 3 else (_bzipped_zeros() if which == 4 else _zstd_zeros())
+        # output far past the first buffer (64 bytes a compressed byte and 1 MiB): bzip2, Zstandard and LZMA grow to the
+        # member's length and hold every byte; deflate is allocated whole within its codec's ratio
+        var method = 8 if which == 3 else (12 if which == 4 else (93 if which == 5 else 14))
+        var packed = _deflated_zeros() if which == 3 else (
+            _bzipped_zeros() if which == 4 else (_zstd_zeros() if which == 5 else _lzma_zeros()))
         var plain = archive_inflate(ArchiveSpan(Int(packed.unsafe_ptr()), len(packed)), method, _ZEROS)
         _ = len(packed)
         require(len(plain) == _ZEROS, "the inflated length " + String(len(plain)))
@@ -308,6 +355,29 @@ def _gap(which: Int) raises:
         var bytes = archive_zip_bytes(members)
         _ = native_archive_gpr_plan(archive_members_of(Int(bytes.unsafe_ptr()), len(bytes)))
         _ = len(bytes)
+    elif which == 16 or which == 17:
+        # GaussianProcessClassifier kernel nodes whose scale counts are -1 and 2 (they sum to meta's 1), or 2 scales
+        # counted where the table holds 1: a node's scales were read outside the table
+        var meta: List[Int] = [1, 1, 1, 1, 1, 2]
+        var kinds: List[Int] = [0, 0]
+        var kparams: List[Float64] = [1.0, 1.0]
+        var lengths: List[Int] = [-1, 2]
+        if which == 17:
+            meta[4] = 2
+            kinds = [0]
+            kparams = [1.0]
+            lengths = [2]
+        var members = List[NativeArchiveMember]()
+        members.append(archive_string(String("numeric_mode"), String("identical")))
+        members.append(archive_i64_vector(String("meta"), meta))
+        members.append(archive_i32_words(String("kinds"), kinds))
+        members.append(archive_f32_words(String("kparams"), kparams))
+        members.append(archive_i32_words(String("ls_len"), lengths))
+        var scales: List[Float64] = [1.0]
+        members.append(archive_f32_words(String("ls"), scales))
+        var bytes = archive_zip_bytes(members)
+        _ = native_archive_gpc_plan(archive_members_of(Int(bytes.unsafe_ptr()), len(bytes)), False, 0)
+        _ = len(bytes)
     else:
         # no series, so every array is empty whatever the orders say
         var members = List[NativeArchiveMember]()
@@ -323,7 +393,7 @@ def _refuses(which: Int) raises:
         "larger than any memory", "larger than any memory", "cells of no width", "length differs", "length differs",
         "length differs", "length differs", "larger than any memory", "saved outputs' classes", "does not hold the elements",
         "does not hold the elements", "does not hold the elements", "does not hold the elements", "the fitted shape holds",
-        "malformed kernel spec", "records 0 series",
+        "malformed kernel spec", "records 0 series", "kernel arrays disagree", "kernel arrays disagree",
     ]
     var words = String("")
     try:
@@ -365,11 +435,11 @@ def test_svc_layout_rows() raises:
 
 
 def test_valid_inputs() raises:
-    check_cases("valid inputs", 6, _valid)
+    check_cases("valid inputs", 7, _valid)
 
 
 def test_gaps_refused() raises:
-    check_cases("hand-made hostile inputs", 16, _refuses)
+    check_cases("hand-made hostile inputs", 18, _refuses)
 
 
 def main() raises:

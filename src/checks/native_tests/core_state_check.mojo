@@ -49,8 +49,11 @@ from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
 from core.member_meta_archive import (
-    _Head, _Reader, _folds_whole, _foreign_inside, _labels_whole, _words_own_memory, META_FOREIGN_DEPTH_CAP,
+    _Head, _Reader, _Writer, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
+    META_FOREIGN_DEPTH_CAP,
 )
+from core.archive_member_common import ArchiveLoad
+from core.archive_load_state import archive_load_state
 from core.member_abi import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.member_labels_types import MemberLabels
@@ -272,6 +275,28 @@ def _hostile(which: Int) raises:
         var head = _Head()
         head.family = MEMBER_FAMILY_MIXEDMODELS  # its NEW words may name the address of an array
         _words_own_memory(head)
+    elif which == 7:
+        # a search's grid entry naming dict 2^40: the grid was laid out dict by dict up to it
+        var w = _Writer()
+        w.text(String("BayesianRidge"))
+        w.word(0)  # the fitted mark
+        w.word(0)  # no named values
+        w.word(1)  # one grid entry
+        w.word(1 << 40)
+        var r = _Reader(Int(w.bytes.unsafe_ptr()), 0, len(w.bytes))
+        _ = _read_settings(r, 0)
+        _ = len(w.bytes)  # read in place above
+    elif which == 8:
+        # a model file's two outputs counting -4 and 8 of its 4 labels: the load tail's tables read before and past them
+        var load = ArchiveLoad(String("KNeighborsClassifier"))
+        load.mode = -1
+        load.labels_i64([0, 1, 2, 3])
+        load.class_counts = [-4, 8]
+        var made = archive_load_state(load^, ARCHIVE_DEVICE_DEFAULT)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
+        var h = member_state_mint(made.plan.copy(), made.state, record^)  # loaded (not refused): freed as any state
+        member_state_free(member_state_find(h)[].family, h)
     else:
         var tree = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
         for _ in range(300):  # lists of 2^55 children each: the count of nodes owed wrapped
@@ -286,7 +311,7 @@ def test_hostile_saved_values_are_refused() raises:
     _folds_whole([Int64(0), Int64(1), Int64(2)], [1, 1, 3])  # whole folds, one of them empty
     _folds_whole(List[Int64](), List[Int]())
     var words: List[String] = ["fold 1 ends", "fold 1 ends", "a saved fold holds", "of other libraries", "fewer class labels",
-        "which no meta-estimator fits", "more children"]
+        "which no meta-estimator fits", "more children", "grid dict index", "fewer than their saved classes"]
     for which in range(len(words)):  # a few compares each
         var said = String("")
         try:

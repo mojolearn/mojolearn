@@ -70,10 +70,11 @@ def archive_codec_library(method: Int) raises -> Int:
 
 
 def _archive_output(raw: ArchiveSpan, expected: Int) -> List[UInt8]:
-    """The first output buffer of one member: its directory length and one byte (a stream that gives more is seen), but
-    no more than 64 bytes per compressed byte and 1 MiB. The directory length is a number of the file, so the rest is
-    only allocated as output arrives (`_archive_output_grow`); most arrays compress less than 64 times and get the
-    one whole allocation here."""
+    """The first output buffer of one bzip2, LZMA or Zstandard member (codecs whose greatest ratio is far above what a
+    file backs: deflate's 1032 is trusted whole, `archive_inflate_deflate`): its directory length and one byte (a
+    stream that gives more is seen), but no more than 64 bytes per compressed byte and 1 MiB. The directory length is
+    a number of the file, so the rest is only allocated as output arrives (`_archive_output_grow`); most arrays
+    compress less than 64 times and get the one whole allocation here."""
     var first = expected + 1
     if raw.size < (first - _ARCHIVE_OUTPUT_FIRST) // 64:
         first = raw.size * 64 + _ARCHIVE_OUTPUT_FIRST
@@ -101,16 +102,20 @@ def archive_inflate_deflate(raw: ArchiveSpan, expected: Int) raises -> List[UInt
     var ptr = state.unsafe_ptr()
     var u32 = ptr.bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
+    # Deflate cannot expand past 1032 output bytes per input byte (one 258-byte match per two bits): the codec's true
+    # greatest ratio. A directory length beyond it (a corrupt ZIP64 size word) is refused in the words the stream end
+    # gives; within it the length is backed by the bytes present, so the output is the ONE whole allocation (no growth,
+    # no copy, as before: audit w460a). Tested before the stream is made, so nothing is left to end.
+    if raw.size <= (9223372036854775807 - 1024) // 1032 and expected > raw.size * 1032 + 1024:
+        raise Error("ZIP member length differs from its directory")
     var status = library.get_function[Int32]("inflateInit2_")(ptr, Int32(-15), version, Int32(112))
     if status != 0:
         raise Error("native archive: zlib initialization failed: " + String(status))
-    var bytes = _archive_output(raw, expected)
+    var bytes = List[UInt8](length=expected + 1, fill=0)
     var input_at = 0
     var output_at = 0
     try:
         while True:
-            if output_at == len(bytes):  # full, and not past the directory length (refused below)
-                _archive_output_grow(bytes, expected)
             var input_size = min(raw.size - input_at, 0xFFFFFFFF)
             var output_size = min(len(bytes) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(raw.address + input_at)
