@@ -70,6 +70,9 @@ from autograd.program_device_execution import device_nan_words
 from core.native_archive_write import NativeArchiveMember
 from core.fitted_digest import fitted_digest_hex
 from core.segmented_sort import float_to_sortable
+from neighbors.impl.matrix.detail.select_warpsort import twiddle_in as warpsort_twiddle_in  # case 13 (w451a-audit)
+from neighbors.impl.matrix.detail.select_radix import twiddle_in as radix_twiddle_in
+from core.host_simd_identical import twiddle_v
 from sequence.ops import Args
 from core.f32_pointer import FP
 from autograd.nn_losses3_ops import op_nnl3_kept_safe, op_nnl3_kept_nan
@@ -502,6 +505,19 @@ def _sort_case() raises:
         require(canon > inf_key, "a NaN sorts after +inf")
         for i in range(len(nans)):
             require(float_to_sortable(nans[i]) == canon, "NaN word " + hex(Int(nans[i])) + " has the one NaN key")
+        # lane w451a-audit: the kNN selection keys, the device warpsort's and radix's and the host select's, read a
+        # NaN distance by value the same way (one key, after +inf), so the host column and every vendor select alike
+        var w_inf = warpsort_twiddle_in(bitcast[DType.float32](UInt32(0x7F800000)))
+        var w_one = warpsort_twiddle_in(bitcast[DType.float32](UInt32(0x7FC00000)))
+        var r_one = radix_twiddle_in(bitcast[DType.float32](UInt32(0x7FC00000)), True)
+        var h_one = twiddle_v[1](SIMD[DType.float32, 1](bitcast[DType.float32](UInt32(0x7FC00000))))[0]
+        require(w_one > w_inf, "warpsort: a NaN distance after +inf")
+        require(w_one == r_one and w_one == h_one, "device and host keys of the one NaN agree")
+        for i in range(len(nans)):
+            var x = bitcast[DType.float32](nans[i])
+            require(warpsort_twiddle_in(x) == w_one, "warpsort key of NaN " + hex(Int(nans[i])))
+            require(radix_twiddle_in(x, True) == r_one, "radix key of NaN " + hex(Int(nans[i])))
+            require(twiddle_v[1](SIMD[DType.float32, 1](x))[0] == h_one, "host key of NaN " + hex(Int(nans[i])))
 
 
 def _masked_mean_case() raises:
