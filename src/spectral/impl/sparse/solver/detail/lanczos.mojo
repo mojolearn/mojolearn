@@ -2848,8 +2848,8 @@ def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
         return config.seed
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         raise Error(
-            "lanczos: seed=None selects std::random_device, which is not"
-            " reproducible; pass a seed (DEVIATION 772)"
+            "lanczos: seed=None draws a start vector that is not"
+            " reproducible; pass a seed"
         )
     else:
         # lane seeds: the one meaning of a None seed (core/seed_none.mojo), not the clock (two solves in one clock

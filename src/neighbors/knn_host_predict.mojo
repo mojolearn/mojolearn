@@ -911,7 +911,7 @@ def host_knn_search(
                 "knn_search: metric='cosine' but index row "
                 + String(zi)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
         var zq = cosine_zero_norm_row(queries, n_queries, d)
         if zq >= 0:
@@ -919,7 +919,7 @@ def host_knn_search(
                 "knn_search: metric='cosine' but query row "
                 + String(zq)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
     # DEVIATION 2920 (lane/infer-speed-classical, 2026-09-17): the query
     # rows are split into contiguous tasks (`core/host_predict_threads.
@@ -1148,7 +1148,7 @@ def host_distance_weights(
                 " distance "
                 + String(dist[base])
                 + "), so the row's normalizer is zero on an FTZ column and"
-                " not on a denormal-honoring one (DEVIATION 555)"
+                " not on a denormal-honoring one; rescale the data or use weights='uniform'"
             )
     return w^
 

@@ -240,9 +240,10 @@ def knn_metric_from_name(name: String) raises -> Int:
     if name == "haversine":
         raise Error(
             "mojolearn k-NN: metric='haversine' is in cuML's"
-            " VALID_METRICS['brute'] but is NOT IMPLEMENTED: it needs arcsin,"
-            " and checks/numerics.mojo carries no pinned arcsin (a vendor asin"
-            " is a last-bit vendor choice, IDENTITY_PATHS row 12)"
+            " VALID_METRICS['brute'] but is NOT IMPLEMENTED: it needs an arcsin"
+            " that gives the same bits on every vendor, which this library does"
+            " not have yet; convert the coordinates to 3-D unit vectors and use"
+            " metric='euclidean' (the chord length orders neighbours the same way)"
         )
     raise Error("mojolearn k-NN: unknown metric '" + name + "'")
 from neighbors.checks.radius_distances import rbc_edge_distances
@@ -633,7 +634,7 @@ def _knn_search_plan(
                 "knn_search: metric='cosine' but index row "
                 + String(zi)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
         if queries_on_device:
             raise Error(
@@ -646,7 +647,7 @@ def _knn_search_plan(
                 "knn_search: metric='cosine' but query row "
                 + String(zq)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
 
     var devices = knn_device_count(dplan, n_queries, knn_method)
@@ -1185,7 +1186,7 @@ def knn_self_search_slot(
                 "knn_search: metric='cosine' but index row "
                 + String(zi)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
     var trace = IdentityTrace()
     var retained = List[DeviceBuffer[DType.uint32]]()
@@ -1230,7 +1231,7 @@ def knn_search_slot_queries(
                 "knn_search: metric='cosine' but index row "
                 + String(zi)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
         var zq = device_first_zero_row(ctx, queries, n_queries, n_features)
         if zq >= 0:
@@ -1238,7 +1239,7 @@ def knn_search_slot_queries(
                 "knn_search: metric='cosine' but query row "
                 + String(zq)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
     var trace = IdentityTrace()
     var retained = List[DeviceBuffer[DType.uint32]]()
@@ -1669,7 +1670,7 @@ def _knn_search_on_device_index(
                     "knn_search: metric='cosine' but " + ("index row " + String(zi) if zi >= 0
                     else "query row " + String(zq))
                     + " is all zeros; cosine distance divides by ||x|| and is"
-                    " undefined at the origin (DEVIATION 553)"
+                    " undefined at the origin; drop the zero rows or use another metric"
                 )
     elif self_queries:
         # the index rows themselves, on the device (no host words, no upload; lane vdf-xm-wire)

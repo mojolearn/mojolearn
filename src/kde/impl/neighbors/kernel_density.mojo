@@ -241,7 +241,7 @@ def kde_validate_data(
             raise Error(
                 "kde: metric='cosine' but " + what + " row " + String(zr)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
     var bound = Float32(0.0)
     var bounded = metric == DIST_L2_EXPANDED
@@ -255,14 +255,15 @@ def kde_validate_data(
             raise Error(
                 "kde: " + what + " contains " + ("NaN" if v != v else "infinity")
                 + " at row " + String(i // n_features) + ", column "
-                + String(i % n_features) + " (DEVIATION 604)"
+                + String(i % n_features) + "; remove or impute it first"
             )
         if bounded and abs(v) >= bound:
             raise Error(
                 "kde: metric='sqeuclidean' needs |" + what + "| < 2^63/sqrt("
                 + String(n_features) + ") so the expanded identity cannot form"
                 " inf - inf; row " + String(i // n_features) + ", column "
-                + String(i % n_features) + " is " + String(v) + " (DEVIATION 604)"
+                + String(i % n_features) + " is " + String(v)
+                + "; rescale the data or use metric='euclidean'"
             )
 
 
@@ -313,7 +314,7 @@ def kde_validate_data_ptr(
             raise Error(
                 "kde: metric='cosine' but " + what + " row " + String(zr)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
     var bound = Float32(0.0)
     var bounded = metric == DIST_L2_EXPANDED
@@ -342,14 +343,15 @@ def kde_validate_data_ptr(
             raise Error(
                 "kde: " + what + " contains " + ("NaN" if v != v else "infinity")
                 + " at row " + String(i // n_features) + ", column "
-                + String(i % n_features) + " (DEVIATION 604)"
+                + String(i % n_features) + "; remove or impute it first"
             )
         if bounded and abs(v) >= bound:
             raise Error(
                 "kde: metric='sqeuclidean' needs |" + what + "| < 2^63/sqrt("
                 + String(n_features) + ") so the expanded identity cannot form"
                 " inf - inf; row " + String(i // n_features) + ", column "
-                + String(i % n_features) + " is " + String(v) + " (DEVIATION 604)"
+                + String(i % n_features) + " is " + String(v)
+                + "; rescale the data or use metric='euclidean'"
             )
         i += 1
 
@@ -975,7 +977,7 @@ def kde_fit_validate(
     if bandwidth < KDE_MIN_BANDWIDTH:
         raise Error(
             "bandwidth=" + String(bandwidth)
-            + " is below 2^-63: h*h underflows float32 (DEVIATION 604)"
+            + " is below 2^-63: h*h underflows float32; pass a larger bandwidth"
         )
     if kernel < 0 or kernel >= KDE_N_KERNELS:
         raise Error("invalid kernel: value " + String(kernel))
@@ -1011,7 +1013,7 @@ def kde_fit_validate(
                 raise Error(
                     "sample_weight[" + String(i) + "]=" + String(weights[i])
                     + " is subnormal or infinite: log(w) is not finite in"
-                    " float32 (DEVIATION 604)"
+                    " float32; pass positive normal weights"
                 )
 
 
@@ -2094,7 +2096,7 @@ def kde_score_samples_tiled_identical(
         and metric != DIST_LINF
     ):
         raise Error(
-            "kde: the tiled pass (DEVIATION 2625) takes euclidean, l1 or"
+            "kde: the tiled pass takes euclidean, l1 or"
             " chebyshev; metric value " + String(metric)
         )
     if elem_tpb <= 0 or lse_tpb <= 0 or q_tpb <= 0 or chunk_rows_in <= 0:
@@ -2547,7 +2549,7 @@ def kde_score_samples_fused_identical(
         and metric != DIST_LINF
     ):
         raise Error(
-            "kde: the fused pass (DEVIATION 2690) takes euclidean, l1 or"
+            "kde: the fused pass takes euclidean, l1 or"
             " chebyshev; metric value " + String(metric)
         )
     if elem_tpb <= 0 or lse_tpb <= 0 or q_tpb <= 0 or chunk_rows_in <= 0 or sum_tpb <= 0:
@@ -2559,7 +2561,7 @@ def kde_score_samples_fused_identical(
         and k_cells != 8 and k_cells != 16 and k_cells != 32
     ):
         raise Error(
-            "kde: DEVIATION 2690's k_cells must be 1, 2, 4, 8, 16 or 32, got "
+            "kde: the fused pass's k_cells must be 1, 2, 4, 8, 16 or 32, got "
             + String(k_cells)
         )
     var helpers = KDE_TILED_CELL // k_cells

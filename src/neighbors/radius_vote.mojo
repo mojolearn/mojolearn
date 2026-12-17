@@ -279,8 +279,8 @@ def rn_weight_refuse(flag: Int) raises:
                     "produce; refusing rather than weighting it")
     if flag != 0:
         raise Error("knn weights='distance': every neighbour of a query row has 1/d that underflows float32, so "
-                    "the row's normalizer is zero on an FTZ column and not on a denormal-honoring one "
-                    "(DEVIATION 555)")
+                    "the row's normalizer is zero on an FTZ column and not on a denormal-honoring one; "
+                    "rescale the data or use weights='uniform'")
 
 
 # ------------------------------------------------------------------ host column

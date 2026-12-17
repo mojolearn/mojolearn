@@ -294,7 +294,7 @@ def knn_refuse_minkowski(cls_name: String, status: Int, p_repr: String) raises:
     if status == KNN_MINKOWSKI_SUBNORMAL:
         raise Error("mojolearn " + cls_name + ": metric='minkowski' p=" + p_repr + " is "
                     + "subnormal in float32; the flush policy differs by vendor "
-                    + "so this cannot be one arithmetic (DEVIATION 552)")
+                    + "so this cannot be one arithmetic; pass a larger p")
 
 
 def knn_check_metric_input(cls_name: String, metric: Int, x_address: Int, count: Int) raises:

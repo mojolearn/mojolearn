@@ -1682,10 +1682,9 @@ struct LlamaKVCache(Movable):
                 + String(s_max)
                 + " exceeds the absolute-position ceiling "
                 + String(max_positions)
-                + " (the model's max_positions, DEVIATION 2933; at the"
-                + " default it is DEVIATION 812's 8192, the Cody-Waite"
-                + " domain of _cephes_sincosf_core, shared by portable_sinf"
-                + " and portable_cosf)"
+                + " (the model's max_positions; at the default it is 8192,"
+                + " the range on which the rotary sine and cosine are exact);"
+                + " pass a smaller s_max"
             )
         self.b = b
         self.n_kv = dims.n_kv
@@ -2633,10 +2632,9 @@ def llama_refuse_rope_angle_domain(
             + String(worst_i)
             + " at "
             + String(worst)
-            + ", at or beyond the Cody-Waite ceiling of"
-            + " _cephes_sincosf_core (8192.0; DEVIATION 812 restated as"
-            + " DEVIATION 2933). Fewer positions, a rope_scaling factor or"
-            + " a wider reduction in checks/numerics.mojo are the exits"
+            + ", at or beyond 8192.0, the range on which the rotary sine"
+            + " and cosine are exact. Use fewer positions or a rope_scaling"
+            + " factor"
         )
 
 
@@ -2759,8 +2757,8 @@ struct LlamaRopeTable(Movable):
                 + String(p_max)
                 + " exceeds the absolute-position ceiling "
                 + String(opts.max_positions)
-                + " (the model's max_positions, DEVIATION 2933; contract"
-                + " section 3's DEVIATION 812 at the default)"
+                + " (the model's max_positions, 8192 at the default);"
+                + " pass a smaller p_max"
             )
         self.rope_dim = opts.rope_dim_of(dims.head_dim)
         self.half = self.rope_dim // 2
@@ -5843,9 +5841,8 @@ def llama_decoder_layer_forward_planted(
             + String(pos0)
             + " but the cache already holds "
             + String(kv.s)
-            + " positions. Cache slot j IS absolute position j (DEVIATION"
-            + " 1028); a mismatch gives a card that is internally"
-            + " consistent and positionally wrong"
+            + " positions. Cache slot j is absolute position j, so pass"
+            + " pos0 equal to the number of positions the cache holds"
         )
     if kv.s + l > kv.s_max:
         raise Error(
@@ -5882,8 +5879,7 @@ def llama_decoder_layer_forward_planted(
             + String(pos0 + l - 1)
             + " reaches the model's max_positions ceiling "
             + String(w.opts.max_positions)
-            + " (DEVIATION 2933; contract section 3's DEVIATION 812 at the"
-            + " default)"
+            + " (8192 at the default); use a shorter sequence"
         )
     if rope.rope_dim != w.opts.rope_dim_of(dims.head_dim) or rope.half != rope.rope_dim // 2:
         raise Error(

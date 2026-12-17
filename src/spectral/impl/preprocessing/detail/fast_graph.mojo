@@ -586,8 +586,8 @@ def _bitmap_graph(
     ctx.synchronize()
     if tot.unsafe_ptr()[0] != 0:
         raise Error(
-            "connectivity_graph: a kNN row holds a repeated neighbor --"
-            " refused by name (DEVIATION 775)"
+            "connectivity_graph: a kNN row holds a repeated neighbor;"
+            " give each neighbor of a row once"
         )
     var nnz = Int(tot.unsafe_ptr()[1])
     _ = tot^
@@ -672,8 +672,8 @@ def fast_knn_graph(
     ctx.synchronize()
     if tot.unsafe_ptr()[0] != 0:
         raise Error(
-            "connectivity_graph: a kNN row holds a repeated neighbor --"
-            " refused by name (DEVIATION 775)"
+            "connectivity_graph: a kNN row holds a repeated neighbor;"
+            " give each neighbor of a row once"
         )
     var nnz = Int(tot.unsafe_ptr()[1])
     var n_extra = Int(tot.unsafe_ptr()[2])

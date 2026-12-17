@@ -73,7 +73,7 @@
           "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
           "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
           "nan_refused": true,
-          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic (DEVIATION 552)",
+          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic; pass a larger p",
           "stage": "fit",
           "value": "float",
           "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
@@ -276,7 +276,7 @@
           "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
           "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
           "nan_refused": true,
-          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic (DEVIATION 552)",
+          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic; pass a larger p",
           "stage": "fit",
           "value": "float",
           "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
@@ -476,7 +476,7 @@
           "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
           "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
           "nan_refused": true,
-          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic (DEVIATION 552)",
+          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic; pass a larger p",
           "stage": "fit",
           "value": "float",
           "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."

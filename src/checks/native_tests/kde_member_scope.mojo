@@ -17,7 +17,7 @@ Data: a SplitMix64 stream (uniform [0, 4)), 96 rows x 3, folds 0..63 / 64..95 as
 kernel, bandwidth 0.75; metrics euclidean, cosine and sqeuclidean (lane vdf-scope-cluster4: the cosine zero-row
 rule and the sqeuclidean bound run on the device over the slot, so those two keep the resident-store path).
 Refusal words (lane vdf-scope-cluster5): under cosine and sqeuclidean a NaN in the test fold (row 70, column 1)
-refuses with the host pass's words, "kde: query contains NaN at row 6, column 1 (DEVIATION 604)", on every arm.
+refuses with the host pass's words, "kde: query contains NaN at row 6, column 1; remove or impute it first", on every arm.
 """
 from std.math import nan
 from std.testing import TestSuite
@@ -188,7 +188,7 @@ def _nan_words(device: Bool, metric: Float64) raises:
     var x = _uniform4(20261124)
     x[70 * _D + 1] = nan[DType.float32]()
     var route = _route(device)
-    var want = "kde: query contains NaN at row 6, column 1 (DEVIATION 604)"
+    var want = "kde: query contains NaN at row 6, column 1; remove or impute it first"
     var plain = _refusal(route, x, metric, False, -1, 0)
     require(want in plain, "plain fold rows refuse a NaN query in the host pass's words: " + plain)
     var host_index = _refusal(route, x, metric, True, -1, 0)

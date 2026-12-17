@@ -747,7 +747,7 @@ def gemm_tn(
                     + String(k)
                     + ": this entry is the Gram case x^T . x with one"
                     + " operand and one width, so m must equal n."
-                    + " IDENTITY_PATHS row 27."
+                    + " Use the general product for other shapes."
                 )
             gemm_tn_identical_v1(plan, ctx, z, x, xt2, m, k)
             return
