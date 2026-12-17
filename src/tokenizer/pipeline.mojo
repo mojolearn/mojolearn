@@ -32,7 +32,7 @@ from tokenizer.decode_steps import (
     decode_byte_level, decode_byte_level_bytes, decode_bpe, decode_byte_fallback, decode_ctc, decode_fuse,
     decode_metaspace, decode_replace, decode_strip,
 )
-from tokenizer.impl.unicode_steps import StepTables
+from tokenizer.impl.unicode_steps import StepTables, char_at
 from tokenizer.normalize_steps import (
     normalize_byte_level, normalize_form_step, normalize_lowercase, normalize_prepend, normalize_replace,
     normalize_strip,
@@ -209,8 +209,9 @@ def pipeline_close_added(mut p: Pipeline) raises:
 
 def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special: Bool) raises -> Pieces:
     """The text's pieces after every step before the model: what the model
-    reads. `is_text` False (encode_bytes): the normalization forms are skipped,
-    since bytes need not be text; every other step reads any bytes."""
+    reads. `is_text` False (encode_bytes): the bytes need not be UTF-8, so the
+    normalization forms run over their well-formed stretches
+    (`form_over_valid_runs`); every other step reads any bytes."""
     return _pre_run(p, pipeline_sections(p, text, is_text, allow_special))
 
 
@@ -227,14 +228,39 @@ def pipeline_sections(p: Pipeline, text: List[UInt8], is_text: Bool, allow_speci
         var section = List[UInt8](Span(raw.text)[raw.starts[k] : raw.end(k)])
         var at_start = raw.at_start[k]
         for s in range(len(p.normalizer)):  # small-loop(the normalizer's steps)
-            if not is_text and p.normalizer[s].kind <= NORM_NFKD:
-                continue
             var rewritten = List[UInt8](capacity=len(section) + 8)
-            if not normalizer_apply(p.normalizer[s], p.tables, Span(section), rewritten):
+            if not is_text and p.normalizer[s].kind <= NORM_NFKD:
+                form_over_valid_runs(p.normalizer[s], p.tables, Span(section), rewritten)
+            elif not normalizer_apply(p.normalizer[s], p.tables, Span(section), rewritten):
                 at_start = False
             section = rewritten^
         p.added.split(Span(section), False, not at_start, allow_special, p.tables, pieces)
     return pieces^
+
+
+def form_over_valid_runs(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
+    """A normalization form (NFC, NFD, NFKC, NFKD) over bytes that need not be UTF-8 (encode_bytes), appended to
+    `dst`: each stretch of well-formed characters normalized as the text it is, and each byte that starts no
+    well-formed sequence kept as it stands between them, a character of its own that nothing composes with (a mark
+    after it stays a mark). Valid UTF-8 is one stretch, so encode_bytes of a text's bytes is encode of the text."""
+    var run = 0
+    var i = 0
+    while i <= len(text):  # small-loop(one section's characters: one pass)
+        var bad = False
+        var width = 1
+        if i < len(text):
+            var s = char_at(text, i)
+            bad = s[0] < 0
+            width = s[1]
+        if i == len(text) or bad:
+            if i > run:
+                var part = List[UInt8]()
+                _ = normalizer_apply(step, tables, text[run:i], part)
+                dst.extend(Span(part))
+            if bad:
+                dst.append(text[i])
+            run = i + 1
+        i += width
 
 
 def _pre_run(p: Pipeline, var pieces: Pieces) raises -> Pieces:

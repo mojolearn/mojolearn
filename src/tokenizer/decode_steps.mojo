@@ -60,11 +60,14 @@ def _hex_digit(c: UInt8) -> Int:
 
 
 def _byte_of(token: Span[UInt8, _]) -> Int:
-    """The byte a token `<0xHH>` spells, or -1."""
+    """The byte a token `<0xHH>` spells, or -1: the library reads the two characters with Rust's
+    `u8::from_str_radix(.., 16)` (decoders/byte_fallback.rs:30-31), which also takes a `+` before one digit."""
     if len(token) != 6 or token[0] != 60 or token[1] != 48 or token[2] != 120 or token[5] != 62:
         return -1
-    var high = _hex_digit(token[3])
     var low = _hex_digit(token[4])
+    if token[3] == 43:  # '+'
+        return low
+    var high = _hex_digit(token[3])
     return 16 * high + low if high >= 0 and low >= 0 else -1
 
 
@@ -146,10 +149,18 @@ def decode_metaspace(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) ra
 
 
 def _replaced(token: Span[UInt8, _], pattern: List[UInt8], content: Span[UInt8, _]) -> List[UInt8]:
-    """Every occurrence of `pattern` replaced; the token as it is when the
-    pattern is empty."""
+    """Rust's `str::replace` (decoders/bpe.rs:34, ctc.rs:50-53): every occurrence of `pattern` replaced; an empty
+    pattern occurs before every character and at the end, so `content` is put there."""
     if len(pattern) == 0:
-        return List[UInt8](token)
+        var put = List[UInt8](capacity=len(token) + (len(token) + 1) * len(content))
+        var i = 0
+        while i < len(token):  # small-loop(one token's characters)
+            put.extend(content)
+            var stop = i + char_at(token, i)[1]
+            put.extend(token[i:stop])
+            i = stop
+        put.extend(content)
+        return put^
     return replace_all(token, Span(pattern), content)
 
 

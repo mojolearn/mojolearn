@@ -965,7 +965,33 @@ def hf_tok_from_pretrained(path: String, device: String) raises -> HfTokenizer:
 # ---------------------------------------------------------------- the methods
 
 
-def _nfc_text(t: HfTokenizer, data: List[UInt8], allow: Bool) raises -> List[UInt8]:
+def _nfc_runs(t: HfTokenizer, data: Span[UInt8, _], is_text: Bool) raises -> List[UInt8]:
+    """NFC of a text; of encode_bytes' bytes (`is_text` False) over each well-formed stretch, a byte that starts no
+    well-formed sequence kept as it stands between them (tokenizer/pipeline.mojo `form_over_valid_runs`, the same
+    rule): valid UTF-8 is one stretch, so encode_bytes of a text's bytes is encode of the text."""
+    if is_text:
+        return nfc_normalize(t.tables, data)
+    var made = List[UInt8](capacity=len(data))
+    var run = 0
+    var i = 0
+    while i <= len(data):  # small-loop(one text's characters: one pass, encode_bytes only)
+        var bad = False
+        var width = 1
+        if i < len(data):
+            var s = char_at(data, i)
+            bad = s[0] < 0
+            width = s[1]
+        if i == len(data) or bad:
+            if i > run:
+                made.extend(nfc_normalize(t.tables, data[run:i]))
+            if bad:
+                made.append(data[i])
+            run = i + 1
+        i += width
+    return made^
+
+
+def _nfc_text(t: HfTokenizer, data: List[UInt8], allow: Bool, is_text: Bool) raises -> List[UInt8]:
     """The NFC of a text as the pipeline takes it: the added tokens stand in the raw text, so what follows one is
     normalized apart from it (a mark after a token does not compose with the token's last character)."""
     var n = len(data)
@@ -980,11 +1006,11 @@ def _nfc_text(t: HfTokenizer, data: List[UInt8], allow: Bool) raises -> List[UIn
                 continue
             p += t.tok.sp_length[r]
             if p < n and data[p] >= 0x80:
-                made.extend(nfc_normalize(t.tables, Span(data)[cut:p]))
+                made.extend(_nfc_runs(t, Span(data)[cut:p], is_text))
                 cut = p
     if cut == 0:
-        return nfc_normalize(t.tables, Span(data))
-    made.extend(nfc_normalize(t.tables, Span(data)[cut:n]))
+        return _nfc_runs(t, Span(data), is_text)
+    made.extend(_nfc_runs(t, Span(data)[cut:n], is_text))
     return made^
 
 
@@ -995,8 +1021,8 @@ def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special:
     var ids: List[Int]
     if t.pipe:
         ids = vocab_ids_sabotage(_pipe_ids(t, data, is_text, allow))
-    elif is_text and t.nfc and not nfc_is_ascii(Span(data)):
-        ids = _encode_bytes(t, _nfc_text(t, data, allow), allow)
+    elif t.nfc and not nfc_is_ascii(Span(data)):
+        ids = _encode_bytes(t, _nfc_text(t, data, allow, is_text), allow)
     else:
         ids = _encode_bytes(t, data, allow)
     if not t.simple_post:

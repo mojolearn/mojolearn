@@ -481,6 +481,19 @@ def _unit_added() raises:
     var hidden = _token(256, String("<e>"), True, False) + "," + _token(257, String("e"), False, False)
     t = _load(_file(String("null"), String(_BYTES_CUT), String(_BYTES_DECODER), hidden, bytes_model), False)
     require(Bool(t.pipe), "a token inside a special one runs on the pipeline")
+    # encode_bytes runs the normalization forms over the well-formed stretches: "e" + U+0301 composes to é as encode
+    # gives it; a byte FF between them is a character of its own, and the mark after it stays (both bodies)
+    for body in range(2):  # small-loop(the tables, then the pipeline)
+        var nfc = _load(_file(String("{\"type\":\"NFC\"}"), String(_BYTES_CUT), String(_BYTES_DECODER), String(""),
+                              bytes_model), body == 1)
+        var joined: List[UInt8] = [0x65, 0xCC, 0x81]
+        var composed = hf_tok_encode(nfc, joined, False, False, True)
+        var want_composed: List[Int] = [0xC3, 0xA9]
+        require(_equal(composed, want_composed), "encode_bytes of e + U+0301: " + _ids_text(composed))
+        var broken: List[UInt8] = [0x65, 0xFF, 0xCC, 0x81]
+        var kept = hf_tok_encode(nfc, broken, False, False, True)
+        var want_kept: List[Int] = [0x65, 0xFF, 0xCC, 0x81]
+        require(_equal(kept, want_kept), "encode_bytes of e FF U+0301: " + _ids_text(kept))
     var plain = hf_tok_encode(t, string_bytes(String("<e>e")), True, False, False)
     var want: List[Int] = [60, 101, 62, 257]
     require(_equal(plain, want), "a special token passed over whole: " + _ids_text(plain))
