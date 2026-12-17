@@ -30,6 +30,7 @@ tensor's bytes into the buffer that becomes the caller's RESULT field (no second
 widening writes the float32 buffer once, across the host's cores, as the door's). The shards are opened once per
 checkpoint and kept. Serial by nature: one file's header, one tensor's bytes per call (the widening is parallel).
 """
+from std.builtin.sort import sort
 from std.os import listdir
 from std.os.path import getsize, isdir, isfile
 from core.native_json_value import (
@@ -200,7 +201,30 @@ def st_file_open(path: String) raises -> StFile:
             shape.append(_st_int(doc, json_item(doc, shape_node, j)))
         f.by_name[name] = len(f.infos)
         f.infos.append(StInfo(name, _st_string(doc, dtype_node), shape^, begin, end, path))
+    _st_spans_disjoint(f)
     return f^
+
+
+def _st_spans_disjoint(f: StFile) raises:
+    """No two tensors' data ranges overlap (lane w464, 2026-12-17: the format lays them end to end and the reference
+    library refuses any other layout, so no valid file is refused; two names over one range would let a write through
+    one tensor show in another). Once per file open, after every entry is admitted (`checkpoint_offsets_check` has put
+    each range inside the data section): the begins and the ends sorted apart, then one pass. The ranges are disjoint
+    exactly when every begin after the first is at or past the end before it in sorted order (a zero-length tensor
+    overlaps nothing)."""
+    var n = len(f.infos)
+    if n < 2:
+        return
+    var begins = List[Int](capacity=n)
+    var ends = List[Int](capacity=n)
+    for i in range(n):  # driver-loop: over the header's tensors, once per file open
+        begins.append(f.infos[i].begin)
+        ends.append(f.infos[i].end)
+    sort(begins)
+    sort(ends)
+    for i in range(1, n):  # driver-loop: over the header's tensors, once per file open
+        if begins[i] < ends[i - 1]:
+            raise Error("ValueError: safetensors: two tensors' data_offsets overlap")
 
 
 def st_read_info(info: StInfo, data_start: Int, data_size: Int, bf16: String) raises -> StTensor:
