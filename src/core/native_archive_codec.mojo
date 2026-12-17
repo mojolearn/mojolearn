@@ -15,6 +15,8 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import ArchiveLibraries, archive_zlib
 
 comptime _LzmaOptions = MutPointer[UInt8, MutUntrackedOrigin]
+#: The least first output buffer (`_archive_output`).
+comptime _ARCHIVE_OUTPUT_FIRST = 1 << 20
 
 
 struct ArchiveCodecLibraries(Defaultable, Movable):
@@ -67,10 +69,26 @@ def archive_codec_library(method: Int) raises -> Int:
     return Int(slot)
 
 
+def _archive_output(raw: ArchiveSpan, expected: Int) -> List[UInt8]:
+    """The first output buffer of one member: its directory length and one byte (a stream that gives more is seen), but
+    no more than 64 bytes per compressed byte and 1 MiB. The directory length is a number of the file, so the rest is
+    only allocated as output arrives (`_archive_output_grow`); most arrays compress less than 64 times and get the
+    one whole allocation here."""
+    var first = expected + 1
+    if raw.size < (first - _ARCHIVE_OUTPUT_FIRST) // 64:
+        first = raw.size * 64 + _ARCHIVE_OUTPUT_FIRST
+    return List[UInt8](length=first, fill=0)
+
+
+def _archive_output_grow(mut bytes: List[UInt8], expected: Int):
+    """A full output buffer doubled, to at most the directory length and one byte."""
+    bytes.resize(min(expected + 1, 2 * len(bytes)), UInt8(0))
+
+
 def _archive_stream_result(var bytes: List[UInt8], written: Int, expected: Int) raises -> List[UInt8]:
     if written != expected:
         raise Error("ZIP member length differs from its directory")
-    _ = bytes.pop()
+    bytes.resize(expected, UInt8(0))
     return bytes^
 
 
@@ -86,19 +104,13 @@ def archive_inflate_deflate(raw: ArchiveSpan, expected: Int) raises -> List[UInt
     var status = library.get_function[Int32]("inflateInit2_")(ptr, Int32(-15), version, Int32(112))
     if status != 0:
         raise Error("native archive: zlib initialization failed: " + String(status))
-    # Deflate cannot expand past 1032 output bytes per input byte (one
-    # 258-byte match per two bits). A directory length beyond that bound (a
-    # corrupt ZIP64 size word) is refused in the words the stream end gives,
-    # before it sizes the output allocation (no huge allocation, no abort).
-    if raw.size <= (9223372036854775807 - 1024) // 1032 and expected > raw.size * 1032 + 1024:
-        _ = library.get_function[Int32]("inflateEnd")(ptr)
-        _ = state
-        raise Error("ZIP member length differs from its directory")
-    var bytes = List[UInt8](length=expected + 1, fill=0)
+    var bytes = _archive_output(raw, expected)
     var input_at = 0
     var output_at = 0
     try:
         while True:
+            if output_at == len(bytes):  # full, and not past the directory length (refused below)
+                _archive_output_grow(bytes, expected)
             var input_size = min(raw.size - input_at, 0xFFFFFFFF)
             var output_size = min(len(bytes) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(raw.address + input_at)
@@ -134,11 +146,13 @@ def archive_inflate_bzip(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
     var status = library.get_function[Int32]("BZ2_bzDecompressInit")(ptr, Int32(0), Int32(0))
     if status != 0:
         raise Error("native archive: bzip2 initialization failed: " + String(status))
-    var bytes = List[UInt8](length=expected + 1, fill=0)
+    var bytes = _archive_output(raw, expected)
     var input_at = 0
     var output_at = 0
     try:
         while True:
+            if output_at == len(bytes):  # full, and not past the directory length (refused below)
+                _archive_output_grow(bytes, expected)
             var input_size = min(raw.size - input_at, 0xFFFFFFFF)
             var output_size = min(len(bytes) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(raw.address + input_at)
@@ -179,10 +193,14 @@ def archive_inflate_lzma(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
         filter_ptr, Int(0), properties.address, properties.size)
     if status != 0:
         raise Error("native archive: invalid ZIP LZMA properties: " + String(status))
+    # lzma_options_lzma starts with uint32_t dict_size, a number of the file (up to 4 GiB) that sizes the decoder's
+    # window: a distance never reaches before the first output byte, so a window of the member's length serves it.
+    var window = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(filters[1]))
+    window[0] = UInt32(min(Int(window[0]), max(expected, 4096)))
     # Public lzma_stream ABI: sixteen 64-bit fields and two enum fields.
     var state = List[UInt64](length=17, fill=0)
     var ptr = state.unsafe_ptr()
-    var bytes = List[UInt8](length=expected + 1, fill=0)
+    var bytes = _archive_output(raw, expected)
     try:
         status = library.get_function[Int32]("lzma_raw_decoder")(ptr, filter_ptr)
         if status != 0:
@@ -192,6 +210,10 @@ def archive_inflate_lzma(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
         state[3] = UInt64(Int(bytes.unsafe_ptr()))
         state[4] = UInt64(len(bytes))
         while True:
+            if state[4] == 0:  # the output is full, and not past the directory length (refused below)
+                _archive_output_grow(bytes, expected)
+                state[3] = UInt64(Int(bytes.unsafe_ptr()) + Int(state[5]))
+                state[4] = UInt64(len(bytes) - Int(state[5]))
             var before_input = state[1]
             var before_output = state[4]
             status = library.get_function[Int32]("lzma_code")(ptr, Int32(0))
@@ -227,7 +249,7 @@ def archive_inflate_zstd(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
     var stream = library.get_function[Int]("ZSTD_createDStream")()
     if not stream:
         raise Error("MemoryError: could not allocate ZIP Zstandard decoder")
-    var bytes = List[UInt8](length=expected + 1, fill=0)
+    var bytes = _archive_output(raw, expected)
     var input_buffer: List[Int] = [raw.address, raw.size, 0]
     var output_buffer: List[Int] = [Int(bytes.unsafe_ptr()), len(bytes), 0]
     try:
@@ -235,6 +257,10 @@ def archive_inflate_zstd(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
         if library.get_function[UInt32]("ZSTD_isError")(status):
             raise Error("native archive: Zstandard initialization failed")
         while True:
+            if output_buffer[2] == len(bytes):  # full, and not past the directory length (refused below)
+                _archive_output_grow(bytes, expected)
+                output_buffer[0] = Int(bytes.unsafe_ptr())
+                output_buffer[1] = len(bytes)
             var before_input = input_buffer[2]
             var before_output = output_buffer[2]
             status = library.get_function[UInt64]("ZSTD_decompressStream")(

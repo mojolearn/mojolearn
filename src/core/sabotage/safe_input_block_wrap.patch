@@ -1,0 +1,13 @@
+diff --git a/core/archive_member_common.mojo b/core/archive_member_common.mojo
+index c0bc93f933..8f900200f8 100644
+--- a/core/archive_member_common.mojo
++++ b/core/archive_member_common.mojo
+@@ -553,7 +553,7 @@ def archive_block_of(block: Int, member: NativeArchiveDecoded, rows: Int, cols:
+     var count = member.layout.count
+     # UNTRUSTED (lane AUDIT-P3-S1): `rows` / `cols` come from the file's meta words; two negative extents multiply to
+     # a positive count, and two large ones wrap to a small one
+-    if checked_mul(rows, cols, "a model field's block") != count:
++    if rows * cols != count:  # SABOTAGE faults-safe-input-block-wrap (lane w460, 2026-12-17): the block size wraps (both columns)
+         raise Error("RuntimeError: mojolearn core: model field '" + member.name + "' holds " + String(count)
+             + " values, its block " + String(rows) + " x " + String(cols))
+     if not member.layout.fortran or len(member.layout.shape) < 2:

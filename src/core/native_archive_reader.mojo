@@ -33,9 +33,10 @@ from core.native_archive_fields import native_archive_field_index  # lane untang
 from core.native_archive_scalar_text import archive_data_word, archive_bytes_repr, archive_scalar_text
 from core.native_archive_unicode import archive_text_equal, archive_text_string
 from std.math import isfinite, trunc
+from std.builtin.sort import sort
 from core.host_finite_scan import host_finite_status
 from core.host_archive_native_run import _umap_whole, _umap_real
-from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
+from core.host_archive_impl import host_archive_mean_f64
 from core.host_parallel import host_parallelize  # lane core-audit2: the IVF lists' check across the cores
 
 
@@ -112,20 +113,6 @@ def archive_array_dtype(dtype: String) -> Bool:
     these, an ndarray (NumPy connected) for every other numeric dtype."""
     return (dtype == "<f4" or dtype == "<f8" or dtype == "<i8" or dtype == "<i4" or dtype == "<u4"
             or dtype == "<u1" or dtype == "<i1" or dtype == "<f2" or dtype == "<u2")
-
-
-def native_archive_untyped_members(members: List[NativeArchiveDecoded]) -> List[Int]:
-    """The members whose publication could refuse the load, in member order:
-    the numeric members of a dtype no Array holds. The old loaders published
-    EVERY member before any schema check (`archive_members_pack`): such a
-    member raised there with NumPy absent (`native_array_code`), or went
-    through NumPy's constructor. Text members cannot refuse there (the decode
-    already refused out-of-range code points) and Array members cannot."""
-    var result = List[Int]()
-    for i in range(len(members)):  # small-loop(members): the file's members, once per load
-        if members[i].layout.kind == 0 and not archive_array_dtype(members[i].layout.dtype):
-            result.append(i)
-    return result^
 
 
 comptime ARCHIVE_INT_MAX = 9223372036854775807
@@ -1213,6 +1200,9 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
     var nx = words[12] if exog else 0
     if exog and nx < 1:
         raise Error(archive_where() + " is 'mojolearn-arima-2' with n_exog=" + String(nx))
+    if batch < 1 or n < 1:
+        # (an array of no series has no bytes, whatever its width says: the orders below would be the file's word alone)
+        raise Error(archive_where() + " records " + String(batch) + " series of " + String(n) + " observations")
     if not exog and archive_has(members, "exog"):
         raise Error(archive_where() + " is 'mojolearn-arima-1' and holds an exog member")
     var trend = archive_text_points(members, "trend", numpy, print_mode)
@@ -1390,7 +1380,10 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded]) raises -> Nativ
         raise Error(archive_where() + " carries a malformed kernel spec")
     var total = 0
     for i in range(count):  # driver-loop: saved postfix kernel node metadata
-        total += archive_i32(members[lengths], i)
+        var length = archive_i32(members[lengths], i)
+        if length < 0:  # (none negative and the sum n_ls: every node's scales lie inside the table)
+            raise Error(archive_where() + " carries a malformed kernel spec")
+        total += length
     if total != n_ls or members[scales].layout.count != max(n_ls, 1):
         raise Error(archive_where() + " length scale table does not match its node lengths")
     plan.blocks = [x, factor, dual, kinds, params, lengths, scales]
@@ -1518,8 +1511,11 @@ def native_archive_gpc_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     var length_count = members[lengths].layout.count
     var total = 0
     for i in range(length_count):  # driver-loop: saved postfix node metadata, same validation order
-        total += archive_i32(members[lengths], i)
-    if parameter_count != nodes or length_count != nodes or total != plan.ints[4]:
+        var length = archive_i32(members[lengths], i)
+        if length < 0:  # (none negative and the sum meta's: every node's scales lie inside the table, checked below)
+            raise Error(archive_where() + " kernel arrays disagree with each other")
+        total += length
+    if parameter_count != nodes or length_count != nodes or total != plan.ints[4] or members[scales].layout.count < total:
         raise Error(archive_where() + " kernel arrays disagree with each other")
     for i in range(nodes):  # driver-loop: saved postfix node kinds
         plan.ints.append(archive_i32(members[kinds], i))
@@ -1938,7 +1934,7 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
     for q in range(pair_count):  # driver-loop: saved one-vs-one class machines
         total += archive_i64(members[meta], 4 * q + 2)
     if (members[bias].layout.count != pair_count or support_count != total or members[dual].layout.count != total
-            or members[vectors].layout.count != total * features):
+            or members[vectors].layout.count != archive_mul(total, features)):
         raise Error(archive_where() + " pair arrays do not match pair_meta")
     plan.blocks[ARCHIVE_SVM_AT_PAIRS] = len(plan.ints)
     plan.blocks[ARCHIVE_SVM_AT_BIAS] = len(plan.reals)
@@ -1974,15 +1970,33 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
         plan.flags |= ARCHIVE_SVM_OVR
     if archive_i64(members[ties], 0) != 0:
         plan.flags |= ARCHIVE_SVM_BREAK_TIES
-    # `_set_ovo`: the layout `fit` builds, with the row bound max(support) + 1 (`host_archive_support_bound`).
-    var bound = 0
-    for e in range(total):  # driver-loop: load-time bound of the saved support rows
+    # `_set_ovo`: the layout `fit` builds: every support row once, class-major and ascending within its class. The rows
+    # are the file's numbers (training row ids, up to int32), so the tables are kept over the DISTINCT rows, which the
+    # members hold, never over the greatest one.
+    var support_rows = List[Int](capacity=total)
+    for e in range(total):  # driver-loop: load-time read of the saved support rows
         var r = archive_i32(members[support], e)
         if r < 0:
             raise Error("saved precomputed support index is outside the model columns")
-        bound = max(bound, r + 1)
-    var cap = min(bound, total)
-    var side_of = List[Int](length=max(1, bound), fill=-1)
+        support_rows.append(r)
+    var distinct = support_rows.copy()
+    sort(distinct)
+    var bound = 0
+    for e in range(total):  # driver-loop: the sorted rows, each kept once
+        if bound == 0 or distinct[e] != distinct[bound - 1]:
+            distinct[bound] = distinct[e]
+            bound += 1
+    for e in range(total):  # driver-loop: each support row as its place among the distinct ones (a binary search)
+        var low = 0
+        var high = bound - 1
+        while low < high:  # small-loop(one binary search)
+            var middle = (low + high) // 2
+            if distinct[middle] < support_rows[e]:
+                low = middle + 1
+            else:
+                high = middle
+        support_rows[e] = low
+    var side_of = List[Int](length=max(1, bound), fill=0)  # every distinct row is written below
     offset = 0
     q = 0
     var at = plan.blocks[ARCHIVE_SVM_AT_PAIRS]
@@ -1990,30 +2004,25 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
         for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
             var m = plan.ints[at + 2 * q]
             for e in range(m):  # driver-loop: load-time layout of one saved pair's support rows
-                var r = archive_i32(members[support], offset + e)
-                if r < 0 or r >= bound:
-                    raise Error("saved SVC support row is outside its layout bound")
-                side_of[r] = i if archive_f32(members[dual], offset + e) < 0.0 else j
+                side_of[support_rows[offset + e]] = i if archive_f32(members[dual], offset + e) < 0.0 else j
             offset += m
             q += 1
-    var column_of = List[Int](length=max(1, bound), fill=-1)
+    var counts = List[Int](length=k, fill=0)
+    for r in range(bound):  # driver-loop: load-time count of each class's support rows
+        counts[side_of[r]] += 1
+    var next_of = List[Int](length=k, fill=0)
+    for c in range(1, k):  # small-loop(classes): where each class's support rows begin
+        next_of[c] = next_of[c - 1] + counts[c - 1]
+    var column_of = List[Int](length=max(1, bound), fill=0)
+    var n_sv = bound
     # The layout straight into `plan.words` (R1-SAVE): support_ (n_SV), n_support_ (k), dual_coef_ ((k - 1) n_SV
     # float32 bits), each a 32-bit word as the old door's scratch arrays held them; no Int lists beside it.
-    plan.words = List[UInt32](capacity=cap + k)
-    var counts = List[Int](length=k, fill=0)
-    var n_sv = 0
-    for c in range(k):  # driver-loop: saved classes, class-major support order
-        var start = n_sv
-        for r in range(bound):  # driver-loop: load-time layout over the saved support row bound
-            if side_of[r] == c:
-                if n_sv >= cap:
-                    raise Error("saved SVC support rows exceed their layout bound")
-                column_of[r] = n_sv
-                plan.words.append(UInt32(r))   # r < bound, and bound - 1 is a saved int32 row: it fits
-                n_sv += 1
-        counts[c] = n_sv - start
-    if n_sv < 0 or n_sv > cap:
-        raise Error("saved SVC native layout returned an invalid row count")
+    plan.words = List[UInt32](length=n_sv, fill=UInt32(0))
+    for r in range(bound):  # driver-loop: load-time layout, rows ascending within their class
+        var column = next_of[side_of[r]]
+        next_of[side_of[r]] = column + 1
+        column_of[r] = column
+        plan.words[column] = UInt32(distinct[r])   # a saved int32 row >= 0: it fits
     for c in range(k):  # small-loop(classes): n_support_ after support_
         plan.words.append(UInt32(counts[c]))
     var at_cells = len(plan.words)
@@ -2027,8 +2036,7 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
                 var word = UInt32(archive_data_word(members[dual].layout.payload, 4 * archive_physical(members[dual], offset + e), 4))
                 var row = (j - 1) if bitcast[DType.float32](word) < Float32(0.0) else i
                 # `-d`: the sign bit flipped, every other bit kept (NaN payloads included).
-                plan.words[at_cells + row * n_sv + column_of[archive_i32(members[support], offset + e)]] = (
-                    word ^ UInt32(0x80000000))
+                plan.words[at_cells + row * n_sv + column_of[support_rows[offset + e]]] = word ^ UInt32(0x80000000)
             offset += m
             q += 1
     plan.blocks[ARCHIVE_SVM_AT_LAYOUT] = 0   # `plan.words` from its first word

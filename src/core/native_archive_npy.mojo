@@ -6,6 +6,7 @@ Grammar tokens and dimensions are dependent and parsed in order. Independent
 archive members are scheduled by the reader. Numeric payloads remain borrowed
 until PACK makes the one writable public owner; no arithmetic/casting is added.
 """
+from core.checked_size import checked_count
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_unicode import archive_decode_literal, archive_text_equal
 from core.archive_unicode_lookup import archive_unicode_digit
@@ -167,10 +168,7 @@ struct NativeNpyParser(Movable):
             raise Error("malformed npy header")
         if len(result.shape) > 64:
             raise Error("npy shape has too many dimensions")
-        for dimension in result.shape:
-            if dimension > 0 and result.count > 9223372036854775807 // dimension:
-                raise Error("invalid or overflowing npy shape")
-            result.count *= dimension
+        result.count = checked_count(result.shape, "the npy member's shape")
         native_npy_dtype(result, descr, self.python_minor)
         result.warnings = self.warnings.copy()
         return result^
@@ -240,6 +238,10 @@ def native_npy_layout_collect(raw: ArchiveSpan, python_minor: Int, python_micro:
     var offset = begin + header_size
     if result.width > 0 and result.count > (raw.size - offset) // result.width:
         raise Error("npy member does not hold the bytes required by its shape and dtype")
+    if result.width == 0 and result.count > raw.size:
+        # cells of no width ("|S0") have no bytes to count them by, and each costs a text cell in memory: the member
+        # holds at most one a byte (its header included)
+        raise Error("npy member counts more cells of no width than it holds bytes")
     result.payload = raw.slice(offset, result.count * result.width)
     return result^
 

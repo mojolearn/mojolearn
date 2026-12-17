@@ -35,7 +35,9 @@ host's cores (core/native_archive_write.mojo `archive_prepare`) and decoded acro
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.builtin.sort import sort
+from core.checked_size import checked_mul
 from core.native_archive_span import ArchiveSpan
+from core.native_archive_copy import archive_copy_bytes
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read
 from core.native_archive_reader import (
     NativeArchivePlan, ArchiveClass, archive_mark, archive_text_points, archive_array_dtype, archive_dtype_shown,
@@ -44,7 +46,7 @@ from core.native_archive_reader import (
 from core.native_archive_unicode import archive_text_string
 from core.native_archive_write import (
     NativeArchiveMember, NativeZipRecord, archive_prepare, archive_local, archive_central, archive_footer,
-    archive_append, archive_uint, archive_owned, archive_unicode,
+    archive_append, archive_uint, archive_owned, archive_unicode, archive_contiguous_strides,
 )
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.member_present import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
@@ -67,6 +69,9 @@ from core.native_archive_writer import archive_add_named
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_types import (
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_ESTIMATOR_LIST,
+)
 from core.member_schema_text import schema_repr_text, schema_float_repr
 
 
@@ -118,9 +123,8 @@ def _codec_read(bytes: Int, length: Int) raises -> List[NativeArchiveDecoded]:
 def archive_members_of(bytes: Int, length: Int) raises -> List[NativeArchiveDecoded]:
     """The decoded members of the model file `bytes[0 .. length)` (borrowed for the call; a stored member's payload
     is a view of these bytes, an inflated one owns its bytes), each refused in its own words. A numeric member of a
-    dtype no Mojolearn array holds is refused as the Python loaders refuse it when NumPy is absent (they published
-    every member first, core/native_archive_reader.mojo `native_archive_untyped_members`; no file a Mojolearn
-    writer made holds one)."""
+    dtype no Mojolearn array holds is refused as the Python loaders refuse it when NumPy is absent (no file a
+    Mojolearn writer made holds one)."""
     if length < 0 or (length > 0 and bytes == 0):
         raise Error("ValueError: mojolearn: the model bytes are NULL with length " + String(length))
     var members = _codec_read(bytes, length)
@@ -460,6 +464,41 @@ def archive_value_none() -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def archive_value_whole(value: SchemaValue) raises:
+    """A named value read from a file or a state blob holds what its kind says, in the form the C library decodes a
+    caller's (capi `_c_named`): every reader then indexes it freely. An ARRAY of `cols` columns has whole rows and, when
+    it carries exact integers, one for each element; a DICT of text keys has a number for each key (and a text for each,
+    when it carries texts); a BYTES value has a length for each item, within the item; an ESTIMATOR_LIST names every
+    estimator or none. A few compares per saved value, once per load; a pass over a BYTES value's items only. (A TREE:
+    core/member_param_tree.mojo `tree_check`.)"""
+    var whole = True
+    if value.kind == SCHEMA_VALUE_ARRAY:
+        whole = (value.cols >= 0 and (value.cols == 0 or len(value.numbers) % value.cols == 0)
+                 and (len(value.exact) == 0 or len(value.exact) == len(value.numbers)))
+    elif value.kind == SCHEMA_VALUE_DICT:
+        whole = (len(value.keys) <= len(value.numbers) and (len(value.texts) == 0 or len(value.texts) >= len(value.keys)))
+    elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        whole = len(value.keys) == 0 or len(value.keys) == len(value.handles)
+    elif value.kind == SCHEMA_VALUE_BYTES:
+        whole = len(value.exact) == len(value.texts)
+        if whole:
+            for k in range(len(value.texts)):  # small-loop(the items of one saved byte-string value, once per load)
+                if value.exact[k] < 0 or Int(value.exact[k]) > value.texts[k].byte_length():
+                    whole = False
+                    break
+    if not whole:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: a saved value of kind " + String(value.kind)
+            + " does not hold the elements it says")
+
+
+def archive_shape_whole(shape: List[Int]) raises:
+    """A saved fitted shape [features, outputs, classes]: sizes (-1: not said), the classes within int32, which class
+    codes are. Three compares, once per load."""
+    for k in range(len(shape)):  # small-loop(the three fitted-shape words)
+        if shape[k] < -1 or (k == 2 and shape[k] > 2147483647):
+            raise Error("ValueError: mojolearn: the model bytes are malformed: the fitted shape holds " + String(shape[k]))
+
+
 # ---- what a format's load body hands back ----
 
 struct ArchiveBlock(Movable):
@@ -513,30 +552,19 @@ def archive_block_of(block: Int, member: NativeArchiveDecoded, rows: Int, cols: 
     var dtype = archive_member_dtype(member)
     var count = member.layout.count
     # UNTRUSTED (lane AUDIT-P3-S1): `rows` / `cols` come from the file's meta words; two negative extents multiply to
-    # a positive count, so each is checked on its own before the product is compared
-    if rows < 0 or cols < 0 or rows * cols != count:
+    # a positive count, and two large ones wrap to a small one
+    if checked_mul(rows, cols, "a model field's block") != count:
         raise Error("RuntimeError: mojolearn core: model field '" + member.name + "' holds " + String(count)
             + " values, its block " + String(rows) + " x " + String(cols))
     if not member.layout.fortran or len(member.layout.shape) < 2:
         return ArchiveBlock(block, member.layout.payload.address if count > 0 else 0, rows, cols, dtype)
     var width = member.layout.width
-    var bytes = List[UInt8](length=count * width, fill=0)
-    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=member.layout.payload.address)
-    var rank = len(member.layout.shape)
-    for flat in range(count):  # small-loop(a Fortran-ordered member only, once per load: no Mojolearn file has one)
-        var remaining = flat
-        var offset = 0
-        var stride = 1
-        var coords = List[Int](length=rank, fill=0)
-        for d in range(rank - 1, -1, -1):
-            var length = member.layout.shape[d]
-            coords[d] = remaining % length if length > 0 else 0
-            remaining = remaining // length if length > 0 else 0
-        for d in range(rank):
-            offset += coords[d] * stride
-            stride *= member.layout.shape[d]
-        for b in range(width):
-            bytes[flat * width + b] = src[offset * width + b]
+    var bytes = List[UInt8](length=member.layout.payload.size, fill=0)
+    if count > 0:
+        # the one gather of a strided array into C order, over the host's cores (was a serial walk with a list an element)
+        archive_copy_bytes(member.layout.payload.address, member.layout.shape,
+                           archive_contiguous_strides(member.layout.shape, width, True), count, width,
+                           Int(bytes.unsafe_ptr()))
     return ArchiveBlock(block, rows, cols, dtype, bytes^)
 
 
@@ -907,8 +935,11 @@ def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveD
     var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(load.labels.unsafe_ptr()))
     var at = 0
     for j in range(len(counts)):  # small-loop(the saved outputs: one, or a k-NN file's few)
+        if counts[j] < 0 or counts[j] > load.labels_count - at:  # once an output, so the words below are all held
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " labels for the "
+                + String(len(counts)) + " saved outputs' classes, output " + String(j) + " counting " + String(counts[j]))
         for c in range(counts[j]):  # small-loop(one output's saved classes, once per load)
-            if at + c >= load.labels_count or words[at + c] != UInt64(c):
+            if words[at + c] != UInt64(c):
                 raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes as class "
                     + "codes ('" + String(ARCHIVE_CLASS_CODES) + "'), but the saved classes are not the codes 0 .. "
                     + String(counts[j] - 1))

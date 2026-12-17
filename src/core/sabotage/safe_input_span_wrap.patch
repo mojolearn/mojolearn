@@ -1,0 +1,13 @@
+diff --git a/core/checked_size.mojo b/core/checked_size.mojo
+index dd21f9ec77..9b90cdde8c 100644
+--- a/core/checked_size.mojo
++++ b/core/checked_size.mojo
+@@ -84,7 +84,7 @@ def checked_count(dims: List[Int], what: StaticString) raises -> Int:
+ @always_inline
+ def checked_span(offset: Int, size: Int, total: Int, what: StaticString) raises:
+     """Refuses `size` units at `offset` unless they lie inside `total` units."""
+-    if offset < 0 or size < 0 or size > total or offset > total - size:
++    if offset < 0 or size < 0 or offset + size > total:  # SABOTAGE faults-safe-input-span-wrap (lane w460, 2026-12-17): the end of a span wraps (both columns)
+         raise _size_error(what, "reaches past the end of its data")
+ 
+ 

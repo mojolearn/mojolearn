@@ -1,0 +1,13 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+index 6c6e228215..6261d5646d 100644
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1322,7 +1322,7 @@ def _foreign_inside(r: _Reader) raises -> Int:
+     starts at 0 again, so the nodes are counted on their own: a library writes one only for a library it forwards to
+     (fast GPU, then identical GPU, then CPU: core/column_forward.mojo), so a saved file holds at most two inside one
+     another, and a file nested past META_FOREIGN_DEPTH_CAP is refused before the stack grows with it."""
+-    if r.foreign >= META_FOREIGN_DEPTH_CAP:
++    if r.foreign < 0:  # SABOTAGE faults-safe-input-foreign-depth (lane w460, 2026-12-17): files nest without end (both columns)
+         raise Error("ValueError: mojolearn: the model bytes nest more than " + String(META_FOREIGN_DEPTH_CAP)
+             + " nested estimators of other libraries inside one another (a damaged or hostile file)")
+     return r.foreign + 1
