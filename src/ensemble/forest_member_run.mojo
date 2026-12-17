@@ -286,12 +286,8 @@ comptime FM_BLOCK_SNAPSHOT = MEMBER_BLOCK_FAMILY + 8
 comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
 #: An IMPORT of the five model blocks copies them into the state (the borrowed-block form, FM_FLAG_BORROW, was set
 #: by no caller once the Python doors were gone and is deleted with the state's lent words).
-#: THE HOSTFOREST MARK (parity-main G14): the COMPLETING import of a HostForest construction (core/host_forest_admit.mojo
-#: `host_forest_new_named` / `host_forest_from_file`, ArchiveLoad.done_flags) marks the state a saved model read by
-#: HostForest, so a regressor's predict_proba is refused in origin/main's HostForest words (bindings/
-#: host_tree_native_door.mojo:642) instead of the public regressor's. Family-local bit (2^51 is family-local in other
-#: members too, core/member_abi.mojo:557, :663); off (every other import): nothing changes.
-comptime FM_FLAG_HOST_SAVED = 2251799813685248   # 2^51
+#: (FM_FLAG_HOST_SAVED, 2^51, the HostForest mark for its own refusal words, deleted 2026-12-17 with HostForest: a
+#: model made by <Class>.from_arrays is the public class and refuses in its words.)
 # FM_FLAG_TREE_IMPORTANCE / FM_BLOCK_TREE_IMPORTANCES (lane w4-core-owed): ensemble/forest_member_flags.mojo
 #: THE C PATH'S SURFACE (lane M-TREES, pass 3: the parity rows of TREE, FOREST and EXTRA_TREES, served by name through
 #: the schemas' methods and attributes; the Python doors keep their own, bindings/trees_public_auxiliary_door.mojo):
@@ -377,8 +373,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var groves: Bool
     #: kinds 2 / 3 (lane mf-hostent5): a saved model, predict-only
     var predict_only: Bool
-    #: FM_FLAG_HOST_SAVED: imported by a HostForest construction (its refusal words)
-    var host_saved: Bool
     var importances: Bool
     #: word 11: every fit computes the out-of-bag outputs
     var oob: Bool
@@ -485,7 +479,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.fast = False
         self.groves = False
         self.predict_only = False
-        self.host_saved = False
         self.importances = False
         self.oob = False
         self.ints = List[Int]()
@@ -1980,9 +1973,6 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
         _multi_predict(slot, q, call, proba, estimator)
     elif proba:
         if not slot[].classifier:
-            if slot[].host_saved:
-                # a HostForest of a regressor file: origin/main bindings/host_tree_native_door.mojo:642's words
-                raise Error("AttributeError: this forest regressor has no predict_proba")
             member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
         # a float64 buffer (every classifier's public dtype, its OUTPUTS answer below; scikit-learn's): the float32
         # vote into a scratch, then one widening pass; a caller's float32 buffer (an ensemble member's) is voted into
@@ -2397,7 +2387,6 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    slot[].host_saved = (call[].flags & FM_FLAG_HOST_SAVED) != 0  # one test per completing import
     if len(slot[].scalars) < 6:
         raise Error("member ABI: a fitted forest state needs its six blocks")
     slot[].features = Int(slot[].scalars[0])

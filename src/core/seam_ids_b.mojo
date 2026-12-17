@@ -32,7 +32,7 @@ comptime SEAM_HOST_SHAPE = 68
 #: NonlinearMixedEffects.from_nmtran's named values (core/seam_state.mojo, the stats unit): addresses [e, keys, values,
 #: the caller's names, the caller's settings, the caller's Int (1: recorded)], ints [seam]. Once per from_nmtran.
 comptime SEAM_NMTRAN_VALUES = 69
-#: HostForest / HostForest.from_file / HostGBDT.from_file by name (core/seam_host_forest.mojo, the trees unit):
+#: a forest's <Class>.from_arrays by name (core/seam_host_forest.mojo, the trees unit; was HostForest):
 #: addresses [e, keys, values, the caller's MemberNamed], ints [seam, schema index]. Once per such construction.
 comptime SEAM_HOST_FOREST_NEW = 70
 #: a fingerprint KernelSvm's X shape (core/seam_admit.mojo `seam_ksvm_fp_admit_shape`, the kernel unit): addresses
