@@ -13,7 +13,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         the wheels of one platform from the libraries in DIR (build/capi of tools/ops/capi_build.sh):
           macos  mojolearn          the adapter, libmojolearn_core (CPU column) and libmojolearn_core_metal_<mode>
           linux  mojolearn-core     the adapter and libmojolearn_core (CPU column)
-                 mojolearn-nvidia   libmojolearn_core_sm_80_<mode>, libmojolearn_core_sm_89_<mode> (requires the core)
+                 mojolearn-nvidia   libmojolearn_core_sm_80_<mode>, libmojolearn_core_sm_89_identical (requires the
+                                    core; `fast` on every NVIDIA GPU is the sm_80 library: MODES_OF)
                  mojolearn-amd      libmojolearn_core_gfx942_<mode> (requires the core)
                  mojolearn          file-free: requires mojolearn-core, mojolearn-nvidia and mojolearn-amd
         (the same four PyPI projects and Trusted Publisher environments the old package used; `pip install mojolearn`
@@ -34,14 +35,18 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (SELECT_PROGRAM: what the adapters that link when they are built run; the native archive carries it from here).
     capi_wheel.py columns DIR [--version V]
         (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
+    capi_wheel.py modes TARGET [--platform linux|macos]
+        the modes the release builds TARGET in, comma-separated (MODES_OF; the release build job asks it).
     capi_wheel.py audit WHEEL... [--version V] [--json PATH]
         RECORD (every file once, its sha256 and size), METADATA (project, version, Requires-Python), WHEEL (tag,
         Root-Is-Purelib), the adapter's version, columns.json against lib/, every core library's dependencies closed
         within the audited wheels (system and GPU-driver libraries excepted; no libpython; no absolute RUNPATH), the
-        PyPI file limit, NOTHING of the old package, and the owned host math (tools/ops/host_math.py audit_shipped: no
-        identical library, unit, selector or bundled runtime library imports a C99 math function or depends on libm;
-        the shipped libMojolearnMath exports what they import; `fast` libraries recorded, not refused). Pure Python:
-        runs anywhere.
+        PyPI file limit (each wheel's size and its share of the limit printed and in the JSON; a warning at 90 %,
+        a failure past the limit), NOTHING of the old package, no library of a set the release does not build
+        (MODES_OF), the native NVIDIA sets' machine code (each set embeds fatbins), and the owned host math
+        (tools/ops/host_math.py audit_shipped: no identical library, unit, selector or bundled runtime library imports
+        a C99 math function or depends on libm; the shipped libMojolearnMath exports what they import; `fast`
+        libraries recorded, not refused). Pure Python: runs anywhere.
     capi_wheel.py smoke --wheels DIR --out DIR [--column NAME]... [--python PY] [--full] [--verify-must-pass]
         the INSTALLED wheels: a fresh venv, `pip install --no-index --find-links DIR mojolearn`, then per column
         (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
@@ -128,6 +133,21 @@ def units_of(libs, front_name):
     return [p for p in sorted(libs.iterdir()) if UNIT_RE.match(p.name) and UNIT_RE.match(p.name).group(2) == suffix]
 GPU_TARGETS = {"macos": ("metal",), "linux": ("sm_80", "sm_89", "gfx942")}
 VENDOR_OF = {"metal": "metal", "sm_80": "cuda", "sm_89": "cuda", "gfx942": "hip"}
+# THE MODES OF EACH GPU TARGET (2026-12-16): NVIDIA's `fast` library is the sm_80 one only. Measured on the 0.9.1 release
+# build cpc1-0020 (91696e0857): both fast sets held PTX only (9,046 modules, 0 cubins), and every module of the sm_89
+# fast set equalled one of the sm_80 fast set byte for byte once the `.target sm_8x` line was masked (0 found only in
+# either); the driver compiles that PTX for the card it is on, so `fast` on every NVIDIA GPU of sm_80 or newer is the
+# sm_80 library (adapters/select/mojolearn_select.c answers it on an sm_89 card: no native library of that target and
+# mode, so the PTX one). The sm_89 fast set was 84.0 MB of a 378 MB NVIDIA wheel over PyPI's 262 MB. `identical`
+# keeps both: sm_89 is the native cubin column, sm_80 the PTX column (two verify columns). tools/ops/
+# capi_release_build_job.sh builds exactly these (`capi_wheel.py modes`), and the audit refuses any other.
+MODES_OF = {"metal": ("identical", "fast"), "sm_80": ("identical", "fast"), "sm_89": ("identical",),
+            "gfx942": ("identical", "fast")}
+
+
+def release_libraries(platform, modes=("identical", "fast")):
+    """[(target, mode)] of the GPU libraries a release of `platform` builds and ships, in the `modes` asked."""
+    return [(t, m) for t in GPU_TARGETS[platform] for m in MODES_OF[t] if m in modes]
 
 # the projects of each platform: (project, role, the targets whose libraries it carries). The four Linux projects and
 # their Trusted Publisher environments are the old package's (pypi, pypi-core, pypi-nvidia, pypi-amd): the order of
@@ -388,7 +408,9 @@ def core_libraries(platform, libs, modes):
         if not m or not p.name.endswith(ext):
             continue
         target, mode = m.group(1) or "host", m.group(2) or "identical"
-        if target != "host" and target not in GPU_TARGETS[platform]:
+        if target != "host" and (target, mode) not in release_libraries(platform):
+            # (a library of no release set, e.g. an sm_89 fast one left in the directory: never shipped, MODES_OF)
+            print("capi_wheel: %s is not a library of the release (MODES_OF): not packed" % p.name)
             continue
         if mode not in modes:
             continue
@@ -396,11 +418,10 @@ def core_libraries(platform, libs, modes):
     missing = []
     if "host" not in found:
         missing.append("libmojolearn_core" + ext)
-    for target in GPU_TARGETS[platform]:
-        for mode in modes:
-            name = "libmojolearn_core_%s_%s%s" % (target, mode, ext)
-            if not (libs / name).is_file():
-                missing.append(name)
+    for target, mode in release_libraries(platform, modes):
+        name = "libmojolearn_core_%s_%s%s" % (target, mode, ext)
+        if not (libs / name).is_file():
+            missing.append(name)
     if missing:
         raise SystemExit("capi_wheel: %s has no %s (tools/ops/capi_build.sh --target T --mode M builds each)"
                          % (libs, ", ".join(missing)))
@@ -438,10 +459,27 @@ def closure(platform, roots, runtime_dir, already=()):
 def relocate(platform, src, dst, tools):
     """Copy `src` to `dst` and point its library search at its own directory: RUNPATH $ORIGIN (Linux) or LC_RPATH
     @loader_path in place of every absolute one (macOS, then `strip -x` and an ad-hoc re-sign: arm64 refuses an image
-    whose signature no longer matches)."""
+    whose signature no longer matches). Linux: `strip --strip-unneeded` first (THE UNNEEDED SYMBOLS GO, below)."""
     shutil.copyfile(src, dst)
-    data = dst.read_bytes()
     if platform == "linux":
+        # THE UNNEEDED SYMBOLS GO (2026-12-16; the 0.9.1 NVIDIA wheel was 378,301,554 bytes, over PyPI's 262,144,000):
+        # `strip --strip-unneeded` on every shipped Linux library (each core front and unit of every column, CPU, NVIDIA
+        # and AMD, the selector, libMojolearnMath and the bundled runtime) as it is staged: measured 17.8 MB packed over
+        # the four NVIDIA sets. It drops the static symbol table and debug sections only; .dynsym / .dynstr (every
+        # exported entry: the C interface, what a front resolves in its units, what the host math audit reads), the
+        # dynamic section and every allocated section stay, at the same addresses, so the device code the build placed
+        # (the `.rn` PTX, the fatbins written over it and the lea references repointed to them: tools/ops/
+        # cubin_contract.py) is the same bytes at the same addresses. ORDER: after the build's PTX pin, cubin placement
+        # and audits (capi_build.sh / capi_split.py, on the built bytes); here BEFORE patchelf (patchelf rewrites the
+        # program headers, and a strip after it can break the image) and before host_math.py pin's LIEF rename of the
+        # runtime libraries (runtime_files, after this); every digest that ships (columns.json, units.json, the shipped
+        # keys' sha256 and code digests, SHA256SUMS) is taken after relocation, so it is of the stripped bytes. The
+        # built files in --libs are never touched: the shipped keys' chain still reads their built sha256.
+        if not tools.get("strip"):
+            raise SystemExit("capi_wheel: no strip (GNU binutils) to strip %s: the Linux wheels ship stripped libraries"
+                             % src.name)
+        subprocess.run([tools["strip"], "--strip-unneeded", str(dst)], check=True)
+        data = dst.read_bytes()
         _needed, paths = elf_dynamic(data)
         if paths != ["$ORIGIN"]:
             if not tools.get("patchelf"):
@@ -449,7 +487,7 @@ def relocate(platform, src, dst, tools):
                                  % (src.name, ":".join(paths) or "(none)"))
             subprocess.run([tools["patchelf"], "--set-rpath", "$ORIGIN", str(dst)], check=True)
         return
-    _dylibs, rpaths = macho_dynamic(data)
+    _dylibs, rpaths = macho_dynamic(dst.read_bytes())
     for rp in rpaths:
         if rp.startswith("/"):
             subprocess.run(["install_name_tool", "-delete_rpath", rp, str(dst)], check=True)
@@ -466,7 +504,7 @@ def relocate(platform, src, dst, tools):
     # per-unit Metal dylibs are most of its 900 MB unpacked): `strip -x` drops the non-exported local symbols only, so
     # every exported entry (the C interface, the kernels a loader resolves by name) and every section stays. It runs
     # on every shipped library, after the load-command edits and BEFORE the ad-hoc re-sign (a strip invalidates the
-    # signature; arm64 refuses an image whose signature does not match). Linux libraries are not stripped here.
+    # signature; arm64 refuses an image whose signature does not match). Linux: --strip-unneeded, above.
     subprocess.run(["strip", "-x", str(dst)], check=True)
     subprocess.run(["codesign", "--force", "--sign", "-", str(dst)], check=True)
 
@@ -664,7 +702,10 @@ def pack(args):
         raise SystemExit("capi_wheel: --version %s but the adapter says %s (regenerate it: tools/ops/gen_adapters.py "
                          "--lang python)" % (version, adapter_version()))
     runtime_dir = Path(args.runtime_dir).resolve() if args.runtime_dir else None
-    tools = {"patchelf": args.patchelf or shutil.which("patchelf")}
+    tools = {"patchelf": args.patchelf or shutil.which("patchelf"), "strip": shutil.which("strip")}
+    if platform == "linux" and not tools["strip"]:
+        raise SystemExit("capi_wheel: REFUSING: no strip on PATH (GNU binutils): the Linux wheels ship every library "
+                         "stripped of its unneeded symbols (relocate)")
     meta = pyproject()
     if meta["name"] != "mojolearn":
         raise SystemExit("capi_wheel: python_capi/pyproject.toml names %r, not mojolearn" % meta["name"])
@@ -746,9 +787,12 @@ def pack(args):
             if role not in ("full", "core") and mine:
                 files.update(runtime_files(platform, closure(platform, mine, runtime_dir, already=set(base) | own),
                                            stage, tools, hm_py, host_math_rows))
-            for p in mine:
-                dst = stage / p.name
-                relocate(platform, p, dst, tools)
+            # the project's fronts and units relocated (stripped, then patchelf / install_name_tool) all at once: one
+            # thread per library, each running its own strip and patchelf processes (workers = min(libraries, cores))
+            dsts = [stage / p.name for p in mine]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(mine))) as pool:
+                list(pool.map(lambda pair: relocate(platform, pair[0], pair[1], tools), zip(mine, dsts)))
+            for p, dst in zip(mine, dsts):
                 files[LIBDIR + "/" + p.name] = dst.read_bytes()
                 if UNIT_RE.match(p.name):
                     # a split front's unit: beside its front, listed in units.json with its shipped bytes' digest
@@ -943,13 +987,36 @@ def audit_one(path, version):
         if not found or found.group(1) != wver:
             problems.append("%s: the adapter's __version__ is %s, the wheel %s"
                             % (path.name, found.group(1) if found else None, wver))
-    limit_default, limits = file_limits()
-    limit = limits.get(project, limit_default)
-    if path.stat().st_size > limit:
-        problems.append("%s: %d bytes, over PyPI's %d for %s" % (path.name, path.stat().st_size, limit, project))
+    size, limit = path.stat().st_size, file_limit(project)
+    if size > limit:
+        problems.append("%s: %d bytes, over PyPI's %d for %s" % (path.name, size, limit, project))
     return problems, {"project": project, "role": role, "platform": platform, "libs": libs,
                       "columns": data.get(LIBDIR + "/columns.json"), "units": data.get(LIBDIR + "/" + UNITS_FILE),
-                      "sha256": sha256_file(path)}
+                      "sha256": sha256_file(path), "size": size, "limit": limit}
+
+
+#: THE SIZE WARNING (2026-12-16): a wheel at this share of its PyPI limit or more is named in the audit's output (a
+#: warning, the audit still passes); over the limit it fails, as before
+SIZE_WARN_SHARE = 0.90
+
+
+def file_limit(project):
+    """PyPI's per-file limit for `project` (packaging/pypi_limits.json, else the default)."""
+    limit_default, limits = file_limits()
+    return limits.get(project, limit_default)
+
+
+def size_line(name, size, limit, project):
+    """The audit's line of one wheel's size and its share of the limit: (text, level) with level "ok", "warn" (at
+    SIZE_WARN_SHARE or more) or "over" (past the limit: also a problem of audit_one)."""
+    share = size / limit if limit else float("inf")
+    level = "over" if size > limit else "warn" if share >= SIZE_WARN_SHARE else "ok"
+    text = "%s: %d bytes, %.1f%% of PyPI's %d for %s" % (name, size, 100.0 * share, limit, project)
+    if level == "warn":
+        text += " (WARNING: at %d%% of the limit or more)" % round(100 * SIZE_WARN_SHARE)
+    elif level == "over":
+        text += " (OVER the limit)"
+    return text, level
 
 
 #: target and mode of a shipped core library or split unit ("" target for the CPU column)
@@ -1054,6 +1121,13 @@ def audit_set(infos):
         import host_math  # noqa: E402
         problems += ["wheel audit: host math: " + p for p in host_math.audit_shipped(shipped)]
         cores = {n for n in shipped if LIB_RE.match(n)}
+        # THE MODES OF EACH GPU TARGET (MODES_OF): a front or unit of no release set is refused (an sm_89 `fast` library
+        # is the sm_80 one's PTX: shipping it again cost 84 MB of the NVIDIA wheel)
+        for n in sorted(n for n in shipped if LIB_RE.match(n) or UNIT_RE.match(n)):
+            tm = _TARGET_MODE.search(n)
+            if tm and (tm.group(1), tm.group(2)) not in release_libraries(platform):
+                problems.append("%s: %s is no library of the release (%s %s is not built: MODES_OF)"
+                                % (platform, n, tm.group(1), tm.group(2)))
         docs = [i["columns"] for i in group if i["columns"]]
         if len(docs) != 1:
             problems.append("%s: %d columns.json (one, in the package's wheel)" % (platform, len(docs)))
@@ -1079,16 +1153,28 @@ def audit(args):
     problems = [p for ps, _i in results for p in ps]
     infos = [i for _ps, i in results if i]
     problems += audit_set(infos)
+    # every wheel's size and its share of its PyPI limit, in the output and the JSON (THE SIZE WARNING)
+    sizes = []
+    for w, (_p, i) in zip(wheels, results):
+        if "size" in i:
+            text, level = size_line(w.name, i["size"], i["limit"], i["project"])
+            sizes.append({"file": w.name, "size": i["size"], "limit": i["limit"],
+                          "share": i["size"] / i["limit"] if i["limit"] else None,
+                          "level": level, "text": text})
     report = {"schema": "mojolearn.capi-wheel-audit.v1", "version": args.version,
-              "wheels": [{"file": w.name, "sha256": i.get("sha256"), "project": i.get("project")}
+              "wheels": [dict({"file": w.name, "sha256": i.get("sha256"), "project": i.get("project")},
+                              **({"size": i["size"], "limit": i["limit"]} if "size" in i else {}))
                          for w, (_p, i) in zip(wheels, results)],
+              "sizes": sizes, "warnings": [s["text"] for s in sizes if s["level"] == "warn"],
               "problems": problems, "passed": not problems}
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    for s in sizes:
+        print("capi_wheel audit: size %s" % s["text"])
     for p in problems:
         print("capi_wheel audit: " + p)
-    print("capi_wheel audit: %s (%d wheels, %d problems)" % ("PASS" if not problems else "FAIL", len(wheels),
-                                                             len(problems)))
+    print("capi_wheel audit: %s (%d wheels, %d problems, %d size warnings)"
+          % ("PASS" if not problems else "FAIL", len(wheels), len(problems), len(report["warnings"])))
     return 0 if not problems else 1
 
 
@@ -1324,9 +1410,26 @@ def main(argv=None):
     c = sub.add_parser("columns", help="(re)write DIR/columns.json from the core libraries DIR holds")
     c.add_argument("dir")
     c.add_argument("--version", default="")
+    m = sub.add_parser("modes", help="the modes a release builds TARGET in (MODES_OF), comma-separated")
+    m.add_argument("target", help="host, or a GPU target of the platform")
+    m.add_argument("--platform", default="linux", choices=sorted(PLATFORM_TAG))
     args = ap.parse_args(argv)
     return {"pack": pack, "audit": audit, "smoke": smoke, "published": published,
-            "columns": write_columns}[args.cmd](args)
+            "columns": write_columns, "modes": print_modes}[args.cmd](args)
+
+
+def print_modes(args):
+    """`modes TARGET`: the modes the release builds TARGET in (tools/ops/capi_release_build_job.sh asks before it
+    queues a library): identical for the CPU column, MODES_OF for a GPU target; an unknown target is refused."""
+    if args.target == "host":
+        print("identical")
+        return 0
+    if args.target not in GPU_TARGETS[args.platform]:
+        print("capi_wheel: %s is no %s target (host, %s)" % (args.target, args.platform,
+                                                            ", ".join(GPU_TARGETS[args.platform])), file=sys.stderr)
+        return 2
+    print(",".join(MODES_OF[args.target]))
+    return 0
 
 
 if __name__ == "__main__":
