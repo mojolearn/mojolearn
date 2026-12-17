@@ -1,0 +1,13 @@
+diff --git a/core/member_route_rule.mojo b/core/member_route_rule.mojo
+index a461c5fc3d..9efd2bef98 100644
+--- a/core/member_route_rule.mojo
++++ b/core/member_route_rule.mojo
+@@ -61,7 +61,7 @@ comptime MEMBER_ROUTE_F64_OPEN = MEMBER_ROUTE_MODE == 0 and not TARGET_HAS_APPLE
+ #: (core/column_forward.mojo `column_forward_named_cpu`), so the GPU answers itself. The bits are equal by design; the
+ #: verify of every device='cpu' lane on a GPU column refuses it by the state's library word (core/verify_run.mojo
+ #: `_made`, `_roundtrip_check`), or the GPU library's own refusal of a CPU-only setting (threaded=False) stands.
+-comptime MEMBER_ROUTE_SABOTAGE_CPU_SELF = is_defined["MOJOLEARN_ROUTE_SABOTAGE_CPU_SELF"]()
++comptime MEMBER_ROUTE_SABOTAGE_CPU_SELF = True  # SABOTAGE
+ #: A request's `device=None` / `numeric_mode=None`: the library's own.
+ comptime MEMBER_ROUTE_DEVICE_DEFAULT = DEVICE_INSTALL
+ comptime MEMBER_ROUTE_MODE_DEFAULT = -1

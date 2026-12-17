@@ -17,7 +17,7 @@ comptime VERIFY_KIND_ESTIMATOR = 0
 comptime VERIFY_KIND_FUNCTION = 1
 #: A LANE'S CPU ROUTE (VerifyLane.cpu_route; tools/ops/gen_verify_table.py CPU_ROUTE_*: the same numbers)
 comptime VERIFY_CPU_ROUTE_NONE = 0     # the lane's states are made on the library's own column
-comptime VERIFY_CPU_ROUTE_FORWARD = 1  # it makes a state with device='cpu': a GPU library forwards it to the CPU column's
+comptime VERIFY_CPU_ROUTE_FORWARD = 1  # it makes a state with device='cpu': a GPU library forwards it to the CPU's
 comptime VERIFY_CPU_ROUTE_REPEAT = 2   # as FORWARD, and on the CPU column it would only repeat its same_as twin
 #: a lane's outcome
 comptime VERIFY_OUTCOME_MATCHED = 0        # its digest equals the recorded reference

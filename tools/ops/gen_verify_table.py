@@ -3120,9 +3120,9 @@ def coverage_lanes(manifest, lanes):
     """Per coverage row (manifest order: estimators, then functions, as `coverage_rows`): (the lanes that execute it,
     the lanes that only expect its refusal), as lane numbers in lane order.
 
-    THE CPU ROUTE (2026-12-17, replaces lane["cpu_column"]): from the same read, each lane that runs a class the manifest
-    serves on the CPU only ("devices" without "gpu"; none today) or makes a state with device='cpu' (`_cpu_route_lane`:
-    the device='cpu' lanes, identity.*.cpu) is marked lane["cpu_route"] (core VerifyLane.cpu_route). The verify makes
+    THE CPU ROUTE (2026-12-17, replaces lane["cpu_column"]): from the same read, each lane that runs a class the
+    manifest serves on the CPU only ("devices" without "gpu"; none today) or makes a state with device='cpu'
+    (`_cpu_route_lane`: the device='cpu' lanes, identity.*.cpu) is marked lane["cpu_route"] (core VerifyLane.cpu_route). The verify makes
     every state through the C functions (core/verify_c.mojo), and a GPU library's C functions forward such a
     construction to the CPU column's library beside it (core/column_forward.mojo), so the lane RUNS ON EVERY GPU COLUMN
     and proves that forward: CPU_ROUTE_FORWARD. Its digest is held to its reference and, by same_as, to its twin run on

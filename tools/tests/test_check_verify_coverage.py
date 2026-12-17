@@ -162,9 +162,10 @@ def test_a_verify_form_state_counts_only_when_the_lane_runs_it():
     assert "Ridge" not in g.lane_executes(lane, est_rows, fn_rows)[0]
 
 
-def test_a_lane_of_a_cpu_only_class_is_the_cpu_columns():
-    # audit verify-cover2: a lane that runs a class the manifest serves on the CPU only is marked cpu_column (core
-    # VerifyLane.cpu_column: NOT_ON_COLUMN on a GPU column), written into its table statements; gpu_only too: refused
+def test_a_lane_of_a_cpu_only_class_runs_through_the_forward():
+    # a lane that runs a class the manifest serves on the CPU only is marked cpu_route FORWARD (core
+    # VerifyLane.cpu_route: a GPU column runs it through its C functions' forward to the CPU column's library), written
+    # into its table statements; gpu_only too: refused (it contradicts its own CPU route)
     g = _gen()
     manifest = {"estimators": [{"name": "CpuOnly", "devices": ["cpu"], "methods": []},
                                {"name": "CpuOnly.from_file", "devices": ["cpu"], "constructs": "CpuOnly",
@@ -179,10 +180,10 @@ def test_a_lane_of_a_cpu_only_class_is_the_cpu_columns():
               "lines": [], "fixture": 0, "fit_form": 0, "before_fit": False, "expected": ""}]
     cover = g.coverage_lanes(manifest, lanes)
     assert cover[0] == ([0], []) and cover[1] == ([0], []) and cover[2] == ([0, 1], [])
-    assert lanes[0]["cpu_column"] == ["CpuOnly", "CpuOnly.from_file"] and "cpu_column" not in lanes[1]
-    assert "    lane.cpu_column = True" in g.lane_lines(0, lanes[0])
-    assert "    lane.cpu_column = True" not in g.lane_lines(1, lanes[1])
-    assert g.lane_arms(lanes[0])[-1] == "cpu"
+    assert lanes[0]["cpu_route"] == g.CPU_ROUTE_FORWARD and "cpu_route" not in lanes[1]
+    assert "    lane.cpu_route = 1" in g.lane_lines(0, lanes[0])
+    assert not any(line.startswith("    lane.cpu_route") for line in g.lane_lines(1, lanes[1]))
+    assert g.lane_arms(lanes[0])[-1] == "cpu-forward"
     lanes[0]["gpu_only"] = True
     try:
         g.coverage_lanes(manifest, lanes)
@@ -192,31 +193,38 @@ def test_a_lane_of_a_cpu_only_class_is_the_cpu_columns():
         raise AssertionError("a gpu_only lane of a CPU-only class is refused")
 
 
-def test_a_lane_made_with_device_cpu_is_the_cpu_columns():
-    # 2026-12-17: the device='cpu' twins (identity.*.cpu) of the lanes of the names that replaced HostForest, HostGBDT
-    # and LanguageModelInference run on the CPU column: inside a GPU library the core verify does not pass through the C
-    # entries that forward device='cpu'. A construct, a make's construct and a MAKE call's value each mark it; a lane
-    # without device='cpu' is not marked (planted fault: a `_cpu_route_lane` that answers False leaves the twin
-    # unmarked, and a GPU column would report it REFUSED)
+def test_a_lane_made_with_device_cpu_runs_on_every_gpu_column():
+    # 2026-12-17: a lane made with device='cpu' (identity.*.cpu) runs on every GPU column through the C functions'
+    # forward to the CPU column's library (cpu_route FORWARD); one whose source is its same_as twin's but for the device
+    # would only repeat the twin on the CPU column (cpu_route REPEAT: NOT_ON_COLUMN there, an extra "gpu" arm); one
+    # that changes another setting too (threaded=False) is FORWARD. A construct, a make's construct and a MAKE call's
+    # value each mark it; a lane without device='cpu' is not marked (planted fault: a `_cpu_route_lane` that answers
+    # False leaves a device='cpu' lane unmarked; a `_repeats_twin` that ignores the other settings marks d.cpu REPEAT)
     g = _gen()
     manifest = {"estimators": [{"name": "RandomForestRegressor", "devices": ["cpu", "gpu"], "methods": []},
                                {"name": "RandomForestRegressor.from_arrays", "devices": ["cpu", "gpu"],
                                 "constructs": "RandomForestRegressor", "methods": []}],
                 "functions": []}
 
-    def lane(name, src):
-        return {"kind": 0, "own": "", "name": name, "src": src, "gpu_only": False, "lines": [], "fixture": 0,
-                "fit_form": 0, "before_fit": False, "expected": ""}
+    def lane(name, src, same_as=""):
+        return {"kind": 0, "own": "", "name": name, "src": dict(src, same_as=same_as) if same_as else src,
+                "gpu_only": False, "lines": [], "fixture": 0, "fit_form": 0, "before_fit": False, "expected": "",
+                "same_as": same_as}
 
     lanes = [lane("a.cpu", {"estimator": "RandomForestRegressor.from_arrays", "construct": {"device": "cpu"},
-                            "calls": []}),
+                            "calls": []}, same_as="b"),
              lane("b", {"estimator": "RandomForestRegressor.from_arrays", "construct": {}, "calls": []}),
              lane("c.cpu", {"estimator": "RandomForestRegressor", "construct": {},
                             "calls": [{"make": "RandomForestRegressor.from_arrays",
-                                       "values": [{"key": "device", "kind": "str", "text": "cpu"}], "as": "$m"}]})]
+                                       "values": [{"key": "device", "kind": "str", "text": "cpu"}], "as": "$m"}]}),
+             lane("d.cpu", {"estimator": "RandomForestRegressor.from_arrays",
+                            "construct": {"device": "cpu", "threaded": False}, "calls": []}, same_as="b")]
     g.coverage_lanes(manifest, lanes)
-    assert lanes[0]["cpu_column"] == ["device=cpu"] and "cpu_column" not in lanes[1]
-    assert lanes[2]["cpu_column"] == ["device=cpu"]
+    assert lanes[0]["cpu_route"] == g.CPU_ROUTE_REPEAT and "cpu_route" not in lanes[1]
+    assert lanes[2]["cpu_route"] == g.CPU_ROUTE_FORWARD
+    assert lanes[3]["cpu_route"] == g.CPU_ROUTE_FORWARD
+    assert g.lane_arms(lanes[0])[-2:] == ["cpu-forward", "gpu"] and g.lane_arms(lanes[2])[-1] == "cpu-forward"
+    assert "    lane.cpu_route = 2" in g.lane_lines(0, lanes[0])
     lanes[0]["gpu_only"] = True
     try:
         g.coverage_lanes(manifest, lanes)
