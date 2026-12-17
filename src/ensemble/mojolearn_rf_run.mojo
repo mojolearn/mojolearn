@@ -1089,7 +1089,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         raise Error(
             "rf_classifier_fit: params must hold "
             + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     var n_rows = params.i(0)
@@ -1268,7 +1268,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         raise Error(
             "rf_regressor_fit: params must hold "
             + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     if params.i(2) != 0:

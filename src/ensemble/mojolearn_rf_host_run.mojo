@@ -388,7 +388,7 @@ def _session_params[CLASSIFIER: Bool](
     if not _params_len_ok(params):
         raise Error(
             entry + ": params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     comptime if CLASSIFIER:
@@ -495,7 +495,7 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
     if not _params_len_ok(params):
         raise Error(
             "rf_classifier_fit: params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got " + String(len(params))
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got " + String(len(params))
         )
     var n_rows = params.i(0)
     var n_cols = params.i(1)
@@ -561,7 +561,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     if not _params_len_ok(params):
         raise Error(
             "rf_regressor_fit: params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got " + String(len(params))
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got " + String(len(params))
         )
     if params.i(2) != 0:
         raise Error("rf_regressor_fit: n_classes (slot 2) must be 0")
@@ -645,7 +645,7 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     if not _params_len_ok(params):
         raise Error(
             entry + ": params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     var n_rows = params.i(0)
