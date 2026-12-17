@@ -371,7 +371,7 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
         var n = attr.rows * max(attr.cols, 1)
         var bytes = List[UInt8](length=max(n * item, 8), fill=UInt8(0))
         if n > 0:
-            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), n * item, publish=False)  # fields: their mint publishes
+            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), n * item, publish=False)  # minted later
         if rank != 2:
             # (rank 0 one value, rank 1 its n values: the read as it is)
             out.append(ResultArray(a.name.copy(), attr.dtype, 1 if rank >= 1 else 0, n if rank >= 1 else 1, 0,

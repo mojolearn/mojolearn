@@ -33,6 +33,18 @@ def _nan_word_kernel(words: _U32P, count: Int64):
         words.unsafe_store(i, NAN_CANON_BITS)
 
 
+def device_nan_words(ctx: DeviceContext, address: Int, count: Int) raises:
+    """`_nan_word_kernel` over `count` float32 words at device `address`, enqueued on `ctx` (in its queue order: after
+    the copy that wrote them). One thread a word; nothing for `count` <= 0. The one launch of the kernel (the device
+    run below and its native check, checks/native_tests/publish_nan_words.mojo)."""
+    if count <= 0:
+        return
+    ctx.enqueue_function[_nan_word_kernel](
+        _U32P(unsafe_from_address=address), Int64(count),
+        grid_dim=((count + _NAN_TPB - 1) // _NAN_TPB, 1, 1), block_dim=(_NAN_TPB, 1, 1),
+    )
+
+
 def _words_view(ex: DeviceExec, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:
     """The view of n words at p, a buffer this executor allocated."""
     var found = ex._find(p, n)
@@ -145,10 +157,7 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
             _ = view^
             comptime if NAN_CANON_ON:
                 if k < len(out_floats) and out_floats[k]:
-                    s[].ex.ctx.enqueue_function[_nan_word_kernel](
-                        _U32P(unsafe_from_address=out_addrs[k]), Int64(out_counts[k]),
-                        grid_dim=((out_counts[k] + _NAN_TPB - 1) // _NAN_TPB, 1, 1), block_dim=(_NAN_TPB, 1, 1),
-                    )
+                    device_nan_words(s[].ex.ctx, out_addrs[k], out_counts[k])
         # the outputs are written when this returns
         s[].ex.sync()
     except err:
