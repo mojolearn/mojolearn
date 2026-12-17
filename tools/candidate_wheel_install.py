@@ -29,6 +29,8 @@ def canonical(name):
 #: the C library's Linux wheels (tools/ops/capi_wheel.py): every core library in mojolearn/lib/ (its LIB_RE, Linux),
 #: the columns file in the core wheel (its COLUMNS_FILE and columns_text schema)
 CAPI_LIB_RE = re.compile(r'^mojolearn/lib/libmojolearn_core(?:_(sm_[0-9]+|gfx[0-9]+)_(identical|fast))?\.so$')
+#: a PACKED SET's archive (tools/ops/packed_sets.py ARCHIVE_RE): the set's front travels in it, so its mode is the wheel's
+CAPI_PACK_RE = re.compile(r'^mojolearn/lib/libmojolearn_core_(sm_[0-9]+|gfx[0-9]+)_(identical|fast)\.tar\.xz$')
 CAPI_COLUMNS = 'mojolearn/lib/columns.json'
 CAPI_COLUMNS_SCHEMA = 'mojolearn.capi-columns.v1'
 
@@ -56,7 +58,7 @@ def capi_layout(wheel, names, name, version, label):
                     hashlib.sha256(wheel.read(shipped[row['file']])).hexdigest() != row.get('sha256'):
                 raise ValueError('C-library columns.json sha256 of %s is not its bytes: %s' % (row['file'], label))
         return sorted({row.get('numeric_mode') for row in rows}), hashlib.sha256(raw).hexdigest()
-    gpu = [m for m in libs if m.group(1)]
+    gpu = [m for m in libs if m.group(1)] + [m for m in (CAPI_PACK_RE.match(n) for n in names) if m]
     if not gpu:
         raise ValueError('C-library vendor wheel ships no core library: '+label)
     return sorted({m.group(2) for m in gpu}), None

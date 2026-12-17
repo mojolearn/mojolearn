@@ -393,13 +393,16 @@ def lib_dir():
 
 
 def installed_columns(directory):
-    """The rows of lib/columns.json whose library file is installed (a vendor wheel's rows are listed there too)."""
+    """The rows of lib/columns.json whose library file is installed (a vendor wheel's rows are listed there too), or,
+    for a packed set (tools/ops/packed_sets.py), whose archive is: the package unpacks it at its first use, as the
+    library choice counts it (adapters/select/mojolearn_select.c)."""
     try:
         with open(os.path.join(directory, "columns.json")) as fh:
             rows = json.load(fh).get("columns") or []
     except (OSError, ValueError):
         return []
-    return [r for r in rows if os.path.isfile(os.path.join(directory, r.get("file", "")))]
+    return [r for r in rows if os.path.isfile(os.path.join(directory, r.get("file", "")))
+            or (r.get("packed") and os.path.isfile(os.path.join(directory, r["packed"])))]
 
 
 def _child_env(library):
