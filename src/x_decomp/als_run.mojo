@@ -10,6 +10,7 @@ from std.math import inf
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 from core.host_parallel import host_parallelize
+from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.moves import topn_desc
 from x_decomp.decomp_kit_run import DKit, DK_ABS, DK_ADD, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
@@ -213,7 +214,7 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
     var refused = List[Int32](length=rows, fill=Int32(0))
     var bad = refused.unsafe_ptr()
 
-    def task(r: Int) {imm s_at, imm skip_at, imm skip_mode, imm m, imm w, imm ids_out, imm scores_out, imm neg_inf, imm bad}:
+    def task(r: Int) {imm s_at, imm skip_at, imm skip_mode, imm m, imm w, imm ids_out, imm scores_out, imm neg_inf, imm bad, imm ids_at}:
         var row_skip = 0
         if skip_mode == 1:
             row_skip = skip_at + 4 * r * m
@@ -222,9 +223,9 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
         var row_at = s_at + 4 * r * m
         var c = 0
         try:
-            var row_scores = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_at)
-            var row_skips = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_skip if row_skip != 0 else row_at)
-            c = topn_desc(row_scores, m, row_skips, row_skip != 0, w, ids_out + r * w)
+            var row_scores = F32Ptr(unsafe_from_address=row_at)
+            var row_skips = F32Ptr(unsafe_from_address=row_skip if row_skip != 0 else row_at)
+            c = topn_desc(row_scores, m, row_skips, row_skip != 0, w, I32Ptr(unsafe_from_address=ids_at + 4 * r * w))
         except:
             bad.unsafe_store(r, Int32(1))
         var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_at)
