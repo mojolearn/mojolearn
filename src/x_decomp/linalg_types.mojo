@@ -34,9 +34,8 @@ def _validate_shape(n_rows: Int, n_cols: Int, who: String) raises:
             + String(n_rows)
             + " x "
             + String(n_cols)
-            + ". The route for a wide matrix is an LQ factorization of the"
-            " transpose, which this tree does not carry (DEVIATION 593,"
-            " decomposition/impl/linalg/detail/svd_full.mojo). REFUSED BY"
+            + ". A wide matrix is not factored here: pass a matrix with at least as many rows as"
+            " columns. It is REFUSED BY"
             " NAME rather than transposed silently, because the singular"
             " values of the transpose are the same and the VECTORS are not"
         )

@@ -653,8 +653,7 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     if dense and rows < cols and route.mode != 1:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
                     + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
-                    + "which needs a tall matrix; svd_solver='covariance_eigh' handles this shape "
-                    + "(decomposition/NOT_IMPLEMENTED.tsv, DEVIATION 593)")
+                    + "which needs a tall matrix; pass svd_solver='covariance_eigh', which handles this shape")
     var count = min(rows, cols)
     var fraction = Float64(0)
     if keep_mode == 2:

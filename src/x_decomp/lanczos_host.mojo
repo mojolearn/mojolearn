@@ -91,6 +91,6 @@ def eigh_tridiag_host_run(pab: F32Ptr, pw: F32Ptr, pz: F32Ptr, j: Int, cap: Int)
         raise Error(
             "x_decomp: the Lanczos projected tridiagonal solve (j = " + String(j) + ") did not hold on the"
             " bisection route nor on its Jacobi fallback. An unconverged decomposition is not returned as if"
-            " it were one (DEVIATION 590)."
+            " it were one; check the input for NaN or infinity and rescale columns of very different size."
         )
     return j

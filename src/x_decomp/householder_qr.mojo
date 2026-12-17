@@ -700,9 +700,8 @@ def qr_factor(
             + String(n_rows)
             + " x "
             + String(n_cols)
-            + ". The route for a wide matrix is an LQ factorization of the"
-            " transpose, which this file does not carry; see DEVIATION 593"
-            " in decomposition/impl/linalg/detail/svd_full.mojo"
+            + ". A wide matrix is not factored here; pass its transpose, whose QR factorization is the"
+            " LQ factorization of the matrix"
         )
     var ns = qr_slice_count(n_rows, n_cols) if slices_override <= 0 else slices_override
     if ns < 1:

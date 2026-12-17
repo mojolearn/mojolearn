@@ -53,7 +53,7 @@ def host_eigh_rr_sorted(mut m: List[Float32], n: Int, mut w: List[Float32], mut 
         raise Error(
             "eigh: the round-robin Jacobi did not converge in " + String(RR_EIGH_SWEEPS)
             + " sweeps at n = " + String(n) + ". An unconverged decomposition is not returned"
-            " as if it were one (DEVIATION 590)."
+            " as if it were one; check the input for NaN or infinity and rescale columns of very different size."
         )
     host_sign_flip(vr, n)
     var diag = List[Float32]()
@@ -147,7 +147,8 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                     raise Error(
                         "eigh: a " + String(RB_W) + " x " + String(RB_W) + " pivot problem of the block Jacobi did"
                         " not converge in " + String(RR_EIGH_SWEEPS) + " sweeps at n = " + String(n)
-                        + ". An unconverged decomposition is not returned as if it were one (DEVIATION 590)."
+                        + ". An unconverged decomposition is not returned as if it were one; check the input"
+                        + " for NaN or infinity and rescale columns of very different size."
                     )
                 host_sign_flip(vr, RB_W)
                 var dg = List[Float32]()
@@ -210,7 +211,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
         raise Error(
             "eigh: the block Jacobi did not converge in " + String(RR_EIGH_SWEEPS)
             + " sweeps at n = " + String(n) + ". An unconverged decomposition is not returned"
-            " as if it were one (DEVIATION 590)."
+            " as if it were one; check the input for NaN or infinity and rescale columns of very different size."
         )
     # the tail: sign flip on the N x N basis, the pad columns marked, the
     # real ones ascending (rb_pad_kernel, rb_rank_kernel, rb_scatter_kernel)

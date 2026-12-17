@@ -361,9 +361,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
             # the door's X refusal (mcls_cluster_door.mojo `_silhouette`) for an X it never saw on the host
             inputs.scan_f32(dx, rows * cols, False, 0)
             var caller = "silhouette_score" if ints[4] == 1 else "silhouette_samples"
-            _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; refused here "
-                    + "(metrics/README.md HAND-OFF ask 3), because a NaN distance "
-                    + "reaches sil_op as +0.0 (DEVIATION 656) rather than as an error")
+            _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; remove or impute "
+                    + "those values first (a NaN distance would otherwise count as zero instead of failing)")
         var dl = _labels_in(inputs, addrs[1], slots[1], rows)
         var ds = ctx.enqueue_create_buffer[DType.float32](rows)
         ctx.synchronize()

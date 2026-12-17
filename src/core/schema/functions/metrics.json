@@ -1030,7 +1030,7 @@
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 19, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn silhouette_samples: X contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3), because a NaN distance reaches sil_op as +0.0 (DEVIATION 656) rather than as an error"},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn silhouette_samples: X contains NaN or infinity; remove or impute those values first (a NaN distance would otherwise count as zero instead of failing)"},
         {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,cp]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: labels must be 1-D, got shape {got_shape}"}
       ],
       "mismatch_text": "ValueError: mojolearn silhouette_samples: labels has {got} entries and X has {expected} rows",
@@ -1048,7 +1048,7 @@
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 20, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn silhouette_score: X contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3), because a NaN distance reaches sil_op as +0.0 (DEVIATION 656) rather than as an error"},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn silhouette_score: X contains NaN or infinity; remove or impute those values first (a NaN distance would otherwise count as zero instead of failing)"},
         {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,cp]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: labels must be 1-D, got shape {got_shape}"}
       ],
       "mismatch_text": "ValueError: mojolearn silhouette_score: labels has {got} entries and X has {expected} rows",

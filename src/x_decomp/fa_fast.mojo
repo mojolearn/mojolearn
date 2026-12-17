@@ -956,7 +956,8 @@ def _fa_check_eigh(conv: Float32, sweeps: Float32, off: Float32, fro: Float32, d
         raise Error(
             "x_decomp fa_em: the round-robin Jacobi did not converge in " + String(Int(sweeps)) + " sweeps at d = "
             + String(d) + " (off-diagonal mass " + String(off) + " of " + String(fro)
-            + "). An unconverged decomposition is not returned as if it were one (DEVIATION 590)."
+            + "). An unconverged decomposition is not returned as if it were one; check the input for NaN or"
+            + " infinity and rescale columns of very different size."
         )
 
 

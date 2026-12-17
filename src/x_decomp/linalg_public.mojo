@@ -142,7 +142,7 @@ def host_eigh(a: List[Float32], n: Int) raises -> EighHostResult:
             + " sweeps at n = "
             + String(n)
             + ". An unconverged decomposition is not returned as if it were"
-            " one; see DEVIATION 590. The remedy is more sweeps, the same one"
+            " one; check the input for NaN or infinity. The remedy is more sweeps, the same one"
             " cuSOLVER's syevj has"
         )
     var vecs = got.vectors.copy()
@@ -230,6 +230,6 @@ def host_svdvals(a: List[Float32], n_rows: Int, n_cols: Int) raises -> List[Floa
             + " sweeps at n_cols = "
             + String(n_cols)
             + ". An unconverged decomposition is not returned as if it were"
-            " one; see DEVIATION 590"
+            " one; check the input for NaN or infinity and rescale columns of very different size"
         )
     return svdvals_descending(got.s, n_cols)
