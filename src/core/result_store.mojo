@@ -63,6 +63,8 @@ from core.member_dtypes import (
 from core.member_dtypes import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
 from core.member_dtypes import MEMBER_DATETIME, MEMBER_TIMEDELTA  # lane w8-core: tick fields read as their int64 ticks
 from core.member_convert import member_convert
+from core.member_dtypes import member_dtype_bytes
+from core.nan_canon import NAN_CANON_ON, nan_canon_dtype, nan_canon_words  # the publishing pass, at mint
 from core.host_parallel import host_parallelize  # lane thin2-core (row 37): the column-major N-d read
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -267,9 +269,30 @@ def _refused(handle: Int) -> Error:
     return Error("ValueError: mojolearn core C API: result " + String(handle) + " is not a live result")
 
 
-def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE) raises -> Int:
+def result_fields_publish(mut arrays: List[ResultArray]):
+    """THE PUBLISHING PASS (core/nan_canon.mojo) over a result's fields: every NaN word of a float field (float32,
+    float64, float16, bfloat16, complex) becomes its format's one word, in place, before any reader sees it (a read
+    into the caller's buffer, mojolearn_result_read, a DLPack / Arrow export of the bytes in place, a digest of the
+    fields). Integer, bool, text and handle fields pay one dtype compare. `identical` only. Once per result, the
+    fields' words over the host's cores; a store only where a NaN is."""
+    comptime if NAN_CANON_ON:
+        for i in range(len(arrays)):  # small-loop(the fields of one result, once at mint)
+            if nan_canon_dtype(arrays[i].dtype):
+                var item = member_dtype_bytes(arrays[i].dtype)
+                var n = min(arrays[i].count(), len(arrays[i].data) // max(item, 1))
+                _ = nan_canon_words(Int(arrays[i].data.unsafe_ptr()), arrays[i].dtype, n)
+
+
+def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE,
+                published: Bool = False) raises -> Int:
     """Keep `arrays` (moved, never copied) as a result of `function` and return its handle (never 0). Once per call
-    that keeps a result. A mapping producer sets single_form to RESULT_ANSWER_FIELDS so its sole key is retained."""
+    that keeps a result. A mapping producer sets single_form to RESULT_ANSWER_FIELDS so its sole key is retained.
+    Every float field leaves with the one NaN word of its format (`result_fields_publish`, here, so every producer's
+    RESULT is covered: the C functions', the function call's, every image entry's own mint); `published` is a
+    producer that ran that pass itself already (core/function_call.mojo, before its digest outputs), so the words
+    are not read twice."""
+    if not published:
+        result_fields_publish(arrays)
     var kept = alloc[FunctionResult](1)
     kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()
