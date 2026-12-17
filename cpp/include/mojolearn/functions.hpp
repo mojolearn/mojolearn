@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(732542965973444577LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(99573940717980977LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3384,64 +3384,6 @@ inline Outputs read_h5ad(const read_h5ad_params &params = read_h5ad_params(), co
 
 } // namespace h5ad
 } // namespace adapters
-
-
-/// The parameters of host_model (Python's names); a field left unset is not sent: the core's default applies.
-struct host_model_params {
-    std::optional<Value> path;  ///< str, required: The saved model file.
-    detail::Pack pack() const { return detail::pack_fields<host_model_params>(*this, false, {{"path", &host_model_params::path}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
-/// Python: host_model(path). Returns the outputs by name: model (data).
-inline Outputs host_model(const host_model_params &params = host_model_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("host_model", {}, {{"model", true, false, 0, "", false, false}, {"model_family", false, false, 0, "", false, true}});  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer;
-}
-
-
-
-/// The parameters of host_predict (Python's names); a field left unset is not sent: the core's default applies.
-struct host_predict_params {
-    std::optional<Value> path;  ///< str, required: The saved model file.
-    detail::Pack pack() const { return detail::pack_fields<host_predict_params>(*this, false, {{"path", &host_predict_params::path}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Predict on the CPU with a saved model: host_model(path).predict(X).
-/// Python: host_predict(path, X). Returns the array value (entry [...]).
-inline AnyArray host_predict(const Input &X, const host_predict_params &params = host_predict_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("host_predict");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-
-
-/// The parameters of host_predict_proba (Python's names); a field left unset is not sent: the core's default applies.
-struct host_predict_proba_params {
-    std::optional<Value> path;  ///< str, required: The saved model file.
-    detail::Pack pack() const { return detail::pack_fields<host_predict_proba_params>(*this, false, {{"path", &host_predict_proba_params::path}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
-/// Python: host_predict_proba(path, X). Returns the array value (entry [...]).
-inline AnyArray host_predict_proba(const Input &X, const host_predict_proba_params &params = host_predict_proba_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("host_predict_proba");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
 
 namespace image {
 

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 732542965973444577LL
+#define MOJOLEARN_FUNCTION_COUNT 559
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 99573940717980977LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1907,30 +1907,6 @@
  *   output keys                 data   TEXT [...]
  *   output kinds                data   TEXT [...]
  *   output elements             data   as_item 
- */
-
-#define MOJOLEARN_FN_HOST_MODEL "host_model"
-/* host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
- *   devices cpu, modes identical, fast
- *   value  path                 ignored                construct default null
- *   output model                data   I64 [...]
- *   output model_family         data   I64 [...]
- */
-
-#define MOJOLEARN_FN_HOST_PREDICT "host_predict"
-/* host_predict: Predict on the CPU with a saved model: host_model(path).predict(X).
- *   devices cpu, modes identical, fast
- *   array  X                    x          F32 [n,k]
- *   value  path                 ignored                construct default null
- *   output value                data   entry [...]
- */
-
-#define MOJOLEARN_FN_HOST_PREDICT_PROBA "host_predict_proba"
-/* host_predict_proba: Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
- *   devices cpu, modes identical, fast
- *   array  X                    x          F32 [n,k]
- *   value  path                 ignored                construct default null
- *   output value                data   entry [...]
  */
 
 #define MOJOLEARN_FN_IMAGE_RESIZE "image.resize"

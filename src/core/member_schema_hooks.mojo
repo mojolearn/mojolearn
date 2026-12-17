@@ -12,7 +12,7 @@ from conformal.conformal_schema import conformal_levels_hook
 from dbscan.density_schema import kde_metric_params_hook, kde_name_hook
 from extratrees.extra_trees_schema import et_max_features_hook
 from gaussian_process.gp_schema import gp_kernel_bounds_hook
-from gbdt.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_text_model_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook
+from gbdt.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook, gbdt_text_model_hook
 from geostat.geostat_schema import geo_drift_hook, geo_model_hook, geo_nu_hook, geo_vparams_hook
 from mixedmodels.mixedmodels_schema import mm_cov_hook, mm_family_hook, mm_grid_hook, mm_groups_hook, mm_link_hook
 from nlme.nlme_nmtran_schema import nlme_nmtran_hook
@@ -116,16 +116,16 @@ def schema_hooks_dispatch(code: Int, e: SchemaEstimator, at: Int, finals: List[S
         gbdt_fit_hook(e, at, finals, words, validate)
         return
     if code == 23:
-        gbdt_text_model_hook(e, at, finals, words, validate)
-        return
-    if code == 24:
         gbdt_learner_hook(e, at, finals, words, validate)
         return
-    if code == 25:
+    if code == 24:
         gbdt_names_hook(e, at, finals, words, validate)
         return
-    if code == 26:
+    if code == 25:
         gbdt_ordered_hook(e, at, finals, words, validate)
+        return
+    if code == 26:
+        gbdt_text_model_hook(e, at, finals, words, validate)
         return
     if code == 27:
         geo_drift_hook(e, at, finals, words, validate)

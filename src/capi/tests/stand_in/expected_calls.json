@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 732542965973444577,
+ "schema_hash": 99573940717980977,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -6609,82 +6609,6 @@
    ]
   },
   {
-   "path": "host_predict",
-   "module": "",
-   "name": "host_predict",
-   "shape": [
-    1,
-    false,
-    [
-     "str"
-    ],
-    [],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "X",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "path",
-     "kind": "str",
-     "value": "a",
-     "required": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function host_predict",
-     []
-    ],
-    [
-     "array X",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value path",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ]
-   ]
-  },
-  {
    "path": "image.map_coordinates",
    "module": "image",
    "name": "map_coordinates",
@@ -7380,6 +7304,77 @@
      [
       "kind=BOOL",
       "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "models.tokenizer.pretokenize",
+   "module": "models.tokenizer",
+   "name": "pretokenize",
+   "shape": [
+    1,
+    false,
+    [
+     "str"
+    ],
+    [],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "data",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "pattern",
+     "kind": "str",
+     "value": "gpt2",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "offsets",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function models.tokenizer.pretokenize",
+     []
+    ],
+    [
+     "array data",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "value pattern",
+     [
+      "kind=TEXT",
+      "text=gpt2"
      ]
     ]
    ]
@@ -8345,121 +8340,6 @@
      [
       "kind=BOOL",
       "number=0"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "HostGBDT",
-   "shape": [
-    [
-     "int",
-     "int",
-     "str",
-     "str"
-    ],
-    [
-     "float",
-     "int",
-     "str"
-    ]
-   ],
-   "values": [
-    {
-     "name": "loss",
-     "kind": "str",
-     "value": "a",
-     "required": true
-    },
-    {
-     "name": "text",
-     "kind": "str",
-     "value": "a",
-     "required": true
-    },
-    {
-     "name": "n_features_in",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "approx_dim",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "n_classes",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "bias",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "estimator",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct HostGBDT",
-     []
-    ],
-    [
-     "value loss",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ],
-    [
-     "value text",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ],
-    [
-     "value n_features_in",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value approx_dim",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value n_classes",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value bias",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value estimator",
-     [
-      "kind=TEXT",
-      "text=a"
      ]
     ]
    ]
@@ -13140,42 +13020,6 @@
      "name": "interval",
      "kind": "data",
      "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "host_predict",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "host_predict_proba",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }

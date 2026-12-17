@@ -10,29 +10,29 @@ from core.packed_rows import PackedText, packed_text
 
 comptime _P0: StaticString = "s61:TypeError: expected str, bytes or os.PathLike object, not ints63:TypeError: expected str, bytes or os.PathLike object, not floats62:TypeError: expected str, bytes or os.PathLike object, not bools66:TypeError: expected str, bytes or os.PathLike object, not NoneTypes74:TypeError: {estimator}: {@P} takes str, not a tuple of numbers; got {repr}s52:TypeError: {estimator}: {@P} takes str, not an arrays50:TypeError: {estimator}: {@P} takes str, not a dicti247;t0;t65;t132;t198;t268;t346;t402;s123:TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabularyi231;t493;t493;t493;t493;t493;t493;s82:TypeError: {estimator}: {@P} takes str or None, not a tuple of numbers; got {repr}s60:TypeError: {estimator}: {@P} takes str or None, not an arrays58:TypeError: {estimator}: {@P} takes str or None, not a dicti231;t0;t65;t132;t656;t742;t806;s50:ValueError: mojolearn: {@P} must be a positive ints52:TypeError: {estimator}: {@P} takes int, not an arrays50:TypeError: {estimator}: {@P} takes int, not a dicti254;t900;t900;t900;t900;t900;t954;t1010;s56:ValueError: mojolearn: vocab_size must be a positive ints59:ValueError: mojolearn: min_frequency must be a positive ints64:ValueError: mojolearn: vocab_sample_bytes must be a positive ints60:ValueError: mojolearn: document_bytes must be a positive ints61:ValueError: mojolearn: batch_documents must be a positive ints75:TypeError: {estimator}: {@P} takes None, not a tuple of numbers; got {repr}s53:TypeError: {estimator}: {@P} takes None, not an arrays51:TypeError: {estimator}: {@P} takes None, not a dicti224;t1425;t1504;t1561;s148:NotImplementedError: corpus preparation cannot invoke Python progress callbacks; inspect the returned manifest's native timing and document counterss57:ValueError: {@P} must be 'gpu', 'cpu' or None, got {repr}i231;t1792;t1792;t1792;t656;t742;t806;s59:ValueError: device must be 'gpu', 'cpu' or None, got {repr}s105:TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionaryi247;t1954;t1954;t1954;t1954;t1954;t1954;t1954;s87:TypeError: {@P} requires its connected class; Python subclass protocols are unsupportedi255;t2111;t2111;t2111;t2111;t2111;t2111;t2111;t2111;s9:tokenizers117:TypeError: {@P} must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabularyi247;t2267;t2267;t2267;t198;t2267;t2267;t2267;s10:vocabulary"
 # lm_corpus.prepare
-comptime _E172: StaticString = "i4002046612;s7:preparei-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:corpusi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;.i12;s5:vocabi16;i0;i0;i2;i0;i4;d0;s0:i173;t621;i4;i2;i5;i5;i167;i68;.i12;s9:cache_diri0;i0;i0;i2;i0;i4;d0;s0:i173;t868;i167;i64;.i12;s10:vocab_sizei2;i0;i0;i2;i0;i0;d50256;s0:i173;t1064;i4;i2;i5;i6;i9;i1;i10;d1;i11;i1;i12;t1105;.i12;s13:min_frequencyi2;i0;i0;i2;i0;i0;d2;s0:i173;t1064;i4;i2;i5;i7;i9;i1;i10;d1;i11;i1;i12;t1165;.i12;s18:vocab_sample_bytesi2;i0;i0;i2;i0;i0;d10000000;s0:i173;t1064;i4;i2;i5;i8;i9;i1;i10;d1;i11;i1;i12;t1228;.i12;s14:document_bytesi2;i0;i0;i2;i0;i0;d1048576;s0:i173;t1064;i4;i2;i5;i9;i9;i1;i10;d1;i11;i1;i12;t1296;.i12;s15:batch_documentsi2;i0;i0;i2;i0;i0;d16;s0:i173;t1064;i4;i2;i5;i10;i9;i1;i10;d1;i11;i1;i12;t1360;.i12;s8:progressi6;i0;i0;i2;i0;i4;d0;s0:i173;t1616;i166;i0;i25;t1639;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i173;t1853;i167;i64;i23;t1891;.."
-comptime _L172: StaticString = "i1516015617;s7:prepares17:lm_corpus.prepares32:mojolearn.lm_corpus.functions.v1i0;i0;i4;i12;i0;i11;s6:corpusi0;i3;i0;i-1;i5;i1;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s6:corpusi0;i0;.i21;s9:cache_diri1;i1;.i21;s5:vocabi2;i3;i4;i1;.."
+comptime _E169: StaticString = "i4002046612;s7:preparei-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:corpusi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;.i12;s5:vocabi16;i0;i0;i2;i0;i4;d0;s0:i173;t621;i4;i2;i5;i5;i167;i68;.i12;s9:cache_diri0;i0;i0;i2;i0;i4;d0;s0:i173;t868;i167;i64;.i12;s10:vocab_sizei2;i0;i0;i2;i0;i0;d50256;s0:i173;t1064;i4;i2;i5;i6;i9;i1;i10;d1;i11;i1;i12;t1105;.i12;s13:min_frequencyi2;i0;i0;i2;i0;i0;d2;s0:i173;t1064;i4;i2;i5;i7;i9;i1;i10;d1;i11;i1;i12;t1165;.i12;s18:vocab_sample_bytesi2;i0;i0;i2;i0;i0;d10000000;s0:i173;t1064;i4;i2;i5;i8;i9;i1;i10;d1;i11;i1;i12;t1228;.i12;s14:document_bytesi2;i0;i0;i2;i0;i0;d1048576;s0:i173;t1064;i4;i2;i5;i9;i9;i1;i10;d1;i11;i1;i12;t1296;.i12;s15:batch_documentsi2;i0;i0;i2;i0;i0;d16;s0:i173;t1064;i4;i2;i5;i10;i9;i1;i10;d1;i11;i1;i12;t1360;.i12;s8:progressi6;i0;i0;i2;i0;i4;d0;s0:i173;t1616;i166;i0;i25;t1639;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i173;t1853;i167;i64;i23;t1891;.."
+comptime _L169: StaticString = "i1516015617;s7:prepares17:lm_corpus.prepares32:mojolearn.lm_corpus.functions.v1i0;i0;i4;i12;i0;i11;s6:corpusi0;i3;i0;i-1;i5;i1;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s6:corpusi0;i0;.i21;s9:cache_diri1;i1;.i21;s5:vocabi2;i3;i4;i1;.."
 # lm_corpus.require_vocabulary
-comptime _E173: StaticString = "i4002046612;s18:require_vocabularyi-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i173;t2064;i4;i2;i5;i2;i167;i1024;i100;i1;i101;i1;.i12;s9:tokenizeri16;i0;i0;i2;i0;i4;d0;s0:i173;t2202;i4;i2;i5;i5;i100;i1;i101;i1;.."
-comptime _L173: StaticString = "i1516015617;s18:require_vocabularys28:lm_corpus.require_vocabularys32:mojolearn.lm_corpus.functions.v1i1;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2255;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i28;i1;."
+comptime _E170: StaticString = "i4002046612;s18:require_vocabularyi-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i173;t2064;i4;i2;i5;i2;i167;i1024;i100;i1;i101;i1;.i12;s9:tokenizeri16;i0;i0;i2;i0;i4;d0;s0:i173;t2202;i4;i2;i5;i5;i100;i1;i101;i1;.."
+comptime _L170: StaticString = "i1516015617;s18:require_vocabularys28:lm_corpus.require_vocabularys32:mojolearn.lm_corpus.functions.v1i1;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2255;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i28;i1;."
 # lm_corpus.tokenizer_for
-comptime _E174: StaticString = "i4002046612;s13:tokenizer_fori-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i173;t2064;i4;i2;i5;i2;i167;i1024;i100;i1;i101;i1;.i12;s10:vocabularyi16;i0;i0;i2;i0;i4;d0;s0:i173;t2389;i4;i2;i5;i5;i167;i68;i100;i1;i101;i1;.."
-comptime _L174: StaticString = "i1516015617;s13:tokenizer_fors23:lm_corpus.tokenizer_fors32:mojolearn.lm_corpus.functions.v1i2;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2435;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i21;s10:vocabularyi2;i3;i4;i1;.i28;i1;."
+comptime _E171: StaticString = "i4002046612;s13:tokenizer_fori-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i173;t2064;i4;i2;i5;i2;i167;i1024;i100;i1;i101;i1;.i12;s10:vocabularyi16;i0;i0;i2;i0;i4;d0;s0:i173;t2389;i4;i2;i5;i5;i167;i68;i100;i1;i101;i1;.."
+comptime _L171: StaticString = "i1516015617;s13:tokenizer_fors23:lm_corpus.tokenizer_fors32:mojolearn.lm_corpus.functions.v1i2;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2435;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i21;s10:vocabularyi2;i3;i4;i1;.i28;i1;."
 
 
 def function_schema_rows_lmtok(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool; a function of another rows
     module is refused in words. Called twice per function per process per library (its plan's build)."""
-    if index == 172:
+    if index == 169:
         if params:
-            return packed_text(_E172, _P0)
-        return packed_text(_L172, _P0)
-    if index == 173:
+            return packed_text(_E169, _P0)
+        return packed_text(_L169, _P0)
+    if index == 170:
         if params:
-            return packed_text(_E173, _P0)
-        return packed_text(_L173, _P0)
-    if index == 174:
+            return packed_text(_E170, _P0)
+        return packed_text(_L170, _P0)
+    if index == 171:
         if params:
-            return packed_text(_E174, _P0)
-        return packed_text(_L174, _P0)
+            return packed_text(_E171, _P0)
+        return packed_text(_L171, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmtok rows (an internal error: the tables of this build disagree; please report it)")

@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 732542965973444577;
+pub const SCHEMA_HASH: i64 = 99573940717980977;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -4489,7 +4489,7 @@ crate::runtime::estimator_type! {
 impl TreeExplainerBuilder {
     crate::runtime::setters! {
         #[doc = " A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel. Python default: `None`; required."] model(impl Into<Value>) c"model" => |value| value.into();
-        #[doc = " Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. For a RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) the covers are each node's summed sample weight. A HostForest made from arrays needs its n_node_samples argument to be explained without data. Python default: `None`."] data(impl Into<Value>) c"data" => |value| value.into();
+        #[doc = " Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. For a RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) the covers are each node's summed sample weight. A forest made by from_arrays needs its n_node_samples argument to be explained without data. Python default: `None`."] data(impl Into<Value>) c"data" => |value| value.into();
         #[doc = " Only 'raw' (the raw model output is explained). Python default: `'raw'`."] model_output(&str) c"model_output" => |value| Value::Text(value.to_owned());
         #[doc = " 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). Python default: `'tree_path_dependent'`."] feature_perturbation(&str) c"feature_perturbation" => |value| Value::Text(value.to_owned());
         #[doc = " Kept as the feature_names parameter. Python default: `None`."] feature_names(impl Into<Value>) c"feature_names" => |value| value.into();
@@ -4767,6 +4767,8 @@ impl ExtraTreesClassifier {
         #[doc = " The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_EXTRATREESCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREESCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None);
         #[doc = " The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.\n\n Its outputs:\n - `prediction`: Ordered raw mean scores (undecoded class votes).\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXTRATREESCLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
+        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
+        #[doc = " SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
         #[doc = " Each tree's first node (trees + 1 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
@@ -4843,6 +4845,8 @@ impl ExtraTreesRegressor {
         #[doc = " The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_EXTRATREESREGRESSOR__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREESREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None);
         #[doc = " The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.\n\n Its outputs:\n - `prediction`: Ordered raw mean scores.\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXTRATREESREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
+        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
+        #[doc = " SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
         #[doc = " Each tree's first node (trees + 1 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
@@ -5903,6 +5907,8 @@ impl RandomForestClassifier {
         #[doc = " The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None);
         #[doc = " The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.\n\n Its outputs:\n - `prediction`: Ordered raw mean scores (undecoded class votes).\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RANDOMFORESTCLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
+        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
+        #[doc = " SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
         #[doc = " Each tree's first node (trees + 1 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
@@ -5986,6 +5992,8 @@ impl RandomForestRegressor {
         #[doc = " The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RANDOMFORESTREGRESSOR__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMFORESTREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None);
         #[doc = " The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.\n\n Its outputs:\n - `prediction`: Ordered raw mean scores.\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RANDOMFORESTREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
+        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
+        #[doc = " SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
         #[doc = " Each tree's first node (trees + 1 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
@@ -6106,6 +6114,10 @@ impl GradientBoosting {
         #[doc = " The boosting type the fit ran (`scalar`, text)."] ro boosting_type_() -> Vec<String> = attribute_text(c"boosting_type_");
         #[doc = " The fit loop's iterations and milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The fitted model text (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
+        #[doc = " Number of raw outputs per row (`scalar`, I64)."] ro approx_dim_() -> i64 = attribute_i64(c"approx_dim_");
+        #[doc = " Number of classes; None for a regression model (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
+        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
+        #[doc = " The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
     }
 
     crate::runtime::estimator_members!("GradientBoosting", ["cpu", "gpu"], ["identical", "fast"]);
@@ -6488,55 +6500,6 @@ impl ExperimentalTwoLevelFeatureFreq {
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-gbdt-1");
     crate::runtime::model_file_members!("ExperimentalTwoLevelFeatureFreq", c"ExperimentalTwoLevelFeatureFreq");
-}
-
-crate::runtime::estimator_type! {
-    /// CPU inference for a saved gradient-boosting model.
-    ///
-    /// The X of `predict`, `predict_proba` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    HostGBDT,
-    /// The builder of [`HostGBDT`]: one setter per parameter of the Python class `HostGBDT`.
-    HostGBDTBuilder, c"HostGBDT", plain
-}
-
-impl HostGBDTBuilder {
-    crate::runtime::setters! {
-        #[doc = " The loss the model was fitted with. Python default: `None`; required."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
-        #[doc = " The model text (GradientBoosting.model_). Python default: `None`; required."] text(&str) c"text" => |value| Value::Text(value.to_owned());
-        #[doc = " Number of input features; must agree with the model text. Python default: `None`; required."] n_features_in(i64) c"n_features_in" => |value| Value::Int(value);
-        #[doc = " Number of raw outputs per row; must agree with the model text. Python default: `None`; required."] approx_dim(i64) c"approx_dim" => |value| Value::Int(value);
-        #[doc = " Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text. Python default: `None`."] n_classes(Option<i64>) c"n_classes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode recorded with the model. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The starting constant; must agree with the model text when given. Python default: `None`."] bias(Option<f64>) c"bias" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " The class that saved the model. Python default: `'GradientBoosting'`."] estimator(&str) c"estimator" => |value| Value::Text(value.to_owned());
-        #[doc = " The model's category_map_ (a model fitted with cat_features). Python default: `None`."] category_map(impl Into<Value>) c"category_map" => |value| value.into();
-    }
-
-}
-
-static M_HOSTGBDT__PREDICT: MethodCell = MethodCell::new(c"HostGBDT", c"predict");
-static M_HOSTGBDT__PREDICT_PROBA: MethodCell = MethodCell::new(c"HostGBDT", c"predict_proba");
-
-impl HostGBDT {
-    crate::runtime::members! {
-        #[doc = " The raw scores of the saved model for the rows of `X`, computed on the CPU: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid). Raises an error when X has another number of features than n_features_in_.\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HOSTGBDT__PREDICT.get()?, x.into(), None);
-        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HOSTGBDT__PREDICT.get()?, x.into(), dst, None);
-        #[doc = " The class probabilities of the saved model for the rows of `X`, computed on the CPU, the same values GradientBoosting.predict_proba gives for the same model. A binary loss (Logloss or CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score). MultiClass gives float32 rows of n_classes_ columns that sum to 1 (the softmax over every class); MultiClassOneVsAll gives float32 rows of n_classes_ columns, each the sigmoid of its own score, so a row need not sum to 1. Any other loss has no probabilities and raises an error; use predict for its raw scores.\n `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_HOSTGBDT__PREDICT_PROBA.get()?, x.into(), None);
-        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HOSTGBDT__PREDICT_PROBA.get()?, x.into(), dst, None);
-        #[doc = " Number of input features (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " Number of raw outputs per row (`scalar`, I64)."] ro approx_dim_() -> i64 = attribute_i64(c"approx_dim_");
-        #[doc = " Number of classes; None for a regression model (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
-        #[doc = " The starting constant (`scalar`, F64)."] ro bias_() -> f64 = attribute_f64(c"bias_");
-        #[doc = " The model text (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
-        #[doc = " The impurity-based feature importances of the saved model (`[d]`, F64)."] ro feature_importances_() -> Matrix<f64> = attribute_matrix(c"feature_importances_");
-        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
-        #[doc = " The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
-        #[doc = " Name of the prediction engine, 'sequential' (`scalar`, text)."] ro inference_engine() -> Vec<String> = attribute_text(c"inference_engine");
-    }
-
-    crate::runtime::estimator_members!("HostGBDT", ["cpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
 crate::runtime::estimator_type! {
@@ -8199,7 +8162,7 @@ impl LanguageModelConfig {
 crate::runtime::estimator_type! {
     /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
     ///
-    /// The X of `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     SmallByteLanguageModelTrainer,
     /// The builder of [`SmallByteLanguageModelTrainer`]: one setter per parameter of the Python class `SmallByteLanguageModelTrainer`.
     SmallByteLanguageModelTrainerBuilder, c"SmallByteLanguageModelTrainer", plain
@@ -8228,6 +8191,8 @@ impl SmallByteLanguageModelTrainerBuilder {
 
 }
 
+static M_SMALLBYTELANGUAGEMODELTRAINER__LOSS_BITS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"loss_bits");
+static M_SMALLBYTELANGUAGEMODELTRAINER__PARAMETERS_SHA256: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"parameters_sha256");
 static M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"train_step");
 static M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"train_steps");
 static M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"evaluate");
@@ -8247,6 +8212,8 @@ static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY: MethodCell = M
 
 impl SmallByteLanguageModelTrainer {
     crate::runtime::members! {
+        #[doc = " The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.\n\n Its outputs:\n - `bits`: The float32 loss's IEEE-754 bits.\n\n `loss_bits` of the Python class: `X` -> its named outputs ([`Outputs`]: `bits`)."] ro loss_bits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOSS_BITS.get()?, x.into(), None, None);
+        #[doc = " The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.\n\n Its outputs:\n - `sha256`: SHA-256 of the parameters' little-endian float32 bytes.\n\n `parameters_sha256` of the Python class: no input -> its named outputs ([`Outputs`]: `sha256`)."] ro parameters_sha256() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__PARAMETERS_SHA256.get()?, View::none(), None, None);
         #[doc = " Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary.\n\n Its outputs:\n - `loss`: The step's mean cross-entropy (float32, as a float).\n - `step`: Completed steps after this one.\n - `completed_steps`: The same count.\n - `next_batch_index`: The index of the next batch (= completed_steps).\n - `flags`: Per-tensor flags (lean); empty with step_result='full'.\n - `flat_gradients`: The pre-update gradient, flat (full); empty with 'lean'.\n\n `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`)."] ro train_step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None);
         #[doc = " Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary.\n\n Its outputs:\n - `losses`: One loss per step.\n - `loss`: The last step's loss.\n - `step`: Completed steps.\n - `completed_steps`: The same count.\n - `next_batch_index`: The next batch's index.\n - `flags`: The last step's flags (lean).\n - `flat_gradients`: The last step's gradient (full).\n\n `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro train_steps['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None);
         #[doc = " The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were.\n `evaluate` of the Python class: `X` -> one number."] ro evaluate['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None);
@@ -8263,7 +8230,7 @@ impl SmallByteLanguageModelTrainer {
         #[doc = " A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located.\n\n Its outputs:\n - `metadata`: Profile, configuration, schedule and the library's build arms as canonical JSON, with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256.\n\n `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`)."] ro run_metadata() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None);
     }
 
-    /// Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
+    /// Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
     ///
     /// Its outputs:
     /// - `self`: The object itself, changed in place (Python's return self).
@@ -8339,6 +8306,9 @@ impl SmallByteLanguageModelTrainer {
     }
 
     crate::runtime::members! {
+        #[doc = " The name of the arithmetic profile this library's binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
+        #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
+        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
         #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
@@ -8352,7 +8322,7 @@ impl SmallByteLanguageModelTrainer {
 crate::runtime::estimator_type! {
     /// FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
     ///
-    /// The X of `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     LanguageModelTrainer,
     /// The builder of [`LanguageModelTrainer`]: one setter per parameter of the Python class `LanguageModelTrainer`.
     LanguageModelTrainerBuilder, c"LanguageModelTrainer", plain
@@ -8381,6 +8351,8 @@ impl LanguageModelTrainerBuilder {
 
 }
 
+static M_LANGUAGEMODELTRAINER__LOSS_BITS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"loss_bits");
+static M_LANGUAGEMODELTRAINER__PARAMETERS_SHA256: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"parameters_sha256");
 static M_LANGUAGEMODELTRAINER__TRAIN_STEP: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"train_step");
 static M_LANGUAGEMODELTRAINER__TRAIN_STEPS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"train_steps");
 static M_LANGUAGEMODELTRAINER__EVALUATE: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"evaluate");
@@ -8400,6 +8372,8 @@ static M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY: MethodCell = MethodCell
 
 impl LanguageModelTrainer {
     crate::runtime::members! {
+        #[doc = " The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.\n\n Its outputs:\n - `bits`: The float32 loss's IEEE-754 bits.\n\n `loss_bits` of the Python class: `X` -> its named outputs ([`Outputs`]: `bits`)."] ro loss_bits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LANGUAGEMODELTRAINER__LOSS_BITS.get()?, x.into(), None, None);
+        #[doc = " The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.\n\n Its outputs:\n - `sha256`: SHA-256 of the parameters' little-endian float32 bytes.\n\n `parameters_sha256` of the Python class: no input -> its named outputs ([`Outputs`]: `sha256`)."] ro parameters_sha256() -> Outputs = call_result(M_LANGUAGEMODELTRAINER__PARAMETERS_SHA256.get()?, View::none(), None, None);
         #[doc = " Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary.\n\n Its outputs:\n - `loss`: The step's mean cross-entropy (float32, as a float).\n - `step`: Completed steps after this one.\n - `completed_steps`: The same count.\n - `next_batch_index`: The index of the next batch (= completed_steps).\n - `flags`: Per-tensor flags (lean); empty with step_result='full'.\n - `flat_gradients`: The pre-update gradient, flat (full); empty with 'lean'.\n\n `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`)."] ro train_step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None);
         #[doc = " Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary.\n\n Its outputs:\n - `losses`: One loss per step.\n - `loss`: The last step's loss.\n - `step`: Completed steps.\n - `completed_steps`: The same count.\n - `next_batch_index`: The next batch's index.\n - `flags`: The last step's flags (lean).\n - `flat_gradients`: The last step's gradient (full).\n\n `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro train_steps['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None);
         #[doc = " The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were.\n `evaluate` of the Python class: `X` -> one number."] ro evaluate['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_LANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None);
@@ -8416,7 +8390,7 @@ impl LanguageModelTrainer {
         #[doc = " A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located.\n\n Its outputs:\n - `metadata`: Profile, configuration, schedule and the library's build arms as canonical JSON, with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256.\n\n `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`)."] ro run_metadata() -> Outputs = call_result(M_LANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None);
     }
 
-    /// Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
+    /// Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
     ///
     /// Its outputs:
     /// - `self`: The object itself, changed in place (Python's return self).
@@ -8492,83 +8466,15 @@ impl LanguageModelTrainer {
     }
 
     crate::runtime::members! {
+        #[doc = " The name of the arithmetic profile this library's binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
+        #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
+        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
         #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
     }
 
     crate::runtime::estimator_members!("LanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// Run a trained decoder language model on the CPU, with no GPU.
-    ///
-    /// The X of `logits`, `loss_bits`, `loss`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    LanguageModelInference,
-    /// The builder of [`LanguageModelInference`]: one setter per parameter of the Python class `LanguageModelInference`.
-    LanguageModelInferenceBuilder, c"LanguageModelInference", plain
-}
-
-impl LanguageModelInferenceBuilder {
-    crate::runtime::setters! {
-        #[doc = " Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Python default: `None`; required."] parameters(impl Into<Value>) c"parameters" => |value| value.into();
-        #[doc = " Model dimensions; None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
-        #[doc = " Use the multithreaded path (the same bits as the reference path). Python default: `True`."] threaded(bool) c"threaded" => |value| Value::Bool(value);
-        #[doc = " Thread count; None means one per physical core. Python default: `None`."] threads(Option<i64>) c"threads" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-    }
-
-    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
-    /// the same construction call; the core checks both, in Python's words.
-    pub fn build_named(self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelInference> {
-        let inner = Estimator::make_block_static(c"LanguageModelInference", self.params, parameters, None)?;
-        Ok(LanguageModelInference { inner })
-    }
-
-}
-
-static M_LANGUAGEMODELINFERENCE__LOGITS: MethodCell = MethodCell::new(c"LanguageModelInference", c"logits");
-static M_LANGUAGEMODELINFERENCE__LOSS_BITS: MethodCell = MethodCell::new(c"LanguageModelInference", c"loss_bits");
-static M_LANGUAGEMODELINFERENCE__LOSS: MethodCell = MethodCell::new(c"LanguageModelInference", c"loss");
-static M_LANGUAGEMODELINFERENCE__NEXT_BYTES: MethodCell = MethodCell::new(c"LanguageModelInference", c"next_bytes");
-static M_LANGUAGEMODELINFERENCE__PARAMETERS_SHA256: MethodCell = MethodCell::new(c"LanguageModelInference", c"parameters_sha256");
-static M_LANGUAGEMODELINFERENCE__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"LanguageModelInference", c"load_parameters");
-
-impl LanguageModelInference {
-    crate::runtime::members! {
-        #[doc = " The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with length at most the configured length, computed on the CPU: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions \\[0, lengths\\[i\\]) and its padding positions get +0.0. threaded and threads override the instance settings for this call only; the threaded and single-threaded paths give the same bits. Raises ValueError for another shape or a length outside \\[1, length\\].\n\n Its outputs:\n - `logits`: Float32 logits (batch, length, vocab_size).\n\n `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`)."] ro logits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__LOGITS.get()?, x.into(), None, None);
-        #[doc = " [`Self::logits`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (list|None: `Value::Numbers` (a whole-number list takes each whole double as that integer), default `None`): Ragged row lengths: padding positions get +0.0.\n - `threaded` (bool|None, default `None`): Override the instance setting.\n - `threads` (int|None, default `None`): Override the instance setting."] ro logits_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__LOGITS.get()?, x.into(), None, Some(options));
-        #[doc = " The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1): each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. threaded and threads override the instance settings for this call only.\n\n Its outputs:\n - `bits`: The float32 loss's IEEE-754 bits.\n\n `loss_bits` of the Python class: `X` -> its named outputs ([`Outputs`]: `bits`)."] ro loss_bits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__LOSS_BITS.get()?, x.into(), None, None);
-        #[doc = " [`Self::loss_bits`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `threaded` (bool|None, default `None`): Override the instance setting.\n - `threads` (int|None, default `None`): Override the instance setting."] ro loss_bits_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__LOSS_BITS.get()?, x.into(), None, Some(options));
-        #[doc = " The mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as loss_bits computes it, returned as a float (the float32 value widened). threaded and threads override the instance settings for this call only.\n `loss` of the Python class: `X` -> one number."] ro loss['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_LANGUAGEMODELINFERENCE__LOSS.get()?, x.into(), None, None);
-        #[doc = " [`Self::loss`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `threaded` (bool|None, default `None`): Override the instance setting.\n - `threads` (int|None, default `None`): Override the instance setting."] ro loss_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LANGUAGEMODELINFERENCE__LOSS.get()?, x.into(), None, Some(options));
-        #[doc = " The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths\\[i\\] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. threaded and threads override the instance settings for this call only.\n\n Its outputs:\n - `next`: One token id per row.\n\n `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`)."] ro next_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__NEXT_BYTES.get()?, x.into(), None, None);
-        #[doc = " [`Self::next_bytes`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (list|None: `Value::Numbers` (a whole-number list takes each whole double as that integer), default `None`): Ragged row lengths, as for logits.\n - `threaded` (bool|None, default `None`): Override the instance setting.\n - `threads` (int|None, default `None`): Override the instance setting."] ro next_bytes_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__NEXT_BYTES.get()?, x.into(), None, Some(options));
-        #[doc = " The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.\n\n Its outputs:\n - `sha256`: SHA-256 of the parameters' little-endian float32 bytes.\n\n `parameters_sha256` of the Python class: no input -> its named outputs ([`Outputs`]: `sha256`)."] ro parameters_sha256() -> Outputs = call_result(M_LANGUAGEMODELINFERENCE__PARAMETERS_SHA256.get()?, View::none(), None, None);
-    }
-
-    /// Give a model made with named parameters its tensors, once, before any other call: one tensor per name of the trainer's parameter_registry, in its shape. A float tensor may have any float dtype (cast to float32 once); a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row) is expanded exactly, and all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or formats are mixed. Returns the model.
-    ///
-    /// Its outputs:
-    /// - `self`: The object itself, changed in place (Python's return self).
-    ///
-    /// `load_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn load_parameters(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LANGUAGEMODELINFERENCE__LOAD_PARAMETERS.get()?, &arrays_, None, &["self"], Some(options))?;
-        Ok(())
-    }
-
-    crate::runtime::members! {
-        #[doc = " The name of the arithmetic profile the CPU binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
-        #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
-        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
-    }
-
-    crate::runtime::estimator_members!("LanguageModelInference", ["cpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -30403,58 +30309,6 @@ impl RandomTreesEmbedding {
 }
 
 crate::runtime::estimator_type! {
-    /// A saved random forest or extra-trees model that predicts on the CPU.
-    ///
-    /// The X of `predict`, `predict_proba` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    HostForest,
-    /// The builder of [`HostForest`]: one setter per parameter of the Python class `HostForest`.
-    HostForestBuilder, c"HostForest", plain
-}
-
-impl HostForestBuilder {
-    crate::runtime::setters! {
-        #[doc = " Name of the estimator class that saved the model. Python default: `None`; required."] estimator(&str) c"estimator" => |value| Value::Text(value.to_owned());
-        #[doc = " Tree offsets, int32. Python default: `None`; required."] offsets(impl Into<Value>) c"offsets" => |value| value.into();
-        #[doc = " Split feature of each node, int32. Python default: `None`; required."] colid(impl Into<Value>) c"colid" => |value| value.into();
-        #[doc = " Split threshold of each node, float32. Python default: `None`; required."] quesval(impl Into<Value>) c"quesval" => |value| value.into();
-        #[doc = " Left child of each node, int32. Python default: `None`; required."] left_child(impl Into<Value>) c"left_child" => |value| value.into();
-        #[doc = " Leaf values, float32. Python default: `None`; required."] leaves(impl Into<Value>) c"leaves" => |value| value.into();
-        #[doc = " Number of features. Python default: `None`; required."] n_features(i64) c"n_features" => |value| Value::Int(value);
-        #[doc = " Number of trees. Python default: `None`; required."] n_trees(i64) c"n_trees" => |value| Value::Int(value);
-        #[doc = " Outputs per leaf. Python default: `None`; required."] num_outputs(i64) c"num_outputs" => |value| Value::Int(value);
-        #[doc = " Class labels (classifiers only). Python default: `None`."] classes(impl Into<Value>) c"classes" => |value| value.into();
-        #[doc = " The device recorded in the file. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " 'sequential' or 'parallel_groves'. Python default: `'sequential'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Python default: `None`."] n_node_samples(impl Into<Value>) c"n_node_samples" => |value| value.into();
-    }
-
-}
-
-static M_HOSTFOREST__PREDICT: MethodCell = MethodCell::new(c"HostForest", c"predict");
-static M_HOSTFOREST__PREDICT_PROBA: MethodCell = MethodCell::new(c"HostForest", c"predict_proba");
-
-impl HostForest {
-    crate::runtime::members! {
-        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HOSTFOREST__PREDICT.get()?, x.into(), None);
-        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HOSTFOREST__PREDICT.get()?, x.into(), dst, None);
-        #[doc = " Class probabilities, for classifier models only; a regressor model raises AttributeError.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), None);
-        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), dst, None);
-        #[doc = " Number of features the model expects (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
-        #[doc = " SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
-        #[doc = " Class labels (classifiers only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
-        #[doc = " Number of classes (classifiers only) (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
-        #[doc = " Name of the estimator class that saved the model (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro estimator() -> ParamValue = get_param("estimator");
-        #[doc = " The device recorded in the file (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
-        #[doc = " The inference engine the file named: 'sequential' or 'parallel_groves' (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro inference_engine() -> ParamValue = get_param("inference_engine");
-    }
-
-    crate::runtime::estimator_members!("HostForest", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
     /// t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
     ///
     /// The X of `fit`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -33414,10 +33268,42 @@ impl ParallelByteLanguageModelTrainer {
 
 }
 
-impl HostGBDT {
-    /// Python's `HostGBDT.from_file(...)`: Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError. Its parameters (by their Python names, the core checks them): `path`.
-    pub fn from_file(params: Params) -> Result<HostGBDT> {
-        Ok(HostGBDT { inner: Estimator::make_static(c"HostGBDT.from_file", params)? })
+impl ExtraTreesClassifier {
+    /// Python's `ExtraTreesClassifier.from_arrays(...)`: Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `classes`, `inference_engine`, `n_node_samples`, `device`.
+    pub fn from_arrays(params: Params) -> Result<ExtraTreesClassifier> {
+        Ok(ExtraTreesClassifier { inner: Estimator::make_static(c"ExtraTreesClassifier.from_arrays", params)? })
+    }
+
+}
+
+impl ExtraTreesRegressor {
+    /// Python's `ExtraTreesRegressor.from_arrays(...)`: Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `inference_engine`, `n_node_samples`, `device`.
+    pub fn from_arrays(params: Params) -> Result<ExtraTreesRegressor> {
+        Ok(ExtraTreesRegressor { inner: Estimator::make_static(c"ExtraTreesRegressor.from_arrays", params)? })
+    }
+
+}
+
+impl RandomForestClassifier {
+    /// Python's `RandomForestClassifier.from_arrays(...)`: Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `classes`, `inference_engine`, `n_node_samples`, `device`.
+    pub fn from_arrays(params: Params) -> Result<RandomForestClassifier> {
+        Ok(RandomForestClassifier { inner: Estimator::make_static(c"RandomForestClassifier.from_arrays", params)? })
+    }
+
+}
+
+impl RandomForestRegressor {
+    /// Python's `RandomForestRegressor.from_arrays(...)`: Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `n_features`, `n_trees`, `num_outputs`, `inference_engine`, `n_node_samples`, `device`.
+    pub fn from_arrays(params: Params) -> Result<RandomForestRegressor> {
+        Ok(RandomForestRegressor { inner: Estimator::make_static(c"RandomForestRegressor.from_arrays", params)? })
+    }
+
+}
+
+impl GradientBoosting {
+    /// Python's `GradientBoosting.from_text(...)`: Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters (by their Python names, the core checks them): `loss`, `text`, `n_features_in`, `approx_dim`, `n_classes`, `numeric_mode`, `bias`, `estimator`, `category_map`, `device`.
+    pub fn from_text(params: Params) -> Result<GradientBoosting> {
+        Ok(GradientBoosting { inner: Estimator::make_static(c"GradientBoosting.from_text", params)? })
     }
 
 }
@@ -33438,12 +33324,14 @@ impl SmallByteLanguageModelTrainer {
         Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint_bytes", params)? })
     }
 
-}
+    /// Python's `SmallByteLanguageModelTrainer.for_inference(...)`: Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters (by their Python names, the core checks them): `parameters`, `shape`, `threaded`, `threads`, `device`.
+    pub fn for_inference(params: Params) -> Result<SmallByteLanguageModelTrainer> {
+        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.for_inference", params)? })
+    }
 
-impl LanguageModelInference {
-    /// Python's `LanguageModelInference.from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks. Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`.
-    pub fn from_checkpoint(params: Params) -> Result<LanguageModelInference> {
-        Ok(LanguageModelInference { inner: Estimator::make_static(c"LanguageModelInference.from_checkpoint", params)? })
+    /// Python's `SmallByteLanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
+    pub fn for_inference_from_checkpoint(params: Params) -> Result<SmallByteLanguageModelTrainer> {
+        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.for_inference_from_checkpoint", params)? })
     }
 
 }
@@ -33597,14 +33485,6 @@ impl FeatureUnion {
     /// Python's `FeatureUnion.make_union(...)`: Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `n_jobs`, `verbose`.
     pub fn make_union(params: Params) -> Result<FeatureUnion> {
         Ok(FeatureUnion { inner: Estimator::make_static(c"make_union", params)? })
-    }
-
-}
-
-impl HostForest {
-    /// Python's `HostForest.from_file(...)`: Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError. Its parameters (by their Python names, the core checks them): `path`.
-    pub fn from_file(params: Params) -> Result<HostForest> {
-        Ok(HostForest { inner: Estimator::make_static(c"HostForest.from_file", params)? })
     }
 
 }

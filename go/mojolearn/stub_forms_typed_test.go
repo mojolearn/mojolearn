@@ -290,10 +290,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CoOccurrence(typedArray(2, 0), typedArray(1, 10), CoOccurrenceNSplits(2), CoOccurrenceBackend("a"), CoOccurrenceShowProgressBar(false))
 			return err
 		}, []typedLine{{"function co_occurrence", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}, {"value backend", []string{"kind=TEXT", "text=a"}}, {"value show_progress_bar", []string{"kind=BOOL", "number=0"}}}},
-		{"host_predict", func() error {
-			_, err := HostPredict(typedArray(2, 0), HostPredictPath("a"))
-			return err
-		}, []typedLine{{"function host_predict", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value path", []string{"kind=TEXT", "text=a"}}}},
 		{"image.map_coordinates", func() error {
 			_, err := ImageMapCoordinates(typedArray(1, 0), typedArray(1, 10), ImageMapCoordinatesOrder(2), ImageMapCoordinatesCval(Float(0.5)), ImageMapCoordinatesPrefilter(false))
 			return err
@@ -322,6 +318,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := LinalgExpmMultiply(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), LinalgExpmMultiplyStart(0.5), LinalgExpmMultiplyNum(2), LinalgExpmMultiplyEndpoint(true))
 			return err
 		}, []typedLine{{"function linalg.expm_multiply", nil}, {"array A", []string{"rank=1", "shape=3", "sum=6"}}, {"array B", []string{"rank=1", "shape=3", "sum=36"}}, {"array u", []string{"rank=1", "shape=3", "sum=66"}}, {"value start", []string{"kind=FLOAT", "number=0.5"}}, {"value num", []string{"kind=INT", "integer=2"}}, {"value endpoint", []string{"kind=BOOL", "number=1"}}}},
+		{"models.tokenizer.pretokenize", func() error {
+			_, err := ModelsTokenizerPretokenize(typedArray(1, 0), ModelsTokenizerPretokenizePattern("gpt2"))
+			return err
+		}, []typedLine{{"function models.tokenizer.pretokenize", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value pattern", []string{"kind=TEXT", "text=gpt2"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
@@ -448,13 +448,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct RealSHT", nil}, {"value nlat", []string{"kind=INT", "integer=2"}}, {"value nlon", []string{"kind=INT", "integer=2"}}, {"value lmax", []string{"kind=INT", "integer=2"}}, {"value grid", []string{"kind=TEXT", "text=legendre-gauss"}}, {"value csphase", []string{"kind=BOOL", "number=0"}}}},
-		{"HostGBDT", func() error {
-			m, err := NewHostGBDT("a", "a", 2, 2, HostGBDTParams{NClasses: Some(2), Bias: Some(0.5), Estimator: Some("a")})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct HostGBDT", nil}, {"value loss", []string{"kind=TEXT", "text=a"}}, {"value text", []string{"kind=TEXT", "text=a"}}, {"value n_features_in", []string{"kind=INT", "integer=2"}}, {"value approx_dim", []string{"kind=INT", "integer=2"}}, {"value n_classes", []string{"kind=INT", "integer=2"}}, {"value bias", []string{"kind=FLOAT", "number=0.5"}}, {"value estimator", []string{"kind=TEXT", "text=a"}}}},
 		{"RBF", func() error {
 			m, err := NewRBF(RBFParams{})
 			if err != nil {

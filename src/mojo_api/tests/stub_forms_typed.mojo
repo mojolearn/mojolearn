@@ -11,8 +11,8 @@ from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONNECTED_COMPONENTS, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CO_OCCURRENCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_FFT_FFT, FN_FFT_FFTFREQ, FN_FFT_FFTN, FN_FINGERPRINT_DISTANCES, FN_HOST_PREDICT, FN_IMAGE_MAP_COORDINATES, FN_IMAGE_SPLINE_FILTER, FN_LINALG_DEQUANTIZE_INT15, FN_LINALG_EXPM_MULTIPLY, FN_LINALG_NUMERIC_MODE, FN_LINALG_PROFILE, FN_LINALG_SVD, FN_LSTSQ, FN_NEIGHBORS_GRAPH, FN_NHOOD_ENRICHMENT, FN_RANDOMIZED_SVD, FN_RIPLEY, FN_SPARSE_ENCODE, FN_SPATIAL_NEIGHBORS, FN_STANDARD_BINS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH, FN_TANIMOTO_SIMILARITY
-from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, ConstantLR, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, ExponentialLR, GCNConv, HFConfig, Halton, HostGBDT, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, OneCycleLR, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StepLR, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor, WarmupLinearLR
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONNECTED_COMPONENTS, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CO_OCCURRENCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_FFT_FFT, FN_FFT_FFTFREQ, FN_FFT_FFTN, FN_FINGERPRINT_DISTANCES, FN_IMAGE_MAP_COORDINATES, FN_IMAGE_SPLINE_FILTER, FN_LINALG_DEQUANTIZE_INT15, FN_LINALG_EXPM_MULTIPLY, FN_LINALG_NUMERIC_MODE, FN_LINALG_PROFILE, FN_LINALG_SVD, FN_LSTSQ, FN_MODELS_TOKENIZER_PRETOKENIZE, FN_NEIGHBORS_GRAPH, FN_NHOOD_ENRICHMENT, FN_RANDOMIZED_SVD, FN_RIPLEY, FN_SPARSE_ENCODE, FN_SPATIAL_NEIGHBORS, FN_STANDARD_BINS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH, FN_TANIMOTO_SIMILARITY
+from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, ConstantLR, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, ExponentialLR, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, OneCycleLR, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StepLR, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor, WarmupLinearLR
 
 
 def last_record() raises -> String:
@@ -1211,40 +1211,21 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "co_occurrence", String(e))
-    # host_predict
-    var keys55: List[String] = ["path"]
-    var values55 = List[SchemaValue]()
-    values55.append(named_text("a"))
-    var akeys55: List[String] = ["X"]
-    var arrays55 = List[FunctionArray]()
-    arrays55.append(typed_array(2, 0.0))
-    var heads55: List[String] = ["function host_predict", "array X", "value path"]
-    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=a"]
-    try:
-        _ = function_call(function_id(FN_HOST_PREDICT), keys55, values55, akeys55, arrays55)
-        if check(last_record(), heads55, parts55):
-            print("PASS", "host_predict")
-        else:
-            failures += 1
-            print("FAIL", "host_predict")
-    except e:
-        failures += 1
-        print("FAIL", "host_predict", String(e))
     # image.map_coordinates
-    var keys56: List[String] = ["order", "cval", "prefilter"]
-    var values56 = List[SchemaValue]()
-    values56.append(named_int(2))
-    values56.append(named_float(0.5))
-    values56.append(named_bool(False))
-    var akeys56: List[String] = ["input", "coordinates"]
-    var arrays56 = List[FunctionArray]()
-    arrays56.append(typed_array(1, 0.0))
-    arrays56.append(typed_array(1, 10.0))
-    var heads56: List[String] = ["function image.map_coordinates", "array input", "array coordinates", "value order", "value cval", "value prefilter"]
-    var parts56: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys55: List[String] = ["order", "cval", "prefilter"]
+    var values55 = List[SchemaValue]()
+    values55.append(named_int(2))
+    values55.append(named_float(0.5))
+    values55.append(named_bool(False))
+    var akeys55: List[String] = ["input", "coordinates"]
+    var arrays55 = List[FunctionArray]()
+    arrays55.append(typed_array(1, 0.0))
+    arrays55.append(typed_array(1, 10.0))
+    var heads55: List[String] = ["function image.map_coordinates", "array input", "array coordinates", "value order", "value cval", "value prefilter"]
+    var parts55: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_IMAGE_MAP_COORDINATES), keys56, values56, akeys56, arrays56)
-        if check(last_record(), heads56, parts56):
+        _ = function_call(function_id(FN_IMAGE_MAP_COORDINATES), keys55, values55, akeys55, arrays55)
+        if check(last_record(), heads55, parts55):
             print("PASS", "image.map_coordinates")
         else:
             failures += 1
@@ -1253,17 +1234,17 @@ def main() raises:
         failures += 1
         print("FAIL", "image.map_coordinates", String(e))
     # image.spline_filter
-    var keys57: List[String] = ["order"]
-    var values57 = List[SchemaValue]()
-    values57.append(named_int(2))
-    var akeys57: List[String] = ["input"]
-    var arrays57 = List[FunctionArray]()
-    arrays57.append(typed_array(1, 0.0))
-    var heads57: List[String] = ["function image.spline_filter", "array input", "value order"]
-    var parts57: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2"]
+    var keys56: List[String] = ["order"]
+    var values56 = List[SchemaValue]()
+    values56.append(named_int(2))
+    var akeys56: List[String] = ["input"]
+    var arrays56 = List[FunctionArray]()
+    arrays56.append(typed_array(1, 0.0))
+    var heads56: List[String] = ["function image.spline_filter", "array input", "value order"]
+    var parts56: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_IMAGE_SPLINE_FILTER), keys57, values57, akeys57, arrays57)
-        if check(last_record(), heads57, parts57):
+        _ = function_call(function_id(FN_IMAGE_SPLINE_FILTER), keys56, values56, akeys56, arrays56)
+        if check(last_record(), heads56, parts56):
             print("PASS", "image.spline_filter")
         else:
             failures += 1
@@ -1272,15 +1253,15 @@ def main() raises:
         failures += 1
         print("FAIL", "image.spline_filter", String(e))
     # linalg.numeric_mode
-    var keys58: List[String] = []
-    var values58 = List[SchemaValue]()
-    var akeys58: List[String] = []
-    var arrays58 = List[FunctionArray]()
-    var heads58: List[String] = ["function linalg.numeric_mode"]
-    var parts58: List[String] = [""]
+    var keys57: List[String] = []
+    var values57 = List[SchemaValue]()
+    var akeys57: List[String] = []
+    var arrays57 = List[FunctionArray]()
+    var heads57: List[String] = ["function linalg.numeric_mode"]
+    var parts57: List[String] = [""]
     try:
-        _ = function_call(function_id(FN_LINALG_NUMERIC_MODE), keys58, values58, akeys58, arrays58)
-        if check(last_record(), heads58, parts58):
+        _ = function_call(function_id(FN_LINALG_NUMERIC_MODE), keys57, values57, akeys57, arrays57)
+        if check(last_record(), heads57, parts57):
             print("PASS", "linalg.numeric_mode")
         else:
             failures += 1
@@ -1289,15 +1270,15 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.numeric_mode", String(e))
     # linalg.profile
-    var keys59: List[String] = []
-    var values59 = List[SchemaValue]()
-    var akeys59: List[String] = []
-    var arrays59 = List[FunctionArray]()
-    var heads59: List[String] = ["function linalg.profile"]
-    var parts59: List[String] = [""]
+    var keys58: List[String] = []
+    var values58 = List[SchemaValue]()
+    var akeys58: List[String] = []
+    var arrays58 = List[FunctionArray]()
+    var heads58: List[String] = ["function linalg.profile"]
+    var parts58: List[String] = [""]
     try:
-        _ = function_call(function_id(FN_LINALG_PROFILE), keys59, values59, akeys59, arrays59)
-        if check(last_record(), heads59, parts59):
+        _ = function_call(function_id(FN_LINALG_PROFILE), keys58, values58, akeys58, arrays58)
+        if check(last_record(), heads58, parts58):
             print("PASS", "linalg.profile")
         else:
             failures += 1
@@ -1306,18 +1287,18 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.profile", String(e))
     # linalg.dequantize_int15
-    var keys60: List[String] = []
-    var values60 = List[SchemaValue]()
-    var akeys60: List[String] = ["hi", "lo", "exponents"]
-    var arrays60 = List[FunctionArray]()
-    arrays60.append(typed_array(2, 0.0))
-    arrays60.append(typed_array(2, 10.0))
-    arrays60.append(typed_array(1, 20.0))
-    var heads60: List[String] = ["function linalg.dequantize_int15", "array hi", "array lo", "array exponents"]
-    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66"]
+    var keys59: List[String] = []
+    var values59 = List[SchemaValue]()
+    var akeys59: List[String] = ["hi", "lo", "exponents"]
+    var arrays59 = List[FunctionArray]()
+    arrays59.append(typed_array(2, 0.0))
+    arrays59.append(typed_array(2, 10.0))
+    arrays59.append(typed_array(1, 20.0))
+    var heads59: List[String] = ["function linalg.dequantize_int15", "array hi", "array lo", "array exponents"]
+    var parts59: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66"]
     try:
-        _ = function_call(function_id(FN_LINALG_DEQUANTIZE_INT15), keys60, values60, akeys60, arrays60)
-        if check(last_record(), heads60, parts60):
+        _ = function_call(function_id(FN_LINALG_DEQUANTIZE_INT15), keys59, values59, akeys59, arrays59)
+        if check(last_record(), heads59, parts59):
             print("PASS", "linalg.dequantize_int15")
         else:
             failures += 1
@@ -1326,17 +1307,17 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.dequantize_int15", String(e))
     # linalg.svd
-    var keys61: List[String] = ["full_matrices"]
-    var values61 = List[SchemaValue]()
-    values61.append(named_bool(False))
-    var akeys61: List[String] = ["a"]
-    var arrays61 = List[FunctionArray]()
-    arrays61.append(typed_array(2, 0.0))
-    var heads61: List[String] = ["function linalg.svd", "array a", "value full_matrices"]
-    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=0"]
+    var keys60: List[String] = ["full_matrices"]
+    var values60 = List[SchemaValue]()
+    values60.append(named_bool(False))
+    var akeys60: List[String] = ["a"]
+    var arrays60 = List[FunctionArray]()
+    arrays60.append(typed_array(2, 0.0))
+    var heads60: List[String] = ["function linalg.svd", "array a", "value full_matrices"]
+    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_LINALG_SVD), keys61, values61, akeys61, arrays61)
-        if check(last_record(), heads61, parts61):
+        _ = function_call(function_id(FN_LINALG_SVD), keys60, values60, akeys60, arrays60)
+        if check(last_record(), heads60, parts60):
             print("PASS", "linalg.svd")
         else:
             failures += 1
@@ -1345,21 +1326,21 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.svd", String(e))
     # linalg.expm_multiply
-    var keys62: List[String] = ["start", "num", "endpoint"]
-    var values62 = List[SchemaValue]()
-    values62.append(named_float(0.5))
-    values62.append(named_int(2))
-    values62.append(named_bool(True))
-    var akeys62: List[String] = ["A", "B", "u"]
-    var arrays62 = List[FunctionArray]()
-    arrays62.append(typed_array(1, 0.0))
-    arrays62.append(typed_array(1, 10.0))
-    arrays62.append(typed_array(1, 20.0))
-    var heads62: List[String] = ["function linalg.expm_multiply", "array A", "array B", "array u", "value start", "value num", "value endpoint"]
-    var parts62: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=1"]
+    var keys61: List[String] = ["start", "num", "endpoint"]
+    var values61 = List[SchemaValue]()
+    values61.append(named_float(0.5))
+    values61.append(named_int(2))
+    values61.append(named_bool(True))
+    var akeys61: List[String] = ["A", "B", "u"]
+    var arrays61 = List[FunctionArray]()
+    arrays61.append(typed_array(1, 0.0))
+    arrays61.append(typed_array(1, 10.0))
+    arrays61.append(typed_array(1, 20.0))
+    var heads61: List[String] = ["function linalg.expm_multiply", "array A", "array B", "array u", "value start", "value num", "value endpoint"]
+    var parts61: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_LINALG_EXPM_MULTIPLY), keys62, values62, akeys62, arrays62)
-        if check(last_record(), heads62, parts62):
+        _ = function_call(function_id(FN_LINALG_EXPM_MULTIPLY), keys61, values61, akeys61, arrays61)
+        if check(last_record(), heads61, parts61):
             print("PASS", "linalg.expm_multiply")
         else:
             failures += 1
@@ -1367,6 +1348,25 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "linalg.expm_multiply", String(e))
+    # models.tokenizer.pretokenize
+    var keys62: List[String] = ["pattern"]
+    var values62 = List[SchemaValue]()
+    values62.append(named_text("gpt2"))
+    var akeys62: List[String] = ["data"]
+    var arrays62 = List[FunctionArray]()
+    arrays62.append(typed_array(1, 0.0))
+    var heads62: List[String] = ["function models.tokenizer.pretokenize", "array data", "value pattern"]
+    var parts62: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=gpt2"]
+    try:
+        _ = function_call(function_id(FN_MODELS_TOKENIZER_PRETOKENIZE), keys62, values62, akeys62, arrays62)
+        if check(last_record(), heads62, parts62):
+            print("PASS", "models.tokenizer.pretokenize")
+        else:
+            failures += 1
+            print("FAIL", "models.tokenizer.pretokenize")
+    except e:
+        failures += 1
+        print("FAIL", "models.tokenizer.pretokenize", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]
@@ -1619,283 +1619,269 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "RealSHT", String(e))
-    # HostGBDT
-    var eheads18: List[String] = ["construct HostGBDT", "value loss", "value text", "value n_features_in", "value approx_dim", "value n_classes", "value bias", "value estimator"]
-    var eparts18: List[String] = ["", "kind=TEXT|text=a", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=a"]
-    try:
-        var made18 = HostGBDT(loss=Value.text("a"), text=Value.text("a"), n_features_in=Value.integer(2), approx_dim=Value.integer(2), n_classes=2, bias=0.5, estimator="a")
-        if check(last_record(), eheads18, eparts18):
-            print("PASS", "HostGBDT")
-        else:
-            failures += 1
-            print("FAIL", "HostGBDT")
-        _ = made18^
-    except e:
-        failures += 1
-        print("FAIL", "HostGBDT", String(e))
     # RBF
-    var eheads19: List[String] = ["construct RBF"]
-    var eparts19: List[String] = [""]
+    var eheads18: List[String] = ["construct RBF"]
+    var eparts18: List[String] = [""]
     try:
-        var made19 = RBF()
-        if check(last_record(), eheads19, eparts19):
+        var made18 = RBF()
+        if check(last_record(), eheads18, eparts18):
             print("PASS", "RBF")
         else:
             failures += 1
             print("FAIL", "RBF")
-        _ = made19^
+        _ = made18^
     except e:
         failures += 1
         print("FAIL", "RBF", String(e))
     # SafetensorsFile
-    var eheads20: List[String] = ["construct SafetensorsFile", "value path"]
-    var eparts20: List[String] = ["", "kind=TEXT|text=a"]
+    var eheads19: List[String] = ["construct SafetensorsFile", "value path"]
+    var eparts19: List[String] = ["", "kind=TEXT|text=a"]
     try:
-        var made20 = SafetensorsFile(path=Value.text("a"))
-        if check(last_record(), eheads20, eparts20):
+        var made19 = SafetensorsFile(path=Value.text("a"))
+        if check(last_record(), eheads19, eparts19):
             print("PASS", "SafetensorsFile")
         else:
             failures += 1
             print("FAIL", "SafetensorsFile")
-        _ = made20^
+        _ = made19^
     except e:
         failures += 1
         print("FAIL", "SafetensorsFile", String(e))
     # HFConfig
-    var eheads21: List[String] = ["construct HFConfig", "value data", "value path"]
-    var eparts21: List[String] = ["", "kind=TEXT|text=a", "kind=TEXT|text=a"]
+    var eheads20: List[String] = ["construct HFConfig", "value data", "value path"]
+    var eparts20: List[String] = ["", "kind=TEXT|text=a", "kind=TEXT|text=a"]
     try:
-        var made21 = HFConfig(data=Value.text("a"), path="a")
-        if check(last_record(), eheads21, eparts21):
+        var made20 = HFConfig(data=Value.text("a"), path="a")
+        if check(last_record(), eheads20, eparts20):
             print("PASS", "HFConfig")
         else:
             failures += 1
             print("FAIL", "HFConfig")
-        _ = made21^
+        _ = made20^
     except e:
         failures += 1
         print("FAIL", "HFConfig", String(e))
     # TokenizedCorpus
-    var eheads22: List[String] = ["construct TokenizedCorpus", "value tokens_dir", "value vocabulary_path"]
-    var eparts22: List[String] = ["", "kind=TEXT|text=a", "kind=TEXT|text=a"]
+    var eheads21: List[String] = ["construct TokenizedCorpus", "value tokens_dir", "value vocabulary_path"]
+    var eparts21: List[String] = ["", "kind=TEXT|text=a", "kind=TEXT|text=a"]
     try:
-        var made22 = TokenizedCorpus(tokens_dir=Value.text("a"), vocabulary_path=Value.text("a"))
-        if check(last_record(), eheads22, eparts22):
+        var made21 = TokenizedCorpus(tokens_dir=Value.text("a"), vocabulary_path=Value.text("a"))
+        if check(last_record(), eheads21, eparts21):
             print("PASS", "TokenizedCorpus")
         else:
             failures += 1
             print("FAIL", "TokenizedCorpus")
-        _ = made22^
+        _ = made21^
     except e:
         failures += 1
         print("FAIL", "TokenizedCorpus", String(e))
     # TokenBatches
-    var eheads23: List[String] = ["construct TokenBatches", "value tokens_dir", "value batch", "value length"]
-    var eparts23: List[String] = ["", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=INT|integer=2"]
+    var eheads22: List[String] = ["construct TokenBatches", "value tokens_dir", "value batch", "value length"]
+    var eparts22: List[String] = ["", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=INT|integer=2"]
     try:
-        var made23 = TokenBatches(tokens_dir=Value.text("a"), batch=Value.integer(2), length=Value.integer(2))
-        if check(last_record(), eheads23, eparts23):
+        var made22 = TokenBatches(tokens_dir=Value.text("a"), batch=Value.integer(2), length=Value.integer(2))
+        if check(last_record(), eheads22, eparts22):
             print("PASS", "TokenBatches")
         else:
             failures += 1
             print("FAIL", "TokenBatches")
-        _ = made23^
+        _ = made22^
     except e:
         failures += 1
         print("FAIL", "TokenBatches", String(e))
     # BatchNorm2d
-    var eheads24: List[String] = ["construct BatchNorm2d", "value num_features", "value eps", "value affine"]
-    var eparts24: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var eheads23: List[String] = ["construct BatchNorm2d", "value num_features", "value eps", "value affine"]
+    var eparts23: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        var made24 = BatchNorm2d(num_features=Value.integer(2), eps=0.5, affine=False)
-        if check(last_record(), eheads24, eparts24):
+        var made23 = BatchNorm2d(num_features=Value.integer(2), eps=0.5, affine=False)
+        if check(last_record(), eheads23, eparts23):
             print("PASS", "BatchNorm2d")
         else:
             failures += 1
             print("FAIL", "BatchNorm2d")
-        _ = made24^
+        _ = made23^
     except e:
         failures += 1
         print("FAIL", "BatchNorm2d", String(e))
     # BasicBlock
-    var eheads25: List[String] = ["construct BasicBlock", "value inplanes", "value planes", "value stride", "value downsample"]
-    var eparts25: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2", "kind=BOOL|number=1"]
+    var eheads24: List[String] = ["construct BasicBlock", "value inplanes", "value planes", "value stride", "value downsample"]
+    var eparts24: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2", "kind=BOOL|number=1"]
     try:
-        var made25 = BasicBlock(inplanes=Value.integer(2), planes=Value.integer(2), stride=2, downsample=Value.boolean(True))
-        if check(last_record(), eheads25, eparts25):
+        var made24 = BasicBlock(inplanes=Value.integer(2), planes=Value.integer(2), stride=2, downsample=Value.boolean(True))
+        if check(last_record(), eheads24, eparts24):
             print("PASS", "BasicBlock")
         else:
             failures += 1
             print("FAIL", "BasicBlock")
-        _ = made25^
+        _ = made24^
     except e:
         failures += 1
         print("FAIL", "BasicBlock", String(e))
     # GCNConv
-    var eheads26: List[String] = ["construct GCNConv", "value in_channels", "value out_channels", "value improved"]
-    var eparts26: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=BOOL|number=1"]
+    var eheads25: List[String] = ["construct GCNConv", "value in_channels", "value out_channels", "value improved"]
+    var eparts25: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=BOOL|number=1"]
     try:
-        var made26 = GCNConv(in_channels=Value.integer(2), out_channels=Value.integer(2), improved=True)
-        if check(last_record(), eheads26, eparts26):
+        var made25 = GCNConv(in_channels=Value.integer(2), out_channels=Value.integer(2), improved=True)
+        if check(last_record(), eheads25, eparts25):
             print("PASS", "GCNConv")
         else:
             failures += 1
             print("FAIL", "GCNConv")
-        _ = made26^
+        _ = made25^
     except e:
         failures += 1
         print("FAIL", "GCNConv", String(e))
     # SAGEConv
-    var eheads27: List[String] = ["construct SAGEConv", "value in_channels", "value out_channels", "value aggr", "value normalize"]
-    var eparts27: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=sum", "kind=BOOL|number=1"]
+    var eheads26: List[String] = ["construct SAGEConv", "value in_channels", "value out_channels", "value aggr", "value normalize"]
+    var eparts26: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=sum", "kind=BOOL|number=1"]
     try:
-        var made27 = SAGEConv(in_channels=Value.integer(2), out_channels=Value.integer(2), aggr="sum", normalize=True)
-        if check(last_record(), eheads27, eparts27):
+        var made26 = SAGEConv(in_channels=Value.integer(2), out_channels=Value.integer(2), aggr="sum", normalize=True)
+        if check(last_record(), eheads26, eparts26):
             print("PASS", "SAGEConv")
         else:
             failures += 1
             print("FAIL", "SAGEConv")
-        _ = made27^
+        _ = made26^
     except e:
         failures += 1
         print("FAIL", "SAGEConv", String(e))
     # Embedding
-    var eheads28: List[String] = ["construct Embedding", "value num_embeddings", "value embedding_dim", "value padding_idx", "value norm_type", "value scale_grad_by_freq", "value plan"]
-    var eparts28: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=TEXT|text=scan"]
+    var eheads27: List[String] = ["construct Embedding", "value num_embeddings", "value embedding_dim", "value padding_idx", "value norm_type", "value scale_grad_by_freq", "value plan"]
+    var eparts27: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=TEXT|text=scan"]
     try:
-        var made28 = Embedding(num_embeddings=Value.integer(2), embedding_dim=Value.integer(2), padding_idx=2, norm_type=0.5, scale_grad_by_freq=True, plan="scan")
-        if check(last_record(), eheads28, eparts28):
+        var made27 = Embedding(num_embeddings=Value.integer(2), embedding_dim=Value.integer(2), padding_idx=2, norm_type=0.5, scale_grad_by_freq=True, plan="scan")
+        if check(last_record(), eheads27, eparts27):
             print("PASS", "Embedding")
         else:
             failures += 1
             print("FAIL", "Embedding")
-        _ = made28^
+        _ = made27^
     except e:
         failures += 1
         print("FAIL", "Embedding", String(e))
     # StepLR
-    var eheads29: List[String] = ["construct StepLR", "value base_lr", "value step_size", "value gamma"]
-    var eparts29: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
+    var eheads28: List[String] = ["construct StepLR", "value base_lr", "value step_size", "value gamma"]
+    var eparts28: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
     try:
-        var made29 = StepLR(base_lr=Value.number(0.5), step_size=Value.integer(2), gamma=0.5)
-        if check(last_record(), eheads29, eparts29):
+        var made28 = StepLR(base_lr=Value.number(0.5), step_size=Value.integer(2), gamma=0.5)
+        if check(last_record(), eheads28, eparts28):
             print("PASS", "StepLR")
         else:
             failures += 1
             print("FAIL", "StepLR")
-        _ = made29^
+        _ = made28^
     except e:
         failures += 1
         print("FAIL", "StepLR", String(e))
     # ExponentialLR
-    var eheads30: List[String] = ["construct ExponentialLR", "value base_lr", "value gamma"]
-    var eparts30: List[String] = ["", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5"]
+    var eheads29: List[String] = ["construct ExponentialLR", "value base_lr", "value gamma"]
+    var eparts29: List[String] = ["", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5"]
     try:
-        var made30 = ExponentialLR(base_lr=Value.number(0.5), gamma=Value.number(0.5))
-        if check(last_record(), eheads30, eparts30):
+        var made29 = ExponentialLR(base_lr=Value.number(0.5), gamma=Value.number(0.5))
+        if check(last_record(), eheads29, eparts29):
             print("PASS", "ExponentialLR")
         else:
             failures += 1
             print("FAIL", "ExponentialLR")
-        _ = made30^
+        _ = made29^
     except e:
         failures += 1
         print("FAIL", "ExponentialLR", String(e))
     # OneCycleLR
-    var eheads31: List[String] = ["construct OneCycleLR", "value max_lr", "value total_steps", "value pct_start", "value anneal_strategy", "value three_phase"]
-    var eparts31: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=linear", "kind=BOOL|number=1"]
+    var eheads30: List[String] = ["construct OneCycleLR", "value max_lr", "value total_steps", "value pct_start", "value anneal_strategy", "value three_phase"]
+    var eparts30: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=linear", "kind=BOOL|number=1"]
     try:
-        var made31 = OneCycleLR(max_lr=Value.number(0.5), total_steps=Value.integer(2), pct_start=0.5, anneal_strategy="linear", three_phase=True)
-        if check(last_record(), eheads31, eparts31):
+        var made30 = OneCycleLR(max_lr=Value.number(0.5), total_steps=Value.integer(2), pct_start=0.5, anneal_strategy="linear", three_phase=True)
+        if check(last_record(), eheads30, eparts30):
             print("PASS", "OneCycleLR")
         else:
             failures += 1
             print("FAIL", "OneCycleLR")
-        _ = made31^
+        _ = made30^
     except e:
         failures += 1
         print("FAIL", "OneCycleLR", String(e))
     # ConstantLR
-    var eheads32: List[String] = ["construct ConstantLR", "value peak_lr", "value warmup_steps"]
-    var eparts32: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
+    var eheads31: List[String] = ["construct ConstantLR", "value peak_lr", "value warmup_steps"]
+    var eparts31: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
     try:
-        var made32 = ConstantLR(peak_lr=Value.number(0.5), warmup_steps=2)
-        if check(last_record(), eheads32, eparts32):
+        var made31 = ConstantLR(peak_lr=Value.number(0.5), warmup_steps=2)
+        if check(last_record(), eheads31, eparts31):
             print("PASS", "ConstantLR")
         else:
             failures += 1
             print("FAIL", "ConstantLR")
-        _ = made32^
+        _ = made31^
     except e:
         failures += 1
         print("FAIL", "ConstantLR", String(e))
     # WarmupLinearLR
-    var eheads33: List[String] = ["construct WarmupLinearLR", "value peak_lr", "value warmup_steps", "value min_lr"]
-    var eparts33: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
+    var eheads32: List[String] = ["construct WarmupLinearLR", "value peak_lr", "value warmup_steps", "value min_lr"]
+    var eparts32: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
     try:
-        var made33 = WarmupLinearLR(peak_lr=Value.number(0.5), warmup_steps=2, min_lr=0.5)
-        if check(last_record(), eheads33, eparts33):
+        var made32 = WarmupLinearLR(peak_lr=Value.number(0.5), warmup_steps=2, min_lr=0.5)
+        if check(last_record(), eheads32, eparts32):
             print("PASS", "WarmupLinearLR")
         else:
             failures += 1
             print("FAIL", "WarmupLinearLR")
-        _ = made33^
+        _ = made32^
     except e:
         failures += 1
         print("FAIL", "WarmupLinearLR", String(e))
     # BatchSource
-    var eheads34: List[String] = ["construct BatchSource", "value path", "value batch_size", "value target", "value shuffle", "value bucket_batches"]
-    var eparts34: List[String] = ["", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=0", "kind=INT|integer=2"]
+    var eheads33: List[String] = ["construct BatchSource", "value path", "value batch_size", "value target", "value shuffle", "value bucket_batches"]
+    var eparts33: List[String] = ["", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=0", "kind=INT|integer=2"]
     try:
-        var made34 = BatchSource(path=Value.text("a"), batch_size=Value.integer(2), target="a", shuffle=False, bucket_batches=2)
-        if check(last_record(), eheads34, eparts34):
+        var made33 = BatchSource(path=Value.text("a"), batch_size=Value.integer(2), target="a", shuffle=False, bucket_batches=2)
+        if check(last_record(), eheads33, eparts33):
             print("PASS", "BatchSource")
         else:
             failures += 1
             print("FAIL", "BatchSource")
-        _ = made34^
+        _ = made33^
     except e:
         failures += 1
         print("FAIL", "BatchSource", String(e))
     # Sobol
-    var eheads35: List[String] = ["construct Sobol", "value d", "value scramble", "value bits", "value optimization"]
-    var eparts35: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=a"]
+    var eheads34: List[String] = ["construct Sobol", "value d", "value scramble", "value bits", "value optimization"]
+    var eparts34: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=a"]
     try:
-        var made35 = Sobol(d=Value.integer(2), scramble=False, bits=2, optimization="a")
-        if check(last_record(), eheads35, eparts35):
+        var made34 = Sobol(d=Value.integer(2), scramble=False, bits=2, optimization="a")
+        if check(last_record(), eheads34, eparts34):
             print("PASS", "Sobol")
         else:
             failures += 1
             print("FAIL", "Sobol")
-        _ = made35^
+        _ = made34^
     except e:
         failures += 1
         print("FAIL", "Sobol", String(e))
     # Halton
-    var eheads36: List[String] = ["construct Halton", "value d", "value scramble", "value optimization"]
-    var eparts36: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=TEXT|text=a"]
+    var eheads35: List[String] = ["construct Halton", "value d", "value scramble", "value optimization"]
+    var eparts35: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=TEXT|text=a"]
     try:
-        var made36 = Halton(d=Value.integer(2), scramble=False, optimization="a")
-        if check(last_record(), eheads36, eparts36):
+        var made35 = Halton(d=Value.integer(2), scramble=False, optimization="a")
+        if check(last_record(), eheads35, eparts35):
             print("PASS", "Halton")
         else:
             failures += 1
             print("FAIL", "Halton")
-        _ = made36^
+        _ = made35^
     except e:
         failures += 1
         print("FAIL", "Halton", String(e))
     # LeavePOut
-    var eheads37: List[String] = ["construct LeavePOut", "value p"]
-    var eparts37: List[String] = ["", "kind=INT|integer=2"]
+    var eheads36: List[String] = ["construct LeavePOut", "value p"]
+    var eparts36: List[String] = ["", "kind=INT|integer=2"]
     try:
-        var made37 = LeavePOut(p=Value.integer(2))
-        if check(last_record(), eheads37, eparts37):
+        var made36 = LeavePOut(p=Value.integer(2))
+        if check(last_record(), eheads36, eparts36):
             print("PASS", "LeavePOut")
         else:
             failures += 1
             print("FAIL", "LeavePOut")
-        _ = made37^
+        _ = made36^
     except e:
         failures += 1
         print("FAIL", "LeavePOut", String(e))

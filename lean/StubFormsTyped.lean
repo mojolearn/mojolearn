@@ -214,9 +214,6 @@ def main : IO UInt32 := do
   case "co_occurrence" do
     let _ ← Mojolearn.coOccurrence (coords := (typedArray 2 0)) (clusters := (typedArray 1 10)) (nSplits := Arg.given (.int 2)) (backend := Arg.given (.text "a")) (showProgressBar := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function co_occurrence", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("array clusters", ["rank=1", "shape=3", "sum=36"]), ("value n_splits", ["kind=INT", "integer=2"]), ("value backend", ["kind=TEXT", "text=a"]), ("value show_progress_bar", ["kind=BOOL", "number=0"])]
-  case "host_predict" do
-    let _ ← Mojolearn.hostPredict (X := (typedArray 2 0)) (path := Arg.given (.text "a"))
-    return checkRecord (← lastRecord) [("function host_predict", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value path", ["kind=TEXT", "text=a"])]
   case "image.map_coordinates" do
     let _ ← Mojolearn.Image.mapCoordinates (input := (typedArray 1 0)) (coordinates := (typedArray 1 10)) (order := Arg.given (.int 2)) (cval := Arg.given (.float 0.5)) (prefilter := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function image.map_coordinates", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("array coordinates", ["rank=1", "shape=3", "sum=36"]), ("value order", ["kind=INT", "integer=2"]), ("value cval", ["kind=FLOAT", "number=0.5"]), ("value prefilter", ["kind=BOOL", "number=0"])]
@@ -238,6 +235,9 @@ def main : IO UInt32 := do
   case "linalg.expm_multiply" do
     let _ ← Mojolearn.Linalg.expmMultiply (A := (typedArray 1 0)) (B := (typedArray 1 10)) (u := (Option.some (typedArray 1 20))) (start := Arg.given (.float 0.5)) (num := Arg.given (.int 2)) (endpoint := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function linalg.expm_multiply", []), ("array A", ["rank=1", "shape=3", "sum=6"]), ("array B", ["rank=1", "shape=3", "sum=36"]), ("array u", ["rank=1", "shape=3", "sum=66"]), ("value start", ["kind=FLOAT", "number=0.5"]), ("value num", ["kind=INT", "integer=2"]), ("value endpoint", ["kind=BOOL", "number=1"])]
+  case "models.tokenizer.pretokenize" do
+    let _ ← Mojolearn.Models.Tokenizer.pretokenize (data := (typedArray 1 0)) (pattern := Arg.given (.text "gpt2"))
+    return checkRecord (← lastRecord) [("function models.tokenizer.pretokenize", []), ("array data", ["rank=1", "shape=3", "sum=6"]), ("value pattern", ["kind=TEXT", "text=gpt2"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]
@@ -292,9 +292,6 @@ def main : IO UInt32 := do
   case "RealSHT" do
     let _ ← RealSHT.new { nlat := Arg.given (.int 2), nlon := Arg.given (.int 2), lmax := Arg.given (.int 2), grid := Arg.given (.text "legendre-gauss"), csphase := Arg.given (.bool false) }
     return checkRecord (← lastRecord) [("construct RealSHT", []), ("value nlat", ["kind=INT", "integer=2"]), ("value nlon", ["kind=INT", "integer=2"]), ("value lmax", ["kind=INT", "integer=2"]), ("value grid", ["kind=TEXT", "text=legendre-gauss"]), ("value csphase", ["kind=BOOL", "number=0"])]
-  case "HostGBDT" do
-    let _ ← HostGBDT.new { loss := Arg.given (.text "a"), text := Arg.given (.text "a"), nFeaturesIn := Arg.given (.int 2), approxDim := Arg.given (.int 2), nClasses := Arg.given (.int 2), bias := Arg.given (.float 0.5), estimator := Arg.given (.text "a") }
-    return checkRecord (← lastRecord) [("construct HostGBDT", []), ("value loss", ["kind=TEXT", "text=a"]), ("value text", ["kind=TEXT", "text=a"]), ("value n_features_in", ["kind=INT", "integer=2"]), ("value approx_dim", ["kind=INT", "integer=2"]), ("value n_classes", ["kind=INT", "integer=2"]), ("value bias", ["kind=FLOAT", "number=0.5"]), ("value estimator", ["kind=TEXT", "text=a"])]
   case "RBF" do
     let _ ← RBF.new {}
     return checkRecord (← lastRecord) [("construct RBF", [])]

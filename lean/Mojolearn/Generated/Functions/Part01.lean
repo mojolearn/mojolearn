@@ -260,51 +260,35 @@ def readH5ad (path : Arg) (keys : Arg := .unset) (kwargs : Kwargs := #[]) : IO V
 
 end Mojolearn.Adapters.H5ad
 
-namespace Mojolearn
-
-/-- Load a saved model for prediction on the CPU: the CPU model chosen from the file's format. Python's `host_model`; returns its output. -/
-def hostModel (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#["model"] : Array String) (#[] : Array (String × Int64 × String)) #[] =<< Runtime.function 136 "host_model" (#[]) (Runtime.given #[("path", path)] kwargs))
-
-/-- Predict on the CPU with a saved model: host_model(path).predict(X). Arrays: `X` (F32). Python's `host_predict`; returns its output. -/
-def hostPredict (path : Arg) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 137 "host_predict" (#[("X", (Option.some X))]) (Runtime.given #[("path", path)] kwargs)
-
-/-- Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X). Arrays: `X` (F32). Python's `host_predict_proba`; returns its output. -/
-def hostPredictProba (path : Arg) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 138 "host_predict_proba" (#[("X", (Option.some X))]) (Runtime.given #[("path", path)] kwargs)
-
-end Mojolearn
-
 namespace Mojolearn.Image
 
 /-- Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means). Arrays: `image` (labels/U8/U32). Python's `image.resize`; returns its output. -/
 def resize (image : NDArray) (outputShape : Arg) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (clip : Arg := .unset) (preserveRange : Arg := .unset) (antiAliasing : Arg := .unset) (antiAliasingSigma : Arg := .unset) (convention : Arg := .unset) (resample : Arg := .unset) (box : Arg := .unset) (reducingGap : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 139 "image.resize" (#[("image", (Option.some image))]) (Runtime.given #[("output_shape", outputShape), ("order", order), ("mode", mode), ("cval", cval), ("clip", clip), ("preserve_range", preserveRange), ("anti_aliasing", antiAliasing), ("anti_aliasing_sigma", antiAliasingSigma), ("convention", convention), ("resample", resample), ("box", box), ("reducing_gap", reducingGap), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 136 "image.resize" (#[("image", (Option.some image))]) (Runtime.given #[("output_shape", outputShape), ("order", order), ("mode", mode), ("cval", cval), ("clip", clip), ("preserve_range", preserveRange), ("anti_aliasing", antiAliasing), ("anti_aliasing_sigma", antiAliasingSigma), ("convention", convention), ("resample", resample), ("box", box), ("reducing_gap", reducingGap), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Scale an image or a volume by scale (skimage.transform.rescale). Arrays: `image` (labels/U8/U32). Python's `image.rescale`; returns its output. -/
 def rescale (image : NDArray) (scale : Arg) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (clip : Arg := .unset) (preserveRange : Arg := .unset) (antiAliasing : Arg := .unset) (antiAliasingSigma : Arg := .unset) (channelAxis : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 140 "image.rescale" (#[("image", (Option.some image))]) (Runtime.given #[("scale", scale), ("order", order), ("mode", mode), ("cval", cval), ("clip", clip), ("preserve_range", preserveRange), ("anti_aliasing", antiAliasing), ("anti_aliasing_sigma", antiAliasingSigma), ("channel_axis", channelAxis), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 137 "image.rescale" (#[("image", (Option.some image))]) (Runtime.given #[("scale", scale), ("order", order), ("mode", mode), ("cval", cval), ("clip", clip), ("preserve_range", preserveRange), ("anti_aliasing", antiAliasing), ("anti_aliasing_sigma", antiAliasingSigma), ("channel_axis", channelAxis), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Zoom an array with spline interpolation (scipy.ndimage.zoom). Arrays: `input` (labels/U8/U32). Python's `image.zoom`; returns its output. -/
 def zoom (input : NDArray) (zoom : Arg) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (gridMode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 141 "image.zoom" (#[("input", (Option.some input))]) (Runtime.given #[("zoom", zoom), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("grid_mode", gridMode), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 138 "image.zoom" (#[("input", (Option.some input))]) (Runtime.given #[("zoom", zoom), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("grid_mode", gridMode), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). Arrays: `input` (labels/U8/U32), `coordinates` (labels). Python's `image.map_coordinates`; returns its output. -/
 def mapCoordinates (input : NDArray) (coordinates : NDArray) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 142 "image.map_coordinates" (#[("input", (Option.some input)), ("coordinates", (Option.some coordinates))]) (Runtime.given #[("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 139 "image.map_coordinates" (#[("input", (Option.some input)), ("coordinates", (Option.some coordinates))]) (Runtime.given #[("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). Arrays: `input` (labels/U8/U32). Python's `image.spline_filter`; returns its output. -/
 def splineFilter (input : NDArray) (order : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 143 "image.spline_filter" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 140 "image.spline_filter" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). Arrays: `input` (labels/U8/U32). Python's `image.spline_filter1d`; returns its output. -/
 def splineFilter1d (input : NDArray) (order : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 144 "image.spline_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("axis", axis), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 141 "image.spline_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("axis", axis), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode). Arrays: `data` (labels/U8/U32). Python's `image.resample_to_spacing`; returns its output. -/
 def resampleToSpacing (data : NDArray) (currentSpacing : Arg) (newSpacing : Arg) (isSeg : Arg := .unset) (order : Arg := .unset) (orderZ : Arg := .unset) (forceSeparateZ : Arg := .unset) (separateZAnisotropyThreshold : Arg := .unset) (channelAxis : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 145 "image.resample_to_spacing" (#[("data", (Option.some data))]) (Runtime.given #[("current_spacing", currentSpacing), ("new_spacing", newSpacing), ("is_seg", isSeg), ("order", order), ("order_z", orderZ), ("force_separate_z", forceSeparateZ), ("separate_z_anisotropy_threshold", separateZAnisotropyThreshold), ("channel_axis", channelAxis), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 142 "image.resample_to_spacing" (#[("data", (Option.some data))]) (Runtime.given #[("current_spacing", currentSpacing), ("new_spacing", newSpacing), ("is_seg", isSeg), ("order", order), ("order_z", orderZ), ("force_separate_z", forceSeparateZ), ("separate_z_anisotropy_threshold", separateZAnisotropyThreshold), ("channel_axis", channelAxis), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Image
 
@@ -312,58 +296,70 @@ namespace Mojolearn.Linalg
 
 /-- Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `linalg.matmul`; returns its output. -/
 def matmul (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (identical : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 146 "linalg.matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs)
+  Runtime.function 143 "linalg.matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs)
 
 /-- The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile. Python's `linalg.numeric_mode`; returns its output. -/
 def numericMode (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 147 "linalg.numeric_mode" (#[]) kwargs
+  Runtime.function 144 "linalg.numeric_mode" (#[]) kwargs
 
 /-- The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary. Python's `linalg.profile`; returns its output (several: `Value.fields` by name: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, identity_required, qualification, experiment_source). -/
 def profile (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 148 "linalg.profile" (#[]) kwargs
+  Runtime.function 145 "linalg.profile" (#[]) kwargs
 
 /-- Refuse (RuntimeError) unless this library is the identical build. Python's `linalg.require_identical`; returns its output. -/
 def requireIdentical (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 149 "linalg.require_identical" (#[]) kwargs
+  Runtime.function 146 "linalg.require_identical" (#[]) kwargs
 
 /-- Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16. Arrays: `x` (F32). Python's `linalg.to_bf16`; returns its output. -/
 def toBf16 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 150 "linalg.to_bf16" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 147 "linalg.to_bf16" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Bfloat16 bits to float32, exactly. Arrays: `bits` (BF16). Python's `linalg.from_bf16`; returns its output. -/
 def fromBf16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 151 "linalg.from_bf16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 148 "linalg.from_bf16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1). Arrays: `x` (F32/I32/I64/BF16/I8). Python's `linalg.quantize_int8`; returns its output (several: `Value.fields` by name: codes, exponents). -/
 def quantizeInt8 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 152 "linalg.quantize_int8" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 149 "linalg.quantize_int8" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output. Arrays: `codes` (I8), `exponents` (I32). Python's `linalg.dequantize_int8`; returns its output. -/
 def dequantizeInt8 (codes : NDArray) (exponents : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 153 "linalg.dequantize_int8" (#[("codes", (Option.some codes)), ("exponents", (Option.some exponents))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 150 "linalg.dequantize_int8" (#[("codes", (Option.some codes)), ("exponents", (Option.some exponents))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1. Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `linalg.matmul_bf16`; returns its output. -/
 def matmulBf16 (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 154 "linalg.matmul_bf16" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
+  Runtime.function 151 "linalg.matmul_bf16" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
 
 /-- Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1. Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/I32/I64/BF16/I8), `aParts` (the record of a's parts by name: a_exponents), `bParts` (the record of b's parts by name: b_exponents). Python's `linalg.matmul_int8`; returns its output. -/
 def matmulInt8 (a : NDArray) (b : NDArray) (device : Arg := .unset) (aParts : Array (String × NDArray) := #[]) (bParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 155 "linalg.matmul_int8" (#[("a", (Option.some a)), ("b", (Option.some b))] ++ Runtime.parts aParts ++ Runtime.parts bParts) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 152 "linalg.matmul_int8" (#[("a", (Option.some a)), ("b", (Option.some b))] ++ Runtime.parts aParts ++ Runtime.parts bParts) (Runtime.given #[("device", device)] kwargs)
 
 /-- A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1). Arrays: `x` (F32/I32/I64/BF16/I8). Python's `linalg.quantize_int15`; returns its output (several: `Value.fields` by name: hi, lo, exponents). -/
 def quantizeInt15 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 156 "linalg.quantize_int15" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 153 "linalg.quantize_int15" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output. Arrays: `hi` (I8), `lo` (I8), `exponents` (I32). Python's `linalg.dequantize_int15`; returns its output. -/
 def dequantizeInt15 (hi : NDArray) (lo : NDArray) (exponents : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 157 "linalg.dequantize_int15" (#[("hi", (Option.some hi)), ("lo", (Option.some lo)), ("exponents", (Option.some exponents))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 154 "linalg.dequantize_int15" (#[("hi", (Option.some hi)), ("lo", (Option.some lo)), ("exponents", (Option.some exponents))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536. Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/I32/I64/BF16/I8), `aParts` (the record of a's parts by name: a_lo, a_exponents), `bParts` (the record of b's parts by name: b_lo, b_exponents). Python's `linalg.matmul_int15`; returns its output. -/
 def matmulInt15 (a : NDArray) (b : NDArray) (device : Arg := .unset) (aParts : Array (String × NDArray) := #[]) (bParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 158 "linalg.matmul_int15" (#[("a", (Option.some a)), ("b", (Option.some b))] ++ Runtime.parts aParts ++ Runtime.parts bParts) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 155 "linalg.matmul_int15" (#[("a", (Option.some a)), ("b", (Option.some b))] ++ Runtime.parts aParts ++ Runtime.parts bParts) (Runtime.given #[("device", device)] kwargs)
 
 /-- QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau). Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.qr`; returns its output (several: `Value.fields` by name: Q, R, h, tau). -/
 def qr (a : NDArray) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 159 "linalg.qr" (#[("a", (Option.some a))]) (Runtime.given #[("mode", mode), ("device", device)] kwargs)
+  Runtime.function 156 "linalg.qr" (#[("a", (Option.some a))]) (Runtime.given #[("mode", mode), ("device", device)] kwargs)
+
+/-- Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule). Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.eigh`; returns its output (several: `Value.fields` by name: w, v). -/
+def eigh (a : NDArray) (UPLO : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 157 "linalg.eigh" (#[("a", (Option.some a))]) (Runtime.given #[("UPLO", UPLO), ("device", device)] kwargs)
+
+/-- Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose). Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.svdvals`; returns its output. -/
+def svdvals (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 158 "linalg.svdvals" (#[("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh. Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.svd`; returns its output (several: `Value.fields` by name: U, S, Vh). -/
+def svd (a : NDArray) (fullMatrices : Arg := .unset) (computeUv : Arg := .unset) (hermitian : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 159 "linalg.svd" (#[("a", (Option.some a))]) (Runtime.given #[("full_matrices", fullMatrices), ("compute_uv", computeUv), ("hermitian", hermitian), ("device", device)] kwargs)
 
 end Mojolearn.Linalg

@@ -1838,7 +1838,7 @@ int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const voi
  * where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
- * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
+ * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its

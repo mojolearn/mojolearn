@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 444
+#define MOJOLEARN_ESTIMATOR_COUNT 445
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 732542965973444577LL
+#define MOJOLEARN_SCHEMA_HASH 99573940717980977LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2438,6 +2438,8 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * ExtraTreesClassifier attributes:
+ *   n_trees                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   model_sha256           MOJOLEARN_BLOCK_FAMILY+22 scalar text
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
@@ -2488,6 +2490,8 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * ExtraTreesRegressor attributes:
+ *   n_trees                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   model_sha256           MOJOLEARN_BLOCK_FAMILY+22 scalar text
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
@@ -2497,6 +2501,51 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
+ */
+
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS "ExtraTreesClassifier.from_arrays"
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_KIND 0
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_PARAMS 12
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_DEVICES 3
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIERFROMARRAYS_MODES 3
+/* ExtraTreesClassifier.from_arrays parameters:
+ *   offsets                    ignored                construct default null
+ *   colid                      ignored                construct default null
+ *   quesval                    ignored                construct default null
+ *   left_child                 ignored                construct default null
+ *   leaves                     ignored                construct default null
+ *   n_features                 ignored                construct default null
+ *   n_trees                    ignored                construct default null
+ *   num_outputs                ignored                construct default null
+ *   classes                    ignored                construct default null
+ *   inference_engine           ignored                construct default "sequential"
+ *   n_node_samples             ignored                construct default null
+ *   device                     device                 construct default null
+ * ExtraTreesClassifier.from_arrays methods:
+ * ExtraTreesClassifier.from_arrays attributes:
+ */
+
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS "ExtraTreesRegressor.from_arrays"
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_KIND 1
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_PARAMS 11
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_DEVICES 3
+#define MOJOLEARN_EST_EXTRATREESREGRESSORFROMARRAYS_MODES 3
+/* ExtraTreesRegressor.from_arrays parameters:
+ *   offsets                    ignored                construct default null
+ *   colid                      ignored                construct default null
+ *   quesval                    ignored                construct default null
+ *   left_child                 ignored                construct default null
+ *   leaves                     ignored                construct default null
+ *   n_features                 ignored                construct default null
+ *   n_trees                    ignored                construct default null
+ *   num_outputs                ignored                construct default null
+ *   inference_engine           ignored                construct default "sequential"
+ *   n_node_samples             ignored                construct default null
+ *   device                     device                 construct default null
+ * ExtraTreesRegressor.from_arrays methods:
+ * ExtraTreesRegressor.from_arrays attributes:
  */
 
 #define MOJOLEARN_EST_REALSHT "RealSHT"
@@ -3105,6 +3154,8 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * RandomForestClassifier attributes:
+ *   n_trees                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   model_sha256           MOJOLEARN_BLOCK_FAMILY+22 scalar text
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
@@ -3162,6 +3213,8 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * RandomForestRegressor attributes:
+ *   n_trees                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   model_sha256           MOJOLEARN_BLOCK_FAMILY+22 scalar text
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
@@ -3174,6 +3227,51 @@
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+6 scalar F64
  *   oob_prediction_        MOJOLEARN_BLOCK_FAMILY+5 [n,t] F64
+ */
+
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS "RandomForestClassifier.from_arrays"
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_FAMILY MOJOLEARN_FAMILY_FOREST
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_KIND 0
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_PARAMS 12
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_DEVICES 3
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIERFROMARRAYS_MODES 3
+/* RandomForestClassifier.from_arrays parameters:
+ *   offsets                    ignored                construct default null
+ *   colid                      ignored                construct default null
+ *   quesval                    ignored                construct default null
+ *   left_child                 ignored                construct default null
+ *   leaves                     ignored                construct default null
+ *   n_features                 ignored                construct default null
+ *   n_trees                    ignored                construct default null
+ *   num_outputs                ignored                construct default null
+ *   classes                    ignored                construct default null
+ *   inference_engine           ignored                construct default "sequential"
+ *   n_node_samples             ignored                construct default null
+ *   device                     device                 construct default null
+ * RandomForestClassifier.from_arrays methods:
+ * RandomForestClassifier.from_arrays attributes:
+ */
+
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS "RandomForestRegressor.from_arrays"
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_FAMILY MOJOLEARN_FAMILY_FOREST
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_KIND 1
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_PARAMS 11
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_DEVICES 3
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSORFROMARRAYS_MODES 3
+/* RandomForestRegressor.from_arrays parameters:
+ *   offsets                    ignored                construct default null
+ *   colid                      ignored                construct default null
+ *   quesval                    ignored                construct default null
+ *   left_child                 ignored                construct default null
+ *   leaves                     ignored                construct default null
+ *   n_features                 ignored                construct default null
+ *   n_trees                    ignored                construct default null
+ *   num_outputs                ignored                construct default null
+ *   inference_engine           ignored                construct default "sequential"
+ *   n_node_samples             ignored                construct default null
+ *   device                     device                 construct default null
+ * RandomForestRegressor.from_arrays methods:
+ * RandomForestRegressor.from_arrays attributes:
  */
 
 #define MOJOLEARN_EST_GRADIENTBOOSTING "GradientBoosting"
@@ -3255,6 +3353,10 @@
  *   boosting_type_         MOJOLEARN_BLOCK_FAMILY+6 scalar text
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+7 [2] F64
  *   model_                 MOJOLEARN_BLOCK_FAMILY+8 scalar text
+ *   approx_dim_            MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_classes_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_trees                MOJOLEARN_BLOCK_FAMILY+4 scalar I64
+ *   model_sha256           MOJOLEARN_BLOCK_FAMILY+9 scalar text
  */
 
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER "GradientBoostingClassifier"
@@ -3462,13 +3564,13 @@
  *   model_                 MOJOLEARN_BLOCK_FAMILY+8 scalar text
  */
 
-#define MOJOLEARN_EST_HOSTGBDT "HostGBDT"
-#define MOJOLEARN_EST_HOSTGBDT_FAMILY MOJOLEARN_FAMILY_GBDT
-#define MOJOLEARN_EST_HOSTGBDT_KIND 6
-#define MOJOLEARN_EST_HOSTGBDT_PARAMS 9
-#define MOJOLEARN_EST_HOSTGBDT_DEVICES 2
-#define MOJOLEARN_EST_HOSTGBDT_MODES 3
-/* HostGBDT parameters:
+#define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT "GradientBoosting.from_text"
+#define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT_FAMILY MOJOLEARN_FAMILY_GBDT
+#define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT_KIND 1
+#define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT_PARAMS 10
+#define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT_DEVICES 3
+#define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT_MODES 3
+/* GradientBoosting.from_text parameters:
  *   estimator                  ignored                construct default "GradientBoosting"
  *   loss                       ignored                construct default null
  *   text                       hook                   construct default null
@@ -3478,31 +3580,9 @@
  *   numeric_mode               ignored                construct default null
  *   bias                       ignored                construct default null
  *   category_map               ignored                construct default null
- * HostGBDT methods:
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
- *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
- * HostGBDT attributes:
- *   n_features_in_         mojolearn_member_shape features scalar I64
- *   approx_dim_            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   n_classes_             MOJOLEARN_BLOCK_SCALARS scalar F64
- *   bias_                  MOJOLEARN_BLOCK_SCALARS scalar F64
- *   model_                 MOJOLEARN_BLOCK_FAMILY+8 scalar text
- *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
- *   n_trees                MOJOLEARN_BLOCK_FAMILY+4 scalar I64
- *   model_sha256           MOJOLEARN_BLOCK_FAMILY+9 scalar text
- *   inference_engine       a constant scalar text
- */
-
-#define MOJOLEARN_EST_HOSTGBDTFROMFILE "HostGBDT.from_file"
-#define MOJOLEARN_EST_HOSTGBDTFROMFILE_FAMILY MOJOLEARN_FAMILY_GBDT
-#define MOJOLEARN_EST_HOSTGBDTFROMFILE_KIND 6
-#define MOJOLEARN_EST_HOSTGBDTFROMFILE_PARAMS 1
-#define MOJOLEARN_EST_HOSTGBDTFROMFILE_DEVICES 2
-#define MOJOLEARN_EST_HOSTGBDTFROMFILE_MODES 3
-/* HostGBDT.from_file parameters:
- *   path                       ignored                construct default null
- * HostGBDT.from_file methods:
- * HostGBDT.from_file attributes:
+ *   device                     device                 construct default null
+ * GradientBoosting.from_text methods:
+ * GradientBoosting.from_text attributes:
  */
 
 #define MOJOLEARN_EST_VARIOGRAMMODEL "VariogramModel"
@@ -4563,6 +4643,8 @@
  *   step_result                enum                   construct default null
  *   device                     device                 construct default null
  * SmallByteLanguageModelTrainer methods:
+ *   loss_bits          MOJOLEARN_OP_TRANSFORM query 21 (X:given[b,l]) -> (bits I64)
+ *   parameters_sha256  MOJOLEARN_OP_TRANSFORM query 24 () -> (sha256 U8)
  *   train_step         MOJOLEARN_OP_TRANSFORM query 1 (X:given[b,l]) -> (loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32)
  *   train_steps        MOJOLEARN_OP_TRANSFORM query 2 (X:given[s,b,l]) -> (losses F32, loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32)
  *   evaluate           MOJOLEARN_OP_SCORE query 3 (X:given[b,l]) -> F64
@@ -4580,6 +4662,9 @@
  *   export_checkpoint  MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
  *   export_checkpoint_binary MOJOLEARN_OP_PREDICT query 13 admit (, *, path=null) -> (sha256 U8)
  * SmallByteLanguageModelTrainer attributes:
+ *   profile                MOJOLEARN_BLOCK_FAMILY+19 scalar text
+ *   weight_format          MOJOLEARN_BLOCK_FAMILY+20 scalar text
+ *   shape                  MOJOLEARN_BLOCK_FAMILY+27 scalar I64
  *   step_                  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   parameters_            MOJOLEARN_BLOCK_FAMILY+28 [p] F32
  *   data_schedule          MOJOLEARN_BLOCK_FAMILY+16 scalar text
@@ -4603,6 +4688,8 @@
  *   step_result                enum                   construct default null
  *   device                     device                 construct default null
  * LanguageModelTrainer methods:
+ *   loss_bits          MOJOLEARN_OP_TRANSFORM query 21 (X:given[b,l]) -> (bits I64)
+ *   parameters_sha256  MOJOLEARN_OP_TRANSFORM query 24 () -> (sha256 U8)
  *   train_step         MOJOLEARN_OP_TRANSFORM query 1 (X:given[b,l]) -> (loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32)
  *   train_steps        MOJOLEARN_OP_TRANSFORM query 2 (X:given[s,b,l]) -> (losses F32, loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32)
  *   evaluate           MOJOLEARN_OP_SCORE query 3 (X:given[b,l]) -> F64
@@ -4620,6 +4707,9 @@
  *   export_checkpoint  MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
  *   export_checkpoint_binary MOJOLEARN_OP_PREDICT query 13 admit (, *, path=null) -> (sha256 U8)
  * LanguageModelTrainer attributes:
+ *   profile                MOJOLEARN_BLOCK_FAMILY+19 scalar text
+ *   weight_format          MOJOLEARN_BLOCK_FAMILY+20 scalar text
+ *   shape                  MOJOLEARN_BLOCK_FAMILY+27 scalar I64
  *   step_                  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   parameters_            MOJOLEARN_BLOCK_FAMILY+28 [p] F32
  *   data_schedule          MOJOLEARN_BLOCK_FAMILY+16 scalar text
@@ -4667,42 +4757,35 @@
  * SmallByteLanguageModelTrainer.from_checkpoint_bytes attributes:
  */
 
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCE "LanguageModelInference"
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCE_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCE_KIND 1
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCE_PARAMS 4
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCE_DEVICES 2
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCE_MODES 3
-/* LanguageModelInference parameters:
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE "SmallByteLanguageModelTrainer.for_inference"
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_KIND 0
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_PARAMS 5
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_DEVICES 3
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_MODES 3
+/* SmallByteLanguageModelTrainer.for_inference parameters:
  *   parameters                 hook                   construct default null
  *   shape                      ignored                construct default null
  *   threaded                   number                 construct default true
  *   threads                    number                 construct default null
- * LanguageModelInference methods:
- *   logits             MOJOLEARN_OP_TRANSFORM query 20 (X:given[b,l], *, lengths=null, *, threaded=null, *, threads=null) -> (logits F32member)
- *   loss_bits          MOJOLEARN_OP_TRANSFORM query 21 (X:given[b,l], *, threaded=null, *, threads=null) -> (bits I64)
- *   loss               MOJOLEARN_OP_SCORE query 22 (X:given[b,l], *, threaded=null, *, threads=null) -> F64
- *   next_bytes         MOJOLEARN_OP_TRANSFORM query 23 (X:given[b,l], *, lengths=null, *, threaded=null, *, threads=null) -> (next I64)
- *   parameters_sha256  MOJOLEARN_OP_TRANSFORM query 24 () -> (sha256 U8)
- *   load_parameters    MOJOLEARN_OP_PREDICT query 25 admit () -> (self self)
- * LanguageModelInference attributes:
- *   profile                MOJOLEARN_BLOCK_FAMILY+19 scalar text
- *   weight_format          MOJOLEARN_BLOCK_FAMILY+20 scalar text
- *   shape                  MOJOLEARN_BLOCK_FAMILY+27 scalar I64
+ *   device                     device                 construct default null
+ * SmallByteLanguageModelTrainer.for_inference methods:
+ * SmallByteLanguageModelTrainer.for_inference attributes:
  */
 
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCEFROMCHECKPOINT "LanguageModelInference.from_checkpoint"
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCEFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCEFROMCHECKPOINT_KIND 1
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCEFROMCHECKPOINT_PARAMS 3
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCEFROMCHECKPOINT_DEVICES 2
-#define MOJOLEARN_EST_LANGUAGEMODELINFERENCEFROMCHECKPOINT_MODES 3
-/* LanguageModelInference.from_checkpoint parameters:
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT "SmallByteLanguageModelTrainer.for_inference_from_checkpoint"
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_KIND 0
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_PARAMS 4
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_DEVICES 3
+#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_MODES 3
+/* SmallByteLanguageModelTrainer.for_inference_from_checkpoint parameters:
  *   path                       hook                   construct default null
  *   threaded                   hook                   construct default true
  *   threads                    hook                   construct default null
- * LanguageModelInference.from_checkpoint methods:
- * LanguageModelInference.from_checkpoint attributes:
+ *   device                     device                 construct default null
+ * SmallByteLanguageModelTrainer.for_inference_from_checkpoint methods:
+ * SmallByteLanguageModelTrainer.for_inference_from_checkpoint attributes:
  */
 
 #define MOJOLEARN_EST_CAUSALLM "CausalLM"
@@ -11873,52 +11956,6 @@
  *   _node_col              MOJOLEARN_BLOCK_FAMILY+17 [m] I32
  *   _tree_base             MOJOLEARN_BLOCK_FAMILY+18 [t] I32
  *   forest_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64
- */
-
-#define MOJOLEARN_EST_HOSTFOREST "HostForest"
-#define MOJOLEARN_EST_HOSTFOREST_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
-#define MOJOLEARN_EST_HOSTFOREST_KIND 2
-#define MOJOLEARN_EST_HOSTFOREST_PARAMS 13
-#define MOJOLEARN_EST_HOSTFOREST_DEVICES 3
-#define MOJOLEARN_EST_HOSTFOREST_MODES 3
-/* HostForest parameters:
- *   estimator                  ignored                construct default null
- *   offsets                    ignored                construct default null
- *   colid                      ignored                construct default null
- *   quesval                    ignored                construct default null
- *   left_child                 ignored                construct default null
- *   leaves                     ignored                construct default null
- *   n_features                 ignored                construct default null
- *   n_trees                    ignored                construct default null
- *   num_outputs                ignored                construct default null
- *   classes                    ignored                construct default null
- *   device                     ignored                construct default null
- *   inference_engine           ignored                construct default "sequential"
- *   n_node_samples             ignored                construct default null
- * HostForest methods:
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
- * HostForest attributes:
- *   n_features_in_         mojolearn_member_shape features scalar I64
- *   n_trees                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   model_sha256           MOJOLEARN_BLOCK_FAMILY+22 scalar text
- *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
- *   n_classes_             mojolearn_member_shape classes scalar I64
- *   estimator              get_params (the adapter) scalar text
- *   device                 get_params (the adapter) scalar text
- *   inference_engine       get_params (the adapter) scalar text
- */
-
-#define MOJOLEARN_EST_HOSTFORESTFROMFILE "HostForest.from_file"
-#define MOJOLEARN_EST_HOSTFORESTFROMFILE_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
-#define MOJOLEARN_EST_HOSTFORESTFROMFILE_KIND 2
-#define MOJOLEARN_EST_HOSTFORESTFROMFILE_PARAMS 1
-#define MOJOLEARN_EST_HOSTFORESTFROMFILE_DEVICES 3
-#define MOJOLEARN_EST_HOSTFORESTFROMFILE_MODES 3
-/* HostForest.from_file parameters:
- *   path                       ignored                construct default null
- * HostForest.from_file methods:
- * HostForest.from_file attributes:
  */
 
 #define MOJOLEARN_EST_TSNE "TSNE"

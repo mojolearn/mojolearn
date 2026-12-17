@@ -314,14 +314,6 @@ comptime FN_CO_OCCURRENCE = "co_occurrence"
 comptime FN_ADAPTERS_H5AD_READ_H5AD = "adapters.h5ad.read_h5ad"
 #: The output of adapters.h5ad.read_h5ad that is one field per key: pass it to function_call_by_key.
 comptime FN_ADAPTERS_H5AD_READ_H5AD_BY_KEY = "elements"
-#: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
-comptime FN_HOST_MODEL = "host_model"
-#: host_model's model_family is the core's sizes of a cut output: not offered (the core leaves it out).
-#: host_model's model holds new states (Python's fitted estimators): FunctionOutputs.take_state("model", item), item below FunctionOutputs.state_count("model").
-#: Predict on the CPU with a saved model: host_model(path).predict(X).
-comptime FN_HOST_PREDICT = "host_predict"
-#: Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
-comptime FN_HOST_PREDICT_PROBA = "host_predict_proba"
 #: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 comptime FN_IMAGE_RESIZE = "image.resize"
 #: Scale an image or a volume by scale (skimage.transform.rescale).

@@ -69,22 +69,192 @@ def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : I
 
 end ParallelByteLanguageModelTrainer
 
-namespace HostGBDT
+namespace ExtraTreesClassifier
 
-/-- The parameters of `HostGBDT.from_file` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromFileParams where
-  /-- The saved model file. Required. -/
-  path : Arg := .unset
+/-- The parameters of `ExtraTreesClassifier.from_arrays` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure FromArraysParams where
+  /-- Tree offsets, int32. Required. -/
+  offsets : Arg := .unset
+  /-- Split feature of each node, int32. Required. -/
+  colid : Arg := .unset
+  /-- Split threshold of each node, float32. Required. -/
+  quesval : Arg := .unset
+  /-- Left child of each node, int32. Required. -/
+  leftChild : Arg := .unset
+  /-- Leaf values, float32. Required. -/
+  leaves : Arg := .unset
+  /-- Number of features. Required. -/
+  nFeatures : Arg := .unset
+  /-- Number of trees. Required. -/
+  nTrees : Arg := .unset
+  /-- Outputs per leaf. Required. -/
+  numOutputs : Arg := .unset
+  /-- Class labels (classifiers only). Default: `none`. -/
+  classes : Arg := .unset
+  /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
+  inferenceEngine : Arg := .unset
+  /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
+  nNodeSamples : Arg := .unset
+  /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromFileParams.toArgs (p : FromFileParams) : Array (String × Arg) :=
-  #[("path", p.path)]
+def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
 
-/-- Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError. (Python's `HostGBDT.from_file`; its parameters and `kwargs` by Python name.) -/
-def fromFile (p : FromFileParams := {}) (kwargs : Kwargs := #[]) : IO HostGBDT := do
-  return ⟨← Runtime.construct "HostGBDT.from_file" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `ExtraTreesClassifier.from_arrays`; its parameters and `kwargs` by Python name.) -/
+def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO ExtraTreesClassifier := do
+  return ⟨← Runtime.construct "ExtraTreesClassifier.from_arrays" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end HostGBDT
+end ExtraTreesClassifier
+
+namespace ExtraTreesRegressor
+
+/-- The parameters of `ExtraTreesRegressor.from_arrays` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure FromArraysParams where
+  /-- Tree offsets, int32. Required. -/
+  offsets : Arg := .unset
+  /-- Split feature of each node, int32. Required. -/
+  colid : Arg := .unset
+  /-- Split threshold of each node, float32. Required. -/
+  quesval : Arg := .unset
+  /-- Left child of each node, int32. Required. -/
+  leftChild : Arg := .unset
+  /-- Leaf values, float32. Required. -/
+  leaves : Arg := .unset
+  /-- Number of features. Required. -/
+  nFeatures : Arg := .unset
+  /-- Number of trees. Required. -/
+  nTrees : Arg := .unset
+  /-- Outputs per leaf. Required. -/
+  numOutputs : Arg := .unset
+  /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
+  inferenceEngine : Arg := .unset
+  /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
+  nNodeSamples : Arg := .unset
+  /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+
+/-- Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `ExtraTreesRegressor.from_arrays`; its parameters and `kwargs` by Python name.) -/
+def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO ExtraTreesRegressor := do
+  return ⟨← Runtime.construct "ExtraTreesRegressor.from_arrays" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end ExtraTreesRegressor
+
+namespace RandomForestClassifier
+
+/-- The parameters of `RandomForestClassifier.from_arrays` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure FromArraysParams where
+  /-- Tree offsets, int32. Required. -/
+  offsets : Arg := .unset
+  /-- Split feature of each node, int32. Required. -/
+  colid : Arg := .unset
+  /-- Split threshold of each node, float32. Required. -/
+  quesval : Arg := .unset
+  /-- Left child of each node, int32. Required. -/
+  leftChild : Arg := .unset
+  /-- Leaf values, float32. Required. -/
+  leaves : Arg := .unset
+  /-- Number of features. Required. -/
+  nFeatures : Arg := .unset
+  /-- Number of trees. Required. -/
+  nTrees : Arg := .unset
+  /-- Outputs per leaf. Required. -/
+  numOutputs : Arg := .unset
+  /-- Class labels (classifiers only). Default: `none`. -/
+  classes : Arg := .unset
+  /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
+  inferenceEngine : Arg := .unset
+  /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
+  nNodeSamples : Arg := .unset
+  /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+
+/-- Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `RandomForestClassifier.from_arrays`; its parameters and `kwargs` by Python name.) -/
+def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO RandomForestClassifier := do
+  return ⟨← Runtime.construct "RandomForestClassifier.from_arrays" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end RandomForestClassifier
+
+namespace RandomForestRegressor
+
+/-- The parameters of `RandomForestRegressor.from_arrays` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure FromArraysParams where
+  /-- Tree offsets, int32. Required. -/
+  offsets : Arg := .unset
+  /-- Split feature of each node, int32. Required. -/
+  colid : Arg := .unset
+  /-- Split threshold of each node, float32. Required. -/
+  quesval : Arg := .unset
+  /-- Left child of each node, int32. Required. -/
+  leftChild : Arg := .unset
+  /-- Leaf values, float32. Required. -/
+  leaves : Arg := .unset
+  /-- Number of features. Required. -/
+  nFeatures : Arg := .unset
+  /-- Number of trees. Required. -/
+  nTrees : Arg := .unset
+  /-- Outputs per leaf. Required. -/
+  numOutputs : Arg := .unset
+  /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
+  inferenceEngine : Arg := .unset
+  /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
+  nNodeSamples : Arg := .unset
+  /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def FromArraysParams.toArgs (p : FromArraysParams) : Array (String × Arg) :=
+  #[("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples), ("device", p.device)]
+
+/-- Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `RandomForestRegressor.from_arrays`; its parameters and `kwargs` by Python name.) -/
+def fromArrays (p : FromArraysParams := {}) (kwargs : Kwargs := #[]) : IO RandomForestRegressor := do
+  return ⟨← Runtime.construct "RandomForestRegressor.from_arrays" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end RandomForestRegressor
+
+namespace GradientBoosting
+
+/-- The parameters of `GradientBoosting.from_text` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure FromTextParams where
+  /-- The loss the model was fitted with. Required. -/
+  loss : Arg := .unset
+  /-- The model text (GradientBoosting.model_). Required. -/
+  text : Arg := .unset
+  /-- Number of input features; must agree with the model text. Required. -/
+  nFeaturesIn : Arg := .unset
+  /-- Number of raw outputs per row; must agree with the model text. Required. -/
+  approxDim : Arg := .unset
+  /-- Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text. Default: `none`. -/
+  nClasses : Arg := .unset
+  /-- The numeric mode recorded with the model. Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- The starting constant; must agree with the model text when given. Default: `none`. -/
+  bias : Arg := .unset
+  /-- The class that saved the model. Default: `"GradientBoosting"`. -/
+  estimator : Arg := .unset
+  /-- The model's category_map_ (a model fitted with cat_features). Default: `none`. -/
+  categoryMap : Arg := .unset
+  /-- Where the model predicts: the CPU or a GPU (None: this library's own device). One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def FromTextParams.toArgs (p : FromTextParams) : Array (String × Arg) :=
+  #[("loss", p.loss), ("text", p.text), ("n_features_in", p.nFeaturesIn), ("approx_dim", p.approxDim), ("n_classes", p.nClasses), ("numeric_mode", p.numericMode), ("bias", p.bias), ("estimator", p.estimator), ("category_map", p.categoryMap), ("device", p.device)]
+
+/-- Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `GradientBoosting.from_text`; its parameters and `kwargs` by Python name.) -/
+def fromText (p : FromTextParams := {}) (kwargs : Kwargs := #[]) : IO GradientBoosting := do
+  return ⟨← Runtime.construct "GradientBoosting.from_text" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end GradientBoosting
 
 namespace SmallByteLanguageModelTrainer
 
@@ -149,26 +319,53 @@ def fromCheckpointBytes (p : FromCheckpointBytesParams := {}) (kwargs : Kwargs :
 
 end SmallByteLanguageModelTrainer
 
-namespace LanguageModelInference
+namespace SmallByteLanguageModelTrainer
 
-/-- The parameters of `LanguageModelInference.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromCheckpointParams where
+/-- The parameters of `SmallByteLanguageModelTrainer.for_inference` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure ForInferenceParams where
+  /-- Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Required. -/
+  parameters : Arg := .unset
+  /-- Model dimensions; None uses the defaults. Default: `none`. -/
+  shape : Arg := .unset
+  /-- Use the multithreaded path (the same bits as the reference path). Default: `true`. -/
+  threaded : Arg := .unset
+  /-- Thread count; None means one per physical core. Default: `none`. -/
+  threads : Arg := .unset
+  /-- Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def ForInferenceParams.toArgs (p : ForInferenceParams) : Array (String × Arg) :=
+  #[("parameters", p.parameters), ("shape", p.shape), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
+
+/-- Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. (Python's `SmallByteLanguageModelTrainer.for_inference`; its parameters and `kwargs` by Python name.) -/
+def forInference (p : ForInferenceParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
+  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.for_inference" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end SmallByteLanguageModelTrainer
+
+namespace SmallByteLanguageModelTrainer
+
+/-- The parameters of `SmallByteLanguageModelTrainer.for_inference_from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure ForInferenceFromCheckpointParams where
   /-- The checkpoint file. Required. -/
   path : Arg := .unset
   /-- As for the constructor. Default: `true`. -/
   threaded : Arg := .unset
   /-- As for the constructor. Default: `none`. -/
   threads : Arg := .unset
+  /-- Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromCheckpointParams.toArgs (p : FromCheckpointParams) : Array (String × Arg) :=
-  #[("path", p.path), ("threaded", p.threaded), ("threads", p.threads)]
+def ForInferenceFromCheckpointParams.toArgs (p : ForInferenceFromCheckpointParams) : Array (String × Arg) :=
+  #[("path", p.path), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
 
-/-- Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks. (Python's `LanguageModelInference.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelInference := do
-  return ⟨← Runtime.construct "LanguageModelInference.from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). (Python's `SmallByteLanguageModelTrainer.for_inference_from_checkpoint`; its parameters and `kwargs` by Python name.) -/
+def forInferenceFromCheckpoint (p : ForInferenceFromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
+  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.for_inference_from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end LanguageModelInference
+end SmallByteLanguageModelTrainer
 
 namespace CausalLM
 
@@ -712,22 +909,5 @@ def makeUnion (p : MakeUnionParams := {}) (kwargs : Kwargs := #[]) : IO FeatureU
   return ⟨← Runtime.construct "make_union" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end FeatureUnion
-
-namespace HostForest
-
-/-- The parameters of `HostForest.from_file` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromFileParams where
-  /-- The saved model file. Required. -/
-  path : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromFileParams.toArgs (p : FromFileParams) : Array (String × Arg) :=
-  #[("path", p.path)]
-
-/-- Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError. (Python's `HostForest.from_file`; its parameters and `kwargs` by Python name.) -/
-def fromFile (p : FromFileParams := {}) (kwargs : Kwargs := #[]) : IO HostForest := do
-  return ⟨← Runtime.construct "HostForest.from_file" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end HostForest
 
 end Mojolearn

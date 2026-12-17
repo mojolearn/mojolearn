@@ -30,8 +30,8 @@ Light fixture: 12 rows x 2 features. Two fits per test; nothing to split across 
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from core.member_schema_types import SchemaValue
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from mojo_api.values import SchemaValue
+from native.parity_a_public import linked_cpu
 from mojo_api.member import named_text, named_int, named_none
 from mojo_api.estimators_generated import GradientBoosting
 
@@ -146,7 +146,7 @@ def test_gbdt_from_text_one_vs_all() raises:
 
 def test_gbdt_from_text_device_obeyed() raises:
     """device='gpu' on the CPU column is refused (the device is a route, never only a recorded word)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
+    if linked_cpu():
         var model = _fitted(String("MultiClass"))
         var dim = len(model.predict(_x(), _ROWS, _COLS)) // _ROWS
         var refused = String("")

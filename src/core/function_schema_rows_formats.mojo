@@ -13,41 +13,41 @@ comptime _P0: StaticString = "s61:TypeError: expected str, bytes or os.PathLike 
 comptime _E135: StaticString = "i4002046612;s9:read_h5adi-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:pathi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i1;.i12;s4:keysi0;i0;i0;i2;i0;i4;d0;s0:i173;t680;i113;i3;i167;i2;.."
 comptime _L135: StaticString = "i1516015617;s9:read_h5ads23:adapters.h5ad.read_h5ads27:mojolearn.h5ad.functions.v1i0;i0;i2;i4;i0;i11;s4:keysi2;i5;i13;i-1;i22;i1;.i11;s5:kindsi2;i5;i13;i-1;i22;i1;.i11;s8:elementsi2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s4:pathi0;i0;.i21;s4:keysi1;i1;i3;i2;.i24;i1;i38;i1;."
 # adapters.medimage.read_image
-comptime _E212: StaticString = "i4002046612;s10:read_imagei-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei0;i0;i0;i2;i0;i4;d0;s0:i173;t836;i167;i66;i100;i1;i101;i1;i154;i1;.i12;s10:slice_axisi2;i0;i0;i2;i0;i0;d2;s0:i173;t1076;i4;i2;i5;i10;.."
-comptime _L212: StaticString = "i1516015617;s10:read_images28:adapters.medimage.read_images31:mojolearn.medimage.functions.v1i0;i0;i6;i21;i0;i11;s5:arrayi2;i-1;i13;i-1;i22;i1;.i11;s6:affinei2;i1;i13;i-1;i22;i1;.i11;s7:spacingi2;i1;i13;i-1;i22;i1;.i11;s11:orientationi2;i5;i13;i-1;i22;i1;.i11;s10:slice_axisi2;i3;i13;i-1;i22;i1;.i11;s6:formati2;i5;i13;i-1;i22;i1;.i11;s6:headeri2;i4;i13;i-1;i22;i1;.i11;s5:filesi2;i5;i13;i-1;i22;i1;.i11;s5:dtypei2;i5;i13;i-1;i22;i1;.i11;s8:geometryi2;i4;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s6:sourcei1;i13;i3;i14;.i24;i1;i38;i1;."
+comptime _E209: StaticString = "i4002046612;s10:read_imagei-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei0;i0;i0;i2;i0;i4;d0;s0:i173;t836;i167;i66;i100;i1;i101;i1;i154;i1;.i12;s10:slice_axisi2;i0;i0;i2;i0;i0;d2;s0:i173;t1076;i4;i2;i5;i10;.."
+comptime _L209: StaticString = "i1516015617;s10:read_images28:adapters.medimage.read_images31:mojolearn.medimage.functions.v1i0;i0;i6;i21;i0;i11;s5:arrayi2;i-1;i13;i-1;i22;i1;.i11;s6:affinei2;i1;i13;i-1;i22;i1;.i11;s7:spacingi2;i1;i13;i-1;i22;i1;.i11;s11:orientationi2;i5;i13;i-1;i22;i1;.i11;s10:slice_axisi2;i3;i13;i-1;i22;i1;.i11;s6:formati2;i5;i13;i-1;i22;i1;.i11;s6:headeri2;i4;i13;i-1;i22;i1;.i11;s5:filesi2;i5;i13;i-1;i22;i1;.i11;s5:dtypei2;i5;i13;i-1;i22;i1;.i11;s8:geometryi2;i4;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s6:sourcei1;i13;i3;i14;.i24;i1;i38;i1;."
 # adapters.medimage.read_mask
-comptime _E213: StaticString = "i4002046612;s9:read_maski-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei0;i0;i0;i2;i0;i4;d0;s0:i173;t836;i167;i66;i100;i1;i101;i1;i154;i1;.i12;s10:slice_axisi2;i0;i0;i2;i0;i0;d2;s0:i173;t1076;i4;i2;i5;i10;.."
-comptime _L213: StaticString = "i1516015617;s9:read_masks27:adapters.medimage.read_masks31:mojolearn.medimage.functions.v1i1;i0;i6;i21;i0;i11;s5:arrayi2;i-1;i13;i-1;i22;i1;.i11;s6:affinei2;i1;i13;i-1;i22;i1;.i11;s7:spacingi2;i1;i13;i-1;i22;i1;.i11;s11:orientationi2;i5;i13;i-1;i22;i1;.i11;s10:slice_axisi2;i3;i13;i-1;i22;i1;.i11;s6:formati2;i5;i13;i-1;i22;i1;.i11;s6:headeri2;i4;i13;i-1;i22;i1;.i11;s5:filesi2;i5;i13;i-1;i22;i1;.i11;s5:dtypei2;i5;i13;i-1;i22;i1;.i11;s8:geometryi2;i4;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s6:sourcei1;i13;i3;i14;.i24;i1;i38;i1;."
+comptime _E210: StaticString = "i4002046612;s9:read_maski-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei0;i0;i0;i2;i0;i4;d0;s0:i173;t836;i167;i66;i100;i1;i101;i1;i154;i1;.i12;s10:slice_axisi2;i0;i0;i2;i0;i0;d2;s0:i173;t1076;i4;i2;i5;i10;.."
+comptime _L210: StaticString = "i1516015617;s9:read_masks27:adapters.medimage.read_masks31:mojolearn.medimage.functions.v1i1;i0;i6;i21;i0;i11;s5:arrayi2;i-1;i13;i-1;i22;i1;.i11;s6:affinei2;i1;i13;i-1;i22;i1;.i11;s7:spacingi2;i1;i13;i-1;i22;i1;.i11;s11:orientationi2;i5;i13;i-1;i22;i1;.i11;s10:slice_axisi2;i3;i13;i-1;i22;i1;.i11;s6:formati2;i5;i13;i-1;i22;i1;.i11;s6:headeri2;i4;i13;i-1;i22;i1;.i11;s5:filesi2;i5;i13;i-1;i22;i1;.i11;s5:dtypei2;i5;i13;i-1;i22;i1;.i11;s8:geometryi2;i4;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s6:sourcei1;i13;i3;i14;.i24;i1;i38;i1;."
 # adapters.medimage.one_hot
-comptime _E214: StaticString = "i4002046612;s7:one_hoti-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:classesi2;i0;i0;i2;i0;i4;d0;s0:i173;t1292;i4;i2;i5;i11;i100;i1;i101;i1;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i173;t1611;i167;i64;i23;t1652;.."
-comptime _L214: StaticString = "i1516015617;s7:one_hots25:adapters.medimage.one_hots31:mojolearn.medimage.functions.v1i2;i0;i6;i21;i0;i10;s6:labelsi1564;i-1;i13;i0;i1;s4:datai9;i9;i11;t1715;i19;i0;i23;i1;.i11;s3:outi2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E211: StaticString = "i4002046612;s7:one_hoti-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:classesi2;i0;i0;i2;i0;i4;d0;s0:i173;t1292;i4;i2;i5;i11;i100;i1;i101;i1;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i173;t1611;i167;i64;i23;t1652;.."
+comptime _L211: StaticString = "i1516015617;s7:one_hots25:adapters.medimage.one_hots31:mojolearn.medimage.functions.v1i2;i0;i6;i21;i0;i10;s6:labelsi1564;i-1;i13;i0;i1;s4:datai9;i9;i11;t1715;i19;i0;i23;i1;.i11;s3:outi2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # adapters.medimage.read_pairs
-comptime _E215: StaticString = "i4002046612;s10:read_pairsi-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:imagesi0;i0;i0;i2;i0;i4;d0;s0:i173;t1993;i167;i66;i100;i1;i101;i1;.i12;s5:masksi0;i0;i0;i2;i0;i4;d0;s0:i173;t1993;i167;i66;i100;i1;i101;i1;.i12;s7:classesi2;i0;i0;i2;i0;i4;d0;s0:i173;t2148;i4;i2;i5;i11;i100;i1;i101;i1;.i12;s10:slice_axisi2;i0;i0;i2;i0;i0;d2;s0:i173;t1076;i4;i2;i5;i10;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i173;t1611;i167;i64;i23;t1652;.."
-comptime _L215: StaticString = "i1516015617;s10:read_pairss28:adapters.medimage.read_pairss31:mojolearn.medimage.functions.v1i3;i0;i6;i21;i0;i11;s1:Xi2;i0;i13;i-1;i22;i1;.i11;s5:masksi2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s6:imagesi1;i13;i3;i14;.i21;s5:masksi2;i15;i3;i16;.i24;i1;i38;i1;."
+comptime _E212: StaticString = "i4002046612;s10:read_pairsi-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:imagesi0;i0;i0;i2;i0;i4;d0;s0:i173;t1993;i167;i66;i100;i1;i101;i1;.i12;s5:masksi0;i0;i0;i2;i0;i4;d0;s0:i173;t1993;i167;i66;i100;i1;i101;i1;.i12;s7:classesi2;i0;i0;i2;i0;i4;d0;s0:i173;t2148;i4;i2;i5;i11;i100;i1;i101;i1;.i12;s10:slice_axisi2;i0;i0;i2;i0;i0;d2;s0:i173;t1076;i4;i2;i5;i10;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i173;t1611;i167;i64;i23;t1652;.."
+comptime _L212: StaticString = "i1516015617;s10:read_pairss28:adapters.medimage.read_pairss31:mojolearn.medimage.functions.v1i3;i0;i6;i21;i0;i11;s1:Xi2;i0;i13;i-1;i22;i1;.i11;s5:masksi2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s6:imagesi1;i13;i3;i14;.i21;s5:masksi2;i15;i3;i16;.i24;i1;i38;i1;."
 # adapters.medimage.write_nifti
-comptime _E216: StaticString = "i4002046612;s11:write_niftii-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:pathi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i2;.i12;s5:dtypei0;i0;i0;i2;i0;i3;d0;s5:uint8i173;t2249;i167;i64;.."
-comptime _L216: StaticString = "i1516015617;s11:write_niftis29:adapters.medimage.write_niftis31:mojolearn.medimage.functions.v1i4;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2290;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t2409;i12;t2409;.i11;s4:pathi2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s4:pathi1;i13;.i21;s5:dtypei3;i17;.i24;i1;i38;i1;."
+comptime _E213: StaticString = "i4002046612;s11:write_niftii-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:pathi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i2;.i12;s5:dtypei0;i0;i0;i2;i0;i3;d0;s5:uint8i173;t2249;i167;i64;.."
+comptime _L213: StaticString = "i1516015617;s11:write_niftis29:adapters.medimage.write_niftis31:mojolearn.medimage.functions.v1i4;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2290;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t2409;i12;t2409;.i11;s4:pathi2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s4:pathi1;i13;.i21;s5:dtypei3;i17;.i24;i1;i38;i1;."
 # adapters.medimage.write_dicom
-comptime _E217: StaticString = "i4002046612;s11:write_dicomi-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s9:directoryi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i3;.i12;s18:series_descriptioni0;i0;i0;i2;i0;i3;d0;t2494;i173;t2620;i167;i64;.."
-comptime _L217: StaticString = "i1516015617;s11:write_dicoms29:adapters.medimage.write_dicoms31:mojolearn.medimage.functions.v1i5;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2664;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t2757;i12;t2757;.i11;s5:filesi2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s9:directoryi1;i13;.i21;s18:series_descriptioni4;i18;.i24;i1;i38;i1;."
+comptime _E214: StaticString = "i4002046612;s11:write_dicomi-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s9:directoryi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i3;.i12;s18:series_descriptioni0;i0;i0;i2;i0;i3;d0;t2494;i173;t2620;i167;i64;.."
+comptime _L214: StaticString = "i1516015617;s11:write_dicoms29:adapters.medimage.write_dicoms31:mojolearn.medimage.functions.v1i5;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2664;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t2757;i12;t2757;.i11;s5:filesi2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s9:directoryi1;i13;.i21;s18:series_descriptioni4;i18;.i24;i1;i38;i1;."
 # adapters.medimage.write_mask
-comptime _E218: StaticString = "i4002046612;s10:write_maski-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s11:destinationi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i2;.i12;s5:dtypei0;i0;i0;i2;i0;i4;d0;s0:i173;t2249;i113;i19;i167;i64;.i12;s18:series_descriptioni0;i0;i0;i2;i0;i4;d0;s0:i173;t2900;i113;i20;i167;i64;.."
-comptime _L218: StaticString = "i1516015617;s10:write_masks28:adapters.medimage.write_masks31:mojolearn.medimage.functions.v1i6;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2941;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t3011;i12;t3011;.i11;s7:writteni2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s11:destinationi1;i13;.i21;s5:dtypei3;i17;.i21;s18:series_descriptioni4;i18;.i24;i1;i38;i1;."
+comptime _E215: StaticString = "i4002046612;s10:write_maski-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s11:destinationi0;i0;i0;i2;i0;i4;d0;s0:i173;t456;i167;i64;i100;i1;i101;i1;i154;i2;.i12;s5:dtypei0;i0;i0;i2;i0;i4;d0;s0:i173;t2249;i113;i19;i167;i64;.i12;s18:series_descriptioni0;i0;i0;i2;i0;i4;d0;s0:i173;t2900;i113;i20;i167;i64;.."
+comptime _L215: StaticString = "i1516015617;s10:write_masks28:adapters.medimage.write_masks31:mojolearn.medimage.functions.v1i6;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2941;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t3011;i12;t3011;.i11;s7:writteni2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s11:destinationi1;i13;.i21;s5:dtypei3;i17;.i21;s18:series_descriptioni4;i18;.i24;i1;i38;i1;."
 # adapters.single_cell.single_cell_plan
-comptime _E518: StaticString = "i4002046612;s16:single_cell_plani-1;i0;i5;i1;s0:i18;i3;i19;i3;i12;s8:functioni0;i0;i0;i2;i0;i4;d0;s0:i173;t2620;i167;i64;i100;i1;i101;i1;.i12;s9:argumentsi0;i0;i0;i2;i0;i4;d0;s0:i173;t3231;i164;i1;i167;i64;i100;i1;i101;i1;.i12;s8:contentsi0;i0;i0;i2;i0;i4;d0;s0:i173;t3231;i164;i1;i167;i64;i100;i1;i101;i1;.i12;s9:containeri0;i0;i0;i2;i0;i4;d0;s0:i173;t2620;i167;i64;i100;i1;.."
-comptime _L518: StaticString = "i1516015617;s16:single_cell_plans37:adapters.single_cell.single_cell_plans29:mojolearn.single_cell.plan.v1i0;i0;i5;i5;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s8:functioni1;i1;.i21;s9:argumentsi2;i2;.i21;s8:contentsi3;i3;.i21;s9:containeri4;i4;.."
+comptime _E515: StaticString = "i4002046612;s16:single_cell_plani-1;i0;i5;i1;s0:i18;i3;i19;i3;i12;s8:functioni0;i0;i0;i2;i0;i4;d0;s0:i173;t2620;i167;i64;i100;i1;i101;i1;.i12;s9:argumentsi0;i0;i0;i2;i0;i4;d0;s0:i173;t3231;i164;i1;i167;i64;i100;i1;i101;i1;.i12;s8:contentsi0;i0;i0;i2;i0;i4;d0;s0:i173;t3231;i164;i1;i167;i64;i100;i1;i101;i1;.i12;s9:containeri0;i0;i0;i2;i0;i4;d0;s0:i173;t2620;i167;i64;i100;i1;.."
+comptime _L515: StaticString = "i1516015617;s16:single_cell_plans37:adapters.single_cell.single_cell_plans29:mojolearn.single_cell.plan.v1i0;i0;i5;i5;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s8:functioni1;i1;.i21;s9:argumentsi2;i2;.i21;s8:contentsi3;i3;.i21;s9:containeri4;i4;.."
 # adapters.single_cell.name_positions
-comptime _E519: StaticString = "i4002046612;s14:name_positionsi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i173;t3444;i167;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i173;t3549;i113;i4;i167;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i173;t3641;i113;i6;i167;i64;.."
-comptime _L519: StaticString = "i1516015617;s14:name_positionss35:adapters.single_cell.name_positionss34:mojolearn.single_cell.functions.v1i0;i0;i5;i27;i0;i10;s4:maski16;i-1;i13;i3;i1;s4:datai5;i1;i9;i16;i11;t3682;i19;i7;i23;i8;.i11;s9:positionsi2;i3;i13;i-1;i22;i1;i38;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
+comptime _E516: StaticString = "i4002046612;s14:name_positionsi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i173;t3444;i167;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i173;t3549;i113;i4;i167;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i173;t3641;i113;i6;i167;i64;.."
+comptime _L516: StaticString = "i1516015617;s14:name_positionss35:adapters.single_cell.name_positionss34:mojolearn.single_cell.functions.v1i0;i0;i5;i27;i0;i10;s4:maski16;i-1;i13;i3;i1;s4:datai5;i1;i9;i16;i11;t3682;i19;i7;i23;i8;.i11;s9:positionsi2;i3;i13;i-1;i22;i1;i38;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
 # adapters.single_cell.category_codes
-comptime _E520: StaticString = "i4002046612;s14:category_codesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i173;t3444;i167;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i173;t3549;i113;i4;i167;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i173;t3641;i113;i6;i167;i64;.."
-comptime _L520: StaticString = "i1516015617;s14:category_codess35:adapters.single_cell.category_codess34:mojolearn.single_cell.functions.v1i3;i0;i5;i27;i0;i11;s5:codesi2;i3;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
+comptime _E517: StaticString = "i4002046612;s14:category_codesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i173;t3444;i167;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i173;t3549;i113;i4;i167;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i173;t3641;i113;i6;i167;i64;.."
+comptime _L517: StaticString = "i1516015617;s14:category_codess35:adapters.single_cell.category_codess34:mojolearn.single_cell.functions.v1i3;i0;i5;i27;i0;i11;s5:codesi2;i3;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
 # adapters.single_cell.intersect_names
-comptime _E521: StaticString = "i4002046612;s15:intersect_namesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i173;t3444;i167;i2;i100;i1;i101;i1;.."
-comptime _L521: StaticString = "i1516015617;s15:intersect_namess36:adapters.single_cell.intersect_namess34:mojolearn.single_cell.functions.v1i1;i0;i5;i27;i0;i10;s6:countsi8;i-1;i13;i3;i1;s4:datai9;i16;i11;t3774;i19;i7;i23;i8;.i11;s4:keepi2;i4;i13;i-1;i22;i1;i50;i2;.i11;s6:startsi2;i3;i13;i-1;i22;i1;.i11;s6:subseti2;i4;i13;i-1;i22;i1;i50;i2;.i12;i1;i14;i3;i15;i3;i21;s5:namesi0;i0;i3;i1;.i24;i1;."
+comptime _E518: StaticString = "i4002046612;s15:intersect_namesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i173;t3444;i167;i2;i100;i1;i101;i1;.."
+comptime _L518: StaticString = "i1516015617;s15:intersect_namess36:adapters.single_cell.intersect_namess34:mojolearn.single_cell.functions.v1i1;i0;i5;i27;i0;i10;s6:countsi8;i-1;i13;i3;i1;s4:datai9;i16;i11;t3774;i19;i7;i23;i8;.i11;s4:keepi2;i4;i13;i-1;i22;i1;i50;i2;.i11;s6:startsi2;i3;i13;i-1;i22;i1;.i11;s6:subseti2;i4;i13;i-1;i22;i1;i50;i2;.i12;i1;i14;i3;i15;i3;i21;s5:namesi0;i0;i3;i1;.i24;i1;."
 # adapters.single_cell.long_frame
-comptime _E522: StaticString = "i4002046612;s10:long_framei-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;."
-comptime _L522: StaticString = "i1516015617;s10:long_frames31:adapters.single_cell.long_frames34:mojolearn.single_cell.functions.v1i2;i0;i5;i27;i0;i10;s6:valuesi3;i-1;i13;i3;i1;s4:datai9;i16;i11;t3853;i19;i7;i23;i8;.i10;s4:binsi3;i-1;i13;i4;i1;s4:datai9;i26;i11;t3931;i19;i17;i23;i18;.i11;s4:binsi2;i-1;i13;i-1;i22;i1;.i11;s4:rowsi2;i3;i13;i-1;i22;i1;i38;i1;.i11;s6:valuesi2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E519: StaticString = "i4002046612;s10:long_framei-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;."
+comptime _L519: StaticString = "i1516015617;s10:long_frames31:adapters.single_cell.long_frames34:mojolearn.single_cell.functions.v1i2;i0;i5;i27;i0;i10;s6:valuesi3;i-1;i13;i3;i1;s4:datai9;i16;i11;t3853;i19;i7;i23;i8;.i10;s4:binsi3;i-1;i13;i4;i1;s4:datai9;i26;i11;t3931;i19;i17;i23;i18;.i11;s4:binsi2;i-1;i13;i-1;i22;i1;.i11;s4:rowsi2;i3;i13;i-1;i22;i1;i38;i1;.i11;s6:valuesi2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
@@ -57,6 +57,18 @@ def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E135, _P0)
         return packed_text(_L135, _P0)
+    if index == 209:
+        if params:
+            return packed_text(_E209, _P0)
+        return packed_text(_L209, _P0)
+    if index == 210:
+        if params:
+            return packed_text(_E210, _P0)
+        return packed_text(_L210, _P0)
+    if index == 211:
+        if params:
+            return packed_text(_E211, _P0)
+        return packed_text(_L211, _P0)
     if index == 212:
         if params:
             return packed_text(_E212, _P0)
@@ -73,18 +85,18 @@ def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E215, _P0)
         return packed_text(_L215, _P0)
-    if index == 216:
+    if index == 515:
         if params:
-            return packed_text(_E216, _P0)
-        return packed_text(_L216, _P0)
-    if index == 217:
+            return packed_text(_E515, _P0)
+        return packed_text(_L515, _P0)
+    if index == 516:
         if params:
-            return packed_text(_E217, _P0)
-        return packed_text(_L217, _P0)
-    if index == 218:
+            return packed_text(_E516, _P0)
+        return packed_text(_L516, _P0)
+    if index == 517:
         if params:
-            return packed_text(_E218, _P0)
-        return packed_text(_L218, _P0)
+            return packed_text(_E517, _P0)
+        return packed_text(_L517, _P0)
     if index == 518:
         if params:
             return packed_text(_E518, _P0)
@@ -93,16 +105,4 @@ def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E519, _P0)
         return packed_text(_L519, _P0)
-    if index == 520:
-        if params:
-            return packed_text(_E520, _P0)
-        return packed_text(_L520, _P0)
-    if index == 521:
-        if params:
-            return packed_text(_E521, _P0)
-        return packed_text(_L521, _P0)
-    if index == 522:
-        if params:
-            return packed_text(_E522, _P0)
-        return packed_text(_L522, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the formats rows (an internal error: the tables of this build disagree; please report it)")

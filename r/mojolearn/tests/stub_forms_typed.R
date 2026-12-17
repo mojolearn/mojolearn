@@ -309,11 +309,6 @@ test_that("co_occurrence", {
   check(last_record(), list(list("function co_occurrence", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=36")), list("value n_splits", c("kind=INT", "integer=2")), list("value backend", c("kind=TEXT", "text=a")), list("value show_progress_bar", c("kind=BOOL", "number=0"))))
 })
 
-test_that("host_predict", {
-  mojolearn:::host_predict(X = typed_array(2, 0), path = "a")
-  check(last_record(), list(list("function host_predict", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value path", c("kind=TEXT", "text=a"))))
-})
-
 test_that("image.map_coordinates", {
   mojolearn:::image_fns$map_coordinates(input = typed_array(1, 0), coordinates = typed_array(1, 10), order = 2L, cval = 0.5, prefilter = FALSE)
   check(last_record(), list(list("function image.map_coordinates", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("array coordinates", c("rank=1", "shape=3", "sum=36")), list("value order", c("kind=INT", "integer=2")), list("value cval", c("kind=FLOAT", "number=0.5")), list("value prefilter", c("kind=BOOL", "number=0"))))
@@ -347,6 +342,11 @@ test_that("linalg.svd", {
 test_that("linalg.expm_multiply", {
   mojolearn:::linalg$expm_multiply(A = typed_array(1, 0), B = typed_array(1, 10), u = typed_array(1, 20), start = 0.5, num = 2L, endpoint = TRUE)
   check(last_record(), list(list("function linalg.expm_multiply", character(0)), list("array A", c("rank=1", "shape=3", "sum=6")), list("array B", c("rank=1", "shape=3", "sum=36")), list("array u", c("rank=1", "shape=3", "sum=66")), list("value start", c("kind=FLOAT", "number=0.5")), list("value num", c("kind=INT", "integer=2")), list("value endpoint", c("kind=BOOL", "number=1"))))
+})
+
+test_that("models.tokenizer.pretokenize", {
+  mojolearn:::models_tokenizer$pretokenize(data = typed_array(1, 0), pattern = "gpt2")
+  check(last_record(), list(list("function models.tokenizer.pretokenize", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value pattern", c("kind=TEXT", "text=gpt2"))))
 })
 
 test_that("IVFPQIndex", {
@@ -437,11 +437,6 @@ test_that("ImportedTreeModel", {
 test_that("RealSHT", {
   m <- mojolearn:::real_sht(nlat = 2L, nlon = 2L, lmax = 2L, grid = "legendre-gauss", csphase = FALSE)
   check(last_record(), list(list("construct RealSHT", character(0)), list("value nlat", c("kind=INT", "integer=2")), list("value nlon", c("kind=INT", "integer=2")), list("value lmax", c("kind=INT", "integer=2")), list("value grid", c("kind=TEXT", "text=legendre-gauss")), list("value csphase", c("kind=BOOL", "number=0"))))
-})
-
-test_that("HostGBDT", {
-  m <- mojolearn:::host_gbdt(loss = "a", text = "a", n_features_in = 2L, approx_dim = 2L, n_classes = 2L, bias = 0.5, estimator = "a")
-  check(last_record(), list(list("construct HostGBDT", character(0)), list("value loss", c("kind=TEXT", "text=a")), list("value text", c("kind=TEXT", "text=a")), list("value n_features_in", c("kind=INT", "integer=2")), list("value approx_dim", c("kind=INT", "integer=2")), list("value n_classes", c("kind=INT", "integer=2")), list("value bias", c("kind=FLOAT", "number=0.5")), list("value estimator", c("kind=TEXT", "text=a"))))
 })
 
 test_that("RBF", {

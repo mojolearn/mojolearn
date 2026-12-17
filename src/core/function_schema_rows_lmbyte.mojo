@@ -10,22 +10,22 @@ from core.packed_rows import PackedText, packed_text
 
 comptime _P0: StaticString = "s49:TypeError: {@P} must be a ByteLanguageModelConfigs66:TypeError: {estimator}: {@P} takes estimator or None, not an arrays64:TypeError: {estimator}: {@P} takes estimator or None, not a dicti239;t0;t0;t0;t0;t0;t53;t123;s23:ByteLanguageModelConfig"
 # SmallByteLanguageModelTrainer.parameter_registry
-comptime _E170: StaticString = "i4002046612;s48:SmallByteLanguageModelTrainer.parameter_registryi-1;i0;i2;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:shapei16;i0;i0;i2;i0;i4;d0;s0:i173;t191;i4;i2;i5;i1;i101;i1;i161;i71;i162;t220;.."
-comptime _L170: StaticString = "i1516015617;s48:SmallByteLanguageModelTrainer.parameter_registrys48:SmallByteLanguageModelTrainer.parameter_registrys30:mojolearn.byte_lm.functions.v1i0;i0;i1;i2;i0;i8;s1:mi9;i-1;i11;s8:registryi2;i4;i1;i0;i6;i0;i7;i0;i12;i4194304;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;."
+comptime _E167: StaticString = "i4002046612;s48:SmallByteLanguageModelTrainer.parameter_registryi-1;i0;i2;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:shapei16;i0;i0;i2;i0;i4;d0;s0:i173;t191;i4;i2;i5;i1;i101;i1;i161;i71;i162;t220;.."
+comptime _L167: StaticString = "i1516015617;s48:SmallByteLanguageModelTrainer.parameter_registrys48:SmallByteLanguageModelTrainer.parameter_registrys30:mojolearn.byte_lm.functions.v1i0;i0;i1;i2;i0;i8;s1:mi9;i-1;i11;s8:registryi2;i4;i1;i0;i6;i0;i7;i0;i12;i4194304;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;."
 # LanguageModelTrainer.parameter_registry
-comptime _E171: StaticString = "i4002046612;s39:LanguageModelTrainer.parameter_registryi-1;i0;i2;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:shapei16;i0;i0;i2;i0;i4;d0;s0:i173;t191;i4;i2;i5;i1;i101;i1;i161;i71;i162;t220;.."
-comptime _L171: StaticString = "i1516015617;s39:LanguageModelTrainer.parameter_registrys39:LanguageModelTrainer.parameter_registrys30:mojolearn.byte_lm.functions.v1i0;i0;i1;i2;i0;i8;s1:mi9;i-1;i11;s8:registryi2;i4;i1;i0;i6;i0;i7;i0;i12;i4194304;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;."
+comptime _E168: StaticString = "i4002046612;s39:LanguageModelTrainer.parameter_registryi-1;i0;i2;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:shapei16;i0;i0;i2;i0;i4;d0;s0:i173;t191;i4;i2;i5;i1;i101;i1;i161;i71;i162;t220;.."
+comptime _L168: StaticString = "i1516015617;s39:LanguageModelTrainer.parameter_registrys39:LanguageModelTrainer.parameter_registrys30:mojolearn.byte_lm.functions.v1i0;i0;i1;i2;i0;i8;s1:mi9;i-1;i11;s8:registryi2;i4;i1;i0;i6;i0;i7;i0;i12;i4194304;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;."
 
 
 def function_schema_rows_lmbyte(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool; a function of another rows
     module is refused in words. Called twice per function per process per library (its plan's build)."""
-    if index == 170:
+    if index == 167:
         if params:
-            return packed_text(_E170, _P0)
-        return packed_text(_L170, _P0)
-    if index == 171:
+            return packed_text(_E167, _P0)
+        return packed_text(_L167, _P0)
+    if index == 168:
         if params:
-            return packed_text(_E171, _P0)
-        return packed_text(_L171, _P0)
+            return packed_text(_E168, _P0)
+        return packed_text(_L168, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmbyte rows (an internal error: the tables of this build disagree; please report it)")

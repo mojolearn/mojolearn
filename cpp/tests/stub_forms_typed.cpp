@@ -401,11 +401,6 @@ int main() {
         p.show_progress_bar = Value(false);
         (void)mojolearn::co_occurrence(array_of(2, 0), array_of(1, 1), p);
     }, {{"function co_occurrence", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", {"rank=1", "shape=3", "sum=36"}}, {"value n_splits", {"kind=INT", "integer=2"}}, {"value backend", {"kind=TEXT", "text=a"}}, {"value show_progress_bar", {"kind=BOOL", "number=0"}}});
-    run("host_predict", [&]() {
-        mojolearn::host_predict_params p;
-        p.path = Value(std::string("a"));
-        (void)mojolearn::host_predict(array_of(2, 0), p);
-    }, {{"function host_predict", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value path", {"kind=TEXT", "text=a"}}});
     run("image.map_coordinates", [&]() {
         mojolearn::image::map_coordinates_params p;
         p.order = Value(std::int64_t{2});
@@ -440,6 +435,11 @@ int main() {
         p.endpoint = Value(true);
         (void)mojolearn::linalg::expm_multiply(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
     }, {{"function linalg.expm_multiply", {}}, {"array A", {"rank=1", "shape=3", "sum=6"}}, {"array B", {"rank=1", "shape=3", "sum=36"}}, {"array u", {"rank=1", "shape=3", "sum=66"}}, {"value start", {"kind=FLOAT", "number=0.5"}}, {"value num", {"kind=INT", "integer=2"}}, {"value endpoint", {"kind=BOOL", "number=1"}}});
+    run("models.tokenizer.pretokenize", [&]() {
+        mojolearn::models::tokenizer::pretokenize_params p;
+        p.pattern = Value(std::string("gpt2"));
+        (void)mojolearn::models::tokenizer::pretokenize(array_of(1, 0), p);
+    }, {{"function models.tokenizer.pretokenize", {}}, {"array data", {"rank=1", "shape=3", "sum=6"}}, {"value pattern", {"kind=TEXT", "text=gpt2"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});
@@ -560,17 +560,6 @@ int main() {
         p.csphase = Value(false);
         mojolearn::RealSHT made(p);
     }, {{"construct RealSHT", {}}, {"value nlat", {"kind=INT", "integer=2"}}, {"value nlon", {"kind=INT", "integer=2"}}, {"value lmax", {"kind=INT", "integer=2"}}, {"value grid", {"kind=TEXT", "text=legendre-gauss"}}, {"value csphase", {"kind=BOOL", "number=0"}}});
-    run("HostGBDT", [&]() {
-        mojolearn::HostGBDT::Params p;
-        p.loss = Value(std::string("a"));
-        p.text = Value(std::string("a"));
-        p.n_features_in = Value(std::int64_t{2});
-        p.approx_dim = Value(std::int64_t{2});
-        p.n_classes = Value(std::int64_t{2});
-        p.bias = Value(0.5);
-        p.estimator = Value(std::string("a"));
-        mojolearn::HostGBDT made(p);
-    }, {{"construct HostGBDT", {}}, {"value loss", {"kind=TEXT", "text=a"}}, {"value text", {"kind=TEXT", "text=a"}}, {"value n_features_in", {"kind=INT", "integer=2"}}, {"value approx_dim", {"kind=INT", "integer=2"}}, {"value n_classes", {"kind=INT", "integer=2"}}, {"value bias", {"kind=FLOAT", "number=0.5"}}, {"value estimator", {"kind=TEXT", "text=a"}}});
     run("RBF", [&]() {
         mojolearn::RBF::Params p;
         mojolearn::RBF made(p);

@@ -263,10 +263,6 @@ end
         ML.co_occurrence(typed_array(2, 0), typed_array(1, 10); n_splits = 2, backend = "a", show_progress_bar = false)
         check(last_call(), [("function co_occurrence", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("value n_splits", String["kind=INT", "integer=2"]), ("value backend", String["kind=TEXT", "text=a"]), ("value show_progress_bar", String["kind=BOOL", "number=0"])])
     end
-    @testset "host_predict" begin
-        ML.host_predict(typed_array(2, 0); path = "a")
-        check(last_call(), [("function host_predict", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value path", String["kind=TEXT", "text=a"])])
-    end
     @testset "image.map_coordinates" begin
         ML.Image.map_coordinates(typed_array(1, 0), typed_array(1, 10); order = 2, cval = 0.5, prefilter = false)
         check(last_call(), [("function image.map_coordinates", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("array coordinates", String["rank=1", "shape=3", "sum=36"]), ("value order", String["kind=INT", "integer=2"]), ("value cval", String["kind=FLOAT", "number=0.5"]), ("value prefilter", String["kind=BOOL", "number=0"])])
@@ -294,6 +290,10 @@ end
     @testset "linalg.expm_multiply" begin
         ML.Linalg.expm_multiply(typed_array(1, 0), typed_array(1, 10); u = typed_array(1, 20), start = 0.5, num = 2, endpoint = true)
         check(last_call(), [("function linalg.expm_multiply", String[]), ("array A", String["rank=1", "shape=3", "sum=6"]), ("array B", String["rank=1", "shape=3", "sum=36"]), ("array u", String["rank=1", "shape=3", "sum=66"]), ("value start", String["kind=FLOAT", "number=0.5"]), ("value num", String["kind=INT", "integer=2"]), ("value endpoint", String["kind=BOOL", "number=1"])])
+    end
+    @testset "models.tokenizer.pretokenize" begin
+        ML.ModelsTokenizer.pretokenize(typed_array(1, 0); pattern = "gpt2")
+        check(last_call(), [("function models.tokenizer.pretokenize", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value pattern", String["kind=TEXT", "text=gpt2"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)
@@ -383,11 +383,6 @@ end
     @testset "RealSHT" begin
         m = ML.RealSHT(; nlat = 2, nlon = 2, lmax = 2, grid = "legendre-gauss", csphase = false)
         check(last_call(), [("construct RealSHT", String[]), ("value nlat", String["kind=INT", "integer=2"]), ("value nlon", String["kind=INT", "integer=2"]), ("value lmax", String["kind=INT", "integer=2"]), ("value grid", String["kind=TEXT", "text=legendre-gauss"]), ("value csphase", String["kind=BOOL", "number=0"])])
-        close(m)
-    end
-    @testset "HostGBDT" begin
-        m = ML.HostGBDT(; loss = "a", text = "a", n_features_in = 2, approx_dim = 2, n_classes = 2, bias = 0.5, estimator = "a")
-        check(last_call(), [("construct HostGBDT", String[]), ("value loss", String["kind=TEXT", "text=a"]), ("value text", String["kind=TEXT", "text=a"]), ("value n_features_in", String["kind=INT", "integer=2"]), ("value approx_dim", String["kind=INT", "integer=2"]), ("value n_classes", String["kind=INT", "integer=2"]), ("value bias", String["kind=FLOAT", "number=0.5"]), ("value estimator", String["kind=TEXT", "text=a"])])
         close(m)
     end
     @testset "RBF" begin

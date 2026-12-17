@@ -264,20 +264,18 @@ One public call is one member operation (serial by nature; the member's RUN is p
    HDBSCAN.membership_vector: its keywords batch_size, device are not offered (the core's defaults hold)
    ByteLanguageModelConfig.parameter_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
    LanguageModelConfig.parameter_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   SmallByteLanguageModelTrainer.loss_bits: call form "result" (bits): takes X of dtype given: Mojo's X is List[Float32]
    SmallByteLanguageModelTrainer.train_step: call form "result" (loss, step, completed_steps, next_batch_index, flags, flat_gradients): takes X of dtype given: Mojo's X is List[Float32]
    SmallByteLanguageModelTrainer.evaluate: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
    SmallByteLanguageModelTrainer.logits: call form "result" (logits): takes X of dtype given: Mojo's X is List[Float32]
    SmallByteLanguageModelTrainer.next_bytes: call form "result" (next): takes X of dtype given: Mojo's X is List[Float32]
    SmallByteLanguageModelTrainer.close: a method without X: Mojo's method forms take X (List[Float32])
+   LanguageModelTrainer.loss_bits: call form "result" (bits): takes X of dtype given: Mojo's X is List[Float32]
    LanguageModelTrainer.train_step: call form "result" (loss, step, completed_steps, next_batch_index, flags, flat_gradients): takes X of dtype given: Mojo's X is List[Float32]
    LanguageModelTrainer.evaluate: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
    LanguageModelTrainer.logits: call form "result" (logits): takes X of dtype given: Mojo's X is List[Float32]
    LanguageModelTrainer.next_bytes: call form "result" (next): takes X of dtype given: Mojo's X is List[Float32]
    LanguageModelTrainer.close: a method without X: Mojo's method forms take X (List[Float32])
-   LanguageModelInference.logits: call form "result" (logits): takes X of dtype given: Mojo's X is List[Float32]
-   LanguageModelInference.loss_bits: call form "result" (bits): takes X of dtype given: Mojo's X is List[Float32]
-   LanguageModelInference.loss: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
-   LanguageModelInference.next_bytes: call form "result" (next): takes X of dtype given: Mojo's X is List[Float32]
    BpeTokenizer.encode_bytes: call form "result" (ids): takes X of dtype given: Mojo's X is List[Float32]
    BpeTokenizer.encode: call form "result" (ids): takes X of dtype given: Mojo's X is List[Float32]
    BpeTokenizer.encode_batch: call form "result" (ids, counts): takes y: the Mojo call_named wrapper passes X only
@@ -597,7 +595,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    VAR: save / load: the model file does not serve this class
    STL: save / load: the model file does not serve this class
    AutoARIMA: save / load: the model file does not serve this class
-   HostGBDT: save / load: the model file does not serve this class
    VariogramModel: save / load: the model file does not serve this class
    SimpleKriging: save / load: the model file does not serve this class
    OrdinaryKriging: save / load: the model file does not serve this class
@@ -622,7 +619,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LanguageModelConfig: save / load: the model file does not serve this class
    SmallByteLanguageModelTrainer: save / load: the model file does not serve this class
    LanguageModelTrainer: save / load: the model file does not serve this class
-   LanguageModelInference: save / load: the model file does not serve this class
    CausalLM: save / load: the model file does not serve this class
    ParallelCausalLM: save / load: the model file does not serve this class
    CausalLMState: save / load: the model file does not serve this class
@@ -815,7 +811,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LogLogisticAFTFitter: save / load: the model file does not serve this class
    RandomSurvivalForest: save / load: the model file does not serve this class
    RandomTreesEmbedding: save / load: the model file does not serve this class
-   HostForest: save / load: the model file does not serve this class
    TSNE: save / load: the model file does not serve this class
    MiniBatchKMeans: save / load: the model file does not serve this class
    BisectingKMeans: save / load: the model file does not serve this class
@@ -896,7 +891,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 732542965973444577
+comptime MOJO_API_SCHEMA_HASH = 99573940717980977
 
 
 trait MojolearnModel:
@@ -8943,6 +8938,11 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ExtraTreesClassifier")
 
+    @staticmethod
+    def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> ExtraTreesClassifier:
+        """Python's ExtraTreesClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, n_node_samples, device; the core checks them)."""
+        return ExtraTreesClassifier(wrapped=Member(String("ExtraTreesClassifier.from_arrays"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
@@ -9020,6 +9020,14 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def n_trees(self) raises -> Int:
+        """Number of trees in the model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     def _offsets(self) raises -> List[Float64]:
         """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
@@ -9131,6 +9139,11 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ExtraTreesRegressor")
 
+    @staticmethod
+    def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> ExtraTreesRegressor:
+        """Python's ExtraTreesRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, n_node_samples, device; the core checks them)."""
+        return ExtraTreesRegressor(wrapped=Member(String("ExtraTreesRegressor.from_arrays"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -9160,6 +9173,14 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def n_trees(self) raises -> Int:
+        """Number of trees in the model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     def _offsets(self) raises -> List[Float64]:
         """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
@@ -10826,6 +10847,11 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RandomForestClassifier")
 
+    @staticmethod
+    def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> RandomForestClassifier:
+        """Python's RandomForestClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, n_node_samples, device; the core checks them)."""
+        return RandomForestClassifier(wrapped=Member(String("RandomForestClassifier.from_arrays"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
         var fit_keys = List[String]()
@@ -10933,6 +10959,14 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def n_trees(self) raises -> Int:
+        """Number of trees in the model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     def _offsets(self) raises -> List[Float64]:
         """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
@@ -11059,6 +11093,11 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RandomForestRegressor")
 
+    @staticmethod
+    def from_arrays(var keys: List[String], var values: List[SchemaValue]) raises -> RandomForestRegressor:
+        """Python's RandomForestRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, n_node_samples, device; the core checks them)."""
+        return RandomForestRegressor(wrapped=Member(String("RandomForestRegressor.from_arrays"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
         var fit_keys = List[String]()
@@ -11098,6 +11137,14 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def n_trees(self) raises -> Int:
+        """Number of trees in the model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     def _offsets(self) raises -> List[Float64]:
         """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
@@ -11242,6 +11289,11 @@ struct GradientBoosting(MojolearnModelFile, Movable):
     @staticmethod
     def class_name() -> String:
         return String("GradientBoosting")
+
+    @staticmethod
+    def from_text(var keys: List[String], var values: List[SchemaValue]) raises -> GradientBoosting:
+        """Python's GradientBoosting.from_text(...): made by that constructor's name from named values (its params loss, text, n_features_in, approx_dim, n_classes, numeric_mode, bias, estimator, category_map, device; the core checks them)."""
+        return GradientBoosting(wrapped=Member(String("GradientBoosting.from_text"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None, *, eval_at: Optional[Int] = None) raises:
         """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model; `group_id` (default null): One query id per row (integers or strings); rows of a query are consecutive; `subgroup_id` (default null): Not read by any loss; refused by name; `pairs` (default null): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id; `pairs_weight` (default null): One weight per pair, default 1.0; `eval_at` (default null): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."""
@@ -11413,6 +11465,22 @@ struct GradientBoosting(MojolearnModelFile, Movable):
     def model_(self) raises -> String:
         """The fitted model text (UTF-8 text)."""
         return self.member.attribute_text(String("model_"))
+
+    def approx_dim_(self) raises -> Int:
+        """Number of raw outputs per row (shape scalar, I64)."""
+        return self.member.attribute_int(String("approx_dim_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes; None for a regression model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def n_trees(self) raises -> Int:
+        """Number of trees in the model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -12231,108 +12299,6 @@ struct ExperimentalTwoLevelFeatureFreq(MojolearnModelFile, Movable):
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
-        return names^
-
-    @staticmethod
-    def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
-        var names: List[String] = ["identical", "fast"]
-        return names^
-
-
-struct HostGBDT(MojolearnModel, Movable):
-    """CPU inference for a saved gradient-boosting model"""
-
-    var member: Member
-
-    def __init__(out self, *, loss: Optional[Value] = None, text: Optional[Value] = None, n_features_in: Optional[Value] = None, approx_dim: Optional[Value] = None, n_classes: Optional[Int] = None, numeric_mode: Optional[String] = None, bias: Optional[Float64] = None, estimator: String = "GradientBoosting", category_map: Optional[Value] = None) raises:
-        """CPU inference for a saved gradient-boosting model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: loss=None, text=None, n_features_in=None, approx_dim=None, category_map=None; `Value.none()` is Python's None)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        if loss:
-            put(keys, values, "loss", loss.value().named())
-        if text:
-            put(keys, values, "text", text.value().named())
-        if n_features_in:
-            put(keys, values, "n_features_in", n_features_in.value().named())
-        if approx_dim:
-            put(keys, values, "approx_dim", approx_dim.value().named())
-        put(keys, values, "n_classes", named_opt_int(n_classes))
-        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
-        put(keys, values, "bias", named_opt_float(bias))
-        put(keys, values, "estimator", named_text(estimator))
-        if category_map:
-            put(keys, values, "category_map", category_map.value().named())
-        self.member = Member(String("HostGBDT"), keys^, values^)
-
-    def __init__(out self, *, var wrapped: Member):
-        """This estimator over a state the core made and named HostGBDT (`load`, `clone`)."""
-        self.member = wrapped^
-
-    def core_words(self) -> MemberWords:
-        return self.member.words()
-
-    @staticmethod
-    def from_file(var keys: List[String], var values: List[SchemaValue]) raises -> HostGBDT:
-        """Python's HostGBDT.from_file(...): made by that constructor's name from named values (its params path; the core checks them)."""
-        return HostGBDT(wrapped=Member(String("HostGBDT.from_file"), keys^, values^))
-
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict`: X -> F32[n,t]. The raw scores of the saved model for the rows of `X`, computed on the CPU: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid). Raises an error when X has another number of features than n_features_in_."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
-
-    def predict(mut self, mut x: Table) raises -> List[Float32]:
-        """`predict`: X -> F32[n,t]. The raw scores of the saved model for the rows of `X`, computed on the CPU: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid). Raises an error when X has another number of features than n_features_in_."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT, x)
-
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`predict_proba`: X -> F64[n,c]. The class probabilities of the saved model for the rows of `X`, computed on the CPU, the same values GradientBoosting.predict_proba gives for the same model. A binary loss (Logloss or CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score). MultiClass gives float32 rows of n_classes_ columns that sum to 1 (the softmax over every class); MultiClassOneVsAll gives float32 rows of n_classes_ columns, each the sigmoid of its own score, so a row need not sum to 1. Any other loss has no probabilities and raises an error; use predict for its raw scores."""
-        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
-
-    def predict_proba(mut self, mut x: Table) raises -> List[Float64]:
-        """`predict_proba`: X -> F64[n,c]. The class probabilities of the saved model for the rows of `X`, computed on the CPU, the same values GradientBoosting.predict_proba gives for the same model. A binary loss (Logloss or CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score). MultiClass gives float32 rows of n_classes_ columns that sum to 1 (the softmax over every class); MultiClassOneVsAll gives float32 rows of n_classes_ columns, each the sigmoid of its own score, so a row need not sum to 1. Any other loss has no probabilities and raises an error; use predict for its raw scores."""
-        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x)
-
-    def n_features_in_(self) raises -> Int:
-        """Number of input features (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_features_in_"))
-
-    def approx_dim_(self) raises -> Int:
-        """Number of raw outputs per row (shape scalar, I64)."""
-        return self.member.attribute_int(String("approx_dim_"))
-
-    def n_classes_(self) raises -> Int:
-        """Number of classes; None for a regression model (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_classes_"))
-
-    def bias_(self) raises -> Float64:
-        """The starting constant (shape scalar, F64)."""
-        return self.member.attribute_float(String("bias_"))
-
-    def model_(self) raises -> String:
-        """The model text (UTF-8 text)."""
-        return self.member.attribute_text(String("model_"))
-
-    def feature_importances_(self) raises -> List[Float64]:
-        """The impurity-based feature importances of the saved model (shape [d], F64)."""
-        return self.member.attribute_f64(String("feature_importances_"))
-
-    def n_trees(self) raises -> Int:
-        """Number of trees in the model (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_trees"))
-
-    def model_sha256(self) raises -> String:
-        """The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (UTF-8 text)."""
-        return self.member.attribute_text(String("model_sha256"))
-
-    def inference_engine(self) raises -> String:
-        """Name of the prediction engine, 'sequential' (UTF-8 text)."""
-        return self.member.attribute_text(String("inference_engine"))
-
-    @staticmethod
-    def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
-        var names: List[String] = ["cpu"]
         return names^
 
     @staticmethod
@@ -15552,6 +15518,22 @@ struct SmallByteLanguageModelTrainer(MojolearnModel, Movable):
         """Python's SmallByteLanguageModelTrainer.from_checkpoint_bytes(...): made by that constructor's name from named values (its params encoded, resident, device; the core checks them)."""
         return SmallByteLanguageModelTrainer(wrapped=Member(String("SmallByteLanguageModelTrainer.from_checkpoint_bytes"), keys^, values^))
 
+    @staticmethod
+    def for_inference(var keys: List[String], var values: List[SchemaValue]) raises -> SmallByteLanguageModelTrainer:
+        """Python's SmallByteLanguageModelTrainer.for_inference(...): made by that constructor's name from named values (its params parameters, shape, threaded, threads, device; the core checks them)."""
+        return SmallByteLanguageModelTrainer(wrapped=Member(String("SmallByteLanguageModelTrainer.for_inference"), keys^, values^))
+
+    @staticmethod
+    def for_inference_from_checkpoint(var keys: List[String], var values: List[SchemaValue]) raises -> SmallByteLanguageModelTrainer:
+        """Python's SmallByteLanguageModelTrainer.for_inference_from_checkpoint(...): made by that constructor's name from named values (its params path, threaded, threads, device; the core checks them)."""
+        return SmallByteLanguageModelTrainer(wrapped=Member(String("SmallByteLanguageModelTrainer.for_inference_from_checkpoint"), keys^, values^))
+
+    def parameters_sha256(mut self) raises -> NamedOutputs:
+        """`parameters_sha256` (the Python method parameters_sha256) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 24, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def export_gradients(mut self, *, named: Optional[Bool] = None) raises -> NamedOutputs:
         """`export_gradients` (the Python method export_gradients) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -15650,6 +15632,18 @@ struct SmallByteLanguageModelTrainer(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def profile(self) raises -> String:
+        """The name of the arithmetic profile this library's binding computes (UTF-8 text)."""
+        return self.member.attribute_text(String("profile"))
+
+    def weight_format(self) raises -> String:
+        """"float32", or the packed format of the parameters given ("bfloat16" or "int8") (UTF-8 text)."""
+        return self.member.attribute_text(String("weight_format"))
+
+    def shape(self, item: Int) raises -> Member:
+        """The model dimensions, a ByteLanguageModelConfig (a new state the caller owns): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("shape"), item)
 
     def step_(self) raises -> Int:
         """Number of completed training steps (shape scalar, I64)."""
@@ -15721,6 +15715,12 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def parameters_sha256(mut self) raises -> NamedOutputs:
+        """`parameters_sha256` (the Python method parameters_sha256) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 24, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def export_gradients(mut self, *, named: Optional[Bool] = None) raises -> NamedOutputs:
         """`export_gradients` (the Python method export_gradients) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -15820,6 +15820,18 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
+    def profile(self) raises -> String:
+        """The name of the arithmetic profile this library's binding computes (UTF-8 text)."""
+        return self.member.attribute_text(String("profile"))
+
+    def weight_format(self) raises -> String:
+        """"float32", or the packed format of the parameters given ("bfloat16" or "int8") (UTF-8 text)."""
+        return self.member.attribute_text(String("weight_format"))
+
+    def shape(self, item: Int) raises -> Member:
+        """The model dimensions, a ByteLanguageModelConfig (a new state the caller owns): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("shape"), item)
+
     def step_(self) raises -> Int:
         """Number of completed training steps (shape scalar, I64)."""
         return self.member.attribute_int(String("step_"))
@@ -15836,87 +15848,6 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
-        return names^
-
-    @staticmethod
-    def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
-        var names: List[String] = ["identical", "fast"]
-        return names^
-
-
-struct LanguageModelInference(MojolearnModel, Movable):
-    """Run a trained decoder language model on the CPU, with no GPU"""
-
-    var member: Member
-
-    def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, shape: Optional[Value] = None, threaded: Bool = True, threads: Optional[Int] = None) raises:
-        """Run a trained decoder language model on the CPU, with no GPU (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: shape=None; `Value.none()` is Python's None)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        keys.append(String("parameters"))
-        if parameters:
-            values.append(named_array(parameters.value(), parameters_cols))
-        elif parameters_keys and parameters_arrays:
-            var counts_ = List[Float64]()
-            for a_ in parameters_arrays.value():  # driver-loop: over the named arrays (once)
-                counts_.append(Float64(a_.rows * (a_.cols if a_.cols > 0 else 1)))
-            values.append(named_dict(parameters_keys.value(), counts_))
-        else:
-            values.append(named_none())
-        if shape:
-            put(keys, values, "shape", shape.value().named())
-        put(keys, values, "threaded", named_bool(threaded))
-        put(keys, values, "threads", named_opt_int(threads))
-        if parameters_keys and parameters_arrays:
-            self.member = Member.with_block(String("LanguageModelInference"), keys^, values^, parameters_arrays.value(), parameters_keys.value(), False, MemberMatrix())
-        else:
-            self.member = Member(String("LanguageModelInference"), keys^, values^)
-
-    def __init__(out self, *, var wrapped: Member):
-        """This estimator over a state the core made and named LanguageModelInference (`load`, `clone`)."""
-        self.member = wrapped^
-
-    def core_words(self) -> MemberWords:
-        return self.member.words()
-
-    @staticmethod
-    def from_checkpoint(var keys: List[String], var values: List[SchemaValue]) raises -> LanguageModelInference:
-        """Python's LanguageModelInference.from_checkpoint(...): made by that constructor's name from named values (its params path, threaded, threads; the core checks them)."""
-        return LanguageModelInference(wrapped=Member(String("LanguageModelInference.from_checkpoint"), keys^, values^))
-
-    def parameters_sha256(mut self) raises -> NamedOutputs:
-        """`parameters_sha256` (the Python method parameters_sha256) through the core's call_named: its RESULT's fields by name."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        return self.member.call_named(MEMBER_OP_TRANSFORM, 24, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def load_parameters(mut self, array_keys_: List[String]) raises -> NamedOutputs:
-        """`load_parameters` (the Python method load_parameters): a typed core admission. Outputs: self (self)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        var flags_ = List[Bool]()
-        flags_.append(False)
-        var words_ = List[Int64]()
-        return self.member.call_admit_named(MEMBER_OP_PREDICT, 25, keys, values, arrays_, array_keys_, flags_, words_)
-
-    def profile(self) raises -> String:
-        """The name of the arithmetic profile the CPU binding computes (UTF-8 text)."""
-        return self.member.attribute_text(String("profile"))
-
-    def weight_format(self) raises -> String:
-        """"float32", or the packed format of the parameters given ("bfloat16" or "int8") (UTF-8 text)."""
-        return self.member.attribute_text(String("weight_format"))
-
-    def shape(self, item: Int) raises -> Member:
-        """The model dimensions, a ByteLanguageModelConfig (a new state the caller owns): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
-        return self.member.attribute_state(String("shape"), item)
-
-    @staticmethod
-    def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
-        var names: List[String] = ["cpu"]
         return names^
 
     @staticmethod
@@ -46469,101 +46400,6 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
     def forest_(self, item: Int) raises -> Member:
         """The fitted forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("forest_"), item)
-
-    @staticmethod
-    def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
-        var names: List[String] = ["cpu", "gpu"]
-        return names^
-
-    @staticmethod
-    def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
-        var names: List[String] = ["identical", "fast"]
-        return names^
-
-
-struct HostForest(MojolearnModel, Movable):
-    """A saved random forest or extra-trees model that predicts on the CPU"""
-
-    var member: Member
-
-    def __init__(out self, *, estimator: Optional[Value] = None, offsets: List[Float64], offsets_cols: Int, colid: List[Float64], colid_cols: Int, quesval: List[Float64], quesval_cols: Int, left_child: List[Float64], left_child_cols: Int, leaves: List[Float64], leaves_cols: Int, n_features: Optional[Value] = None, n_trees: Optional[Value] = None, num_outputs: Optional[Value] = None, classes: Optional[List[Float64]] = None, classes_cols: Int = 0, device: Optional[String] = None, inference_engine: String = "sequential", n_node_samples: Optional[List[Float64]] = None, n_node_samples_cols: Int = 0) raises:
-        """A saved random forest or extra-trees model that predicts on the CPU (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, n_features=None, n_trees=None, num_outputs=None, classes=None, n_node_samples=None; `Value.none()` is Python's None)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        if estimator:
-            put(keys, values, "estimator", estimator.value().named())
-        put(keys, values, "offsets", named_array(offsets, offsets_cols))
-        put(keys, values, "colid", named_array(colid, colid_cols))
-        put(keys, values, "quesval", named_array(quesval, quesval_cols))
-        put(keys, values, "left_child", named_array(left_child, left_child_cols))
-        put(keys, values, "leaves", named_array(leaves, leaves_cols))
-        if n_features:
-            put(keys, values, "n_features", n_features.value().named())
-        if n_trees:
-            put(keys, values, "n_trees", n_trees.value().named())
-        if num_outputs:
-            put(keys, values, "num_outputs", num_outputs.value().named())
-        if classes:
-            put(keys, values, "classes", named_array(classes.value(), classes_cols))
-        put(keys, values, "device", named_opt_text(device))
-        put(keys, values, "inference_engine", named_text(inference_engine))
-        if n_node_samples:
-            put(keys, values, "n_node_samples", named_array(n_node_samples.value(), n_node_samples_cols))
-        self.member = Member(String("HostForest"), keys^, values^)
-
-    def __init__(out self, *, var wrapped: Member):
-        """This estimator over a state the core made and named HostForest (`load`, `clone`)."""
-        self.member = wrapped^
-
-    def core_words(self) -> MemberWords:
-        return self.member.words()
-
-    @staticmethod
-    def from_file(var keys: List[String], var values: List[SchemaValue]) raises -> HostForest:
-        """Python's HostForest.from_file(...): made by that constructor's name from named values (its params path; the core checks them)."""
-        return HostForest(wrapped=Member(String("HostForest.from_file"), keys^, values^))
-
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict`: X -> F32[n]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
-
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`predict_proba`: X -> F32[n,c]. Class probabilities, for classifier models only; a regressor model raises AttributeError."""
-        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
-
-    def n_features_in_(self) raises -> Int:
-        """Number of features the model expects (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_features_in_"))
-
-    def n_trees(self) raises -> Int:
-        """Number of trees in the model (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_trees"))
-
-    def model_sha256(self) raises -> String:
-        """SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (UTF-8 text)."""
-        return self.member.attribute_text(String("model_sha256"))
-
-    def classes_(self) raises -> List[Float64]:
-        """Class labels (classifiers only) (shape [c], the labels' dtype; as float64)."""
-        return self.member.attribute_as_f64(String("classes_"))
-
-    def n_classes_(self) raises -> Int:
-        """Number of classes (classifiers only) (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_classes_"))
-
-    def estimator(self) raises -> SchemaValue:
-        """Name of the estimator class that saved the model: the construction value (get_param)."""
-        return self.member.get_param(String("estimator"))
-
-    def device(self) raises -> SchemaValue:
-        """The device recorded in the file: the construction value (get_param)."""
-        return self.member.get_param(String("device"))
-
-    def inference_engine(self) raises -> SchemaValue:
-        """The inference engine the file named: 'sequential' or 'parallel_groves': the construction value (get_param)."""
-        return self.member.get_param(String("inference_engine"))
 
     @staticmethod
     def kernel_devices() -> List[String]:

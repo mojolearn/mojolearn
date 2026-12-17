@@ -4,6 +4,7 @@ function c = ml_generated()
 % Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang matlab.
 %
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
+%   SmallByteLanguageModelTrainer.for_inference_from_checkpoint: MATLAB: its schema file name ml_schema_SmallByteLanguageModelTrainer__for_inference_from_checkpoint is not a MATLAB name of at most 63 characters (Model.m finds it by the core's name); make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.for_inference_from_checkpoint', ...)
 %   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
@@ -56,7 +57,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '732542965973444577';
+c.schema_hash = '99573940717980977';
 c.abi_version = 15;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072);

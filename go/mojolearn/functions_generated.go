@@ -3813,44 +3813,6 @@ func AdaptersH5adReadH5adKeys(v ...string) Option { return With("keys", Texts(v.
 // AdaptersH5adReadH5adKeysNone sets keys to None.
 func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
 
-var fnHostModel = &function{path: "host_model", forms: []outputForm{{name: "model", stateRows: true}, {name: "model_family", sizes: true}}}
-
-// HostModel is host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
-// Its options: HostModelPath.
-// It returns the function's outputs by name: model (data), model_family (data).
-func HostModel(opts ...Option) (Outputs, error) {
-	return fnHostModel.call(nil, opts)
-}
-
-// HostModelPath sets path: The saved model file. Required.
-func HostModelPath(v string) Option { return With("path", Str(v)) }
-
-var fnHostPredict = &function{path: "host_predict"}
-
-// HostPredict is host_predict: Predict on the CPU with a saved model: host_model(path).predict(X).
-// Its arrays: x (F32).
-// Its options: HostPredictPath.
-// It returns the function's outputs by name: value (data).
-func HostPredict(x Array, opts ...Option) (Outputs, error) {
-	return fnHostPredict.call([]fnArray{{"X", x, 2}}, opts)
-}
-
-// HostPredictPath sets path: The saved model file. Required.
-func HostPredictPath(v string) Option { return With("path", Str(v)) }
-
-var fnHostPredictProba = &function{path: "host_predict_proba"}
-
-// HostPredictProba is host_predict_proba: Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
-// Its arrays: x (F32).
-// Its options: HostPredictProbaPath.
-// It returns the function's outputs by name: value (data).
-func HostPredictProba(x Array, opts ...Option) (Outputs, error) {
-	return fnHostPredictProba.call([]fnArray{{"X", x, 2}}, opts)
-}
-
-// HostPredictProbaPath sets path: The saved model file. Required.
-func HostPredictProbaPath(v string) Option { return With("path", Str(v)) }
-
 var fnImageResize = &function{path: "image.resize"}
 
 // ImageResize is image.resize: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).

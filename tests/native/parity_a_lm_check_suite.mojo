@@ -68,7 +68,7 @@ from mojo_api.estimators_generated import (
     SafetensorsFile, Checkpoint, TensorInfo,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from native.parity_a_public import linked_cpu
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
 
 comptime PARITY_LM_CASES = 19
@@ -316,7 +316,7 @@ def _inference(params: List[Float32], threaded: Bool, threads: Int, batch: Int) 
     var v = List[SchemaValue]()
     v.append(named_array(_f64(params), 0))
     v.append(cfg.member.estimator_value())
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
+    if linked_cpu():
         k.append(String("threaded"))
         k.append(String("threads"))
         v.append(named_bool(threaded))

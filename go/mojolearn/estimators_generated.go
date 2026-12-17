@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 732542965973444577
+const schemaHash int64 = 99573940717980977
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -7985,7 +7985,7 @@ type TreeExplainer struct {
 	nFeaturesInScalar[int64]
 }
 type TreeExplainerParams struct {
-	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. For a RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) the covers are each node's summed sample weight. A HostForest made from arrays needs its n_node_samples argument to be explained without data. Default: None.
+	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. For a RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) the covers are each node's summed sample weight. A forest made by from_arrays needs its n_node_samples argument to be explained without data. Default: None.
 	ModelOutput         Opt[string]           `ml:"model_output"`         // Only 'raw' (the raw model output is explained). One of 'raw'. Default: 'raw'.
 	FeaturePerturbation Opt[string]           `ml:"feature_perturbation"` // 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). One of 'tree_path_dependent', 'auto'. Default: 'tree_path_dependent'.
 	FeatureNames        Opt[[]string]         `ml:"feature_names"`        // Kept as the feature_names parameter. Default: None.
@@ -8457,6 +8457,16 @@ func (e *ExtraTreesClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r
 	return
 }
 
+// NTrees returns the fitted attribute n_trees: Number of trees in the model.
+func (e *ExtraTreesClassifier) NTrees() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees")
+}
+
+// ModelSha256 returns the fitted attribute model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
+func (e *ExtraTreesClassifier) ModelSha256() (string, error) {
+	return attributeText(modelOf(e), "model_sha256")
+}
+
 // Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
 func (e *ExtraTreesClassifier) Offsets() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_offsets")
@@ -8505,7 +8515,7 @@ func (e *ExtraTreesClassifier) NClassesPerOutput() ([]int64, error) {
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
+var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //
@@ -8615,6 +8625,16 @@ func (e *ExtraTreesRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0
 	return
 }
 
+// NTrees returns the fitted attribute n_trees: Number of trees in the model.
+func (e *ExtraTreesRegressor) NTrees() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees")
+}
+
+// ModelSha256 returns the fitted attribute model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
+func (e *ExtraTreesRegressor) ModelSha256() (string, error) {
+	return attributeText(modelOf(e), "model_sha256")
+}
+
 // Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
 func (e *ExtraTreesRegressor) Offsets() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_offsets")
@@ -8653,7 +8673,7 @@ func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_"}}
+var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_"}}
 
 // RealSHT is Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
 //
@@ -11096,6 +11116,16 @@ func (e *RandomForestClassifier) PredictWithLeaves(x Array, opts ...CallOption) 
 	return
 }
 
+// NTrees returns the fitted attribute n_trees: Number of trees in the model.
+func (e *RandomForestClassifier) NTrees() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees")
+}
+
+// ModelSha256 returns the fitted attribute model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
+func (e *RandomForestClassifier) ModelSha256() (string, error) {
+	return attributeText(modelOf(e), "model_sha256")
+}
+
 // Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
 func (e *RandomForestClassifier) Offsets() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_offsets")
@@ -11159,7 +11189,7 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
@@ -11279,6 +11309,16 @@ func (e *RandomForestRegressor) PredictWithLeaves(x Array, opts ...CallOption) (
 	return
 }
 
+// NTrees returns the fitted attribute n_trees: Number of trees in the model.
+func (e *RandomForestRegressor) NTrees() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees")
+}
+
+// ModelSha256 returns the fitted attribute model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
+func (e *RandomForestRegressor) ModelSha256() (string, error) {
+	return attributeText(modelOf(e), "model_sha256")
+}
+
 // Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
 func (e *RandomForestRegressor) Offsets() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_offsets")
@@ -11332,7 +11372,7 @@ func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's GPU defaults.
 //
@@ -11346,6 +11386,7 @@ type GradientBoosting struct {
 	probaPredictor[Array]
 	nFeaturesInScalar[int64]
 	fitLoopAttr
+	nClassesScalar[int64]
 }
 type GradientBoostingParams struct {
 	Loss                       Opt[string]  `ml:"loss"`                          // One of LOSSES. One of 'MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'. Default: 'RMSE'.
@@ -11412,7 +11453,7 @@ type GradientBoostingFitArgs struct {
 }
 
 func (e *GradientBoosting) bind(m *Model) {
-	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[Array]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[Array]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}, nClassesScalar[int64]{m}}
 }
 
 var NewGradientBoosting = newOf[GradientBoosting, GradientBoostingParams](gradientBoostingInfo)
@@ -11528,10 +11569,25 @@ func (e *GradientBoosting) ModelAttr() (string, error) {
 	return attributeText(modelOf(e), "model_")
 }
 
+// ApproxDim returns the fitted attribute approx_dim_: Number of raw outputs per row.
+func (e *GradientBoosting) ApproxDim() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "approx_dim_")
+}
+
+// NTrees returns the fitted attribute n_trees: Number of trees in the model.
+func (e *GradientBoosting) NTrees() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees")
+}
+
+// ModelSha256 returns the fitted attribute model_sha256: The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.
+func (e *GradientBoosting) ModelSha256() (string, error) {
+	return attributeText(modelOf(e), "model_sha256")
+}
+
 var gradientBoostingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", params: paramsOf[GradientBoostingParams], wrap: wrapAs[GradientBoosting], fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingPredictClassesMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_"}}
+var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", params: paramsOf[GradientBoostingParams], wrap: wrapAs[GradientBoosting], fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingPredictClassesMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_", "approx_dim_", "n_classes_", "n_trees", "model_sha256"}}
 
 // GradientBoostingClassifier is Binary gradient-boosted tree classifier with a scikit-learn interface.
 //
@@ -12045,72 +12101,6 @@ var experimentalTwoLevelFeatureFreqPredictMethod = &methodInfo{name: "predict", 
 var experimentalTwoLevelFeatureFreqPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var experimentalTwoLevelFeatureFreqInfo = &estimatorInfo{name: "ExperimentalTwoLevelFeatureFreq", params: paramsOf[ExperimentalTwoLevelFeatureFreqParams], wrap: wrapAs[ExperimentalTwoLevelFeatureFreq], fit: experimentalTwoLevelFeatureFreqFitMethod, methods: []*methodInfo{experimentalTwoLevelFeatureFreqFitMethod, experimentalTwoLevelFeatureFreqPredictMethod, experimentalTwoLevelFeatureFreqPredictProbaMethod, experimentalTwoLevelFeatureFreqPredictClassesMethod, experimentalTwoLevelFeatureFreqGetTreeLeafCountsMethod, experimentalTwoLevelFeatureFreqGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_", "model_"}}
-
-// HostGBDT is CPU inference for a saved gradient-boosting model.
-//
-// Make it with NewHostGBDT; its parameters are the fields of HostGBDTParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHostGBDT makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HostGBDT (no LoadHostGBDT): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type HostGBDT struct {
-	*Model
-	cloner[HostGBDT]
-	predictor[*Matrix[float32]]
-	probaPredictor[Array]
-	nFeaturesInScalar[int64]
-	nClassesScalar[int64]
-}
-type HostGBDTParams struct {
-	NClasses    Opt[int]     `ml:"n_classes"`    // Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text. Default: None.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // The numeric mode recorded with the model. Default: None.
-	Bias        Opt[float64] `ml:"bias"`         // The starting constant; must agree with the model text when given. Default: None.
-	Estimator   Opt[string]  `ml:"estimator"`    // The class that saved the model. Default: 'GradientBoosting'.
-	CategoryMap Opt[Value]   `ml:"category_map"` // The model's category_map_ (a model fitted with cat_features). Default: None.
-}
-
-func (e *HostGBDT) bind(m *Model) {
-	*e = HostGBDT{m, cloner[HostGBDT]{m}, predictor[*Matrix[float32]]{m, hostGBDTPredictMethod}, probaPredictor[Array]{m, hostGBDTPredictProbaMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}}
-}
-
-// NewHostGBDT makes a HostGBDT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewHostGBDT(loss string, text string, nFeaturesIn int, approxDim int, p HostGBDTParams, more ...Option) (*HostGBDT, error) {
-	return newFrom[HostGBDT](hostGBDTInfo, []Option{With("loss", Str(loss)), With("text", Str(text)), With("n_features_in", Int(int64(nFeaturesIn))), With("approx_dim", Int(int64(approxDim)))}, p, more)
-}
-
-var RestoreHostGBDT = restoreOf[HostGBDT](hostGBDTInfo)
-
-// ApproxDim returns the fitted attribute approx_dim_: Number of raw outputs per row.
-func (e *HostGBDT) ApproxDim() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "approx_dim_")
-}
-
-// Bias returns the fitted attribute bias_: The starting constant.
-func (e *HostGBDT) Bias() (float64, error) { return attributeScalar[float64](modelOf(e), "bias_") }
-
-// ModelAttr returns the fitted attribute model_: The model text.
-func (e *HostGBDT) ModelAttr() (string, error) { return attributeText(modelOf(e), "model_") }
-
-// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the saved model.
-func (e *HostGBDT) FeatureImportances() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "feature_importances_")
-}
-
-// NTrees returns the fitted attribute n_trees: Number of trees in the model.
-func (e *HostGBDT) NTrees() (int64, error) { return attributeScalar[int64](modelOf(e), "n_trees") }
-
-// ModelSha256 returns the fitted attribute model_sha256: The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.
-func (e *HostGBDT) ModelSha256() (string, error) {
-	return attributeText(modelOf(e), "model_sha256")
-}
-
-// InferenceEngine returns the fitted attribute inference_engine: Name of the prediction engine, 'sequential'.
-func (e *HostGBDT) InferenceEngine() (string, error) {
-	return attributeText(modelOf(e), "inference_engine")
-}
-
-var hostGBDTPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var hostGBDTPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
-var hostGBDTInfo = &estimatorInfo{name: "HostGBDT", params: paramsOf[HostGBDTParams], wrap: wrapAs[HostGBDT], fit: nil, methods: []*methodInfo{hostGBDTPredictMethod, hostGBDTPredictProbaMethod}, attributes: []string{"n_features_in_", "approx_dim_", "n_classes_", "bias_", "model_", "feature_importances_", "n_trees", "model_sha256", "inference_engine"}}
 
 // VariogramModel is A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 //
@@ -15066,7 +15056,7 @@ var languageModelConfigInfo = &estimatorInfo{name: "LanguageModelConfig", params
 //
 // Make it with NewSmallByteLanguageModelTrainer; its parameters are the fields of SmallByteLanguageModelTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSmallByteLanguageModelTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SmallByteLanguageModelTrainer (no LoadSmallByteLanguageModelTrainer): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of TrainStep, TrainSteps, Evaluate, Logits, NextBytes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of LossBits, TrainStep, TrainSteps, Evaluate, Logits, NextBytes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SmallByteLanguageModelTrainer struct {
 	*Model
 	cloner[SmallByteLanguageModelTrainer]
@@ -15115,6 +15105,35 @@ func NewSmallByteLanguageModelTrainerNamedParameters(named map[string]Array, dat
 }
 
 var RestoreSmallByteLanguageModelTrainer = restoreOf[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo)
+
+var smallByteLanguageModelTrainerLossBitsMethod = &methodInfo{name: "loss_bits", op: opTransform, fitOutput: 0, query: 21, takesY: false, noX: false, result: true}
+
+// LossBits: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of
+// shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the
+// next ones, the last column is only a target, and a target of -100 is left out of the mean.
+// Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+//
+// Outputs:
+//   - bits: The float32 loss's IEEE-754 bits.
+//
+// LossBits returns the Python method loss_bits on X: its outputs by name (bits), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SmallByteLanguageModelTrainer) LossBits(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(smallByteLanguageModelTrainerLossBitsMethod, x, nil, opts)
+}
+
+var smallByteLanguageModelTrainerParametersSha256Method = &methodInfo{name: "parameters_sha256", op: opTransform, fitOutput: 0, query: 24, takesY: false, noX: true, result: true}
+
+// ParametersSha256: The SHA-256 of the model's parameters as a hex string: the digest of the flat
+// float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded).
+// Takes no input.
+//
+// Outputs:
+//   - sha256: SHA-256 of the parameters' little-endian float32 bytes.
+//
+// ParametersSha256 returns the Python method parameters_sha256: its outputs by name (sha256), each read once from the core's RESULT.
+func (e *SmallByteLanguageModelTrainer) ParametersSha256(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(smallByteLanguageModelTrainerParametersSha256Method, nil, nil, opts)
+}
 
 var smallByteLanguageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
@@ -15309,9 +15328,12 @@ func (e *SmallByteLanguageModelTrainer) RunMetadata(opts ...CallOption) (Outputs
 var smallByteLanguageModelTrainerLoadParametersMethod = &methodInfo{name: "load_parameters", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false}
 
 // LoadParameters: Give a trainer made with named parameters its tensors, once, before any other
-// call: one float32 array per tensor of parameter_registry, under its name and in its shape. Raises
-// ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an
-// error when the parameters were already given. Returns the trainer.
+// call: one float32 array per tensor of parameter_registry, under its name and in its shape. A
+// model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8
+// tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of
+// one model share one format. Raises ValueError when a name is missing or unknown, a shape differs
+// or a value is not finite, and an error when the parameters were already given. Returns the
+// trainer.
 //
 // Outputs:
 //   - self: The object itself, changed in place (Python's return self).
@@ -15420,6 +15442,21 @@ func (e *SmallByteLanguageModelTrainer) ExportCheckpointBinary(path string, opts
 	return nil, nil
 }
 
+// Profile returns the fitted attribute profile: The name of the arithmetic profile this library's binding computes.
+func (e *SmallByteLanguageModelTrainer) Profile() (string, error) {
+	return attributeText(modelOf(e), "profile")
+}
+
+// WeightFormat returns the fitted attribute weight_format: "float32", or the packed format of the parameters given ("bfloat16" or "int8").
+func (e *SmallByteLanguageModelTrainer) WeightFormat() (string, error) {
+	return attributeText(modelOf(e), "weight_format")
+}
+
+// Shape returns the fitted attribute shape: The model dimensions, a ByteLanguageModelConfig (a new state the caller owns). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *SmallByteLanguageModelTrainer) Shape() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("shape")
+}
+
 // Step returns the fitted attribute step_: Number of completed training steps.
 func (e *SmallByteLanguageModelTrainer) Step() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "step_")
@@ -15437,13 +15474,13 @@ func (e *SmallByteLanguageModelTrainer) DataSchedule() (JSON, error) {
 
 var smallByteLanguageModelTrainerCloseMethod = &methodInfo{name: "close", op: opTransform, fitOutput: 0, query: 8, takesY: false, noX: true, result: false, self: true}
 
-var smallByteLanguageModelTrainerInfo = &estimatorInfo{name: "SmallByteLanguageModelTrainer", params: paramsOf[SmallByteLanguageModelTrainerParams], wrap: wrapAs[SmallByteLanguageModelTrainer], fit: nil, methods: []*methodInfo{smallByteLanguageModelTrainerTrainStepMethod, smallByteLanguageModelTrainerTrainStepsMethod, smallByteLanguageModelTrainerEvaluateMethod, smallByteLanguageModelTrainerLogitsMethod, smallByteLanguageModelTrainerNextBytesMethod, smallByteLanguageModelTrainerExportGradientsMethod, smallByteLanguageModelTrainerExportStateMethod, smallByteLanguageModelTrainerStateDictMethod, smallByteLanguageModelTrainerCloseMethod, smallByteLanguageModelTrainerAttentionStageReportMethod, smallByteLanguageModelTrainerRunMetadataMethod, smallByteLanguageModelTrainerLoadParametersMethod, smallByteLanguageModelTrainerLoadStateDictMethod, smallByteLanguageModelTrainerSaveCheckpointMethod, smallByteLanguageModelTrainerExportCheckpointMethod, smallByteLanguageModelTrainerExportCheckpointBinaryMethod}, attributes: []string{"step_", "parameters_", "data_schedule"}}
+var smallByteLanguageModelTrainerInfo = &estimatorInfo{name: "SmallByteLanguageModelTrainer", params: paramsOf[SmallByteLanguageModelTrainerParams], wrap: wrapAs[SmallByteLanguageModelTrainer], fit: nil, methods: []*methodInfo{smallByteLanguageModelTrainerLossBitsMethod, smallByteLanguageModelTrainerParametersSha256Method, smallByteLanguageModelTrainerTrainStepMethod, smallByteLanguageModelTrainerTrainStepsMethod, smallByteLanguageModelTrainerEvaluateMethod, smallByteLanguageModelTrainerLogitsMethod, smallByteLanguageModelTrainerNextBytesMethod, smallByteLanguageModelTrainerExportGradientsMethod, smallByteLanguageModelTrainerExportStateMethod, smallByteLanguageModelTrainerStateDictMethod, smallByteLanguageModelTrainerCloseMethod, smallByteLanguageModelTrainerAttentionStageReportMethod, smallByteLanguageModelTrainerRunMetadataMethod, smallByteLanguageModelTrainerLoadParametersMethod, smallByteLanguageModelTrainerLoadStateDictMethod, smallByteLanguageModelTrainerSaveCheckpointMethod, smallByteLanguageModelTrainerExportCheckpointMethod, smallByteLanguageModelTrainerExportCheckpointBinaryMethod}, attributes: []string{"profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"}}
 
 // LanguageModelTrainer is FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
 //
 // Make it with NewLanguageModelTrainer; its parameters are the fields of LanguageModelTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLanguageModelTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LanguageModelTrainer (no LoadLanguageModelTrainer): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of TrainStep, TrainSteps, Evaluate, Logits, NextBytes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of LossBits, TrainStep, TrainSteps, Evaluate, Logits, NextBytes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LanguageModelTrainer struct {
 	*Model
 	cloner[LanguageModelTrainer]
@@ -15492,6 +15529,35 @@ func NewLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule
 }
 
 var RestoreLanguageModelTrainer = restoreOf[LanguageModelTrainer](languageModelTrainerInfo)
+
+var languageModelTrainerLossBitsMethod = &methodInfo{name: "loss_bits", op: opTransform, fitOutput: 0, query: 21, takesY: false, noX: false, result: true}
+
+// LossBits: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of
+// shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the
+// next ones, the last column is only a target, and a target of -100 is left out of the mean.
+// Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+//
+// Outputs:
+//   - bits: The float32 loss's IEEE-754 bits.
+//
+// LossBits returns the Python method loss_bits on X: its outputs by name (bits), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LanguageModelTrainer) LossBits(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(languageModelTrainerLossBitsMethod, x, nil, opts)
+}
+
+var languageModelTrainerParametersSha256Method = &methodInfo{name: "parameters_sha256", op: opTransform, fitOutput: 0, query: 24, takesY: false, noX: true, result: true}
+
+// ParametersSha256: The SHA-256 of the model's parameters as a hex string: the digest of the flat
+// float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded).
+// Takes no input.
+//
+// Outputs:
+//   - sha256: SHA-256 of the parameters' little-endian float32 bytes.
+//
+// ParametersSha256 returns the Python method parameters_sha256: its outputs by name (sha256), each read once from the core's RESULT.
+func (e *LanguageModelTrainer) ParametersSha256(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(languageModelTrainerParametersSha256Method, nil, nil, opts)
+}
 
 var languageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
@@ -15686,9 +15752,12 @@ func (e *LanguageModelTrainer) RunMetadata(opts ...CallOption) (Outputs, error) 
 var languageModelTrainerLoadParametersMethod = &methodInfo{name: "load_parameters", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false}
 
 // LoadParameters: Give a trainer made with named parameters its tensors, once, before any other
-// call: one float32 array per tensor of parameter_registry, under its name and in its shape. Raises
-// ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an
-// error when the parameters were already given. Returns the trainer.
+// call: one float32 array per tensor of parameter_registry, under its name and in its shape. A
+// model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8
+// tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of
+// one model share one format. Raises ValueError when a name is missing or unknown, a shape differs
+// or a value is not finite, and an error when the parameters were already given. Returns the
+// trainer.
 //
 // Outputs:
 //   - self: The object itself, changed in place (Python's return self).
@@ -15797,6 +15866,21 @@ func (e *LanguageModelTrainer) ExportCheckpointBinary(path string, opts ...CallO
 	return nil, nil
 }
 
+// Profile returns the fitted attribute profile: The name of the arithmetic profile this library's binding computes.
+func (e *LanguageModelTrainer) Profile() (string, error) {
+	return attributeText(modelOf(e), "profile")
+}
+
+// WeightFormat returns the fitted attribute weight_format: "float32", or the packed format of the parameters given ("bfloat16" or "int8").
+func (e *LanguageModelTrainer) WeightFormat() (string, error) {
+	return attributeText(modelOf(e), "weight_format")
+}
+
+// Shape returns the fitted attribute shape: The model dimensions, a ByteLanguageModelConfig (a new state the caller owns). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *LanguageModelTrainer) Shape() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("shape")
+}
+
 // Step returns the fitted attribute step_: Number of completed training steps.
 func (e *LanguageModelTrainer) Step() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "step_")
@@ -15814,196 +15898,7 @@ func (e *LanguageModelTrainer) DataSchedule() (JSON, error) {
 
 var languageModelTrainerCloseMethod = &methodInfo{name: "close", op: opTransform, fitOutput: 0, query: 8, takesY: false, noX: true, result: false, self: true}
 
-var languageModelTrainerInfo = &estimatorInfo{name: "LanguageModelTrainer", params: paramsOf[LanguageModelTrainerParams], wrap: wrapAs[LanguageModelTrainer], fit: nil, methods: []*methodInfo{languageModelTrainerTrainStepMethod, languageModelTrainerTrainStepsMethod, languageModelTrainerEvaluateMethod, languageModelTrainerLogitsMethod, languageModelTrainerNextBytesMethod, languageModelTrainerExportGradientsMethod, languageModelTrainerExportStateMethod, languageModelTrainerStateDictMethod, languageModelTrainerCloseMethod, languageModelTrainerAttentionStageReportMethod, languageModelTrainerRunMetadataMethod, languageModelTrainerLoadParametersMethod, languageModelTrainerLoadStateDictMethod, languageModelTrainerSaveCheckpointMethod, languageModelTrainerExportCheckpointMethod, languageModelTrainerExportCheckpointBinaryMethod}, attributes: []string{"step_", "parameters_", "data_schedule"}}
-
-// LanguageModelInference is Run a trained decoder language model on the CPU, with no GPU.
-//
-// Make it with NewLanguageModelInference; its parameters are the fields of LanguageModelInferenceParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLanguageModelInference makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LanguageModelInference (no LoadLanguageModelInference): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Logits, LossBits, Loss, NextBytes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type LanguageModelInference struct {
-	*Model
-	cloner[LanguageModelInference]
-}
-type LanguageModelInferenceParams struct {
-	Shape    Opt[Estimator] `ml:"shape"`    // Model dimensions; None uses the defaults. Default: None.
-	Threaded Opt[bool]      `ml:"threaded"` // Use the multithreaded path (the same bits as the reference path). Default: True.
-	Threads  Opt[int]       `ml:"threads"`  // Thread count; None means one per physical core. Default: None.
-}
-type LanguageModelInferenceLogitsArgs struct {
-	Lengths  Opt[[]float64] `ml:"lengths"`  // Ragged row lengths: padding positions get +0.0. Default: None.
-	Threaded Opt[bool]      `ml:"threaded"` // Override the instance setting. Default: None.
-	Threads  Opt[int]       `ml:"threads"`  // Override the instance setting. Default: None.
-}
-type LanguageModelInferenceLossBitsArgs struct {
-	Threaded Opt[bool] `ml:"threaded"` // Override the instance setting. Default: None.
-	Threads  Opt[int]  `ml:"threads"`  // Override the instance setting. Default: None.
-}
-type LanguageModelInferenceLossArgs struct {
-	Threaded Opt[bool] `ml:"threaded"` // Override the instance setting. Default: None.
-	Threads  Opt[int]  `ml:"threads"`  // Override the instance setting. Default: None.
-}
-type LanguageModelInferenceNextBytesArgs struct {
-	Lengths  Opt[[]float64] `ml:"lengths"`  // Ragged row lengths, as for logits. Default: None.
-	Threaded Opt[bool]      `ml:"threaded"` // Override the instance setting. Default: None.
-	Threads  Opt[int]       `ml:"threads"`  // Override the instance setting. Default: None.
-}
-
-func (e *LanguageModelInference) bind(m *Model) {
-	*e = LanguageModelInference{m, cloner[LanguageModelInference]{m}}
-}
-
-// NewLanguageModelInference makes a LanguageModelInference from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewLanguageModelInference(parameters Value, p LanguageModelInferenceParams, more ...Option) (*LanguageModelInference, error) {
-	return newFrom[LanguageModelInference](languageModelInferenceInfo, []Option{With("parameters", parameters)}, p, more)
-}
-
-// NewLanguageModelInferenceNamedParameters makes a LanguageModelInference with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
-func NewLanguageModelInferenceNamedParameters(named map[string]Array, p LanguageModelInferenceParams, more ...Option) (*LanguageModelInference, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	arrs_, keys_ := namedArrays(named)
-	m_, err_ := newModelBlock("LanguageModelInference", o_, keys_, arrs_, nil)
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[LanguageModelInference](languageModelInferenceInfo, m_, nil)
-}
-
-var RestoreLanguageModelInference = restoreOf[LanguageModelInference](languageModelInferenceInfo)
-
-var languageModelInferenceLogitsMethod = &methodInfo{name: "logits", op: opTransform, fitOutput: 0, query: 20, takesY: false, noX: false, result: true, args: argsOf[LanguageModelInferenceLogitsArgs]}
-
-// Logits: The model's next-token logits at every position of `ids`, an integer array of shape
-// (batch, length) with length at most the configured length, computed on the CPU: float32 of shape
-// (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and its
-// padding positions get +0.0. threaded and threads override the instance settings for this call
-// only; the threaded and single-threaded paths give the same bits. Raises ValueError for another
-// shape or a length outside [1, length].
-//
-// Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths: padding positions get +0.0 (default None; a list of numbers,
-//     Numbers(v...): a whole-number list takes each whole double as that integer).
-//   - threaded: Override the instance setting (default None).
-//   - threads: Override the instance setting (default None).
-//
-// Outputs:
-//   - logits: Float32 logits (batch, length, vocab_size).
-//
-// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: Args(LanguageModelInferenceLogitsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *LanguageModelInference) Logits(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(languageModelInferenceLogitsMethod, x, nil, opts)
-}
-
-var languageModelInferenceLossBitsMethod = &methodInfo{name: "loss_bits", op: opTransform, fitOutput: 0, query: 21, takesY: false, noX: false, result: true, args: argsOf[LanguageModelInferenceLossBitsArgs]}
-
-// LossBits: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of
-// shape (batch, length + 1): each row's first length tokens predict the next ones, the last column
-// is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the
-// 32 bits, for comparing losses exactly. threaded and threads override the instance settings for
-// this call only.
-//
-// Keyword options (Keyword(name, value)):
-//   - threaded: Override the instance setting (default None).
-//   - threads: Override the instance setting (default None).
-//
-// Outputs:
-//   - bits: The float32 loss's IEEE-754 bits.
-//
-// LossBits returns the Python method loss_bits on X: its outputs by name (bits), each read once from the core's RESULT. Its keyword options: Args(LanguageModelInferenceLossBitsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *LanguageModelInference) LossBits(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(languageModelInferenceLossBitsMethod, x, nil, opts)
-}
-
-var languageModelInferenceLossMethod = &methodInfo{name: "loss", op: opScore, fitOutput: 0, query: 22, takesY: false, noX: false, result: false, args: argsOf[LanguageModelInferenceLossArgs]}
-
-// Loss: The mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as loss_bits
-// computes it, returned as a float (the float32 value widened). threaded and threads override the
-// instance settings for this call only.
-//
-// Keyword options (Keyword(name, value)):
-//   - threaded: Override the instance setting (default None).
-//   - threads: Override the instance setting (default None).
-//
-// Loss returns the Python method loss on X. Its keyword options: Args(LanguageModelInferenceLossArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *LanguageModelInference) Loss(x Array, opts ...CallOption) (float64, error) {
-	return modelOf(e).score(languageModelInferenceLossMethod, x, nil, opts)
-}
-
-var languageModelInferenceNextBytesMethod = &methodInfo{name: "next_bytes", op: opTransform, fitOutput: 0, query: 23, takesY: false, noX: false, result: true, args: argsOf[LanguageModelInferenceNextBytesArgs]}
-
-// NextBytes: The greedy next token of each row of `ids` (an integer array of shape (batch, length),
-// as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1
-// with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. threaded
-// and threads override the instance settings for this call only.
-//
-// Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths, as for logits (default None; a list of numbers, Numbers(v...): a
-//     whole-number list takes each whole double as that integer).
-//   - threaded: Override the instance setting (default None).
-//   - threads: Override the instance setting (default None).
-//
-// Outputs:
-//   - next: One token id per row.
-//
-// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: Args(LanguageModelInferenceNextBytesArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *LanguageModelInference) NextBytes(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(languageModelInferenceNextBytesMethod, x, nil, opts)
-}
-
-var languageModelInferenceParametersSha256Method = &methodInfo{name: "parameters_sha256", op: opTransform, fitOutput: 0, query: 24, takesY: false, noX: true, result: true}
-
-// ParametersSha256: The SHA-256 of the model's parameters as a hex string: the digest of the flat
-// float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded).
-// Takes no input.
-//
-// Outputs:
-//   - sha256: SHA-256 of the parameters' little-endian float32 bytes.
-//
-// ParametersSha256 returns the Python method parameters_sha256: its outputs by name (sha256), each read once from the core's RESULT.
-func (e *LanguageModelInference) ParametersSha256(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(languageModelInferenceParametersSha256Method, nil, nil, opts)
-}
-
-var languageModelInferenceLoadParametersMethod = &methodInfo{name: "load_parameters", op: opPredict, fitOutput: 0, query: 25, takesY: false, noX: true, result: false}
-
-// LoadParameters: Give a model made with named parameters its tensors, once, before any other call:
-// one tensor per name of the trainer's parameter_registry, in its shape. A float tensor may have
-// any float dtype (cast to float32 once); a bfloat16 tensor (one 2-D array of bits) or an int8
-// tensor (2-D int8 codes and int32 exponents, one per row) is expanded exactly, and all packed
-// tensors of one model share one format. Raises ValueError when a name is missing or unknown, a
-// shape differs or formats are mixed. Returns the model.
-//
-// Outputs:
-//   - self: The object itself, changed in place (Python's return self).
-//
-// LoadParameters runs the Python method load_parameters (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *LanguageModelInference) LoadParameters(opts ...CallOption) (*LanguageModelInference, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	if _, err := modelOf(e).callAdmit(languageModelInferenceLoadParametersMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
-		return nil, err
-	}
-	return e, nil
-}
-
-// Profile returns the fitted attribute profile: The name of the arithmetic profile the CPU binding computes.
-func (e *LanguageModelInference) Profile() (string, error) {
-	return attributeText(modelOf(e), "profile")
-}
-
-// WeightFormat returns the fitted attribute weight_format: "float32", or the packed format of the parameters given ("bfloat16" or "int8").
-func (e *LanguageModelInference) WeightFormat() (string, error) {
-	return attributeText(modelOf(e), "weight_format")
-}
-
-// Shape returns the fitted attribute shape: The model dimensions, a ByteLanguageModelConfig (a new state the caller owns). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
-func (e *LanguageModelInference) Shape() ([]Estimator, error) {
-	return modelOf(e).TypedEstimators("shape")
-}
-
-var languageModelInferenceInfo = &estimatorInfo{name: "LanguageModelInference", params: paramsOf[LanguageModelInferenceParams], wrap: wrapAs[LanguageModelInference], fit: nil, methods: []*methodInfo{languageModelInferenceLogitsMethod, languageModelInferenceLossBitsMethod, languageModelInferenceLossMethod, languageModelInferenceNextBytesMethod, languageModelInferenceParametersSha256Method, languageModelInferenceLoadParametersMethod}, attributes: []string{"profile", "weight_format", "shape"}}
+var languageModelTrainerInfo = &estimatorInfo{name: "LanguageModelTrainer", params: paramsOf[LanguageModelTrainerParams], wrap: wrapAs[LanguageModelTrainer], fit: nil, methods: []*methodInfo{languageModelTrainerLossBitsMethod, languageModelTrainerParametersSha256Method, languageModelTrainerTrainStepMethod, languageModelTrainerTrainStepsMethod, languageModelTrainerEvaluateMethod, languageModelTrainerLogitsMethod, languageModelTrainerNextBytesMethod, languageModelTrainerExportGradientsMethod, languageModelTrainerExportStateMethod, languageModelTrainerStateDictMethod, languageModelTrainerCloseMethod, languageModelTrainerAttentionStageReportMethod, languageModelTrainerRunMetadataMethod, languageModelTrainerLoadParametersMethod, languageModelTrainerLoadStateDictMethod, languageModelTrainerSaveCheckpointMethod, languageModelTrainerExportCheckpointMethod, languageModelTrainerExportCheckpointBinaryMethod}, attributes: []string{"profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"}}
 
 // CausalLM is A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.
 //
@@ -57379,62 +57274,6 @@ var randomTreesEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_featur
 
 var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_node_col", "_tree_base", "forest_"}}
 
-// HostForest is A saved random forest or extra-trees model that predicts on the CPU.
-//
-// Make it with NewHostForest; its parameters are the fields of HostForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHostForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HostForest (no LoadHostForest): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type HostForest struct {
-	*Model
-	cloner[HostForest]
-	predictor[*Matrix[float32]]
-	probaPredictor[Array]
-	nFeaturesInScalar[int64]
-	classesAttr
-	nClassesScalar[int64]
-}
-type HostForestParams struct {
-	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
-	Device          Opt[string]           `ml:"device"`           // The device recorded in the file. Default: None.
-	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
-	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
-}
-
-func (e *HostForest) bind(m *Model) {
-	*e = HostForest{m, cloner[HostForest]{m}, predictor[*Matrix[float32]]{m, hostForestPredictMethod}, probaPredictor[Array]{m, hostForestPredictProbaMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}, nClassesScalar[int64]{m}}
-}
-
-// NewHostForest makes a HostForest from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewHostForest(estimator string, offsets *Matrix[float64], colid *Matrix[float64], quesval *Matrix[float64], leftChild *Matrix[float64], leaves *Matrix[float64], nFeatures int, nTrees int, numOutputs int, p HostForestParams, more ...Option) (*HostForest, error) {
-	return newFrom[HostForest](hostForestInfo, []Option{With("estimator", Str(estimator)), With("offsets", MatrixValue(offsets)), With("colid", MatrixValue(colid)), With("quesval", MatrixValue(quesval)), With("left_child", MatrixValue(leftChild)), With("leaves", MatrixValue(leaves)), With("n_features", Int(int64(nFeatures))), With("n_trees", Int(int64(nTrees))), With("num_outputs", Int(int64(numOutputs)))}, p, more)
-}
-
-var RestoreHostForest = restoreOf[HostForest](hostForestInfo)
-
-// NTrees returns the fitted attribute n_trees: Number of trees in the model.
-func (e *HostForest) NTrees() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_trees")
-}
-
-// ModelSha256 returns the fitted attribute model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
-func (e *HostForest) ModelSha256() (string, error) {
-	return attributeText(modelOf(e), "model_sha256")
-}
-
-// Estimator returns the fitted attribute estimator: Name of the estimator class that saved the model. The construction value (the record; no fitted read).
-func (e *HostForest) Estimator() (any, error) { return modelOf(e).Param("estimator") }
-
-// Device returns the fitted attribute device: The device recorded in the file. The construction value (the record; no fitted read).
-func (e *HostForest) Device() (any, error) { return modelOf(e).Param("device") }
-
-// InferenceEngine returns the fitted attribute inference_engine: The inference engine the file named: 'sequential' or 'parallel_groves'. The construction value (the record; no fitted read).
-func (e *HostForest) InferenceEngine() (any, error) { return modelOf(e).Param("inference_engine") }
-
-var hostForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var hostForestPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
-var hostForestInfo = &estimatorInfo{name: "HostForest", params: paramsOf[HostForestParams], wrap: wrapAs[HostForest], fit: nil, methods: []*methodInfo{hostForestPredictMethod, hostForestPredictProbaMethod}, attributes: []string{"n_features_in_", "n_trees", "model_sha256", "classes_", "n_classes_", "estimator", "device", "inference_engine"}}
-
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
 // Make it with NewTSNE; its parameters are the fields of TSNEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTSNE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTSNE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TSNE (no LoadTSNE): its MarshalBinary and WriteFile are refused in the core's words.
@@ -61592,17 +61431,104 @@ type ParallelByteLanguageModelTrainerFromCheckpointParams struct {
 	Schedule      Opt[string]    `ml:"schedule"`       // As the constructor's. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
 }
 
-// NewHostGBDTFromFile is Python's HostGBDT.from_file(...): Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError.
-func NewHostGBDTFromFile(path string, more ...Option) (*HostGBDT, error) {
-	o_, err_ := paramOptions(nil, more)
+// NewExtraTreesClassifierFromArrays is Python's ExtraTreesClassifier.from_arrays(...): Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of ExtraTreesClassifierFromArraysParams.
+func NewExtraTreesClassifierFromArrays(offsets *Matrix[float64], colid *Matrix[float64], quesval *Matrix[float64], leftChild *Matrix[float64], leaves *Matrix[float64], nFeatures int, nTrees int, numOutputs int, p ExtraTreesClassifierFromArraysParams, more ...Option) (*ExtraTreesClassifier, error) {
+	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("HostGBDT.from_file", append([]Option{With("path", Str(path))}, o_...))
+	m_, err_ := newModel("ExtraTreesClassifier.from_arrays", append([]Option{With("offsets", MatrixValue(offsets)), With("colid", MatrixValue(colid)), With("quesval", MatrixValue(quesval)), With("left_child", MatrixValue(leftChild)), With("leaves", MatrixValue(leaves)), With("n_features", Int(int64(nFeatures))), With("n_trees", Int(int64(nTrees))), With("num_outputs", Int(int64(numOutputs)))}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[HostGBDT](hostGBDTInfo, m_, nil)
+	return wrapped[ExtraTreesClassifier](extraTreesClassifierInfo, m_, nil)
+}
+
+type ExtraTreesClassifierFromArraysParams struct {
+	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
+	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+}
+
+// NewExtraTreesRegressorFromArrays is Python's ExtraTreesRegressor.from_arrays(...): Make a fitted ExtraTreesRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the ExtraTreesRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of ExtraTreesRegressorFromArraysParams.
+func NewExtraTreesRegressorFromArrays(offsets *Matrix[float64], colid *Matrix[float64], quesval *Matrix[float64], leftChild *Matrix[float64], leaves *Matrix[float64], nFeatures int, nTrees int, numOutputs int, p ExtraTreesRegressorFromArraysParams, more ...Option) (*ExtraTreesRegressor, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("ExtraTreesRegressor.from_arrays", append([]Option{With("offsets", MatrixValue(offsets)), With("colid", MatrixValue(colid)), With("quesval", MatrixValue(quesval)), With("left_child", MatrixValue(leftChild)), With("leaves", MatrixValue(leaves)), With("n_features", Int(int64(nFeatures))), With("n_trees", Int(int64(nTrees))), With("num_outputs", Int(int64(numOutputs)))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[ExtraTreesRegressor](extraTreesRegressorInfo, m_, nil)
+}
+
+type ExtraTreesRegressorFromArraysParams struct {
+	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+}
+
+// NewRandomForestClassifierFromArrays is Python's RandomForestClassifier.from_arrays(...): Make a fitted RandomForestClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the RandomForestClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of RandomForestClassifierFromArraysParams.
+func NewRandomForestClassifierFromArrays(offsets *Matrix[float64], colid *Matrix[float64], quesval *Matrix[float64], leftChild *Matrix[float64], leaves *Matrix[float64], nFeatures int, nTrees int, numOutputs int, p RandomForestClassifierFromArraysParams, more ...Option) (*RandomForestClassifier, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("RandomForestClassifier.from_arrays", append([]Option{With("offsets", MatrixValue(offsets)), With("colid", MatrixValue(colid)), With("quesval", MatrixValue(quesval)), With("left_child", MatrixValue(leftChild)), With("leaves", MatrixValue(leaves)), With("n_features", Int(int64(nFeatures))), With("n_trees", Int(int64(nTrees))), With("num_outputs", Int(int64(numOutputs)))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[RandomForestClassifier](randomForestClassifierInfo, m_, nil)
+}
+
+type RandomForestClassifierFromArraysParams struct {
+	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
+	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+}
+
+// NewRandomForestRegressorFromArrays is Python's RandomForestRegressor.from_arrays(...): Make a fitted RandomForestRegressor from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict and TreeExplainer give the same values as the RandomForestRegressor the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of RandomForestRegressorFromArraysParams.
+func NewRandomForestRegressorFromArrays(offsets *Matrix[float64], colid *Matrix[float64], quesval *Matrix[float64], leftChild *Matrix[float64], leaves *Matrix[float64], nFeatures int, nTrees int, numOutputs int, p RandomForestRegressorFromArraysParams, more ...Option) (*RandomForestRegressor, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("RandomForestRegressor.from_arrays", append([]Option{With("offsets", MatrixValue(offsets)), With("colid", MatrixValue(colid)), With("quesval", MatrixValue(quesval)), With("left_child", MatrixValue(leftChild)), With("leaves", MatrixValue(leaves)), With("n_features", Int(int64(nFeatures))), With("n_trees", Int(int64(nTrees))), With("num_outputs", Int(int64(numOutputs)))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[RandomForestRegressor](randomForestRegressorInfo, m_, nil)
+}
+
+type RandomForestRegressorFromArraysParams struct {
+	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
+	Device          Opt[string]           `ml:"device"`           // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
+}
+
+// NewGradientBoostingFromText is Python's GradientBoosting.from_text(...): Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of GradientBoostingFromTextParams.
+func NewGradientBoostingFromText(loss string, text string, nFeaturesIn int, approxDim int, p GradientBoostingFromTextParams, more ...Option) (*GradientBoosting, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("GradientBoosting.from_text", append([]Option{With("loss", Str(loss)), With("text", Str(text)), With("n_features_in", Int(int64(nFeaturesIn))), With("approx_dim", Int(int64(approxDim)))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[GradientBoosting](gradientBoostingInfo, m_, nil)
+}
+
+type GradientBoostingFromTextParams struct {
+	NClasses    Opt[int]     `ml:"n_classes"`    // Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text. Default: None.
+	NumericMode Opt[string]  `ml:"numeric_mode"` // The numeric mode recorded with the model. Default: None.
+	Bias        Opt[float64] `ml:"bias"`         // The starting constant; must agree with the model text when given. Default: None.
+	Estimator   Opt[string]  `ml:"estimator"`    // The class that saved the model. Default: 'GradientBoosting'.
+	CategoryMap Opt[Value]   `ml:"category_map"` // The model's category_map_ (a model fitted with cat_features). Default: None.
+	Device      Opt[string]  `ml:"device"`       // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewSmallByteLanguageModelTrainerFromCheckpoint is Python's SmallByteLanguageModelTrainer.from_checkpoint(...): Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters are the fields of SmallByteLanguageModelTrainerFromCheckpointParams.
@@ -61659,22 +61585,43 @@ type SmallByteLanguageModelTrainerFromCheckpointBytesParams struct {
 	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
 }
 
-// NewLanguageModelInferenceFromCheckpoint is Python's LanguageModelInference.from_checkpoint(...): Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks. Its parameters are the fields of LanguageModelInferenceFromCheckpointParams.
-func NewLanguageModelInferenceFromCheckpoint(path string, p LanguageModelInferenceFromCheckpointParams, more ...Option) (*LanguageModelInference, error) {
+// NewSmallByteLanguageModelTrainerForInference is Python's SmallByteLanguageModelTrainer.for_inference(...): Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters are the fields of SmallByteLanguageModelTrainerForInferenceParams.
+func NewSmallByteLanguageModelTrainerForInference(parameters Value, p SmallByteLanguageModelTrainerForInferenceParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("LanguageModelInference.from_checkpoint", append([]Option{With("path", Str(path))}, o_...))
+	m_, err_ := newModel("SmallByteLanguageModelTrainer.for_inference", append([]Option{With("parameters", parameters)}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[LanguageModelInference](languageModelInferenceInfo, m_, nil)
+	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
 }
 
-type LanguageModelInferenceFromCheckpointParams struct {
-	Threaded Opt[bool] `ml:"threaded"` // As for the constructor. Default: True.
-	Threads  Opt[int]  `ml:"threads"`  // As for the constructor. Default: None.
+type SmallByteLanguageModelTrainerForInferenceParams struct {
+	Shape    Opt[Estimator] `ml:"shape"`    // Model dimensions; None uses the defaults. Default: None.
+	Threaded Opt[bool]      `ml:"threaded"` // Use the multithreaded path (the same bits as the reference path). Default: True.
+	Threads  Opt[int]       `ml:"threads"`  // Thread count; None means one per physical core. Default: None.
+	Device   Opt[string]    `ml:"device"`   // Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of 'gpu', 'cpu'. Default: None.
+}
+
+// NewSmallByteLanguageModelTrainerForInferenceFromCheckpoint is Python's SmallByteLanguageModelTrainer.for_inference_from_checkpoint(...): Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters are the fields of SmallByteLanguageModelTrainerForInferenceFromCheckpointParams.
+func NewSmallByteLanguageModelTrainerForInferenceFromCheckpoint(path string, p SmallByteLanguageModelTrainerForInferenceFromCheckpointParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("SmallByteLanguageModelTrainer.for_inference_from_checkpoint", append([]Option{With("path", Str(path))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
+}
+
+type SmallByteLanguageModelTrainerForInferenceFromCheckpointParams struct {
+	Threaded Opt[bool]   `ml:"threaded"` // As for the constructor. Default: True.
+	Threads  Opt[int]    `ml:"threads"`  // As for the constructor. Default: None.
+	Device   Opt[string] `ml:"device"`   // Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewCausalLMLoad is Python's CausalLM.load(...): Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). Its parameters are the fields of CausalLMLoadParams.
@@ -62088,19 +62035,6 @@ type FeatureUnionMakeUnionParams struct {
 	Verbose Opt[bool] `ml:"verbose"` // As FeatureUnion's verbose (only False is accepted, at fit). Default: False.
 }
 
-// NewHostForestFromFile is Python's HostForest.from_file(...): Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.
-func NewHostForestFromFile(path string, more ...Option) (*HostForest, error) {
-	o_, err_ := paramOptions(nil, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	m_, err_ := newModel("HostForest.from_file", append([]Option{With("path", Str(path))}, o_...))
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[HostForest](hostForestInfo, m_, nil)
-}
-
 // estimatorInfos lists every estimator of this file (the conformance tests and estimatorWrapper find them by name).
 var estimatorInfos = []*estimatorInfo{
 	iVFPQIndexInfo,
@@ -62213,7 +62147,6 @@ var estimatorInfos = []*estimatorInfo{
 	gradientBoostingRegressorInfo,
 	orderedRMSEInfo,
 	experimentalTwoLevelFeatureFreqInfo,
-	hostGBDTInfo,
 	variogramModelInfo,
 	simpleKrigingInfo,
 	ordinaryKrigingInfo,
@@ -62251,7 +62184,6 @@ var estimatorInfos = []*estimatorInfo{
 	languageModelConfigInfo,
 	smallByteLanguageModelTrainerInfo,
 	languageModelTrainerInfo,
-	languageModelInferenceInfo,
 	causalLMInfo,
 	parallelCausalLMInfo,
 	causalLMStateInfo,
@@ -62460,7 +62392,6 @@ var estimatorInfos = []*estimatorInfo{
 	decisionTreeClassifierInfo,
 	decisionTreeRegressorInfo,
 	randomTreesEmbeddingInfo,
-	hostForestInfo,
 	tSNEInfo,
 	miniBatchKMeansInfo,
 	bisectingKMeansInfo,

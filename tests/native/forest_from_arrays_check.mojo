@@ -23,8 +23,8 @@ Light fixture: 4 rows x 3 features; nothing to split across cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from core.member_schema_types import SchemaValue
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from mojo_api.values import SchemaValue
+from native.parity_a_public import linked_cpu
 from mojo_api.member import named_array, named_int, named_text
 from mojo_api.estimators_generated import (
     RandomForestRegressor, RandomForestClassifier, ExtraTreesRegressor, ExtraTreesClassifier,
@@ -132,7 +132,7 @@ def test_model_sha256_reads_the_arrays() raises:
 
 def test_from_arrays_device_obeyed() raises:
     """device='gpu' on the CPU column is refused (HostForest kept its device as a recorded word and ran on the CPU)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
+    if linked_cpu():
         var refused = String("")
         try:
             _ = _rfr(_regressor_leaves(), String("gpu"))
