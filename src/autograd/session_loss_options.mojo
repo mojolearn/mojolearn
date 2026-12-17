@@ -263,7 +263,9 @@ def slo_soft_cross_entropy[E: Exec](
             return tape.view_nd(ex, weighted, slo_leading_shape(zs))
         if reduction == REDUCTION_SUM:
             return tape.sum(ex, weighted)
-        return tape.divide(ex, tape.sum(ex, weighted), tape.sum(ex, pw))
+        # (lane w451a-audit: every position weighted 0 gives the NaN loss as the one word and zero gradients, as the
+        # class loss's position-weighted mean; was 0 / 0 and 0 * inf, the hardware's words)
+        return nn_mean_over_kept(tape, ex, tape.sum(ex, weighted), tape.sum(ex, pw))
     if reduction == REDUCTION_NONE:
         return tape.view_nd(ex, terms, slo_leading_shape(zs))
     if reduction == REDUCTION_SUM:
