@@ -29,7 +29,7 @@ from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_resolve import member_route, member_route_words
-from core.member_schema import schema_words_staged_on
+from core.member_schema import SchemaPacked, schema_words_staged_on
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_INT
 from core.seed_stream import SeedTaken, seed_draw, seed_marked
@@ -85,9 +85,16 @@ def seed_fit_pack(ne: SchemaEstimator, keys: List[String], values: List[SchemaVa
     """The NEW and fit option words a nested estimator's plan holds for these values: this library's route words of
     the staged packing (core/member_schema.mojo `schema_words_staged_on`), and its fit option words as
     ensemble/meta_admit.mojo `meta_nested_carry` carries them (a tree, forest or extra-trees plan whose words are all
-    0 carries none). Nothing else: no state, no lent array, no splitter."""
+    0 carries none). Nothing else: no state, no lent array, no splitter. At the meta-estimator's admission only: it
+    looks the family's route up, which a member's own fit must not (a route row holds the member's address)."""
     var packed = schema_words_staged_on(ne, keys, values)
     var plan = member_route(ne.family, ne.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    _pack_words(ne, packed, plan)
+    return plan^
+
+
+def _pack_words(ne: SchemaEstimator, mut packed: SchemaPacked, mut plan: MemberPlan) raises:
+    """`seed_fit_pack`'s words, written over those `plan` holds."""
     member_route_words(ne.family, ne.kind, plan, packed.words)
     var words = List[Float64]()
     swap(words, packed.words)
@@ -97,9 +104,7 @@ def seed_fit_pack(ne: SchemaEstimator, keys: List[String], values: List[SchemaVa
     var nonzero = False
     for k in range(len(packed.fit_words)):  # small-loop(the option words of one nested estimator)
         nonzero = nonzero or bitcast[DType.uint64](packed.fit_words[k]) != 0
-    if nonzero or not zero_free:
-        plan.fit_options = packed.fit_words.copy()
-    return plan^
+    plan.fit_options = packed.fit_words.copy() if nonzero or not zero_free else List[Float64]()
 
 
 def seed_fit_streams(ne: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> List[Int]:
@@ -131,7 +136,11 @@ def seed_fit_one(ne: SchemaEstimator, keys: List[String], values: List[SchemaVal
         for i in range(len(streams)):  # small-loop(the streams of this fit: one or two)
             if Int(given[k].handles[0]) == streams[i]:
                 given[k] = SchemaValue(SCHEMA_VALUE_INT, 0.0, seeds[i], String(""))
-    var unit = seed_fit_pack(ne, keys, given)
+    # the same estimator's own plan with these words: no route lookup inside a member's fit
+    var packed = schema_words_staged_on(ne, keys, given)
+    var unit = base.copy()
+    unit.params = List[Float64]()
+    _pack_words(ne, packed, unit)
     var one = SeedFitWords()
     for i in range(min(len(unit.params), len(base.params))):  # small-loop(the NEW words: a few dozen)
         if bitcast[DType.uint64](unit.params[i]) != bitcast[DType.uint64](base.params[i]):
