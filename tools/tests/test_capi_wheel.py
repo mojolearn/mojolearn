@@ -430,7 +430,8 @@ def test_the_audit_says_each_wheels_size_and_share_warns_at_90_and_fails_over(tm
                                               "or more)", "warn")
     assert W.size_line("x", 89, 100, "p")[1] == "ok" and W.size_line("x", 101, 100, "p")[1] == "over"
     args = argparse.Namespace(wheels=[str(w)], version="9.9.9", json=str(tmp_path / "audit.json"))
-    # PLANTED: at 95 % of the limit the audit passes with a warning in its output and JSON
+    # PLANTED: at 95 % of the limit the audit names the wheel with a warning in its output and JSON (this lone meta wheel
+    # fails the set's other rules; the size is not among its problems)
     limit = int(size / 0.95)
     monkeypatch.setattr(W, "file_limits", lambda: (limit, {}))
     W.audit(args)

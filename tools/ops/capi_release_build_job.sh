@@ -22,7 +22,7 @@
 #                     build's default) does not
 #       CAPI_FAST_CHECKS  1 (the default with CAPI_VERIFY=full, the release's build) compiles THE FAST CHECKS' programs for
 #                     the GPU gates (tools/ops/check_tiers.py THE FAST CHECKS: the cover of the code only a `fast` build
-#                     compiles) beside the libraries, one unit per fast GPU target of this job (sm_89, gfx942), so a
+#                     compiles) beside the libraries, one unit per fast GPU target of this job (sm_80, gfx942), so a
 #                     rented GPU compiles nothing: results fast-checks/fast-checks-<target>.tar.gz and FAST-SHA256SUMS,
 #                     which tools/release_capi.py puts into the candidate and tools/ops/capi_gpu_gate_job.sh fetches. A
 #                     check of the cover that does not compile makes this job red (its own SUMMARY line), after the
@@ -40,7 +40,8 @@
 #
 # 1. one worktree of the sha, `pixi install`, the generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
-# 2. every column x mode (host identical; sm_80, sm_89, gfx942 in each mode) built as the split library
+# 2. every column x mode of the release (tools/ops/capi_wheel.py MODES_OF: host and sm_89 identical; sm_80 and gfx942
+#    in each mode: six libraries, NVIDIA's `fast` one being sm_80's PTX for every card) built as the split library
 #    (CAPI_FORM=split, the default): each library's front and family units are separate compiles of one thread each
 #    (AGENTS.md "Compiles", -j 1), side by side up to the box's memory inside tools/ops/capi_split.py (its MemoryGate).
 #    THE LIBRARIES SIDE BY SIDE (2026-12-16; release build cpc1-0019 built its seven libraries one after another: mean
@@ -223,9 +224,13 @@ IFS=, read -ra TS <<< "$TARGETS"
 IFS=, read -ra MS <<< "$MODES"
 for t in "${TS[@]}"; do
     case "$t" in host|sm_80|sm_89|gfx942) ;; *) say "unknown target $t (host, sm_80, sm_89, gfx942)"; exit 2 ;; esac
+    # THE MODES OF EACH TARGET (tools/ops/capi_wheel.py MODES_OF, the one list the wheels' audit also holds): the CPU
+    # column and sm_89 are identical only (NVIDIA's `fast` library is the sm_80 one: its PTX is the sm_89 fast set's
+    # module for module, and the driver compiles it for the card it is on)
+    T_MODES=$(python3 "$TOOLS/tools/ops/capi_wheel.py" modes "$t") || { say "capi_wheel.py modes $t failed"; exit 2; }
     for m in "${MS[@]}"; do
         case "$m" in identical|fast) ;; *) say "unknown mode $m"; exit 2 ;; esac
-        [ "$t" = host ] && [ "$m" != identical ] && continue
+        case ",$T_MODES," in *",$m,"*) ;; *) continue ;; esac
         u="capi-$t-$m"
         UNITS+=("$u")
         # every library compiles the core: a `lock` unit (tools/ops/box_mem_sched.sh THE BUILD LOCK)
@@ -242,7 +247,8 @@ done
 FAST_CHECKS=(); FAST_WHY=""
 if [ "${CAPI_FAST_CHECKS:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}" = 1 ]; then
     for t in "${TS[@]}"; do
-        case "$t,$MODES" in sm_89,*fast*|gfx942,*fast*) FAST_CHECKS+=("$t") ;; esac
+        # (tools/ops/check_tiers.py FAST_TARGETS: NVIDIA's fast library is sm_80's, run by the L40S's gate)
+        case "$t,$MODES" in sm_80,*fast*|gfx942,*fast*) FAST_CHECKS+=("$t") ;; esac
     done
     if [ ${#FAST_CHECKS[@]} -gt 0 ] \
             && ! python3 tools/ops/check_tiers.py fast --out "$RES/fast-checks" > "$RES/logs/fast-select.log" 2>&1; then
