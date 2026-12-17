@@ -44,16 +44,10 @@ text):
     (raw float32 rows x 1). NEW words: [4, the GradientBoosting config,
     n_estimators, max_depth, border_count, learning_rate, l2_leaf_reg, then
     the feature-list tail (0, 0)], read at UNPACK as its fit door reads them.
-  5 `HostGBDT` (lane mf-hostent5): a saved model, PREDICT-ONLY (no
-    MEMBER_CAN_FIT): its fitted state is IMPORTED from its own fields (the
-    model text, its dimensions, bias and category map: the blocks below)
-    and predicted on the host image by the booster's own predict and
-    predict_proba bodies (raw float32 rows x approx_dim; for Logloss /
-    CrossEntropy the sigmoid pair, float64 rows x 2; for MultiClass /
-    MultiClassOneVsAll the softmax / sigmoid rows, float32 rows x classes),
-    the same bits as GradientBoosting's own answers for the same model text;
-    a fit and the proba of a regression loss are refused. NEW words: [5, a
-    GradientBoosting config carrying the saved loss, (0, 0)].
+  (kind 5, the predict-only `HostGBDT`, is deleted, 2026-12-17: one name per
+    feature. NEW kind word 6, `GradientBoosting.from_text`, makes the
+    booster, kind 1, with the saved model imported at NEW on this image's
+    column, CPU or GPU: `_KIND_TEXT_MODEL`.)
 The adapters' NEW words are their inner learner's config (the learner the
 adapter's fit builds), so their fit is the learner's fit.
 
@@ -210,9 +204,8 @@ comptime _KIND_BOOSTER = 1
 comptime _KIND_REGRESSOR = 2
 # Lane mf-meta5: `ExperimentalTwoLevelFeatureFreq` (module note, KIND 3).
 comptime _KIND_FEATURE_FREQ = 3
-# Lane mf-hostent5: `OrderedRMSE` (its own fit) and `HostGBDT` (predict-only import) (module note, KINDS 4, 5).
+# Lane mf-hostent5: `OrderedRMSE` (its own fit) (module note, KIND 4). Kind 5 (HostGBDT) deleted 2026-12-17.
 comptime _KIND_ORDERED = 4
-comptime _KIND_HOST = 5
 #: OrderedRMSE's fit without `permutation` (Python's words for the missing keyword-only argument).
 comptime _ORDERED_NO_PERMUTATION = "TypeError: OrderedRMSE.fit() missing 1 required keyword-only argument: 'permutation'"
 comptime _CHUNK = 256
@@ -228,7 +221,7 @@ comptime GB_QUERY_CLASSES = 0
 comptime GB_QUERY_LEAF_COUNTS = 1
 comptime GB_QUERY_LEAF_VALUES = 2
 #: THE QUERY BLOCKS (exported by name only, never by index: a save's block walk is unchanged): the leaf count of
-#: each tree (int64 1 x trees; its column count is HostGBDT's `n_trees`), the leaf values tree-major then
+#: each tree (int64 1 x trees; its column count is GradientBoosting's `n_trees`), the leaf values tree-major then
 #: leaf-major (float64 1 x values, the stored float32 widened exactly), and the boosting type code (float64 1 x 1:
 #: 0 'Plain', 1 'Ordered'; `boosting_type_`), each from the model text (core/trees_gbdt_metadata.mojo, the body
 #: GradientBoosting's door reads per call).
@@ -253,10 +246,10 @@ comptime GB_BLOCK_MODEL_SHA = MEMBER_BLOCK_FAMILY + 9
 #: text and the lent parse, plus the CPU CTR apply reached through `call.route.fourth`. Each was read here and set by
 #: no caller after the Python doors (bindings/) were deleted: every C path calls with the shared MEMBER_* flags only
 #: (src/capi/mojolearn_core_capi.mojo), no schema row carries a Gbdt fit flag, and p3gbdt_route never sets
-#: `route.fourth`. So each read was dead (the CTR models already predict through the gbdt entry: the HostGBDT CTR
+#: `route.fourth`. So each read was dead (the CTR models already predict through the gbdt entry: the from_text CTR
 #: cases of tests/native/parity_a_tail4_check_suite.mojo), and the one flag that was set, symmetric, sat on 2^40,
 #: the value of the shared MEMBER_DEVICE_X_PREDICT; it is now a Bool argument of `_booster_classes`. The host
-#: admitted flag, never set, made HostGBDT refuse every multiclass predict_proba.
+#: admitted flag, never set, made the old HostGBDT refuse every multiclass predict_proba.
 comptime _PREDICT_RAW = 0
 comptime _PREDICT_SOFTMAX = 1
 comptime _PREDICT_SIGMOID = 2
@@ -431,50 +424,52 @@ def _name(kind: Int) -> String:
         return String("ExperimentalTwoLevelFeatureFreq")
     if kind == _KIND_ORDERED:
         return String("OrderedRMSE")
-    if kind == _KIND_HOST:
-        return String("HostGBDT")
     return String(_ESTIMATOR)
 
 
-#: NEW's kind word 6 (lane M-GBDT, pass 3): a HostGBDT (kind 5) whose SAVED MODEL travels in its NEW words, made
-#: by name through the C library (core/gbdt_schema.mojo `gbdt_host_hook`; core/schema/gbdt.json HostGBDT): [6, a
+#: NEW's kind word 6 (lane M-GBDT, pass 3; 2026-12-17 `GradientBoosting.from_text`, which replaced HostGBDT): the
+#: booster (kind 1) whose SAVED MODEL travels in its NEW words, made by name through the C library on the column its
+#: `device` names (gbdt/gbdt_schema.mojo `gbdt_text_model_hook`; core/schema/gbdt.json GradientBoosting.from_text): [6, a
 #: config carrying the loss, THE SAVED MODEL (B the text's byte count, ceil(B / 4) words of four bytes each,
 #: little-endian, features, approx_dim, n_classes (0 None), bias, M, the M category-map words as 2 M exact 32-bit
 #: halves (low, high: a 64-bit key never travels as one float64), the model word count, 0, 0]. NEW makes the state
-#: FITTED by importing them as blocks 0, 2 and 3 through THE ONE IMPORT BODY (`_import`, via `_host_model_import`;
+#: FITTED by importing them as blocks 0, 2 and 3 through THE ONE IMPORT BODY (`_import`, via `_text_model_import`;
 #: audit lane AUDIT-P3-M-GBDT: the lane's own copy of `_import`'s DONE step is gone); a count of 0 makes an unfitted
-#: kind-5 state. Every other caller's kind words are unchanged.
-comptime _KIND_HOST_MODEL = 6
+#: booster. The state is an ordinary GradientBoosting: predict, predict_proba, a later fit (from scratch, with the
+#: saved loss) and every attribute answer as for any fitted GradientBoosting. Every other caller's kind words are
+#: unchanged.
+comptime _KIND_TEXT_MODEL = 6
 
 
 def _kind_word(word: Float64) raises -> Int:
-    """NEW's kind word as the member kind (6 is a HostGBDT, kind 5, with its model in its words)."""
-    if word < 0.0 or word > 6.0 or word != Float64(Int(word)):
-        raise Error("member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4, 5 or 6")
-    if Int(word) == _KIND_HOST_MODEL:
-        return _KIND_HOST
+    """NEW's kind word as the member kind (6 is the booster, kind 1, with its model in its words; 5, the deleted
+    HostGBDT, is refused)."""
+    if word < 0.0 or word > 6.0 or word != Float64(Int(word)) or Int(word) == 5:
+        raise Error("member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4 or 6")
+    if Int(word) == _KIND_TEXT_MODEL:
+        return _KIND_BOOSTER
     return Int(word)
 
 
-def _host_model_span(words: _F64P, count: Int) raises -> List[Int]:
+def _text_model_span(words: _F64P, count: Int) raises -> List[Int]:
     """[first, model word count] of THE SAVED MODEL in NEW words of kind word 6 (before the feature-list tail, its
     word count last); [-1, 0] for any other kind word."""
     var cat = List[Int]()
     var hot = List[Int]()
     var head = _feature_tail(words, count, cat, hot)
     var span: List[Int] = [-1, 0]
-    if Int(words[0]) != _KIND_HOST_MODEL:
+    if Int(words[0]) != _KIND_TEXT_MODEL:
         return span^
     var model_count = Int(words[head - 1]) if head >= 2 else -1
     if model_count < 0 or head - 1 - model_count < 2:
-        raise Error("member ABI: a HostGBDT state's saved model words do not fit its words")
+        raise Error("member ABI: a GradientBoosting.from_text state's saved model words do not fit its words")
     span[0] = head - 1 - model_count
     span[1] = model_count
     return span^
 
 
-def _host_model_import[I: GbdtMemberImage](call: _CallPtr, words: _F64P, first: Int, count: Int) raises:
-    """THE SAVED MODEL of NEW kind word 6 (`_KIND_HOST_MODEL`) imported into the state NEW just made (`call.state`)
+def _text_model_import[I: GbdtMemberImage](call: _CallPtr, words: _F64P, first: Int, count: Int) raises:
+    """THE SAVED MODEL of NEW kind word 6 (`_KIND_TEXT_MODEL`) imported into the state NEW just made (`call.state`)
     through THE ONE IMPORT BODY (`_import`): block FAMILY (the text's int32 words), FAMILY + 2 (the category map's
     int64 words, rebuilt exactly from their 32-bit halves) when it has one, then SCALARS [features, approx_dim,
     n_classes, bias, 0, 0, 0, text bytes, 0] with MEMBER_IMPORT_DONE: the same blocks, checks and words an import of
@@ -482,19 +477,19 @@ def _host_model_import[I: GbdtMemberImage](call: _CallPtr, words: _F64P, first: 
     block, flags and X are the NEW call's again on return. Once per construction; the loops are over the model's
     own words (decoded once, as an import copies them once)."""
     if count < 7:
-        raise Error("member ABI: a HostGBDT state's saved model words are [bytes, text words, features, approx_dim, "
+        raise Error("member ABI: a GradientBoosting.from_text state's saved model words are [bytes, text words, features, approx_dim, "
                     + "n_classes, bias, map count, map halves]")
     var nbytes = Int(words[first])
     var text_words = (nbytes + 3) // 4
     if nbytes < 1 or 1 + text_words + 5 > count:
-        raise Error("member ABI: the HostGBDT model text words are shorter than its byte count")
+        raise Error("member ABI: the GradientBoosting.from_text model text words are shorter than its byte count")
     var packed = List[Int32](length=text_words, fill=Int32(0))
     for k in range(text_words):  # small-loop(the model text's words, once per construction)
         packed[k] = bitcast[DType.int32](UInt32(Int(words[first + 1 + k])))
     var at = first + 1 + text_words
     var map_count = Int(words[at + 4])
     if map_count < 0 or at + 5 + 2 * map_count != first + count:
-        raise Error("member ABI: the HostGBDT category map words do not fit its model words")
+        raise Error("member ABI: the GradientBoosting.from_text category map words do not fit its model words")
     var cat_map = List[UInt64](length=max(map_count, 1), fill=UInt64(0))
     for k in range(map_count):  # small-loop(the category map's words, once per construction)
         var low = UInt64(Int(words[at + 5 + 2 * k]))
@@ -551,9 +546,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var hot = List[Int]()
     var head = _feature_tail(words, count, cat, hot)
     var kind = _kind_word(words[0])
-    # Kind word 6 (lane M-GBDT): THE SAVED MODEL before the feature-list tail, its word count last (`_KIND_HOST_MODEL`);
-    # the config words end where it starts. The model itself is imported after NEW by `_member` (`_host_model_import`)
-    var model = _host_model_span(words, count)
+    # Kind word 6 (lane M-GBDT): THE SAVED MODEL before the feature-list tail, its word count last (`_KIND_TEXT_MODEL`);
+    # the config words end where it starts. The model itself is imported after NEW by `_member` (`_text_model_import`)
+    var model = _text_model_span(words, count)
     if model[0] >= 0:
         head = model[0]
     # Kind 3: the FeatureFreq words before the feature-list tail (module note).
@@ -1314,8 +1309,6 @@ def _table_keys(slot: _SlotPtr, call: _CallPtr, operation: Int, mut held: List[U
     var columns = List[Int]()
     if operation == MEMBER_OP_FIT:
         var kind = slot[].kind
-        if kind == _KIND_HOST:
-            return
         if kind != _KIND_FEATURE_FREQ and kind != _KIND_ORDERED:
             columns = _sorted_unique(slot[].cat_given)
         for c in range(len(columns)):  # small-loop(cat_features): the range is the fit's refusal (`_feature_flags`)
@@ -1528,9 +1521,6 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == _KIND_ORDERED:
         _fit_ordered[I](slot, call)
         return
-    if slot[].kind == _KIND_HOST:
-        # A saved model has no fit (HostGBDT defines none: Python's words for the missing attribute).
-        raise Error("AttributeError: 'HostGBDT' object has no attribute 'fit'")
     _whole(call)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -2427,7 +2417,7 @@ def _widen(src: Int, dst: Int, count: Int):
 
 def _proba(slot: _SlotPtr, call: _CallPtr) raises:
     """`GradientBoosting.predict_proba`: the same routes and dtypes (the
-    classifier's: `_classify`; the regressor has none). HostGBDT (kind 5) runs this same body over its saved
+    classifier's: `_classify`; the regressor has none). A model made by from_text is the booster itself and runs it over its saved
     model, so its answers are GradientBoosting's own bits for the same model text (a MultiClass /
     MultiClassOneVsAll model included: before, it refused those through a flag no caller set)."""
     if slot[].kind == _KIND_CLASSIFIER:
@@ -2437,7 +2427,7 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
         member_unsupported(_name(slot[].kind), MEMBER_OP_PREDICT_PROBA)
     # (audit lane AUDIT-P3-M-GBDT) OrderedRMSE and ExperimentalTwoLevelFeatureFreq inherit
     # GradientBoosting.predict_proba: their loss is RMSE, so they reach its refusal below in its words (before, a
-    # generic unsupported-operation text no Python caller sees); HostGBDT of a regression loss likewise
+    # generic unsupported-operation text no Python caller sees)
     ref loss = slot[].config.loss
     var rows = call[].x.rows
     if _multi_output(loss):
@@ -2511,12 +2501,6 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # `feature_importances_` (lane mf-imp6): float32 1 x features; no
         # rows for an imported model saved without them.
         var n = len(slot[].imp)
-        if n == 0 and slot[].kind == _KIND_HOST and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-            # HostGBDT.feature_importances_ (lane parity-classic2), by name: a model with none (made from its text, or a
-            # file saved without them) refuses in the old door's words (bindings/host_tree_native_door.mojo:415-418);
-            # the index walk (a copy) still answers 0 rows
-            raise Error("AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them "
-                        + "(built from model text, not by GradientBoosting.save after a fit)")
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F32)
     elif block == MEMBER_BLOCK_SCALARS:
         # (parity-main G09) n_classes None is -1 here, so the schema's none_negative answers Python's None
@@ -2571,25 +2555,6 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE builds the model text
     and marks the state fitted."""
     var block = call[].block
-    if (slot[].fitted and block == MEMBER_BLOCK_FEATURE_IMPORTANCES and slot[].kind == _KIND_HOST
-            and (call[].flags & MEMBER_IMPORT_DONE) == 0):
-        # HostGBDT.from_file (lane parity-classic2, core/host_forest_admit.mojo `host_gbdt_from_file`): a HostGBDT is
-        # fitted at NEW (THE SAVED MODEL of its words), so the file's feature importances arrive AFTER completion
-        # (ArchiveLoad.after): they are set on the fitted model, never clearing it. Only this block, only a HostGBDT,
-        # only without MEMBER_IMPORT_DONE (every other import walk is unchanged: its first block clears)
-        var n_after = call[].x.rows * call[].x.cols
-        if n_after != slot[].features:
-            raise Error("member ABI: a HostGBDT's feature importances hold one value per input feature")
-        slot[].imp = List[Float32](length=n_after, fill=Float32(0.0))
-        if n_after > 0:
-            if call[].x.dense_host(MEMBER_F64):
-                var wide = _F64P(unsafe_from_address=call[].x.data)
-                for c in range(n_after):  # small-loop(one word per input column: the import narrowing, once per load)
-                    slot[].imp[c] = Float32(wide[c])
-            else:
-                _dense(call[].x, MEMBER_F32, "a fitted block")
-                unsafe_memcpy(dest=slot[].imp.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=n_after)
-        return
     if slot[].fitted:
         _clear[I](slot)
     var view = call[].x
@@ -2673,7 +2638,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if len(slot[].imp) != 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the Gbdt feature importances block holds " + String(len(slot[].imp))
                     + " values for " + String(slot[].features) + " features")
-    if slot[].kind != _KIND_BOOSTER and slot[].kind != _KIND_HOST and slot[].dim != 1:
+    if slot[].kind != _KIND_BOOSTER and slot[].dim != 1:
         raise Error("member ABI: a " + _name(slot[].kind) + " state has one model dimension")
     # A CTR model without its category map (a file saved without one) is imported as GradientBoosting's own
     # predict serves it: its columns read as numbers (wave 4f; the import refused it before).
@@ -2703,8 +2668,8 @@ def _capabilities(kind: Int, loss: String) -> Int:
     # same resident registry; their own work is host loops over plain words.
     # MEMBER_CAN_IMPORTANCES (lane mf-imp6): every fitting kind computes
     # `feature_importances_` at FIT (MEMBER_BLOCK_FEATURE_IMPORTANCES), so RFE
-    # reads it (core/prep_select_run.mojo `rfe_member_source`). HostGBDT
-    # (predict-only) exports it when its file carried it, without the bit.
+    # reads it (core/prep_select_run.mojo `rfe_member_source`). A model loaded or made by from_text
+    # exports what its file carried.
     # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-trees2b): the
     # three fitting kinds 0..2 on a route whose resident predict reads THE
     # FOLD X WORD (`_route_slot_x`); `_fold_op`. Answered by `_member` (the
@@ -2718,13 +2683,6 @@ def _capabilities(kind: Int, loss: String) -> Int:
         return mask | MEMBER_CAN_SCORE
     if kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED:
         return mask
-    if kind == _KIND_HOST:
-        # Predict-only (a saved model): no fit, no weights; its proba for every loss GradientBoosting's has one
-        # (the two binary losses and the two multi-output ones: `_proba`, the same body).
-        var host = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
-        if _binary(loss) or _multi_output(loss):
-            return host | MEMBER_CAN_PREDICT_PROBA
-        return host
     if _multi_output(loss) or _binary(loss):
         mask |= MEMBER_CAN_PREDICT_PROBA
     return mask
@@ -2769,13 +2727,13 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a Gbdt member needs its parameter words")
         var words = _F64P(unsafe_from_address=call[].params)
         call[].state = _mint(words, call[].param_count)
-        if Int(words[0]) == _KIND_HOST_MODEL:
-            # THE SAVED MODEL of a HostGBDT made by name: imported through `_import` (one body); a refused model
+        if Int(words[0]) == _KIND_TEXT_MODEL:
+            # THE SAVED MODEL of GradientBoosting.from_text: imported through `_import` (one body); a refused model
             # frees the new state, so no live state is left behind
-            var model = _host_model_span(words, call[].param_count)
+            var model = _text_model_span(words, call[].param_count)
             if model[1] > 0:
                 try:
-                    _host_model_import[I](call, words, model[0], model[1])
+                    _text_model_import[I](call, words, model[0], model[1])
                 except error:
                     var made = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
                     _clear[I](made)
@@ -2819,12 +2777,10 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             call[].out_cols = 1
             call[].out_dtype = MEMBER_I64
             return 0
-        if call[].flags == MEMBER_OP_PREDICT_PROBA and (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED or (
-                kind == _KIND_HOST and not _binary(loss) and not _multi_output(loss))):
+        if call[].flags == MEMBER_OP_PREDICT_PROBA and (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED):
             # lane fix-trees-meta (smoke 2afcec3334: their predict_proba refused in other words, "a OrderedRMSE member
             # has no predict_proba"): they inherit GradientBoosting.predict_proba, whose RMSE fit is refused in
-            # `_proba`'s words; the sizing refuses in the same words before any buffer is made. HostGBDT of a loss
-            # with no probabilities likewise (`_proba` is its body too)
+            # `_proba`'s words; the sizing refuses in the same words before any buffer is made
             raise Error(_proba_loss_refusal(loss))
         if kind == _KIND_CLASSIFIER:
             # Two classes, one model dimension, before and after a fit.

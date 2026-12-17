@@ -17,9 +17,9 @@ comptime GBDT_KIND_BOOSTER = 1
 comptime GBDT_KIND_REGRESSOR = 2
 comptime GBDT_KIND_FEATURE_FREQ = 3
 comptime GBDT_KIND_ORDERED = 4
-comptime GBDT_KIND_HOST = 5
-#: NEW's kind word of a HostGBDT whose saved model travels in its words (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`)
-comptime GBDT_KIND_HOST_MODEL = 6
+
+#: NEW's kind word of GradientBoosting.from_text: the booster with its saved model in its words (gbdt/gbdt_member.mojo `_KIND_TEXT_MODEL`; kind 5, HostGBDT, deleted 2026-12-17)
+comptime GBDT_KIND_TEXT_MODEL = 6
 
 
 def _same(a: SchemaValue, b: SchemaValue) -> Bool:

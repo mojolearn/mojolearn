@@ -6,7 +6,7 @@ source into the NEW words, with the door's construct-time checks in their order 
 (bindings/trees_import_door.mojo `_construct` :79-92): exactly one of model_file and model_str, each a str. Words
 [2] 1 for a path / 0 for the text, [3] its UTF-8 byte count, [4 ..] its bytes eight per word
 (core/cluster_member_words.mojo `member_words_append_text`). The model text travels in the setup words, one copy per
-construction (HostGBDT's form: core/gbdt_schema.mojo `gbdt_host_hook`); the file of a path is read by the glue's
+construction (GradientBoosting.from_text's form: gbdt/gbdt_schema.mojo `gbdt_text_model_hook`); the file of a path is read by the glue's
 load (XT_IMPORT_LOAD reads a path itself, as the door hands it). Pure: no state; once per construction."""
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse

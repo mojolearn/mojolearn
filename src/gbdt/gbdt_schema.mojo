@@ -4,7 +4,7 @@
 M-GBDT; docs/plans/SCHEMA_READER_SPEC.md 4.2 "the GBDT validator pass"): the cross-parameter validator of the gradient
 boosting learner (`gbdt_store`, 36 rule groups), its packer (the member's NEW words, `gbdt_config_words`), the fit's
 own option-table and multi-target refusals, the subclasses' checks and words (OrderedRMSE, ExperimentalTwoLevel-
-FeatureFreq), HostGBDT's construction from a saved model's fields, and the CatBoost / XGBoost / LightGBM parameter
+FeatureFreq), GradientBoosting.from_text's construction from a saved model's fields (was HostGBDT), and the CatBoost / XGBoost / LightGBM parameter
 names (the alias table). ONE BODY: everything the Python doors decide over these classes' named values is decided
 here; the doors (bindings/trees_public_gbdt_fit_door.mojo `_gbdt_store` / `gbdt_config` / `_gbdt_check_constraints`,
 bindings/trees_public_gbdt_door.mojo `ordered_option_values`, bindings/member_gbdt_boundary_door.mojo
@@ -37,9 +37,9 @@ again with False, so the packer is total over any values):
                              border_count, learning_rate, l2_leaf_reg, 0, 0].
   gbdt_feature_freq_hook     ExperimentalTwoLevelFeatureFreq `sources` (stage construct): S2 and the kind-3 words
                              [3, config, learning rate, l2_leaf_reg, random_state, the S source columns, S, 0, 0].
-  gbdt_host_hook             HostGBDT `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and
+  gbdt_text_model_hook       GradientBoosting.from_text `text` (stage construct): the old HostGBDT door's checks in order and
                              the words of NEW kind word 6 [6, config carrying the loss, THE SAVED MODEL, its count,
-                             0, 0] (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`): the member imports the model at NEW
+                             0, 0] (gbdt/gbdt_member.mojo `_KIND_TEXT_MODEL`): the booster imports the model at NEW
                              through `_import`; category_map exact (its 64-bit words as 32-bit halves; given as text,
                              or as an array only of words |x| <= 2**53).
 
@@ -65,7 +65,7 @@ the two apart in Python; cat_features / one_hot_features / sources go through in
 monotone signs through float(), where 2 and 2.0 are one value. So the one difference left is a column index given
 as a whole float in a constraint list, which Python refuses and C reads as the index. An INTEGERS value (C
 MOJOLEARN_VALUE_INTEGERS, ABI 10 decision (c); SchemaValue `exact`) carries its elements as int64: `_items` reads
-them as ints by their kind (exact above 2**53 too) and `_category_map_words` takes HostGBDT's map words from them
+them as ints by their kind (exact above 2**53 too) and `_category_map_words` takes from_text's map words from them
 whole (sfix-gbdt). So cat_features / one_hot_features / sources / a constraint's indices / category_map are each
 given exactly as INTEGERS; the float64 forms above stay accepted as before.
 SCHEMA FLAG `hook_default` (core/schema/gbdt.json, on reg_alpha and od_type; read by core/member_schema.mojo `_param`):
@@ -103,7 +103,7 @@ from core.seed_u64 import seed_word_of
 # split-seams-a; moved unchanged, model-free)
 from core.gbdt_names import (
     GBDT_KIND_CLASSIFIER, GBDT_KIND_BOOSTER, GBDT_KIND_REGRESSOR, GBDT_KIND_FEATURE_FREQ, GBDT_KIND_ORDERED,
-    GBDT_KIND_HOST, GBDT_KIND_HOST_MODEL, _same, GbdtNames, gbdt_schema_names,
+    GBDT_KIND_TEXT_MODEL, _same, GbdtNames, gbdt_schema_names,
 )
 
 # ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
@@ -1413,7 +1413,7 @@ def gbdt_feature_freq_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
     words.append(0.0)
 
 
-# ---------------------------------------------------------------- HostGBDT (bindings/host_tree_native_door.mojo:287)
+# ---------------------------------------------------------------- GradientBoosting.from_text, was HostGBDT (bindings/host_tree_native_door.mojo:287)
 
 
 def _host_value(e: SchemaEstimator, finals: List[SchemaValue], name: String) -> SchemaValue:
@@ -1467,7 +1467,7 @@ def _category_map_text(text: String) raises -> List[UInt64]:
 
 
 def _category_map_words(v: SchemaValue) raises -> List[UInt64]:
-    """HostGBDT's `category_map` as the map's exact 64-bit words (bindings/host_archive_helpers_door.mojo:115: the
+    """GradientBoosting.from_text's `category_map` as the map's exact 64-bit words (bindings/host_archive_helpers_door.mojo:115: the
     saved `<i8` words, never cast): None no map; TEXT the words in decimal (`_category_map_text`); an ARRAY / NUMBERS
     only when every element is a whole number a float64 holds exactly (|x| <= 2**53), else refused in words naming
     the text form: a map's keys are 64-bit words above 2**53 (gbdt/data/category_map.mojo THE KEY), which a float64
@@ -1496,12 +1496,12 @@ def _category_map_words(v: SchemaValue) raises -> List[UInt64]:
     return out^
 
 
-def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
-                   validate: Bool) raises:
-    """HostGBDT `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and words (the estimator
-    name, the scalar conversions, the class's losses, the parse of the text, the three agreements), then the kind-5
+def gbdt_text_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                         validate: Bool) raises:
+    """GradientBoosting.from_text `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and words (the estimator
+    name, the scalar conversions, the class's losses, the parse of the text, the three agreements), then the kind-6
     words [6, a config carrying the loss, THE SAVED MODEL, its word count, 0, 0] (gbdt/gbdt_member.mojo
-    `_KIND_HOST_MODEL`: the member imports it at NEW through its one import body: text bytes, features, approx_dim,
+    `_KIND_TEXT_MODEL`: the booster imports it at NEW through its one import body: text bytes, features, approx_dim,
     n_classes (0 None), bias, the category map's words as exact 32-bit halves). The model travels in the setup words:
     a copy of the text per construction (the record keeps the named values and the words for its life: MERGE NOTE
     of ~/mojolearn-evidence/briefs-20261206/audit-p3-m-gbdt-RESULT.md)."""
@@ -1551,7 +1551,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             raise Error("archive bias disagrees with model text")
         # The class count of a multi-output classification model is fixed by its text (MultiClass keeps one score per
         # class but the last, MultiClassOneVsAll one per class: gbdt/gbdt_member.mojo's fit sets classes so): given,
-        # it must agree; None, it is read from the text, so HostGBDT.predict_proba answers one column per class.
+        # it must agree; None, it is read from the text, so its predict_proba answers one column per class.
         var text_classes = parsed_dim + 1 if loss == "MultiClass" else (parsed_dim if loss == "MultiClassOneVsAll" else 0)
         if not _is_none(classes):
             model_classes = _py_int(classes)
@@ -1566,7 +1566,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
         map_words = List[UInt64]()
     var config = GbdtConfig()
     config.loss = loss.copy()
-    _put_words(words, GBDT_KIND_HOST_MODEL, config)
+    _put_words(words, GBDT_KIND_TEXT_MODEL, config)
     # THE SAVED MODEL (gbdt/gbdt_member.mojo GB_HOST_MODEL): [the text's byte count B, ceil(B / 4) words of four bytes
     # each (little-endian, zero padded: the export's text block form, exact in a float64), features, approx_dim,
     # n_classes (0: None), bias, the category map's word count M, its 2 M halves, then the model word count]; a text the

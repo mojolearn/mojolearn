@@ -28,9 +28,8 @@ Mojo defect that drops kernels as one module grows (bindings/_mojolearn_gbdt.moj
 kernel count is compared against the `_mojolearn_gbdt` image's before the GPU library ships (the lane's RESULT, RUN
 OWED; the L40S digests of the C smoke equal the host's).
 
-HostGBDT (NEW kind word 6, core/schema/gbdt.json): CPU inference for a saved model, as its Python class: routed on the
-CPU column; a GPU library refuses it in words naming the CPU library (the kind rule below). Every other kind is served
-on both columns.
+Every kind is served on both columns: GradientBoosting.from_text (NEW kind word 6, the deleted HostGBDT's successor)
+is the booster on the column its `device` names (2026-12-17: the kind rule that sent it to the CPU column is gone).
 
 `fast`: Gbdt has a fast tier (docs/plans/FAST_PASS_TREES_2026-12-02.tsv row GradientBoosting): a fast library compiles
 these entries in fast mode; an identical library answers `fast` with its identical kernels (core/member_route_rule.mojo).
@@ -39,7 +38,7 @@ Cost: a metadata operation (a handful of word writes, no call, no lookup); resol
 per public call where the C library re-plans, never per row. Serial by nature. SECOND BINARY: none of this holds state
 (the member's state store is gbdt/gbdt_member.mojo's own, one per image, as before).
 """
-from core.device_route import DeviceRoute, DEVICE_CPU
+from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_COUNT
@@ -59,8 +58,6 @@ from gbdt.gbdt_gpu_native_entry import gbdt_gpu_entry_native, _GbdtMemberGpuImag
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime P3GBDT_ROUTE_FAMILIES = "Gbdt (16)"
-#: core/schema/gbdt.json HostGBDT "kind" (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`)
-comptime _KIND_HOST_MODEL = 6
 
 
 def p3gbdt_route_serves(family: Int) -> Bool:
@@ -81,7 +78,7 @@ def p3gbdt_route_row(mode: Int, vendor: Int, entry: EntryRef) -> DeviceRoute:
 
 def p3gbdt_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request these rows cannot route, or "": the resolver's own order (family, device,
-    vendor, mode), then the kind rule (HostGBDT on a GPU column). No state, no call."""
+    vendor, mode). No state, no call."""
     if family < 0 or family >= MEMBER_FAMILY_COUNT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     if not p3gbdt_route_serves(family):
@@ -96,14 +93,6 @@ def p3gbdt_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
     refusal = member_route_mode_refusal(mode)
     if refusal.byte_length() > 0:
         return refusal^
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if kind == _KIND_HOST_MODEL:
-            # HostGBDT is CPU inference for a saved model: it runs in the CPU column's library. Lane dev-cpu-audit
-            # (2026-12-09; decided item 8): the shared device='cpu' words, which carry MEMBER_ROUTE_CPU_FORWARD_MARK, so
-            # the GPU library's C entries forward the call (a construction AND a load of a HostGBDT model file) to the
-            # CPU column's library beside it, as the old package ran it on the host images beside a GPU set (was a
-            # NotImplementedError of its own: a load through a GPU library was refused)
-            return member_route_device_refusal(DEVICE_CPU)
     return String("")
 
 
