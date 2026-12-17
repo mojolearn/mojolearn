@@ -325,8 +325,8 @@ def fn_refuse_multilabel(cols: Int, name: String, caller: String) raises:
     byte count (THE ONE LIST "TEXT array input"): its callers pass 1 for it (`fn_label_cols`)."""
     if cols > 1:
         raise Error("NotImplementedError: mojolearn " + caller + ": " + name
-                    + " is 2-D; multilabel-indicator targets are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), "
-                    + "only binary and multiclass 1-D labels")
+                    + " is 2-D; multilabel-indicator targets are not implemented; "
+                    + "pass binary or multiclass 1-D labels")
 
 
 def fn_label_cols(cols: Int, dtype: Int) -> Int:
@@ -644,10 +644,8 @@ def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut
         held = List[Int32](unsafe_uninit_length=max(n, 1))  # every word is written by the narrowing
         if not admitted_narrow_i32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address), n,
                                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))):
-            raise Error("ValueError: mojolearn metrics: " + name + " does not fit in int32; the implemented "
-                        + "kernels are the int32 instantiation (the int64 overload of "
-                        + "adjusted_rand_index is the same code at a wider type and is "
-                        + "not instantiated, metrics/NOT_IMPLEMENTED.tsv)")
+            raise Error("ValueError: mojolearn metrics: " + name + " does not fit in int32; labels are read "
+                        + "as 32-bit integers, so relabel them to values in [-2**31, 2**31)")
         return Int(held.unsafe_ptr())
     # audit-p3-f1b: an array's words are the exact-vector loader's (bindings/metrics_vector_input_pyapi_unpack.mojo
     # `metric_i32_vector`:42-43: the ndarray's dtype str), not the list loader's `mc_dtype_name` ("buffer format 'f'",

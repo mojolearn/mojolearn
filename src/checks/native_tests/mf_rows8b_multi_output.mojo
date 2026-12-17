@@ -46,8 +46,7 @@ from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 8
 comptime _MULTILABEL_WORDS = ("NotImplementedError: mojolearn accuracy_score: y_true is 2-D; multilabel-indicator "
-                              + "targets are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), only binary and "
-                              + "multiclass 1-D labels")
+                              + "targets are not implemented; pass binary or multiclass 1-D labels")
 
 
 def _route() -> MetricRoute:

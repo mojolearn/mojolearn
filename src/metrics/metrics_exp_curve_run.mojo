@@ -323,7 +323,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
     if avg == AP_SAMPLES:
         # the door's multiclass refusal (a side of at most two classes took the binary curve above)
         raise Error("NotImplementedError: mojolearn average_precision_score: average='samples' applies to "
-                    + "multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)")
+                    + "multilabel targets, which are not implemented; pass another average")
     if cols < 2:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 2-D, got shape (" + String(n) + ",)")
     if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n * cols):

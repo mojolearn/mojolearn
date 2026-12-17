@@ -3380,8 +3380,8 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             slot[].fitted = True
         return
     if not call[].route.has_third:
-        raise Error("NotImplementedError: mojolearn core: this library's route holds no " + owner + " operations "
-            + "table (core/member_route_rows_p3nbr.mojo)")
+        raise Error("NotImplementedError: mojolearn core: this library was built without the " + owner
+            + " operations (an internal error of this build; please report it)")
     var entry = call[].route.third.call
     var on_device = call[].route.vendor != 0
     if operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT:

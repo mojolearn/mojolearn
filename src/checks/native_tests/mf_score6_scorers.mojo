@@ -356,7 +356,7 @@ def check_samples() raises:
     var words = _refusal(msel_scorer_row(msel_scorer_code("f1_macro", False), opts, Int(sels.unsafe_ptr())),
                          List[String](), Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), 4, 3, 1, -1)
     require(words == "NotImplementedError: mojolearn precision_recall_fscore_support: average='samples' applies to "
-            + "multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)", "samples: " + words)
+            + "multilabel targets, which are not implemented; pass another average", "samples: " + words)
     _ = len(t)
     _ = len(p)
     _ = len(sels)

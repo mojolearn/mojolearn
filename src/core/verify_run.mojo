@@ -1282,7 +1282,7 @@ def _ref_value(r: VerifyRef, held: List[Int], lane_handle: Int = 0) raises -> Sc
             continue
         if at < 0 or at >= len(held):
             raise Error("RuntimeError: " + _WORDS + r.param + " names make " + String(at) + " of "
-                + String(len(held)) + ": run python3 tools/ops/gen_verify_table.py")
+                + String(len(held)) + " (an internal error: the tables of this build disagree; please report it)")
         handles.append(Int64(held[at]))
     return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST if r.is_list else SCHEMA_VALUE_ESTIMATOR, handles^, r.names.copy())
 
@@ -1406,8 +1406,8 @@ def _csr_words_of(base: Int, count: Int, shape: List[Int64], key: String) raises
     """`_csr_words` over `count` bytes at `base` (a call's own copy of a CSR array's bytes). A byte count that is not
     the header's is refused in words."""
     if len(shape) != 2 or count < VERIFY_CSR_HEAD or base == 0:
-        raise Error("RuntimeError: " + _WORDS + "the CSR array '" + key + "' has no [rows, cols] or no header: run "
-            + "python3 tools/ops/gen_verify_table.py")
+        raise Error("RuntimeError: " + _WORDS + "the CSR array '" + key + "' has no [rows, cols] or no header "
+            + "(an internal error: the tables of this build disagree; please report it)")
     var head = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=base)
     var nnz = Int(head[0])
     var value_dtype = Int(head[1])
@@ -1418,7 +1418,7 @@ def _csr_words_of(base: Int, count: Int, shape: List[Int64], key: String) raises
     var cols = Int(shape[1])
     if nnz < 0 or count != VERIFY_CSR_HEAD + nnz * vw + nnz * iw + (rows + 1) * iw:
         raise Error("RuntimeError: " + _WORDS + "the CSR array '" + key + "' holds " + String(count)
-            + " bytes, not its header's: run python3 tools/ops/gen_verify_table.py")
+            + " bytes, not its header's (an internal error: the tables of this build disagree; please report it)")
     var words = List[Int64](length=MEMBER_SPARSE_WORDS, fill=Int64(0))
     words[0] = Int64(MEMBER_SPARSE_CSR)
     words[1] = Int64(rows)
@@ -2656,8 +2656,7 @@ def _peer_lock_free(lane: VerifyLane, held: List[Int]) raises:
     if not free:
         raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + mk.estimator + ": its calls through the C "
             + "library would wait for the process lock (or a state's lock) this verify's thread holds while it waits "
-            + "for the peer (core/process_lock.mojo R1): a loopback peer is of a MOJOLEARN_GIL_FREE kind and names no "
-            + "state-locked state")
+            + "for the peer: a loopback peer is of a MOJOLEARN_GIL_FREE kind and names no state-locked state")
 
 
 def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
@@ -2686,8 +2685,8 @@ def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
     if (own_mask & MEMBER_GIL_FREE) == 0 or (own_mask & MEMBER_STATE_LOCKED) != 0:
         _free_handle(made)  # (a free takes no lock: docstring)
         raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + mk.estimator + " is of a kind whose calls "
-            + "through the C library wait for a lock this verify's thread holds while it waits for the peer "
-            + "(core/process_lock.mojo R1): a loopback peer is of a MOJOLEARN_GIL_FREE kind")
+            + "through the C library wait for a lock this verify's thread holds while it waits for the peer: a "
+            + "loopback peer is of a MOJOLEARN_GIL_FREE kind")
     try:
         var none = True  # the peer is never tampered with: the lane's call's inputs are
         var done = _run_method(made, lane.peer_method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
@@ -3715,7 +3714,7 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
             if not _documented_not_held(found[].record.name, skip[k]):
                 raise Error("ValueError: " + _WORDS + lane_name + ": the model file of " + found[].record.name
                     + " declares '" + skip[k] + "' not held, which no documented load contract of the class lists "
-                    + "(core/verify_run.mojo `_documented_not_held`): the file loses a fitted attribute")
+                    + "as one a saved model may leave out: the file loses a fitted attribute")
         again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
         want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)
         if again.whole != want.whole:

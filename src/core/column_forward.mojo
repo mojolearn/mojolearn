@@ -253,12 +253,12 @@ def _open_library(path: String, directory: String, target: Int) raises -> OwnedD
         if target == COLUMN_FORWARD_IDENTICAL:
             raise Error("RuntimeError: mojolearn core: " + _what(target) + ", which this fast "
                 + member_route_column_name() + " library loads from its own directory: " + path + " could not be "
-                + "loaded (" + String(problem) + "). Install this column's identical library in " + directory
-                + " (the build's tools/ops/capi_build.sh with the identical mode), or leave numeric_mode=None")
-        raise Error("RuntimeError: mojolearn core: device='cpu' runs in the CPU column's library " + _cpu_file_name()
+                + "loaded (" + String(problem) + "). Install the identical-mode library of the same Mojolearn "
+                + "version for this device in " + directory + ", or leave numeric_mode=None")
+        raise Error("RuntimeError: mojolearn core: device='cpu' runs in the CPU library " + _cpu_file_name()
             + ", which this " + member_route_column_name() + " library loads from its own directory: " + path
-            + " could not be loaded (" + String(problem) + "). Install the CPU column's library " + _cpu_file_name()
-            + " in " + directory + " (the build's tools/ops/capi_build.sh --target host), or leave device=None to "
+            + " could not be loaded (" + String(problem) + "). Install the CPU library " + _cpu_file_name()
+            + " of the same Mojolearn version in " + directory + ", or leave device=None to "
             + "run on this library's device")
 
 

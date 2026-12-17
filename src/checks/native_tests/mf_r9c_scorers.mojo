@@ -65,8 +65,8 @@ def _near(got: Float64, want: Float64, what: String) raises:
 
 
 def _not_implemented(caller: String) -> String:
-    return ("NotImplementedError: mojolearn " + caller + ": y_true is 2-D; multilabel-indicator targets are NOT "
-            + "IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), only binary and multiclass 1-D labels")
+    return ("NotImplementedError: mojolearn " + caller + ": y_true is 2-D; multilabel-indicator targets are not "
+            + "implemented; pass binary or multiclass 1-D labels")
 
 
 def _number_sels(values: List[Float32]) -> List[Int32]:

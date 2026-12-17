@@ -4347,8 +4347,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         # parallel scan of the dense float32 y per score call (core/host_finite_scan.mojo), before the predict
         if y.rows > 0 and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data),
                                                   y.rows * targets):
-            raise Error("mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF "
-                + "ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel")
+            raise Error("mojolearn metrics: y_true contains NaN or infinity; remove or replace the non-finite "
+                + "values first")
         var predicted = List[Float32](unsafe_uninit_length=rows * targets)
         # a member whose predict writes float64 (VotingRegressor, BaggingRegressor, a MultiOutputRegressor over a float64
         # base, a StackingRegressor whose final estimator writes float64) refuses a float32 dst: it writes its own

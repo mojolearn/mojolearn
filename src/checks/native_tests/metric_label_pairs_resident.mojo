@@ -396,8 +396,8 @@ def _trust_refusal_case() raises:
     e[77] = bitcast[DType.float32](UInt32(0x7FC00000))
     var se = _put_words(Int(e.unsafe_ptr()), TN * TD)
     var raised = False
-    var words = String("mojolearn trustworthiness: X_embedded contains NaN or infinity; refused here ")
-    words += "(metrics/README.md HAND-OFF ask 3)"
+    var words = String("mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or ")
+    words += "replace the non-finite values first"
     try:
         var ints: List[Int] = [TN, TM, TD, 5, 512, 0]
         _ = _run(MS_TRUST, [Int(x.unsafe_ptr()), 0], [-1, se], ints, List[Float64](), List[Int]())

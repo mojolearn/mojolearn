@@ -386,8 +386,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         if ints[5] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_trustworthiness`) for an X it never saw on the host
             inputs.scan_f32(dx, n * m, False, 0)
-            _refuse(inputs.flags(), 0, "mojolearn trustworthiness: X contains NaN or infinity; refused here "
-                    + "(metrics/README.md HAND-OFF ask 3)")
+            _refuse(inputs.flags(), 0, "mojolearn trustworthiness: X contains NaN or infinity; remove or replace "
+                    + "the non-finite values first")
         var trace = IdentityTrace()
         var emb = List[Float32]()
         var r: Tuple[Int64, List[UInt32]]
@@ -396,8 +396,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
             # (`emb_dev_addr`), refused here when not finite, as the door refuses a host one
             var de = _floats_in(inputs, 0, slots[1], n * d)
             inputs.scan_f32(de, n * d, False, 1)
-            _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; refused here "
-                    + "(metrics/README.md HAND-OFF ask 3)")
+            _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or "
+                    + "replace the non-finite values first")
             r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False,
                                             Int(de.unsafe_ptr()))
             _ = de^

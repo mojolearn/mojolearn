@@ -535,7 +535,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                     + "or set pos_label to 1.")
     if avg == FN_AVG_SAMPLES:
         raise Error("NotImplementedError: mojolearn average_precision_score: average='samples' applies to "
-                    + "multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)")
+                    + "multilabel targets, which are not implemented; pass another average")
     _score_dims(q, caller, "y_score", 2)
     var k = q[FI_COLS]
     if lab.classes.count() != k:
