@@ -41,9 +41,10 @@ policy's units (one a word, a network compare-exchange, a tile, a group, a
 row) are GPU threads here and host tasks in the host arm (autograd/
 generation_host.mojo, `Exec.gen_pick`), the same unit bodies, so the CPU
 column's `CausalLM.generate` is the same `Program.decode` with the same
-tokens as the GPUs'. A row's minimum over its tiles or lanes is one block of
-_TPB threads (an integer minimum: the same as the host's loop). Not
-differentiable.
+tokens as the GPUs'. A row's sums and minimums over its tiles or lanes go
+up the policy's tree (SAMPLE_FAN children a node, one launch a level below
+the root, the root one thread a row): no thread's loop grows with the
+vocabulary. Not differentiable.
 """
 from std.math import isfinite
 from std.memory import bitcast, stack_allocation
@@ -53,11 +54,10 @@ from max.gpu.sync import barrier
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from transformer.generation_sampling_f32 import (
-    SAMPLE_NONE, SAMPLE_FIND_COUNT, SAMPLE_FIND_DRAW, sampling_sort_length, sampling_tiles, sampling_groups,
+    SAMPLE_FIND_COUNT, SAMPLE_FIND_DRAW, sampling_sort_length, sampling_tiles, tree_levels, tree_size,
     sampling_sort_words, sampling_work_words, sampling_row_result, sampling_pack_unit, sampling_stage_unit,
-    sampling_tile_unit, sampling_group_unit, sampling_total_unit, sampling_find_unit, sampling_count_finish,
-    sampling_pick_finish, sampling_tile_word, greedy_lane_unit, greedy_lane_key, greedy_lane_index, greedy_replaces,
-    greedy_row_finish,
+    sampling_tile_unit, sampling_scan_unit, sampling_total_unit, sampling_find_unit, sampling_min_unit,
+    sampling_count_finish, sampling_pick_finish, greedy_lane_unit, greedy_level_unit, greedy_row_unit,
 )
 
 comptime OPS_LM_PICK = 85
@@ -146,16 +146,22 @@ def _gen_tile_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, l: Int32
         sampling_tile_unit(t, logits, ids, work, Int(b), Int(v), Int(l), Int(lp), Int(keep), temperature)
 
 
-def _gen_group_kernel(work: FP, b: Int32, v: Int32, n: Int32):
+def _gen_scan_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
     var t = _unit()
     if t < Int(n):
-        sampling_group_unit(t, work, Int(b), Int(v))
+        sampling_scan_unit(t, work, Int(b), Int(v), Int(k))
 
 
-def _gen_total_kernel(work: FP, b: Int32, v: Int32, keep: Int32, top_p: Float32):
-    var r = _unit()
-    if r < Int(b):
-        sampling_total_unit(r, work, Int(b), Int(v), Int(keep), top_p)
+def _gen_min_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_min_unit(t, work, Int(b), Int(v), Int(k))
+
+
+def _gen_greedy_level_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        greedy_level_unit(t, work, Int(b), Int(v), Int(k))
 
 
 def _gen_find_kernel(work: FP, b: Int32, v: Int32, keep: Int32, which: Int32, n: Int32):
@@ -176,102 +182,33 @@ def _lm_publish_kernel(rows: FP, ids: FP, work: FP, b: Int32, v: Int32, pad: Int
         lm_publish_unit(r, rows, ids, work, Int(b), Int(v), pad)
 
 
-# ---------------------------------------------------------------- one block a row: a minimum over its tiles
+# ---------------------------------------------------------------- one thread a row: the tree's root (SAMPLE_FAN children)
+
+def _gen_total_kernel(work: FP, b: Int32, v: Int32, keep: Int32, top_p: Float32):
+    var r = _unit()
+    if r < Int(b):
+        sampling_total_unit(r, work, Int(b), Int(v), Int(keep), top_p)
+
 
 def _gen_count_kernel(work: FP, rows: FP, b: Int32, v: Int32, keep: Int32, seed: UInt64):
-    # Row block_idx.x: the lowest bad id and the lowest rank reaching the limit, then count and the draw's
-    # target at (seed, row, position) (the position from the rows state: no host read).
-    var r = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var bb = Int(b)
-    var vv = Int(v)
-    var nt = sampling_tiles(vv)
-    var bads = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var hits = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var bad = _NONE
-    var hit = _NONE
-    var g = tid
-    while g < nt:
-        bad = min(bad, Int32(sampling_tile_word(work, bb, vv, r, g, True)))
-        hit = min(hit, Int32(sampling_tile_word(work, bb, vv, r, g, False)))
-        g += _TPB
-    bads[tid] = bad
-    hits[tid] = hit
-    barrier()
-    var width = _TPB // 2
-    while width > 0:
-        if tid < width:
-            bads[tid] = min(bads[tid], bads[tid + width])
-            hits[tid] = min(hits[tid], hits[tid + width])
-        barrier()
-        width //= 2
-    if tid == 0:
-        var position = Int(_w(rows, 3 * bb + 2))
-        sampling_count_finish(r, work, bb, vv, Int(keep), seed, r, position, Int(bads[0]), Int(hits[0]))
+    # Row r: the root of the count search's minimum, then count and the draw's target at (seed, row, position)
+    # (the position from the rows state: no host read).
+    var r = _unit()
+    if r < Int(b):
+        var position = Int(_w(rows, 3 * Int(b) + 2))
+        sampling_count_finish(r, work, Int(b), Int(v), Int(keep), seed, r, position)
 
 
 def _gen_pick_kernel(work: FP, ids: FP, b: Int32, v: Int32, lp: Int32):
-    var r = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var bb = Int(b)
-    var vv = Int(v)
-    var nt = sampling_tiles(vv)
-    var hits = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var hit = _NONE
-    var g = tid
-    while g < nt:
-        hit = min(hit, Int32(sampling_tile_word(work, bb, vv, r, g, False)))
-        g += _TPB
-    hits[tid] = hit
-    barrier()
-    var width = _TPB // 2
-    while width > 0:
-        if tid < width:
-            hits[tid] = min(hits[tid], hits[tid + width])
-        barrier()
-        width //= 2
-    if tid == 0:
-        sampling_pick_finish(r, work, ids, bb, vv, Int(lp), Int(hits[0]))
+    var r = _unit()
+    if r < Int(b):
+        sampling_pick_finish(r, work, ids, Int(b), Int(v), Int(lp))
 
 
 def _gen_greedy_row_kernel(work: FP, b: Int32, v: Int32):
-    # Row block_idx.x: the lowest-index maximum over its lanes (an integer (key, id) reduction: the same pick at
-    # any split) and the lowest non-finite id.
-    var r = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var bb = Int(b)
-    var vv = Int(v)
-    var nt = sampling_tiles(vv)
-    var keys = stack_allocation[_TPB, UInt32, address_space=AddressSpace.SHARED]()
-    var indices = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var bads = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var best_key = UInt32(0)
-    var best = SAMPLE_NONE
-    var bad = _NONE
-    var g = tid
-    while g < nt:
-        var kg = greedy_lane_key(work, bb, vv, r, g)
-        var ig = greedy_lane_index(work, bb, vv, r, g)
-        if greedy_replaces(best_key, best, kg, ig):
-            best_key = kg
-            best = ig
-        bad = min(bad, Int32(sampling_tile_word(work, bb, vv, r, g, True)))
-        g += _TPB
-    keys[tid] = best_key
-    indices[tid] = Int32(best)
-    bads[tid] = bad
-    barrier()
-    var active = _TPB // 2
-    while active > 0:
-        if tid < active:
-            if greedy_replaces(keys[tid], Int(indices[tid]), keys[tid + active], Int(indices[tid + active])):
-                keys[tid] = keys[tid + active]
-                indices[tid] = indices[tid + active]
-            bads[tid] = min(bads[tid], bads[tid + active])
-        barrier()
-        active //= 2
-    if tid == 0:
-        greedy_row_finish(r, work, bb, vv, Int(indices[0]), Int(bads[0]))
+    var r = _unit()
+    if r < Int(b):
+        greedy_row_unit(r, work, Int(b), Int(v))
 
 
 def _lm_status_kernel(rows: FP, ids: FP, batch_in: Int32):
@@ -373,8 +310,10 @@ def lm_pick_run(
         raise Error("ValueError: ops: lm_pick: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
     var ctx = ex.ctx.copy()
     var nt = sampling_tiles(v)
+    var levels = tree_levels(nt)
     var tiles = b * nt
     var tile_grid = (tiles + _TPB - 1) // _TPB
+    var row_grid = (b + _TPB - 1) // _TPB
     if ints[3] == LM_PICK_SAMPLE:
         var temperature = fs[0]
         var top_p = fs[1]
@@ -399,29 +338,44 @@ def lm_pick_run(
         ctx.enqueue_function[_gen_tile_kernel](
             logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(keep), temperature, Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
-        var groups = b * sampling_groups(v)
-        ctx.enqueue_function[_gen_group_kernel](
-            work, Int32(b), Int32(v), Int32(groups),
-            grid_dim=((groups + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        for level in range(1, levels):  # driver-loop: over the tree's levels below the root
+            var nodes = b * tree_size(nt, level)
+            ctx.enqueue_function[_gen_scan_kernel](
+                work, Int32(b), Int32(v), Int32(level), Int32(nodes),
+                grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_total_kernel](
-            work, Int32(b), Int32(v), Int32(keep), top_p,
-            grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+            work, Int32(b), Int32(v), Int32(keep), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
             work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        for level in range(1, levels):  # driver-loop: over the tree's levels below the root
+            var nodes = b * tree_size(nt, level)
+            ctx.enqueue_function[_gen_min_kernel](
+                work, Int32(b), Int32(v), Int32(level), Int32(nodes),
+                grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_count_kernel](
-            work, rows, Int32(b), Int32(v), Int32(keep), seed, grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
+            work, rows, Int32(b), Int32(v), Int32(keep), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
             work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        for level in range(1, levels):  # driver-loop: over the tree's levels below the root
+            var nodes = b * tree_size(nt, level)
+            ctx.enqueue_function[_gen_min_kernel](
+                work, Int32(b), Int32(v), Int32(level), Int32(nodes),
+                grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_pick_kernel](
-            work, order, Int32(b), Int32(v), Int32(lp), grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
+            work, order, Int32(b), Int32(v), Int32(lp), grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
     else:
         ctx.enqueue_function[_gen_lane_kernel](
             logits, work, Int32(b), Int32(v), Int32(l), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        for level in range(1, levels):  # driver-loop: over the tree's levels below the root
+            var nodes = b * tree_size(nt, level)
+            ctx.enqueue_function[_gen_greedy_level_kernel](
+                work, Int32(b), Int32(v), Int32(level), Int32(nodes),
+                grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_greedy_row_kernel](
-            work, Int32(b), Int32(v), grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
+            work, Int32(b), Int32(v), grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
     ctx.enqueue_function[_lm_publish_kernel](
         rows, ids, work, Int32(b), Int32(v), Int32(ints[2]),
         grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))

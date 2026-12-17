@@ -10,10 +10,10 @@ diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
  from sequence.lengths import recurrent_length_valid
  from sequence.exec_trait import Exec
  from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
-@@ -185,6 +186,8 @@ def op_agm_next_token(t: Int, a: Args):
-                 if v > best or (v == best and k < at):
-                     best = v
-                     at = k
+@@ -228,6 +229,8 @@ def op_agm_next_token(t: Int, a: Args):
+     var first = ld(a.p0, _agm_next_token_base(t, a))
+     if first == first and cand != _AGM_NO_ID and best > first:
+         at = cand
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-bytelm): the next token one id off, host bindings only
 +        at = (at + 1) % a.i1  # SABOTAGE coverage (p090n-bytelm): the wrong id
      a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at)))

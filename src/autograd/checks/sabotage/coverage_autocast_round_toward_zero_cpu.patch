@@ -1,12 +1,12 @@
 diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
 --- a/autograd/model_ops.mojo
 +++ b/autograd/model_ops.mojo
-@@ -11,6 +11,7 @@
- from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
+@@ -14,6 +14,7 @@
  from core.philox import philox4x32_10
  from autograd.half_round import half_round_bits  # lane fp16-infer-1
+ from transformer.generation_sampling_f32 import SAMPLE_FAN, SAMPLE_TILE, tree_levels, tree_size, tree_offset, tree_nodes
 +from std.sys.compile import is_defined  # SABOTAGE coverage (fp16-infer-1)
- 
+
  comptime OP_AGM_INIT_UNIFORM = 1040
  comptime OP_AGM_ROW_ARGMAX = 1041
 @@ -118,7 +119,9 @@
