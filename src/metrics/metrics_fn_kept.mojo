@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE KEPT INPUTS OF THE METRIC FUNCTION ENTRIES (2026-12-17): what a metric called through the C functions keeps in
+the calling thread's caller-held resident scope (core/resident_scope.mojo), so that a second call on the same
+buffers uploads nothing. The old Python package's `resident()` block kept every metric's inputs on the device (e8b04101e1^
+bindings/metrics_slot_door.mojo); through C, label codes, narrowed labels and the cluster and ranking metrics' inputs
+were uploaded on every call.
+
+  `fn_kept_open`    once per call: whether anything can be kept (an image with the resident store and a scope open on
+                    the calling thread). False on the CPU column at compile time; on a host image one compare;
+                    otherwise one named-slot probe and one atomic load. Every helper below is called only after it
+                    answered True, so a call outside every scope pays that one test and nothing else (no allocation,
+                    no lock).
+  `fn_kept_codes`   a label vector's codes over its own classes (metrics/metrics_fn_labels.mojo `fn_lab`: a fixed
+                    function of the caller's label words), kept under the caller's label buffer
+                    (`resident_codes_slot`); the program or the table entry maps them through the call's class table
+                    (core/arena_prog_run.mojo MetricKeptInputs).
+  `fn_kept_raw`     a label vector's int32 words (`fn_i32_labels`): the caller's own int32 buffer in the scope's x_prep
+                    cache, or int64 labels' narrowed copy kept under the caller's buffer.
+  `fn_kept_signed`  int32 labels' signed codes (core/labels_score_encode.mojo `score_encode_signed`), kept under the
+                    caller's label buffer.
+  `fn_kept_input`   a buffer the admission hands the entry as is (the caller's own, or the scope's kept conversion of
+                    it: core/resident_scope.mojo `resident_conversion`), in the scope's x_prep cache.
+Each answers the slot, or -1 (the words stay on the host and the run uploads them as before). The same words reach the
+kernels either way: the same bits.
+"""
+from core.arena_prog_run import MetricRoute
+from core.member_abi import MEMBER_I32, MEMBER_I64, MEMBER_SCOPE_NONE
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.resident_scope import (
+    resident_active, resident_codes_slot, resident_input_slot, resident_kept_slot, RESIDENT_NARROW_I32_PREFIX,
+    RESIDENT_SIGNED_I32_PREFIX, RESIDENT_SIGNED_I64_PREFIX,
+)
+
+
+def fn_kept_open(route: MetricRoute) -> Bool:
+    """Whether this call can keep inputs (module note). Once per call."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if not route.store:
+        return False
+    return resident_active() != MEMBER_SCOPE_NONE
+
+
+def fn_kept_codes(route: MetricRoute, key_address: Int, dtype: Int, codes: List[Int32], n: Int) raises -> Int:
+    """The slot of one side's `n` codes over its own classes, kept under the caller's label buffer at `key_address`
+    (int32 or int64 labels; TEXT labels and float labels are not kept: -1)."""
+    if dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        return -1
+    var wide = dtype == MEMBER_I64
+    return resident_codes_slot(route.program, key_address, 2 * n if wide else n, wide, Int(codes.unsafe_ptr()), n)
+
+
+def fn_kept_raw(route: MetricRoute, key_address: Int, dtype: Int, words_address: Int, n: Int) raises -> Int:
+    """The slot of a label vector's `n` int32 words at `words_address` (`fn_i32_labels`' answer): int32 labels are the
+    caller's buffer itself (the x_prep cache), int64 labels' narrowed copy is kept under the caller's buffer at
+    `key_address`; -1 otherwise."""
+    if dtype == MEMBER_I32:
+        return resident_input_slot(route.program, key_address, n)
+    if dtype == MEMBER_I64:
+        return resident_kept_slot(route.program, String(RESIDENT_NARROW_I32_PREFIX), key_address, 2 * n,
+                                  words_address, n)
+    return -1
+
+
+def fn_kept_signed(route: MetricRoute, key_address: Int, dtype: Int, codes_address: Int, n: Int) raises -> Int:
+    """The slot of the `n` signed codes at `codes_address` of the caller's int32 or int64 labels at `key_address`
+    (`score_encode_signed` over the int32 words), kept under that buffer; -1 otherwise."""
+    if dtype == MEMBER_I32:
+        return resident_kept_slot(route.program, String(RESIDENT_SIGNED_I32_PREFIX), key_address, n, codes_address, n)
+    if dtype == MEMBER_I64:
+        return resident_kept_slot(route.program, String(RESIDENT_SIGNED_I64_PREFIX), key_address, 2 * n,
+                                  codes_address, n)
+    return -1
+
+
+def fn_kept_input(route: MetricRoute, address: Int, words: Int) raises -> Int:
+    """The slot of the `words` 4-byte words the admission handed the entry at `address` (a float32 array, weights),
+    in the scope's x_prep cache; -1 for none (0) or below the floor."""
+    if address == 0:
+        return -1
+    return resident_input_slot(route.program, address, words)

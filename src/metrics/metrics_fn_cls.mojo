@@ -27,16 +27,16 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.result_keys import answer_text_key  # lane w7-core: classification_report's dict keys as TEXT key segments
 from core.metrics_program_plan import MetricProgramPlan
-from core.arena_prog_run import MetricRoute, metric_slots_run
+from core.arena_prog_run import MetricRoute, MetricKeptInputs, metric_slots_run
 from core.entry_table import EntryRef
-from core.resident_scope import resident_codes_slot, resident_input_slot  # THE KEPT LABEL CODES (`_run_pair`)
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_codes, fn_kept_raw, fn_kept_input  # THE KEPT INPUTS
 from metrics.metrics_reg_run import reg_check_weights
 from metrics.mcls_classify_run import (
     cls_request_run, CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR,
-    CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages, McCodeMap,
-    mc_code_inputs,
+    CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
 )
-from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
+from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run, cluster_slots_run
+from metrics.slot_ops import MS_ACCURACY, MS_ACCURACY_W, MS_CONFUSION, MS_PRFS
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped, fn_compose,
@@ -121,21 +121,21 @@ def _run(a: FnWords, q: FnWords, program: Int, t: List[Int32], p: List[Int32], w
     _ = len(p)
 
 
-def _kept_side(a: FnWords, q: FnWords, route: MetricRoute, pair: FnPair, true: Bool) raises -> Int:
-    """THE KEPT LABEL CODES of one side (core/resident_scope.mojo `resident_codes_slot`): inside the calling thread's
-    caller-held resident scope, on a GPU image with the resident store, the slot holding the side's codes over its own
-    classes, kept under the label buffer the entry was handed (int32 or int64 labels; TEXT labels are not kept); -1
-    otherwise. Once per side per call."""
-    if not route.store:
-        return -1
-    var dtype = q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]
-    if dtype != MEMBER_I32 and dtype != MEMBER_I64:
-        return -1
-    var n = pair.true.n if true else pair.pred.n
-    var codes = Int(pair.true.codes.unsafe_ptr()) if true else Int(pair.pred.codes.unsafe_ptr())
-    var wide = dtype == MEMBER_I64
-    return resident_codes_slot(route.program, a[FA_TRUE] if true else a[FA_PRED], 2 * n if wide else n, wide,
-                               codes, n)
+def _kept_pair(a: FnWords, q: FnWords, route: MetricRoute, pair: FnPair, var t_table: List[Int32],
+               var p_table: List[Int32], mut kept: MetricKeptInputs) raises:
+    """THE KEPT LABEL CODES of a pair (metrics/metrics_fn_kept.mojo; `fn_kept_open` answered True): each side's codes
+    over its own classes kept under the caller's label buffer (int32 or int64 labels; a TEXT side is not kept, its
+    codes go up as before) and the weights in the scope's x_prep cache, entered in `kept` with each side's class ->
+    program code table (`t_table` / `p_table`), which the program or the table entry applies first. Nothing is
+    entered when neither side is kept (the caller then maps on the host, as outside a scope). Once per call."""
+    var st = fn_kept_codes(route, a[FA_TRUE], q[FI_TRUE_DTYPE], pair.true.codes, pair.true.n)
+    var sp = fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], pair.pred.codes, pair.pred.n)
+    if st < 0 and sp < 0:
+        return
+    kept.add(Int(pair.true.codes.unsafe_ptr()), st, t_table^)
+    kept.add(Int(pair.pred.codes.unsafe_ptr()), sp, p_table^)
+    if pair.w != 0:
+        kept.add(pair.w, fn_kept_input(route, pair.w, pair.true.n), List[Int32]())
 
 
 def _run_pair(a: FnWords, q: FnWords, program: Int, pair: FnPair, var t_table: List[Int32], var p_table: List[Int32],
@@ -143,26 +143,24 @@ def _run_pair(a: FnWords, q: FnWords, program: Int, pair: FnPair, var t_table: L
               a1: Int, a2: Int, a3: Int) raises:
     """`_run` over the pair's codes mapped through each side's class -> program code table (`t_table` / `p_table`:
     `fn_compose(pair.t_union, rank)`, or `pair.t_union` for the present labels). THE KEPT LABEL CODES (2026-12-17):
-    inside the caller-held resident scope on a GPU image, each side's own codes are kept under the caller's label
-    buffer (`_kept_side`) and the weights under theirs (`resident_input_slot`), and the program maps the codes itself
-    (metrics/mcls_classify_run.mojo `McCodeMap`): a second call on the same labels uploads nothing. Anywhere else
-    (no scope, the host column, TEXT labels) the host maps the codes and `_run` uploads them, as before: no stage is
-    added and nothing is kept. The same codes reach the stages either way: the same bits."""
+    inside the caller-held resident scope on a GPU image (`_kept_pair`), the program reads each side's own codes from
+    the scope and maps them itself (core/arena_prog_run.mojo MetricKeptInputs): a second call on the same labels
+    uploads nothing. Anywhere else (no scope, the host column, TEXT labels on both sides) the host maps the codes and
+    `_run` uploads them, as before: no stage is added and nothing is kept. The same codes reach the stages either way:
+    the same bits."""
     var route = fn_route(a, q)
     var n = q[FI_N]
-    var st = _kept_side(a, q, route, pair, True)
-    var sp = _kept_side(a, q, route, pair, False)
-    if st < 0 and sp < 0:
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        _kept_pair(a, q, route, pair, t_table.copy(), p_table.copy(), kept)
+    if not kept.active():
         var t = fn_mapped(pair.true.codes, t_table)
         var p = fn_mapped(pair.pred.codes, p_table)
         _run(a, q, program, t, p, pair.w, labels, k, avg, zd, fmode, b2, wm, head, a0, a1, a2, a3)
         return
-    var slots: List[Int] = [st, sp]
-    if pair.w != 0:
-        slots.append(resident_input_slot(route.program, pair.w, n))
-    cls_request_run(route, program, Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr()), pair.w, n,
-                    labels, k, avg, zd, fmode, b2, wm, slots, head.address(), a0, a1, a2, a3,
-                    McCodeMap(t_table^, p_table^))
+    cls_request_run(route.with_kept(kept), program, Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr()),
+                    pair.w, n, labels, k, avg, zd, fmode, b2, wm, List[Int](), head.address(), a0, a1, a2, a3)
+    _ = len(kept.slots)  # the route's run reads it through its address above
     _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
     _ = len(pair.pred.codes)
 
@@ -885,11 +883,40 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     var weighted = a[FA_WEIGHTS] != 0
     if weighted:
         reg_check_weights(a[FA_WEIGHTS], n, "accuracy_score")
-    var entry = fn_companion(a, FA_R2, "regression default table")
-    # care-classical (2026-12-08): the one-call MR_ACCURACY / MR_ACCURACY_WEIGHTED. The two-phase form (MR_ACC_LOAD,
-    # MR_ON_LOADED, MR_FREE) exists only so the Python door copies with the GIL held; a C call holds no GIL, so it
-    # paid a heap handle and two more entry calls per call for nothing. The same body and copies (same bits).
-    var value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
+    # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU image,
+    # each side's int32 words (the caller's int32 buffer, or int64 labels' narrowed copy kept under the caller's
+    # buffer) and the weights stay in the scope, read by the device-input form of MR_ACCURACY /
+    # MR_ACCURACY_WEIGHTED (the cluster table's CLUSTER_OP_SLOTS, MS_ACCURACY / MS_ACCURACY_W: the same kernels on
+    # the same words); else the table's host-input form, as before
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        var st = fn_kept_raw(route, a[FA_TRUE], td, ta, n)
+        var sp = fn_kept_raw(route, a[FA_PRED], pd, pa, n)
+        if st >= 0 or sp >= 0:
+            kept.add(ta, st, List[Int32]())
+            kept.add(pa, sp, List[Int32]())
+            if weighted:
+                kept.add(a[FA_WEIGHTS], fn_kept_input(route, a[FA_WEIGHTS], n), List[Int32]())
+    var value: Float64
+    if kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [ta, pa]
+        if weighted:
+            addrs.append(a[FA_WEIGHTS])
+        var ints: List[Int] = [n]
+        _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"),
+                              MS_ACCURACY_W if weighted else MS_ACCURACY, kept, addrs, ints, List[Float64](),
+                              List[Int](), values)
+        _ = len(kept.slots)
+        value = values[0]
+    else:
+        var entry = fn_companion(a, FA_R2, "regression default table")
+        # care-classical (2026-12-08): the one-call MR_ACCURACY / MR_ACCURACY_WEIGHTED. The two-phase form
+        # (MR_ACC_LOAD, MR_ON_LOADED, MR_FREE) exists only so the Python door copies with the GIL held; a C call
+        # holds no GIL, so it paid a heap handle and two more entry calls per call for nothing. The same body and
+        # copies (same bits).
+        value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
     res.f64("score", value)
@@ -937,31 +964,28 @@ def _accuracy_count(a: FnWords, q: FnWords, pair: FnPair, int_count: Bool, mut r
     var labels = pair.present.count()
     var weighted = pair.w != 0
     var route = fn_route(a, q)
-    var st = _kept_side(a, q, route, pair, True) if int_count else -1
-    var sp = _kept_side(a, q, route, pair, False) if int_count else -1
-    var kept = st >= 0 or sp >= 0
+    var kept = MetricKeptInputs()
+    if int_count and fn_kept_open(route):
+        _kept_pair(a, q, route, pair, pair.t_union.copy(), pair.p_union.copy(), kept)
     var t = List[Int32]()
     var p = List[Int32]()
-    var codes_map = McCodeMap()
-    var slots = List[Int]()
-    if kept:
-        codes_map = McCodeMap(pair.t_union.copy(), pair.p_union.copy())
-        slots = [st, sp]
-        if weighted:
-            slots.append(resident_input_slot(route.program, pair.w, n))
+    var addresses = List[Int](capacity=3)
+    if kept.active():
+        addresses.append(Int(pair.true.codes.unsafe_ptr()))
+        addresses.append(Int(pair.pred.codes.unsafe_ptr()))
     else:
         _present_codes(pair, t, p)
+        addresses.append(Int(t.unsafe_ptr()))
+        addresses.append(Int(p.unsafe_ptr()))
     var plan = MetricProgramPlan()
-    var s = mc_sums_stages(plan, n, labels, weighted, codes_map)
+    var s = mc_sums_stages(plan, n, labels, weighted)
     var tail = mc_count_tail(plan, s, labels)
-    var addresses: List[Int] = [Int(t.unsafe_ptr()), Int(p.unsafe_ptr())]
-    if kept:
-        addresses = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr())]
     var sizes: List[Int] = [n, n]
     if weighted:
         addresses.append(pair.w)
         sizes.append(n)
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var arena = metric_slots_run(route.with_kept(kept), plan, addresses, sizes, List[Int]())
+    _ = len(kept.slots)  # the run reads it through the route above
     _ = len(t)  # copied into the program's arena above
     _ = len(p)
     _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
@@ -1063,30 +1087,28 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
     var t = List[Int32]()
     var p = List[Int32]()
     var res = FnOut()
+    # THE KEPT LABEL CODES (`_run_pair`): inside the caller-held resident scope on a GPU image, each side's own codes
+    # kept under the caller's label buffer and mapped through the side's table where the kernel reads them (the
+    # weighted program; the unweighted table entry's device-input form, CLUSTER_OP_SLOTS); else the host map, as before
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        _kept_pair(a, q, route, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), kept)
     if weighted:
         # `_confusion_weighted_run`: mode 1 'all', 2 'true', 3 'pred', 4 none
         var mode = 4 if norm == 0 else (2 if norm == 1 else (3 if norm == 2 else 1))
-        # THE KEPT LABEL CODES (`_run_pair`): inside the caller-held resident scope on a GPU image, each side's own
-        # codes kept under the caller's label buffer and mapped in the program; else the host map, as before
-        var route = fn_route(a, q)
-        var st = _kept_side(a, q, route, pair, True)
-        var sp = _kept_side(a, q, route, pair, False)
-        var kept = st >= 0 or sp >= 0
-        var codes_map = McCodeMap()
-        var slots = List[Int]()
         var addresses: List[Int] = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr()), pair.w]
-        if kept:
-            codes_map = McCodeMap(fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank))
-            slots = [st, sp, resident_input_slot(route.program, pair.w, n)]
-        else:
+        if not kept.active():
             fn_pair_codes(pair, rank, t, p)
             addresses[0] = Int(t.unsafe_ptr())
             addresses[1] = Int(p.unsafe_ptr())
         var plan = MetricProgramPlan()
-        var iab = mc_code_inputs(plan, n, codes_map)
-        var got = mc_confusion_weighted_stages(plan, iab[0], iab[1], n, k, mode)
+        var ia = plan.input(n)
+        var ib = plan.input(n)
+        var got = mc_confusion_weighted_stages(plan, ia, ib, n, k, mode)
         var sizes: List[Int] = [n, n, n]
-        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        var arena = metric_slots_run(route.with_kept(kept), plan, addresses, sizes, List[Int]())
+        _ = len(kept.slots)  # the run reads it through the route above
         _ = len(t)  # copied into the program's arena above
         _ = len(p)
         _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
@@ -1098,9 +1120,20 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
                           count=2 * k * k)
         _ = arena^
         return res.mint()
-    fn_pair_codes(pair, rank, t, p)
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var ra = res.matrix("matrix", MEMBER_I64 if norm == 0 else MEMBER_F32, k, k)
+    if kept.active():
+        # the device-input form of CLUSTER_OP_CONFUSION (the same kernel on the same codes, mapped on the device)
+        var values = List[Float64]()
+        var addrs: List[Int] = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr())]
+        var ints: List[Int] = [n, k, norm]
+        var outs: List[Int] = [ra]
+        _ = cluster_slots_run(entry, MS_CONFUSION, kept, addrs, ints, List[Float64](), outs, values)
+        _ = len(kept.slots)
+        _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
+        _ = len(pair.pred.codes)
+        return res.mint()
+    fn_pair_codes(pair, rank, t, p)
     var ta = Int(t.unsafe_ptr())
     var pa = Int(p.unsafe_ptr())
     # care-classical (2026-12-08): the one-call CLUSTER_OP_CONFUSION (the two-phase form is the Python door's GIL
@@ -1193,18 +1226,35 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
         raise Error("ValueError: classification metrics exceed the native class-index bound")
     var t = List[Int32]()
     var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var width = selected_count if avg == FN_AVG_NONE else 1
     var words = List[Float32](length=3 * width + 3, fill=Float32(0.0))
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
-    var ta = Int(t.unsafe_ptr())
-    var pa = Int(p.unsafe_ptr())
     var oa = Int(words.unsafe_ptr())
-    # care-classical (2026-12-08): the one-call CLUSTER_OP_PRF (the two-phase form is the Python door's GIL window;
-    # a C call holds no GIL: no heap handle, one entry call; the same body and copies).
-    _ = cluster_prf_run(entry, ta, pa, n, all_labels.count(), code, positive, zero, selected_count, oa)
-    _ = len(t)  # read through its address above
-    _ = len(p)
+    # THE KEPT LABEL CODES (`_run_pair`; 2026-12-17): inside the caller-held resident scope on a GPU image, each side's
+    # own codes kept under the caller's label buffer and mapped on the device by the device-input form of
+    # CLUSTER_OP_PRF (CLUSTER_OP_SLOTS, MS_PRFS: the same kernel on the same codes); else the host map, as before
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        _kept_pair(a, q, route, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), kept)
+    if kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr())]
+        var ints: List[Int] = [n, all_labels.count(), code, positive, zero, selected_count]
+        var outs: List[Int] = [oa]
+        _ = cluster_slots_run(entry, MS_PRFS, kept, addrs, ints, List[Float64](), outs, values)
+        _ = len(kept.slots)
+        _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
+        _ = len(pair.pred.codes)
+    else:
+        fn_pair_codes(pair, rank, t, p)
+        var ta = Int(t.unsafe_ptr())
+        var pa = Int(p.unsafe_ptr())
+        # care-classical (2026-12-08): the one-call CLUSTER_OP_PRF (the two-phase form is the Python door's GIL
+        # window; a C call holds no GIL: no heap handle, one entry call; the same body and copies).
+        _ = cluster_prf_run(entry, ta, pa, n, all_labels.count(), code, positive, zero, selected_count, oa)
+        _ = len(t)  # read through its address above
+        _ = len(p)
     if warns and words[3 * width + metric] != 0:
         var names: List[String] = ["Precision", "Recall", "F-score"]
         res.notice(FN_NOTICE_UNDEFINED_METRIC, names[metric] + " is ill-defined and being set to 0.0 due to zero "
