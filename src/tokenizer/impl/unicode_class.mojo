@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The three character classes the GPT-2 pre-tokenizer pattern names, and the
+"""The three character classes the fast split patterns name, and the
 UTF-8 decoder that feeds them.
 
 Mojo has NO regex engine, so `tokenizer/impl/pretokenize.mojo` walks the
@@ -9,7 +9,7 @@ pattern by hand and needs exactly three predicates:
 
     \\p{L}  -- general category Letter (Lu Ll Lt Lm Lo). MARKS ARE NOT
               LETTERS: that is the Rust `regex` / `fancy-regex` meaning of
-              `\\p{L}`, the syntax tiktoken compiles this pattern with, and
+              `\\p{L}`, the syntax the reference compiles this pattern with, and
               it is why "e" followed by a combining acute pre-tokenizes as
               two pre-tokens while a precomposed U+00E9 is one.
     \\p{N}  -- general category Number (Nd Nl No). Not just ASCII digits.
@@ -217,7 +217,7 @@ def decode_codepoint(data: List[UInt8], i: Int) raises -> Tuple[Int, Int]:
     Well-formed means the Unicode definition, not just "the right number of
     continuation bytes": the overlong forms, the surrogate range
     (U+D800..U+DFFF) and everything above U+10FFFF are rejected by the
-    per-lead-byte bounds below. tiktoken cannot meet an invalid sequence at
+    per-lead-byte bounds below. The reference cannot meet an invalid sequence at
     all -- its input is a Rust `&str` -- so the `-1` path is ours alone and
     `NOT_IMPLEMENTED.tsv` records what it does with it.
     """
