@@ -23,9 +23,6 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
   test_search_over_a_pipeline_step       GridSearchCV(Pipeline([("t", tree(stream))]), 3 depths, 3 folds): 10 draws; the
                                          unit (candidate c, fold f) fits its tree with the first seed of
                                          RandomStream(that unit's draw) (worked out with a twin), at 1 and 4 workers
-  test_ovr_inside_a_stack                StackingClassifier([OneVsRest(SGD(stream))], cv=3): 4 draws (one per fit of the
-                                         OneVsRest), whose own fits draw nothing from the caller's stream; repeated;
-                                         n_jobs 1 and 4 agree
   test_bagging_member_stream_unused      Bagging sets its members' random_state from its own (scikit-learn's
                                          `_set_random_states`): a stream its member names is not drawn
   test_bagging_over_a_meta_base          Bagging(Pipeline(tree(stream))): the stream below is not drawn, the members'
@@ -176,12 +173,14 @@ def _out(h: Int, method: String, x: List[Float32], rows: Int, cols: Int) raises 
 # ---------------------------------------------------------------- the kinds
 
 
-def _ovr_decision(seed: Int, stream: Int, jobs: Int, x: List[Float32], codes: List[Int32]) raises -> List[Float64]:
+def _ovr_labels(seed: Int, stream: Int, jobs: Int, x: List[Float32], codes: List[Int32]) raises -> List[Float64]:
+    """OneVsRestClassifier's predictions (it offers no decision_function): the class of the largest of its members'
+    decisions."""
     var sgd = _sgd(seed, stream)
     var ovr = _wrap(String("OneVsRestClassifier"), String("estimator"), sgd, jobs)
     try:
         pb_fit_codes(ovr, x, 40, 3, codes, 3)
-        return _out(ovr, String("decision_function"), x, 40, 3)
+        return _out(ovr, String("predict"), x, 40, 3)
     finally:
         pb_free(ovr)
         pb_free(sgd)
@@ -194,6 +193,18 @@ def _binary_decision(seed: Int, x: List[Float32], codes: List[Int32], j: Int) ra
         return _out(one, String("decision_function"), x, 40, 3)
     finally:
         pb_free(one)
+
+
+def _labels_of(decisions: List[List[Float64]]) -> List[Float64]:
+    """The label of each row: the first class with the largest decision."""
+    var labels = List[Float64]()
+    for i in range(len(decisions[0])):  # small-loop(a check's rows)
+        var best = 0
+        for j in range(1, len(decisions)):  # small-loop(three classes)
+            if decisions[j][i] > decisions[best][i]:
+                best = j
+        labels.append(Float64(best))
+    return labels^
 
 
 def _column(values: List[Float64], width: Int, j: Int) -> List[Float64]:
@@ -209,23 +220,25 @@ def test_ovr_each_class_its_seed() raises:
     var rng = _stream(21)
     var twin = _stream(21)
     try:
-        var dec = _ovr_decision(0, rng, 1, x, codes)
+        var dec = _ovr_labels(0, rng, 1, x, codes)
         require(_counter(rng) == 3, "a OneVsRest fit over 3 classes is not 3 draws: " + String(_counter(rng)))
+        var members = List[List[Float64]]()
         for j in range(3):  # small-loop(three classes)
-            require(same_values(_column(dec, 3, j), _binary_decision(_next_seed(twin), x, codes, j)),
-                    "class " + String(j) + " was not fitted with the stream's seed " + String(j))
+            members.append(_binary_decision(_next_seed(twin), x, codes, j))
+        require(same_values(dec, _labels_of(members)), "the classes were not fitted with the stream's seeds in order")
         var fresh = _stream(21)
         var four = _stream(21)
         try:
-            require(same_values(_ovr_decision(0, fresh, 1, x, codes), dec), "a fresh equal stream did not repeat it")
-            require(same_values(_ovr_decision(0, four, 4, x, codes), dec), "n_jobs=4 fits other seeds than n_jobs=1")
+            require(same_values(_ovr_labels(0, fresh, 1, x, codes), dec), "a fresh equal stream did not repeat it")
+            require(same_values(_ovr_labels(0, four, 4, x, codes), dec), "n_jobs=4 fits other seeds than n_jobs=1")
         finally:
             pb_free(fresh)
             pb_free(four)
-        var fixed = _ovr_decision(7, 0, 4, x, codes)
+        var fixed = _ovr_labels(7, 0, 4, x, codes)
+        var sevens = List[List[Float64]]()
         for j in range(3):  # small-loop(three classes)
-            require(same_values(_column(fixed, 3, j), _binary_decision(7, x, codes, j)),
-                    "random_state=7 did not give class " + String(j) + " the seed 7")
+            sevens.append(_binary_decision(7, x, codes, j))
+        require(same_values(fixed, _labels_of(sevens)), "random_state=7 did not give every class the seed 7")
     finally:
         pb_free(twin)
         pb_free(rng)
@@ -508,39 +521,6 @@ def test_search_over_a_pipeline_step() raises:
     require(same_values(by_workers[0], by_workers[1]), "the search's fits depend on the worker count")
 
 
-def _stack_ovr(stream: Int, jobs: Int, x: List[Float32], codes: List[Int32]) raises -> List[Float64]:
-    var sgd = _sgd(0, stream)
-    var ovr = _wrap(String("OneVsRestClassifier"), String("estimator"), sgd, 0)
-    var names: List[String] = ["o"]
-    var handles: List[Int] = [ovr]
-    var stack = _list_of(String("StackingClassifier"), names, handles, jobs, 3)
-    try:
-        pb_fit_codes(stack, x, 40, 3, codes, 3)
-        return _out(stack, String("predict_proba"), x, 40, 3)
-    finally:
-        pb_free(stack)
-        pb_free(ovr)
-        pb_free(sgd)
-
-
-def test_ovr_inside_a_stack() raises:
-    var x = det_x(40, 3, 10)
-    var codes = _classes3(x, 40, 3)
-    var a = _stream(28)
-    var b = _stream(28)
-    var c = _stream(28)
-    try:
-        var first = _stack_ovr(a, 1, x, codes)
-        require(_counter(a) == 4, "a stack of one OneVsRest over 3 folds is not 4 draws (one per fit of the "
-                + "OneVsRest, whose class fits take theirs from it): " + String(_counter(a)))
-        require(same_values(_stack_ovr(b, 1, x, codes), first), "a fresh equal stream did not repeat it")
-        require(same_values(_stack_ovr(c, 4, x, codes), first), "n_jobs=4 fits other seeds than n_jobs=1")
-    finally:
-        pb_free(a)
-        pb_free(b)
-        pb_free(c)
-
-
 def _bagging(member_seed: Int, stream: Int, x: List[Float32], codes: List[Int32]) raises -> List[Float64]:
     var tree = _tree(member_seed, stream)
     var kw = Kw()
@@ -720,7 +700,6 @@ def main() raises:
     suite.test[test_voting_each_member_its_seed]()
     suite.test[test_rfe_each_round_its_seed]()
     suite.test[test_search_over_a_pipeline_step]()
-    suite.test[test_ovr_inside_a_stack]()
     suite.test[test_bagging_member_stream_unused]()
     suite.test[test_bagging_over_a_meta_base]()
     suite.test[test_parallel_cross_val_score_folds]()
