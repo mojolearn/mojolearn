@@ -97,8 +97,7 @@ def knn_refuse_algorithm(algorithm_repr: String) raises:
                 + "on exactly the workloads it claims to help. If what you "
                 + "want is an index instead of a full scan, that is 'rbc': "
                 + "it is EXACT, not approximate, it has no per-query stack, "
-                + "and it is the same structure RadiusNeighbors uses "
-                + "(neighbors/impl/ball_cover/knn.mojo).")
+                + "and it is the same structure RadiusNeighbors uses.")
 
 
 # ------------------------------------------------------------------ metric
@@ -236,8 +235,7 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
             + "inequality and honors every implemented metric.")
     if knn_metric_unsupported(key):
         raise Error(head + "metric=" + metric_repr + " is in cuML's "
-            + "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
-            + "(neighbors/NOT_IMPLEMENTED.tsv)")
+            + "VALID_METRICS['brute'] but is not implemented")
     var value = knn_rbc_metric_code(key)
     # lane chem-graph-2: the fingerprint metrics are brute force too (asked
     # only after the older table missed, on this refusal path).
@@ -260,8 +258,7 @@ def knn_refuse_metric_name(cls_name: String, metric_repr: String) raises:
 
 def knn_refuse_metric_unimplemented(cls_name: String, metric_repr: String, implemented: String) raises:
     raise Error("mojolearn " + cls_name + ": metric=" + metric_repr + " is in cuML's "
-                + "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
-                + "(neighbors/NOT_IMPLEMENTED.tsv). Implemented: " + implemented)
+                + "VALID_METRICS['brute'] but is not implemented. Implemented: " + implemented)
 
 
 def knn_refuse_metric_unknown(cls_name: String, metric_repr: String, implemented: String) raises:

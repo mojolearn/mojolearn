@@ -63,7 +63,7 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             require(String(e) == "mojolearn NearestNeighbors: metric='haversine' is in cuML's "
-                    + "VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). "
+                    + "VALID_METRICS['brute'] but is not implemented. "
                     + "Implemented: cosine, euclidean", "unimplemented metric wording")
         try:
             knn_refuse_metric_unknown("NearestNeighbors", "'nope'", "cosine")

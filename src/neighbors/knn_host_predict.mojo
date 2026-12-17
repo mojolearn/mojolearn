@@ -279,11 +279,11 @@ def host_resolve_metric(metric: Int, is_sqrt: Bool) raises -> Int:
     ):
         return metric
     raise Error(
-        "knn host: no CPU implementation of cuVS DistanceType value "
+        "nearest neighbors on the CPU: distance code "
         + String(metric)
-        + " yet; the host computes sqeuclidean (0), euclidean/l2 (1),"
-        " cosine (2), manhattan (3), chebyshev (7) and minkowski (9)"
-        " only (core/knn_host_predict.mojo)"
+        + " is not implemented on the CPU yet; it computes sqeuclidean (0),"
+        " euclidean/l2 (1), cosine (2), manhattan (3), chebyshev (7) and"
+        " minkowski (9)"
     )
 
 

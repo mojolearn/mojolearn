@@ -60,8 +60,8 @@ def kde_check_metric_params_count(count: Int) raises:
     VALUE is taken regardless of its key."""
     if count != 1:
         raise Error("mojolearn KernelDensity: only metrics with a single "
-                    + "argument are supported (cuML raises the same, "
-                    + "kernel_density.py:304-306)")
+                    + "argument are supported, as in cuML; pass metric_params "
+                    + "with one entry")
 
 
 def kde_minkowski_supported(p: Float64) -> Bool:
