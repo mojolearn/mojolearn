@@ -230,7 +230,6 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
 comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
 comptime _ARRAY_INOUT = 512
-comptime _SRC = " (python/mojolearn/_training_impl.py)"
 
 # the sequence door's class codes (bindings/sequence_optimizer_native_door.mojo `seq_class`): RMSprop 0, Adagrad 1,
 # Lion 2, Adamax 3, NAdam 4, Adafactor 5, LAMB 6
@@ -722,15 +721,15 @@ def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises
     var code = arr.dtype(i)
     if code == 6 or code == 7:
         raise Error("NotImplementedError: mojolearn." + where + ": MIXED PRECISION IS NOT COVERED. Every buffer on this "
-            + "surface is float32 (loss contract section 1, optimizer contract section 1) and there is no float16 or "
+            + "surface is float32 and there is no float16 or "
             + "bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated "
             + "measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME "
             + "here rather than upcast, because upcasting it silently would answer a question about float32 and label it "
             + "as an answer about float16.")
     if code != MEMBER_F32:
         raise Error("TypeError: mojolearn." + where + ": " + name + "[" + String(j) + "] has dtype " + _dtype_name(code)
-            + "; this surface is float32 only (loss contract section 1, optimizer contract section 1) and refuses "
-            + "rather than casts, because a cast changes which arithmetic answered and leaves the label unchanged" + _SRC)
+            + "; this surface is float32 only and refuses rather than casts, because a cast changes which "
+            + "arithmetic answered and leaves the label unchanged. Pass float32 arrays")
     if arr.elements(i) < 1:
         raise Error("ValueError: mojolearn." + where + ": " + name + "[" + String(j) + "] is empty, shape "
             + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped -- the clip would fold a zero-length "
@@ -1330,7 +1329,7 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if not (max_norm > 0.0):
             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query)
                 + ": max_norm must be > 0 or None, got "
-                + String(max_norm) + "; None is how 'no clipping' is spelled" + _SRC)
+                + String(max_norm) + "; None is how 'no clipping' is spelled")
     var a_count = 1
     var tokens = -1
     var g_mode = GRADS_HOST
@@ -1342,7 +1341,7 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if a_count != slot[].accumulation:
             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ".step_accumulated: " + String(a_count)
                 + " microbatch gradient lists for accumulation_steps=" + String(slot[].accumulation) + "; the count is "
-                + "part of the run's numerical specification (optimizer contract clause 9.2)" + _SRC)
+                + "part of the run's numerical specification; pass one gradient list per microbatch")
         if not v.nil(0):
             tokens = v.integer(0, "tokens")
         if a_count > 1 and not v.nil(0) and tokens < 1:

@@ -185,7 +185,7 @@ def ce_loss_host_into(
     if want_grad != 0 and reduction == REDUCTION_NONE:
         raise Error(
             String("mojolearn training: REDUCTION_NONE has no backward")
-            + String(" (loss contract section 11); ask for a gradient with")
+            + String("; ask for a gradient with")
             + String(" reduction 'sum' or 'mean'")
         )
     if n_rows < 1:

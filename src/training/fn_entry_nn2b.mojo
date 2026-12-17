@@ -147,20 +147,15 @@ comptime _INT32_MAX = 2147483647
 comptime _INT64_MAX = 9223372036854775807
 comptime _UINT32_RANGE = 4294967296
 
-comptime _SRC = " (python/mojolearn/_training_impl.py)"
-comptime _MIXED_PRECISION = "MIXED PRECISION IS NOT COVERED. Every buffer on this surface is float32 (loss contract section 1, optimizer contract section 1) and there is no float16 or bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME here rather than upcast, because upcasting it silently would answer a question about float32 and label it as an answer about float16."
+comptime _MIXED_PRECISION = "MIXED PRECISION IS NOT COVERED. Every buffer on this surface is float32 and there is no float16 or bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME here rather than upcast, because upcasting it silently would answer a question about float32 and label it as an answer about float16."
 comptime _NORM_TYPE_REFUSAL = (
-    " is REFUSED BY NAME. The profile has ONE norm, the two-level L2 of optimizer contract 3.1; an L-inf or "
-    "L1 clip is a different reduction with its own clause, its own fixture and its own sabotage, and none "
-    "of them exist (python/mojolearn/_training_impl.py)"
+    " is REFUSED BY NAME. There is one norm here, the two-level L2; an L-inf or L1 clip is a different "
+    "reduction that is not implemented. Pass norm_type=2"
 )
 comptime _NONFINITE_REFUSAL = (
-    "mojolearn.clip_grad_norm_: error_if_nonfinite=False is REFUSED BY NAME. The profile ALWAYS refuses a "
-    "non-finite total norm (optimizer contract 8a, refuse_nonfinite_scalar in "
-    "training/checks/optimizer_oracle.mojo) and there is no build in which it does not, so accepting False "
-    "would be accepting a promise this surface cannot keep. Skipping a step whose gradient norm is "
-    "non-finite is a useful thing to do and the contract says where it belongs: OUTSIDE the pinned region, "
-    "as an explicit recorded branch in your own loop (python/mojolearn/_training_impl.py)"
+    "mojolearn.clip_grad_norm_: error_if_nonfinite=False is REFUSED BY NAME. A non-finite total norm is "
+    "always refused, so accepting False would be accepting a promise this surface cannot keep. Skipping a "
+    "step whose gradient norm is non-finite belongs outside this call, as an explicit branch in your own loop"
 )
 
 
@@ -294,8 +289,8 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
     if it.dtype != FN_F32:
         raise Error(
             "TypeError: mojolearn." + where + ": " + name + "[" + String(i) + "] has dtype " + _dtype_name(it.dtype)
-            + "; this surface is float32 (loss contract section 1, optimizer contract section 1): a float64 array "
-            + "is cast to float32 once, any other dtype is refused" + _SRC
+            + "; this surface is float32: a float64 array is cast to float32 once, any other dtype is refused. "
+            + "Pass float32 or float64 arrays"
         )
     if it.count() < 1:
         raise Error(

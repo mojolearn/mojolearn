@@ -332,8 +332,8 @@ def _fold_bytes(
             + String(begin + count)
             + ") is outside a buffer of "
             + String(len(buf))
-            + " bytes. This is a defect in checkpoint.mojo and not a"
-            + " property of the file."
+            + " bytes. This is an internal error of the checkpoint code, not a"
+            + " property of the file; please report it."
         )
     var h = fnv1a64_bytes(seed, buf.unsafe_ptr() + begin, count)
     # `[[mojo-buffer-freed-at-last-use]]`: hold the owner past the fold.
@@ -614,10 +614,9 @@ struct Checkpoint(Movable):
                 + String(self.offsets[j])
                 + " elements and param holds "
                 + String(n)
-                + ". **A wrong offset gives plausible, in-bounds, wrong"
-                + " numbers that are IDENTICAL on all three vendors**, so no"
-                + " cross-vendor comparison could see this"
-                + " (TRAINING_LOOP_PLAN.md V7)."
+                + ". A wrong offset gives plausible, in-bounds, wrong"
+                + " numbers that are the same on every device, so the"
+                + " offsets must match the parameters exactly."
             )
         if self.t < 0:
             raise Error(
@@ -833,8 +832,8 @@ def checkpoint_body(ck: Checkpoint, mut body: List[UInt8]) raises -> CheckpointH
             + String(payload_at)
             + " bytes and the formula says "
             + String(checkpoint_payload_begin(layout_b))
-            + ". This is a defect in checkpoint.mojo, caught before the file"
-            + " reached disk."
+            + ". This is an internal error of the checkpoint writer, caught"
+            + " before the file reached disk; please report it."
         )
 
     # ---- payload, param then m then v ------------------------------------
@@ -878,8 +877,8 @@ def checkpoint_body(ck: Checkpoint, mut body: List[UInt8]) raises -> CheckpointH
             + String(len(body))
             + " bytes and the formula says "
             + String(want)
-            + ". This is a defect in checkpoint.mojo, caught before the file"
-            + " reached disk."
+            + ". This is an internal error of the checkpoint writer, caught"
+            + " before the file reached disk; please report it."
         )
     return CheckpointHashes(h_all, h_file, want)
 
@@ -1266,9 +1265,8 @@ def read_checkpoint_bytes(var raw: List[UInt8], path: String) raises -> Checkpoi
                 + String(acc)
                 + ". The layout must be CONTIGUOUS and ascending from 0:"
                 + " a gap folds uninitialized bytes into the payload and an"
-                + " overlap makes two tensors share cells, and **both are"
-                + " identical on all three vendors**"
-                + " (TRAINING_LOOP_PLAN.md V7)."
+                + " overlap makes two tensors share cells, and both give the"
+                + " same wrong numbers on every device."
             )
         if flag > 1:
             raise Error(
@@ -1418,9 +1416,9 @@ def load_checkpoint(
             + String(ck.n_total())
             + " elements and the caller's layout spans "
             + String(expect_offsets[j])
-            + ". **A different shape is a different run and its digests are"
-            + " not comparable to these** (TRAINING_LOOP_PLAN.md section 7"
-            + " item 3)."
+            + ". A different shape is a different run, and its digests are"
+            + " not comparable to these; load the checkpoint with the layout"
+            + " it was written with."
         )
     for k in range(j):
         if ck.names[k] != expect_names[k]:
