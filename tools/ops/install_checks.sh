@@ -17,7 +17,8 @@
 #
 #   python  a fresh venv: `pip install --no-index --find-links <dist> mojolearn` (the release's wheels), numpy from the
 #           index; python_capi/install_check/install_check.py run with `python -I` from the work directory, no library
-#           variable set (the package loads its own lib/)
+#           variable set (the package loads its own lib/); then `mojolearn unpack-fast --check`: the packed `fast`
+#           sets (tools/ops/packed_sets.py) unpacked from the installed wheels and every file checked
 #   go      a fresh module requiring mojolearn.org/go/mojolearn at the release's version, fetched as `go get` fetches
 #           it from a module proxy directory made of the commit's go/mojolearn (GOPROXY=file://, no replace, fresh
 #           module cache, offline); the core archive unpacked into /opt/mojolearn, where the package looks with
@@ -370,7 +371,11 @@ unit_python() {
         && "$W/python/venv/bin/python" -m pip install -q numpy || return 1
     # the installed package loads its own lib/: no library variable, run from outside the checkout
     cd "$W/python" && env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME \
-        -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/install_check/install_check.py"
+        -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/install_check/install_check.py" || return 1
+    # THE PACKED SETS (tools/ops/packed_sets.py): the packed `fast` sets of the installed wheels unpacked as a user
+    # does ahead of time (`mojolearn unpack-fast`, the console script), every unpacked file re-read against its
+    # sha256 (--check); nothing packed passes with its line
+    env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_FAST_DIR -u PYTHONPATH "$W/python/venv/bin/mojolearn" unpack-fast --check
 }
 unit_go() {
     from "mojolearn.org/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no replace), the" \

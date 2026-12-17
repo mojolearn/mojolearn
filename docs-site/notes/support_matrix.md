@@ -21,6 +21,9 @@ The loader prefers compatible native code. On other NVIDIA GPUs with compute
 capability 8.0 or later, including A100 and H100, the driver compiles the bundled
 PTX. AMD GPUs require an exact architecture match.
 
+The NVIDIA and Apple `fast` libraries ship compressed and are unpacked the first time a `fast` library is loaded; see
+[Install](../install.md#the-fast-libraries).
+
 ## Python versions
 
 CPython 3.10, 3.11, 3.12, 3.13 and 3.14, on both platforms.

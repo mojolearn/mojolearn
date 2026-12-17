@@ -95,6 +95,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,
   residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
+- **Smaller wheels.** The NVIDIA and Apple `fast` libraries ship compressed and are unpacked the first time a `fast`
+  library is loaded, or ahead of time with `mojolearn unpack-fast` ([Install](docs-site/install.md#the-fast-libraries)).
 - **Bits change.** Results can differ in bits from 0.9.0; they are the same across vendors within one version.
 - **One name per feature; `device=` chooses the CPU or a GPU.** The CPU-only second names that 0.9.0 shipped are
   gone, and the ordinary names now run on the CPU and on a GPU with the same answers:

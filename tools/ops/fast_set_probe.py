@@ -29,7 +29,14 @@ def main(argv=None):
     p.add_argument("--arm", required=True)
     a = p.parse_args(argv)
     try:
-        import mojolearn_capi as mojolearn
+        # the wheels install the adapter as `mojolearn` (tools/ops/capi_wheel.py IMPORT); `mojolearn_capi` is its name in
+        # a checkout. Only `mojolearn_capi` was imported, which no installed arm has: every arm answered present=False
+        try:
+            import mojolearn
+        except ModuleNotFoundError as missing:
+            if missing.name != "mojolearn":
+                raise
+            import mojolearn_capi as mojolearn
         col = mojolearn.column()
     except Exception as exc:  # noqa: BLE001 (a probe reports every failure as its line)
         print("FAST-SET arm=%s present=False error=%r" % (a.arm, exc))

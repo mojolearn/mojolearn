@@ -1175,6 +1175,15 @@ def _rp_stat_of(g: GA, k: Int, hist: IP, hrow: Int, row: FP, lo: Int, hi: Int, n
 
 
 @always_inline
+def _rp_word(v: Float32) -> Float32:
+    """A statistic as it is published: a NaN as the one quiet NaN word. A radius with no point that far from the window's
+    edge (or a set of one point) is 0 / 0, whose word is the hardware's: x86-64 0xFFC00000, NVIDIA 0x7FFFFFFF, arm64 and
+    Metal 0x7FC00000, so identity.x-neighbors-spatial-ripley.K-border differed on an L40S (2026-12-17). As
+    x_neighbors/spatial_autocorr.mojo `_sa_ogather` does."""
+    return v if v == v else _nan()
+
+
+@always_inline
 def _rp_stat(t: Int, g: GA):
     """Observed (cluster c, radius k) t = c S + k."""
     var s = _w(g, W_S)
@@ -1183,7 +1192,7 @@ def _rp_stat(t: Int, g: GA):
     var cst = _i(g, R_CST)
     var lo = Int(cst.unsafe_load(c))
     var hi = Int(cst.unsafe_load(c + 1))
-    _f(g, R_OBS).unsafe_store(t, _rp_stat_of(g, k, _i(g, R_HIST), c, _f(g, R_ROW), lo, hi, hi - lo))
+    _f(g, R_OBS).unsafe_store(t, _rp_word(_rp_stat_of(g, k, _i(g, R_HIST), c, _f(g, R_ROW), lo, hi, hi - lo)))
 
 
 @always_inline
@@ -1194,7 +1203,7 @@ def _rp_stat_sim(t: Int, g: GA):
     var rl = t // s
     var k = t - rl * s
     var v = _rp_stat_of(g, k, _i(g, R_SHIST), rl, _f(g, R_SROW), rl * nobs, (rl + 1) * nobs, nobs)
-    _f(g, R_SIMS).unsafe_store((g.n4 + rl) * s + k, v)
+    _f(g, R_SIMS).unsafe_store((g.n4 + rl) * s + k, _rp_word(v))
 
 
 @always_inline

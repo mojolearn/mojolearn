@@ -24,6 +24,11 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (Linux, patchelf) or LC_RPATH `@loader_path` and install name `@rpath/<file>` (macOS, install_name_tool + an
         ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
+        THE PACKED SETS (tools/ops/packed_sets.py PACKED: NVIDIA's and Apple's `fast` sets): the set's front and units
+        travel as ONE xz archive, lib/libmojolearn_core_<target>_<mode>.tar.xz, of their final bytes (written after
+        every step above), in place of one zip member each; columns.json lists the archive's sha256 and each member's
+        sha256 and size under "packs", and the front's row names it ("packed"). The adapter unpacks it at the first use
+        of that library (python_capi/mojolearn_capi/_packed.py); `pip install` installs the same projects as before.
         THE OWNED HOST MATH (tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, default on): libMojolearnMath
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
         Mojo runtime library has its libm imports renamed to it (stage OWNED HOST MATH; host_math.json beside the
@@ -46,12 +51,15 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (MODES_OF), the native NVIDIA sets' machine code (each set embeds fatbins), and the owned host math
         (tools/ops/host_math.py audit_shipped: no identical library, unit, selector or bundled runtime library imports
         a C99 math function or depends on libm; the shipped libMojolearnMath exports what they import; `fast`
-        libraries recorded, not refused). Pure Python: runs anywhere.
+        libraries recorded, not refused). A packed set's archive is read back and its members audited as the
+        libraries they are by every check above, the archive checked against columns.json "packs" (pack_problems), and
+        its packed and unpacked sizes printed beside the wheel sizes. Pure Python: runs anywhere.
     capi_wheel.py smoke --wheels DIR --out DIR [--column NAME]... [--python PY] [--full] [--verify-must-pass]
         the INSTALLED wheels: a fresh venv, `pip install --no-index --find-links DIR mojolearn`, then per column
         (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
         --json-out` (the core verify through the adapter; lane verify-in-core owns what it runs), from a directory
         outside the checkout with no MOJOLEARN_LIB_DIR, PYTHONPATH or MOJOLEARN_RUNTIME_LIB_DIR. smoke.json per column.
+        Then `mojolearn unpack-fast --check` over the install (THE PACKED SETS: every archive unpacked and re-read).
         --verify-must-pass: verify exit 0 (VERIFIED) or 5 (NO REFERENCE: lanes OWED, recorded from this run) passes;
         a DIFFERS against a recorded reference, an UNSTABLE or REFUSED lane, a refused run or a crash fails.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
@@ -82,6 +90,9 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the list, the archive's layout and its readers)
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
@@ -262,14 +273,29 @@ def column_row(path, project=""):
             "numeric_mode": m.group(2) or "identical", "sha256": sha256_file(path)}
 
 
-def columns_text(version, platform, rows):
+def columns_text(version, platform, rows, packs=()):
     """columns.json: a JSON object whose columns are written ONE PER LINE (the C selector reads it line by line; keep
-    each row on one line)."""
+    each row on one line). PACKS (THE PACKED SETS, tools/ops/packed_sets.py): each archive's row under "packs", its
+    members one per line; a packed front's column row names its archive under "packed" (the selector counts the
+    column installed when that archive is; a member line has no "library" field, so the selector never reads it as a
+    column)."""
     rows = sorted(rows, key=lambda c: c["file"])
     lines = ['{"schema": "mojolearn.capi-columns.v1", "version": %s, "platform": %s, "columns": ['
              % (json.dumps(version), json.dumps(platform))]
     for i, r in enumerate(rows):
         lines.append(" " + json.dumps(r, sort_keys=True) + ("," if i + 1 < len(rows) else ""))
+    if not packs:
+        lines.append("]}")
+        return "\n".join(lines) + "\n"
+    lines.append('], "packs": [')
+    packs = sorted(packs, key=lambda p: p["archive"])
+    for i, p in enumerate(packs):
+        head = {k: v for k, v in p.items() if k != "members"}
+        lines.append(" " + json.dumps(head, sort_keys=True)[:-1] + ', "members": [')
+        members = p["members"]
+        for j, m in enumerate(members):
+            lines.append("  " + json.dumps(m, sort_keys=True) + ("," if j + 1 < len(members) else ""))
+        lines.append(" ]}" + ("," if i + 1 < len(packs) else ""))
     lines.append("]}")
     return "\n".join(lines) + "\n"
 
@@ -537,6 +563,15 @@ def runtime_files(platform, runtime, stage, tools, hm_py, rows):
     return {LIBDIR + "/" + d.name: d.read_bytes() for d in dsts}
 
 
+def project_extras(role, version, extras):
+    """The extras of a wheel. The file-free Linux `mojolearn` forwards every extra of mojolearn-core, so that
+    `pip install "mojolearn[torch]"`, which the docs give, installs torch there as on a Mac (the 0.9.1 builds before
+    2026-12-17 had none). The vendor wheels have none."""
+    if role == "meta":
+        return {name: ["mojolearn-core[%s]==%s" % (name, version)] for name in extras}
+    return extras if role in ("full", "core") else {}
+
+
 def metadata(project, version, role, meta, requires, extras):
     lines = ["Metadata-Version: 2.1", "Name: " + project, "Version: " + version,
              "Summary: " + meta["description"]]
@@ -689,6 +724,40 @@ def write_shipped_keys(libs, out, per_project, projects):
     return n
 
 
+def pack_sets(platform, per_project):
+    """THE PACKED SETS (tools/ops/packed_sets.py PACKED): for every packed set of `platform` whose front a project of
+    `per_project` ({project: (role, {arcname: bytes})}) ships, the set's front and units (every LIBDIR member with the
+    set's suffix) written as ONE archive from the bytes the wheel would otherwise carry, the final bytes (after strip,
+    relocation, the owned host math, cubin placement and the macOS signature). Returns [(project, archive name, archive
+    bytes, {member: bytes}, manifest row)]; nothing is changed in `per_project` (`pack` swaps the members for the
+    archive once the shipped keys are written). PARALLEL: the sets at once, one thread each (lzma compresses without
+    the interpreter lock); one set is one LZMA2 stream, serial by nature (packed_sets.py)."""
+    ext = EXT[platform]
+    jobs = []
+    for target, mode in PS.packed(platform):
+        front = "libmojolearn_core" + PS.set_suffix(target, mode, ext)
+        for project, (_role, files) in sorted(per_project.items()):
+            if LIBDIR + "/" + front not in files:
+                continue
+            suffix = PS.set_suffix(target, mode, ext)
+            members = {a[len(LIBDIR) + 1:]: data for a, data in files.items()
+                       if a.startswith(LIBDIR + "/") and a.endswith(suffix)
+                       and (LIB_RE.match(a[len(LIBDIR) + 1:]) or UNIT_RE.match(a[len(LIBDIR) + 1:]))}
+            jobs.append((project, PS.archive_name(target, mode), members))
+
+    def one(job):
+        project, name, members = job
+        data = PS.write_archive(members)
+        return project, name, data, members, PS.manifest(name, data, members)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(jobs))) as pool:
+        made = list(pool.map(one, jobs))
+    for _project, name, data, members, _row in made:
+        print("capi_wheel: packed %s: %d members, %d bytes -> %d bytes" % (
+            name, len(members), sum(len(b) for b in members.values()), len(data)))
+    return made
+
+
 def pack(args):
     platform = args.platform
     libs = Path(args.libs).resolve()
@@ -819,10 +888,19 @@ def pack(args):
                 '{"schema": "mojolearn.capi-units.v1", "version": %s, "units": [\n%s\n]}\n'
                 % (json.dumps(version), ",\n".join(" " + json.dumps(r, sort_keys=True)
                                                    for r in sorted(unit_rows, key=lambda r: r["file"])))).encode()
+        # THE PACKED SETS (tools/ops/packed_sets.py): each packed set's front and units as one archive of their final
+        # bytes; the front's column row names its archive ("packed"), the archive's row goes under "packs"
+        packed = pack_sets(platform, per_project)
+        archive_of = {}
+        for _project, name, _data, members, _row in packed:
+            archive_of.update({m: name for m in members})
+        for row in columns:
+            if row["file"] in archive_of:
+                row["packed"] = archive_of[row["file"]]
         # columns.json: every core library of the platform, in the package's wheel (the vendor wheels' libraries are
-        # listed there too: the selector skips a listed library whose file is not installed)
+        # listed there too: the selector skips a listed library whose file is not installed, nor its archive)
         per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + COLUMNS_FILE] = \
-            columns_text(version, platform, columns).encode()
+            columns_text(version, platform, columns, [row for *_rest, row in packed]).encode()
         # THE SHIPPED KEYS (audit changed-only, 2026-12-10, D3): `relocate` REWRITES every library it ships (patchelf
         # --set-rpath $ORIGIN on Linux whenever the built RUNPATH is not exactly $ORIGIN, which a build tree's never is:
         # host_math.py appends $ORIGIN to the pixi environment's path; install_name_tool + an ad-hoc codesign on macOS),
@@ -834,7 +912,14 @@ def pack(args):
         # "built_library_sha256"), and "runtime" names the Mojo runtime and codec libraries shipped with the front (the
         # loaded runtime is an input of every lane: tools/release_changed.py compares it with the prior's).
         write_shipped_keys(libs, out, per_project, PROJECTS[platform])
-        extras = {k: v for k, v in meta.get("optional-dependencies", {}).items()}
+        # the packed members leave their wheel and the archive takes their place (after the shipped keys, which name
+        # each member's shipped bytes: the bytes the archive holds)
+        for project, name, data, members, _row in packed:
+            files = per_project[project][1]
+            for m in members:
+                del files[LIBDIR + "/" + m]
+            files[LIBDIR + "/" + name] = data
+        extras ={k: v for k, v in meta.get("optional-dependencies", {}).items()}
         script = CONSOLE_SCRIPTS
 
         def one(item):
@@ -844,7 +929,7 @@ def pack(args):
                 requires = ["mojolearn-core==" + version]
             elif role == "meta":
                 requires = ["mojolearn-core==" + version, "mojolearn-nvidia==" + version, "mojolearn-amd==" + version]
-            text = metadata(project, version, role, meta, requires, extras if role in ("full", "core") else {})
+            text = metadata(project, version, role, meta, requires, project_extras(role, version, extras))
             return write_wheel(out, project, version, tag, files, text, script if role in ("full", "core") else "")
 
         if platform == "macos":
@@ -954,6 +1039,16 @@ def audit_one(path, version):
             "meta": ["mojolearn-core==" + wver, "mojolearn-nvidia==" + wver, "mojolearn-amd==" + wver]}.get(role, [])
     if sorted(requires) != sorted(want):
         problems.append("%s: Requires-Dist %s, expected %s" % (path.name, requires, want))
+    # the extras: the package's own on the wheel that holds it, the same names forwarded by the file-free one
+    heads = meta.split("\n\n", 1)[0].splitlines()
+    given = {name: [] for name in (line.split(": ", 1)[1] for line in heads if line.startswith("Provides-Extra: "))}
+    for line in heads:
+        found = re.match(r'Requires-Dist: (.+); extra == "([^"]+)"$', line)
+        if found:
+            given.setdefault(found.group(2), []).append(found.group(1))
+    stated = project_extras(role, wver, pyproject().get("optional-dependencies", {}))
+    if given != stated:
+        problems.append("%s: extras %s, expected %s" % (path.name, given, stated))
     # contents: the package and the libraries only; nothing of the old package
     # the package's own files: the adapter's modules (adapters/ included), its data files, the diagnostics module
     allowed = set(package_files())
@@ -971,6 +1066,34 @@ def audit_one(path, version):
                             "library" % (path.name, n, ", ".join(PACKAGE_DATA), DIAGNOSTICS.name))
         elif role not in ("full", "core"):
             problems.append("%s: a vendor wheel carries the package file %s" % (path.name, n))
+    # THE PACKED SETS (tools/ops/packed_sets.py): every archive read back and its members audited as the libraries they
+    # are (every reader below sees the members; the archive itself is checked against columns.json by audit_set). An
+    # archive of a set the list does not pack, or in a wheel whose project does not carry its target, is refused.
+    packs = {}
+    for n in sorted(libs):
+        m = PS.ARCHIVE_RE.match(n)
+        if not m:
+            continue
+        if not PS.is_packed(platform, m.group(1), m.group(2)):
+            problems.append("%s: %s is the archive of a set that is not packed (packed_sets.py PACKED)" % (path.name, n))
+        targets = {p: t for p, _r, t in PROJECTS[platform]}.get(project, ())
+        if m.group(1) not in targets:
+            problems.append("%s: %s holds a %s set, which %s does not carry" % (path.name, n, m.group(1), project))
+        try:
+            members = PS.read_archive(libs[n])
+        except ValueError as e:
+            problems.append("%s: %s: %s" % (path.name, n, e))
+            members = []
+        suffix = PS.set_suffix(m.group(1), m.group(2), EXT[platform])
+        for member, _data in members:
+            if not member.endswith(suffix) or not (LIB_RE.match(member) or UNIT_RE.match(member)):
+                problems.append("%s: %s holds %s, which is no library of its set" % (path.name, n, member))
+            elif member in libs:
+                problems.append("%s: %s holds %s, which the wheel also carries unpacked" % (path.name, n, member))
+        packs[n] = {"sha256": sha256_bytes(libs[n]), "size": len(libs[n]),
+                    "members": {member: (sha256_bytes(data), len(data)) for member, data in members}}
+        del libs[n]
+        libs.update(dict(members))
     if role in ("full", "core"):
         missing = allowed - set(payload)
         if missing:
@@ -990,7 +1113,7 @@ def audit_one(path, version):
     size, limit = path.stat().st_size, file_limit(project)
     if size > limit:
         problems.append("%s: %d bytes, over PyPI's %d for %s" % (path.name, size, limit, project))
-    return problems, {"project": project, "role": role, "platform": platform, "libs": libs,
+    return problems, {"project": project, "role": role, "platform": platform, "libs": libs, "packs": packs,
                       "columns": data.get(LIBDIR + "/columns.json"), "units": data.get(LIBDIR + "/" + UNITS_FILE),
                       "sha256": sha256_file(path), "size": size, "limit": limit}
 
@@ -1050,6 +1173,45 @@ def device_code_problems(shipped):
             sets.setdefault("%s_%s" % (m.group(1), m.group(2)), {})[name] = row
     for set_name, rows in sorted(sets.items()):
         problems += ["wheel audit: " + e for e in cubin_contract.set_errors(rows, set_name)]
+    return problems
+
+
+def pack_problems(platform, doc, packs, shipped):
+    """THE PACKED SETS against columns.json (`doc`), across the wheels of one platform: every shipped archive (`packs`:
+    {archive: {"sha256", "size", "members": {file: (sha256, size)}}} as audit_one read them) has its row under
+    "packs" with its own sha256 and size and exactly its members, each with its sha256 and size (what the adapter checks
+    every unpacked file against); no row names an archive that is not shipped; a packed front's column row names its
+    archive under "packed" and no other row does; and every set of the list (packed_sets.py PACKED) whose front ships
+    ships packed, never as plain members."""
+    problems = []
+    rows = {p.get("archive"): p for p in doc.get("packs") or []}
+    for name in sorted(set(rows) - set(packs)):
+        problems.append("%s: columns.json lists the archive %s, which no audited wheel ships" % (platform, name))
+    for name, got in sorted(packs.items()):
+        row = rows.get(name)
+        if row is None:
+            problems.append("%s: %s is shipped but columns.json has no row for it under packs" % (platform, name))
+            continue
+        if row.get("sha256") != got["sha256"] or row.get("size") != got["size"]:
+            problems.append("%s: columns.json sha256 or size of the archive %s is not its bytes" % (platform, name))
+        listed = {m.get("file"): (m.get("sha256"), m.get("size")) for m in row.get("members") or []}
+        if set(listed) != set(got["members"]):
+            problems.append("%s: columns.json lists %s in %s, the archive holds %s"
+                            % (platform, sorted(listed), name, sorted(got["members"])))
+        for member in sorted(set(listed) & set(got["members"])):
+            if listed[member] != got["members"][member]:
+                problems.append("%s: columns.json sha256 or size of %s in %s is not its bytes" % (platform, member, name))
+    in_archive = {m: a for a, p in packs.items() for m in p["members"]}
+    for col in doc.get("columns") or []:
+        f = col.get("file")
+        if in_archive.get(f) != col.get("packed"):
+            problems.append("%s: the column %s says packed in %s, it ships %s" % (
+                platform, f, col.get("packed") or "nothing", ("in " + in_archive[f]) if f in in_archive else "unpacked"))
+    for target, mode in PS.packed(platform):
+        front = "libmojolearn_core" + PS.set_suffix(target, mode, EXT[platform])
+        if front in shipped and front not in in_archive:
+            problems.append("%s: %s ships unpacked; its set is packed (packed_sets.py PACKED: %s)"
+                            % (platform, front, PS.archive_name(target, mode)))
     return problems
 
 
@@ -1139,7 +1301,9 @@ def audit_set(infos):
         for n in cores & set(listed):
             if listed[n] != sha256_bytes(shipped[n]):
                 problems.append("%s: columns.json sha256 of %s is not its bytes" % (platform, n))
-        roles = {i["role"] for i in group}
+        problems += pack_problems(platform, doc, {a: p for i in group for a, p in (i.get("packs") or {}).items()},
+                                  shipped)
+        roles ={i["role"] for i in group}
         want = {r for _p, r, _t in PROJECTS[platform]}
         if roles != want:
             problems.append("%s: audited %s, a release ships %s" % (platform, sorted(roles), sorted(want)))
@@ -1161,16 +1325,27 @@ def audit(args):
             sizes.append({"file": w.name, "size": i["size"], "limit": i["limit"],
                           "share": i["size"] / i["limit"] if i["limit"] else None,
                           "level": level, "text": text})
+    # each packed set's archive: its size in the wheel and the size it unpacks to (THE PACKED SETS)
+    packed = []
+    for w, (_p, i) in zip(wheels, results):
+        for name, p in sorted((i.get("packs") or {}).items()):
+            unpacked = sum(size for _sha, size in p["members"].values())
+            packed.append({"wheel": w.name, "archive": name, "size": p["size"], "unpacked_size": unpacked,
+                           "members": len(p["members"]),
+                           "text": "%s in %s: %d bytes packed, %d bytes unpacked (%d libraries)"
+                                   % (name, w.name, p["size"], unpacked, len(p["members"]))})
     report = {"schema": "mojolearn.capi-wheel-audit.v1", "version": args.version,
               "wheels": [dict({"file": w.name, "sha256": i.get("sha256"), "project": i.get("project")},
                               **({"size": i["size"], "limit": i["limit"]} if "size" in i else {}))
                          for w, (_p, i) in zip(wheels, results)],
-              "sizes": sizes, "warnings": [s["text"] for s in sizes if s["level"] == "warn"],
+              "sizes": sizes, "warnings": [s["text"] for s in sizes if s["level"] == "warn"], "packed": packed,
               "problems": problems, "passed": not problems}
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     for s in sizes:
         print("capi_wheel audit: size %s" % s["text"])
+    for p in packed:
+        print("capi_wheel audit: packed %s" % p["text"])
     for p in problems:
         print("capi_wheel audit: " + p)
     print("capi_wheel audit: %s (%d wheels, %d problems, %d size warnings)"
@@ -1183,7 +1358,7 @@ def audit(args):
 def clean_env():
     env = {k: v for k, v in os.environ.items()
            if k not in ("PYTHONPATH", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
-                        "PYTHONHOME", "VIRTUAL_ENV")}
+                        "MOJOLEARN_FAST_DIR", "PYTHONHOME", "VIRTUAL_ENV")}
     env["PYTHONNOUSERSITE"] = "1"
     return env
 
@@ -1299,6 +1474,15 @@ def smoke(args):
         tail = (p.stdout.strip().splitlines() or [""])[-1]
         units_row["why"] = tail[:300]
     rows.append(units_row)
+    # THE PACKED SETS OF THE INSTALLED WHEELS (tools/ops/packed_sets.py): `mojolearn unpack-fast --check` (the console
+    # script's module, by the venv's python) unpacks every packed set the install holds, as the adapter does at a first
+    # use (a fast column imported above already did), and re-reads every unpacked file against its sha256: a CPU box
+    # that loads no fast library still reads the archive. Nothing packed: it says so and passes.
+    p = subprocess.run([str(py), "-I", "-m", "mojolearn_diagnostics", "unpack-fast", "--check"], cwd=out,
+                       env=clean_env(), capture_output=True, text=True)
+    (out / "unpack-fast.log").write_text(p.stdout + p.stderr)
+    rows.append({"column": "unpack-fast", "import_rc": p.returncode,
+                 "why": ((p.stdout + p.stderr).strip().splitlines() or [""])[-1][:300]})
     verified = set(columns)
     for r in rows:
         if "verify_rc" in r:

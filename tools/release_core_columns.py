@@ -58,6 +58,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import release_changed as RC  # noqa: E402  (THE ONE DECISION of what changed: the priors and the column records)
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import packed_sets as PS  # noqa: E402  (THE PACKED SETS: a fast set's archive is unpacked into its members)
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
 ADMIT_TOOL = "tools/ops/core_verify_admit.py"
@@ -241,19 +243,41 @@ def fetch(url, dest):
 
 def unpack_libs(wheels, lib, drop=False):
     """Unpack every mojolearn/lib/ member of WHEELS into LIB (DROP: delete each wheel after). Returns {library: sha256
-    per columns.json}."""
+    per columns.json}. A packed set's archive (tools/ops/packed_sets.py) is unpacked into its members, the libraries
+    a column runs, and each member checked against its sha256 in columns.json "packs" (a damaged archive or member
+    refuses the unpack, naming it); the archive itself is not kept."""
     lib.mkdir(parents=True, exist_ok=True)
-    listed = {}
+    listed, archives, packs = {}, {}, {}
     for w in wheels:
         with zipfile.ZipFile(w) as z:
             for n in z.namelist():
                 if n.startswith("mojolearn/lib/") and not n.endswith("/"):
+                    if PS.ARCHIVE_RE.match(Path(n).name):
+                        archives[Path(n).name] = z.read(n)
+                        continue
                     (lib / Path(n).name).write_bytes(z.read(n))
                     if n.endswith("/columns.json"):
-                        for c in json.loads(z.read(n)).get("columns", []):
+                        doc = json.loads(z.read(n))
+                        for c in doc.get("columns", []):
                             listed[c["library"]] = c["sha256"]
+                        packs.update({p["archive"]: p for p in doc.get("packs") or []})
         if drop:
             Path(w).unlink()
+    for name, data in sorted(archives.items()):
+        row = packs.get(name)
+        if row is None or row.get("sha256") != PS.sha256_bytes(data):
+            raise SystemExit("release_core_columns: %s is not the archive columns.json names" % name)
+        want = {m["file"]: m["sha256"] for m in row.get("members") or []}
+        try:
+            members = PS.read_archive(data)
+        except ValueError as e:
+            raise SystemExit("release_core_columns: %s: %s" % (name, e))
+        if sorted(m for m, _d in members) != sorted(want):
+            raise SystemExit("release_core_columns: %s holds other members than columns.json lists" % name)
+        for member, body in members:
+            if PS.sha256_bytes(body) != want[member]:
+                raise SystemExit("release_core_columns: %s in %s is not the bytes columns.json names" % (member, name))
+            (lib / member).write_bytes(body)
     for n in lib.iterdir():
         if n.suffix in (".so", ".dylib"):
             os.chmod(n, 0o755)

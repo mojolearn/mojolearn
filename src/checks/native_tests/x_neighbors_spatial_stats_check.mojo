@@ -38,6 +38,7 @@ from x_neighbors.spatial_stats_words import (
 from x_neighbors.native_descriptor_host import xn_native_v1
 from x_neighbors.spatial_ripley import rp_iso_weight, rp_trans_weight
 from std.math import cos, sin
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 
@@ -196,6 +197,21 @@ def test_ripley_k_corrections_hand_checked() raises:
     var kb = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_BORDER, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 0, 0)
     require(near(kb.obs[2], 4.5, 1.0e-6) and kb.obs[3] != kb.obs[3],
             "K border: " + String(kb.obs[2]) + ", " + String(kb.obs[3]))
+
+
+def test_ripley_no_value_is_one_word() raises:
+    # the border correction at radius 4: no point is 4 from an edge of a 3 x 3 window, so K and L are 0 / 0: the one quiet
+    # NaN word on every column, not the hardware's (x86-64 0xFFC00000, NVIDIA 0x7FFFFFFF)
+    var xy: List[Float32] = [0, 0, 1, 0, 0, 1, 1, 1]
+    var codes: List[Int32] = [0, 0, 0, 0]
+    var sup: List[Float32] = [0, 4]
+    var modes: List[Int] = [RP_MODE_K, RP_MODE_L]
+    for m in modes:  # small-loop(the two statistics)
+        var r = ripley_run(xy, codes, 1, m, sup, RP_CORR_BORDER, RP_WINDOW_GIVEN, -1, 2, -1, 2, 1, 2, 3)
+        require(bitcast[DType.uint32](r.obs[1]) == 0x7FC00000, "a statistic with no value is not the quiet NaN word")
+        for i in range(len(r.sims)):  # small-loop(two simulations of two radii)
+            require(r.sims[i] == r.sims[i] or bitcast[DType.uint32](r.sims[i]) == 0x7FC00000,
+                    "a simulated statistic with no value is not the quiet NaN word")
 
 
 def test_ripley_g_and_f() raises:

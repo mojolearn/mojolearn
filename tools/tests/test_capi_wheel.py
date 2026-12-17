@@ -20,8 +20,10 @@ META = {"description": "Machine learning in Mojo.", "requires-python": ">=3.10",
 TAG = W.PLATFORM_TAG["linux"]
 
 
-def wheel(tmp, project, files, requires=()):
-    text = W.metadata(project, "9.9.9", "x", META, list(requires), {})
+def wheel(tmp, project, files, requires=(), extras=None):
+    if extras is None:
+        extras = W.project_extras("meta", "9.9.9", W.pyproject()["optional-dependencies"]) if project == "mojolearn" else {}
+    text = W.metadata(project, "9.9.9", "x", META, list(requires), extras)
     return W.write_wheel(tmp, project, "9.9.9", TAG, files, text, "")
 
 
@@ -30,6 +32,16 @@ def test_the_file_free_mojolearn_passes(tmp_path):
     problems, info = W.audit_one(w, "9.9.9")
     assert problems == []
     assert info["role"] == "meta" and info["libs"] == {}
+
+
+def test_the_file_free_mojolearn_forwards_every_extra(tmp_path):
+    # pip install "mojolearn[torch]" on Linux: the extra the README gives must reach mojolearn-core's
+    requires = ["mojolearn-core==9.9.9", "mojolearn-nvidia==9.9.9", "mojolearn-amd==9.9.9"]
+    extras = W.project_extras("meta", "9.9.9", W.pyproject()["optional-dependencies"])
+    assert extras["torch"] == ["mojolearn-core[torch]==9.9.9"] and {"numpy", "anndata"} <= set(extras)
+    for planted in ({}, {k: v for k, v in extras.items() if k != "torch"}):  # what the 0.9.1 builds shipped; one lost
+        problems, _ = W.audit_one(wheel(tmp_path, "mojolearn", {}, requires, planted), "9.9.9")
+        assert any("extras" in p for p in problems), planted
 
 
 def test_a_door_of_the_old_package_is_refused(tmp_path):
