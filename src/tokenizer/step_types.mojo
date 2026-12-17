@@ -106,7 +106,7 @@ struct TextStep(Copyable, Movable):
         self.metaspace = Optional[Metaspace]()
 
 
-struct Pieces(Movable):
+struct Pieces(Copyable, Movable):
     """The text cut into pieces: piece `k` is `text[starts[k] : end(k)]`. A
     piece that is an added token carries its id (`fixed`, else -1) and no
     later step touches it."""

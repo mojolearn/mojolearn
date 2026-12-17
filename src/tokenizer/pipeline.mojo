@@ -13,8 +13,10 @@ the module that implements each: src/tokenizer/README.md.
 
 Cores: the pieces are independent, so the model runs over them on every core
 (`pipeline_ids`), each worker its own contiguous pieces; the ids are joined in
-the pieces' order, so they do not depend on the worker count. The steps
-before it read what the step before them left and are one linear pass each.
+the pieces' order, so they do not depend on the worker count. The normalizer
+and the first pre-tokenizer step read each section whole, one linear pass
+each; every later pre-tokenizer step reads one piece at a time, so a long
+text's pieces are shared among the cores there too (`_pre_run`).
 On a GPU library the text cleaning (`pipeline_sections`: the normalizer and
 the added tokens) runs on the host's cores, as the byte-level form's NFC does;
 the steps after it run on the device where they have GPU bodies, chosen by the
@@ -264,8 +266,77 @@ def form_over_valid_runs(step: TextStep, tables: StepTables, text: Span[UInt8, _
 
 
 def _pre_run(p: Pipeline, var pieces: Pieces) raises -> Pieces:
-    """The pre-tokenizer's steps over the pieces, each step over what the one before it left."""
-    for s in range(len(p.pre)):  # small-loop(the pre-tokenizer's steps)
+    """The pre-tokenizer's steps over the pieces, each step over what the one before it left. The first step reads
+    each section whole (where it cuts depends on all of it: serial by nature, one linear pass); every later step
+    reads one piece at a time, so a long text's pieces after the first step are shared among the host's cores in
+    contiguous runs, each worker taking every later step over its own, and joined in order (the same pieces
+    whatever the worker count)."""
+    if len(p.pre) == 0:
+        return pieces^
+    pieces = _steps_over(p, pieces^, 0, 1)
+    if len(p.pre) == 1:
+        return pieces^
+    var n = pieces.count()
+    var total = len(pieces.text)
+    var tasks = min(min(host_predict_workers(), n), total // (PIPELINE_SPLIT_BYTES // 2))
+    if total < PIPELINE_SPLIT_BYTES or tasks < 2:
+        return _steps_over(p, pieces^, 1, len(p.pre))
+    var first = List[Int](capacity=tasks + 1)
+    var at = 0
+    for t in range(tasks):  # small-loop(the workers)
+        while at < n and pieces.starts[at] < t * (total // tasks):  # small-loop(the pieces, once over all workers)
+            at += 1
+        first.append(at)
+    first[0] = 0
+    first.append(n)
+    var parts = List[Pieces](capacity=tasks)
+    var errors = List[String](capacity=tasks)
+    for _ in range(tasks):  # small-loop(the workers)
+        parts.append(Pieces())
+        errors.append(String())
+    var pipe_at = UnsafePointer(to=p)
+    var pieces_at = UnsafePointer(to=pieces)
+    var first_at = first.unsafe_ptr()
+    var parts_at = Int(parts.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+
+    def _part(t: Int) {imm pipe_at, imm pieces_at, imm first_at, imm parts_at, imm errors_at}:
+        try:
+            var mine = MutPointer[Pieces, MutUntrackedOrigin](unsafe_from_address=parts_at) + t
+            var own = Pieces()
+            for k in range(first_at[t], first_at[t + 1]):  # small-loop(one worker's pieces: the copy)
+                _copy_piece(pieces_at[], k, own)
+            mine[] = _steps_over(pipe_at[], own^, 1, len(pipe_at[].pre))
+        except error:
+            var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + t
+            mine[] = String(error)
+
+    host_parallelize(_part, tasks)
+    for t in range(tasks):  # small-loop(the workers)
+        if errors[t].byte_length() > 0:
+            raise Error(errors[t])
+    var joined = Pieces()
+    joined.text.reserve(total)
+    for t in range(tasks):  # small-loop(the workers: one join)
+        for k in range(parts[t].count()):  # small-loop(one worker's pieces)
+            _copy_piece(parts[t], k, joined)
+    _ = len(first)
+    _ = len(parts)
+    _ = pieces.count()
+    return joined^
+
+
+def _copy_piece(src: Pieces, k: Int, mut dst: Pieces):
+    """Piece `k` of `src` appended to `dst`, an added token's as one."""
+    if src.fixed[k] >= 0:
+        dst.add_fixed(src.fixed[k])
+    else:
+        dst.add(Span(src.text)[src.starts[k] : src.end(k)], src.at_start[k])
+
+
+def _steps_over(p: Pipeline, var pieces: Pieces, lo: Int, hi: Int) raises -> Pieces:
+    """The pre-tokenizer's steps lo .. hi - 1 over the pieces, each step one pass over what the one before left."""
+    for s in range(lo, hi):  # small-loop(the pre-tokenizer's steps)
         var cut = Pieces()
         cut.text.reserve(len(pieces.text))
         for k in range(pieces.count()):  # small-loop(the pieces of one text: one pass a step)

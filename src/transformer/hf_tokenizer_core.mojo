@@ -52,7 +52,8 @@ from core.native_json_value import (
     json_parse, json_member, json_count, json_item, json_number_int, json_truthy, json_write,
 )
 from core.import_formats_table import (
-    IMPORT_TOKENIZER_ROWS, import_tokenizer_pattern, import_tokenizer_spelling, import_tokenizer_spellings,
+    IMPORT_TOKENIZER_ROWS, import_tokenizer_code, import_tokenizer_pattern, import_tokenizer_row,
+    import_tokenizer_spelling, import_tokenizer_spellings,
 )
 from core.sha256 import sha256_hex
 from tokenizer.added_tokens import ContentTrie
@@ -208,14 +209,12 @@ def hf_tok_device(device: String) raises:
 
 
 def _pattern_code(name: String) raises -> Int:
-    """`_vocab_pattern` :1387."""
-    if name == "gpt2":
-        return 0
-    if name == "llama3":
-        return 1
-    if name == "qwen2":
-        return 2
-    raise Error("ValueError: tokenizer unknown pattern " + name)
+    """The code of the cut a `pattern=` name selects: its row of the generated import table
+    (core/import_formats_table.mojo), which holds the names and the patterns; this module names none."""
+    var row = import_tokenizer_row(name)
+    if row < 0:
+        raise Error("ValueError: tokenizer unknown pattern " + name)
+    return import_tokenizer_code(row)
 
 
 def _settle(s: HfTokSettings) raises:
@@ -940,7 +939,8 @@ def hf_tok_from_pretrained(path: String, device: String) raises -> HfTokenizer:
         filename = directory + "/tokenizer.json"
         if not isfile(filename):
             if isfile(directory + "/tokenizer.model"):
-                raise Error("tokenizer: tokenizer.model without tokenizer.json is a SentencePiece family")
+                raise Error("tokenizer: the directory holds a tokenizer.model and no tokenizer.json; only a "
+                            + "tokenizer.json is read")
             raise Error("FileNotFoundError: directory holds no tokenizer.json")
     else:
         var cut = -1
