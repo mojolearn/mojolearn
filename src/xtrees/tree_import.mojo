@@ -621,7 +621,7 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
                     if cnodes[q] == u:
                         k = q
                         break
-                if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # lane w464: no wrapping sum
+                if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
                     raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
                 var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
                 co = r[0]
