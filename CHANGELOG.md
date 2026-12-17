@@ -34,7 +34,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **`random_state` takes a `RandomStream`.** `random_state=RandomStream(42)` gives different splits, fits and samples in a
   reproducible sequence, the same on the CPU and on Apple, NVIDIA and AMD GPUs and in every language. `None` and integers
-  mean what they did. A search's result does not depend on the number of workers, and threads may share one stream.
+  mean what they did. Inside a search or a cross-validation function every fit draws its own seed, as scikit-learn's
+  clones do from a shared generator; the result does not depend on the number of workers, and threads may share one
+  stream.
 
 ### Data
 

@@ -362,6 +362,24 @@ fn stub_forms_a_refused_set_params_leaves_the_state() {
     est.release().unwrap();
 }
 
+/// A RandomStream given as random_state (core/seed_stream.mojo): the stream itself to the typed setter (a parameter
+/// of several kinds, `impl Into<Value>`: `&rng`, `42`), sent as the stream's handle; `set` by name too.
+#[test]
+fn stub_forms_a_random_stream_is_given_as_a_seed() {
+    use mojolearn::{KFold, RandomStream};
+    let rng = RandomStream::builder().seed(42).build().unwrap();
+    let folds = KFold::builder().n_splits(3).shuffle(true).random_state(&rng).build().unwrap();
+    has(&line(&record_last(), "value random_state"), &["kind=ESTIMATOR"]);
+    let fixed = KFold::builder().n_splits(3).shuffle(true).random_state(42).build().unwrap();
+    has(&line(&record_last(), "value random_state"), &["kind=INT", "integer=42"]);
+    let named = KFold::builder().n_splits(3).shuffle(true).set("random_state", &rng).build().unwrap();
+    has(&line(&record_last(), "value random_state"), &["kind=ESTIMATOR"]);
+    drop(named);
+    drop(fixed);
+    drop(folds);
+    drop(rng);
+}
+
 /// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape (a CSR
 /// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name, a text value or a label, a
 /// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its

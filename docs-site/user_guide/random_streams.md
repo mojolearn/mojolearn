@@ -43,33 +43,34 @@ second = list(folds.split(X))        # other folds; running the program again gi
 ```
 
 Each call that needs a seed takes one from the stream: the value `rng.integers(0, 2**31)` would have returned next. A
-split, a fit, `GaussianMixture.sample` or `train_test_split(X, random_state=rng)` moves the stream on by one call, and
-a call that raises leaves it where it was. The seeds are the same on the CPU and on Apple, NVIDIA and AMD GPUs.
+split, a fit, `GaussianMixture.sample` or `train_test_split(X, random_state=rng)` moves the stream on by one call. A
+call that raises has still used its seed. The seeds are the same on the CPU and on Apple, NVIDIA and AMD GPUs.
 
-`GridSearchCV.fit` and `cross_validate` take one seed for the folds and one for the estimator before they start, so
-their result does not depend on `n_jobs`; every fold fits the estimator with the same seed, as with an integer. A clone
+Inside `GridSearchCV`, `RandomizedSearchCV`, the halving searches, `cross_validate`, `cross_val_score`,
+`cross_val_predict`, `validation_curve`, `learning_curve` and `permutation_test_score`, an estimator given a stream draws
+a new seed for every fit, as scikit-learn's clones do from a shared generator. The folds' seed comes first, then one seed
+per fit in the order the fits would run one after another (candidate, then fold), then the refit's. All of them are drawn
+before any work starts, so the result does not depend on `n_jobs`. An integer gives every fit the same seed. A clone
 shares its original's stream. A saved model holds the last seed as an integer, not the stream.
 
-Threads may share one stream: each call gets its own place in the sequence, in the order the calls arrive. For a result
-that does not depend on timing, give each thread its own stream id: `RandomStream(42, stream=i)`.
+Threads may share one stream: each call gets its own place in the sequence, in the order the calls arrive, and no seed
+is lost or handed out twice. For a result that does not depend on timing, give each thread its own stream id:
+`RandomStream(42, stream=i)`. An estimator keeps its stream alive, so the stream may be closed once it is given.
 
-R, Julia, MATLAB, C++ and Lean take the stream where they take the integer. Go, Rust and Mojo type `random_state` as an
-integer, so the stream is given by name:
+Every language takes the stream object itself where it takes the integer. Go, Rust and Mojo write `random_state` as a
+value of several kinds:
 
 ```go
-folds, err := mojolearn.NewKFold(mojolearn.KFoldParams{Shuffle: mojolearn.Some(true)},
-	mojolearn.Set("random_state", mojolearn.Nested(rng)))
+folds, err := mojolearn.NewKFold(mojolearn.KFoldParams{Shuffle: mojolearn.Some(true),
+	RandomState: mojolearn.Some(mojolearn.Nested(rng))})
 ```
 
 ```rust
-let folds = KFold::builder().shuffle(true).set("random_state", &rng).build()?;
+let folds = KFold::builder().shuffle(true).random_state(&rng).build()?;
 ```
 
 ```mojo
-var folds = KFold(n_splits=5, shuffle=True)
-var keys: List[String] = ["random_state"]
-var values: List[SchemaValue] = [rng.member.estimator_value()]
-folds.member.set_params(keys, values)
+var folds = KFold(5, shuffle=True, random_state=Value.estimator(rng.core_words()))
 ```
 
 ## Sobol and Halton points

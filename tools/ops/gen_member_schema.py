@@ -4230,7 +4230,8 @@ SEED_DOCS = {
     "splitter": "`None`: fresh randomness, a new split every call. `42`: the same split every call. "
                 "`RandomStream(42)`: different splits in a reproducible sequence, the same on every device.",
     "fit": "Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a "
-           "reproducible sequence.",
+           "reproducible sequence, and inside a search or a cross-validation function every fit draws its own seed "
+           "(an integer gives every fit the same seed).",
     "made": "Also takes a `RandomStream`: the seed is drawn from the stream when the object is made.",
     "call": "Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a "
             "reproducible sequence.",
@@ -4242,9 +4243,13 @@ def seed_param_docs(params, owner):
     class, method and function; a parameter that is refused or read by nothing keeps its own words."""
     for p in params:
         if (isinstance(p, dict) and p.get("name") in SEED_PARAMS and isinstance(p.get("doc"), str) and p["doc"]
-                and p.get("type") != "refuse_unless_default" and "unused" not in p["doc"]
-                and "RandomStream" not in p["doc"]):
-            p["doc"] = p["doc"].rstrip() + " " + SEED_DOCS[owner]
+                and p.get("type") != "refuse_unless_default" and "unused" not in p["doc"]):
+            # the manifest gives it the forms of several kinds, "estimator" among them (`manifest_param`), so every
+            # language takes the stream object itself where it takes a value of several kinds (Go Opt[Value], Rust
+            # impl Into<Value>, Mojo Value), not by name only
+            p["_stream"] = True
+            if "RandomStream" not in p["doc"]:
+                p["doc"] = p["doc"].rstrip() + " " + SEED_DOCS[owner]
 
 
 def seed_docs(e):
@@ -7279,6 +7284,11 @@ def manifest_input(spec):
 def manifest_param(p, keyword_only):
     entry = {"name": p["name"], "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
              "stage": p["stage"], "doc": p.get("doc", "")}
+    if p.get("_stream") and "estimator" not in str(p["value"]).split("|"):
+        # a seed parameter (`seed_param_docs`): None, an int or a RandomStream, so the adapters' forms are those of a
+        # value of several kinds with an estimator among them (the core marks the stream: core/seed_stream.mojo). The
+        # schema's own value words, which the core's tables read, are not changed
+        entry["value"] = str(p["value"]) + "|estimator"
     # W2-GEN (manifest only): 0-based positions (decision (m): R / Julia convert), a **kwargs keyword (R2-F8b), Python's
     # out= of a function (S-DST-OF: the adapters pass the caller's array as that output's dst)
     for key in ("positions", "kwarg"):
