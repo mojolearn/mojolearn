@@ -38,6 +38,11 @@ comptime QKV_CAUSAL = 1
 comptime QKV_MASK_BOOL = 2
 #: the mask words are float32 values added to the scaled scores (PyTorch's float mask); -inf masks the word
 comptime QKV_MASK_ADD = 4
+#: key padding (2026-12-16, multi_head_attention's key_lengths with attn_mask): p3 holds the batch rows' key counts
+#: as float values; keys from the count on are left out (the row's loop stops there: no per-word test)
+comptime QKV_KEY_LIMIT = 8
+#: with QKV_MASK_BOOL: a nonzero word is LEFT OUT (torch.nn.MultiheadAttention's boolean attn_mask, True masks)
+comptime QKV_MASK_NOT = 16
 
 
 @always_inline
@@ -62,17 +67,23 @@ def qkv_softmax_row(r: Int, a: Args):
     var b = bh // a.i2
     var causal = (a.i3 & QKV_CAUSAL) != 0
     var boolean = (a.i3 & QKV_MASK_BOOL) != 0
+    var attend_nonzero = (a.i3 & QKV_MASK_NOT) == 0  # the mask's sense, read once a row
     var additive = (a.i3 & QKV_MASK_ADD) != 0
     var mrow = a.i4 + b * a.i5 + h * a.i6 + i * a.i7
     var base = r * S
     var low = _neg_inf()
     var m = low
     var live = 0
-    for j in range(S):
+    var limit = S
+    if (a.i3 & QKV_KEY_LIMIT) != 0:
+        limit = min(S, max(0, Int(a.p3.unsafe_load(b))))
+        for j in range(limit, S):
+            a.p1.unsafe_store(base + j, low)
+    for j in range(limit):
         var v = low
         var attend = not (causal and j > i)
         if attend and boolean:
-            attend = bitcast[DType.int32](a.p2.unsafe_load(mrow + j * a.i8)) != Int32(0)
+            attend = (bitcast[DType.int32](a.p2.unsafe_load(mrow + j * a.i8)) != Int32(0)) == attend_nonzero
         if attend:
             v = ftz(identical_mul(ftz(a.p0.unsafe_load(base + j)), a.f0))
             if additive:

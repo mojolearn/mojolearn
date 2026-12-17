@@ -9,7 +9,7 @@
 # tape's own operations (matmul, transpose, multiply, sum, softmax,
 # dropout, ...) so the gradient has a graph and a later backward
 # differentiates it. The first-order fused kernels (_linear_vjp's GEMM
-# epilogues, OP_LS_ELEM_VJP, OP_AGS_LOSS_VJP, OP_LS_CE_VJP, OP_P1_SCE_VJP,
+# epilogues, OP_LS_KIND_DP / _DY, OP_AGS_LOSS_DP / _DY, OP_LS_CE_VJP, OP_P1_SCE_VJP,
 # OP_AG_DROPOUT_VJP) are untouched: create_graph=False never reaches here.
 #
 # Identity: every value below is a tape operation whose kernel is already
@@ -283,7 +283,7 @@ def lower_fused_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor
         var g = upstream
         if n.op == LOSS_REDUCED:
             # the (1, 1) gradient times the saved mean factor at every
-            # element: REDUCE's VJP (OP_AGS_LOSS_VJP's register word)
+            # element: REDUCE's VJP (OP_AGS_LOSS_DP / _DY's register word)
             var pn = tape._nodes[tape._parents[n.start]]
             g = expand(tape, ex, upstream, pn.rows, pn.cols, AXIS_ALL, n.saved.f1)
         return _loss_terms_recorded(tape, ex, n.saved.i0, n.saved.f0, p, y, g, edge)

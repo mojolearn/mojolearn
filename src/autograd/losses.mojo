@@ -22,6 +22,9 @@ comptime REDUCTION_SUM = 1
 # nn-losses begin: KLDivLoss's reduction='batchmean', the sum over the rows' terms divided by the rows (the
 # mathematical KL divergence per sample); NLLLoss's mean is over rows too, so LS_NLL's mean is this factor
 comptime REDUCTION_BATCHMEAN = 2
+# torch's reduction='none': no reduction, the per-element (or per-row) losses themselves. The tape losses below
+# return their terms for it; the trainers' loss_value_into folds and refuses it (a trainer needs one value).
+comptime REDUCTION_NONE = 3
 
 
 def ls_per_row(kind: Int, reduction: Int) -> Bool:
@@ -45,7 +48,21 @@ def _reduce[E: Exec](mut tape: Tape, mut ex: E, terms: Tensor, reduction: Int) r
         return tape.mean(ex, terms)
     if reduction == REDUCTION_SUM:
         return tape.sum(ex, terms)
-    raise Error("reduction must be REDUCTION_MEAN or REDUCTION_SUM")
+    if reduction == REDUCTION_NONE:
+        return terms
+    raise Error("reduction must be REDUCTION_MEAN, REDUCTION_SUM or REDUCTION_NONE")
+
+
+def loss_terms_shaped[E: Exec](
+    mut tape: Tape, mut ex: E, prediction: Tensor, target: Tensor, kind: Int, delta: Float32,
+) raises -> Tensor:
+    """reduction='none' of an elementwise kind: Tape.loss_terms (one launch; both operands take their gradient),
+    viewed in the prediction's shape when it is not a matrix (a free view)."""
+    var terms = tape.loss_terms(ex, prediction, target, kind, delta)
+    var ps = tape.shape_of(prediction)
+    if ps.ndim != 2:
+        return tape.view_nd(ex, terms, ps)
+    return terms
 
 
 def _elem_loss[E: Exec](
@@ -59,7 +76,10 @@ def _elem_loss[E: Exec](
     # 2026-11-15 by lane/expdel2-24-neural; code recoverable at 56d165c105.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_LOSS_REDUCED_OFF.patch
     if reduction != REDUCTION_MEAN and reduction != REDUCTION_SUM and reduction != REDUCTION_BATCHMEAN:
-        raise Error("reduction must be REDUCTION_MEAN, REDUCTION_SUM or REDUCTION_BATCHMEAN")
+        # reduction='none' is tested only here, past the three reductions' test (no added compare for them)
+        if reduction == REDUCTION_NONE:
+            return loss_terms_shaped(tape, ex, prediction, target, kind, delta)
+        raise Error("reduction must be REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN or REDUCTION_NONE")
     return tape.loss_reduced(ex, prediction, target, kind, delta, reduction != REDUCTION_SUM,
                              ls_per_row(kind, reduction))
 

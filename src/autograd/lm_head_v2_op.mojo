@@ -24,9 +24,12 @@ GPU module imports it) call the same @always_inline bodies
 (training/chunked_lm_head_panel_math.mojo); the
 host arm splits rows (and vocabulary entries) across cores, the fold inside
 each owner is unchanged. The codes are class indices as float values (the
-cross-entropy op's convention); a code that names no vocabulary entry (the
-trainer's -100 targets) contributes `log(denominator)`, as the trainer's
-chunked head always did.
+cross-entropy op's convention). Every caller admits them first (2026-12-16):
+the session op (autograd/ops_api.mojo _lm_head_v2) and the Sequential fit
+(autograd/model.mojo _token_ids) refuse a code that is neither a vocabulary
+entry nor ignore_index, by value and position, and run the masked form
+(autograd/lm_head_ignore.mojo) when an ignored code is present, so no row of
+an unknown code reaches these kernels.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from sequence.ops import FP

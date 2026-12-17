@@ -18,10 +18,11 @@ word and every dHidden and dWeight word with the oracle's:
   2 the upstream factor: backward from `3 * loss`; every gradient word is
     `ftz(oracle word * 3)` (the op's own scale pass; at a loss root the
     factor is 1 and hides a dropped scale).
-  3 a code that names no vocabulary entry (-100), one row: the oracle refuses
-    such a code, so the expected word is built from the oracle's denominator
-    of the same row: the row loss is `-(0 - log(denominator))`, the op's own
-    rule. A recording and an inference session must give that word.
+  3 torch's ignore_index: two rows, row 0's code -100 (ignored), row 1 a
+    token: the loss is the oracle's loss of row 1 alone (the mean over the
+    kept rows); then a code outside the vocabulary that is not -100 must be
+    refused naming its value and position. A recording and an inference
+    session must give that word and that refusal.
 
 The op, its host arm and the oracle all run the GEMM-panel fold (the only
 profile since 2026-11-20; the scalar serial profile is deleted), so the same
@@ -43,9 +44,8 @@ from autograd.ops_api import OpsSession
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from checks.numerics import ftz, identical_log, identical_mul
-from training.checks.loss_contract import neg_by_bits
-from training.checks.chunked_lm_head_oracle import chunked_lm_head_v2_oracle, lm_head_v2_loss_fold
+from checks.numerics import ftz, identical_mul
+from training.checks.chunked_lm_head_oracle import chunked_lm_head_v2_oracle
 from checks.native_tests.ops_higher_common import tensor, scale, values, gradient
 from checks.native_tests.core_ops_common import uniform, dims2
 from std.testing import TestSuite
@@ -56,6 +56,7 @@ comptime OPS_LM_HEAD_V2_CASES = 4
 # case 3: one whole panel and a tail inside the second
 comptime OFF_VOCAB = 1024 + 77
 comptime OFF_WIDTH = 9
+comptime OFF_TOKEN = 1030
 
 
 def _same(got: List[Float32], want: List[Float32], what: String) raises:
@@ -116,7 +117,8 @@ def _against_oracle[E: Exec & Movable & Deinitable](
 
 
 def _off_hidden() -> List[Float32]:
-    return uniform(OFF_WIDTH, 41, -1.0, 1.0)
+    """Two rows: row 0 carries the ignored code, row 1 a token."""
+    return uniform(2 * OFF_WIDTH, 41, -1.0, 1.0)
 
 
 def _off_weight() -> List[Float32]:
@@ -124,32 +126,44 @@ def _off_weight() -> List[Float32]:
 
 
 def _off_vocabulary_want() raises -> List[Float32]:
-    """One row whose code names no entry: no token matches, so the target's
-    shifted logit stays +0.0 and the row loss is the negated
-    `0 - log(denominator)`; the mean of one row is the fold of that word.
-    The maximum and the denominator do not read the target, so the oracle's
-    row with any valid target supplies the denominator."""
+    """torch's ignore_index (-100, its default): row 0 trains nothing and the mean is over the kept row, so the
+    loss is the oracle's loss of row 1 alone (its own denominator and target; the masked fold adds +0.0 for row 0
+    and divides by the kept count 1)."""
     var hidden = _off_hidden()
     var weight = _off_weight()
-    var targets = List[Int32](length=1, fill=Int32(0))
-    var valid = chunked_lm_head_v2_oracle(hidden, weight, targets, 1, OFF_VOCAB, OFF_WIDTH)
-    var row_loss = List[Float32](
-        length=1, fill=neg_by_bits(ftz(ftz(Float32(0.0)) - ftz(identical_log(ftz(valid.row_denom[0])))))
-    )
-    return List[Float32](length=1, fill=lm_head_v2_loss_fold(row_loss, 1))
+    var row1 = List[Float32](length=OFF_WIDTH, fill=Float32(0))
+    for k in range(OFF_WIDTH):  # small-loop(fixture)
+        row1[k] = hidden[OFF_WIDTH + k]
+    var targets = List[Int32](length=1, fill=Int32(OFF_TOKEN))
+    var valid = chunked_lm_head_v2_oracle(row1, weight, targets, 1, OFF_VOCAB, OFF_WIDTH)
+    return List[Float32](length=1, fill=valid.loss)
 
 
 def _off_vocabulary[E: Exec & Movable & Deinitable](mut s: OpsSession[E], what: String) raises:
     var hidden = _off_hidden()
     var weight = _off_weight()
-    var codes = List[Float32](length=1, fill=Float32(-100.0))
+    var codes: List[Float32] = [Float32(-100.0), Float32(OFF_TOKEN)]
     var record = s.recording()
-    var h = tensor(s, hidden, dims2(1, OFF_WIDTH), record)
+    var h = tensor(s, hidden, dims2(2, OFF_WIDTH), record)
     var w = tensor(s, weight, dims2(OFF_VOCAB, OFF_WIDTH), record)
-    var c = tensor(s, codes, dims2(1, 1), False)
+    var c = tensor(s, codes, dims2(2, 1), False)
     var hs: List[Int] = [h, w, c]
     var loss = s.op(OPS_LM_HEAD_V2, hs, List[Int](), List[Float32]())
-    _same(values(s, loss, dims2(1, 1)), _off_vocabulary_want(), "lm_head_v2 off-vocabulary loss, " + what)
+    _same(values(s, loss, dims2(1, 1)), _off_vocabulary_want(), "lm_head_v2 ignored code, " + what)
+    # any other code outside the vocabulary is refused, named, before a kernel reads it
+    var bad: List[Float32] = [Float32(OFF_TOKEN), Float32(OFF_VOCAB + 5)]
+    var cb = tensor(s, bad, dims2(2, 1), False)
+    var hb: List[Int] = [h, w, cb]
+    var refused = False
+    try:
+        _ = s.op(OPS_LM_HEAD_V2, hb, List[Int](), List[Float32]())
+    except e:
+        var message = String(e)
+        refused = True
+        require(String(OFF_VOCAB + 5) in message and "position 1" in message,
+                "lm_head_v2 off-vocabulary code: the refusal must name the code and its position, got '" + message
+                + "', " + what)
+    require(refused, "lm_head_v2: a code outside the vocabulary that is not ignore_index must raise, " + what)
 
 
 def ops_lm_head_v2_records(which: Int, second: Bool) -> Bool:

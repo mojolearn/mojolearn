@@ -8,7 +8,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
 from autograd.ops import OP_AG_REDUCE_PART, OP_AG_REDUCE_FOLD, AXIS_ALL, AXIS_ROWS
 from autograd.ops import OP_AGF_LEVEL, AG_FOLD_LEAF
-from autograd.fold_ops import OP_AGS_LOSS_PART
+from autograd.loss_launch import ls_launch_fold_part
 
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_FOLD_V2_OFF (old path, no A/B recorded) uses deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner of the read autograd/ops.mojo); code recoverable at afaee1c189.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_FOLD_V2_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
@@ -161,10 +161,11 @@ def loss_fold[E: Exec](
 ) raises:
     """dst[0] = factor * (the loss terms of `kind` over the rows x cols
     prediction and target, summed): blocked_fold over the terms
-    OP_LS_ELEM_FWD would store, with each term computed in the leaf chain
-    (autograd/fold_ops.mojo OP_AGS_LOSS_PART; lane ag-pass6-fold,
+    the terms launch (OP_LS_KIND_FWD + kind) would store, with each term
+    computed in the leaf chain (autograd/fold_ops.mojo OP_AGS_LOSS_PART +
+    kind, the kind's own kernel chosen once per launch; lane ag-pass6-fold,
     AUTOGRAD_LOSS_REDUCED). The same terms, blocks, tree and order, so
-    the same word as OP_LS_ELEM_FWD then blocked_fold(AXIS_ALL), with no
+    the same word as the terms launch then blocked_fold(AXIS_ALL), with no
     terms buffer. `partials` holds fold_partials(rows, cols, AXIS_ALL)."""
     var extent = rows * cols
     var block = fold_block(rows, cols, AXIS_ALL)
@@ -186,7 +187,7 @@ def loss_fold[E: Exec](
             a.p3 = word
             a.i7 = 1
             a.f1 = word_factor
-        ex.launch[OP_AGS_LOSS_PART](a, 1)
+        ls_launch_fold_part(ex, kind, a, 1)
         return
-    ex.launch[OP_AGS_LOSS_PART](a, (extent + block - 1) // block)
+    ls_launch_fold_part(ex, kind, a, (extent + block - 1) // block)
     blocked_fold_finish(ex, dst, partials, rows, cols, AXIS_ALL, factor, False, word, word_factor, has_word)
