@@ -1,0 +1,13 @@
+diff --git a/formats/formats_minc.mojo b/formats/formats_minc.mojo
+--- a/formats/formats_minc.mojo
++++ b/formats/formats_minc.mojo
+@@ -200,7 +200,7 @@
+     # SAFE INPUT (w462, 2026-12-17): a MINC2 `dimorder` may name fewer dimensions than the image has (nibabel's
+     # get_zooms then gives one zoom per NAMED dimension); `steps` / `has_step` hold one entry per name, so the loop
+     # stops at the names (it ran to the image's rank and read past them)
+-    for k in range(min(len(m.dims), len(m.names), 7)):  # small-loop(get_zooms: |step| of every named dimension)
+-        f.pixdim[k + 1] = abs(m.steps[k]) if m.has_step[k] else 1.0
++    for k in range(min(len(m.dims), 7)):  # SABOTAGE safe-minc-dimorder (lane w462a): the zooms run to the image's rank, an unnamed dimension given a zoom (the reader read past the named dimensions' steps)
++        f.pixdim[k + 1] = abs(m.steps[k]) if k < len(m.names) and m.has_step[k] else 1.0
+     f.head = mi_text_bytes(tag)
+     f.header_len = len(f.head)

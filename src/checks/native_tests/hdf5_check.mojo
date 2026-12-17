@@ -792,6 +792,28 @@ def _affine_word(k: Int) -> Float64:
 
 
 def test_minc2_volume() raises:
+    var path = _base("minc2.mnc")
+    mi_write_file(path, _minc2_bytes(_d3(2, 2, 2)))
+    _minc_check(path)
+    _drop(path)
+
+
+def test_minc2_dimorder_short() raises:
+    """SAFE INPUT (w462a, 2026-12-17): a 4-D image whose `dimorder` names three dimensions (nibabel cuts the names to
+    the rank and gives one zoom per NAMED dimension): the zooms are the three steps and the fourth pixdim stays 0 (the
+    reader read a fourth step past the three-entry lists, formats_minc.mojo _volume)."""
+    var dims: List[Int] = [2, 2, 2, 1]
+    var path = _base("minc2_short.mnc")
+    mi_write_file(path, _minc2_bytes(dims))
+    var f = mi_open_volume(path)
+    _drop(path)
+    _require(len(f.dims) == 4, "the 4-D shape")
+    _require(f.pixdim[1] == 3.0 and f.pixdim[2] == 2.0 and f.pixdim[3] == 1.0, "the zooms |step| (3, 2, 1)")
+    _require(f.pixdim[4] == 0.0, "no zoom for the unnamed fourth dimension, got " + String(f.pixdim[4]))
+
+
+def _minc2_bytes(image_dims: List[Int]) raises -> List[UInt8]:
+    """The MINC2 file of _minc_check's volume (eight voxels), its image dataset of shape `image_dims`."""
     var w = _W()
     var root_word = _superblock2(w)
     var dim_names: List[String] = [String("xspace"), String("yspace"), String("zspace")]
@@ -817,7 +839,7 @@ def test_minc2_volume() raises:
         raw.le(10 * j, 2)
     var ikinds: List[Int] = [0x01, 0x03, 0x08, 0x0C, 0x0C]
     var ibodies = List[List[UInt8]]()
-    ibodies.append(_space(_d3(2, 2, 2)))
+    ibodies.append(_space(image_dims))
     ibodies.append(_t_int(2, True))
     ibodies.append(_compact(raw.b))
     ibodies.append(_fixed_attr("dimorder", "zspace,yspace,xspace"))
@@ -857,10 +879,7 @@ def test_minc2_volume() raises:
     var root = _group2(w, n3, a3)
     w.put(root_word, root, 8)
     _seal(w, 0, 44)
-    var path = _base("minc2.mnc")
-    mi_write_file(path, w.b)
-    _minc_check(path)
-    _drop(path)
+    return _bytes(w^)
 
 
 def _nc_name(mut w: _W, name: String):

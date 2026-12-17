@@ -1073,6 +1073,9 @@ checks/native_tests/safe_input_formats.mojo	medimg/sabotage/safe_dicom_frame_rat
 checks/native_tests/safe_input_formats.mojo	medimg/sabotage/safe_like_order.patch
 # faults-safe-jpeg-scan-once (repeated work): formats/jpeg_lossless.mojo:89 a component's second scan decoded again
 checks/native_tests/safe_input_formats.mojo	medimg/sabotage/safe_jpeg_scan_once.patch
+# faults-safe-minc-dimorder (two parts that must agree; lane w462a): formats/formats_minc.mojo:203 the zooms run to the
+# image's rank, a dimension `dimorder` does not name given a zoom. Caught by hdf5_check test_minc2_dimorder_short
+checks/native_tests/hdf5_check.mojo	medimg/sabotage/safe_minc_dimorder.patch
 # ---- recipe-core (lane recipe-core, 2026-12-07: verify_recipe, the recipe runner in core)
 # faults-recipe-numpy-rotation: randstreams/numpy_pcg64.mojo:184 NumpyRng.next64 rotates XSL-RR by the state's top 7
 # bits (host: every recipe's generated data); verify_recipe. Caught by test_raw_words (and every data_sha256 test).
