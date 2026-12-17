@@ -485,10 +485,10 @@ def _refusals[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     var s = ops_session[E, KIND](sid)
     var d4: List[Int] = [1, 2, 2, 3]
     var d3: List[Int] = [1, 2, 3]
-    var d5: List[Int] = [1, 1, 2, 2, 2]
+    var d2: List[Int] = [2, 4]
     var x4 = tensor(s[], _distinct(12, 1), d4)
     var x3 = tensor(s[], _distinct(6, 2), d3)
-    var x5 = tensor(s[], _distinct(8, 3), d5)
+    var x2 = tensor(s[], _distinct(8, 3), d2)
     var two: List[Float32] = [Float32(2), Float32(2)]
     var none: List[Float32] = [Float32(0), Float32(0)]
     var linear: List[Int] = [1, 0, 0, 0, 0, 0, -1]
@@ -496,7 +496,7 @@ def _refusals[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     var bilinear: List[Int] = [2, 0, 0, 0, 0, 0, -1]
     _refused(s[], OPS_INTERPOLATE, x3, bilinear, two, "mode 'bilinear' needs a 4-D input")
     var nearest: List[Int] = [0, 0, 0, 0, 0, 0, -1]
-    _refused(s[], OPS_INTERPOLATE, x5, nearest, two, "x must be (N, C, L) or (N, C, H, W)")
+    _refused(s[], OPS_INTERPOLATE, x2, nearest, two, "x must be (N, C, L), (N, C, H, W) or (N, C, D, H, W)")
     var aligned: List[Int] = [0, 1, 0, 0, 0, 0, -1]
     _refused(s[], OPS_INTERPOLATE, x4, aligned, two, "align_corners can only be set with mode")
     var both: List[Int] = [0, 0, 0, -1, 4, 4, -1]

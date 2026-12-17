@@ -650,7 +650,7 @@ def module_files(module, importer, known):
 # `--learn core` over f2ed0dbf1e: the 60 names the 491 Python-free core files use without import.
 PRELUDE = frozenset('''
 AnyType Array Bool Copyable DType Defaultable Deinitable Dict Error Float16 Float32 Float64
-ImmUntrackedOrigin ImplicitlyCopyable Int Int16 Int32 Int64 Int8 List Movable MutAnyOrigin MutOrigin
+Boolable ImmUntrackedOrigin ImplicitlyCopyable Int IntLiteral Int16 Int32 Int64 Int8 List Movable MutAnyOrigin MutOrigin
 MutPointer MutUntrackedOrigin NoneType Optional Origin Pointer SIMD Scalar Self Sized Some Span StaticString
 String StringSlice TrivialRegisterPassable Tuple UInt UInt128 UInt16 UInt32 UInt64 UInt8 UnsafePointer
 Writable Writer abs atol chr hex len max min open ord print range rebind swap
