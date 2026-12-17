@@ -360,7 +360,9 @@ def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
     load.put(String("reg_covar"), archive_value_float(plan.reals[2]))
     load.put(String("max_iter"), archive_value_int(plan.ints[4]))
     load.put(String("init_params"), archive_value_text(archive_saved_text(members, String("init_params"))))
-    load.put(String("random_state"), archive_value_int(plan.ints[5]))
+    # (saved as -1 when it was None, which no given seed is: a loaded model said random_state=-1, and its next fit was
+    # refused for it)
+    load.put(String("random_state"), archive_value_none() if plan.ints[5] < 0 else archive_value_int(plan.ints[5]))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], 1, k))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[1]], k, d))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[2]], k, d * d))

@@ -645,6 +645,23 @@ def test_saved_cluster_model() raises:
     check_saved_cluster_model()
 
 
+def test_saved_mixture_keeps_no_seed() raises:
+    # random_state=None is saved as -1: a loaded GaussianMixture answered -1, which its own next fit refuses
+    var x = det_x(40, 2, 3)
+    var mixture = pb_new0(String("GaussianMixture"))
+    var loaded = 0
+    try:
+        pb_fit(mixture, x, 40, 2, List[Float32]())
+        loaded = pb_load(pb_save(mixture))
+        require(pb_param(loaded, String("random_state")).kind == SCHEMA_VALUE_NONE,
+                "a loaded GaussianMixture's random_state is not None")
+        pb_fit(loaded, x, 40, 2, List[Float32]())
+    finally:
+        pb_free(mixture)
+        if loaded != 0:
+            pb_free(loaded)
+
+
 def test_sparse_twins() raises:
     check_sparse_twins()
 
