@@ -259,7 +259,10 @@ def test_ours_arm_mode_follows_the_board(monkeypatch=None):
         assert ctd.ours_arm_mode("ours-base") == "identical"
         env["MOJOLEARN_BOARD_VENDOR"] = "nvidia"
         worker = ctd._worker_env("ours", _HERE)
-        assert worker["MOJOLEARN_NUMERIC_MODE"] == "fast" and worker["MOJOLEARN_LIB_NAME"] == "mojolearn_core_sm_89_fast"
+        # NVIDIA's one fast library is sm_80's on the L40S too (tools/ops/capi_wheel.py MODES_OF)
+        assert worker["MOJOLEARN_NUMERIC_MODE"] == "fast" and worker["MOJOLEARN_LIB_NAME"] == "mojolearn_core_sm_80_fast"
+        assert ctd.ours_library_name("identical", {"MOJOLEARN_BOARD_VENDOR": "nvidia"}) == "mojolearn_core_sm_89_identical"
+        assert ctd.ours_library_name("fast", {"MOJOLEARN_BOARD_TARGET": "sm_80"}) == "mojolearn_core_sm_80_fast"
         env.pop("MOJOLEARN_BOARD_VENDOR")
         try:
             ctd._worker_env("ours", _HERE)

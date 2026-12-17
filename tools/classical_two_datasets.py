@@ -1057,6 +1057,10 @@ def loop_params(plan, params, ours):
 #: the GPU library target of each board vendor (python_capi/README.md: MOJOLEARN_LIB_NAME
 #: `mojolearn_core_<target>_<identical|fast>`); MOJOLEARN_BOARD_TARGET overrides it (an sm_80 box names sm_80)
 BOARD_LIBRARY_TARGET = {"nvidia": "sm_89", "amd": "gfx942", "apple": "metal"}
+#: the `fast` library of a target that has none of its own: NVIDIA's one fast library is sm_80's PTX on every card of
+#: sm_80 or newer (tools/ops/capi_wheel.py MODES_OF: no sm_89 fast library is built or shipped since 2026-12-16), so a
+#: fast arm on the L40S loads what a user's `fast` there loads (adapters/select/mojolearn_select.c chooses the same)
+FAST_LIBRARY_TARGET = {"sm_89": "sm_80"}
 
 
 def ours_library_name(mode, environ=None):
@@ -1068,6 +1072,8 @@ def ours_library_name(mode, environ=None):
     mode = (mode or "identical").strip().lower()
     target = env.get("MOJOLEARN_BOARD_TARGET") or BOARD_LIBRARY_TARGET.get(env.get("MOJOLEARN_BOARD_VENDOR") or "")
     if target:
+        if mode == "fast":
+            target = FAST_LIBRARY_TARGET.get(target, target)
         return "mojolearn_core_%s_%s" % (target, mode)
     if mode != "identical":
         raise RuntimeError("REFUSED: no GPU board vendor named, and the CPU library is identical only (mode %r)" % mode)
