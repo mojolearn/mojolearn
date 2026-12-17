@@ -26,7 +26,7 @@
   "Session.execution_profile_end": {"note": "ends the profile execution_profile_begin started ('no execution profile is active' without it, the third replay)", "before": ["execution_profile_begin"]},
   "Session.slice": {"note": "the last axis of the 2 x 3 tensor (the synthesized 2 is past its axes), start and stop at their defaults (the whole axis)", "values": {"axis": {"kind": "int", "integer": 1}}},
   "Session.index_select": {"note": "torch.index_select: rows 1 and 0 of the 2 x 3 tensor, a 1-D index made with Session.ids", "values": {"dim": {"kind": "int", "integer": 0}, "index": {"tensor": {"dtype": "I64", "shape": [2], "data": [1, 0]}}}},
-  "Session.tile": {"note": "torch.tile: one count per axis of the 2 x 3 tensor ('give at least one count for each of x's 2 axes')", "values": {"reps": {"kind": "numbers", "tuple": [2, 1]}}},
+  "Session.tile": {"note": "torch.tile: one count per axis of the 2 x 3 tensor", "values": {"reps": {"kind": "numbers", "tuple": [2, 1]}}},
   "Session.repeat": {"note": "torch.Tensor.repeat: one count per axis of the 2 x 3 tensor", "values": {"sizes": {"kind": "numbers", "tuple": [2, 1]}}},
   "Session.repeat_interleave": {"note": "torch.repeat_interleave: each element twice along the last axis of the 2 x 3 tensor", "values": {"repeats": {"kind": "int", "integer": 2}, "dim": {"kind": "int", "integer": 1}}},
   "Session.cumprod": {"note": "the last axis of the 2 x 3 tensor (the synthesized 2 is past its axes)", "values": {"axis": {"kind": "int", "integer": 1}}},
