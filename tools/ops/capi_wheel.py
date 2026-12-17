@@ -59,6 +59,7 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
         --json-out` (the core verify through the adapter; lane verify-in-core owns what it runs), from a directory
         outside the checkout with no MOJOLEARN_LIB_DIR, PYTHONPATH or MOJOLEARN_RUNTIME_LIB_DIR. smoke.json per column.
+        Then `mojolearn unpack-fast --check` over the install (THE PACKED SETS: every archive unpacked and re-read).
         --verify-must-pass: verify exit 0 (VERIFIED) or 5 (NO REFERENCE: lanes OWED, recorded from this run) passes;
         a DIFFERS against a recorded reference, an UNSTABLE or REFUSED lane, a refused run or a crash fails.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
