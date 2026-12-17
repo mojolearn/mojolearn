@@ -869,7 +869,7 @@ struct _Compiler(Movable):
                 if name.byte_length() > 0:
                     var inverted = name.startswith("^")
                     var pairs = property_set(String(name[byte=1:]) if inverted else name, tables, True)
-                    have = set_union(have, set_not(pairs) if inverted else pairs)
+                    have = set_union(have, set_not(pairs) if inverted else pairs.copy())
                     continue
                 self.at += 1
                 var nested = self._class(tables)
@@ -1270,8 +1270,9 @@ def _plain_name(name: String) -> String:
     var kept = String("")
     var lowered = name.lower()
     for c in lowered.codepoint_slices():  # small-loop(one name)
-        if c != " " and c != "-" and c != "_":
-            kept += String(c)
+        var one = String(c)
+        if one != " " and one != "-" and one != "_":
+            kept += one
     return kept^
 
 
