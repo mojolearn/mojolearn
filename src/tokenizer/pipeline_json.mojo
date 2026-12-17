@@ -209,8 +209,7 @@ def pre_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut steps: Li
         step.metaspace = metaspace_from_json(doc, node)
         steps.append(step^)
     elif kind == "UnicodeScripts":
-        tables.need_properties()
-        steps.append(TextStep(PRE_SCRIPTS))
+        steps.append(TextStep(PRE_SCRIPTS))  # the library's own script table (tokenizer/pre_steps.mojo)
     elif kind == "FixedLength":
         var step = TextStep(PRE_FIXED_LENGTH)
         step.number = step_int(doc, node, String("length"), 5)

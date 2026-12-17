@@ -5,6 +5,9 @@ Metaspace, UnicodeScripts and FixedLength (tokenizer/step_types.mojo, the
 pre-tokenizer form), and `split_at_matches`, which every step that cuts at
 matches uses. One linear pass each
 over one piece; serial by nature."""
+from tokenizer.impl.scripts_table import (
+    LIBRARY_SCRIPTS, LIBRARY_SCRIPT_ANY, LIBRARY_SCRIPT_HAN, LIBRARY_SCRIPT_HIRAGANA, LIBRARY_SCRIPT_KATAKANA,
+)
 from tokenizer.impl.unicode_steps import StepTables, char_at, UC_NUMBER
 from tokenizer.metaspace import metaspace_apply
 from tokenizer.normalize_steps import byte_level_text, step_matches
@@ -101,31 +104,51 @@ def pre_metaspace(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_
         dst.add(Span(text)[starts[k] : stop], at_start and k == 0)
 
 
+def library_script(cp: Int) -> Int:
+    """The script the reference library's own table gives `cp` (impl/scripts_table.mojo, generated from its
+    scripts.rs `get_script`), LIBRARY_SCRIPT_ANY for a code point it does not list: one binary search over the
+    fixed-width records, no parse and no allocation."""
+    if cp < 0:
+        return LIBRARY_SCRIPT_ANY
+    var records = StaticString(LIBRARY_SCRIPTS).as_bytes()
+    var lo = 0
+    var hi = len(records) // 15 - 1
+    while lo <= hi:  # small-loop(one binary search)
+        var mid = (lo + hi) // 2
+        var first = _hex_at(records, 15 * mid, 6)
+        if cp < first:
+            hi = mid - 1
+        elif cp > _hex_at(records, 15 * mid + 6, 6):
+            lo = mid + 1
+        else:
+            return _hex_at(records, 15 * mid + 12, 3)
+    return LIBRARY_SCRIPT_ANY
+
+
+@always_inline
+def _hex_at(b: Span[UInt8, _], at: Int, digits: Int) -> Int:
+    var v = 0
+    for k in range(digits):  # small-loop(a few hex digits)
+        var c = Int(b[at + k])
+        v = 16 * v + (c - 48 if c <= 57 else c - 55)
+    return v
+
+
 def pre_scripts(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool, mut dst: Pieces) raises:
-    """Cut where the script changes. Hiragana, Katakana and U+30FC count as
-    Han; a space and a character of no script take the script around them.
-    What stands before the first character with a script is dropped, as the
-    library's step drops it."""
-    var han = -1
-    var hiragana = -1
-    var katakana = -1
-    for k in range(len(tables.script_names)):  # small-loop(the scripts)
-        if tables.script_names[k] == "Han":
-            han = k
-        elif tables.script_names[k] == "Hiragana":
-            hiragana = k
-        elif tables.script_names[k] == "Katakana":
-            katakana = k
+    """Cut where the script changes, by the reference library's own script table (pre_tokenizers/unicode_scripts:
+    `fixed_script`, its `pre_tokenize`). Hiragana, Katakana and U+30FC count as Han; a space and a character the
+    table does not list (Any) take the script around them. What stands before the first character with a script is
+    dropped, as the library's step drops it."""
     var last = -1
     var start = -1
     var i = 0
     while i < len(piece):  # small-loop(one piece's characters)
         var s = char_at(piece, i)
-        var script = tables.script(s[0])
-        if s[0] == 32:
+        var script = library_script(s[0])
+        if s[0] == 32 or script == LIBRARY_SCRIPT_ANY:
             script = -1
-        elif s[0] == 0x30FC or script == hiragana or script == katakana:
-            script = han
+        elif s[0] == 0x30FC or script == LIBRARY_SCRIPT_HIRAGANA or script == LIBRARY_SCRIPT_KATAKANA:
+            script = LIBRARY_SCRIPT_HAN
         if script >= 0 and script != last:
             if start >= 0:
                 dst.add(piece[start:i], at_start and start == 0)

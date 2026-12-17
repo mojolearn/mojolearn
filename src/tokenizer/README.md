@@ -105,7 +105,7 @@ after this one belong to the same list.
 | pre-tokenizer `Split` | `pattern` (`String` or `Regex`), `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`), `invert` | `pre_steps.mojo` |
 | pre-tokenizer `Digits` | `individual_digits` | `pre_steps.mojo` |
 | pre-tokenizer `CharDelimiterSplit` | `delimiter` | `pre_steps.mojo` |
-| pre-tokenizer `UnicodeScripts` | none | `pre_steps.mojo` |
+| pre-tokenizer `UnicodeScripts` | none; scripts from the library's own table (`impl/scripts_table.mojo`, `tools/tokenizer/gen_scripts_table.py` from its scripts.rs) | `pre_steps.mojo` |
 | pre-tokenizer `FixedLength` | `length` | `pre_steps.mojo` |
 | model `BPE` | `vocab`, `merges`, `unk_token`, `fuse_unk`, `byte_fallback`, `continuing_subword_prefix`, `end_of_word_suffix`, `ignore_merges` | `bpe_model.mojo` |
 | model `WordLevel` | `vocab`, `unk_token` | `wordlevel.mojo` |
