@@ -8,8 +8,8 @@ The smoke judges completion and the fields the board ingests, never speed. Until
 its blocks from the board DATASETS (istella / taxi / higgs .npz, the corpora), so even a smoke staged gigabytes. Under
 `bench_board.py --smoke --inputs synthetic` (set by the old release gate job's measurement smoke, deleted in lane
 verify-in-core round 3) THE SMOKE STAGES NO DATA AT
-ALL (Andrew 2026-11-08): every recipe's inputs are generated on the box (docs/measurements/SMOKE_INPUTS.md lists them
-recipe by recipe):
+ALL (Andrew 2026-11-08): every recipe's inputs are generated on the box (`for_recipe` decides them recipe by
+recipe):
 
   verify fixture   the old identity verification's fixture `base` (the old tools/identity_break.py `fixture("base")`,
                    deleted; at 838ad63a2e; its rule is kept here as `_draw`): the 20,000 x 16 float32 draw of seed 0,

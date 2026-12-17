@@ -1132,8 +1132,7 @@ step on the same VM.
 
 ## How to add a row
 
-Run the opponent through the existing arm in `bench/speed/` or
-`tools/nvidia_public_compare.py --external-mode fast`, on a rented box, 5
+Run the opponent through the existing arm in `bench/speed/`, on a rented box, 5
 rounds minimum, with the versions printed in the log. Commit the log under
 `bench/results/e1g/<stamp>/` (top-level files only) and add the row here
 with the stamp, GPU, driver and versions. Then delete the opponent from the
