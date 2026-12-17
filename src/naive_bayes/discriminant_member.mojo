@@ -313,7 +313,7 @@ def _priors(slot: _Slot, K: Int, estimator: String) raises -> List[Float64]:
     var p = slot[].words.unsafe_ptr()
     var prior_count = Int(p[12])
     if prior_count != 0 and prior_count != K:
-        raise Error("mojolearn: " + estimator + ": number of priors must match number of classes")
+        raise Error("ValueError: " + estimator + ": number of priors must match number of classes")
     var priors = List[Float64](capacity=prior_count)
     for i in range(prior_count):  # driver-loop: over the user prior list (class-count sized)
         priors.append(p[DA_PARAM_HEAD + i])
@@ -338,13 +338,13 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
     var d = rows.d
     var K = call[].classes
     if K < 2 or n <= K:
-        raise Error("mojolearn: LinearDiscriminantAnalysis needs at least two classes and more samples than classes")
+        raise Error("ValueError: mojolearn: LinearDiscriminantAnalysis needs at least two classes and more samples than classes")
     var p = slot[].words.unsafe_ptr()
     var solver = slot[].solver()
     var maxc = min(K - 1, d)
     var asked = Int(p[6])
     if asked > maxc:
-        raise Error("mojolearn: n_components cannot be larger than min(n_features, n_classes - 1)")
+        raise Error("ValueError: n_components cannot be larger than min(n_features, n_classes - 1)")
     var components = maxc if asked < 0 else asked
     var views = _fit_views(call, rows, estimator)
     var priors = _priors(slot, K, estimator)
@@ -373,7 +373,7 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
         var values = done.arena.f32(o.e)
         for j in range(d):  # driver-loop: over the within-class covariance eigenvalues (feature count)
             if values[j] <= 0:
-                raise Error("mojolearn: the within-class covariance is not positive definite (the reference's eigh(Sb, Sw) fails); set shrinkage")
+                raise Error("ValueError: LinearDiscriminantAnalysis: the within-class covariance is not positive definite (the reference's eigh(Sb, Sw) fails); set shrinkage")
         rank = d
     slot[].clear()
     slot[].put(DA_BLOCK_MEANS, _copy_out(done.arena.f32(o.mean), K * d), K, d)
@@ -408,7 +408,7 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     var d = rows.d
     var K = call[].classes
     if K < 2:
-        raise Error("mojolearn: QuadraticDiscriminantAnalysis needs at least two classes")
+        raise Error("ValueError: mojolearn: QuadraticDiscriminantAnalysis needs at least two classes")
     var p = slot[].words.unsafe_ptr()
     var eigen = slot[].solver() == CLS_LDA_EIGEN
     var views = _fit_views(call, rows, estimator)
@@ -424,7 +424,7 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     var counts = done.arena.f32(o.cnt)
     for k in range(K):  # driver-loop: over the class counts (class count)
         if counts[k] < 2:
-            raise Error("mojolearn: y has only 1 sample in a class, covariance is ill defined")
+            raise Error("ValueError: y has only 1 sample in a class, covariance is ill defined")
     # scikit-learn's `scaling_class` (unfloored since lane audit-num: naive_bayes/da.mojo `qda_scal_class`)
     var scalings = done.arena.f32(o.s2)
     for k in range(K):  # driver-loop: rank check per class before raising (class count)
@@ -435,12 +435,12 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
         if above < d:
             if not eigen and Int(counts[k]) <= d:
                 # scikit-learn 1.9's svd-solver text for a class with no more samples than features (lane audit-num)
-                raise Error("mojolearn: the covariance matrix of class code " + String(k) + " is not full rank. When "
+                raise Error("ValueError: the covariance matrix of class code " + String(k) + " is not full rank. When "
                             + "using `solver='svd'` the number of samples in each class should be more than the "
                             + "number of features, but that class has " + String(Int(counts[k])) + " samples and "
                             + String(d) + " features. Try using `solver='eigen'` and setting the parameter "
                             + "`shrinkage` for regularization.")
-            raise Error("mojolearn: the covariance matrix of class code " + String(k) + " is not full rank. Increase the value of `"
+            raise Error("ValueError: the covariance matrix of class code " + String(k) + " is not full rank. Increase the value of `"
                         + (String("shrinkage") if eigen else String("reg_param")) + "` to reduce the collinearity.")
     slot[].clear()
     slot[].put(DA_BLOCK_MEANS, _copy_out(done.arena.f32(o.mean), K * d), K, d)
@@ -467,7 +467,7 @@ def _fitted_rows(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
                     + "arguments before using this estimator.")
     var rows = _rows(call, estimator)
     if rows.d != slot[].features:
-        raise Error("mojolearn: X has " + String(rows.d) + " features, but " + estimator + " was fitted with "
+        raise Error("ValueError: X has " + String(rows.d) + " features, but " + estimator + " was fitted with "
                     + String(slot[].features))
     if rows.n < 1:
         raise Error("ValueError: a " + estimator + " member reads at least one row")
