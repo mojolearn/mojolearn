@@ -78,6 +78,11 @@ same requests and the same order as the door: a C fit and a Python fit of the sa
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
 from core.member_walk import walk_take_i32, walk_take_f32  # lane w19-core: the walk's one block copy
+from core.checked_size import checked_indices  # w463: the imported index words, proven once
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+comptime _I32Ptr = MutPointer[Int32, MutUntrackedOrigin]
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_gpu_absent
 from core.function_device import FunctionDevice, function_device_member
 from core.function_device_fitted import function_device_fitted
@@ -975,6 +980,76 @@ def _walked_count(call: _Call, count: Int) -> Int:
     return 0 if call[].x.rows * call[].x.cols == 0 else count
 
 
+comptime _HDB_TREE_REFUSAL = ("ValueError: mojolearn: the model bytes hold an HDBSCAN condensed tree whose parents, "
+    + "index_into_children or selected clusters name a node outside the tree or climb away from its root; the file "
+    + "is damaged")
+
+
+def _owned_indices_check(slot: _Slot, n: Int, n_edges: Int, n_cond: Int, sel: Int) raises:
+    """SAFE INPUT (w463, rules 4 and 5): the stored words of an imported state that the queries use as addresses
+    (hdbscan/impl/detail/predict.mojo `cluster_probability_row`, soft_clustering.mojo's ancestor climb and exemplar
+    walk read them unchecked), proven ONCE here, at import, never per query:
+      labels_ in [-1, sel) (they index selected_clusters); exemplar_idx in [0, n) (training rows); selected_clusters
+      in [n, n + n_cond) (index_into_children and deaths - n); exemplar_label_offsets nondecreasing in [0, n_exemplars];
+      every node a query reaches (each point and each cluster other than the root, ids < n + n_cond <= n_edges + 1)
+      has index_into_children in [0, n_edges) and its parent in [n, n + n_cond), a cluster's parent below its own id,
+      so every climb toward the root ends (cluster ids grow away from the root as the fit numbers them).
+    The large arrays are proven in parallel over the host's cores; the offsets are one word per selected cluster.
+    A fit's own arrays satisfy all of it (hdbscan/impl/prediction_data.mojo builds them so); nothing per row."""
+    if sel < 0 or n_cond < 1 or n_edges < 1 or n + n_cond > n_edges + 1:
+        raise Error(_HDB_TREE_REFUSAL)
+    checked_indices[DType.int32](_I32Ptr(unsafe_from_address=Int(slot[].labels.unsafe_ptr())), n, -1, max(sel, 0),
+                                 "HDBSCAN labels_")
+    var exemplars = slot[].exemplars
+    ref ex = slot[].prediction_plan[0].storage[0].exemplars
+    if exemplars > 0:
+        checked_indices[DType.int32](_I32Ptr(unsafe_from_address=Int(ex.unsafe_ptr())), exemplars, 0, n,
+                                     "HDBSCAN exemplar_idx")
+    if sel > 0:
+        checked_indices[DType.int32](_I32Ptr(unsafe_from_address=Int(slot[].selected.unsafe_ptr())), sel, n,
+                                     n + n_cond, "HDBSCAN selected_clusters")
+    var last = 0
+    for c in range(sel + 1):  # driver-loop: over the selected clusters' offsets (one word each, once per import)
+        var at = Int(slot[].offsets[c])
+        if at < last or at > exemplars:
+            raise Error("ValueError: mojolearn: the model bytes hold HDBSCAN exemplar_label_offsets outside "
+                + "[0, n_exemplars] or out of order; the file is damaged")
+        last = at
+    # the reachable nodes' edge and parent: points [0, n) and the clusters (n, n + n_cond), one task a chunk
+    var reach = n + n_cond
+    var into = _I32Ptr(unsafe_from_address=Int(slot[].index_into.unsafe_ptr()))
+    var parents = _I32Ptr(unsafe_from_address=Int(slot[].fit_plan[0].storage[0].tree_parents.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(reach, reach), 1)
+    var chunk = host_predict_chunk(reach, tasks)
+    var bad = List[UInt8](length=tasks, fill=UInt8(0))
+    var bad_ptr = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def _scan(t: Int) {imm into, imm parents, imm bad_ptr, imm chunk, imm reach, imm n, imm n_edges}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, reach)
+        for node in range(lo, hi):  # admission: this task's nodes (once per import)
+            if node == n:
+                continue  # the root: never a child, its slot never read
+            var e = Int(into.unsafe_load(node))
+            if e < 0 or e >= n_edges:
+                bad_ptr.unsafe_store(t, UInt8(1))
+                return
+            var p = Int(parents.unsafe_load(e))
+            if p < n or p >= reach or (node > n and p >= node):
+                bad_ptr.unsafe_store(t, UInt8(1))
+                return
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    for t in range(tasks):  # driver-loop: over the tasks' flags (one word per core)
+        if bad[t] != 0:
+            raise Error(_HDB_TREE_REFUSAL)
+    _ = len(bad)  # written through `bad_ptr` above
+    _ = len(slot[].index_into)
+
+
 def _import(slot: _Slot, call: _Call) raises:
     """(lane lack-a3) IMPORT of an OWNED state from its model file (`mojolearn-hdbscan-2`, core/archive_member_cluster
     .mojo): a READ INTO the state only (module constant note HDB_BLOCK_RAW); nothing of the fit, its kernels or its
@@ -1085,6 +1160,7 @@ def _import(slot: _Slot, call: _Call) raises:
             + "every prediction-data block")
     if len(slot[].prediction_plan[0].storage[0].exemplars) != max(slot[].exemplars, 1):
         raise Error("member ABI: a loaded HDBSCAN state's exemplar_idx block does not hold its n_exemplars")
+    _owned_indices_check(slot, n, n_edges, n_cond, sel)
     slot[].owned = True
     slot[].fitted = True
 
