@@ -8,11 +8,15 @@
  * release's packer call). The rule, in order:
  *
  *   1. AN EXPLICIT CHOICE WINS: the name the caller passes (the adapter's argument, else MOJOLEARN_LIB_NAME), e.g.
- *      mojolearn_core_sm_89_fast. It must be a library of columns.json; otherwise an error naming the installed ones.
+ *      mojolearn_core_sm_80_fast. It must be a library of columns.json; otherwise an error naming the installed ones.
  *   2. ELSE THE INSTALLED GPU LIBRARY OF THE ASKED MODE WHOSE DEVICE IS PRESENT (the mode: MOJOLEARN_NUMERIC_MODE,
  *      identical when unset; MOJOLEARN_VENDOR=cuda|hip|metal limits it to that vendor, =cpu skips it), in this order:
  *        cuda   the library built for the device's compute capability (sm_<major><minor>), else the PTX library
- *               (sm_80) when the device's capability is 8.0 or newer
+ *               (sm_80) when the device's capability is 8.0 or newer. A release ships sm_89 `identical` (cubins) and
+ *               sm_80 in both modes (PTX), so an sm_89 card asking `identical` gets sm_89_identical and asking `fast`
+ *               gets sm_80_fast, the one `fast` library of every NVIDIA card (tools/ops/capi_wheel.py MODES_OF: the
+ *               sm_89 fast set was the same PTX); below 8.0 no NVIDIA library answers (identical: the CPU library;
+ *               fast: refused)
  *        hip    the library built for the device's architecture (gfx<...> of the kernel driver's topology)
  *        metal  on Apple silicon
  *   3. ELSE THE CPU LIBRARY (mojolearn_core).
@@ -45,9 +49,11 @@
  *
  * A TEST VARIABLE, read by the program form only: MOJOLEARN_SELECT_KFD_ROOT=<dir> makes the AMD probe read <dir> in
  * place of the kernel driver's topology directory, so the install checks can test the AMD rule on a machine with no
- * AMD GPU (tools/ops/install_checks.sh). The program says on stderr that it is set; the shared library never reads
- * it, so no process that opens the core at run time can have its choice moved by it. Not for users: to choose a
- * library, name it (MOJOLEARN_LIB_NAME).
+ * AMD GPU (tools/ops/install_checks.sh). MOJOLEARN_SELECT_CUDA_CC=<major*10+minor> likewise stands for the NVIDIA
+ * driver's compute capability, so the NVIDIA rule is tested for sm_75, sm_80, sm_86, sm_89, sm_90 and sm_120 with no
+ * NVIDIA GPU (tools/tests/test_select_choice.py, tools/ops/install_checks.sh). The program says on stderr that either
+ * is set; the shared library never reads them, so no process that opens the core at run time can have its choice
+ * moved by them. Not for users: to choose a library, name it (MOJOLEARN_LIB_NAME).
  *
  * Build: cc -O2 -shared -fPIC -o libmojolearn_select.so mojolearn_select.c -ldl   (macOS: -dynamiclib, .dylib)
  *        cc -O2 -DMOJOLEARN_SELECT_MAIN -o mojolearn_select mojolearn_select.c -ldl
@@ -114,8 +120,22 @@ static int sel_read(const char *libdir, sel_column *cols, char *err, size_t cap)
 
 /* ---- the probes */
 
-/* NVIDIA: the compute capability of device 0 as major*10+minor, 0 when there is none */
+/* NVIDIA: the compute capability of device 0 as major*10+minor, 0 when there is none. In the program form only, the
+ * test variable MOJOLEARN_SELECT_CUDA_CC=<major*10+minor> (75, 80, 86, 89, 90, 120; 0: a driver with no device) stands
+ * for the driver's answer, on any OS, and the program says so on stderr (A TEST VARIABLE, the header). */
 static int sel_cuda_capability(char *seen, size_t cap) {
+#ifdef MOJOLEARN_SELECT_MAIN
+    const char *test_cc = getenv("MOJOLEARN_SELECT_CUDA_CC");
+    if (test_cc && test_cc[0]) {
+        int t = atoi(test_cc);
+        if (t < 0) t = 0;
+        fprintf(stderr, "mojolearn_select: MOJOLEARN_SELECT_CUDA_CC is set (a test variable): the NVIDIA device is "
+                "compute capability %d.%d, not read from the driver\n", t / 10, t % 10);
+        snprintf(seen, cap, t ? "cuda: test device, compute capability %d.%d" : "cuda: test driver, no device",
+                 t / 10, t % 10);
+        return t;
+    }
+#endif
 #if defined(__linux__)
     void *h = dlopen("libcuda.so.1", RTLD_NOW | RTLD_LOCAL);
     if (!h) { snprintf(seen, cap, "cuda: no driver (libcuda.so.1)"); return 0; }

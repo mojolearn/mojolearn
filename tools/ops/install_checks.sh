@@ -264,6 +264,38 @@ if [ "$(uname -s)" = Linux ]; then
         say "the library choice (SEL_LINKED_AMD $LINKED_AMD): $SEL_WANT where the kernel driver reports gfx$SEL_AMD_ARCH, $LIB_NAME where it reports no node"
     fi
 fi
+# THE LIBRARY CHOICE ON AN NVIDIA MACHINE, TESTED WITHOUT ONE (2026-12-16): the program form's test variable
+# MOJOLEARN_SELECT_CUDA_CC stands for the driver's compute capability (adapters/select/mojolearn_select.c "A TEST
+# VARIABLE"; the program says on stderr that it is set, which the log keeps). Over the archive's columns.json with its
+# CPU and NVIDIA libraries as empty files: every card of 8.0 or newer asking `fast` gets the sm_80 fast library (the
+# release ships no sm_89 fast one: tools/ops/capi_wheel.py MODES_OF, so a release that shipped it again fails here), an
+# sm_89 card asking `identical` the sm_89 one and other cards the sm_80 one; an sm_75 card gets the CPU library and its
+# `fast` is refused. A release with no NVIDIA library has nothing to test (tools/tests/test_select_choice.py tests the
+# rule itself over a made-up directory).
+if grep -q '"vendor": "cuda"' "$LIB/columns.json"; then
+    mkdir -p "$W/select-nvidia/lib" && cp "$LIB/columns.json" "$W/select-nvidia/lib/" \
+        || setup_fail "no directory for the test of the NVIDIA library choice under $W"
+    for f in $(grep -E '"vendor": "(cpu|cuda)"' "$LIB/columns.json" | sed -n 's/.*"file": "\([^"]*\)".*/\1/p'); do
+        : > "$W/select-nvidia/lib/$f"
+    done
+    sel_nv=(env -u MOJOLEARN_LIB_NAME -u MOJOLEARN_VENDOR -u MOJOLEARN_SELECT_KFD_ROOT)
+    for case_line in "80 identical mojolearn_core_sm_80_identical" "80 fast mojolearn_core_sm_80_fast" \
+            "86 identical mojolearn_core_sm_80_identical" "86 fast mojolearn_core_sm_80_fast" \
+            "89 identical mojolearn_core_sm_89_identical" "89 fast mojolearn_core_sm_80_fast" \
+            "90 identical mojolearn_core_sm_80_identical" "90 fast mojolearn_core_sm_80_fast" \
+            "120 identical mojolearn_core_sm_80_identical" "120 fast mojolearn_core_sm_80_fast" \
+            "75 identical $LIB_NAME"; do
+        read -r sel_cc sel_mode sel_want <<< "$case_line"
+        SEL_GOT=$("${sel_nv[@]}" MOJOLEARN_SELECT_CUDA_CC="$sel_cc" MOJOLEARN_NUMERIC_MODE="$sel_mode" \
+            "$LIB/mojolearn_select" "$W/select-nvidia/lib" 2>> "$RES/logs/select-nvidia.log")
+        [ "$SEL_GOT" = "$sel_want" ] || setup_fail "the library choice on an NVIDIA card of compute capability $sel_cc asking $sel_mode answered '${SEL_GOT:-nothing}', not $sel_want (logs/select-nvidia.log; adapters/select/mojolearn_select.c)"
+    done
+    if SEL_GOT=$("${sel_nv[@]}" MOJOLEARN_SELECT_CUDA_CC=75 MOJOLEARN_NUMERIC_MODE=fast "$LIB/mojolearn_select" \
+            "$W/select-nvidia/lib" 2>> "$RES/logs/select-nvidia.log"); then
+        setup_fail "the library choice on an sm_75 card asking fast answered '$SEL_GOT', not a refusal (logs/select-nvidia.log)"
+    fi
+    say "the NVIDIA library choice: sm_80 fast on every card of 8.0 or newer, sm_89 identical on sm_89, sm_80 identical on the others, $LIB_NAME on sm_75 (fast refused there)"
+fi
 # THE GPU MACHINE'S ROWS (INSTALL_EXPECT_AUTO, the header): the vendor archive that holds the named library, unpacked
 # over the core archive as a user of that GPU unpacks it; EXPECT_VENDOR is that library's vendor word in columns.json
 # (cuda, hip), which the linked programs' reports must name
