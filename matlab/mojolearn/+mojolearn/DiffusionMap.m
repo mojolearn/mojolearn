@@ -7,7 +7,7 @@ classdef DiffusionMap < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_comps: Number of eigenvectors to compute; at least 1 and fewer than the number of nodes (int, default 15).
-%     random_state: Seed of the Lanczos start vector, in [0, 2**32); None means 0 (int|None, default 0).
+%     random_state: Seed of the Lanczos start vector, in [0, 2**32); None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
 %   Methods: pseudotime
 %   Fitted attributes (properties): embedding_, eigenvalues_, n_features_in_
 %
@@ -37,7 +37,12 @@ classdef DiffusionMap < mojolearn.Model
         end
 
         function varargout = pseudotime(obj, varargin)
-            %PSEUDOTIME  The Python method pseudotime (keywords: root, n_dcs, n_branchings).
+            %PSEUDOTIME  The Python method pseudotime (keywords: root, n_dcs, n_branchings). Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt without branchings): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings is positive, or no cell has a finite distance to the root.
+            %   root: Index of the root node (int, required). A position, counted from 1 as MATLAB counts (0 and
+            %     negative values are refused).
+            %   n_dcs: Number of diffusion components to use, from 1 to n_comps; None uses all of them (int|None,
+            %     default null).
+            %   n_branchings: Only 0 is supported; a positive value is refused (int, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pseudotime', varargin{:});
         end
     end

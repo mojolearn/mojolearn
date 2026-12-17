@@ -11,6 +11,17 @@ transformer_decode_session(block, state)
 \item{state}{The state (held by the session) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{step()}}{Decode one token per sequence on the session's resident block and state: `x` of shape (B, 1, d_model) or (B, d_model), B the state's batch size. Returns the block's output for that token, float32 in the shape of `x`, and advances the held state.}
+\item{\code{decode()}}{Decode N tokens per sequence in one call: `x` of shape (B, N, d_model). The result, float32 of the same shape, is bit for bit what N calls of `step` give, and the held state advances by N tokens.}
+\item{\code{forward()}}{Run L tokens per sequence on the session's cache in one call, a prefill or a chunk of one: `x` of shape (B, L, d_model). Returns the block's output, float32 of the same shape, and appends the L positions to the held cache.}
+\item{\code{sync_state()}}{Copy the session's held state into the state object's arrays, so the state can be read or saved; the session stays open. Returns the state.}
+\item{\code{load_state()}}{Reload the session's held state from the state object's arrays, after they were changed outside the session. Returns the state.}
+\item{\code{close()}}{Copy the held state back into the state object and release the session's resources; closing a closed session does nothing. Returns the state.}
+\item{\code{discard()}}{Release the session without copying its cache back: the state object keeps the values it had when last synchronized.}
+}
+}
 \examples{
 print(args(transformer_decode_session))
 }

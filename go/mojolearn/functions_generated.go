@@ -104,11 +104,8 @@ func KnnGraphNProbes(v int64) Option { return With("n_probes", Int(v)) }
 // KnnGraphNProbesNone sets n_probes to None.
 func KnnGraphNProbesNone() Option { return With("n_probes", None()) }
 
-// KnnGraphRandomState sets random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Default: 0.
-func KnnGraphRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// KnnGraphRandomStateNone sets random_state to None.
-func KnnGraphRandomStateNone() Option { return With("random_state", None()) }
+// KnnGraphRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func KnnGraphRandomState(v Value) Option { return With("random_state", v) }
 
 // KnnGraphMetric sets metric: Squared euclidean distances or their roots; the neighbors are the same. One of 'sqeuclidean', 'euclidean'. Default: 'sqeuclidean'.
 func KnnGraphMetric(v string) Option { return With("metric", Str(v)) }
@@ -153,11 +150,8 @@ func NeighborsGraphNProbes(v int64) Option { return With("n_probes", Int(v)) }
 // NeighborsGraphNProbesNone sets n_probes to None.
 func NeighborsGraphNProbesNone() Option { return With("n_probes", None()) }
 
-// NeighborsGraphRandomState sets random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Default: 0.
-func NeighborsGraphRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// NeighborsGraphRandomStateNone sets random_state to None.
-func NeighborsGraphRandomStateNone() Option { return With("random_state", None()) }
+// NeighborsGraphRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func NeighborsGraphRandomState(v Value) Option { return With("random_state", v) }
 
 // NeighborsGraphSetOpMixRatio sets set_op_mix_ratio (float|int: give a Value, such as Int, Float, Str, Dict or None): Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1]. Default: 1.0.
 func NeighborsGraphSetOpMixRatio(v Value) Option { return With("set_op_mix_ratio", v) }
@@ -2031,11 +2025,8 @@ func ChemMaxminPickPickSize(v int64) Option { return With("pick_size", Int(v)) }
 // ChemMaxminPickFirstPicks sets first_picks (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Indices picked first, in this order; each must be a whole number. Default: None.
 func ChemMaxminPickFirstPicks(v Value) Option { return With("first_picks", v) }
 
-// ChemMaxminPickSeed sets seed: Seed of the first random pick; None uses 0, so calls repeat. Default: None.
-func ChemMaxminPickSeed(v int64) Option { return With("seed", Int(v)) }
-
-// ChemMaxminPickSeedNone sets seed to None.
-func ChemMaxminPickSeedNone() Option { return With("seed", None()) }
+// ChemMaxminPickSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the first random pick; None uses 0, so calls repeat. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ChemMaxminPickSeed(v Value) Option { return With("seed", v) }
 
 // ChemMaxminPickMetric sets metric: The similarity: 'tanimoto', 'jaccard' or 'minmax'. Default: 'tanimoto'.
 func ChemMaxminPickMetric(v string) Option { return With("metric", Str(v)) }
@@ -2111,11 +2102,8 @@ func ConformalSplitConformalSetKRegNone() Option { return With("k_reg", None()) 
 // ConformalSplitConformalSetLambdaReg sets lambda_reg (float|int: give a Value, such as Int, Float, Str, Dict or None): RAPS: the penalty per rank past k_reg. Default: 0.01.
 func ConformalSplitConformalSetLambdaReg(v Value) Option { return With("lambda_reg", v) }
 
-// ConformalSplitConformalSetRandomState sets random_state: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Default: None.
-func ConformalSplitConformalSetRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// ConformalSplitConformalSetRandomStateNone sets random_state to None.
-func ConformalSplitConformalSetRandomStateNone() Option { return With("random_state", None()) }
+// ConformalSplitConformalSetRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ConformalSplitConformalSetRandomState(v Value) Option { return With("random_state", v) }
 
 // ConformalSplitConformalSetDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func ConformalSplitConformalSetDevice(v string) Option { return With("device", Str(v)) }
@@ -2202,11 +2190,8 @@ func ConformalConformalFoldsNSamples(v int64) Option { return With("n_samples", 
 // ConformalConformalFoldsNSplits sets n_splits: Between 2 and n_samples; -1 (or n_samples) is leave-one-out. Default: 5.
 func ConformalConformalFoldsNSplits(v int64) Option { return With("n_splits", Int(v)) }
 
-// ConformalConformalFoldsRandomState sets random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
-func ConformalConformalFoldsRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// ConformalConformalFoldsRandomStateNone sets random_state to None.
-func ConformalConformalFoldsRandomStateNone() Option { return With("random_state", None()) }
+// ConformalConformalFoldsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ConformalConformalFoldsRandomState(v Value) Option { return With("random_state", v) }
 
 // ConformalConformalFoldsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func ConformalConformalFoldsDevice(v string) Option { return With("device", Str(v)) }
@@ -2582,11 +2567,8 @@ func RandomizedSvdTranspose(v Value) Option { return With("transpose", v) }
 // RandomizedSvdFlipSign sets flip_sign: Make the largest-magnitude entry of each column of u positive (svd_flip). Default: True.
 func RandomizedSvdFlipSign(v bool) Option { return With("flip_sign", Bool(v)) }
 
-// RandomizedSvdRandomState sets random_state: Seed of the random test matrix (its low 32 bits); None is 0. Default: None.
-func RandomizedSvdRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// RandomizedSvdRandomStateNone sets random_state to None.
-func RandomizedSvdRandomStateNone() Option { return With("random_state", None()) }
+// RandomizedSvdRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func RandomizedSvdRandomState(v Value) Option { return With("random_state", v) }
 
 // RandomizedSvdNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func RandomizedSvdNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -3627,11 +3609,8 @@ func SpatialAutocorrCorrMethod(v string) Option { return With("corr_method", Str
 // SpatialAutocorrCorrMethodNone sets corr_method to None.
 func SpatialAutocorrCorrMethodNone() Option { return With("corr_method", None()) }
 
-// SpatialAutocorrSeed sets seed: Seed of the permutations (not negative); None is 0. Default: None.
-func SpatialAutocorrSeed(v int64) Option { return With("seed", Int(v)) }
-
-// SpatialAutocorrSeedNone sets seed to None.
-func SpatialAutocorrSeedNone() Option { return With("seed", None()) }
+// SpatialAutocorrSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the permutations (not negative); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SpatialAutocorrSeed(v Value) Option { return With("seed", v) }
 
 // SpatialAutocorrAlternative sets alternative: None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True). One of 'two-sided', 'less', 'greater'. Default: None.
 func SpatialAutocorrAlternative(v string) Option { return With("alternative", Str(v)) }
@@ -3694,11 +3673,8 @@ func RipleyMaxDist(v Value) Option { return With("max_dist", v) }
 // RipleyNSteps sets n_steps: Number of radii from 0 to max_dist (at least 2; not read with support). Default: 50.
 func RipleyNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
-// RipleySeed sets seed: Seed of the random points; None is 0. Default: None.
-func RipleySeed(v int64) Option { return With("seed", Int(v)) }
-
-// RipleySeedNone sets seed to None.
-func RipleySeedNone() Option { return With("seed", None()) }
+// RipleySeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func RipleySeed(v Value) Option { return With("seed", v) }
 
 // RipleyArea sets area (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Area of the intensity (positive); None is the window's area. Default: None.
 func RipleyArea(v Value) Option { return With("area", v) }
@@ -3740,11 +3716,8 @@ func NhoodEnrichmentNPerms(v int64) Option { return With("n_perms", Int(v)) }
 // NhoodEnrichmentNumbaParallel sets numba_parallel: Accepted for compatibility with Squidpy; no effect. Default: False.
 func NhoodEnrichmentNumbaParallel(v bool) Option { return With("numba_parallel", Bool(v)) }
 
-// NhoodEnrichmentSeed sets seed: Seed of the permutations; None is 0. Default: None.
-func NhoodEnrichmentSeed(v int64) Option { return With("seed", Int(v)) }
-
-// NhoodEnrichmentSeedNone sets seed to None.
-func NhoodEnrichmentSeedNone() Option { return With("seed", None()) }
+// NhoodEnrichmentSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func NhoodEnrichmentSeed(v Value) Option { return With("seed", v) }
 
 // NhoodEnrichmentNJobs sets n_jobs: Accepted for compatibility with Squidpy; no effect. Default: None.
 func NhoodEnrichmentNJobs(v int64) Option { return With("n_jobs", Int(v)) }
@@ -5060,11 +5033,8 @@ func ManifoldSpectralEmbeddingNComponents(v int64) Option { return With("n_compo
 // ManifoldSpectralEmbeddingAffinity sets affinity: How the graph is built, as in SpectralEmbedding. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
 func ManifoldSpectralEmbeddingAffinity(v string) Option { return With("affinity", Str(v)) }
 
-// ManifoldSpectralEmbeddingRandomState sets random_state: Seed; None means seed 0. Default: None.
-func ManifoldSpectralEmbeddingRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// ManifoldSpectralEmbeddingRandomStateNone sets random_state to None.
-func ManifoldSpectralEmbeddingRandomStateNone() Option { return With("random_state", None()) }
+// ManifoldSpectralEmbeddingRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ManifoldSpectralEmbeddingRandomState(v Value) Option { return With("random_state", v) }
 
 // ManifoldSpectralEmbeddingNNeighbors sets n_neighbors: Neighbors per row; None uses max(n_samples // 10, 1). Default: None.
 func ManifoldSpectralEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
@@ -5352,11 +5322,8 @@ func McriskSimulateGbmNPaths(v int64) Option { return With("n_paths", Int(v)) }
 // McriskSimulateGbmMethod sets method: 'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method). Default: 'euler'.
 func McriskSimulateGbmMethod(v string) Option { return With("method", Str(v)) }
 
-// McriskSimulateGbmRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskSimulateGbmRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskSimulateGbmRandomStateNone sets random_state to None.
-func McriskSimulateGbmRandomStateNone() Option { return With("random_state", None()) }
+// McriskSimulateGbmRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskSimulateGbmRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskSimulateGbmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskSimulateGbmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5403,11 +5370,8 @@ func McriskSimulateOuNPaths(v int64) Option { return With("n_paths", Int(v)) }
 // McriskSimulateOuMethod sets method: 'euler', 'milstein' or 'exact'. Default: 'euler'.
 func McriskSimulateOuMethod(v string) Option { return With("method", Str(v)) }
 
-// McriskSimulateOuRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskSimulateOuRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskSimulateOuRandomStateNone sets random_state to None.
-func McriskSimulateOuRandomStateNone() Option { return With("random_state", None()) }
+// McriskSimulateOuRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskSimulateOuRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskSimulateOuNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskSimulateOuNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5463,11 +5427,8 @@ func McriskSimulateHestonNPaths(v int64) Option { return With("n_paths", Int(v))
 // McriskSimulateHestonMethod sets method: 'euler' or 'milstein'. Default: 'euler'.
 func McriskSimulateHestonMethod(v string) Option { return With("method", Str(v)) }
 
-// McriskSimulateHestonRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskSimulateHestonRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskSimulateHestonRandomStateNone sets random_state to None.
-func McriskSimulateHestonRandomStateNone() Option { return With("random_state", None()) }
+// McriskSimulateHestonRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskSimulateHestonRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskSimulateHestonNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskSimulateHestonNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5517,11 +5478,8 @@ func McriskMcEuropeanNPaths(v int64) Option { return With("n_paths", Int(v)) }
 // McriskMcEuropeanAntithetic sets antithetic: Antithetic sampling (Python's bool() of the value). Default: False.
 func McriskMcEuropeanAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
-// McriskMcEuropeanRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskMcEuropeanRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskMcEuropeanRandomStateNone sets random_state to None.
-func McriskMcEuropeanRandomStateNone() Option { return With("random_state", None()) }
+// McriskMcEuropeanRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskMcEuropeanRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskMcEuropeanNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskMcEuropeanNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5577,11 +5535,8 @@ func McriskMcAsianNPaths(v int64) Option { return With("n_paths", Int(v)) }
 // McriskMcAsianAntithetic sets antithetic: Antithetic sampling. Default: False.
 func McriskMcAsianAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
-// McriskMcAsianRandomState sets random_state: The stream's seed. Default: None.
-func McriskMcAsianRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskMcAsianRandomStateNone sets random_state to None.
-func McriskMcAsianRandomStateNone() Option { return With("random_state", None()) }
+// McriskMcAsianRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskMcAsianRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskMcAsianNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskMcAsianNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5643,11 +5598,8 @@ func McriskMcBarrierNPaths(v int64) Option { return With("n_paths", Int(v)) }
 // McriskMcBarrierAntithetic sets antithetic: Antithetic sampling. Default: False.
 func McriskMcBarrierAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
-// McriskMcBarrierRandomState sets random_state: The stream's seed. Default: None.
-func McriskMcBarrierRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskMcBarrierRandomStateNone sets random_state to None.
-func McriskMcBarrierRandomStateNone() Option { return With("random_state", None()) }
+// McriskMcBarrierRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskMcBarrierRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskMcBarrierNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskMcBarrierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5700,11 +5652,8 @@ func McriskMcAmericanNPaths(v int64) Option { return With("n_paths", Int(v)) }
 // McriskMcAmericanAntithetic sets antithetic: Antithetic sampling. Default: False.
 func McriskMcAmericanAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
-// McriskMcAmericanRandomState sets random_state: The stream's seed. Default: None.
-func McriskMcAmericanRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskMcAmericanRandomStateNone sets random_state to None.
-func McriskMcAmericanRandomStateNone() Option { return With("random_state", None()) }
+// McriskMcAmericanRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskMcAmericanRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskMcAmericanNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func McriskMcAmericanNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -5818,11 +5767,8 @@ func McriskMonteCarloVarDf(v float64) Option { return With("df", Float(v)) }
 // McriskMonteCarloVarDfNone sets df to None.
 func McriskMonteCarloVarDfNone() Option { return With("df", None()) }
 
-// McriskMonteCarloVarRandomState sets random_state: The stream's seed. Default: None.
-func McriskMonteCarloVarRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// McriskMonteCarloVarRandomStateNone sets random_state to None.
-func McriskMonteCarloVarRandomStateNone() Option { return With("random_state", None()) }
+// McriskMonteCarloVarRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func McriskMonteCarloVarRandomState(v Value) Option { return With("random_state", v) }
 
 // McriskMonteCarloVarReturnPnl sets return_pnl: Also return the simulated P&L (Python's bool() of the value). Default: False.
 func McriskMonteCarloVarReturnPnl(v bool) Option { return With("return_pnl", Bool(v)) }
@@ -8704,7 +8650,7 @@ func ModelSelectionCheckCvClassifier(v bool) Option { return With("classifier", 
 // ModelSelectionCheckCvShuffle sets shuffle: Passed to the KFold or StratifiedKFold built from an int. Default: False.
 func ModelSelectionCheckCvShuffle(v bool) Option { return With("shuffle", Bool(v)) }
 
-// ModelSelectionCheckCvRandomState sets random_state (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
+// ModelSelectionCheckCvRandomState sets random_state (int|str|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func ModelSelectionCheckCvRandomState(v Value) Option { return With("random_state", v) }
 
 // ModelSelectionCheckCvDevice sets device: Where the label check runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -8732,11 +8678,8 @@ func ModelSelectionTrainTestSplitTestSize(v Value) Option { return With("test_si
 // ModelSelectionTrainTestSplitTrainSize sets train_size (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Fraction (rounded down) or number of rows in the training set; None the complement of test_size. Default: None.
 func ModelSelectionTrainTestSplitTrainSize(v Value) Option { return With("train_size", v) }
 
-// ModelSelectionTrainTestSplitRandomState sets random_state: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
-func ModelSelectionTrainTestSplitRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// ModelSelectionTrainTestSplitRandomStateNone sets random_state to None.
-func ModelSelectionTrainTestSplitRandomStateNone() Option { return With("random_state", None()) }
+// ModelSelectionTrainTestSplitRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ModelSelectionTrainTestSplitRandomState(v Value) Option { return With("random_state", v) }
 
 // ModelSelectionTrainTestSplitShuffle sets shuffle: Whether to shuffle before splitting. Default: True.
 func ModelSelectionTrainTestSplitShuffle(v bool) Option { return With("shuffle", Bool(v)) }
@@ -8948,11 +8891,8 @@ func ModelSelectionLearningCurveNJobsNone() Option { return With("n_jobs", None(
 // ModelSelectionLearningCurveShuffle sets shuffle: Shuffle each fold's training rows before taking the first size of them. Default: False.
 func ModelSelectionLearningCurveShuffle(v bool) Option { return With("shuffle", Bool(v)) }
 
-// ModelSelectionLearningCurveRandomState sets random_state: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
-func ModelSelectionLearningCurveRandomState(v int64) Option { return With("random_state", Int(v)) }
-
-// ModelSelectionLearningCurveRandomStateNone sets random_state to None.
-func ModelSelectionLearningCurveRandomStateNone() Option { return With("random_state", None()) }
+// ModelSelectionLearningCurveRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ModelSelectionLearningCurveRandomState(v Value) Option { return With("random_state", v) }
 
 // ModelSelectionLearningCurveErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise', or a number recorded as a failed fit's score; not given: nan. One of 'raise'. Default: None.
 func ModelSelectionLearningCurveErrorScore(v Value) Option { return With("error_score", v) }
@@ -8995,14 +8935,9 @@ func ModelSelectionPermutationTestScoreNJobs(v int64) Option { return With("n_jo
 // ModelSelectionPermutationTestScoreNJobsNone sets n_jobs to None.
 func ModelSelectionPermutationTestScoreNJobsNone() Option { return With("n_jobs", None()) }
 
-// ModelSelectionPermutationTestScoreRandomState sets random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Default: 0.
-func ModelSelectionPermutationTestScoreRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
-
-// ModelSelectionPermutationTestScoreRandomStateNone sets random_state to None.
-func ModelSelectionPermutationTestScoreRandomStateNone() Option {
-	return With("random_state", None())
+// ModelSelectionPermutationTestScoreRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ModelSelectionPermutationTestScoreRandomState(v Value) Option {
+	return With("random_state", v)
 }
 
 // ModelSelectionPermutationTestScoreVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
@@ -9570,8 +9505,8 @@ func OpsGradcheckAtol(v float64) Option { return With("atol", Float(v)) }
 // OpsGradcheckRtol sets rtol: The relative tolerance. Default: 0.01.
 func OpsGradcheckRtol(v float64) Option { return With("rtol", Float(v)) }
 
-// OpsGradcheckSeed sets seed: Seed of the upstream gradient and the directions. Default: 0.
-func OpsGradcheckSeed(v int64) Option { return With("seed", Int(v)) }
+// OpsGradcheckSeed sets seed (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the upstream gradient and the directions. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func OpsGradcheckSeed(v Value) Option { return With("seed", v) }
 
 // OpsGradcheckRaiseException sets raise_exception: Raise GradcheckError on a disagreement; with False, return False instead. Default: True.
 func OpsGradcheckRaiseException(v bool) Option { return With("raise_exception", Bool(v)) }
@@ -9864,7 +9799,7 @@ func TrainingResidualDropout(values Array, residual Array, opts ...Option) (Outp
 // TrainingResidualDropoutP sets p: Drop probability in [0, 1). Default: 0.5.
 func TrainingResidualDropoutP(v float64) Option { return With("p", Float(v)) }
 
-// TrainingResidualDropoutSeed sets seed (int|str: give a Value, such as Int, Float, Str, Dict or None): 64-bit seed in [0, 2**64). Default: 0.
+// TrainingResidualDropoutSeed sets seed (int|str|estimator: give a Value, such as Int, Float, Str, Dict or None): 64-bit seed in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 func TrainingResidualDropoutSeed(v Value) Option { return With("seed", v) }
 
 // TrainingResidualDropoutStream sets stream: 32-bit stream id. Default: 0.
@@ -9892,7 +9827,7 @@ func TrainingResidualDropoutBackward(gradient Array, opts ...Option) (Outputs, e
 // TrainingResidualDropoutBackwardP sets p: The forward's p. Default: 0.5.
 func TrainingResidualDropoutBackwardP(v float64) Option { return With("p", Float(v)) }
 
-// TrainingResidualDropoutBackwardSeed sets seed (int|str: give a Value, such as Int, Float, Str, Dict or None): The forward's seed. Default: 0.
+// TrainingResidualDropoutBackwardSeed sets seed (int|str|estimator: give a Value, such as Int, Float, Str, Dict or None): The forward's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 func TrainingResidualDropoutBackwardSeed(v Value) Option { return With("seed", v) }
 
 // TrainingResidualDropoutBackwardStream sets stream: The forward's stream. Default: 0.
@@ -10529,8 +10464,8 @@ func ParallelClassicalBootstrapMethod(v Value) Option { return With("method", v)
 // ParallelClassicalBootstrapAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): 'two-sided', 'less' or 'greater', or its code. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func ParallelClassicalBootstrapAlternative(v Value) Option { return With("alternative", v) }
 
-// ParallelClassicalBootstrapRandomState sets random_state: Seed of the replicate stream. Default: 0.
-func ParallelClassicalBootstrapRandomState(v int64) Option { return With("random_state", Int(v)) }
+// ParallelClassicalBootstrapRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ParallelClassicalBootstrapRandomState(v Value) Option { return With("random_state", v) }
 
 // ParallelClassicalBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
 func ParallelClassicalBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
@@ -10571,10 +10506,8 @@ func ParallelClassicalPermutationTestNResamples(v int64) Option {
 // ParallelClassicalPermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func ParallelClassicalPermutationTestAlternative(v Value) Option { return With("alternative", v) }
 
-// ParallelClassicalPermutationTestRandomState sets random_state: Seed of the permutation stream. Default: 0.
-func ParallelClassicalPermutationTestRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+// ParallelClassicalPermutationTestRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ParallelClassicalPermutationTestRandomState(v Value) Option { return With("random_state", v) }
 
 // ParallelClassicalPermutationTestRFirst sets r_first: Index of the first permutation. Default: 0.
 func ParallelClassicalPermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
@@ -10620,9 +10553,9 @@ func ParallelClassicalMonteCarloIntegrateNSamples(v int64) Option {
 // ParallelClassicalMonteCarloIntegrateDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
 func ParallelClassicalMonteCarloIntegrateDevices(v Value) Option { return With("devices", v) }
 
-// ParallelClassicalMonteCarloIntegrateRandomState sets random_state: Seed of the draw stream. Default: 0.
-func ParallelClassicalMonteCarloIntegrateRandomState(v int64) Option {
-	return With("random_state", Int(v))
+// ParallelClassicalMonteCarloIntegrateRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ParallelClassicalMonteCarloIntegrateRandomState(v Value) Option {
+	return With("random_state", v)
 }
 
 // ParallelClassicalMonteCarloIntegrateIFirst sets i_first: Index of the first draw. Default: 0.
@@ -11099,7 +11032,7 @@ func ParallelModelSelectionCrossValScore(x Array, y Array, groups Array, opts ..
 	return fnParallelModelSelectionCrossValScore.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
 }
 
-// ParallelModelSelectionCrossValScoreEstimator sets estimator: The estimator made by name whose configuration each fold clones (its state handle). Required.
+// ParallelModelSelectionCrossValScoreEstimator sets estimator: The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names, at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits inside one fold of a meta-estimator or a search share that fold's seeds. Required.
 func ParallelModelSelectionCrossValScoreEstimator(v Estimator) Option {
 	return With("estimator", Nested(v))
 }
@@ -12204,7 +12137,7 @@ func MutualInfoClassifNNeighbors(v Value) Option { return With("n_neighbors", v)
 // MutualInfoClassifCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
 func MutualInfoClassifCopy(v bool) Option { return With("copy", Bool(v)) }
 
-// MutualInfoClassifRandomState sets random_state (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Default: None.
+// MutualInfoClassifRandomState sets random_state (int|float|bool|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func MutualInfoClassifRandomState(v Value) Option { return With("random_state", v) }
 
 // MutualInfoClassifNJobs sets n_jobs: Accepted for scikit-learn compatibility (every core of the device is used). Default: None.
@@ -12238,7 +12171,7 @@ func MutualInfoRegressionNNeighbors(v Value) Option { return With("n_neighbors",
 // MutualInfoRegressionCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
 func MutualInfoRegressionCopy(v bool) Option { return With("copy", Bool(v)) }
 
-// MutualInfoRegressionRandomState sets random_state (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise; None is seed 0. Default: None.
+// MutualInfoRegressionRandomState sets random_state (int|float|bool|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func MutualInfoRegressionRandomState(v Value) Option { return With("random_state", v) }
 
 // MutualInfoRegressionNJobs sets n_jobs: Accepted for scikit-learn compatibility. Default: None.
@@ -12399,8 +12332,8 @@ func ResampleBootstrapMethod(v Value) Option { return With("method", v) }
 // ResampleBootstrapAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func ResampleBootstrapAlternative(v Value) Option { return With("alternative", v) }
 
-// ResampleBootstrapRandomState sets random_state: Seed of the replicate stream. Default: 0.
-func ResampleBootstrapRandomState(v int64) Option { return With("random_state", Int(v)) }
+// ResampleBootstrapRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ResampleBootstrapRandomState(v Value) Option { return With("random_state", v) }
 
 // ResampleBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
 func ResampleBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
@@ -12442,8 +12375,8 @@ func ResamplePermutationTestNResamples(v int64) Option { return With("n_resample
 // ResamplePermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func ResamplePermutationTestAlternative(v Value) Option { return With("alternative", v) }
 
-// ResamplePermutationTestRandomState sets random_state: Seed of the permutation stream. Default: 0.
-func ResamplePermutationTestRandomState(v int64) Option { return With("random_state", Int(v)) }
+// ResamplePermutationTestRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ResamplePermutationTestRandomState(v Value) Option { return With("random_state", v) }
 
 // ResamplePermutationTestRFirst sets r_first: Index of the first permutation. Default: 0.
 func ResamplePermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
@@ -12486,8 +12419,8 @@ func ResampleMonteCarloIntegrateUpper(v Value) Option { return With("upper", v) 
 // ResampleMonteCarloIntegrateNSamples sets n_samples: Number of uniform draws. Required.
 func ResampleMonteCarloIntegrateNSamples(v int64) Option { return With("n_samples", Int(v)) }
 
-// ResampleMonteCarloIntegrateRandomState sets random_state: Seed of the draw stream. Default: 0.
-func ResampleMonteCarloIntegrateRandomState(v int64) Option { return With("random_state", Int(v)) }
+// ResampleMonteCarloIntegrateRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ResampleMonteCarloIntegrateRandomState(v Value) Option { return With("random_state", v) }
 
 // ResampleMonteCarloIntegrateIFirst sets i_first: Index of the first draw. Default: 0.
 func ResampleMonteCarloIntegrateIFirst(v int64) Option { return With("i_first", Int(v)) }
@@ -12525,8 +12458,8 @@ func ResampleResampleIndicesNSamplesNone() Option { return With("n_samples", Non
 // ResampleResampleIndicesReplace sets replace: Draw with replacement (any truthy value counts as True). Default: True.
 func ResampleResampleIndicesReplace(v bool) Option { return With("replace", Bool(v)) }
 
-// ResampleResampleIndicesRandomState sets random_state: Seed. Default: 0.
-func ResampleResampleIndicesRandomState(v int64) Option { return With("random_state", Int(v)) }
+// ResampleResampleIndicesRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ResampleResampleIndicesRandomState(v Value) Option { return With("random_state", v) }
 
 // ResampleResampleIndicesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func ResampleResampleIndicesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -12561,8 +12494,8 @@ func ResampleResampleNSamples(v int64) Option { return With("n_samples", Int(v))
 // ResampleResampleNSamplesNone sets n_samples to None.
 func ResampleResampleNSamplesNone() Option { return With("n_samples", None()) }
 
-// ResampleResampleRandomState sets random_state: Seed. Default: 0.
-func ResampleResampleRandomState(v int64) Option { return With("random_state", Int(v)) }
+// ResampleResampleRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ResampleResampleRandomState(v Value) Option { return With("random_state", v) }
 
 // ResampleResampleStratify sets stratify: Not supported: any value other than None is refused. Default: None.
 func ResampleResampleStratify(v *Matrix[float64]) Option { return With("stratify", MatrixValue(v)) }

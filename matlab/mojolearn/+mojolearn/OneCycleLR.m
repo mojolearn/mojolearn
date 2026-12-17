@@ -67,22 +67,30 @@ classdef OneCycleLR < mojolearn.Model
         end
 
         function varargout = lr_at(obj, varargin)
-            %LR_AT  The Python method lr_at (keywords: t).
+            %LR_AT  The Python method lr_at (keywords: t). The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.
+            %   t: One-based step (int, required).
+            %   Returns lr: The float32 rate as Python's float.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_at', varargin{:});
         end
 
         function varargout = lr_values(obj, varargin)
-            %LR_VALUES  The Python method lr_values (keywords: n).
+            %LR_VALUES  The Python method lr_values (keywords: n). The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).
+            %   n: Number of steps from 1 (int, required).
+            %   Returns values: lr_at(1) .. lr_at(n), float32.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_values', varargin{:});
         end
 
         function varargout = bits_at(obj, varargin)
-            %BITS_AT  The Python method bits_at (keywords: t).
+            %BITS_AT  The Python method bits_at (keywords: t). The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.
+            %   t: One-based step (int, required).
+            %   Returns bits: lr_at(t)'s float32 bit pattern.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('bits_at', varargin{:});
         end
 
         function varargout = lrs(obj, varargin)
-            %LRS  The Python method lrs (keywords: n).
+            %LRS  The Python method lrs (keywords: n). The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n).
+            %   n: Number of steps from 1 (int, required).
+            %   Returns lrs: lr_at(1) .. lr_at(n) as Python's list of floats.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lrs', varargin{:});
         end
     end

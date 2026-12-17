@@ -30,6 +30,12 @@ unscented_kalman_filter(transition_model = "constant_velocity",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{filter()}}{Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state). Returns: \code{filtered_state_means}: The filtered means; one row per (filter, step). \code{filtered_state_covariances}: Their covariances, n_dim_state x n_dim_state row-major in one row.}
+\item{\code{loglikelihood()}}{The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series. Returns: \code{loglikelihood}: The sum of each step's Gaussian innovation term, per filter.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- unscented_kalman_filter()

@@ -26,7 +26,7 @@ bayesian_gaussian_mixture(..., n_components = 1, covariance_type = "full", tol =
 \item{mean_prior}{Prior on the means; None uses the mean of X (default NULL).}
 \item{degrees_of_freedom_prior}{Prior on the Wishart degrees of freedom; None is the number of features (default NULL).}
 \item{covariance_prior}{Prior on the covariances, in the shape of `covariance_type`; None uses the covariance of X (default NULL).}
-\item{random_state}{Non-negative seed; None is 0 (default NULL).}
+\item{random_state}{Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{warm_start}{Start a refit from the last fit's solution (default FALSE).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
 \item{verbose_interval}{Accepted for scikit-learn compatibility; nothing is printed (default 10).}
@@ -35,6 +35,11 @@ bayesian_gaussian_mixture(..., n_components = 1, covariance_type = "full", tol =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{sample()}}{Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. The draws are those of a GaussianMixture with the same `weights_`, `means_` and `precisions_cholesky_`, for every covariance_type. With `random_state` None every call draws new rows. Raises when the model is not fitted and when `n_samples` is below 1. Arguments: \code{n_samples}: Number of rows to draw; below 1 is refused (default 1). Returns: \code{x}: The drawn rows, grouped by component in ascending order. \code{y}: The component each row was drawn from.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- bayesian_gaussian_mixture()

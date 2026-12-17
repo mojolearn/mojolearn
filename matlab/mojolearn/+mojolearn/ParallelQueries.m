@@ -28,7 +28,20 @@ classdef ParallelQueries < mojolearn.Model
         end
 
         function varargout = query(obj, varargin)
-            %QUERY  The Python method query (keywords: method, n_neighbors, return_distance, radius, sort_results).
+            %QUERY  The Python method query (keywords: method, n_neighbors, return_distance, radius, sort_results). Run one query `method` of the wrapped estimator ('kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples') on the rows of X, spread across the GPUs, with the method's own keywords (n_neighbors, return_distance, radius, sort_results). The answer is the estimator's own for that method: (distances, indices) for kneighbors, ragged distance and index arrays for radius_neighbors, the values for the others.
+            %   method: 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first
+            %     method the estimator supports in that order (str|None, default null).
+            %   n_neighbors: kneighbors' number of neighbors; None uses the estimator's (int|None, default null).
+            %   return_distance: kneighbors and radius_neighbors: also return the distances (bool, default true).
+            %   radius: radius_neighbors' search radius; None uses the estimator's (float|None, default null).
+            %   sort_results: radius_neighbors: sort each row by increasing distance (bool, default false).
+            %   Returns distances: kneighbors: the distances, rows x n_neighbors, nearest first; radius_neighbors: every
+            %     row's distances end to end (CSR, with indptr). Not returned when return_distance is False.
+            %   Returns indices: kneighbors: the fitted rows' indices, rows x n_neighbors; radius_neighbors: every row's
+            %     indices end to end (CSR).
+            %   Returns indptr: radius_neighbors: row starts (n_queries + 1 values): query i's neighbors are entries
+            %     indptr[i] to indptr[i + 1] of indices and distances.
+            %   Returns values: predict / predict_proba / score_samples: the estimator's answer for each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('query', varargin{:});
         end
     end

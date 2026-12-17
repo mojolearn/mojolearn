@@ -51,12 +51,16 @@ classdef KernelDensity < mojolearn.Model
         end
 
         function varargout = score_samples(obj, varargin)
-            %SCORE_SAMPLES  The Python method score_samples.
+            %SCORE_SAMPLES  The Python method score_samples. The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = sample(obj, varargin)
-            %SAMPLE  The Python method sample (keywords: n_samples, random_state).
+            %SAMPLE  The Python method sample (keywords: n_samples, random_state). Draw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; None draws a new seed each call. Raises NotFittedError before fit and NotImplementedError for another kernel.
+            %   n_samples: Number of rows to draw (int, default 1).
+            %   random_state: Seed of the draws; None draws a new seed each call. Also takes a `RandomStream`: each call
+            %     draws its next seed from the stream, so repeated calls differ in a reproducible sequence
+            %     (int|None|estimator, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sample', varargin{:});
         end
     end

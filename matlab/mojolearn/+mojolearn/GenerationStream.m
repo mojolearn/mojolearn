@@ -14,17 +14,27 @@ classdef GenerationStream < mojolearn.Model
         end
 
         function varargout = read(obj, varargin)
-            %READ  The Python method read (keywords: max_tokens).
+            %READ  The Python method read (keywords: max_tokens). Produce up to max_tokens more tokens per row (default 1) and return them: for an id stream, an int32 array of shape (B, n) of the new ids; for a text stream, the whole decoded continuation so far as a str, end-of-sequence ids left out and the bytes of an unfinished character held for the next read. The ids are the same however the reads are sized; info tells when the stream is done.
+            %   max_tokens: At most this many new ids per row (int, default 1).
+            %   Returns value: An id stream: the field `ids`, (B, n) int32; a text stream: the field `text`, the
+            %     complete UTF-8 text of the ids read (EOS excluded; an incomplete character waits for the next read).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('read', varargin{:});
         end
 
         function varargout = info(obj, varargin)
-            %INFO  The Python method info.
+            %INFO  The Python method info. The stream's progress as a dict (JSON text through the C interface): done (whether every row has finished), generated_tokens (tokens produced so far), lengths (each row's current length) and usable (false after a read failed part-way, when the stream can no longer continue). Changes nothing.
+            %   Returns value: {done, generated_tokens, lengths, usable}.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('info', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. A checkpoint of the generation as a dict: the prompt, the ids so far, each row's length and finished flag, the sampling options, the decode state of every layer, the bytes of a text stream's unfinished character, and a checksum over all of it. CausalLM.resume_generation takes it back and continues with exactly the ids this stream would have produced. Changes nothing.
+            %   Returns checkpoint: The generation checkpoint, one result field per key: 'schema', 'sampling_policy',
+            %     'model', 'tokenizer' (a text stream only), 'options' (the list as JSON text) and 'checksum' UTF-8
+            %     text; 'maximum', 'produced', 'positions' int64 scalars; 'prompt' and 'current' int32 (B, L); 'lengths'
+            %     int64 (B,); 'finished' (B,) and 'text' bytes holding 0 / 1; 'pending_bytes' bytes; and per layer
+            %     'layers.<i>.<attribute>' (float32 arrays, int64 scalar counters). Independent copies;
+            %     CausalLM.resume_generation takes them back in any language.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
     end

@@ -15,6 +15,11 @@ bpe_vocabulary_trainer(vocab_size = 32000, min_frequency = 2, backend = "auto", 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{train()}}{Train a byte-level BPE vocabulary on `documents` (a list of str or bytes, at least one): starting from the 256 single bytes, the most frequent adjacent pair is merged, ties settled by a fixed rule, until vocab_size ranks exist or no pair occurs min_frequency times. Each document is pre-tokenized on its own, so their order does not change the result, and the same documents and settings give the same vocabulary on every machine. Returns a new TrainedBpeVocabulary. Returns: \code{vocabulary}: The trained vocabulary (a new state the caller frees).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- bpe_vocabulary_trainer()

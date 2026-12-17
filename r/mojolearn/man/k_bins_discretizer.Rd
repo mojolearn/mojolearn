@@ -15,11 +15,16 @@ k_bins_discretizer(n_bins = 5, ..., encode = "onehot", strategy = "quantile",
 \item{quantile_method}{numpy quantile method for ``strategy='quantile'`` (default "averaged_inverted_cdf").}
 \item{dtype}{Accepted for scikit-learn compatibility; the output is always float32 (default NULL).}
 \item{subsample}{Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement (default 200000).}
-\item{random_state}{Seed for the resample (default NULL).}
+\item{random_state}{Seed for the resample. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- k_bins_discretizer()

@@ -20,6 +20,12 @@ quadratic_discriminant_analysis(..., solver = "svd", shrinkage = NULL, priors = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_joint_log_proba()}}{The joint log-likelihood of each row of X and each class, log P(x | class) + log P(class), before the normalization predict_log_proba applies. X has the fit's n_features columns. Returns a float32 array of shape (n_samples, n_classes), columns in the order of classes_. Raises NotFittedError before fit.}
+\item{\code{decision_function()}}{The class scores of each row of X (the joint log-likelihoods, up to a constant per row): with two classes one value per row, the score of the second class minus the first's, so positive favours classes_[1]; otherwise an array of shape (n_samples, n_classes), columns in the order of classes_. Returns float32. Raises NotFittedError before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- quadratic_discriminant_analysis()

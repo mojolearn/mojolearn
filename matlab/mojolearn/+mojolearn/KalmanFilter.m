@@ -14,7 +14,7 @@ classdef KalmanFilter < mojolearn.Model
 %     observation_offsets: Added to every observation, (n_dim_obs,); None is zeros (array|None, default null).
 %     initial_state_mean: The mean of the state at the first observation, (n_dim_state,); None is zeros (array|None, default null).
 %     initial_state_covariance: The covariance of the state at the first observation; None is the identity (array|None, default null).
-%     random_state: Kept for pykalman compatibility; no method here draws random numbers (int|None, default null).
+%     random_state: Kept for pykalman compatibility; no method here draws random numbers. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     em_vars: Kept for pykalman compatibility; expectation-maximization fitting is not available (list|str|None, default null).
 %     n_dim_state: The state dimension when no model array gives it (int|None, default null).
 %     n_dim_obs: The observation dimension; it must match the observations (int|None, default null).
@@ -29,22 +29,40 @@ classdef KalmanFilter < mojolearn.Model
         end
 
         function varargout = filter(obj, varargin)
-            %FILTER  The Python method filter.
+            %FILTER  The Python method filter. Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+            %   Returns filtered_state_means: The mean of each state given the observations up to its step; one row per
+            %     (filter, step).
+            %   Returns filtered_state_covariances: Their covariances, each n_dim_state x n_dim_state row-major in one
+            %     row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
 
         function varargout = smooth(obj, varargin)
-            %SMOOTH  The Python method smooth.
+            %SMOOTH  The Python method smooth. Run the Rauch-Tung-Striebel smoother over the observations X, shape (n_timesteps, n_dim_obs); a NaN marks a missing observation. Returns (smoothed_state_means, smoothed_state_covariances): the mean of the state at each step given every observation, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+            %   Returns smoothed_state_means: The mean of each state given every observation; one row per (filter,
+            %     step).
+            %   Returns smoothed_state_covariances: Their covariances, each n_dim_state x n_dim_state row-major in one
+            %     row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('smooth', varargin{:});
         end
 
         function varargout = loglikelihood(obj, varargin)
-            %LOGLIKELIHOOD  The Python method loglikelihood.
+            %LOGLIKELIHOOD  The Python method loglikelihood. The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series.
+            %   Returns loglikelihood: The log-likelihood of each filter's observations (one value for one filter, a
+            %     float in Python).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loglikelihood', varargin{:});
         end
 
         function varargout = filter_information(obj, varargin)
-            %FILTER_INFORMATION  The Python method filter_information (keywords: initial_information_vector, initial_information_matrix).
+            %FILTER_INFORMATION  The Python method filter_information (keywords: initial_information_vector, initial_information_matrix). Run the filter in information form (the inverse covariance and the information vector) over the observations X, shape (n_timesteps, n_dim_obs). Start from `initial_information_vector` and `initial_information_matrix` (give both or neither; by default they come from the initial state mean and covariance). Returns (information_vectors, information_matrices) after each step's update, shapes (n_timesteps, n_dim_state) and (n_timesteps, n_dim_state, n_dim_state).
+            %   initial_information_vector: The information vector of the state at the first observation, (n_dim_state,)
+            %     (array|None, default null).
+            %   initial_information_matrix: Its information matrix; give both or neither (default: made from the initial
+            %     mean and covariance) (array|None, default null).
+            %   Returns information_vectors: The information vector after each step's update; one row per (filter,
+            %     step).
+            %   Returns information_matrices: The information matrix after each step's update, n_dim_state x n_dim_state
+            %     row-major in one row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('filter_information', varargin{:});
         end
     end

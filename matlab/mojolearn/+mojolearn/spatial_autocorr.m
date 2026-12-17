@@ -10,7 +10,7 @@ function varargout = spatial_autocorr(varargin)
 %     n_perms: Permutations of the cells for the permutation p-values (at least 1); None: none (int|None, default null).
 %     two_tailed: Double the normal-approximation p-values (Squidpy's) (bool, default false).
 %     corr_method: Multiple-testing correction added as <column>_<corr_method>; None adds none (str|None, default "fdr_bh").
-%     seed: Seed of the permutations (not negative); None is 0 (int|None, default null).
+%     seed: Seed of the permutations (not negative); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     alternative: None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True) (str|None, default null).
 %     n_jobs: Accepted for compatibility with Squidpy; no effect (int|None, default null).
 %     backend: Accepted for compatibility with Squidpy; no effect (str, default "loky").

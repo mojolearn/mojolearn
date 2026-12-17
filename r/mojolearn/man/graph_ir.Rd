@@ -7,6 +7,11 @@
 graph_ir()
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{data_bytes()}}{The raw little-endian bytes of a tensor's data, as its data \{buffer, start, stop\} names them. Arguments: \code{buffer}: The buffer's index, as a tensor's data entry names it (required). \code{start}: The first byte (required). \code{stop}: One past the last byte (required). Returns: \code{data}: The bytes from start to stop of the buffer, a one-dimensional uint8 array of stop - start values.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- graph_ir()

@@ -2,7 +2,7 @@
 \name{random_forest_classifier}
 \alias{random_forest_classifier}
 \title{Random forest classifier with cuML's defaults}
-\description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core. Positions count from 1 as R counts: leaves.}
+\description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core. Positions count from 1 as R counts: _left_child, leaves.}
 \usage{
 random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,
@@ -20,12 +20,12 @@ random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth 
 \item{min_samples_leaf}{Minimum rows in a leaf (default 1).}
 \item{min_weight_fraction_leaf}{Minimum fraction of the total sample weight (of all rows when no weights are given) required in each leaf, in [0.0, 0.5] (default 0.0).}
 \item{max_features}{Features considered per split: a name, a count in [1, n_features], a fraction in (0, 1], or None for all features (default "sqrt").}
-\item{max_leaf_nodes}{Refused by name: scikit-learn's best-first growth to exactly k leaves is not available here (default NULL).}
+\item{max_leaf_nodes}{Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows (of the tree's sample weight on a weighted fit), is split first (ties: the earlier node). None grows level by level without a leaf limit (default NULL).}
 \item{min_impurity_decrease}{Minimum impurity decrease required to split (default 0.0).}
 \item{bootstrap}{Sample rows with replacement for each tree (default TRUE).}
 \item{oob_score}{Compute the out-of-bag score during `fit`; requires `bootstrap=True` (default FALSE).}
 \item{n_jobs}{Only None is accepted (default NULL).}
-\item{random_state}{Seed; None means 0 (default NULL).}
+\item{random_state}{Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{verbose}{Only 0 is accepted (default 0).}
 \item{warm_start}{Only False is accepted; there is no incremental fit (default FALSE).}
 \item{class_weight}{Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (default NULL).}
@@ -42,6 +42,15 @@ random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{feature_importances}: Also compute `feature_importances_` during this fit (default FALSE).}
+\item{\code{predict_proba()}}{Class probabilities of each row, the mean of the trees' leaf class fractions, float64 as scikit-learn's. The mean is computed in float32, in a fixed order, so that every device returns the same bits, and returned widened to float64; it agrees with scikit-learn's float64 mean to float32 rounding.}
+\item{\code{apply()}}{The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.}
+\item{\code{staged_predict()}}{The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Returns: \code{staged}: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.}
+\item{\code{predict_with_leaves()}}{The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Returns: \code{prediction}: Ordered raw mean scores (undecoded class votes). \code{leaves}: Leaf node indices, rows x trees, as `apply` returns them.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- random_forest_classifier()

@@ -88,7 +88,19 @@ classdef OrdinaryKriging < mojolearn.Model
         end
 
         function varargout = execute(obj, varargin)
-            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, mask, backend, n_closest_points).
+            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, mask, backend, n_closest_points). Krige the target points and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer of at least 1 for simple kriging and at least 2 for ordinary kriging, and at most the number of data points). Style 'masked' and its mask are not available. Raises NotFittedError on a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is not positive definite (coincident data points need a nugget).
+            %   style: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs
+            %     (xpoints[i], ypoints[i])) (str, required).
+            %   xpoints: x coordinates of the targets (array|list, required).
+            %   ypoints: y coordinates of the targets (array|list, required).
+            %   mask: Belongs to style 'masked'; must be None (array|None, default null).
+            %   backend: Accepted for PyKrige compatibility; every value runs the same computation (str, default
+            %     "vectorized").
+            %   n_closest_points: Krige each point from its nearest data points only (a moving window; ties go to the
+            %     lower data index) (int|None, default null).
+            %   Returns zvalues: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for
+            %     'points'.
+            %   Returns sigmasq: The kriging variances, in the shape of zvalues.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('execute', varargin{:});
         end
     end

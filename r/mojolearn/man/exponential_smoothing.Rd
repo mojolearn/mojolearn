@@ -20,6 +20,17 @@ exponential_smoothing(endog, ..., seasonal = "additive", seasonal_periods = 2,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the Holt-Winters model (additive or multiplicative season) to every series of the constructor's endog: the initial states are seeded from start_periods seasons and the smoothing parameters alpha_, beta_ and gamma_ found per series by the optimizer to tolerance eps. Returns the estimator. Raises an error when ts_num does not match endog or the series are shorter than start_periods * seasonal_periods.}
+\item{\code{predict()}}{The fitted values for the time steps start to end - 1 (negative values count from the end of the series), steps past the series being forecasts. Returns a float32 array of shape (end - start, ts_num), time first, or the one series index chooses. end must be greater than start; a start or end below -n raises KeyError. Arguments: \code{start}: First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError (default 0). \code{end}: Index to stop before; None means ``n``; a negative end counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Must be greater than ``start`` (default NULL). \code{index}: Return only this series (default NULL).}
+\item{\code{forecast()}}{Forecast h steps past the end of every series from its final level, trend and season. Returns a float32 array of shape (h, ts_num), time first, or the one series index chooses. Raises ValueError when h is not a whole number of at least 1. Arguments: \code{h}: Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken) (default 1). \code{index}: Return only this series (default NULL).}
+\item{\code{score()}}{The fit's sum of squared one-step errors: a float32 vector of ts_num values, or the one series' value (a float) when index is given. Arguments: \code{index}: None returns every series' SSE; an integer returns that series' SSE (default NULL).}
+\item{\code{get_level()}}{The fitted level component over time: a float32 array of shape (n - seasonal_periods, ts_num), time first, or the one series index chooses. Arguments: \code{index}: Return only this series (default NULL).}
+\item{\code{get_trend()}}{The fitted trend component over time: a float32 array of shape (n - seasonal_periods, ts_num), time first, or the one series index chooses. Arguments: \code{index}: Return only this series (default NULL).}
+\item{\code{get_season()}}{The fitted seasonal component over time: a float32 array with one column per series, time first, or the one series index chooses. Arguments: \code{index}: Return only this series (default NULL).}
+}
+}
 \examples{
 print(args(exponential_smoothing))
 }

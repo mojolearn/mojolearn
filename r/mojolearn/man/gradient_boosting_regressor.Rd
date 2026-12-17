@@ -26,7 +26,7 @@ gradient_boosting_regressor(..., n_estimators = NULL, max_depth = 6, learning_ra
 \item{learning_rate}{As in GradientBoosting (default NULL).}
 \item{l2_leaf_reg}{As in GradientBoosting (default NULL).}
 \item{border_count}{As in GradientBoosting (default 128).}
-\item{random_state}{As in GradientBoosting (default 0).}
+\item{random_state}{As in GradientBoosting. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{leaf_estimation_method}{As in GradientBoosting (default NULL).}
 \item{leaf_estimation_iterations}{As in GradientBoosting (default NULL).}
 \item{bootstrap_type}{As in GradientBoosting (default NULL).}
@@ -66,6 +66,11 @@ gradient_boosting_regressor(..., n_estimators = NULL, max_depth = 6, learning_ra
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{eval_set}: Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- gradient_boosting_regressor()

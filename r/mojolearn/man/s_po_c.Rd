@@ -18,6 +18,14 @@ s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the spatial filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y a continuous target per epoch (at least two distinct values), z-scored. The filters are the generalized eigenvectors of the target-weighted covariance against the mean covariance, ordered by the absolute eigenvalue, largest first; patterns_ and the training band power's mean_ and std_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions or X and y of different lengths; sample_weight is refused.}
+\item{\code{transform()}}{Project the epochs on the first n_components filters, as CSP's transform: X has shape (n_epochs, n_channels, n_times) with the fit's channels; 'average_power' gives (n_epochs, n_components) log or standardized band powers, 'csp_space' the filtered signals (n_epochs, n_components, n_times), flattened to (n_epochs, n_components * n_times) through C. Raises NotFittedError before fit and ValueError for another channel count.}
+\item{\code{fit_transform()}}{Fit as fit does and return transform of the training epochs from the same call.}
+\item{\code{inverse_transform()}}{Map average-power features back to the sensors: each feature row (n_epochs, n_components) multiplies the patterns of its components, giving an array of shape (n_epochs, n_channels, n_components) (flattened to (n_epochs, n_channels * n_components) through C). Raises NotImplementedError when transform_into is not 'average_power' and ValueError for another component count.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- s_po_c()

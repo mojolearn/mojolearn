@@ -5,7 +5,7 @@ function varargout = resample_indices(varargin)
 %     n: Number of rows to draw from (int, required).
 %     n_samples: Number of indices; None means n (its range is the table's refusal) (int|None, default null).
 %     replace: Draw with replacement (any truthy value counts as True) (bool, default true).
-%     random_state: Seed (int, default 0).
+%     random_state: Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: indices

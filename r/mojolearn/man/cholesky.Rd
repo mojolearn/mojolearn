@@ -13,6 +13,13 @@ cholesky(jitter = NULL, ..., numeric_mode = NULL, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Factor A + jitter * I = L @ L.T. A is a square float32 matrix, shape (n, n), symmetric positive definite. Returns the estimator with L_, logdet_ and info_. A factor that fails (A + jitter * I not positive definite) is kept with info_ != 0, and solve then raises; fit itself raises only for an A that is not square.}
+\item{\code{solve()}}{Solve (A + jitter * I) X = B with the fitted factor. B has n rows: a vector of n values or a matrix of shape (n, n_rhs). Returns X, float32, of B's shape. Raises NotFittedError before fit, ValueError when B's row count is not n or B has no column, and an error when the factor failed (info_ != 0).}
+\item{\code{profile_jitter()}}{The fixed ridge jitter=None adds on this estimator's device, as a float; fitted or not.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- cholesky()

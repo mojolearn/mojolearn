@@ -23,6 +23,13 @@ kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{score_samples()}}{The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. Raises NotFittedError before fit.}
+\item{\code{score()}}{The total log-likelihood of the rows of X under the estimated density: the sum of score_samples(X). Returns a float. Raises NotFittedError before fit.}
+\item{\code{sample()}}{Draw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and adds the kernel's random offset of scale bandwidth. Only the 'gaussian' and 'tophat' kernels can be sampled. Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; None draws a new seed each call. Raises NotFittedError before fit and NotImplementedError for another kernel. Arguments: \code{n_samples}: Number of rows to draw (default 1). \code{random_state}: Seed of the draws; None draws a new seed each call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- kernel_density()

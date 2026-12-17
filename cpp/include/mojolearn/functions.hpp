@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(349039788970192323LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(88006339608059089LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -80,7 +80,7 @@ struct knn_graph_params {
     std::optional<Value> method;  ///< str, default 'exact': 'exact' or 'ivf' (k-means lists, n_probes of them searched per row).
     std::optional<Value> n_lists;  ///< int or None, default None: k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384].
     std::optional<Value> n_probes;  ///< int or None, default None: Lists searched per row, at most n_lists; None: min(16, n_lists).
-    std::optional<Value> random_state;  ///< int or None, default 0: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+    std::optional<Value> random_state;  ///< int or None or estimator, default 0: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> metric;  ///< str, default 'sqeuclidean': Squared euclidean distances or their roots; the neighbors are the same.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -107,7 +107,7 @@ struct neighbors_graph_params {
     std::optional<Value> method;  ///< str, default 'exact': 'exact' or 'ivf' (the approximate search of knn_graph).
     std::optional<Value> n_lists;  ///< int or None, default None: k-means lists for 'ivf' (None or in [1, n_samples]).
     std::optional<Value> n_probes;  ///< int or None, default None: Lists searched per row (None or >= 1, at most n_lists).
-    std::optional<Value> random_state;  ///< int or None, default 0: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+    std::optional<Value> random_state;  ///< int or None or estimator, default 0: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> set_op_mix_ratio;  ///< float or int, default 1.0: Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1].
     std::optional<Value> local_connectivity;  ///< float or int, default 1.0: Nearest neighbors assumed locally connected (>= 0).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -1863,7 +1863,7 @@ namespace chem {
 struct maxmin_pick_params {
     std::optional<Value> pick_size;  ///< int, required: Number of fingerprints to pick, at most n_samples.
     std::optional<Value> first_picks;  ///< list of numbers or tuple of numbers or None, default None: Indices picked first, in this order; each must be a whole number.
-    std::optional<Value> seed;  ///< int or None, default None: Seed of the first random pick; None uses 0, so calls repeat.
+    std::optional<Value> seed;  ///< int or None or estimator, default None: Seed of the first random pick; None uses 0, so calls repeat. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> metric;  ///< str, default 'tanimoto': The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<maxmin_pick_params>(*this, false, {{"pick_size", &maxmin_pick_params::pick_size}, {"first_picks", &maxmin_pick_params::first_picks}, {"seed", &maxmin_pick_params::seed}, {"metric", &maxmin_pick_params::metric}, {"device", &maxmin_pick_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -1917,7 +1917,7 @@ struct split_conformal_set_params {
     std::optional<Value> include_last_label;  ///< bool or str, default True: APS / RAPS: whether the last label is included: True, False or 'randomized'.
     std::optional<Value> k_reg;  ///< int or None, default None: RAPS: the rank after which the penalty applies; None estimates it per level.
     std::optional<Value> lambda_reg;  ///< float or int, default 0.01: RAPS: the penalty per rank past k_reg.
-    std::optional<Value> random_state;  ///< int or None, default None: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<split_conformal_set_params>(*this, false, {{"confidence_level", &split_conformal_set_params::confidence_level}, {"conformity_score", &split_conformal_set_params::conformity_score}, {"include_last_label", &split_conformal_set_params::include_last_label}, {"k_reg", &split_conformal_set_params::k_reg}, {"lambda_reg", &split_conformal_set_params::lambda_reg}, {"random_state", &split_conformal_set_params::random_state}, {"device", &split_conformal_set_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -2030,7 +2030,7 @@ namespace conformal {
 struct conformal_folds_params {
     std::optional<Value> n_samples;  ///< int, required: The number of rows.
     std::optional<Value> n_splits;  ///< int, default 5: Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
-    std::optional<Value> random_state;  ///< int or None, default None: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<conformal_folds_params>(*this, false, {{"n_samples", &conformal_folds_params::n_samples}, {"n_splits", &conformal_folds_params::n_splits}, {"random_state", &conformal_folds_params::random_state}, {"device", &conformal_folds_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -2448,7 +2448,7 @@ struct randomized_svd_params {
     std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': Accepted for scikit-learn compatibility: every choice spans the same subspace.
     std::optional<Value> transpose;  ///< bool or str, default 'auto': Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
     std::optional<Value> flip_sign;  ///< bool, default True: Make the largest-magnitude entry of each column of u positive (svd_flip).
-    std::optional<Value> random_state;  ///< int or None, default None: Seed of the random test matrix (its low 32 bits); None is 0.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<randomized_svd_params>(*this, false, {{"n_components", &randomized_svd_params::n_components}, {"n_oversamples", &randomized_svd_params::n_oversamples}, {"n_iter", &randomized_svd_params::n_iter}, {"power_iteration_normalizer", &randomized_svd_params::power_iteration_normalizer}, {"transpose", &randomized_svd_params::transpose}, {"flip_sign", &randomized_svd_params::flip_sign}, {"random_state", &randomized_svd_params::random_state}, {"numeric_mode", &randomized_svd_params::numeric_mode}, {"device", &randomized_svd_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -3251,7 +3251,7 @@ struct spatial_autocorr_params {
     std::optional<Value> n_perms;  ///< int or None, default None: Permutations of the cells for the permutation p-values (at least 1); None: none.
     std::optional<Value> two_tailed;  ///< bool, default False: Double the normal-approximation p-values (Squidpy's).
     std::optional<Value> corr_method;  ///< str or None, default 'fdr_bh': Multiple-testing correction added as <column>_<corr_method>; None adds none.
-    std::optional<Value> seed;  ///< int or None, default None: Seed of the permutations (not negative); None is 0.
+    std::optional<Value> seed;  ///< int or None or estimator, default None: Seed of the permutations (not negative); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> alternative;  ///< str or None, default None: None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True).
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for compatibility with Squidpy; no effect.
     std::optional<Value> backend;  ///< str, default 'loky': Accepted for compatibility with Squidpy; no effect.
@@ -3284,7 +3284,7 @@ struct ripley_params {
     std::optional<Value> n_observations;  ///< int, default 1000: Random points per simulation (and of 'F''s sample).
     std::optional<Value> max_dist;  ///< float or int or None, default None: Largest radius; None is sqrt(area / 2).
     std::optional<Value> n_steps;  ///< int, default 50: Number of radii from 0 to max_dist (at least 2; not read with support).
-    std::optional<Value> seed;  ///< int or None, default None: Seed of the random points; None is 0.
+    std::optional<Value> seed;  ///< int or None or estimator, default None: Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> area;  ///< float or int or None, default None: Area of the intensity (positive); None is the window's area.
     std::optional<Value> edge_correction;  ///< str or None, default None: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections.
     std::optional<Value> window;  ///< str or tuple of numbers or list of numbers or array or None, default None: Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).
@@ -3311,7 +3311,7 @@ inline Outputs ripley(const Input &coords, const Input &clusters, const Input &s
 struct nhood_enrichment_params {
     std::optional<Value> n_perms;  ///< int, default 1000: Number of permutations.
     std::optional<Value> numba_parallel;  ///< bool, default False: Accepted for compatibility with Squidpy; no effect.
-    std::optional<Value> seed;  ///< int or None, default None: Seed of the permutations; None is 0.
+    std::optional<Value> seed;  ///< int or None or estimator, default None: Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for compatibility with Squidpy; no effect.
     std::optional<Value> backend;  ///< str, default 'loky': Accepted for compatibility with Squidpy; no effect.
     std::optional<Value> show_progress_bar;  ///< bool, default True: Accepted for compatibility with Squidpy; nothing is shown.
@@ -4639,7 +4639,7 @@ namespace manifold {
 struct spectral_embedding_params {
     std::optional<Value> n_components;  ///< int, default 8: Dimension of the embedding (8 here, as cuML's).
     std::optional<Value> affinity;  ///< str, default 'nearest_neighbors': How the graph is built, as in SpectralEmbedding.
-    std::optional<Value> random_state;  ///< int or None, default None: Seed; None means seed 0.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> n_neighbors;  ///< int or None, default None: Neighbors per row; None uses max(n_samples // 10, 1).
     std::optional<Value> norm_laplacian;  ///< bool, default True: Use the symmetric normalized graph Laplacian.
     std::optional<Value> drop_first;  ///< bool, default True: Drop the first (trivial) eigenvector.
@@ -4890,7 +4890,7 @@ struct simulate_gbm_params {
     std::optional<Value> n_steps;  ///< int, required: Steps of each path, at least 1.
     std::optional<Value> n_paths;  ///< int, required: Paths, 1 to 2**32 - 1.
     std::optional<Value> method;  ///< str, default 'euler': 'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method).
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed: None (0) or a non-negative int.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<simulate_gbm_params>(*this, false, {{"S0", &simulate_gbm_params::S0}, {"mu", &simulate_gbm_params::mu}, {"sigma", &simulate_gbm_params::sigma}, {"T", &simulate_gbm_params::T}, {"n_steps", &simulate_gbm_params::n_steps}, {"n_paths", &simulate_gbm_params::n_paths}, {"method", &simulate_gbm_params::method}, {"random_state", &simulate_gbm_params::random_state}, {"numeric_mode", &simulate_gbm_params::numeric_mode}, {"device", &simulate_gbm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -4920,7 +4920,7 @@ struct simulate_ou_params {
     std::optional<Value> n_steps;  ///< int, required: Steps of each path, at least 1.
     std::optional<Value> n_paths;  ///< int, required: Paths, 1 to 2**32 - 1.
     std::optional<Value> method;  ///< str, default 'euler': 'euler', 'milstein' or 'exact'.
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed: None (0) or a non-negative int.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<simulate_ou_params>(*this, false, {{"x0", &simulate_ou_params::x0}, {"kappa", &simulate_ou_params::kappa}, {"theta", &simulate_ou_params::theta}, {"sigma", &simulate_ou_params::sigma}, {"T", &simulate_ou_params::T}, {"n_steps", &simulate_ou_params::n_steps}, {"n_paths", &simulate_ou_params::n_paths}, {"method", &simulate_ou_params::method}, {"random_state", &simulate_ou_params::random_state}, {"numeric_mode", &simulate_ou_params::numeric_mode}, {"device", &simulate_ou_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -4953,7 +4953,7 @@ struct simulate_heston_params {
     std::optional<Value> n_steps;  ///< int, required: Steps of each path, at least 1.
     std::optional<Value> n_paths;  ///< int, required: Paths, 1 to 2**32 - 1.
     std::optional<Value> method;  ///< str, default 'euler': 'euler' or 'milstein'.
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed: None (0) or a non-negative int.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<simulate_heston_params>(*this, false, {{"S0", &simulate_heston_params::S0}, {"v0", &simulate_heston_params::v0}, {"mu", &simulate_heston_params::mu}, {"kappa", &simulate_heston_params::kappa}, {"theta", &simulate_heston_params::theta}, {"xi", &simulate_heston_params::xi}, {"rho", &simulate_heston_params::rho}, {"T", &simulate_heston_params::T}, {"n_steps", &simulate_heston_params::n_steps}, {"n_paths", &simulate_heston_params::n_paths}, {"method", &simulate_heston_params::method}, {"random_state", &simulate_heston_params::random_state}, {"numeric_mode", &simulate_heston_params::numeric_mode}, {"device", &simulate_heston_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -4984,7 +4984,7 @@ struct mc_european_params {
     std::optional<Value> q;  ///< float, default 0.0: The dividend yield.
     std::optional<Value> n_paths;  ///< int, default 100000: Paths, at least 2 (4 and even with antithetic).
     std::optional<Value> antithetic;  ///< bool, default False: Antithetic sampling (Python's bool() of the value).
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed: None (0) or a non-negative int.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<mc_european_params>(*this, false, {{"flag", &mc_european_params::flag}, {"S", &mc_european_params::S}, {"K", &mc_european_params::K}, {"T", &mc_european_params::T}, {"r", &mc_european_params::r}, {"sigma", &mc_european_params::sigma}, {"q", &mc_european_params::q}, {"n_paths", &mc_european_params::n_paths}, {"antithetic", &mc_european_params::antithetic}, {"random_state", &mc_european_params::random_state}, {"numeric_mode", &mc_european_params::numeric_mode}, {"device", &mc_european_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5017,7 +5017,7 @@ struct mc_asian_params {
     std::optional<Value> n_steps;  ///< int, default 252: Averaging dates, at least 1.
     std::optional<Value> n_paths;  ///< int, default 100000: Paths.
     std::optional<Value> antithetic;  ///< bool, default False: Antithetic sampling.
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<mc_asian_params>(*this, false, {{"flag", &mc_asian_params::flag}, {"S", &mc_asian_params::S}, {"K", &mc_asian_params::K}, {"T", &mc_asian_params::T}, {"r", &mc_asian_params::r}, {"sigma", &mc_asian_params::sigma}, {"q", &mc_asian_params::q}, {"average", &mc_asian_params::average}, {"n_steps", &mc_asian_params::n_steps}, {"n_paths", &mc_asian_params::n_paths}, {"antithetic", &mc_asian_params::antithetic}, {"random_state", &mc_asian_params::random_state}, {"numeric_mode", &mc_asian_params::numeric_mode}, {"device", &mc_asian_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5052,7 +5052,7 @@ struct mc_barrier_params {
     std::optional<Value> n_steps;  ///< int, default 252: Monitoring dates, at least 1.
     std::optional<Value> n_paths;  ///< int, default 100000: Paths.
     std::optional<Value> antithetic;  ///< bool, default False: Antithetic sampling.
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<mc_barrier_params>(*this, false, {{"flag", &mc_barrier_params::flag}, {"S", &mc_barrier_params::S}, {"K", &mc_barrier_params::K}, {"T", &mc_barrier_params::T}, {"r", &mc_barrier_params::r}, {"sigma", &mc_barrier_params::sigma}, {"barrier", &mc_barrier_params::barrier}, {"barrier_type", &mc_barrier_params::barrier_type}, {"q", &mc_barrier_params::q}, {"rebate", &mc_barrier_params::rebate}, {"n_steps", &mc_barrier_params::n_steps}, {"n_paths", &mc_barrier_params::n_paths}, {"antithetic", &mc_barrier_params::antithetic}, {"random_state", &mc_barrier_params::random_state}, {"numeric_mode", &mc_barrier_params::numeric_mode}, {"device", &mc_barrier_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5084,7 +5084,7 @@ struct mc_american_params {
     std::optional<Value> n_steps;  ///< int, default 50: Exercise dates, at least 2.
     std::optional<Value> n_paths;  ///< int, default 100000: Paths.
     std::optional<Value> antithetic;  ///< bool, default False: Antithetic sampling.
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<mc_american_params>(*this, false, {{"flag", &mc_american_params::flag}, {"S", &mc_american_params::S}, {"K", &mc_american_params::K}, {"T", &mc_american_params::T}, {"r", &mc_american_params::r}, {"sigma", &mc_american_params::sigma}, {"q", &mc_american_params::q}, {"n_steps", &mc_american_params::n_steps}, {"n_paths", &mc_american_params::n_paths}, {"antithetic", &mc_american_params::antithetic}, {"random_state", &mc_american_params::random_state}, {"numeric_mode", &mc_american_params::numeric_mode}, {"device", &mc_american_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5182,7 +5182,7 @@ struct monte_carlo_var_params {
     std::optional<Value> n_scenarios;  ///< int, default 100000: Scenarios, 1 to 2**32 - 1.
     std::optional<Value> distribution;  ///< str, default 'normal': 'normal' or 't' (mcrisk_mcvar_dist).
     std::optional<Value> df;  ///< float or None, default None: The Student t degrees of freedom (needed with distribution='t'), positive.
-    std::optional<Value> random_state;  ///< int or None, default None: The stream's seed.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> return_pnl;  ///< bool, default False: Also return the simulated P&L (Python's bool() of the value).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -7722,7 +7722,7 @@ struct check_cv_params {
     std::optional<Value> cv;  ///< int or estimator or None, default 5: The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
     std::optional<Value> classifier;  ///< bool, default False: Whether the estimator is a classifier.
     std::optional<Value> shuffle;  ///< bool, default False: Passed to the KFold or StratifiedKFold built from an int.
-    std::optional<Value> random_state;  ///< int or str or None, default None: Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split.
+    std::optional<Value> random_state;  ///< int or str or None or estimator, default None: Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the label check runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<check_cv_params>(*this, false, {{"cv", &check_cv_params::cv}, {"classifier", &check_cv_params::classifier}, {"shuffle", &check_cv_params::shuffle}, {"random_state", &check_cv_params::random_state}, {"device", &check_cv_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -7747,7 +7747,7 @@ namespace model_selection {
 struct train_test_split_params {
     std::optional<Value> test_size;  ///< float or int or None, default None: Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None.
     std::optional<Value> train_size;  ///< float or int or None, default None: Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
-    std::optional<Value> random_state;  ///< int or None, default None: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> shuffle;  ///< bool, default True: Whether to shuffle before splitting.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<train_test_split_params>(*this, false, {{"test_size", &train_test_split_params::test_size}, {"train_size", &train_test_split_params::train_size}, {"random_state", &train_test_split_params::random_state}, {"shuffle", &train_test_split_params::shuffle}, {"device", &train_test_split_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -7931,7 +7931,7 @@ struct learning_curve_params {
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
     std::optional<Value> shuffle;  ///< bool, default False: Shuffle each fold's training rows before taking the first size of them.
-    std::optional<Value> random_state;  ///< int or None, default None: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise', or a number recorded as a failed fit's score; not given: nan.
     std::optional<Value> return_times;  ///< bool, default False: Also return the fits' and the test scores' seconds.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -7960,7 +7960,7 @@ struct permutation_test_score_params {
     std::optional<Value> cv;  ///< int or estimator or None, default None: As in check_cv.
     std::optional<Value> n_permutations;  ///< int, default 100: Number of permutations.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
-    std::optional<Value> random_state;  ///< int or None, default 0: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result.
+    std::optional<Value> random_state;  ///< int or None or estimator, default 0: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
     std::optional<Value> fit_params;  ///< dict or None, default None: Accepted for compatibility; not passed to fit.
@@ -8589,7 +8589,7 @@ struct gradcheck_params {
     std::optional<Value> eps;  ///< float, default 0.005: The finite-difference step; it must be positive.
     std::optional<Value> atol;  ///< float, default 1e-05: The absolute tolerance.
     std::optional<Value> rtol;  ///< float, default 0.01: The relative tolerance.
-    std::optional<Value> seed;  ///< int, default 0: Seed of the upstream gradient and the directions.
+    std::optional<Value> seed;  ///< int or estimator, default 0: Seed of the upstream gradient and the directions. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> raise_exception;  ///< bool, default True: Raise GradcheckError on a disagreement; with False, return False instead.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of the recording session the check runs in: None uses the library's. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the check runs: None on this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -8905,7 +8905,7 @@ namespace training {
 /// The parameters of residual_dropout (Python's names); a field left unset is not sent: the core's default applies.
 struct residual_dropout_params {
     std::optional<Value> p;  ///< float, default 0.5: Drop probability in [0, 1).
-    std::optional<Value> seed;  ///< int or str, default 0: 64-bit seed in [0, 2**64). An integer beyond int64: Value::decimal(digits).
+    std::optional<Value> seed;  ///< int or str or estimator, default 0: 64-bit seed in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. An integer beyond int64: Value::decimal(digits).
     std::optional<Value> stream;  ///< int, default 0: 32-bit stream id.
     std::optional<Value> offset;  ///< int, default 0: Element index of values[0] within the stream.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -8931,7 +8931,7 @@ namespace training {
 /// The parameters of residual_dropout_backward (Python's names); a field left unset is not sent: the core's default applies.
 struct residual_dropout_backward_params {
     std::optional<Value> p;  ///< float, default 0.5: The forward's p.
-    std::optional<Value> seed;  ///< int or str, default 0: The forward's seed. An integer beyond int64: Value::decimal(digits).
+    std::optional<Value> seed;  ///< int or str or estimator, default 0: The forward's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. An integer beyond int64: Value::decimal(digits).
     std::optional<Value> stream;  ///< int, default 0: The forward's stream.
     std::optional<Value> offset;  ///< int, default 0: The forward's offset.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -9475,7 +9475,7 @@ struct bootstrap_params {
     std::optional<Value> confidence_level;  ///< float or int, default 0.95: Confidence level of the interval, in (0, 1).
     std::optional<Value> method;  ///< str or int, default 'percentile': 'percentile', 'basic' or 'BCa' (case-insensitive), or its code.
     std::optional<Value> alternative;  ///< str or int, default 'two-sided': 'two-sided', 'less' or 'greater', or its code.
-    std::optional<Value> random_state;  ///< int, default 0: Seed of the replicate stream.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> q_or_prop;  ///< float or int, default 0.5: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
     std::optional<Value> r_first;  ///< int, default 0: Index of the first replicate.
     std::optional<Value> numeric_mode;  ///< str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -9514,7 +9514,7 @@ struct permutation_test_params {
     std::optional<Value> statistic;  ///< str or int, default 'diff_means': A name of STATISTICS or its code.
     std::optional<Value> n_resamples;  ///< int, default 9999: Number of permutations.
     std::optional<Value> alternative;  ///< str or int, default 'two-sided': The alternative hypothesis.
-    std::optional<Value> random_state;  ///< int, default 0: Seed of the permutation stream.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> r_first;  ///< int, default 0: Index of the first permutation.
     std::optional<Value> numeric_mode;  ///< str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
@@ -9544,7 +9544,7 @@ struct monte_carlo_integrate_params {
     std::optional<Value> upper;  ///< list of numbers or tuple of numbers or array, required: Upper corner of the box, 2 values.
     std::optional<Value> n_samples;  ///< int, required: Number of uniform draws.
     std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> random_state;  ///< int, default 0: Seed of the draw stream.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> i_first;  ///< int, default 0: Index of the first draw.
     std::optional<Value> numeric_mode;  ///< str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<monte_carlo_integrate_params>(*this, false, {{"integrand", &monte_carlo_integrate_params::integrand}, {"lower", &monte_carlo_integrate_params::lower}, {"upper", &monte_carlo_integrate_params::upper}, {"n_samples", &monte_carlo_integrate_params::n_samples}, {"devices", &monte_carlo_integrate_params::devices}, {"random_state", &monte_carlo_integrate_params::random_state}, {"i_first", &monte_carlo_integrate_params::i_first}, {"numeric_mode", &monte_carlo_integrate_params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -10052,7 +10052,7 @@ namespace parallel_model_selection {
 
 /// The parameters of cross_val_score (Python's names); a field left unset is not sent: the core's default applies.
 struct cross_val_score_params {
-    std::optional<Value> estimator;  ///< estimator, required: The estimator made by name whose configuration each fold clones (its state handle).
+    std::optional<Value> estimator;  ///< estimator, required: The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names, at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits inside one fold of a meta-estimator or a search share that fold's seeds.
     std::optional<Value> devices;  ///< list of numbers or tuple of numbers, required: Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker.
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C library.
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold scored by model_selection.cross_val_score's fold scoring on its device.
@@ -10940,7 +10940,7 @@ struct mutual_info_classif_params {
     std::optional<Value> discrete_features;  ///< str or bool or array or list of numbers, default 'auto': 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
     std::optional<Value> n_neighbors;  ///< int or float or bool, default 3: Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility (X is never modified).
-    std::optional<Value> random_state;  ///< int or float or bool or None, default None: Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's.
+    std::optional<Value> random_state;  ///< int or float or bool or None or estimator, default None: Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility (every core of the device is used).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<mutual_info_classif_params>(*this, false, {{"discrete_features", &mutual_info_classif_params::discrete_features}, {"n_neighbors", &mutual_info_classif_params::n_neighbors}, {"copy", &mutual_info_classif_params::copy}, {"random_state", &mutual_info_classif_params::random_state}, {"n_jobs", &mutual_info_classif_params::n_jobs}, {"device", &mutual_info_classif_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -10965,7 +10965,7 @@ struct mutual_info_regression_params {
     std::optional<Value> discrete_features;  ///< str or bool or array or list of numbers, default 'auto': 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
     std::optional<Value> n_neighbors;  ///< int or float or bool, default 3: Number of neighbors, 1 to 32 (int() of the value).
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility (X is never modified).
-    std::optional<Value> random_state;  ///< int or float or bool or None, default None: Seed of the tie-breaking noise; None is seed 0.
+    std::optional<Value> random_state;  ///< int or float or bool or None or estimator, default None: Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<mutual_info_regression_params>(*this, false, {{"discrete_features", &mutual_info_regression_params::discrete_features}, {"n_neighbors", &mutual_info_regression_params::n_neighbors}, {"copy", &mutual_info_regression_params::copy}, {"random_state", &mutual_info_regression_params::random_state}, {"n_jobs", &mutual_info_regression_params::n_jobs}, {"device", &mutual_info_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -11069,7 +11069,7 @@ struct bootstrap_params {
     std::optional<Value> confidence_level;  ///< float or int, default 0.95: Confidence level of the interval, in (0, 1) (the table's refusal).
     std::optional<Value> method;  ///< str or int, default 'percentile': 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS.
     std::optional<Value> alternative;  ///< str or int, default 'two-sided': 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES.
-    std::optional<Value> random_state;  ///< int, default 0: Seed of the replicate stream.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> q_or_prop;  ///< float or int, default 0.5: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
     std::optional<Value> r_first;  ///< int, default 0: Index of the first replicate (a slice equals the same slice of one whole run).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -11108,7 +11108,7 @@ struct permutation_test_params {
     std::optional<Value> statistic;  ///< str or int, default 'diff_means': A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one).
     std::optional<Value> n_resamples;  ///< int, default 9999: Number of permutations.
     std::optional<Value> alternative;  ///< str or int, default 'two-sided': The alternative hypothesis.
-    std::optional<Value> random_state;  ///< int, default 0: Seed of the permutation stream.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> r_first;  ///< int, default 0: Index of the first permutation.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
@@ -11138,7 +11138,7 @@ struct monte_carlo_integrate_params {
     std::optional<Value> lower;  ///< list of numbers or tuple of numbers or array, required: Lower corner of the box, 2 values (each rounded to float32).
     std::optional<Value> upper;  ///< list of numbers or tuple of numbers or array, required: Upper corner of the box, 2 values.
     std::optional<Value> n_samples;  ///< int, required: Number of uniform draws.
-    std::optional<Value> random_state;  ///< int, default 0: Seed of the draw stream.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> i_first;  ///< int, default 0: Index of the first draw.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -11164,7 +11164,7 @@ struct resample_indices_params {
     std::optional<Value> n;  ///< int, required: Number of rows to draw from.
     std::optional<Value> n_samples;  ///< int or None, default None: Number of indices; None means n (its range is the table's refusal).
     std::optional<Value> replace;  ///< bool, default True: Draw with replacement (any truthy value counts as True).
-    std::optional<Value> random_state;  ///< int, default 0: Seed.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<resample_indices_params>(*this, false, {{"n", &resample_indices_params::n}, {"n_samples", &resample_indices_params::n_samples}, {"replace", &resample_indices_params::replace}, {"random_state", &resample_indices_params::random_state}, {"numeric_mode", &resample_indices_params::numeric_mode}, {"device", &resample_indices_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -11188,7 +11188,7 @@ namespace resample {
 struct resample_params {
     std::optional<Value> replace;  ///< bool, default True: Draw with replacement (Python's truthiness).
     std::optional<Value> n_samples;  ///< int or None, default None: Number of rows to draw; None means the array's length.
-    std::optional<Value> random_state;  ///< int, default 0: Seed.
+    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> stratify;  ///< array or None, default None: Not supported: any value other than None is refused.
     std::optional<Value> sample_weight;  ///< array or None, default None: Not supported: any value other than None is refused.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).

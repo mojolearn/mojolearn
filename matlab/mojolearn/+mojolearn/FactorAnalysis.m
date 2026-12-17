@@ -14,7 +14,7 @@ classdef FactorAnalysis < mojolearn.Model
 %     svd_method: Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both (str, default "randomized").
 %     iterated_power: Accepted for scikit-learn compatibility; the exact solver needs no power iterations (int, default 3).
 %     rotation: Rotation of the components: None, 'varimax' or 'quartimax' (str|None, default null).
-%     random_state: Accepted for scikit-learn compatibility; the exact solver is not random (int|None, default 0).
+%     random_state: Accepted for scikit-learn compatibility; the exact solver is not random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: score_samples, get_covariance, get_precision, get_feature_names_out
@@ -71,17 +71,19 @@ classdef FactorAnalysis < mojolearn.Model
         end
 
         function varargout = get_covariance(obj, varargin)
-            %GET_COVARIANCE  The Python method get_covariance.
+            %GET_COVARIANCE  The Python method get_covariance. The covariance the fitted factor model implies, components_.T @ components_ + diag(noise_variance_), float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_covariance', varargin{:});
         end
 
         function varargout = get_precision(obj, varargin)
-            %GET_PRECISION  The Python method get_precision.
+            %GET_PRECISION  The Python method get_precision. The inverse of `get_covariance`, the factor model's precision matrix, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_precision', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

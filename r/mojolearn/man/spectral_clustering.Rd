@@ -13,7 +13,7 @@ spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NUL
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
 \item{n_components}{Dimension of the embedding; None follows n_clusters (default NULL).}
-\item{random_state}{Seed; None is 0 (default NULL).}
+\item{random_state}{Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph (default 10).}
 \item{n_init}{Restarts of the k-means label assignment (default 10).}
 \item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver; must be positive (default 1e-05).}

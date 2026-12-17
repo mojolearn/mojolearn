@@ -22,12 +22,18 @@ harmony(n_clusters = NULL, ..., theta = 2.0, sigma = 0.1, lamb = NULL, alpha = 0
 \item{epsilon_cluster}{Relative change of the objective that ends a round's clustering (default 0.001).}
 \item{epsilon_harmony}{Relative decrease of the objective between rounds that ends the fit (default 0.01).}
 \item{reference_values}{Batch labels (of any covariate) whose cells are not moved; None corrects every batch (default NULL).}
-\item{random_state}{Seed of the k-means initialization and of the update order; None is 0 (default 0).}
+\item{random_state}{Seed of the k-means initialization and of the update order; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Integrate the embedding X (one row per cell, such as principal components) across the batches in `batch` (one batch label per cell, or several label columns): alternately soft-clusters the cells with a penalty for clusters dominated by one batch and moves each cell by its clusters' batch corrections, until the objective settles or the iteration limit. Sets embedding_ (the corrected embedding), R_, cluster_centers_, objective_ and n_iter_, and returns the estimator.}
+\item{\code{fit_transform()}}{Fit as `fit` does and return the batch-corrected embedding, float32 of the same shape as X.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- harmony()

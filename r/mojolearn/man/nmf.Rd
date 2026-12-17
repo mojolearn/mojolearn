@@ -15,7 +15,7 @@ nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobeni
 \item{beta_loss}{The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number (default "frobenius").}
 \item{tol}{Tolerance of the stopping condition (default 0.0001).}
 \item{max_iter}{Maximum number of iterations (default 200).}
-\item{random_state}{Seed for the random initialization and the coordinate shuffle (default NULL).}
+\item{random_state}{Seed for the random initialization and the coordinate shuffle. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{alpha_W}{Regularization of W (default 0.0).}
 \item{alpha_H}{Regularization of H; 'same' uses `alpha_W` (default "same").}
 \item{l1_ratio}{The L1 share of the regularization (default 0.0).}
@@ -26,6 +26,13 @@ nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobeni
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{W}: Starting W, of shape (n_samples, n_components); read with init='custom' only (default NULL). \code{H}: Starting H, of shape (n_components, n_features); read with init='custom' only (default NULL).}
+\item{\code{fit_transform()}}{Arguments: \code{W}: Starting W, of shape (n_samples, n_components); read with init='custom' only (default NULL). \code{H}: Starting H, of shape (n_components, n_features); read with init='custom' only (default NULL).}
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- nmf()

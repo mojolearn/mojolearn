@@ -103,17 +103,19 @@ classdef LinearDiscriminantAnalysis < mojolearn.Model
         end
 
         function varargout = predict_joint_log_proba(obj, varargin)
-            %PREDICT_JOINT_LOG_PROBA  The Python method predict_joint_log_proba.
+            %PREDICT_JOINT_LOG_PROBA  The Python method predict_joint_log_proba. The joint log-likelihood of each row of X and each class, log P(x | class) + log P(class), before the normalization predict_log_proba applies. X has the fit's n_features columns. Returns a float32 array of shape (n_samples, n_classes), columns in the order of classes_. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_joint_log_proba', varargin{:});
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. The class scores of each row of X (the joint log-likelihoods, up to a constant per row): with two classes one value per row, the score of the second class minus the first's, so positive favours classes_[1]; otherwise an array of shape (n_samples, n_classes), columns in the order of classes_. Returns float32. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: lineardiscriminantanalysis0, lineardiscriminantanalysis1, ..., one per discriminant direction. input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

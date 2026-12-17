@@ -23,6 +23,12 @@ coordinator(..., port, workers, logical_shards, steps, host = "0.0.0.0", on_step
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{run()}}{Listen on host and port, accept the workers connections, check that they split the logical shards between them exactly once and start from the same state, then drive every step from their completed step up to steps in lockstep: gather (or, with chained=True, fold along the chain) the shard gradients, check that every worker reaches the same state hash, and record the step. Returns the rows of the committed steps as parallel arrays: step, losses (rows x logical_shards), state, total_sha256, protocol, workers, worker_states (rows x workers), vendors, timing_keys and timing (rows x marks, seconds). Each committed row is also appended to log_path when given. Raises CrossVendorMismatch, naming what differs, on a bad split, a different starting state or a disagreement after a step (every worker is told first), and an error when a frame or the accept waits past its timeout. Returns: \code{step}: Each row's step number (the step it committed). \code{losses}: Each row's shard losses in logical order (rows x logical_shards). \code{state}: Each row's agreed state hash. \code{total_sha256}: Each row's SHA-256 of the folded gradient. \code{protocol}: Each row's protocol: 'gathered' or 'chained'. \code{workers}: The workers' names in the steps' order (the keys of Python's row['workers']). \code{worker_states}: Each row's worker state hashes, one per worker in the order of `workers` (rows x workers, row-major). \code{vendors}: Each worker's declared vendor, in the order of `workers`. \code{timing_keys}: The names of the timing marks of a row. \code{timing}: Each row's timing marks in seconds, rounded to 3 decimals (rows x marks).}
+\item{\code{drain_events()}}{The rows committed since the last drain, in run's form (parallel arrays: step, losses, state, total_sha256, protocol, workers, worker_states, vendors, timing_keys, timing); the kept list is emptied. Returns empty arrays when no row was committed since. Returns: \code{step}: As run's, for the rows committed since the last drain. \code{losses}: As run's. \code{state}: As run's. \code{total_sha256}: As run's. \code{protocol}: As run's. \code{workers}: As run's. \code{worker_states}: As run's. \code{vendors}: As run's. \code{timing_keys}: As run's. \code{timing}: As run's.}
+}
+}
 \examples{
 print(args(coordinator))
 }

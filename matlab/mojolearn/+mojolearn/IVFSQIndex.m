@@ -10,7 +10,7 @@ classdef IVFSQIndex < mojolearn.Model
 %     n_probes: Number of lists scanned per query; in [1, n_lists] (int, required).
 %     n_neighbors: Neighbors `search` returns per query (int, default 8).
 %     kmeans_n_iters: k-means iterations of the coarse quantizer (int, default 20).
-%     random_state: Seed of the k-means initialization (int, default 0).
+%     random_state: Seed of the k-means initialization. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     max_train_points_per_cluster: Training rows per list for the quantizer; None uses the library's default. Must be positive (int|None, default null).
 %     numeric_mode: Numeric mode for this index; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -78,7 +78,11 @@ classdef IVFSQIndex < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search.
+            %SEARCH  The Python method search. Find approximately the n_neighbors nearest indexed rows of each query: the query is compared with the n_probes lists whose centers are nearest it, and each row of those lists is scored by the squared Euclidean distance its scalar-quantized features give (sq_vmin_ and sq_delta_). queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, and sets n_candidates_. Raises ValueError before fit, when the queries' width differs from the index's, or when n_probes is not in [1, n_lists].
+            %   filter: One flag per indexed row; a row flagged False is never returned.
+            %   Returns distances: Approximate distances to the neighbors, ascending; a query whose probed lists hold
+            %     fewer than k rows is padded with inf.
+            %   Returns indices: Row ids of the neighbors (-1 in a padded slot).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
     end

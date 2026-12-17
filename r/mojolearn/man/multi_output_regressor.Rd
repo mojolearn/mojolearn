@@ -14,6 +14,12 @@ multi_output_regressor(estimator, ..., n_jobs = NULL, numeric_mode = NULL, devic
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit one copy of estimator per target: y has shape (n_samples, n_outputs), and copy j is fitted on X and column j of y (sample_weight passed to each). Returns the estimator.}
+\item{\code{predict()}}{Each target's regressor's predictions for the rows of X, side by side: an array of shape (n_samples, n_outputs) in the regressors' dtype. Raises NotFittedError before fit.}
+}
+}
 \examples{
 print(args(multi_output_regressor))
 }

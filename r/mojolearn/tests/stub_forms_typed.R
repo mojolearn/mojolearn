@@ -479,6 +479,16 @@ test_that("BasicBlock", {
   check(last_record(), list(list("construct BasicBlock", character(0)), list("value inplanes", c("kind=INT", "integer=2")), list("value planes", c("kind=INT", "integer=2")), list("value stride", c("kind=INT", "integer=2")), list("value downsample", c("kind=BOOL", "number=1"))))
 })
 
+test_that("GCNConv", {
+  m <- mojolearn:::gcn_conv(in_channels = 2L, out_channels = 2L, improved = TRUE)
+  check(last_record(), list(list("construct GCNConv", character(0)), list("value in_channels", c("kind=INT", "integer=2")), list("value out_channels", c("kind=INT", "integer=2")), list("value improved", c("kind=BOOL", "number=1"))))
+})
+
+test_that("SAGEConv", {
+  m <- mojolearn:::sage_conv(in_channels = 2L, out_channels = 2L, aggr = "sum", normalize = TRUE)
+  check(last_record(), list(list("construct SAGEConv", character(0)), list("value in_channels", c("kind=INT", "integer=2")), list("value out_channels", c("kind=INT", "integer=2")), list("value aggr", c("kind=TEXT", "text=sum")), list("value normalize", c("kind=BOOL", "number=1"))))
+})
+
 test_that("Embedding", {
   m <- mojolearn:::embedding(num_embeddings = 2L, embedding_dim = 2L, padding_idx = 2L, norm_type = 0.5, scale_grad_by_freq = TRUE, plan = "scan")
   check(last_record(), list(list("construct Embedding", character(0)), list("value num_embeddings", c("kind=INT", "integer=2")), list("value embedding_dim", c("kind=INT", "integer=2")), list("value padding_idx", c("kind=INT", "integer=2")), list("value norm_type", c("kind=FLOAT", "number=0.5")), list("value scale_grad_by_freq", c("kind=BOOL", "number=1")), list("value plan", c("kind=TEXT", "text=scan"))))
@@ -510,8 +520,8 @@ test_that("WarmupLinearLR", {
 })
 
 test_that("BatchSource", {
-  m <- mojolearn:::batch_source(path = "a", batch_size = 2L, target = "a", shuffle = FALSE, seed = 2L)
-  check(last_record(), list(list("construct BatchSource", character(0)), list("value path", c("kind=TEXT", "text=a")), list("value batch_size", c("kind=INT", "integer=2")), list("value target", c("kind=TEXT", "text=a")), list("value shuffle", c("kind=BOOL", "number=0")), list("value seed", c("kind=INT", "integer=2"))))
+  m <- mojolearn:::batch_source(path = "a", batch_size = 2L, target = "a", shuffle = FALSE, bucket_batches = 2L)
+  check(last_record(), list(list("construct BatchSource", character(0)), list("value path", c("kind=TEXT", "text=a")), list("value batch_size", c("kind=INT", "integer=2")), list("value target", c("kind=TEXT", "text=a")), list("value shuffle", c("kind=BOOL", "number=0")), list("value bucket_batches", c("kind=INT", "integer=2"))))
 })
 
 test_that("Sobol", {

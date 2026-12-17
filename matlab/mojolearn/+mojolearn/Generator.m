@@ -6,7 +6,7 @@ classdef Generator < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     seed: Seed in [0, 2**64); a seed of 2**63 or more is given as its decimal text (a C int is an int64) (int|str, required).
+%     seed: Seed in [0, 2**64); a seed of 2**63 or more is given as its decimal text (a C int is an int64). Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|estimator, required).
 %     numeric_mode: Numeric mode: None or this library's own (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the draws run: None on this library's device; every device returns the same values (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: uniform, normal, kaiming_uniform, xavier_uniform, kaiming_normal, xavier_normal, dropout, dropout_backward, dropout_tensor, dropout_backward_tensor, state_dict, load_state_dict, next_stream
@@ -33,67 +33,138 @@ classdef Generator < mojolearn.Model
         end
 
         function varargout = uniform(obj, varargin)
-            %UNIFORM  The Python method uniform (keywords: shape, low, high).
+            %UNIFORM  The Python method uniform (keywords: shape, low, high). A float32 array of `shape` drawn uniformly from [low, high), from the next stream of the generator (each draw consumes one stream, so the same seed and the same sequence of calls give the same values on every device). Raises for a dimension that is not positive or for `high` below `low`.
+            %   shape: Output shape; every dimension positive (int|tuple, required).
+            %   low: Lower bound (float, default 0.0).
+            %   high: Upper bound; at least low (float, default 1.0).
+            %   Returns values: The draws in [low, high), row-major.
+            %   Returns shape: The output's dimensions.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('uniform', varargin{:});
         end
 
         function varargout = normal(obj, varargin)
-            %NORMAL  The Python method normal (keywords: shape, mean, std).
+            %NORMAL  The Python method normal (keywords: shape, mean, std). A float32 array of `shape` drawn from the normal distribution with `mean` and standard deviation `std` (Box-Muller over the next stream of the generator). Raises for a negative `std`.
+            %   shape: Output shape (int|tuple, required).
+            %   mean: Mean (float, default 0.0).
+            %   std: Standard deviation; at least 0 (float, default 1.0).
+            %   Returns values: The draws (Box-Muller), row-major.
+            %   Returns shape: The output's dimensions.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('normal', varargin{:});
         end
 
         function varargout = kaiming_uniform(obj, varargin)
-            %KAIMING_UNIFORM  The Python method kaiming_uniform (keywords: shape, fan_in, a).
+            %KAIMING_UNIFORM  The Python method kaiming_uniform (keywords: shape, fan_in, a). He (Kaiming) uniform initial weights: a float32 array of `shape` drawn uniformly from [-bound, bound) with bound = sqrt(6 / ((1 + a^2) * fan_in)), as PyTorch's kaiming_uniform_ with leaky-ReLU slope `a` (None: sqrt(5), giving 1 / sqrt(fan_in)). Uses the next stream of the generator.
+            %   shape: Output shape (int|tuple, required).
+            %   fan_in: Fan-in of the layer (int, required).
+            %   a: Negative slope; None means sqrt(5) (the bound 1 / sqrt(fan_in)) (float|None, default null).
+            %   Returns values: The draws, row-major.
+            %   Returns shape: The output's dimensions.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('kaiming_uniform', varargin{:});
         end
 
         function varargout = xavier_uniform(obj, varargin)
-            %XAVIER_UNIFORM  The Python method xavier_uniform (keywords: shape, fan_in, fan_out, gain).
+            %XAVIER_UNIFORM  The Python method xavier_uniform (keywords: shape, fan_in, fan_out, gain). Glorot (Xavier) uniform initial weights: a float32 array of `shape` drawn uniformly from [-bound, bound) with bound = gain * sqrt(6 / (fan_in + fan_out)). Uses the next stream of the generator.
+            %   shape: Output shape (int|tuple, required).
+            %   fan_in: Fan-in (int, required).
+            %   fan_out: Fan-out (int, required).
+            %   gain: Gain: the bound is gain * sqrt(6 / (fan_in + fan_out)) (float, default 1.0).
+            %   Returns values: The draws, row-major.
+            %   Returns shape: The output's dimensions.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('xavier_uniform', varargin{:});
         end
 
         function varargout = kaiming_normal(obj, varargin)
-            %KAIMING_NORMAL  The Python method kaiming_normal (keywords: shape, fan_in, gain).
+            %KAIMING_NORMAL  The Python method kaiming_normal (keywords: shape, fan_in, gain). He (Kaiming) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain / sqrt(fan_in) (gain None: sqrt(2)). Uses the next stream of the generator.
+            %   shape: Output shape (int|tuple, required).
+            %   fan_in: Fan-in (int, required).
+            %   gain: Gain; None means sqrt(2): the deviation is gain / sqrt(fan_in) (float|None, default null).
+            %   Returns values: The draws, row-major.
+            %   Returns shape: The output's dimensions.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('kaiming_normal', varargin{:});
         end
 
         function varargout = xavier_normal(obj, varargin)
-            %XAVIER_NORMAL  The Python method xavier_normal (keywords: shape, fan_in, fan_out, gain).
+            %XAVIER_NORMAL  The Python method xavier_normal (keywords: shape, fan_in, fan_out, gain). Glorot (Xavier) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain * sqrt(2 / (fan_in + fan_out)). Uses the next stream of the generator.
+            %   shape: Output shape (int|tuple, required).
+            %   fan_in: Fan-in (int, required).
+            %   fan_out: Fan-out (int, required).
+            %   gain: Gain: the deviation is gain * sqrt(2 / (fan_in + fan_out)) (float, default 1.0).
+            %   Returns values: The draws, row-major.
+            %   Returns shape: The output's dimensions.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('xavier_normal', varargin{:});
         end
 
         function varargout = dropout(obj, varargin)
-            %DROPOUT  The Python method dropout (keywords: p, offset, stream).
+            %DROPOUT  The Python method dropout (keywords: p, offset, stream). Inverted dropout of `x` (any shape): each element is dropped with probability `p` and the kept ones are scaled by 1 / (1 - p). The mask comes from stream `stream` (None: the generator's next stream) starting at element `offset`. Returns `(y, key)`: `y` float32 in x's shape and `key`, the dict {'seed', 'stream', 'offset', 'p', 'scale'} that `dropout_backward` needs to apply the same mask.
+            %   p: Drop probability in [0, 1) (float, required).
+            %   offset: Element index of x[0] within the stream (int, default 0).
+            %   stream: Stream id; None takes the next one (int|None, default null).
+            %   Returns values: y, the kept elements scaled by 1 / (1 - p) and the others 0, in x's shape.
+            %   Returns seed: key['seed'] (its 64 bits).
+            %   Returns stream: key['stream'].
+            %   Returns offset: key['offset'].
+            %   Returns p: key['p'] (the float32 probability widened).
+            %   Returns scale: key['scale'].
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout', varargin{:});
         end
 
         function varargout = dropout_backward(obj, varargin)
-            %DROPOUT_BACKWARD  The Python method dropout_backward (keywords: key).
+            %DROPOUT_BACKWARD  The Python method dropout_backward (keywords: key). The gradient through a dropout: `dy` passed through the mask and scale recorded in `key` (the key `dropout` returned), giving `dx`, float32 in dy's shape. The mask is drawn again from the key, so nothing from the forward has to be kept.
+            %   key: The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'} (dict, required).
+            %   Returns values: dx: dy through the recorded mask and scale, in dy's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout_backward', varargin{:});
         end
 
         function varargout = dropout_tensor(obj, varargin)
-            %DROPOUT_TENSOR  The Python method dropout_tensor (keywords: x, p, offset, stream, session).
+            %DROPOUT_TENSOR  The Python method dropout_tensor (keywords: x, p, offset, stream, session). The dropout of a device tensor: `x` is a tensor of the ops `session`, `y` is returned as a new tensor of that session, and the key's fields (seed, stream, offset, p, scale) beside it. The mask is the one `dropout` draws for the same key.
+            %   x: A tensor id of `session` (Python's TrainDeviceArray) (int, required).
+            %   p: Drop probability in [0, 1) (float, required).
+            %   offset: Element index of x[0] within the stream (int, default 0).
+            %   stream: Stream id; None takes the next one (int|None, default null).
+            %   session: The ops.Session that holds x (estimator|None, default null).
+            %   Returns y: A new tensor of the session: the kept elements scaled by 1 / (1 - p) and the others 0, in x's
+            %     shape.
+            %   Returns seed: key['seed'] (its 64 bits).
+            %   Returns stream: key['stream'].
+            %   Returns offset: key['offset'].
+            %   Returns p: key['p'] (the float32 probability widened).
+            %   Returns scale: key['scale'].
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout_tensor', varargin{:});
         end
 
         function varargout = dropout_backward_tensor(obj, varargin)
-            %DROPOUT_BACKWARD_TENSOR  The Python method dropout_backward_tensor (keywords: dy, seed, stream, offset, p, scale, session).
+            %DROPOUT_BACKWARD_TENSOR  The Python method dropout_backward_tensor (keywords: dy, seed, stream, offset, p, scale, session). The dropout gradient of a device tensor: `dy` is a tensor of the ops `session`, the forward's key is given as its fields, and `dx` is returned as a new tensor of that session.
+            %   dy: A tensor id of `session` (int, required).
+            %   seed: key['seed'] of the forward. Also takes a `RandomStream`: each call draws its next seed from the
+            %     stream, so repeated calls differ in a reproducible sequence (int|estimator, required).
+            %   stream: key['stream'] (int, required).
+            %   offset: key['offset'] (int, default 0).
+            %   p: key['p'] (float, required).
+            %   scale: key['scale'] (float, required).
+            %   session: The ops.Session that holds dy (estimator|None, default null).
+            %   Returns dx: A new tensor of the session: the gradient with respect to x, dy masked and scaled as the
+            %     forward was, in x's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout_backward_tensor', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The generator's state as a dict {'seed', 'counter'}: its seed and the number of streams consumed so far. `load_state_dict` restores it, so the draws that follow repeat.
+            %   Returns seed: The seed (its 64 bits as an int64).
+            %   Returns counter: The next-stream counter.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore a state from `state_dict`: the seed and the next-stream counter. Returns None.
+            %   state: A state from state_dict: a dict {'seed', 'counter'}, or its two int64 words [seed, counter]
+            %     (exact for every seed) (dict|tuple, required).
+            %   Returns counter: The counter now held (Python returns None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = next_stream(obj, varargin)
-            %NEXT_STREAM  The Python method next_stream.
+            %NEXT_STREAM  The Python method next_stream. Consume and return the next stream id, an int, for a draw made elsewhere (for example a dropout given `stream=`). Raises when every stream has been used.
+            %   Returns stream: The stream id consumed.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('next_stream', varargin{:});
         end
     end

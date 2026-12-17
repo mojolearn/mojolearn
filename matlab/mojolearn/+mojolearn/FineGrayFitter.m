@@ -170,7 +170,10 @@ classdef FineGrayFitter < mojolearn.Model
         end
 
         function varargout = predict_cumulative_incidence(obj, varargin)
-            %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times).
+            %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times). Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit.
+            %   times: Times to read (sorted ascending in the result); None uses timeline_ (float|array|None, default
+            %     null).
+            %   Returns incidence: n_times x n_rows: one row per time, one column per subject.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_incidence', varargin{:});
         end
     end

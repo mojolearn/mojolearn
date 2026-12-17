@@ -7,7 +7,7 @@ function varargout = neighbors_graph(varargin)
 %     method: 'exact' or 'ivf' (the approximate search of knn_graph) (str, default "exact").
 %     n_lists: k-means lists for 'ivf' (None or in [1, n_samples]) (int|None, default null).
 %     n_probes: Lists searched per row (None or >= 1, at most n_lists) (int|None, default null).
-%     random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows (int|None, default 0).
+%     random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
 %     set_op_mix_ratio: Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1] (float|int, default 1.0).
 %     local_connectivity: Nearest neighbors assumed locally connected (>= 0) (float|int, default 1.0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

@@ -31,12 +31,15 @@ classdef UnscentedKalmanFilter < mojolearn.Model
         end
 
         function varargout = filter(obj, varargin)
-            %FILTER  The Python method filter.
+            %FILTER  The Python method filter. Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+            %   Returns filtered_state_means: The filtered means; one row per (filter, step).
+            %   Returns filtered_state_covariances: Their covariances, n_dim_state x n_dim_state row-major in one row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
 
         function varargout = loglikelihood(obj, varargin)
-            %LOGLIKELIHOOD  The Python method loglikelihood.
+            %LOGLIKELIHOOD  The Python method loglikelihood. The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series.
+            %   Returns loglikelihood: The sum of each step's Gaussian innovation term, per filter.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loglikelihood', varargin{:});
         end
     end

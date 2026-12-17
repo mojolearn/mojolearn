@@ -16,7 +16,7 @@ classdef Lasso < mojolearn.Model
 %     copy_X: As on `ElasticNet` (bool, default true).
 %     warm_start: As on `ElasticNet` (bool, default false).
 %     positive: As on `ElasticNet` (bool, default false).
-%     random_state: As on `ElasticNet` (int|None, default null).
+%     random_state: As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, n_features_in_, input_copied_, fortran_copied_
 %

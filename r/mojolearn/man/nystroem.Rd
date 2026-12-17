@@ -13,13 +13,20 @@ nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 1
 \item{degree}{Degree of the 'poly' kernel (default 3).}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels (default 1.0).}
 \item{n_components}{Number of basis rows; a value above n_samples warns and uses n_samples (default 100).}
-\item{random_state}{Seed of the basis selection (default 0).}
+\item{random_state}{Seed of the basis selection. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Choose n_components basis rows of `X` at random (seeded by random_state; all rows when n_components exceeds n_samples, with a warning) and compute normalization_, the inverse square root of the basis kernel matrix, from its eigendecomposition. `y` is ignored. Returns the estimator.}
+\item{\code{transform()}}{The approximate kernel feature map of the rows of `X`: the kernel between each row and the basis rows components_, times normalization_, so that the dot product of two mapped rows approximates their kernel value. Returns float32 of shape (n_samples, n_components), with as many columns as components_ has rows. Raises NotFittedError before fit, and an error when X has another number of features than the fit saw.}
+\item{\code{get_feature_names_out()}}{The names of the output features: 'nystroem0', 'nystroem1', and so on, one per row of components_, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- nystroem()

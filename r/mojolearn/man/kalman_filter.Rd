@@ -19,7 +19,7 @@ kalman_filter(transition_matrices = NULL, observation_matrices = NULL,
 \item{observation_offsets}{Added to every observation, (n_dim_obs,); None is zeros (default NULL).}
 \item{initial_state_mean}{The mean of the state at the first observation, (n_dim_state,); None is zeros (default NULL).}
 \item{initial_state_covariance}{The covariance of the state at the first observation; None is the identity (default NULL).}
-\item{random_state}{Kept for pykalman compatibility; no method here draws random numbers (default NULL).}
+\item{random_state}{Kept for pykalman compatibility; no method here draws random numbers. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{em_vars}{Kept for pykalman compatibility; expectation-maximization fitting is not available (default NULL).}
 \item{n_dim_state}{The state dimension when no model array gives it (default NULL).}
 \item{n_dim_obs}{The observation dimension; it must match the observations (default NULL).}
@@ -27,6 +27,14 @@ kalman_filter(transition_matrices = NULL, observation_matrices = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{filter()}}{Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state). Returns: \code{filtered_state_means}: The mean of each state given the observations up to its step; one row per (filter, step). \code{filtered_state_covariances}: Their covariances, each n_dim_state x n_dim_state row-major in one row.}
+\item{\code{smooth()}}{Run the Rauch-Tung-Striebel smoother over the observations X, shape (n_timesteps, n_dim_obs); a NaN marks a missing observation. Returns (smoothed_state_means, smoothed_state_covariances): the mean of the state at each step given every observation, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state). Returns: \code{smoothed_state_means}: The mean of each state given every observation; one row per (filter, step). \code{smoothed_state_covariances}: Their covariances, each n_dim_state x n_dim_state row-major in one row.}
+\item{\code{loglikelihood()}}{The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series. Returns: \code{loglikelihood}: The log-likelihood of each filter's observations (one value for one filter, a float in Python).}
+\item{\code{filter_information()}}{Run the filter in information form (the inverse covariance and the information vector) over the observations X, shape (n_timesteps, n_dim_obs). Start from `initial_information_vector` and `initial_information_matrix` (give both or neither; by default they come from the initial state mean and covariance). Returns (information_vectors, information_matrices) after each step's update, shapes (n_timesteps, n_dim_state) and (n_timesteps, n_dim_state, n_dim_state). Arguments: \code{initial_information_vector}: The information vector of the state at the first observation, (n_dim_state,) (default NULL). \code{initial_information_matrix}: Its information matrix; give both or neither (default: made from the initial mean and covariance) (default NULL). Returns: \code{information_vectors}: The information vector after each step's update; one row per (filter, step). \code{information_matrices}: The information matrix after each step's update, n_dim_state x n_dim_state row-major in one row.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- kalman_filter()

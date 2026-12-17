@@ -19,13 +19,19 @@ bagging_classifier(estimator = NULL, n_estimators = 10, ..., max_samples = NULL,
 \item{oob_score}{Score the ensemble on the rows each member did not draw. Requires bootstrap=True (default FALSE).}
 \item{warm_start}{Only False is accepted; True raises NotImplementedError (default FALSE).}
 \item{n_jobs}{The most members fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
-\item{random_state}{Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same (default NULL).}
+\item{random_state}{Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept (default NULL).}
 \item{verbose}{Only 0 is accepted (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{decision_function()}}{Average of the members' decision functions over their feature subsets; available when the base estimator has decision_function.}
+\item{\code{set_estimators()}}{Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's. Arguments: \code{value}: The fitted members, one per member of the bag, each of its member's kind (required). Returns: \code{none}: Nothing (Python's None).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- bagging_classifier()

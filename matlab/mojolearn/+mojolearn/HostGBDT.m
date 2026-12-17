@@ -10,7 +10,7 @@ classdef HostGBDT < mojolearn.Model
 %     text: The model text (GradientBoosting.model_) (str, required).
 %     n_features_in: Number of input features; must agree with the model text (int, required).
 %     approx_dim: Number of raw outputs per row; must agree with the model text (int, required).
-%     n_classes: Number of classes of a classification model, or None (int|None, default null).
+%     n_classes: Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text (int|None, default null).
 %     numeric_mode: The numeric mode recorded with the model (str|None, default null). Kernels exist for: identical, fast.
 %     bias: The starting constant; must agree with the model text when given (float|None, default null).
 %     estimator: The class that saved the model (str, default "GradientBoosting").

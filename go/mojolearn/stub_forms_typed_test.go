@@ -504,6 +504,20 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct BasicBlock", nil}, {"value inplanes", []string{"kind=INT", "integer=2"}}, {"value planes", []string{"kind=INT", "integer=2"}}, {"value stride", []string{"kind=INT", "integer=2"}}, {"value downsample", []string{"kind=BOOL", "number=1"}}}},
+		{"GCNConv", func() error {
+			m, err := NewGCNConv(2, 2, GCNConvParams{Improved: Some(true)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct GCNConv", nil}, {"value in_channels", []string{"kind=INT", "integer=2"}}, {"value out_channels", []string{"kind=INT", "integer=2"}}, {"value improved", []string{"kind=BOOL", "number=1"}}}},
+		{"SAGEConv", func() error {
+			m, err := NewSAGEConv(2, 2, SAGEConvParams{Aggr: Some("sum"), Normalize: Some(true)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct SAGEConv", nil}, {"value in_channels", []string{"kind=INT", "integer=2"}}, {"value out_channels", []string{"kind=INT", "integer=2"}}, {"value aggr", []string{"kind=TEXT", "text=sum"}}, {"value normalize", []string{"kind=BOOL", "number=1"}}}},
 		{"Embedding", func() error {
 			m, err := NewEmbedding(2, 2, EmbeddingParams{PaddingIdx: Some(2), NormType: Some(0.5), ScaleGradByFreq: Some(true), Plan: Some("scan")})
 			if err != nil {
@@ -547,12 +561,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct WarmupLinearLR", nil}, {"value peak_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value warmup_steps", []string{"kind=INT", "integer=2"}}, {"value min_lr", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"BatchSource", func() error {
-			m, err := NewBatchSource("a", 2, BatchSourceParams{Target: Some("a"), Shuffle: Some(false), Seed: Some(2)})
+			m, err := NewBatchSource("a", 2, BatchSourceParams{Target: Some("a"), Shuffle: Some(false), BucketBatches: Some(2)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct BatchSource", nil}, {"value path", []string{"kind=TEXT", "text=a"}}, {"value batch_size", []string{"kind=INT", "integer=2"}}, {"value target", []string{"kind=TEXT", "text=a"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value seed", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"construct BatchSource", nil}, {"value path", []string{"kind=TEXT", "text=a"}}, {"value batch_size", []string{"kind=INT", "integer=2"}}, {"value target", []string{"kind=TEXT", "text=a"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value bucket_batches", []string{"kind=INT", "integer=2"}}}},
 		{"Sobol", func() error {
 			m, err := NewSobol(2, SobolParams{Scramble: Some(false), Bits: Some(2), Optimization: Some("a")})
 			if err != nil {

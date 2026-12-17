@@ -95,7 +95,19 @@ classdef OrdinaryKriging3D < mojolearn.Model
         end
 
         function varargout = execute(obj, varargin)
-            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, zpoints, mask, backend, n_closest_points).
+            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, zpoints, mask, backend, n_closest_points). Krige the target points in three dimensions and return (kvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y, z) triple of the three axes, in a result of shape (len(zpoints), len(ypoints), len(xpoints)); with style 'points' they are the triples (xpoints[i], ypoints[i], zpoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer from 2 to the number of data points). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, or a kriging system that is not positive definite (coincident data points need a nugget).
+            %   style: 'grid' (every (x, y, z) triple; results (len(zpoints), len(ypoints), len(xpoints))) or 'points'
+            %     (the triples) (str, required).
+            %   xpoints: x coordinates of the targets (array|list, required).
+            %   ypoints: y coordinates of the targets (array|list, required).
+            %   zpoints: z coordinates of the targets (array|list, required).
+            %   mask: Must be None (array|None, default null).
+            %   backend: Accepted for PyKrige compatibility; every value runs the same computation (str, default
+            %     "vectorized").
+            %   n_closest_points: Krige each point from its nearest data points only (int|None, default null).
+            %   Returns kvalues: The kriged estimates: (len(zpoints), len(ypoints), len(xpoints)) for 'grid', one per
+            %     point for 'points'.
+            %   Returns sigmasq: The kriging variances, in the shape of kvalues.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('execute', varargin{:});
         end
     end

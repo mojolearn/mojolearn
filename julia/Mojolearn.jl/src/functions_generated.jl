@@ -639,7 +639,7 @@ The k-nearest-neighbor graph of every row (the row itself excluded), exact or by
 - `method` (default `"exact"`): 'exact' or 'ivf' (k-means lists, n_probes of them searched per row).
 - `n_lists` (default `nothing`): k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384].
 - `n_probes` (default `nothing`): Lists searched per row, at most n_lists; None: min(16, n_lists).
-- `random_state` (default `0`): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+- `random_state` (default `0`): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `metric` (default `"sqeuclidean"`): Squared euclidean distances or their roots; the neighbors are the same.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -660,7 +660,7 @@ The k-nearest-neighbor distances and the UMAP connectivities of every row in one
 - `method` (default `"exact"`): 'exact' or 'ivf' (the approximate search of knn_graph).
 - `n_lists` (default `nothing`): k-means lists for 'ivf' (None or in [1, n_samples]).
 - `n_probes` (default `nothing`): Lists searched per row (None or >= 1, at most n_lists).
-- `random_state` (default `0`): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+- `random_state` (default `0`): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `set_op_mix_ratio` (default `1.0`): Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1].
 - `local_connectivity` (default `1.0`): Nearest neighbors assumed locally connected (>= 0).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -963,7 +963,7 @@ Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomiz
 - `power_iteration_normalizer` (default `"auto"`): Accepted for scikit-learn compatibility: every choice spans the same subspace.
 - `transpose` (default `"auto"`): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
 - `flip_sign` (default `true`): Make the largest-magnitude entry of each column of u positive (svd_flip).
-- `random_state` (default `nothing`): Seed of the random test matrix (its low 32 bits); None is 0.
+- `random_state` (default `nothing`): Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -1223,7 +1223,7 @@ Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy
 - `n_perms` (default `nothing`): Permutations of the cells for the permutation p-values (at least 1); None: none.
 - `two_tailed` (default `false`): Double the normal-approximation p-values (Squidpy's).
 - `corr_method` (default `"fdr_bh"`): Multiple-testing correction added as <column>_<corr_method>; None adds none.
-- `seed` (default `nothing`): Seed of the permutations (not negative); None is 0.
+- `seed` (default `nothing`): Seed of the permutations (not negative); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `alternative` (default `nothing`): None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True).
 - `n_jobs` (default `nothing`): Accepted for compatibility with Squidpy; no effect.
 - `backend` (default `"loky"`): Accepted for compatibility with Squidpy; no effect.
@@ -1252,7 +1252,7 @@ Ripley's F, G, K or L function of each cluster with simulations under complete s
 - `n_observations` (default `1000`): Random points per simulation (and of 'F''s sample).
 - `max_dist` (default `nothing`): Largest radius; None is sqrt(area / 2).
 - `n_steps` (default `50`): Number of radii from 0 to max_dist (at least 2; not read with support).
-- `seed` (default `nothing`): Seed of the random points; None is 0.
+- `seed` (default `nothing`): Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `area` (default `nothing`): Area of the intensity (positive); None is the window's area.
 - `edge_correction` (default `nothing`): For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections.
 - `window` (default `nothing`): Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).
@@ -1275,7 +1275,7 @@ Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood
 - `libraries`: an array (labels/text), optional.
 - `n_perms` (default `1000`): Number of permutations.
 - `numba_parallel` (default `false`): Accepted for compatibility with Squidpy; no effect.
-- `seed` (default `nothing`): Seed of the permutations; None is 0.
+- `seed` (default `nothing`): Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_jobs` (default `nothing`): Accepted for compatibility with Squidpy; no effect.
 - `backend` (default `"loky"`): Accepted for compatibility with Squidpy; no effect.
 - `show_progress_bar` (default `true`): Accepted for compatibility with Squidpy; nothing is shown.
@@ -1609,7 +1609,7 @@ Mutual information between each feature and a discrete target (scikit-learn's mu
 - `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
 - `n_neighbors` (default `3`): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
 - `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
-- `random_state` (default `nothing`): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's.
+- `random_state` (default `nothing`): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility (every core of the device is used).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -1629,7 +1629,7 @@ Mutual information between each feature and a continuous target (scikit-learn's 
 - `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
 - `n_neighbors` (default `3`): Number of neighbors, 1 to 32 (int() of the value).
 - `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
-- `random_state` (default `nothing`): Seed of the tie-breaking noise; None is seed 0.
+- `random_state` (default `nothing`): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -3888,7 +3888,7 @@ MaxMin diversity picking: each pick the fingerprint farthest from those picked s
 - `fingerprints`: an array (labels/U8).
 - `pick_size` (required): Number of fingerprints to pick, at most n_samples.
 - `first_picks` (default `nothing`): Indices picked first, in this order; each must be a whole number.
-- `seed` (default `nothing`): Seed of the first random pick; None uses 0, so calls repeat.
+- `seed` (default `nothing`): Seed of the first random pick; None uses 0, so calls repeat. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `metric` (default `"tanimoto"`): The similarity: 'tanimoto', 'jaccard' or 'minmax'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -3932,7 +3932,7 @@ Split conformal prediction sets for classification (LAC, APS, RAPS).
 - `include_last_label` (default `true`): APS / RAPS: whether the last label is included: True, False or 'randomized'.
 - `k_reg` (default `nothing`): RAPS: the rank after which the penalty applies; None estimates it per level.
 - `lambda_reg` (default `0.01`): RAPS: the penalty per rank past k_reg.
-- `random_state` (default `nothing`): Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result.
+- `random_state` (default `nothing`): Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (sets).
@@ -3996,7 +3996,7 @@ The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes,
 
 - `n_samples` (required): The number of rows.
 - `n_splits` (default `5`): Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
-- `random_state` (default `nothing`): Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split.
+- `random_state` (default `nothing`): Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (folds).
@@ -5225,7 +5225,7 @@ Spectral embedding of a dataset or affinity matrix as a function (cuML's manifol
 - `A`: an array (F32/F64).
 - `n_components` (default `8`): Dimension of the embedding (8 here, as cuML's).
 - `affinity` (default `"nearest_neighbors"`): How the graph is built, as in SpectralEmbedding.
-- `random_state` (default `nothing`): Seed; None means seed 0.
+- `random_state` (default `nothing`): Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_neighbors` (default `nothing`): Neighbors per row; None uses max(n_samples // 10, 1).
 - `norm_laplacian` (default `true`): Use the symmetric normalized graph Laplacian.
 - `drop_first` (default `true`): Drop the first (trivial) eigenvector.
@@ -5419,7 +5419,7 @@ Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact sche
 - `n_steps` (required): Steps of each path, at least 1.
 - `n_paths` (required): Paths, 1 to 2**32 - 1.
 - `method` (default `"euler"`): 'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method).
-- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5440,7 +5440,7 @@ Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact
 - `n_steps` (required): Steps of each path, at least 1.
 - `n_paths` (required): Paths, 1 to 2**32 - 1.
 - `method` (default `"euler"`): 'euler', 'milstein' or 'exact'.
-- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5464,7 +5464,7 @@ Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein
 - `n_steps` (required): Steps of each path, at least 1.
 - `n_paths` (required): Paths, 1 to 2**32 - 1.
 - `method` (default `"euler"`): 'euler' or 'milstein'.
-- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5486,7 +5486,7 @@ The Monte Carlo price of a European option under geometric Brownian motion.
 - `q` (default `0.0`): The dividend yield.
 - `n_paths` (default `100000`): Paths, at least 2 (4 and even with antithetic).
 - `antithetic` (default `false`): Antithetic sampling (Python's bool() of the value).
-- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5510,7 +5510,7 @@ The Monte Carlo price of an Asian option (arithmetic or geometric average) under
 - `n_steps` (default `252`): Averaging dates, at least 1.
 - `n_paths` (default `100000`): Paths.
 - `antithetic` (default `false`): Antithetic sampling.
-- `random_state` (default `nothing`): The stream's seed.
+- `random_state` (default `nothing`): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5536,7 +5536,7 @@ The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under
 - `n_steps` (default `252`): Monitoring dates, at least 1.
 - `n_paths` (default `100000`): Paths.
 - `antithetic` (default `false`): Antithetic sampling.
-- `random_state` (default `nothing`): The stream's seed.
+- `random_state` (default `nothing`): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5559,7 +5559,7 @@ The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz
 - `n_steps` (default `50`): Exercise dates, at least 2.
 - `n_paths` (default `100000`): Paths.
 - `antithetic` (default `false`): Antithetic sampling.
-- `random_state` (default `nothing`): The stream's seed.
+- `random_state` (default `nothing`): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -5621,7 +5621,7 @@ Monte Carlo value at risk and expected shortfall of a linear portfolio of normal
 - `n_scenarios` (default `100000`): Scenarios, 1 to 2**32 - 1.
 - `distribution` (default `"normal"`): 'normal' or 't' (mcrisk_mcvar_dist).
 - `df` (default `nothing`): The Student t degrees of freedom (needed with distribution='t'), positive.
-- `random_state` (default `nothing`): The stream's seed.
+- `random_state` (default `nothing`): The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `return_pnl` (default `false`): Also return the simulated P&L (Python's bool() of the value).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -7299,7 +7299,7 @@ Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedK
 - `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
 - `classifier` (default `false`): Whether the estimator is a classifier.
 - `shuffle` (default `false`): Passed to the KFold or StratifiedKFold built from an int.
-- `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split.
+- `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the label check runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (cv).
@@ -7315,7 +7315,7 @@ Split arrays into random train and test subsets: one ShuffleSplit draw, or Strat
 - `stratify`: an array (F32/F64/I32/I64/labels), optional.
 - `test_size` (default `nothing`): Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None.
 - `train_size` (default `nothing`): Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
-- `random_state` (default `nothing`): Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split.
+- `random_state` (default `nothing`): Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `shuffle` (default `true`): Whether to shuffle before splitting.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -7435,7 +7435,7 @@ Training and test scores for growing training-set sizes.
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
 - `shuffle` (default `false`): Shuffle each fold's training rows before taking the first size of them.
-- `random_state` (default `nothing`): The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split.
+- `random_state` (default `nothing`): The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `error_score` (default `nothing`): 'raise', or a number recorded as a failed fit's score; not given: nan.
 - `return_times` (default `false`): Also return the fits' and the test scores' seconds.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -7456,7 +7456,7 @@ Test the significance of a cross-validated score by permuting y.
 - `cv` (default `nothing`): As in check_cv.
 - `n_permutations` (default `100`): Number of permutations.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
-- `random_state` (default `0`): The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result.
+- `random_state` (default `0`): The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
 - `fit_params` (default `nothing`): Accepted for compatibility; not passed to fit.
@@ -7812,7 +7812,7 @@ Check a backward rule for Session.custom_op against its forward: the rule's vect
 - `eps` (default `0.005`): The finite-difference step; it must be positive.
 - `atol` (default `1e-05`): The absolute tolerance.
 - `rtol` (default `0.01`): The relative tolerance.
-- `seed` (default `0`): Seed of the upstream gradient and the directions.
+- `seed` (default `0`): Seed of the upstream gradient and the directions. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `raise_exception` (default `true`): Raise GradcheckError on a disagreement; with False, return False instead.
 - `numeric_mode` (default `nothing`): Numeric mode of the recording session the check runs in: None uses the library's.
 - `device` (default `nothing`): Where the check runs: None on this library's column.
@@ -7993,7 +7993,7 @@ residual + dropout(values) as one explicit layer.
 - `values`: an array (F32).
 - `residual`: an array (F32).
 - `p` (default `0.5`): Drop probability in [0, 1).
-- `seed` (default `0`): 64-bit seed in [0, 2**64).
+- `seed` (default `0`): 64-bit seed in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `stream` (default `0`): 32-bit stream id.
 - `offset` (default `0`): Element index of values[0] within the stream.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -8009,7 +8009,7 @@ residual_dropout(values, residual; p = Mojolearn._UNSET, seed = Mojolearn._UNSET
 
 - `gradient`: an array (F32).
 - `p` (default `0.5`): The forward's p.
-- `seed` (default `0`): The forward's seed.
+- `seed` (default `0`): The forward's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `stream` (default `0`): The forward's stream.
 - `offset` (default `0`): The forward's offset.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -8325,7 +8325,7 @@ resample.bootstrap with the replicates spread across GPUs (across the host's cor
 - `confidence_level` (default `0.95`): Confidence level of the interval, in (0, 1).
 - `method` (default `"percentile"`): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code.
 - `alternative` (default `"two-sided"`): 'two-sided', 'less' or 'greater', or its code.
-- `random_state` (default `0`): Seed of the replicate stream.
+- `random_state` (default `0`): Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `q_or_prop` (default `0.5`): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
 - `r_first` (default `0`): Index of the first replicate.
 - `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
@@ -8346,7 +8346,7 @@ resample.permutation_test with the permutations spread across GPUs (across the h
 - `statistic` (default `"diff_means"`): A name of STATISTICS or its code.
 - `n_resamples` (default `9999`): Number of permutations.
 - `alternative` (default `"two-sided"`): The alternative hypothesis.
-- `random_state` (default `0`): Seed of the permutation stream.
+- `random_state` (default `0`): Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `r_first` (default `0`): Index of the first permutation.
 - `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
 - `permutation_type` (default `"independent"`): 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
@@ -8365,7 +8365,7 @@ resample.monte_carlo_integrate with the samples spread across GPUs (across the h
 - `upper` (required): Upper corner of the box, 2 values.
 - `n_samples` (required): Number of uniform draws.
 - `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `random_state` (default `0`): Seed of the draw stream.
+- `random_state` (default `0`): Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `i_first` (default `0`): Index of the first draw.
 - `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
 
@@ -8699,7 +8699,7 @@ Cross-validated scores with the folds' fits spread over explicit devices: float6
 - `X`: an array (F32).
 - `y`: an array (F32/F64/I32/I64).
 - `groups`: an array (F32/F64/I32/I64), optional.
-- `estimator` (required): The estimator made by name whose configuration each fold clones (its state handle).
+- `estimator` (required): The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names, at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits inside one fold of a meta-estimator or a search share that fold's seeds.
 - `devices` (required): Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker.
 - `cv` (default `nothing`): None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C library.
 - `scoring` (default `nothing`): None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold scored by model_selection.cross_val_score's fold scoring on its device.
@@ -9319,7 +9319,7 @@ Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstr
 - `confidence_level` (default `0.95`): Confidence level of the interval, in (0, 1) (the table's refusal).
 - `method` (default `"percentile"`): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS.
 - `alternative` (default `"two-sided"`): 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES.
-- `random_state` (default `0`): Seed of the replicate stream.
+- `random_state` (default `0`): Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `q_or_prop` (default `0.5`): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
 - `r_first` (default `0`): Index of the first replicate (a slice equals the same slice of one whole run).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -9340,7 +9340,7 @@ Permutation test of a statistic chosen by name (scipy.stats.permutation_test's p
 - `statistic` (default `"diff_means"`): A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one).
 - `n_resamples` (default `9999`): Number of permutations.
 - `alternative` (default `"two-sided"`): The alternative hypothesis.
-- `random_state` (default `0`): Seed of the permutation stream.
+- `random_state` (default `0`): Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `r_first` (default `0`): Index of the first permutation.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `permutation_type` (default `"independent"`): 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
@@ -9359,7 +9359,7 @@ Monte Carlo estimate of a 2-D integral over a box, with the exact value beside i
 - `lower` (required): Lower corner of the box, 2 values (each rounded to float32).
 - `upper` (required): Upper corner of the box, 2 values.
 - `n_samples` (required): Number of uniform draws.
-- `random_state` (default `0`): Seed of the draw stream.
+- `random_state` (default `0`): Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `i_first` (default `0`): Index of the first draw.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -9376,7 +9376,7 @@ Row indices of a scikit-learn style resample (with or without replacement; integ
 - `n` (required): Number of rows to draw from.
 - `n_samples` (default `nothing`): Number of indices; None means n (its range is the table's refusal).
 - `replace` (default `true`): Draw with replacement (any truthy value counts as True).
-- `random_state` (default `0`): Seed.
+- `random_state` (default `0`): Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -9392,7 +9392,7 @@ Resample an array along its first axis (sklearn.utils.resample's parameters; one
 - `arrays`: a list of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text), optional.
 - `replace` (default `true`): Draw with replacement (Python's truthiness).
 - `n_samples` (default `nothing`): Number of rows to draw; None means the array's length.
-- `random_state` (default `0`): Seed.
+- `random_state` (default `0`): Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `stratify` (default `nothing`): Not supported: any value other than None is refused.
 - `sample_weight` (default `nothing`): Not supported: any value other than None is refused.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.

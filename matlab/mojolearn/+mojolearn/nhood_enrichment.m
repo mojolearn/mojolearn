@@ -7,7 +7,7 @@ function varargout = nhood_enrichment(varargin)
 %     libraries: an array (labels/text), optional.
 %     n_perms: Number of permutations (int, default 1000).
 %     numba_parallel: Accepted for compatibility with Squidpy; no effect (bool, default false).
-%     seed: Seed of the permutations; None is 0 (int|None, default null).
+%     seed: Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     n_jobs: Accepted for compatibility with Squidpy; no effect (int|None, default null).
 %     backend: Accepted for compatibility with Squidpy; no effect (str, default "loky").
 %     show_progress_bar: Accepted for compatibility with Squidpy; nothing is shown (bool, default true).

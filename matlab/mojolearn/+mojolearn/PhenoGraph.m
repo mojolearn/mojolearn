@@ -21,7 +21,7 @@ classdef PhenoGraph < mojolearn.Model
 %     resolution_parameter: Leiden: the resolution of the quality function; None is 1 (float|int|None, default 1).
 %     n_iterations: Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving (int, default -1).
 %     use_weights: Leiden: cluster the weighted graph; False gives every edge weight 1 (bool, default true).
-%     seed: Leiden: seed of the node coloring that fixes the order of the moves (None is 0) (int|None, default null).
+%     seed: Leiden: seed of the node coloring that fixes the order of the moves (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this estimator. None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): labels_, n_communities_, Q_, n_iterations_, graph_

@@ -614,6 +614,21 @@ int main() {
         p.downsample = Value(true);
         mojolearn::BasicBlock made(p);
     }, {{"construct BasicBlock", {}}, {"value inplanes", {"kind=INT", "integer=2"}}, {"value planes", {"kind=INT", "integer=2"}}, {"value stride", {"kind=INT", "integer=2"}}, {"value downsample", {"kind=BOOL", "number=1"}}});
+    run("GCNConv", [&]() {
+        mojolearn::GCNConv::Params p;
+        p.in_channels = Value(std::int64_t{2});
+        p.out_channels = Value(std::int64_t{2});
+        p.improved = Value(true);
+        mojolearn::GCNConv made(p);
+    }, {{"construct GCNConv", {}}, {"value in_channels", {"kind=INT", "integer=2"}}, {"value out_channels", {"kind=INT", "integer=2"}}, {"value improved", {"kind=BOOL", "number=1"}}});
+    run("SAGEConv", [&]() {
+        mojolearn::SAGEConv::Params p;
+        p.in_channels = Value(std::int64_t{2});
+        p.out_channels = Value(std::int64_t{2});
+        p.aggr = Value(std::string("sum"));
+        p.normalize = Value(true);
+        mojolearn::SAGEConv made(p);
+    }, {{"construct SAGEConv", {}}, {"value in_channels", {"kind=INT", "integer=2"}}, {"value out_channels", {"kind=INT", "integer=2"}}, {"value aggr", {"kind=TEXT", "text=sum"}}, {"value normalize", {"kind=BOOL", "number=1"}}});
     run("Embedding", [&]() {
         mojolearn::Embedding::Params p;
         p.num_embeddings = Value(std::int64_t{2});
@@ -665,9 +680,9 @@ int main() {
         p.batch_size = Value(std::int64_t{2});
         p.target = Value(std::string("a"));
         p.shuffle = Value(false);
-        p.seed = Value(std::int64_t{2});
+        p.bucket_batches = Value(std::int64_t{2});
         mojolearn::BatchSource made(p);
-    }, {{"construct BatchSource", {}}, {"value path", {"kind=TEXT", "text=a"}}, {"value batch_size", {"kind=INT", "integer=2"}}, {"value target", {"kind=TEXT", "text=a"}}, {"value shuffle", {"kind=BOOL", "number=0"}}, {"value seed", {"kind=INT", "integer=2"}}});
+    }, {{"construct BatchSource", {}}, {"value path", {"kind=TEXT", "text=a"}}, {"value batch_size", {"kind=INT", "integer=2"}}, {"value target", {"kind=TEXT", "text=a"}}, {"value shuffle", {"kind=BOOL", "number=0"}}, {"value bucket_batches", {"kind=INT", "integer=2"}}});
     run("Sobol", [&]() {
         mojolearn::Sobol::Params p;
         p.d = Value(std::int64_t{2});

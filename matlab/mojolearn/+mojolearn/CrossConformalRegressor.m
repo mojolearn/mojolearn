@@ -12,7 +12,7 @@ classdef CrossConformalRegressor < mojolearn.Model
 %     cv: The number of folds (at least 2), or -1 for leave-one-out (jackknife+) (int, default 5).
 %     n_jobs: Accepted for MAPIE compatibility; the fold models are fitted one after another, each across every core (int|None, default null).
 %     verbose: Accepted for MAPIE compatibility (int, default 0).
-%     random_state: Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result (int|None, default null).
+%     random_state: Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: fit_conformalize, predict_interval
 %   Fitted attributes (properties): conformity_scores_, folds_, estimator_, estimators_
@@ -48,12 +48,32 @@ classdef CrossConformalRegressor < mojolearn.Model
         end
 
         function varargout = fit_conformalize(obj, varargin)
-            %FIT_CONFORMALIZE  The Python method fit_conformalize (keywords: groups, fit_params, predict_params).
+            %FIT_CONFORMALIZE  The Python method fit_conformalize (keywords: groups, fit_params, predict_params). Fit and conformalize by cross-validation: fit_conformalize(X, y, groups=None, fit_params=None, predict_params=None). The rows are split into cv shuffled folds (seeded by random_state; cv=-1 leaves one row out at a time); a copy of estimator is fitted on every fold's complement and scores the fold's rows by their absolute residual, and one more copy is fitted on every row. Returns the estimator, with conformity_scores_, folds_, estimator_ and estimators_. Raises ValueError when cv is not -1 or in [2, n_samples], when groups is given, for lengths that differ, or for a value that is not finite.
+            %   X: The rows to fit and conformalize, shape (n_samples, n_features), any numeric dtype, every value
+            %     finite.
+            %   y: The true targets, one per row of X.
+            %   params_arrays: The array entries of fit_params and predict_params, each named by its key and passed to
+            %     the fold models' fit and predict (a name both dicts give is one array).
+            %   groups: Must be None: group folds are not offered (fit the fold models yourself and use
+            %     cross_conformal_interval) (None, default null).
+            %   fit_params: Keyword arguments of the estimator's fit (sample_weight and the like) (dict|None, default
+            %     null).
+            %   predict_params: Keyword arguments of the estimator's predict (dict|None, default null).
+            %   Returns self: The estimator itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_conformalize', varargin{:});
         end
 
         function varargout = predict_interval(obj, varargin)
-            %PREDICT_INTERVAL  The Python method predict_interval (keywords: aggregate_predictions, minimize_interval_width, allow_infinite_bounds).
+            %PREDICT_INTERVAL  The Python method predict_interval (keywords: aggregate_predictions, minimize_interval_width, allow_infinite_bounds). Cross-conformal prediction intervals for the rows of X by method: 'plus' (CV+, jackknife+ with cv=-1) takes the quantiles of the fold models' predictions minus and plus their rows' out-of-fold residuals; 'minmax' the smallest and largest fold prediction widened by the residual quantile; 'base' the predict output widened by it. Returns (y_pred, y_pred_intervals): the point predictions as predict gives them for aggregate_predictions, and a float64 array of shape (n_samples, 2, n_confidence_levels). When a level needs more rows than were given, the bound is infinite with allow_infinite_bounds=True and the extreme value otherwise. Raises ValueError before fit_conformalize, or when confidence_level changed after it.
+            %   X: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on.
+            %   aggregate_predictions: 'mean' or 'median' of the fold models' predictions; None uses the model fitted on
+            %     every row (str|None, default "mean").
+            %   minimize_interval_width: Has no effect for the absolute score (bool, default false).
+            %   allow_infinite_bounds: When a level needs more rows than were given, True returns infinite bounds; False
+            %     the extreme value (bool, default false).
+            %   Returns y_pred: The point predictions (float64 for 'mean' / 'median'; the estimator's own output for
+            %     None).
+            %   Returns y_pred_intervals: (n_samples, 2, n_confidence_levels) intervals.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_interval', varargin{:});
         end
     end

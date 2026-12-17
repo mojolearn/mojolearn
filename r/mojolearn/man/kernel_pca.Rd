@@ -24,7 +24,7 @@ kernel_pca(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3
 \item{max_iter}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{iterated_power}{Accepted for scikit-learn compatibility; ignored (default "auto").}
 \item{remove_zero_eig}{Drop components with zero eigenvalue (default FALSE).}
-\item{random_state}{Accepted for scikit-learn compatibility; the solve is deterministic (default NULL).}
+\item{random_state}{Accepted for scikit-learn compatibility; the solve is deterministic. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
@@ -32,6 +32,12 @@ kernel_pca(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit_transform()}}{Arguments: \code{params}: Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters) (default NULL).}
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility; not used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- kernel_pca()

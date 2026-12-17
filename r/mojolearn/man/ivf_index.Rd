@@ -13,12 +13,18 @@ ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqe
 \item{n_neighbors}{Neighbors returned per query (default 8).}
 \item{kmeans_n_iters}{Iterations of the coarse quantizer's k-means (default 20).}
 \item{metric}{'sqeuclidean' (code 0) or 'euclidean' (code 1) (default "sqeuclidean").}
-\item{random_state}{Seed of the coarse quantizer (default 0).}
+\item{random_state}{Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{search()}}{Approximate nearest-neighbor search: each query row is compared with the rows of the `n_probes` inverted lists whose centres are nearest to it, and the `n_neighbors` closest are kept. `filter`, one flag per indexed row, leaves out every row flagged False. Returns `(distances, indices)` of shape (n_queries, n_neighbors): float32 distances under `metric`, ascending, and int32 original row ids; when the probed lists hold fewer rows than n_neighbors the rest is padded with distance inf and id -1. Raises before fit and for a filter whose length is not the number of indexed rows. Arguments: \code{filter}: One flag per indexed row; a row flagged False is never scored. Returns: \code{distances}: Distances under `metric`, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf. \code{indices}: Original row ids of the neighbors (-1 in a padded slot).}
+\item{\code{extend()}}{Add the rows of `X` to the fitted index: each new row joins the list of its nearest centre; the centres do not move. Returns the index. Raises before fit and when `X` has a different number of columns.}
+}
+}
 \examples{
 print(args(ivf_index))
 }

@@ -64,12 +64,27 @@ classdef RadiusNeighborsRegressor < mojolearn.Model
         end
 
         function varargout = radius_neighbors(obj, varargin)
-            %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results).
+            %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results). Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.
+            %   radius: Search radius; None uses the constructor's `radius` (float|None, default null).
+            %   return_distance: Return the distances as well as the indices. `sort_results=True` requires it (bool,
+            %     default true).
+            %   sort_results: Sort each row by increasing distance (ties by the lower index) (bool, default false).
+            %   Returns indptr: Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and
+            %     distances (n_queries + 1 values).
+            %   Returns indices: Training row indices, row after row.
+            %   Returns distances: The distances, aligned with indices; not returned when return_distance is False.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('radius_neighbors', varargin{:});
         end
 
         function varargout = radius_neighbors_graph(obj, varargin)
-            %RADIUS_NEIGHBORS_GRAPH  The Python method radius_neighbors_graph (keywords: radius, mode, sort_results).
+            %RADIUS_NEIGHBORS_GRAPH  The Python method radius_neighbors_graph (keywords: radius, mode, sort_results). The radius neighbors of each query row as a sparse matrix of shape (n_queries, n_fitted_rows) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.
+            %   radius: Search radius; None uses the constructor's `radius` (float|None, default null).
+            %   mode: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (str, default
+            %     "connectivity").
+            %   sort_results: Store each row's entries by increasing distance (bool, default false).
+            %   Returns indptr: Row starts of the CSR graph (n_queries + 1 values).
+            %   Returns indices: Column (training row) indices of the stored entries.
+            %   Returns data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
             [varargout{1:max(nargout, 1)}] = obj.apply_method('radius_neighbors_graph', varargin{:});
         end
     end

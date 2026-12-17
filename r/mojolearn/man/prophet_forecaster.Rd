@@ -27,6 +27,13 @@ prophet_forecaster(growth = "linear", changepoints = NULL, n_changepoints = 25,
 \item{device}{Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the forecaster: fit(t, y, holidays=None). t holds the n_obs times, in days (any numeric dtype) or as datetime64[ns]; y is one series of n_obs values or an (n_series, n_obs) batch; holidays, when given, an (n_obs, n_holidays) array of holiday indicators. The model is a piecewise linear trend with changepoints (changepoints, or n_changepoints placed in the first changepoint_range of the history) plus Fourier seasonalities (yearly, weekly, daily and those add_seasonality added) and holiday effects, combined by seasonality_mode, its coefficients found by L-BFGS (at most max_iter iterations) under the prior scales. Returns the estimator. Arguments: \code{holidays}: Holiday indicator columns, shape (n_obs, n_holidays) (default NULL).}
+\item{\code{predict()}}{The model's value at each of the times t (in the units of fit's t; inside or past the history): predict(t, holidays=None), holidays the indicator columns of those times, required when the fit had holidays. Returns a float32 array of shape (n_series, len(t)) (a vector for one series). Raises NotFittedError before fit. Arguments: \code{holidays}: Holiday indicator columns for ``t``; required when the model was fitted with holidays (default NULL).}
+\item{\code{add_seasonality()}}{Add a Fourier seasonality to the model, or replace the one of the same name: period in days (greater than 0), fourier_order terms (at least 1) and prior_scale (None: seasonality_prior_scale). Returns the estimator. Call it before fit: after a fit, the next predict refuses the changed model until it is fitted again. Arguments: \code{name}: Seasonality name. Using ``"yearly"``, ``"weekly"`` or ``"daily"`` replaces the automatic one (required). \code{period}: Period in days, greater than 0 (required). \code{fourier_order}: Number of Fourier terms, at least 1 (required). \code{prior_scale}: Prior scale; None uses ``seasonality_prior_scale`` (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- prophet_forecaster()

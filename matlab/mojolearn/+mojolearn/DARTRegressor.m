@@ -18,15 +18,15 @@ classdef DARTRegressor < mojolearn.Model
 %     skip_drop: Probability of skipping the dropout in an iteration, in [0, 1] (float, default 0.5).
 %     xgboost_dart_mode: Use XGBoost's DART normalization (bool, default false).
 %     uniform_drop: Drop trees uniformly instead of in proportion to their weights (bool, default false).
-%     drop_seed: Seed for the dropout draws (int|None, default 4).
-%     random_state: Seed for the trees; None means seed 0 (int|None, default null).
+%     drop_seed: Seed for the dropout draws; None means seed 0 (int|None, default 4).
+%     random_state: Seed for the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     reg_alpha: L1 regularization on leaf values; must be >= 0 (float, default 0.0).
 %     max_delta_step: Clip on each leaf value; 0 means no clip (float, default 0.0).
 %     colsample_bytree: Fraction of features sampled for each tree, in (0, 1] (float, default 1.0).
 %     subsample: Fraction of rows bagged, in (0, 1]; used when subsample_freq > 0 (float, default 1.0).
 %     subsample_freq: Re-draw the row bag every this many iterations; 0 disables bagging (int, default 0).
-%     feature_fraction_seed: Seed for the per-tree feature sampling (int|None, default 2).
-%     bagging_seed: Seed for the row bagging (int|None, default 3).
+%     feature_fraction_seed: Seed for the per-tree feature sampling; None means seed 0 (int|None, default 2).
+%     bagging_seed: Seed for the row bagging; None means seed 0 (int|None, default 3).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): n_offsets, n_colid, n_quesval, n_left_child, n_leaves, n_n_node_samples, n_values, n_members, n_tree_coefs, n_features_in_, init_score_, tree_weights_

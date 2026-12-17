@@ -11,6 +11,12 @@ tokenized_corpus(tokens_dir, vocabulary_path)
 \item{vocabulary_path}{The vocabulary's canonical rank file (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{tokenizer()}}{A BpeTokenizer over the vocabulary this corpus was tokenized with (its vocabulary_path). Returns a new BpeTokenizer. Returns: \code{tokenizer}: A BpeTokenizer for this corpus's vocabulary (a new state the caller frees).}
+\item{\code{batches()}}{Training batches over this corpus's token file: a TokenBatches of `batch` rows of length + 1 ids per step, read from the training range at the offsets its schedule fixes. Raises an error when the token file's bytes differ from the SHA-256 its manifest pins. Returns a new TokenBatches. Arguments: \code{batch}: Rows per batch (required). \code{length}: Tokens per row (each row holds length + 1 ids) (required). Returns: \code{batches}: Training batches over this corpus (a new state the caller frees).}
+}
+}
 \examples{
 print(args(tokenized_corpus))
 }

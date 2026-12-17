@@ -2,7 +2,7 @@
 \name{decision_tree_classifier}
 \alias{decision_tree_classifier}
 \title{A single classification tree (CART)}
-\description{A single classification tree (CART). The estimator DecisionTreeClassifier of the mojolearn core. Positions count from 1 as R counts: leaves.}
+\description{A single classification tree (CART). The estimator DecisionTreeClassifier of the mojolearn core. Positions count from 1 as R counts: _left_child, leaves.}
 \usage{
 decision_tree_classifier(..., criterion = "gini", splitter = "best", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,
@@ -19,8 +19,8 @@ decision_tree_classifier(..., criterion = "gini", splitter = "best", max_depth =
 \item{min_samples_leaf}{Minimum number of rows in each leaf (default 1).}
 \item{min_weight_fraction_leaf}{Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5] (default 0.0).}
 \item{max_features}{Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature (default NULL).}
-\item{random_state}{Seed for the random draws; None means seed 0 (default NULL).}
-\item{max_leaf_nodes}{Grow best-first to at most this many leaves; supported only with splitter='random' (default NULL).}
+\item{random_state}{Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{max_leaf_nodes}{Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit (default NULL).}
 \item{min_impurity_decrease}{A node is split only if the split decreases impurity by at least this much (default 0.0).}
 \item{class_weight}{Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (default NULL).}
 \item{ccp_alpha}{Only 0.0 is accepted; cost-complexity pruning is not implemented (default 0.0).}
@@ -32,6 +32,16 @@ decision_tree_classifier(..., criterion = "gini", splitter = "best", max_depth =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_proba()}}{Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding.}
+\item{\code{apply()}}{The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.}
+\item{\code{staged_predict()}}{The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Returns: \code{staged}: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.}
+\item{\code{predict_with_leaves()}}{The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit. Returns: \code{prediction}: Ordered raw mean scores (undecoded class votes). \code{leaves}: Leaf node indices, rows x trees, as `apply` returns them.}
+\item{\code{get_depth()}}{The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.}
+\item{\code{get_n_leaves()}}{The number of leaves of the fitted tree, an int. Raises before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- decision_tree_classifier()

@@ -16,7 +16,7 @@ classdef LocallyLinearEmbedding < mojolearn.Model
 %     hessian_tol: Tolerance of the Hessian eigenmapping (float, default 0.0001).
 %     modified_tol: Tolerance of the modified method (float, default 1e-12).
 %     neighbors_algorithm: Accepted for scikit-learn compatibility; the neighbor search is exact (str, default "auto").
-%     random_state: Seed of the subspace iteration's start (int|None, default null).
+%     random_state: Seed of the subspace iteration's start. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -54,7 +54,9 @@ classdef LocallyLinearEmbedding < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

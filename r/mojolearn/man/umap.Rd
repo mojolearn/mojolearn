@@ -18,7 +18,7 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
 \item{min_dist}{Minimum distance between embedded points (default 0.1).}
 \item{spread}{Scale of the embedded points (default 1.0).}
 \item{n_epochs}{Optimization epochs; None picks 500 for small and 200 for large data (default NULL).}
-\item{random_state}{Seed of the layout (default 0).}
+\item{random_state}{Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{set_op_mix_ratio}{Mix of fuzzy union (1) and intersection (0) (default 1.0).}
 \item{local_connectivity}{Number of nearest neighbors assumed connected (default 1.0).}
 \item{metric}{Distance metric of the neighbor graph (default "euclidean").}
@@ -40,6 +40,13 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{graph}: A precomputed sparse n x n graph (CSR): the fuzzy connectivities, or the k nearest neighbors' distances with metric='precomputed'; left out, the graph is built from X.}
+\item{\code{fit_transform()}}{Arguments: \code{graph}: A precomputed sparse n x n graph (CSR): the fuzzy connectivities, or the k nearest neighbors' distances with metric='precomputed'; left out, the graph is built from X.}
+\item{\code{get_feature_names_out()}}{The names of the embedding's columns, `umap0`, `umap1`, ... up to n_components - 1, as an array of str. `input_features` is only checked against the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- umap()

@@ -13,8 +13,8 @@ classdef DecisionTreeRegressor < mojolearn.Model
 %     min_samples_leaf: Minimum number of rows in each leaf (int, default 1).
 %     min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5] (float, default 0.0).
 %     max_features: Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature (str|int|float|None, default null).
-%     random_state: Seed for the random draws; None means seed 0 (int|None, default null).
-%     max_leaf_nodes: Grow best-first to at most this many leaves; supported only with splitter='random' (int|None, default null).
+%     random_state: Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     max_leaf_nodes: Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit (int|None, default null).
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
 %     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
 %     monotonic_cst: Only None is accepted (None, default null).
@@ -31,7 +31,7 @@ classdef DecisionTreeRegressor < mojolearn.Model
         n_offsets  % The tree's first node and its end (2 values, int32). Its core name is `_offsets`.
         n_colid  % Each node's split feature (int32). Its core name is `_colid`.
         n_quesval  % Each node's split threshold (float32). Its core name is `_quesval`.
-        n_left_child  % Each node's left child (int32; a leaf has none). Its core name is `_left_child`.
+        n_left_child  % Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). Its core name is `_left_child`.
         n_leaves  % Each node's leaf values, nodes x outputs (float32). Its core name is `_leaves`.
         n_n_node_samples  % Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. Its core name is `_n_node_samples`.
         n_features_in_  % Number of features seen in `fit`.
@@ -96,27 +96,31 @@ classdef DecisionTreeRegressor < mojolearn.Model
         end
 
         function varargout = apply(obj, varargin)
-            %APPLY  The Python method apply.
+            %APPLY  The Python method apply. The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply', varargin{:});
         end
 
         function varargout = staged_predict(obj, varargin)
-            %STAGED_PREDICT  The Python method staged_predict.
+            %STAGED_PREDICT  The Python method staged_predict. The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit.
+            %   Returns staged: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs):
+            %     Python's (rows, trees, outputs) array in the same order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('staged_predict', varargin{:});
         end
 
         function varargout = predict_with_leaves(obj, varargin)
-            %PREDICT_WITH_LEAVES  The Python method predict_with_leaves.
+            %PREDICT_WITH_LEAVES  The Python method predict_with_leaves. The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values, and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit.
+            %   Returns prediction: The raw leaf values, one row per row of X.
+            %   Returns leaves: Leaf node indices, rows x trees, as `apply` returns them.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_with_leaves', varargin{:});
         end
 
         function varargout = get_depth(obj, varargin)
-            %GET_DEPTH  The Python method get_depth.
+            %GET_DEPTH  The Python method get_depth. The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_depth', varargin{:});
         end
 
         function varargout = get_n_leaves(obj, varargin)
-            %GET_N_LEAVES  The Python method get_n_leaves.
+            %GET_N_LEAVES  The Python method get_n_leaves. The number of leaves of the fitted tree, an int. Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_n_leaves', varargin{:});
         end
     end

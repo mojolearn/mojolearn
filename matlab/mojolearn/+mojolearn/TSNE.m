@@ -12,7 +12,7 @@ classdef TSNE < mojolearn.Model
 %     learning_rate: Step size; 'auto' uses max(n_samples / early_exaggeration / 4, 50) (float|str, default "auto").
 %     max_iter: Maximum number of optimization iterations (int, default 1000).
 %     init: Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components) (str|array, default "pca").
-%     random_state: Seed of the random start and the optimization (int, default 0).
+%     random_state: Seed of the random start and the optimization. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     post_exaggeration_learning_rate_factor: Learning-rate factor after the early exaggeration (float, default 1.0).
 %     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).

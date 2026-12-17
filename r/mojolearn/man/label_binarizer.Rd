@@ -14,6 +14,14 @@ label_binarizer(..., neg_label = 0, pos_label = 1, sparse_output = FALSE, device
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Learn the classes of the labels `y` (one per sample): classes_ becomes their sorted unique values. Returns the binarizer.}
+\item{\code{transform()}}{One column per class of classes_ for each label of `y`: pos_label in the label's column and neg_label elsewhere, int of shape (n, n_classes). With two classes there is one column, pos_label for the second class. A label not seen at fit gets a row of neg_label.}
+\item{\code{fit_transform()}}{Learn the classes of `y` and return its indicator matrix, as `fit` then `transform` do, in one call.}
+\item{\code{inverse_transform()}}{The label of each row of the indicator or score matrix `Y` (n, n_classes): the class of the largest column, or with one column the second class where the value is above `threshold` (halfway between neg_label and pos_label when None). Returns labels of shape (n,). Arguments: \code{threshold}: Values above this are the positive class; None is halfway between neg_label and pos_label (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- label_binarizer()

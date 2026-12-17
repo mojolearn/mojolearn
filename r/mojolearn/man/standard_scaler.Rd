@@ -16,6 +16,13 @@ standard_scaler(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mod
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{transform()}}{Arguments: \code{copy}: None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer (default NULL).}
+\item{\code{inverse_transform()}}{Arguments: \code{copy}: None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer (default NULL).}
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns: the input feature names seen at fit (x0, x1, ... when the fit saw none), one to one, as an array of str. `input_features`, when given, must match them. Raises before fit. Arguments: \code{input_features}: Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- standard_scaler()

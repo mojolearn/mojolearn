@@ -13,6 +13,12 @@ var_model(endog, exog = NULL, numeric_mode = NULL, device = NULL)
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with p = maxlags lags (no order selection: ic must be None) and an intercept unless trend is 'n'. The model answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <= maxlags < n_obs, and an error when the lagged design is rank deficient. Arguments: \code{maxlags}: The lag order ``p`` (used as is; there is no order selection) (default 1). \code{method}: Estimation method (default "ols"). \code{ic}: Information-criterion order selection is not supported; anything other than None raises NotImplementedError (default NULL). \code{trend}: ``"c"`` adds an intercept, ``"n"`` none (default "c").}
+\item{\code{forecast()}}{Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width. Arguments: \code{steps}: Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken) (required).}
+}
+}
 \examples{
 print(args(var_model))
 }

@@ -9,7 +9,7 @@ classdef BasicBlock < mojolearn.Model
 %     planes: Channels of the output (int, required).
 %     stride: Stride of the first convolution (int, default 1).
 %     downsample: Use the 1 x 1 convolution on the shortcut; None decides from the shapes (bool|None, default null).
-%     random_state: Seed of the initial weights (int|None, default 0).
+%     random_state: Seed of the initial weights. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -117,52 +117,73 @@ classdef BasicBlock < mojolearn.Model
         end
 
         function varargout = train(obj, varargin)
-            %TRAIN  The Python method train (keywords: mode).
+            %TRAIN  The Python method train (keywords: mode). Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer.
+            %   mode: Training mode of the batch norms (bool, default true).
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train', varargin{:});
         end
 
         function varargout = eval(obj, varargin)
-            %EVAL  The Python method eval.
+            %EVAL  The Python method eval. Set evaluation mode, as `train(False)`. Returns the layer.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('eval', varargin{:});
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then.
+            %   x: The input batch, (N, C, H, W); converted to float32.
+            %   Returns y: The layer's output, float32, in PyTorch's layout for the layer.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
+            %   grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape;
+            %     converted to float32.
+            %   Returns dx: The gradient of the loss with respect to the last forward's input, float32, in that input's
+            %     shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = forward_tensor(obj, varargin)
-            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session).
+            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session). The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device. `x` is kept as the input of the next backward.
+            %   x: A tensor id of `session`, (N, C, H, W) (int, required).
+            %   session: The ops.Session that holds x (through C a device tensor is a tensor id of a session)
+            %     (estimator|None, default null).
+            %   Returns y: A new tensor of the session: the layer's output, float32, in PyTorch's layout.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward_tensor', varargin{:});
         end
 
         function varargout = backward_tensor(obj, varargin)
-            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: grad_out, session).
+            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: grad_out, session). The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session. The weight gradients stay on the device until they are read.
+            %   grad_out: A tensor id of `session`, the forward output's shape (int, required).
+            %   session: The ops.Session that holds grad_out (estimator|None, default null).
+            %   Returns dx: A new tensor of the session: the gradient of the loss with respect to the last forward's
+            %     input, in that input's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward_tensor', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. Copies of the trainable arrays (the weights and biases) in the order of `state_dict`.
+            %   Returns parameters: The trainable arrays (weights and biases), in PyTorch's order, under their names.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`.
+            %   Returns parameters: The trainable arrays (weights and biases), in PyTorch's order, under their names.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array.
+            %   Returns state: An ordered mapping from PyTorch's array names to copies of the arrays.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict.
+            %LOAD_STATE_DICT  The Python method load_state_dict. Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
     end

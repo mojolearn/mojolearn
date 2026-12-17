@@ -19,6 +19,15 @@ voting_classifier(estimators, ..., voting = "hard", weights = NULL, n_jobs = NUL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The voted class of each row of X: with voting='hard' the class most estimators predict (weighted by weights; a tie goes to the class first in classes_), with 'soft' the class of the largest weighted mean probability. Returns a vector of n_samples labels as the fit saw them. Raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{The weighted mean of the estimators' class probabilities for each row of X: a float64 array of shape (n_samples, n_classes), columns in the order of classes_. Exists only with voting='soft'.}
+\item{\code{transform()}}{Each estimator's answer for the rows of X side by side: with voting='soft' its class probabilities (n_classes columns per estimator), with 'hard' its predicted class index (one column per estimator). Returns a float64 array of shape (n_samples, n_estimators * n_classes) or (n_samples, n_estimators); estimators set to 'drop' are left out. Raises NotFittedError before fit.}
+\item{\code{fit_transform()}}{Fit every estimator on X and y (sample_weight passed to each) and return transform of the training rows from the same call.}
+\item{\code{get_feature_names_out()}}{The names of the output columns of transform: <class name in lower case>_<estimator name> for each estimator that is not 'drop', followed by the class number for soft voting (votingclassifier_lr0, votingclassifier_lr1, ...). input_features is checked against the fitted features and not used. Returns an array of str. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 print(args(voting_classifier))
 }

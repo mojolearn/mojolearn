@@ -11,11 +11,17 @@ stratified_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL
 \item{n_splits}{Number of splits (default 10).}
 \item{test_size}{Fraction or number of rows in the test set. None means the complement of train_size, or 0.1 when both are None (default NULL).}
 \item{train_size}{Fraction or number of rows in the training set. None means the complement of test_size (default NULL).}
-\item{random_state}{Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split (default NULL).}
+\item{random_state}{Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device (default NULL).}
 \item{device}{Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{split()}}{The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions, with each class of `y` (required) in the same proportion in train and test as in the whole. Python yields the pairs one at a time. Arguments: \code{groups}: Ignored; accepted for scikit-learn compatibility (default NULL). Returns: \code{train}: Every split's train rows, end to end, in split order. \code{train_ends}: Where each split's train rows end in train. \code{test}: Every split's test rows, end to end, in split order. \code{test_ends}: Where each split's test rows end in test.}
+\item{\code{get_n_splits()}}{The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups. Arguments: \code{groups}: Ignored; accepted for scikit-learn compatibility (default NULL). Returns: \code{n_splits}: The number of splitting iterations, one exact int64.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- stratified_shuffle_split()

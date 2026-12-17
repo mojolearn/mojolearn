@@ -22,7 +22,7 @@ passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{loss}{'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II (default "epsilon_insensitive").}
 \item{epsilon}{The width of the insensitive zone (default 0.1).}
-\item{random_state}{The seed of the row shuffle; None is seed 0 (default NULL).}
+\item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{warm_start}{Only False is supported (default FALSE).}
 \item{average}{Only False is supported (default FALSE).}
 \item{batch_size}{Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}

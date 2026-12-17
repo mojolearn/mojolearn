@@ -7,7 +7,7 @@ function varargout = knn_graph(varargin)
 %     method: 'exact' or 'ivf' (k-means lists, n_probes of them searched per row) (str, default "exact").
 %     n_lists: k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384] (int|None, default null).
 %     n_probes: Lists searched per row, at most n_lists; None: min(16, n_lists) (int|None, default null).
-%     random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows (int|None, default 0).
+%     random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
 %     metric: Squared euclidean distances or their roots; the neighbors are the same (str, default "sqeuclidean").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

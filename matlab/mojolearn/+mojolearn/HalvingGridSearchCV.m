@@ -18,7 +18,7 @@ classdef HalvingGridSearchCV < mojolearn.Model
 %     refit: True refits the best candidate of the last iteration on all the data; False does not (bool|str, default true).
 %     error_score: 'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead (str|float, default NaN).
 %     return_train_score: Also record training scores (`mean_train_score`) (bool, default true).
-%     random_state: Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run (int|None, default null).
+%     random_state: Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_jobs: The most fits that run at once: None or -1 every core. The results do not depend on it (int|None, default null).
 %     verbose: Accepted for compatibility; nothing is printed (int, default 0).
 %     device: Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -121,7 +121,7 @@ classdef HalvingGridSearchCV < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end

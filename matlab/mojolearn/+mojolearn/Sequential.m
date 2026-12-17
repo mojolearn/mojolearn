@@ -128,637 +128,1234 @@ classdef Sequential < mojolearn.Model
     methods
 
         function varargout = linear(obj, varargin)
-            %LINEAR  The Python method linear (keywords: units, bias).
+            %LINEAR  The Python method linear (keywords: units, bias). Append a fully connected layer x @ W.T + b over the last axis, with `units` outputs and a learned bias unless `bias=False`; the input width is taken from the previous layer. Returns the model.
+            %   units: The number of outputs (int|float|bool|str|None|tuple|list, required).
+            %   bias: Add a learned bias (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('linear', varargin{:});
         end
 
         function varargout = relu(obj, varargin)
-            %RELU  The Python method relu.
+            %RELU  The Python method relu. Append a ReLU activation, max(x, 0) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('relu', varargin{:});
         end
 
         function varargout = sigmoid(obj, varargin)
-            %SIGMOID  The Python method sigmoid.
+            %SIGMOID  The Python method sigmoid. Append a sigmoid activation, 1 / (1 + exp(-x)) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sigmoid', varargin{:});
         end
 
         function varargout = tanh(obj, varargin)
-            %TANH  The Python method tanh.
+            %TANH  The Python method tanh. Append a tanh activation, elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('tanh', varargin{:});
         end
 
         function varargout = softmax(obj, varargin)
-            %SOFTMAX  The Python method softmax.
+            %SOFTMAX  The Python method softmax. Append a softmax over the last axis: exp(x) divided by the sum of exp over that axis, so each row sums to 1. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('softmax', varargin{:});
         end
 
         function varargout = log_softmax(obj, varargin)
-            %LOG_SOFTMAX  The Python method log_softmax (keywords: dim).
+            %LOG_SOFTMAX  The Python method log_softmax (keywords: dim). Append a log-softmax over axis `dim` (counted with the batch axis): x minus the log of the sum of exp(x) over that axis. Returns the model.
+            %   dim: The axis, counted with the batch axis (PyTorch's dim) (int|float|bool|str|None|tuple|list, default
+            %     -1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log_softmax', varargin{:});
         end
 
         function varargout = layer_norm(obj, varargin)
-            %LAYER_NORM  The Python method layer_norm (keywords: eps).
+            %LAYER_NORM  The Python method layer_norm (keywords: eps). Append a layer normalization over the last axis, (x - mean) / sqrt(var + eps), with a learned scale and shift. Returns the model.
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('layer_norm', varargin{:});
         end
 
         function varargout = dropout(obj, varargin)
-            %DROPOUT  The Python method dropout (keywords: p).
+            %DROPOUT  The Python method dropout (keywords: p). Append a dropout layer: during fit each element is zeroed with probability `p` and the rest scaled by 1 / (1 - p), from the fit's seed; at prediction it passes the input through. Returns the model.
+            %   p: The probability of zeroing an element during fit, in [0, 1) (int|float|bool|str|None|tuple|list,
+            %     required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout', varargin{:});
         end
 
         function varargout = residual(obj, varargin)
-            %RESIDUAL  The Python method residual (keywords: source).
+            %RESIDUAL  The Python method residual (keywords: source). Append a residual connection: the output of the earlier layer `source` (-1: the model input) is added to the current output, which must have the same shape. Returns the model.
+            %   source: The earlier layer whose output is added (-1: the model input)
+            %     (int|float|bool|str|None|tuple|list, default -1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('residual', varargin{:});
         end
 
         function varargout = reshape_(obj, varargin)
-            %RESHAPE_  The Python method reshape (keywords: shape). Its core name is `reshape`.
+            %RESHAPE_  The Python method reshape (keywords: shape). Append a reshape of each sample to `shape` (1 to 6 positive integers, one of them may be -1 to take the rest); the batch axis is kept and the element count must not change. Returns the model. Its core name is `reshape`.
+            %   shape: The new sample shape: 1 to 6 positive integers, one of them may be -1
+            %     (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reshape', varargin{:});
         end
 
         function varargout = permute(obj, varargin)
-            %PERMUTE  The Python method permute (keywords: axes).
+            %PERMUTE  The Python method permute (keywords: axes). Append a permutation of each sample's axes into the order `axes`; the batch axis stays first. Returns the model.
+            %   axes: The order of the sample axes (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('permute', varargin{:});
         end
 
         function varargout = flatten(obj, varargin)
-            %FLATTEN  The Python method flatten.
+            %FLATTEN  The Python method flatten. Append a flatten layer: each sample's axes become one axis, (batch, ...) to (batch, features). Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('flatten', varargin{:});
         end
 
         function varargout = conv2d(obj, varargin)
-            %CONV2D  The Python method conv2d (keywords: out_channels, kernel_size, stride, padding, bias, groups).
+            %CONV2D  The Python method conv2d (keywords: out_channels, kernel_size, stride, padding, bias, groups). Append a 2-D convolution over (channels, height, width) samples with `out_channels` filters of size `kernel_size`, `stride`, zero `padding`, `groups` and an optional bias. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   kernel_size: The square window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between windows (int|float|bool|str|None|tuple|list, default 1).
+            %   padding: Zeros added on each side (int|float|bool|str|None|tuple|list, default 0).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv2d', varargin{:});
         end
 
         function varargout = max_pool2d(obj, varargin)
-            %MAX_POOL2D  The Python method max_pool2d (keywords: kernel_size, stride).
+            %MAX_POOL2D  The Python method max_pool2d (keywords: kernel_size, stride). Append a 2-D max pool: the maximum of each `kernel_size` square window, moved by `stride` (None: kernel_size). Returns the model.
+            %   kernel_size: The square window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between windows; None is kernel_size (int|float|bool|str|None|tuple|list, default
+            %     null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('max_pool2d', varargin{:});
         end
 
         function varargout = avg_pool2d(obj, varargin)
-            %AVG_POOL2D  The Python method avg_pool2d (keywords: kernel_size, stride).
+            %AVG_POOL2D  The Python method avg_pool2d (keywords: kernel_size, stride). Append a 2-D average pool: the mean of each `kernel_size` square window, moved by `stride` (None: kernel_size). Returns the model.
+            %   kernel_size: The square window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between windows; None is kernel_size (int|float|bool|str|None|tuple|list, default
+            %     null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('avg_pool2d', varargin{:});
         end
 
         function varargout = conv1d(obj, varargin)
-            %CONV1D  The Python method conv1d (keywords: out_channels, kernel_size, stride, padding, bias, groups).
+            %CONV1D  The Python method conv1d (keywords: out_channels, kernel_size, stride, padding, bias, groups). Append a 1-D convolution over (channels, length) samples with `out_channels` filters of width `kernel_size`, `stride`, zero `padding`, `groups` and an optional bias. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   kernel_size: The window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between windows (int|float|bool|str|None|tuple|list, default 1).
+            %   padding: Zeros added at both ends (int|float|bool|str|None|tuple|list, default 0).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv1d', varargin{:});
         end
 
         function varargout = max_pool1d(obj, varargin)
-            %MAX_POOL1D  The Python method max_pool1d (keywords: kernel_size, stride, padding).
+            %MAX_POOL1D  The Python method max_pool1d (keywords: kernel_size, stride, padding). Append a 1-D max pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with implicit `padding` at both ends. Returns the model.
+            %   kernel_size: The window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between windows; None is kernel_size (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   padding: Implicit padding at both ends, at most half of kernel_size (int|float|bool|str|None|tuple|list,
+            %     default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('max_pool1d', varargin{:});
         end
 
         function varargout = avg_pool1d(obj, varargin)
-            %AVG_POOL1D  The Python method avg_pool1d (keywords: kernel_size, stride, padding).
+            %AVG_POOL1D  The Python method avg_pool1d (keywords: kernel_size, stride, padding). Append a 1-D average pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with implicit zero `padding` at both ends. Returns the model.
+            %   kernel_size: The window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between windows; None is kernel_size (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   padding: Implicit zero padding at both ends, at most half of kernel_size
+            %     (int|float|bool|str|None|tuple|list, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('avg_pool1d', varargin{:});
         end
 
         function varargout = adaptive_avg_pool1d(obj, varargin)
-            %ADAPTIVE_AVG_POOL1D  The Python method adaptive_avg_pool1d (keywords: output_size).
+            %ADAPTIVE_AVG_POOL1D  The Python method adaptive_avg_pool1d (keywords: output_size). Append an adaptive 1-D average pool to a fixed output length `output_size`, the windows chosen from the input length. Returns the model.
+            %   output_size: The output length (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('adaptive_avg_pool1d', varargin{:});
         end
 
         function varargout = conv3d(obj, varargin)
-            %CONV3D  The Python method conv3d (keywords: out_channels, kernel_size, stride, padding, dilation, groups, bias).
+            %CONV3D  The Python method conv3d (keywords: out_channels, kernel_size, stride, padding, dilation, groups, bias). Append a 3-D convolution over (channels, depth, height, width) samples with `out_channels` filters of `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups` and an optional bias. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   kernel_size: The window: an integer or (depth, height, width) (int|float|bool|str|None|tuple|list,
+            %     required).
+            %   stride: The step: an integer or a triple (int|float|bool|str|None|tuple|list, default 1).
+            %   padding: An integer, a triple, 'valid' or 'same' (int|float|bool|str|None|tuple|list, default 0).
+            %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
+            %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv3d', varargin{:});
         end
 
         function varargout = max_pool3d(obj, varargin)
-            %MAX_POOL3D  The Python method max_pool3d (keywords: kernel_size, stride, padding, dilation, return_indices, ceil_mode).
+            %MAX_POOL3D  The Python method max_pool3d (keywords: kernel_size, stride, padding, dilation, return_indices, ceil_mode). Append a 3-D max pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with `padding` and `dilation`. Returns the model.
+            %   kernel_size: The window: an integer or a triple (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step; None is kernel_size (int|float|bool|str|None|tuple|list, default null).
+            %   padding: Implicit padding, at most half of the window (int|float|bool|str|None|tuple|list, default 0).
+            %   dilation: The spacing between window taps (int|float|bool|str|None|tuple|list, default 1).
+            %   return_indices: Must be False: the pooled values only (int|float|bool|str|None|tuple|list, default
+            %     false).
+            %   ceil_mode: Round the output size up (int|float|bool|str|None|tuple|list, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('max_pool3d', varargin{:});
         end
 
         function varargout = avg_pool3d(obj, varargin)
-            %AVG_POOL3D  The Python method avg_pool3d (keywords: kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override).
+            %AVG_POOL3D  The Python method avg_pool3d (keywords: kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override). Append a 3-D average pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with zero `padding`, `ceil_mode` and `count_include_pad` as PyTorch's. Returns the model.
+            %   kernel_size: The window: an integer or a triple (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step; None is kernel_size (int|float|bool|str|None|tuple|list, default null).
+            %   padding: Implicit zero padding, at most half of the window (int|float|bool|str|None|tuple|list, default
+            %     0).
+            %   ceil_mode: Round the output size up (int|float|bool|str|None|tuple|list, default false).
+            %   count_include_pad: Count the padding in the average (int|float|bool|str|None|tuple|list, default true).
+            %   divisor_override: The divisor instead of the window size (int|float|bool|str|None|tuple|list, default
+            %     null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('avg_pool3d', varargin{:});
         end
 
         function varargout = adaptive_avg_pool3d(obj, varargin)
-            %ADAPTIVE_AVG_POOL3D  The Python method adaptive_avg_pool3d (keywords: output_size).
+            %ADAPTIVE_AVG_POOL3D  The Python method adaptive_avg_pool3d (keywords: output_size). Append an adaptive 3-D average pool to the fixed output size `output_size`. Returns the model.
+            %   output_size: The output size: an integer or (depth, height, width) (int|float|bool|str|None|tuple|list,
+            %     required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('adaptive_avg_pool3d', varargin{:});
         end
 
         function varargout = conv_transpose3d(obj, varargin)
-            %CONV_TRANSPOSE3D  The Python method conv_transpose3d (keywords: out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation).
+            %CONV_TRANSPOSE3D  The Python method conv_transpose3d (keywords: out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation). Append a 3-D transposed convolution (the gradient of a convolution, which upsamples) with `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `dilation` and an optional bias, as PyTorch's ConvTranspose3d. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   kernel_size: The window: an integer or a triple (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between the input positions in the output (int|float|bool|str|None|tuple|list, default
+            %     1).
+            %   padding: Positions removed at both ends of each output axis (int|float|bool|str|None|tuple|list, default
+            %     0).
+            %   output_padding: Positions added at the end of each output axis, smaller than the stride (at most 127)
+            %     (int|float|bool|str|None|tuple|list, default 0).
+            %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   dilation: The spacing between kernel taps (at most 127) (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv_transpose3d', varargin{:});
         end
 
         function varargout = upsample3d(obj, varargin)
-            %UPSAMPLE3D  The Python method upsample3d (keywords: size, scale_factor, mode, align_corners).
+            %UPSAMPLE3D  The Python method upsample3d (keywords: size, scale_factor, mode, align_corners). Append a 3-D upsampling to `size` or by `scale_factor` (give one), with 'nearest' or 'trilinear' interpolation. Returns the model.
+            %   size: The output size: an integer or (depth, height, width) (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   scale_factor: One factor for every axis; give either size or scale_factor
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   mode: 'nearest' or 'trilinear' (int|float|bool|str|None|tuple|list, default "nearest").
+            %   align_corners: With 'trilinear': align the corner positions (int|float|bool|str|None|tuple|list, default
+            %     null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('upsample3d', varargin{:});
         end
 
         function varargout = batch_norm3d(obj, varargin)
-            %BATCH_NORM3D  The Python method batch_norm3d (keywords: num_features, eps, momentum, affine, track_running_stats).
+            %BATCH_NORM3D  The Python method batch_norm3d (keywords: num_features, eps, momentum, affine, track_running_stats). Append a batch normalization over the channels of 3-D samples: during fit each channel is normalized by the batch statistics and the running ones are updated with `momentum`; at prediction the running statistics are used. Returns the model.
+            %   num_features: Channels of the input (int|float|bool|str|None|tuple|list, required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
+            %     0.1).
+            %   affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
+            %   track_running_stats: Must be True: predict normalizes with the running statistics
+            %     (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batch_norm3d', varargin{:});
         end
 
         function varargout = instance_norm3d(obj, varargin)
-            %INSTANCE_NORM3D  The Python method instance_norm3d (keywords: num_features, eps, momentum, affine, track_running_stats).
+            %INSTANCE_NORM3D  The Python method instance_norm3d (keywords: num_features, eps, momentum, affine, track_running_stats). Append an instance normalization of 3-D samples: each channel of each sample is normalized by its own mean and variance, with an optional learned scale and shift. Returns the model.
+            %   num_features: Channels of the input (int|float|bool|str|None|tuple|list, required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
+            %     0.1).
+            %   affine: Learn a scale and shift (int|float|bool|str|None|tuple|list, default false).
+            %   track_running_stats: Keep running statistics for predict (int|float|bool|str|None|tuple|list, default
+            %     false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('instance_norm3d', varargin{:});
         end
 
         function varargout = branch(obj, varargin)
-            %BRANCH  The Python method branch (keywords: source).
+            %BRANCH  The Python method branch (keywords: source). Make the next layer read the output of the earlier layer `source` (-1: the model input) instead of the previous one. Returns the model.
+            %   source: The earlier layer whose output the next layer reads (-1: the model input)
+            %     (int|float|bool|str|None|tuple|list, default -1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('branch', varargin{:});
         end
 
         function varargout = concat(obj, varargin)
-            %CONCAT  The Python method concat (keywords: sources, axis).
+            %CONCAT  The Python method concat (keywords: sources, axis). Append a concatenation of the outputs of 1 to 6 earlier layers `sources` (-1: the model input) along the sample axis `axis`. Returns the model.
+            %   sources: 1 to 6 earlier layers (-1: the model input) (int|float|bool|str|None|tuple|list, required).
+            %   axis: The sample axis to join on (int|float|bool|str|None|tuple|list, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('concat', varargin{:});
         end
 
         function varargout = residual_block(obj, varargin)
-            %RESIDUAL_BLOCK  The Python method residual_block (keywords: body, shortcut).
+            %RESIDUAL_BLOCK  The Python method residual_block (keywords: body, shortcut). Append a residual block: the layers of the Sequential `body`, plus the layers of `shortcut` applied to the block's input (None: the input itself). The layers are copied, so later changes to `body` or `shortcut` do not reach this model. Returns the model.
+            %   body: The block's layers (a Sequential) (estimator, required).
+            %   shortcut: The shortcut's layers; None adds the block's input (estimator|None, default null).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('residual_block', varargin{:});
         end
 
         function varargout = parallel(obj, varargin)
-            %PARALLEL  The Python method parallel (keywords: branches).
+            %PARALLEL  The Python method parallel (keywords: branches). Append 1 to 6 parallel branches, each a Sequential reading this block's input, whose outputs are concatenated; their layers are copied into the model. Returns the model.
+            %   branches: The branches, each a Sequential reading the block's input; their outputs are concatenated
+            %     (estimator_list, required).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parallel', varargin{:});
         end
 
         function varargout = silu(obj, varargin)
-            %SILU  The Python method silu.
+            %SILU  The Python method silu. Append a SiLU (swish) activation, x * sigmoid(x) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('silu', varargin{:});
         end
 
         function varargout = gelu(obj, varargin)
-            %GELU  The Python method gelu (keywords: approximate).
+            %GELU  The Python method gelu (keywords: approximate). Append a GELU activation, x * Phi(x) with Phi the standard normal distribution function, or its tanh approximation with `approximate='tanh'`. Returns the model.
+            %   approximate: 'none' or 'tanh' (int|float|bool|str|None|tuple|list, default "none").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gelu', varargin{:});
         end
 
         function varargout = softplus(obj, varargin)
-            %SOFTPLUS  The Python method softplus.
+            %SOFTPLUS  The Python method softplus. Append a softplus activation, log(1 + exp(x)) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('softplus', varargin{:});
         end
 
         function varargout = identity(obj, varargin)
-            %IDENTITY  The Python method identity.
+            %IDENTITY  The Python method identity. Append an identity layer, which passes its input through unchanged. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('identity', varargin{:});
         end
 
         function varargout = leaky_relu(obj, varargin)
-            %LEAKY_RELU  The Python method leaky_relu (keywords: negative_slope).
+            %LEAKY_RELU  The Python method leaky_relu (keywords: negative_slope). Append a leaky ReLU activation: x where x > 0, else `negative_slope` * x. Returns the model.
+            %   negative_slope: The slope below zero; finite (int|float|bool|str|None|tuple|list, default 0.01).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('leaky_relu', varargin{:});
         end
 
         function varargout = elu(obj, varargin)
-            %ELU  The Python method elu (keywords: alpha).
+            %ELU  The Python method elu (keywords: alpha). Append an ELU activation: x where x > 0, else `alpha` * (exp(x) - 1). Returns the model.
+            %   alpha: The saturation value; finite (int|float|bool|str|None|tuple|list, default 1.0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('elu', varargin{:});
         end
 
         function varargout = prelu(obj, varargin)
-            %PRELU  The Python method prelu (keywords: num_parameters, init).
+            %PRELU  The Python method prelu (keywords: num_parameters, init). Append a PReLU activation: x where x > 0, else a learned slope times x, with one slope or one per channel (`num_parameters`), starting at `init`. Returns the model.
+            %   num_parameters: 1, or one slope per channel (int|float|bool|str|None|tuple|list, default 1).
+            %   init: The initial slope, greater than -1 (int|float|bool|str|None|tuple|list, default 0.25).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('prelu', varargin{:});
         end
 
         function varargout = mish(obj, varargin)
-            %MISH  The Python method mish.
+            %MISH  The Python method mish. Append a Mish activation, x * tanh(softplus(x)) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mish', varargin{:});
         end
 
         function varargout = hardswish(obj, varargin)
-            %HARDSWISH  The Python method hardswish.
+            %HARDSWISH  The Python method hardswish. Append a hard swish activation, x * relu6(x + 3) / 6 elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('hardswish', varargin{:});
         end
 
         function varargout = hardsigmoid(obj, varargin)
-            %HARDSIGMOID  The Python method hardsigmoid.
+            %HARDSIGMOID  The Python method hardsigmoid. Append a hard sigmoid activation, relu6(x + 3) / 6 elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('hardsigmoid', varargin{:});
         end
 
         function varargout = relu6(obj, varargin)
-            %RELU6  The Python method relu6.
+            %RELU6  The Python method relu6. Append a ReLU6 activation, min(max(x, 0), 6) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('relu6', varargin{:});
         end
 
         function varargout = hardtanh(obj, varargin)
-            %HARDTANH  The Python method hardtanh (keywords: min_val, max_val).
+            %HARDTANH  The Python method hardtanh (keywords: min_val, max_val). Append a hardtanh activation, x clipped to [`min_val`, `max_val`]. Returns the model.
+            %   min_val: The lower bound (int|float|bool|str|None|tuple|list, default -1.0).
+            %   max_val: The upper bound, greater than min_val (int|float|bool|str|None|tuple|list, default 1.0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('hardtanh', varargin{:});
         end
 
         function varargout = selu(obj, varargin)
-            %SELU  The Python method selu.
+            %SELU  The Python method selu. Append a SELU activation, scale * (max(0, x) + min(0, alpha * (exp(x) - 1))) with PyTorch's fixed alpha and scale. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('selu', varargin{:});
         end
 
         function varargout = celu(obj, varargin)
-            %CELU  The Python method celu (keywords: alpha).
+            %CELU  The Python method celu (keywords: alpha). Append a CELU activation, max(0, x) + min(0, `alpha` * (exp(x / alpha) - 1)). Returns the model.
+            %   alpha: The scale; finite and not 0 (int|float|bool|str|None|tuple|list, default 1.0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('celu', varargin{:});
         end
 
         function varargout = softsign(obj, varargin)
-            %SOFTSIGN  The Python method softsign.
+            %SOFTSIGN  The Python method softsign. Append a softsign activation, x / (1 + |x|) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('softsign', varargin{:});
         end
 
         function varargout = tanhshrink(obj, varargin)
-            %TANHSHRINK  The Python method tanhshrink.
+            %TANHSHRINK  The Python method tanhshrink. Append a tanhshrink activation, x - tanh(x) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('tanhshrink', varargin{:});
         end
 
         function varargout = logsigmoid(obj, varargin)
-            %LOGSIGMOID  The Python method logsigmoid.
+            %LOGSIGMOID  The Python method logsigmoid. Append a log-sigmoid activation, log(1 / (1 + exp(-x))) elementwise. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('logsigmoid', varargin{:});
         end
 
         function varargout = hardshrink(obj, varargin)
-            %HARDSHRINK  The Python method hardshrink (keywords: lambd).
+            %HARDSHRINK  The Python method hardshrink (keywords: lambd). Append a hard shrink: x where |x| > `lambd`, else 0. Returns the model.
+            %   lambd: The threshold; finite (int|float|bool|str|None|tuple|list, default 0.5).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('hardshrink', varargin{:});
         end
 
         function varargout = softshrink(obj, varargin)
-            %SOFTSHRINK  The Python method softshrink (keywords: lambd).
+            %SOFTSHRINK  The Python method softshrink (keywords: lambd). Append a soft shrink: x - `lambd` above lambd, x + lambd below -lambd, else 0. Returns the model.
+            %   lambd: The threshold; finite, 0 or greater (int|float|bool|str|None|tuple|list, default 0.5).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('softshrink', varargin{:});
         end
 
         function varargout = threshold(obj, varargin)
-            %THRESHOLD  The Python method threshold (keywords: threshold, value).
+            %THRESHOLD  The Python method threshold (keywords: threshold, value). Append a threshold: x where x > `threshold`, else `value`. Returns the model.
+            %   threshold: The threshold (int|float|bool|str|None|tuple|list, required).
+            %   value: The value written at or below the threshold (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('threshold', varargin{:});
         end
 
         function varargout = softmin(obj, varargin)
-            %SOFTMIN  The Python method softmin (keywords: dim).
+            %SOFTMIN  The Python method softmin (keywords: dim). Append a softmin over axis `dim` (counted with the batch axis): the softmax of -x. Returns the model.
+            %   dim: The axis, counted with the batch axis (int|float|bool|str|None|tuple|list, default -1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('softmin', varargin{:});
         end
 
         function varargout = glu(obj, varargin)
-            %GLU  The Python method glu (keywords: dim).
+            %GLU  The Python method glu (keywords: dim). Append a gated linear unit: axis `dim` is split into halves a and b and the output is a * sigmoid(b), half the size along that axis. Returns the model.
+            %   dim: The axis split in two, counted with the batch axis (int|float|bool|str|None|tuple|list, default
+            %     -1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('glu', varargin{:});
         end
 
         function varargout = rms_norm(obj, varargin)
-            %RMS_NORM  The Python method rms_norm (keywords: eps).
+            %RMS_NORM  The Python method rms_norm (keywords: eps). Append an RMS normalization over the last axis, x / sqrt(mean(x^2) + eps), with a learned scale. Returns the model.
+            %   eps: Added to the mean square; positive (int|float|bool|str|None|tuple|list, default 1e-06).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rms_norm', varargin{:});
         end
 
         function varargout = rotary(obj, varargin)
-            %ROTARY  The Python method rotary (keywords: head_dim, theta).
+            %ROTARY  The Python method rotary (keywords: head_dim, theta). Append rotary position embeddings: each head of size `head_dim` is rotated by its position with frequencies from base `theta`. Returns the model.
+            %   head_dim: The size of one head, at least 2 (int|float|bool|str|None|tuple|list, required).
+            %   theta: The base of the rotation frequencies; positive (int|float|bool|str|None|tuple|list, default
+            %     10000.0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rotary', varargin{:});
         end
 
         function varargout = multiply(obj, varargin)
-            %MULTIPLY  The Python method multiply (keywords: source).
+            %MULTIPLY  The Python method multiply (keywords: source). Append an elementwise product of the current output with the output of the earlier layer `source` (-1: the model input). Returns the model.
+            %   source: The earlier layer whose output multiplies the current one (-1: the model input)
+            %     (int|float|bool|str|None|tuple|list, default -1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('multiply', varargin{:});
         end
 
         function varargout = narrow(obj, varargin)
-            %NARROW  The Python method narrow (keywords: axis, start, length).
+            %NARROW  The Python method narrow (keywords: axis, start, length). Append a slice of each sample: `length` positions from `start` along the sample axis `axis`. Returns the model.
+            %   axis: The sample axis (int|float|bool|str|None|tuple|list, required).
+            %   start: The first position kept (int|float|bool|str|None|tuple|list, required).
+            %   length: The positions kept (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('narrow', varargin{:});
         end
 
         function varargout = embedding(obj, varargin)
-            %EMBEDDING  The Python method embedding (keywords: num_embeddings, embedding_dim).
+            %EMBEDDING  The Python method embedding (keywords: num_embeddings, embedding_dim). Append an embedding table of `num_embeddings` rows of size `embedding_dim`: each integer token id of the input is replaced by its row. Returns the model.
+            %   num_embeddings: The vocabulary size (int|float|bool|str|None|tuple|list, required).
+            %   embedding_dim: The size of one embedding vector (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('embedding', varargin{:});
         end
 
         function varargout = attention(obj, varargin)
-            %ATTENTION  The Python method attention (keywords: heads, kv_heads, rotary, theta, window, causal).
+            %ATTENTION  The Python method attention (keywords: heads, kv_heads, rotary, theta, window, causal). Append a causal self-attention layer over the sequence axis with `heads` query heads and `kv_heads` key and value heads (grouped-query attention), optional rotary embeddings and an optional sliding window. Returns the model.
+            %   heads: The query heads (int|float|bool|str|None|tuple|list, required).
+            %   kv_heads: The key / value heads; None is heads (int|float|bool|str|None|tuple|list, default null).
+            %   rotary: Apply rotary position embeddings (int|float|bool|str|None|tuple|list, default true).
+            %   theta: The rotary base; positive (int|float|bool|str|None|tuple|list, default 10000.0).
+            %   window: A sliding window length (0: none) (int|float|bool|str|None|tuple|list, default 0).
+            %   causal: Mask the future positions (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('attention', varargin{:});
         end
 
         function varargout = lstm(obj, varargin)
-            %LSTM  The Python method lstm (keywords: hidden_size, num_layers, bidirectional, dropout, output, proj_size).
+            %LSTM  The Python method lstm (keywords: hidden_size, num_layers, bidirectional, dropout, output, proj_size). Append an LSTM over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.
+            %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
+            %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
+            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default
+            %     0.0).
+            %   output: 'sequence' (every step's state) or 'final' (int|float|bool|str|None|tuple|list, default
+            %     "sequence").
+            %   proj_size: A projected LSTM's output size (0: none) (int|float|bool|str|None|tuple|list, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lstm', varargin{:});
         end
 
         function varargout = gru(obj, varargin)
-            %GRU  The Python method gru (keywords: hidden_size, num_layers, bidirectional, dropout, output).
+            %GRU  The Python method gru (keywords: hidden_size, num_layers, bidirectional, dropout, output). Append a GRU over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.
+            %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
+            %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
+            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default
+            %     0.0).
+            %   output: 'sequence' (every step's state) or 'final' (int|float|bool|str|None|tuple|list, default
+            %     "sequence").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gru', varargin{:});
         end
 
         function varargout = rnn(obj, varargin)
-            %RNN  The Python method rnn (keywords: hidden_size, num_layers, bidirectional, dropout, output).
+            %RNN  The Python method rnn (keywords: hidden_size, num_layers, bidirectional, dropout, output). Append an Elman recurrent layer over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.
+            %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
+            %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
+            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default
+            %     0.0).
+            %   output: 'sequence' (every step's state) or 'final' (int|float|bool|str|None|tuple|list, default
+            %     "sequence").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rnn', varargin{:});
         end
 
         function varargout = batch_norm1d(obj, varargin)
-            %BATCH_NORM1D  The Python method batch_norm1d (keywords: num_features, eps, momentum, affine, track_running_stats).
+            %BATCH_NORM1D  The Python method batch_norm1d (keywords: num_features, eps, momentum, affine, track_running_stats). Append a batch normalization over the features (channels) of 1-D samples: batch statistics during fit, updating the running ones with `momentum`; the running statistics at prediction. Returns the model.
+            %   num_features: Features (channels) of the input (int|float|bool|str|None|tuple|list, required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
+            %     0.1).
+            %   affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
+            %   track_running_stats: Must be True: predict normalizes with the running statistics
+            %     (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batch_norm1d', varargin{:});
         end
 
         function varargout = batch_norm2d(obj, varargin)
-            %BATCH_NORM2D  The Python method batch_norm2d (keywords: num_features, eps, momentum, affine, track_running_stats).
+            %BATCH_NORM2D  The Python method batch_norm2d (keywords: num_features, eps, momentum, affine, track_running_stats). Append a batch normalization over the channels of 2-D samples: batch statistics during fit, updating the running ones with `momentum`; the running statistics at prediction. Returns the model.
+            %   num_features: Channels of the input (int|float|bool|str|None|tuple|list, required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
+            %     0.1).
+            %   affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
+            %   track_running_stats: Must be True: predict normalizes with the running statistics
+            %     (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batch_norm2d', varargin{:});
         end
 
         function varargout = group_norm(obj, varargin)
-            %GROUP_NORM  The Python method group_norm (keywords: num_groups, num_channels, eps, affine).
+            %GROUP_NORM  The Python method group_norm (keywords: num_groups, num_channels, eps, affine). Append a group normalization: the channels are split into `num_groups` groups and each group of each sample is normalized by its own mean and variance, with an optional learned scale and shift per channel. Returns the model.
+            %   num_groups: The channel groups (int|float|bool|str|None|tuple|list, required).
+            %   num_channels: Channels of the input, divisible by num_groups (int|float|bool|str|None|tuple|list,
+            %     required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   affine: Learn a scale and shift per channel (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('group_norm', varargin{:});
         end
 
         function varargout = instance_norm1d(obj, varargin)
-            %INSTANCE_NORM1D  The Python method instance_norm1d (keywords: num_features, eps, momentum, affine, track_running_stats).
+            %INSTANCE_NORM1D  The Python method instance_norm1d (keywords: num_features, eps, momentum, affine, track_running_stats). Append an instance normalization of 1-D samples: each channel of each sample is normalized by its own mean and variance, with an optional learned scale and shift. Returns the model.
+            %   num_features: Channels of the input (int|float|bool|str|None|tuple|list, required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
+            %     0.1).
+            %   affine: Learn a scale and shift (int|float|bool|str|None|tuple|list, default false).
+            %   track_running_stats: Keep running statistics for predict (int|float|bool|str|None|tuple|list, default
+            %     false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('instance_norm1d', varargin{:});
         end
 
         function varargout = instance_norm2d(obj, varargin)
-            %INSTANCE_NORM2D  The Python method instance_norm2d (keywords: num_features, eps, momentum, affine, track_running_stats).
+            %INSTANCE_NORM2D  The Python method instance_norm2d (keywords: num_features, eps, momentum, affine, track_running_stats). Append an instance normalization of 2-D samples: each channel of each sample is normalized by its own mean and variance, with an optional learned scale and shift. Returns the model.
+            %   num_features: Channels of the input (int|float|bool|str|None|tuple|list, required).
+            %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
+            %     0.1).
+            %   affine: Learn a scale and shift (int|float|bool|str|None|tuple|list, default false).
+            %   track_running_stats: Keep running statistics for predict (int|float|bool|str|None|tuple|list, default
+            %     false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('instance_norm2d', varargin{:});
         end
 
         function varargout = flip(obj, varargin)
-            %FLIP  The Python method flip (keywords: dims).
+            %FLIP  The Python method flip (keywords: dims). Append a reversal of the axes `dims` (counted with the batch axis, as torch.flip). Returns the model.
+            %   dims: The axes to reverse, counted with the batch axis (torch.flip's dims)
+            %     (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('flip', varargin{:});
         end
 
         function varargout = afno2d(obj, varargin)
-            %AFNO2D  The Python method afno2d (keywords: hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor).
+            %AFNO2D  The Python method afno2d (keywords: hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor). Append an adaptive Fourier neural operator block over 2-D samples with `hidden_size` channels in the last axis: a 2-D Fourier transform, a block-diagonal MLP of `num_blocks` blocks on the kept modes, soft shrinkage and the inverse transform. Returns the model.
+            %   hidden_size: Channels of the input (its last axis) (int|float|bool|str|None|tuple|list, required).
+            %   num_blocks: Diagonal blocks of the MLP; divides hidden_size (int|float|bool|str|None|tuple|list, default
+            %     8).
+            %   sparsity_threshold: The soft shrinkage threshold (int|float|bool|str|None|tuple|list, default 0.01).
+            %   hard_thresholding_fraction: The fraction of modes kept, in [0, 1] (int|float|bool|str|None|tuple|list,
+            %     default 1).
+            %   hidden_size_factor: The MLP's hidden width per block, as a multiple of the block size
+            %     (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('afno2d', varargin{:});
         end
 
         function varargout = selective_scan(obj, varargin)
-            %SELECTIVE_SCAN  The Python method selective_scan (keywords: d_state).
+            %SELECTIVE_SCAN  The Python method selective_scan (keywords: d_state). Append a selective state-space scan (the Mamba-1 recurrence) over the sequence axis with state size `d_state`. Returns the model.
+            %   d_state: The state size: 4, 8 or 16 (int|float|bool|str|None|tuple|list, default 16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('selective_scan', varargin{:});
         end
 
         function varargout = ssd_scan(obj, varargin)
-            %SSD_SCAN  The Python method ssd_scan (keywords: heads).
+            %SSD_SCAN  The Python method ssd_scan (keywords: heads). Append a state-space duality scan (the Mamba-2 recurrence) over the sequence axis with `heads` heads. Returns the model.
+            %   heads: The SSD heads (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('ssd_scan', varargin{:});
         end
 
         function varargout = trapezoid_scan(obj, varargin)
-            %TRAPEZOID_SCAN  The Python method trapezoid_scan (keywords: heads, d_state).
+            %TRAPEZOID_SCAN  The Python method trapezoid_scan (keywords: heads, d_state). Append a trapezoidal state-space scan (the Mamba-3 recurrence) over the sequence axis with `heads` heads and state size `d_state`. Returns the model.
+            %   heads: The heads (int|float|bool|str|None|tuple|list, required).
+            %   d_state: The state size (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('trapezoid_scan', varargin{:});
         end
 
         function varargout = lm_head(obj, varargin)
-            %LM_HEAD  The Python method lm_head (keywords: vocab, tie).
+            %LM_HEAD  The Python method lm_head (keywords: vocab, tie). Append a language-model head: a projection of the last axis to `vocab` logits, or, with `tie`, the transpose of the table of that earlier embedding layer. Returns the model.
+            %   vocab: The vocabulary size; None with tie takes the embedding's (int|float|bool|str|None|tuple|list,
+            %     default null).
+            %   tie: The index of an earlier embedding layer whose table the head reads
+            %     (int|float|bool|str|None|tuple|list, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lm_head', varargin{:});
         end
 
         function varargout = mamba1_block(obj, varargin)
-            %MAMBA1_BLOCK  The Python method mamba1_block.
+            %MAMBA1_BLOCK  The Python method mamba1_block. Append a Mamba-1 block (normalization, the selective state-space mixer and a residual connection) over the sequence axis, keeping the feature size. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mamba1_block', varargin{:});
         end
 
         function varargout = mamba2_block(obj, varargin)
-            %MAMBA2_BLOCK  The Python method mamba2_block (keywords: dt_limit).
+            %MAMBA2_BLOCK  The Python method mamba2_block (keywords: dt_limit). Append a Mamba-2 block over the sequence axis, keeping the feature size, its step size clamped to `dt_limit`. Returns the model.
+            %   dt_limit: The (lo, hi) clamp of the step size; hi may be inf (int|float|bool|str|None|tuple|list,
+            %     default [0.0, 1e+308]).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mamba2_block', varargin{:});
         end
 
         function varargout = mamba3_block(obj, varargin)
-            %MAMBA3_BLOCK  The Python method mamba3_block.
+            %MAMBA3_BLOCK  The Python method mamba3_block. Append a Mamba-3 block over the sequence axis, keeping the feature size. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mamba3_block', varargin{:});
         end
 
         function varargout = transformer_block(obj, varargin)
-            %TRANSFORMER_BLOCK  The Python method transformer_block (keywords: n_heads, intermediate_size, n_kv_heads, window, rope_theta, rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap).
+            %TRANSFORMER_BLOCK  The Python method transformer_block (keywords: n_heads, intermediate_size, n_kv_heads, window, rope_theta, rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap). Append a decoder transformer block: a normalization, causal attention with `n_heads` query and `n_kv_heads` key and value heads, rotary embeddings and an optional window, then a normalization and a gated MLP of width `intermediate_size`, each with a residual connection. Returns the model.
+            %   n_heads: The query heads (int|float|bool|str|None|tuple|list, required).
+            %   intermediate_size: The MLP's hidden width (int|float|bool|str|None|tuple|list, required).
+            %   n_kv_heads: The key / value heads; None is n_heads (int|float|bool|str|None|tuple|list, default null).
+            %   window: A sliding attention window (0: none) (int|float|bool|str|None|tuple|list, default 0).
+            %   rope_theta: The rotary base (int|float|bool|str|None|tuple|list, default 10000.0).
+            %   rope_dim: The rotated dimensions of a head; None: all (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   rope_scaling: Must be None (TransformerBlock takes it) (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   qkv_bias: A bias on the query, key and value projections (int|float|bool|str|None|tuple|list, default
+            %     false).
+            %   o_bias: A bias on the output projection (int|float|bool|str|None|tuple|list, default false).
+            %   norm: 'rmsnorm', 'layernorm' or 'rmsnorm_offset' (int|float|bool|str|None|tuple|list, default
+            %     "rmsnorm").
+            %   norm_eps: The norm's epsilon (int|float|bool|str|None|tuple|list, default 1e-06).
+            %   norm_bias: A bias in the norms (int|float|bool|str|None|tuple|list, default false).
+            %   mlp: 'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh' (int|float|bool|str|None|tuple|list, default
+            %     "swiglu").
+            %   mlp_bias: Biases in the MLP (int|float|bool|str|None|tuple|list, default false).
+            %   qk_norm: Normalize the queries and keys (int|float|bool|str|None|tuple|list, default false).
+            %   attn_softcap: Must be None (TransformerBlock takes it) (int|float|bool|str|None|tuple|list, default
+            %     null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_block', varargin{:});
         end
 
         function varargout = moe(obj, varargin)
-            %MOE  The Python method moe (keywords: intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act).
+            %MOE  The Python method moe (keywords: intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act). Append a mixture-of-experts feed-forward layer: each token goes to its `top_k` of `num_experts` experts (gated MLPs of width `intermediate_size`), whose outputs are weighted by the router. Returns the model.
+            %   intermediate_size: Each expert's hidden width (int|float|bool|str|None|tuple|list, required).
+            %   num_experts: The experts (int|float|bool|str|None|tuple|list, default 8).
+            %   top_k: Experts per token (int|float|bool|str|None|tuple|list, default 2).
+            %   norm_topk_prob: Renormalize the chosen experts' weights (int|float|bool|str|None|tuple|list, default
+            %     true).
+            %   hidden_act: 'silu' only (int|float|bool|str|None|tuple|list, default "silu").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('moe', varargin{:});
         end
 
         function varargout = gcn_conv(obj, varargin)
-            %GCN_CONV  The Python method gcn_conv (keywords: out_channels, improved, add_self_loops, normalize, bias).
+            %GCN_CONV  The Python method gcn_conv (keywords: out_channels, improved, add_self_loops, normalize, bias). Append a graph convolution (Kipf and Welling) with `out_channels` outputs over the graph given to fit and predict: neighbor features averaged with symmetric degree normalization, optional self loops and bias. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   improved: Self loops of weight 2 (int|float|bool|str|None|tuple|list, default false).
+            %   add_self_loops: Add self loops (int|float|bool|str|None|tuple|list, default true).
+            %   normalize: Symmetric degree normalization (int|float|bool|str|None|tuple|list, default true).
+            %   bias: Add a learned bias (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gcn_conv', varargin{:});
         end
 
         function varargout = sage_conv(obj, varargin)
-            %SAGE_CONV  The Python method sage_conv (keywords: out_channels, bias).
+            %SAGE_CONV  The Python method sage_conv (keywords: out_channels, bias). Append a GraphSAGE convolution with `out_channels` outputs: a node's own features and the mean of its neighbors' features, each projected and summed. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   bias: Add a learned bias (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sage_conv', varargin{:});
         end
 
         function varargout = gat_conv(obj, varargin)
-            %GAT_CONV  The Python method gat_conv (keywords: out_channels, heads, concat, negative_slope, add_self_loops, bias).
+            %GAT_CONV  The Python method gat_conv (keywords: out_channels, heads, concat, negative_slope, add_self_loops, bias). Append a graph attention convolution with `heads` heads of `out_channels` each, the neighbors weighted by attention scores with a leaky ReLU of slope `negative_slope`; the heads are joined or averaged (`concat`). Returns the model.
+            %   out_channels: Channels of the output per head (int|float|bool|str|None|tuple|list, required).
+            %   heads: Attention heads (int|float|bool|str|None|tuple|list, default 1).
+            %   concat: Join the heads (else average them) (int|float|bool|str|None|tuple|list, default true).
+            %   negative_slope: The leaky ReLU slope of the attention scores (int|float|bool|str|None|tuple|list,
+            %     default 0.2).
+            %   add_self_loops: Add self loops (int|float|bool|str|None|tuple|list, default true).
+            %   bias: Add a learned bias (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gat_conv', varargin{:});
         end
 
         function varargout = gin_conv(obj, varargin)
-            %GIN_CONV  The Python method gin_conv (keywords: hidden_channels, out_channels, eps).
+            %GIN_CONV  The Python method gin_conv (keywords: hidden_channels, out_channels, eps). Append a graph isomorphism convolution: (1 + `eps`) times a node's features plus the sum of its neighbors', through a two-layer MLP of width `hidden_channels` to `out_channels`. Returns the model.
+            %   hidden_channels: The MLP's hidden width (int|float|bool|str|None|tuple|list, required).
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   eps: The weight of the node's own features beyond 1 (int|float|bool|str|None|tuple|list, default 0.0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gin_conv', varargin{:});
         end
 
         function varargout = spectral_conv1d(obj, varargin)
-            %SPECTRAL_CONV1D  The Python method spectral_conv1d (keywords: out_channels, modes).
+            %SPECTRAL_CONV1D  The Python method spectral_conv1d (keywords: out_channels, modes). Append a 1-D spectral convolution (a Fourier neural operator layer): a Fourier transform along the length, a learned complex weight on the first `modes` frequencies to `out_channels`, and the inverse transform. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   modes: The Fourier modes kept (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('spectral_conv1d', varargin{:});
         end
 
         function varargout = gated(obj, varargin)
-            %GATED  The Python method gated (keywords: gate, up).
+            %GATED  The Python method gated (keywords: gate, up). Append a gated block, gate(h) * up(h), where `gate` and `up` are Sequentials reading the block's input; their layers are copied into the model. Returns the model.
+            %   gate: The gate's layers (estimator, required).
+            %   up: The up path's layers (estimator, required).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gated', varargin{:});
         end
 
         function varargout = multihead_attention(obj, varargin)
-            %MULTIHEAD_ATTENTION  The Python method multihead_attention (keywords: embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first, source, is_causal, attn_mask, key_padding_mask).
+            %MULTIHEAD_ATTENTION  The Python method multihead_attention (keywords: embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first, source, is_causal, attn_mask, key_padding_mask). Append multi-head attention as PyTorch's MultiheadAttention with batch_first: `num_heads` heads over width `embed_dim`, self-attention or keys and values from the earlier layer `source`, with optional causal and key-padding masks and dropout on the weights. Returns the model.
+            %   embed_dim: The model width (int|float|bool|str|None|tuple|list, required).
+            %   num_heads: The heads; divides embed_dim (int|float|bool|str|None|tuple|list, required).
+            %   dropout: Dropout on the attention weights (int|float|bool|str|None|tuple|list, default 0.0).
+            %   bias: Biases on the projections (int|float|bool|str|None|tuple|list, default true).
+            %   add_bias_kv: Must be False (int|float|bool|str|None|tuple|list, default false).
+            %   add_zero_attn: Must be False (int|float|bool|str|None|tuple|list, default false).
+            %   kdim: The keys' width (with source) (int|float|bool|str|None|tuple|list, default null).
+            %   vdim: The values' width, equal to kdim (int|float|bool|str|None|tuple|list, default null).
+            %   batch_first: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   source: The earlier layer the keys and values read (None: self-attention)
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
+            %   attn_mask: None or 'causal' (int|float|bool|str|None|tuple|list, default null).
+            %   key_padding_mask: Mask the padded keys (the fit's lengths) (int|float|bool|str|None|tuple|list, default
+            %     false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('multihead_attention', varargin{:});
         end
 
         function varargout = positional_encoding(obj, varargin)
-            %POSITIONAL_ENCODING  The Python method positional_encoding (keywords: d_model, dropout, max_len).
+            %POSITIONAL_ENCODING  The Python method positional_encoding (keywords: d_model, dropout, max_len). Append the fixed sinusoidal positional encoding of width `d_model` for up to `max_len` positions, added to the input, followed by dropout. Returns the model.
+            %   d_model: The model width; even (int|float|bool|str|None|tuple|list, required).
+            %   dropout: Dropout after the encoding (int|float|bool|str|None|tuple|list, default 0.1).
+            %   max_len: The longest sequence, at most 8192 (int|float|bool|str|None|tuple|list, default 5000).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('positional_encoding', varargin{:});
         end
 
         function varargout = transformer_encoder_layer(obj, varargin)
-            %TRANSFORMER_ENCODER_LAYER  The Python method transformer_encoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, is_causal, key_padding_mask).
+            %TRANSFORMER_ENCODER_LAYER  The Python method transformer_encoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, is_causal, key_padding_mask). Append a transformer encoder layer as PyTorch's TransformerEncoderLayer with batch_first: self-attention with `nhead` heads and a feed-forward block of width `dim_feedforward`, each with dropout, a residual connection and a layer norm (before or after, `norm_first`). Returns the model.
+            %   d_model: The model width (int|float|bool|str|None|tuple|list, required).
+            %   nhead: The heads; divides d_model (int|float|bool|str|None|tuple|list, required).
+            %   dim_feedforward: The feed-forward width (int|float|bool|str|None|tuple|list, default 2048).
+            %   dropout: Dropout (int|float|bool|str|None|tuple|list, default 0.1).
+            %   activation: 'relu' or 'gelu' (int|float|bool|str|None|tuple|list, default "relu").
+            %   layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   batch_first: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
+            %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
+            %   key_padding_mask: Mask the padded keys (int|float|bool|str|None|tuple|list, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_encoder_layer', varargin{:});
         end
 
         function varargout = transformer_decoder_layer(obj, varargin)
-            %TRANSFORMER_DECODER_LAYER  The Python method transformer_decoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, memory, tgt_is_causal, tgt_key_padding_mask, memory_key_padding_mask).
+            %TRANSFORMER_DECODER_LAYER  The Python method transformer_decoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, memory, tgt_is_causal, tgt_key_padding_mask, memory_key_padding_mask). Append a transformer decoder layer as PyTorch's TransformerDecoderLayer with batch_first: self-attention, cross-attention to the output of the earlier layer `memory`, and a feed-forward block, each with dropout, a residual connection and a layer norm. Returns the model.
+            %   d_model: The model width (int|float|bool|str|None|tuple|list, required).
+            %   nhead: The heads; divides d_model (int|float|bool|str|None|tuple|list, required).
+            %   dim_feedforward: The feed-forward width (int|float|bool|str|None|tuple|list, default 2048).
+            %   dropout: Dropout (int|float|bool|str|None|tuple|list, default 0.1).
+            %   activation: 'relu' or 'gelu' (int|float|bool|str|None|tuple|list, default "relu").
+            %   layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
+            %   batch_first: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
+            %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   memory: The earlier layer the cross-attention reads (None: set by transformer_decoder)
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   tgt_is_causal: Mask the future positions of the self-attention (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   tgt_key_padding_mask: Mask the padded keys of the self-attention (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   memory_key_padding_mask: Mask the padded keys of the cross-attention
+            %     (int|float|bool|str|None|tuple|list, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_decoder_layer', varargin{:});
         end
 
         function varargout = transformer_encoder(obj, varargin)
-            %TRANSFORMER_ENCODER  The Python method transformer_encoder (keywords: encoder_layer, num_layers, norm).
+            %TRANSFORMER_ENCODER  The Python method transformer_encoder (keywords: encoder_layer, num_layers, norm). Append `num_layers` copies of the encoder layer held by the Sequential `encoder_layer`, then the layers of `norm` when given. Returns the model.
+            %   encoder_layer: A Sequential holding one transformer_encoder_layer (estimator, required).
+            %   num_layers: How many copies to stack (int, required).
+            %   norm: Layers added after the stack (a final layer_norm) (estimator|None, default null).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_encoder', varargin{:});
         end
 
         function varargout = transformer_decoder(obj, varargin)
-            %TRANSFORMER_DECODER  The Python method transformer_decoder (keywords: decoder_layer, num_layers, memory, norm).
+            %TRANSFORMER_DECODER  The Python method transformer_decoder (keywords: decoder_layer, num_layers, memory, norm). Append `num_layers` copies of the decoder layer held by the Sequential `decoder_layer`, each cross-attending to the output of layer `memory` (-1: the model input), then the layers of `norm` when given. Returns the model.
+            %   decoder_layer: A Sequential holding one transformer_decoder_layer built without memory (estimator,
+            %     required).
+            %   num_layers: How many copies to stack (int, required).
+            %   memory: The layer index (or -1, the model input) the cross-attention reads (int|None, required).
+            %   norm: Layers added after the stack (estimator|None, default null).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_decoder', varargin{:});
         end
 
         function varargout = conv_transpose1d(obj, varargin)
-            %CONV_TRANSPOSE1D  The Python method conv_transpose1d (keywords: out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation).
+            %CONV_TRANSPOSE1D  The Python method conv_transpose1d (keywords: out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation). Append a 1-D transposed convolution (which upsamples) with `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `dilation` and an optional bias, as PyTorch's ConvTranspose1d. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   kernel_size: The window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between the input positions in the output (int|float|bool|str|None|tuple|list, default
+            %     1).
+            %   padding: Positions removed at both ends of the output (int|float|bool|str|None|tuple|list, default 0).
+            %   output_padding: Positions added at the end, smaller than the stride (int|float|bool|str|None|tuple|list,
+            %     default 0).
+            %   groups: Channel groups; divides out_channels (int|float|bool|str|None|tuple|list, default 1).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv_transpose1d', varargin{:});
         end
 
         function varargout = conv_transpose2d(obj, varargin)
-            %CONV_TRANSPOSE2D  The Python method conv_transpose2d (keywords: out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation).
+            %CONV_TRANSPOSE2D  The Python method conv_transpose2d (keywords: out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation). Append a 2-D transposed convolution (which upsamples) with `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `dilation` and an optional bias, as PyTorch's ConvTranspose2d. Returns the model.
+            %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
+            %   kernel_size: The square window (int|float|bool|str|None|tuple|list, required).
+            %   stride: The step between the input positions in the output (int|float|bool|str|None|tuple|list, default
+            %     1).
+            %   padding: Positions removed at both ends of each output axis (int|float|bool|str|None|tuple|list, default
+            %     0).
+            %   output_padding: Positions added at the end of each axis, smaller than the stride
+            %     (int|float|bool|str|None|tuple|list, default 0).
+            %   groups: Channel groups; divides out_channels (int|float|bool|str|None|tuple|list, default 1).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv_transpose2d', varargin{:});
         end
 
         function varargout = adaptive_avg_pool2d(obj, varargin)
-            %ADAPTIVE_AVG_POOL2D  The Python method adaptive_avg_pool2d (keywords: output_size).
+            %ADAPTIVE_AVG_POOL2D  The Python method adaptive_avg_pool2d (keywords: output_size). Append an adaptive 2-D average pool to the fixed output size `output_size`. Returns the model.
+            %   output_size: The output size: an integer or (height, width) (int|float|bool|str|None|tuple|list,
+            %     required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('adaptive_avg_pool2d', varargin{:});
         end
 
         function varargout = adaptive_max_pool2d(obj, varargin)
-            %ADAPTIVE_MAX_POOL2D  The Python method adaptive_max_pool2d (keywords: output_size).
+            %ADAPTIVE_MAX_POOL2D  The Python method adaptive_max_pool2d (keywords: output_size). Append an adaptive 2-D max pool to the fixed output size `output_size`. Returns the model.
+            %   output_size: The output size: an integer or (height, width) (int|float|bool|str|None|tuple|list,
+            %     required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('adaptive_max_pool2d', varargin{:});
         end
 
         function varargout = adaptive_max_pool1d(obj, varargin)
-            %ADAPTIVE_MAX_POOL1D  The Python method adaptive_max_pool1d (keywords: output_size).
+            %ADAPTIVE_MAX_POOL1D  The Python method adaptive_max_pool1d (keywords: output_size). Append an adaptive 1-D max pool to the fixed output length `output_size`. Returns the model.
+            %   output_size: The output length (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('adaptive_max_pool1d', varargin{:});
         end
 
         function varargout = global_max_pool(obj, varargin)
-            %GLOBAL_MAX_POOL  The Python method global_max_pool.
+            %GLOBAL_MAX_POOL  The Python method global_max_pool. Append a global max pool over the nodes of each graph: the elementwise maximum of the node features, one row per graph. Returns the model.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('global_max_pool', varargin{:});
         end
 
         function varargout = zero_pad1d(obj, varargin)
-            %ZERO_PAD1D  The Python method zero_pad1d (keywords: padding).
+            %ZERO_PAD1D  The Python method zero_pad1d (keywords: padding). Append zero padding of the length axis by `padding` (an integer or (left, right); negative values crop). Returns the model.
+            %   padding: An integer or (left, right); negative crops (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('zero_pad1d', varargin{:});
         end
 
         function varargout = zero_pad2d(obj, varargin)
-            %ZERO_PAD2D  The Python method zero_pad2d (keywords: padding).
+            %ZERO_PAD2D  The Python method zero_pad2d (keywords: padding). Append zero padding of the height and width axes by `padding` (an integer or (left, right, top, bottom); negative values crop). Returns the model.
+            %   padding: An integer or (left, right, top, bottom); negative crops (int|float|bool|str|None|tuple|list,
+            %     required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('zero_pad2d', varargin{:});
         end
 
         function varargout = constant_pad1d(obj, varargin)
-            %CONSTANT_PAD1D  The Python method constant_pad1d (keywords: padding, value).
+            %CONSTANT_PAD1D  The Python method constant_pad1d (keywords: padding, value). Append padding of the length axis by `padding` with the constant `value` (negative padding crops). Returns the model.
+            %   padding: An integer or (left, right); negative crops (int|float|bool|str|None|tuple|list, required).
+            %   value: The padding's value (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('constant_pad1d', varargin{:});
         end
 
         function varargout = constant_pad2d(obj, varargin)
-            %CONSTANT_PAD2D  The Python method constant_pad2d (keywords: padding, value).
+            %CONSTANT_PAD2D  The Python method constant_pad2d (keywords: padding, value). Append padding of the height and width axes by `padding` with the constant `value` (negative padding crops). Returns the model.
+            %   padding: An integer or (left, right, top, bottom); negative crops (int|float|bool|str|None|tuple|list,
+            %     required).
+            %   value: The padding's value (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('constant_pad2d', varargin{:});
         end
 
         function varargout = reflection_pad1d(obj, varargin)
-            %REFLECTION_PAD1D  The Python method reflection_pad1d (keywords: padding).
+            %REFLECTION_PAD1D  The Python method reflection_pad1d (keywords: padding). Append reflection padding of the length axis by `padding`: the edge values mirrored, the edge itself not repeated. Returns the model.
+            %   padding: An integer or (left, right) (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reflection_pad1d', varargin{:});
         end
 
         function varargout = reflection_pad2d(obj, varargin)
-            %REFLECTION_PAD2D  The Python method reflection_pad2d (keywords: padding).
+            %REFLECTION_PAD2D  The Python method reflection_pad2d (keywords: padding). Append reflection padding of the height and width axes by `padding`: the edge values mirrored, the edge itself not repeated. Returns the model.
+            %   padding: An integer or (left, right, top, bottom) (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reflection_pad2d', varargin{:});
         end
 
         function varargout = replication_pad1d(obj, varargin)
-            %REPLICATION_PAD1D  The Python method replication_pad1d (keywords: padding).
+            %REPLICATION_PAD1D  The Python method replication_pad1d (keywords: padding). Append replication padding of the length axis by `padding`: the edge value repeated. Returns the model.
+            %   padding: An integer or (left, right) (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('replication_pad1d', varargin{:});
         end
 
         function varargout = replication_pad2d(obj, varargin)
-            %REPLICATION_PAD2D  The Python method replication_pad2d (keywords: padding).
+            %REPLICATION_PAD2D  The Python method replication_pad2d (keywords: padding). Append replication padding of the height and width axes by `padding`: the edge values repeated. Returns the model.
+            %   padding: An integer or (left, right, top, bottom) (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('replication_pad2d', varargin{:});
         end
 
         function varargout = upsample(obj, varargin)
-            %UPSAMPLE  The Python method upsample (keywords: size, scale_factor, mode, align_corners).
+            %UPSAMPLE  The Python method upsample (keywords: size, scale_factor, mode, align_corners). Append an upsampling of the spatial axes to `size` or by `scale_factor` (give one), with 'nearest', 'linear', 'bilinear' or 'trilinear' interpolation. Returns the model.
+            %   size: The output size: an integer or (height, width) (or (length,)) (int|float|bool|str|None|tuple|list,
+            %     default null).
+            %   scale_factor: One factor for every axis; give either size or scale_factor
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   mode: 'nearest', 'linear', 'bilinear' or 'trilinear' (int|float|bool|str|None|tuple|list, default
+            %     "nearest").
+            %   align_corners: With a linear mode: align the corner positions (int|float|bool|str|None|tuple|list,
+            %     default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('upsample', varargin{:});
         end
 
         function varargout = pixel_shuffle(obj, varargin)
-            %PIXEL_SHUFFLE  The Python method pixel_shuffle (keywords: upscale_factor).
+            %PIXEL_SHUFFLE  The Python method pixel_shuffle (keywords: upscale_factor). Append a pixel shuffle: (C * r^2, H, W) samples become (C, H * r, W * r), r = `upscale_factor`. Returns the model.
+            %   upscale_factor: The factor of each spatial axis (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pixel_shuffle', varargin{:});
         end
 
         function varargout = pixel_unshuffle(obj, varargin)
-            %PIXEL_UNSHUFFLE  The Python method pixel_unshuffle (keywords: downscale_factor).
+            %PIXEL_UNSHUFFLE  The Python method pixel_unshuffle (keywords: downscale_factor). Append a pixel unshuffle, the inverse of pixel_shuffle: (C, H * r, W * r) samples become (C * r^2, H, W), r = `downscale_factor`. Returns the model.
+            %   downscale_factor: The factor of each spatial axis (int|float|bool|str|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pixel_unshuffle', varargin{:});
         end
 
         function varargout = layers(obj, varargin)
-            %LAYERS  The Python method layers.
+            %LAYERS  The Python method layers. The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name, arguments, float_arg).
+            %   Returns records: The layers in order: (kind, arg0, arg1, float_arg) tuples, and (kind, arguments,
+            %     float_arg) for reshape, permute, flatten, conv2d, the pools and every later layer, with arguments the
+            %     layer's six integer arguments.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('layers', varargin{:});
         end
 
         function varargout = compile(obj, varargin)
-            %COMPILE  The Python method compile (keywords: loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p, autocast, grad_scaler, init_scale, growth_factor, backoff_factor, growth_interval).
+            %COMPILE  The Python method compile (keywords: loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p, autocast, grad_scaler, init_scale, growth_factor, backoff_factor, growth_interval). Choose how `fit` trains: the loss, the optimizer and its learning rate, momentum, betas, epsilon and weight decay, and the learning-rate schedule. Returns the model.
+            %   loss: The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1',
+            %     'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin',
+            %     'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin' (int|float|bool|str|None|tuple|list,
+            %     default "mse").
+            %   optimizer: 'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax',
+            %     'nadam', 'radam' or 'adadelta' (int|float|bool|str|None|tuple|list, default "adam").
+            %   lr: The learning rate (int|float|bool|str|None|tuple|list, default 0.001).
+            %   momentum: 'momentum' and 'rmsprop': the momentum (None: 0.9 and 0) (int|float|bool|str|None|tuple|list,
+            %     default null).
+            %   nesterov: 'momentum': Nesterov momentum (int|float|bool|str|None|tuple|list, default false).
+            %   beta1: Adam's first-moment decay (int|float|bool|str|None|tuple|list, default 0.9).
+            %   beta2: Adam's second-moment decay (int|float|bool|str|None|tuple|list, default 0.999).
+            %   eps: The optimizer's epsilon; None is its PyTorch default (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   weight_decay: Weight decay; None is the optimizer's default (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   schedule: The learning-rate schedule (int|float|bool|str|None|tuple|list, default "constant").
+            %   step_size: 'step': epochs between decays (int|float|bool|str|None|tuple|list, default 1).
+            %   gamma: The decay factor (None: 0.1) (int|float|bool|str|None|tuple|list, default null).
+            %   huber_delta: 'huber': the delta (int|float|bool|str|None|tuple|list, default 1.0).
+            %   tol: Early stopping's improvement threshold (int|float|bool|str|None|tuple|list, default 0.0001).
+            %   n_iter_no_change: Epochs without improvement before stopping (0: never)
+            %     (int|float|bool|str|None|tuple|list, default 0).
+            %   reduction: 'mean', 'sum' or 'batchmean' (int|float|bool|str|None|tuple|list, default "mean").
+            %   pos_weight: 'bce_with_logits': the positive class weight (int|float|bool|str|None|tuple|list, default
+            %     1.0).
+            %   beta: 'smooth_l1': the beta (int|float|bool|str|None|tuple|list, default 1.0).
+            %   blank: 'ctc': the blank class (int|float|bool|str|None|tuple|list, default 0).
+            %   zero_infinity: 'ctc': zero the infinite losses (int|float|bool|str|None|tuple|list, default false).
+            %   alpha: 'rmsprop': the smoothing constant (int|float|bool|str|None|tuple|list, default 0.99).
+            %   centered: 'rmsprop': centered (int|float|bool|str|None|tuple|list, default false).
+            %   lr_decay: 'adagrad': the learning-rate decay (int|float|bool|str|None|tuple|list, default 0.0).
+            %   initial_accumulator_value: 'adagrad': the accumulators' start (int|float|bool|str|None|tuple|list,
+            %     default 0.0).
+            %   max_grad_norm: The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise
+            %     (int|float|bool|str|None|tuple|list, default "auto").
+            %   trust_clip: 'lamb': clip the trust ratio (int|float|bool|str|None|tuple|list, default false).
+            %   always_adapt: 'lamb': adapt every parameter (int|float|bool|str|None|tuple|list, default false).
+            %   milestones: 'multi_step': 1 to 8 rising epochs (int|float|bool|str|None|tuple|list, default null).
+            %   T_max: 'cosine': the epochs of one half cycle (int|float|bool|str|None|tuple|list, default null).
+            %   eta_min: The schedule's lowest rate (int|float|bool|str|None|tuple|list, default 0.0).
+            %   T_0: 'cosine_warm_restarts': the first cycle's epochs (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   T_mult: 'cosine_warm_restarts': the cycle growth (int|float|bool|str|None|tuple|list, default 1).
+            %   warmup_steps: The warmup's optimizer steps (int|float|bool|str|None|tuple|list, default 0).
+            %   total_steps: The schedule's optimizer steps (int|float|bool|str|None|tuple|list, default null).
+            %   pct_start: 'one_cycle': the rising fraction (int|float|bool|str|None|tuple|list, default 0.3).
+            %   anneal_strategy: 'one_cycle': 'cos' or 'linear' (int|float|bool|str|None|tuple|list, default "cos").
+            %   div_factor: 'one_cycle': the initial rate's divisor (int|float|bool|str|None|tuple|list, default 25.0).
+            %   final_div_factor: 'one_cycle': the final rate's divisor (int|float|bool|str|None|tuple|list, default
+            %     10000.0).
+            %   three_phase: 'one_cycle': three phases (int|float|bool|str|None|tuple|list, default false).
+            %   factor: 'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3)
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   patience: 'reduce_on_plateau': epochs without improvement (int|float|bool|str|None|tuple|list, default
+            %     10).
+            %   threshold: 'reduce_on_plateau': the improvement threshold (int|float|bool|str|None|tuple|list, default
+            %     0.0001).
+            %   cooldown: 'reduce_on_plateau': epochs after a reduction (int|float|bool|str|None|tuple|list, default 0).
+            %   min_lr: 'reduce_on_plateau': the lowest rate (int|float|bool|str|None|tuple|list, default 0.0).
+            %   cycle_momentum: 'one_cycle' and 'cyclic': must be False (the rate only cycles)
+            %     (int|float|bool|str|None|tuple|list, default true).
+            %   param_groups: Optimizer settings per group of parameters, as PyTorch's param_groups: each names its
+            %     parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay
+            %     and the optimizer's own settings (list|None, default null).
+            %   no_decay: Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0
+            %     (str|list|None, default null).
+            %   start_factor: 'linear': the first factor (int|float|bool|str|None|tuple|list, default
+            %     0.3333333333333333).
+            %   end_factor: 'linear': the last factor (int|float|bool|str|None|tuple|list, default 1.0).
+            %   total_iters: 'linear', 'constant_factor', 'polynomial': the epochs (int|float|bool|str|None|tuple|list,
+            %     default 5).
+            %   power: 'polynomial': the exponent (int|float|bool|str|None|tuple|list, default 1.0).
+            %   base_lr: 'cyclic': the lower rate (None: lr) (int|float|bool|str|None|tuple|list, default null).
+            %   max_lr: 'cyclic': the upper rate (int|float|bool|str|None|tuple|list, default null).
+            %   step_size_up: 'cyclic': optimizer steps up (int|float|bool|str|None|tuple|list, default 2000).
+            %   step_size_down: 'cyclic': optimizer steps down (None: step_size_up) (int|float|bool|str|None|tuple|list,
+            %     default null).
+            %   mode: 'cyclic': 'triangular', 'triangular2' or 'exp_range' (int|float|bool|str|None|tuple|list, default
+            %     "triangular").
+            %   scale_fn: 'cyclic': must be None (a Python function cannot run in a fit)
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   scale_mode: 'cyclic': 'cycle' or 'iterations' (int|float|bool|str|None|tuple|list, default "cycle").
+            %   momentum_decay: 'nadam': the momentum decay (int|float|bool|str|None|tuple|list, default 0.004).
+            %   decoupled_weight_decay: 'nadam' and 'radam': AdamW-style weight decay
+            %     (int|float|bool|str|None|tuple|list, default false).
+            %   rho: 'adadelta': the running averages' decay (int|float|bool|str|None|tuple|list, default 0.9).
+            %   clip_grad_value: Clip every gradient value to this bound (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   accumulation_steps: Batches whose gradients are summed per optimizer step
+            %     (int|float|bool|str|None|tuple|list, default 1).
+            %   log_input: 'poisson_nll': the input is a log rate (int|float|bool|str|None|tuple|list, default true).
+            %   full: 'poisson_nll': add the Stirling term (int|float|bool|str|None|tuple|list, default false).
+            %   margin: 'hinge_embedding' and 'multi_margin': the margin (int|float|bool|str|None|tuple|list, default
+            %     1.0).
+            %   ignore_index: 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   p: 'multi_margin': 1 or 2 (int|float|bool|str|None|tuple|list, default 1).
+            %   autocast: Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear
+            %     layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer
+            %     runs as autocast runs it; parameters, optimizer state and the loss stay float32
+            %     (int|float|bool|str|None|tuple|list, default null).
+            %   grad_scaler: Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast
+            %     mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax) (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   init_scale: grad_scaler: the starting loss scale (int|float|bool|str|None|tuple|list, default 65536.0).
+            %   growth_factor: grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1)
+            %     (int|float|bool|str|None|tuple|list, default 2.0).
+            %   backoff_factor: grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (<
+            %     1) (int|float|bool|str|None|tuple|list, default 0.5).
+            %   growth_interval: grad_scaler: consecutive finite steps before the scale grows
+            %     (int|float|bool|str|None|tuple|list, default 2000).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('compile', varargin{:});
         end
 
         function varargout = add(obj, varargin)
-            %ADD  The Python method add (keywords: kind).
+            %ADD  The Python method add (keywords: kind). Append a layer given as a layer specification object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D) or as a layer name with its default arguments; a name whose layer has a required argument raises. Returns the model.
+            %   kind: A layer name, added with its default arguments (as the layer's own method called with none), or a
+            %     layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D)
+            %     (str|estimator|int|float|bool|None|tuple|list, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('add', varargin{:});
         end
 
         function varargout = train_step(obj, varargin)
-            %TRAIN_STEP  The Python method train_step (keywords: seed, devices, logical_shards).
+            %TRAIN_STEP  The Python method train_step (keywords: seed, devices, logical_shards). One optimizer step on one batch `X`, `y` with the compiled loss and optimizer; the parameters are initialized from `seed` on the first step. Returns the batch's loss, a float. With `devices` the batch is split into `logical_shards` data-parallel shards whose gradients are combined in a fixed order, so the result depends on the shard count and not on the devices.
+            %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
+            %   y: The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
+            %     values in the output's shape.
+            %   lengths: Each sample's number of valid steps, (n_samples,); left out, every step is valid.
+            %   target_lengths: With loss 'ctc': each sample's number of labels, (n_samples,).
+            %   seed: Seed of the initialization and the dropout masks when the model has no training state yet. Also
+            %     takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
+            %     reproducible sequence (int|estimator, default 0).
+            %   devices: Train this batch data-parallel on these devices: it is split into logical shards, each device
+            %     runs the same forward and backward on its shards, the gradients are summed in shard order and one
+            %     optimizer step is taken (None: one device). The parameters and the optimizer state stay on the devices
+            %     between steps (int|list|None, default null).
+            %   logical_shards: Shards per batch (None: the number of devices). The result depends on logical_shards,
+            %     never on the number of devices: keep it fixed to move a run between device counts with the same values
+            %     (int|None, default null).
+            %   Returns loss: The batch's loss, under the compiled reduction.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step', varargin{:});
         end
 
         function varargout = train_steps(obj, varargin)
-            %TRAIN_STEPS  The Python method train_steps (keywords: seed, devices, logical_shards).
+            %TRAIN_STEPS  The Python method train_steps (keywords: seed, devices, logical_shards). Several `train_step` calls in one: `X` and `y` hold stacked batches, one step is taken per batch in order with nothing read back between steps, and each batch's loss is returned, in order, in the model's dtype.
+            %   X: The batches stacked on a leading axis, (steps, batch_size, ...), C-contiguous.
+            %   y: The batches' targets, stacked the same way, (steps, batch_size, ...).
+            %   lengths: Each sample's number of valid steps per batch, (steps, batch_size).
+            %   target_lengths: With loss 'ctc': each sample's number of labels per batch, (steps, batch_size).
+            %   seed: As train_step. Also takes a `RandomStream`: each call draws its next seed from the stream, so
+            %     repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   devices: As train_step: each stacked batch is split into logical shards on these devices and takes one
+            %     optimizer step (int|list|None, default null).
+            %   logical_shards: As train_step (int|None, default null).
+            %   Returns losses: Each batch's loss, in order, in the model's dtype (float32, float64 or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_steps', varargin{:});
         end
 
         function varargout = loss_and_grads(obj, varargin)
-            %LOSS_AND_GRADS  The Python method loss_and_grads (keywords: seed).
+            %LOSS_AND_GRADS  The Python method loss_and_grads (keywords: seed). The loss of one batch `X`, `y` and the gradient of every parameter (in `params_` order, in the model's dtype), without changing the parameters; `apply_gradients` applies them.
+            %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
+            %   y: The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
+            %     values in the output's shape.
+            %   lengths: Each sample's number of valid steps, (n_samples,); left out, every step is valid.
+            %   target_lengths: With loss 'ctc': each sample's number of labels, (n_samples,).
+            %   seed: As train_step. Also takes a `RandomStream`: each call draws its next seed from the stream, so
+            %     repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   Returns loss: The batch's loss.
+            %   Returns grads: The gradient of every parameter, in params_ order, in the model's dtype (float32, float64
+            %     or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loss_and_grads', varargin{:});
         end
 
         function varargout = apply_gradients(obj, varargin)
-            %APPLY_GRADIENTS  The Python method apply_gradients.
+            %APPLY_GRADIENTS  The Python method apply_gradients. Take one optimizer step with the given gradients, one per parameter in `params_` order (for example from `loss_and_grads`). Returns the model.
+            %   grads: One gradient value per parameter value, in params_ order, as one flat vector in the model's dtype
+            %     (the grads `loss_and_grads` returns).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply_gradients', varargin{:});
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), in the model's dtype; no parameter changes.
+            %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
+            %   lengths: Each sample's number of valid steps, (n_samples,); left out, every step is valid.
+            %   Returns output: The raw outputs of the last layer in training mode, in the model's dtype (float32,
+            %     float64 or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = evaluate(obj, varargin)
-            %EVALUATE  The Python method evaluate.
+            %EVALUATE  The Python method evaluate. The compiled loss of the batch `X`, `y` in inference mode, a float; nothing changes.
+            %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
+            %   y: The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
+            %     values in the output's shape.
+            %   lengths: Each sample's number of valid steps, (n_samples,); left out, every step is valid.
+            %   target_lengths: With loss 'ctc': each sample's number of labels, (n_samples,).
+            %   Returns loss: The batch's loss in inference mode; nothing changes.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('evaluate', varargin{:});
         end
 
         function varargout = next_tokens(obj, varargin)
-            %NEXT_TOKENS  The Python method next_tokens.
+            %NEXT_TOKENS  The Python method next_tokens. The greedy next token of each row of the token ids `X`: the index of the largest logit at the last position, int32 of shape (n_rows,).
+            %   X: The prompts' token ids, (n_samples, length).
+            %   lengths: Each row's number of real tokens, (n_samples,); left out, every token is real.
+            %   Returns tokens: The greedy next token of each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('next_tokens', varargin{:});
         end
 
         function varargout = predict_labels(obj, varargin)
-            %PREDICT_LABELS  The Python method predict_labels (keywords: dtype, device).
+            %PREDICT_LABELS  The Python method predict_labels (keywords: dtype, device). The label map a segmentation model predicts: at every pixel the class of the largest logit, the lowest class on ties. The model is built with input_shape (channels, *spatial) and ends in a convolution whose output keeps the spatial shape (UNet); only the labels leave the device.
+            %   X: The images, (n_samples, channels, *spatial), as read_image returns them.
+            %   dtype: The predict's precision: 'float32', 'float16' or 'half' (as under
+            %     torch.autocast(dtype=torch.float16)) (str, default "float32").
+            %   device: Fixed: the labels are computed where the model runs; must be None (str|None, default null).
+            %   Returns labels: (n_samples, *spatial) int32 labels.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_labels', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The model's tensors as an ordered mapping named as torch.nn.Sequential names them, '<layer index>.weight', '<layer index>.bias' and so on, in the model's dtype.
+            %   Returns state: One field per tensor, named '<layer index>.weight' / '.bias' as torch.nn.Sequential names
+            %     it, in PyTorch's layouts, in the model's dtype (float32, float64 or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state, source, names, prefix, strict).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state, source, names, prefix, strict). Load the model's tensors from a mapping (as state_dict returns, or PyTorch's) or from a .safetensors file or checkpoint directory `state`; `names` renames layers, `prefix` is put in front of every name, and with `strict=True` a source holding tensors the model does not use raises. Returns the model.
+            %   state: The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
+            %   state: The path of a .safetensors file or checkpoint directory; None when the tensors are the call's
+            %     named arrays (str|None, default null).
+            %   source: 'torch' for a mapping, 'safetensors' for a path; None takes it from state (str|None, default
+            %     null).
+            %   names: Layers whose tensors are named differently (dict|None, default null).
+            %   prefix: Put in front of every name (str, default "").
+            %   strict: Refuse a source holding tensors the model does not use (bool, default true).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = load_registry(obj, varargin)
-            %LOAD_REGISTRY  The Python method load_registry.
+            %LOAD_REGISTRY  The Python method load_registry. Give a LanguageModel its parameters, once after construction and before any fit (the C form of LanguageModel(parameters=)); a model LanguageModel did not make raises. Returns the model.
+            %   parameters: The weights: one array named parameters holding the flat registry vector, or one array per
+            %     registry name (embed, block{i}.norm1_w .. w_down, lm_head).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_registry', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. The weight arrays in `state_dict` order, in the model's dtype.
+            %   Returns state: The weight arrays in state_dict order, in the model's dtype (float32, float64 or
+            %     float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The weights as (name, array) pairs in `state_dict` order, in the model's dtype.
+            %   Returns state: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32,
+            %     float64 or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = to(obj, varargin)
-            %TO  The Python method to (keywords: device, dtype, non_blocking, copy).
+            %TO  The Python method to (keywords: device, dtype, non_blocking, copy). Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' (not on an Apple GPU) or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
+            %   device: The library's own device (or None) keeps the model; another column's is refused naming the
+            %     library that serves it (str|None, default null).
+            %   dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU
+            %     column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as
+            %     Module.to(dtype), and later fits and predicts run in that dtype (str|None, default null).
+            %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
+            %   copy: Accepted as torch takes it; the model itself is returned (bool, default false).
+            %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
 
         function varargout = save_checkpoint(obj, varargin)
-            %SAVE_CHECKPOINT  The Python method save_checkpoint (keywords: path).
+            %SAVE_CHECKPOINT  The Python method save_checkpoint (keywords: path). Write the whole training state (layers, parameters, optimizer state and schedule) to the file `path`, replacing it, with a `<path>.verify.json` beside it; `Sequential.from_checkpoint` reads it back to continue training.
+            %   path: Destination file (str, required).
+            %   Returns result: Nothing (None); the file and its verify file are written.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save_checkpoint', varargin{:});
         end
 
         function varargout = export(obj, varargin)
-            %EXPORT  The Python method export (keywords: path).
+            %EXPORT  The Python method export (keywords: path). Write the inference model (layers and parameters, no optimizer state) to the file `path`, with its verify file beside it; `Sequential.load` reads it.
+            %   path: Destination file (str, required).
+            %   Returns result: Nothing (None); the file and its verify file are written.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export', varargin{:});
         end
 
         function varargout = sliding_window_inference(obj, varargin)
-            %SLIDING_WINDOW_INFERENCE  The Python method sliding_window_inference (keywords: roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device, buffer_dim).
+            %SLIDING_WINDOW_INFERENCE  The Python method sliding_window_inference (keywords: roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device, buffer_dim). Predict large volumes with a model built for fixed-size windows: each volume is covered by windows of `roi_size` overlapping by `overlap`, `sw_batch_size` windows are predicted together, and the outputs are blended with constant or Gaussian weights (`mode`). Returns float32 of shape (n_volumes, out_channels, *volume).
+            %   X: The volumes, (n_volumes, channels, *volume), C-contiguous.
+            %   roi_weight_map: Your own importance map, one weight per window voxel; left out, the map `mode` names is
+            %     used.
+            %   roi_size: The window (it must equal the model's); None takes it (int|tuple|None, default null).
+            %   sw_batch_size: The windows predicted together (int, default 4).
+            %   overlap: The fraction of a window shared with the next one, per axis (float|tuple, default 0.25).
+            %   mode: 'constant' or 'gaussian' importance (str, default "constant").
+            %   sigma_scale: The Gaussian's standard deviation as a fraction of the window (float|tuple, default 0.125).
+            %   padding_mode: 'constant', 'reflect', 'replicate' or 'circular' (str, default "constant").
+            %   cval: The value of 'constant' padding (float, default 0.0).
+            %   mirror_axes: Spatial axes to mirror for test-time augmentation (int|tuple|None, default null).
+            %   dtype: 'float32', 'float16' or 'half' (str, default "float32").
+            %   progress: Only False (bool, default false).
+            %   process_fn: Only None (no Python runs inside the call) (None, default null).
+            %   buffer_steps: Only None (None, default null).
+            %   with_coord: Only False (bool, default false).
+            %   sw_device: Only None (None, default null).
+            %   device: Only None (None, default null).
+            %   buffer_dim: Read only with buffer_steps (int, default -1).
+            %   Returns output: (n_volumes, out_channels, *volume) blended outputs.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sliding_window_inference', varargin{:});
         end
     end

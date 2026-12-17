@@ -1407,7 +1407,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 444;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 349039788970192323;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 88006339608059089;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7415,6 +7415,13 @@ extern "C" {
     /// no value is a list). A meta-estimator (VotingClassifier, a search, ...) is made here from its nested estimators'
     /// handles: their values are checked by the meta-estimator's parameters (role, capabilities, fitted or not) in the
     /// Python class's words, then cloned.
+    /// A SEED PARAMETER (random_state, seed, rng) of any construction, set_params, grid, method or function takes the handle
+    /// of a RandomStream as a MOJOLEARN_VALUE_ESTIMATOR value beside an INT or NONE: each call that needs the seed (a fit, a
+    /// splitter's split, a function given it) draws the stream's next integers(0, 2**31), before any work is split across
+    /// workers; inside a search or a cross-validation function every fit of the estimator draws its own, in the order
+    /// candidate, fold, then the refit. A refused call has used its draws. The state keeps the stream alive: the caller may
+    /// free its handle. Several threads may draw from one stream at once (each draw a place of its own, in the order they
+    /// arrive; none lost or repeated).
     pub fn mojolearn_estimator_new_with_handles(name: *const c_char, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, family: *mut i64, state: *mut i64) -> i64;
     /// ABI 14 (lane core-state, row 28): THE ONE-CALL CONSTRUCTION. As mojolearn_estimator_new_with_handles, then in the SAME
     /// call the construction's ARRAY BLOCK (the block of mojolearn_member_call_named: n_arrays, array_keys, arrays, ranks,

@@ -11,7 +11,7 @@ classdef KMeans < mojolearn.Model
 %     n_init: Number of restarts (int, default 1).
 %     max_iter: Maximum number of iterations per restart (int, default 300).
 %     tol: Stop when the centers move less than this between iterations (float, default 0.0001).
-%     random_state: Seed for the starting centers (int, default 0).
+%     random_state: Seed for the starting centers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     init_centroids: Starting centers for `init='array'` (array|None, default null).
 %     metric: 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances (str, default "euclidean").
 %     oversampling_factor: Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling (float, default 2.0).
@@ -73,7 +73,9 @@ classdef KMeans < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

@@ -17,6 +17,13 @@ logistic_regression_propensity_model(C = 1.0, penalty = "l2", tol = 0.0001,
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the logistic regression of the treatment on the covariates. X is the covariates, shape (n_samples, n_features); y is each row's treatment, 0 for control and 1 for treated, and both arms must be present. Returns the estimator. Raises ValueError for a value that is not finite, a y that is not binary or has one arm only, or a y whose length is not the row count.}
+\item{\code{predict()}}{The propensity score of each row of X: the fitted probability of treatment, clipped to clip_bounds. X has the fit's n_features columns. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for another feature count. Returns: \code{p}: Clipped probability of treatment of each row.}
+\item{\code{fit_predict()}}{Fit as fit does and return the clipped propensity score of each training row (a float64 vector) from the same call. Returns: \code{p}: Clipped probability of treatment of each row of X.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- logistic_regression_propensity_model()

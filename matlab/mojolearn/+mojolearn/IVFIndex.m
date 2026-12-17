@@ -11,7 +11,7 @@ classdef IVFIndex < mojolearn.Model
 %     n_neighbors: Neighbors returned per query (int, default 8).
 %     kmeans_n_iters: Iterations of the coarse quantizer's k-means (int, default 20).
 %     metric: 'sqeuclidean' (code 0) or 'euclidean' (code 1) (str|int, default "sqeuclidean").
-%     random_state: Seed of the coarse quantizer (int, default 0).
+%     random_state: Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     numeric_mode: Numeric mode for this index; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: search, extend
@@ -83,12 +83,16 @@ classdef IVFIndex < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search.
+            %SEARCH  The Python method search. Approximate nearest-neighbor search: each query row is compared with the rows of the `n_probes` inverted lists whose centres are nearest to it, and the `n_neighbors` closest are kept. `filter`, one flag per indexed row, leaves out every row flagged False. Returns `(distances, indices)` of shape (n_queries, n_neighbors): float32 distances under `metric`, ascending, and int32 original row ids; when the probed lists hold fewer rows than n_neighbors the rest is padded with distance inf and id -1. Raises before fit and for a filter whose length is not the number of indexed rows.
+            %   filter: One flag per indexed row; a row flagged False is never scored.
+            %   Returns distances: Distances under `metric`, ascending; a query whose probed lists hold fewer than
+            %     n_neighbors rows is padded with inf.
+            %   Returns indices: Original row ids of the neighbors (-1 in a padded slot).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
 
         function varargout = extend(obj, varargin)
-            %EXTEND  The Python method extend.
+            %EXTEND  The Python method extend. Add the rows of `X` to the fitted index: each new row joins the list of its nearest centre; the centres do not move. Returns the index. Raises before fit and when `X` has a different number of columns.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('extend', varargin{:});
         end
     end

@@ -19,6 +19,11 @@ real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__call__()}}{Transform real tangent vector fields on the sphere to their vector spherical harmonic coefficients: x holds the fields, shape (..., 2, nlat, nlon), the theta component then the phi component. Returns complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part; with pairs=True float32 (re, im) pairs with a last axis of 2. Raises ValueError when the last three axes are not (2, nlat, nlon). Arguments: \code{pairs}: Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (default FALSE).}
+}
+}
 \examples{
 print(args(real_vector_sht))
 }

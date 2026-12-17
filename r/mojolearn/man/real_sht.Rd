@@ -19,6 +19,11 @@ real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ort
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__call__()}}{Transform real fields on the sphere to their spherical harmonic coefficients: x holds the fields, shape (..., nlat, nlon) on the constructor's grid. Returns complex64 coefficients of shape (..., lmax, mmax) (degree, order), normalized by norm and with the Condon-Shortley phase when csphase is True; with pairs=True float32 (re, im) pairs, shape (..., lmax, mmax, 2). Raises ValueError when the last two axes are not (nlat, nlon). Arguments: \code{pairs}: Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (default FALSE).}
+}
+}
 \examples{
 print(args(real_sht))
 }

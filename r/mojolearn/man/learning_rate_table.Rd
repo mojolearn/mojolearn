@@ -12,6 +12,11 @@ learning_rate_table(rates, ..., start_step = 0)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{call()}}{The learning rate of one absolute training step: table(step) is rates[step - start_step], as kept in float32. Returns a float. Raises ValueError when the step falls outside the table. Arguments: \code{step}: The absolute training step (required). Returns: \code{rate}: The step's float32 rate (Python's float of it).}
+}
+}
 \examples{
 print(args(learning_rate_table))
 }

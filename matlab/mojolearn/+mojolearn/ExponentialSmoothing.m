@@ -72,22 +72,31 @@ classdef ExponentialSmoothing < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: h, index).
+            %FORECAST  The Python method forecast (keywords: h, index). Forecast h steps past the end of every series from its final level, trend and season. Returns a float32 array of shape (h, ts_num), time first, or the one series index chooses. Raises ValueError when h is not a whole number of at least 1.
+            %   h: Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken) (int, default 1).
+            %   index: Return only this series (int|None, default null). A position, counted from 1 as MATLAB counts (0
+            %     and negative values are refused).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
 
         function varargout = get_level(obj, varargin)
-            %GET_LEVEL  The Python method get_level (keywords: index).
+            %GET_LEVEL  The Python method get_level (keywords: index). The fitted level component over time: a float32 array of shape (n - seasonal_periods, ts_num), time first, or the one series index chooses.
+            %   index: Return only this series (int|None, default null). A position, counted from 1 as MATLAB counts (0
+            %     and negative values are refused).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_level', varargin{:});
         end
 
         function varargout = get_trend(obj, varargin)
-            %GET_TREND  The Python method get_trend (keywords: index).
+            %GET_TREND  The Python method get_trend (keywords: index). The fitted trend component over time: a float32 array of shape (n - seasonal_periods, ts_num), time first, or the one series index chooses.
+            %   index: Return only this series (int|None, default null). A position, counted from 1 as MATLAB counts (0
+            %     and negative values are refused).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_trend', varargin{:});
         end
 
         function varargout = get_season(obj, varargin)
-            %GET_SEASON  The Python method get_season (keywords: index).
+            %GET_SEASON  The Python method get_season (keywords: index). The fitted seasonal component over time: a float32 array with one column per series, time first, or the one series index chooses.
+            %   index: Return only this series (int|None, default null). A position, counted from 1 as MATLAB counts (0
+            %     and negative values are refused).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_season', varargin{:});
         end
     end

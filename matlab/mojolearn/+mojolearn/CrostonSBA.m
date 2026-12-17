@@ -26,7 +26,13 @@ classdef CrostonSBA < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: h, level, fitted).
+            %FORECAST  The Python method forecast (keywords: h, level, fitted). Fit the model to y and forecast h steps in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as predict does. X_future is ignored; level must be None and fitted False.
+            %   h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty
+            %     forecast) (int, required).
+            %   level: Prediction intervals are not supported; anything other than None raises NotImplementedError
+            %     (None, default null).
+            %   fitted: In-sample fitted values are not supported; True raises NotImplementedError (bool, default
+            %     false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end

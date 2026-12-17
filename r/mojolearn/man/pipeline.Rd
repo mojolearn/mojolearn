@@ -14,6 +14,11 @@ pipeline(steps, ..., transform_input = NULL, memory = NULL, verbose = FALSE)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns the pipeline's transform returns: the input names passed through each step's get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its columns. Arguments: \code{input_features}: The input feature names (checked against feature_names_in_ and n_features_in_); None: feature_names_in_, else x0 .. x\{n-1\} (default NULL).}
+}
+}
 \examples{
 print(args(pipeline))
 }

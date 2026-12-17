@@ -5,7 +5,7 @@ function varargout = residual_dropout(varargin)
 %     values: an array (F32).
 %     residual: an array (F32).
 %     p: Drop probability in [0, 1) (float, default 0.5).
-%     seed: 64-bit seed in [0, 2**64) (int|str, default 0).
+%     seed: 64-bit seed in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|str|estimator, default 0).
 %     stream: 32-bit stream id (int, default 0).
 %     offset: Element index of values[0] within the stream (int, default 0).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

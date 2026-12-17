@@ -182,12 +182,12 @@ classdef CoxTimeVaryingFitter < mojolearn.Model
         end
 
         function varargout = predict_partial_hazard(obj, varargin)
-            %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard.
+            %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard. The partial hazard of each row of X, exp((x - norm_mean_) . params_): the row's hazard relative to a subject at the fit's covariate means. X holds only the covariate columns, in the fit's order (no start, stop, event, id, weights or strata column), shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_partial_hazard', varargin{:});
         end
 
         function varargout = predict_log_partial_hazard(obj, varargin)
-            %PREDICT_LOG_PARTIAL_HAZARD  The Python method predict_log_partial_hazard.
+            %PREDICT_LOG_PARTIAL_HAZARD  The Python method predict_log_partial_hazard. The log partial hazard of each row of X, (x - norm_mean_) . params_ (the log of predict_partial_hazard). X holds only the covariate columns, in the fit's order, shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_partial_hazard', varargin{:});
         end
     end

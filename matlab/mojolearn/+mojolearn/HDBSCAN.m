@@ -111,17 +111,30 @@ classdef HDBSCAN < mojolearn.Model
         end
 
         function varargout = approximate_predict(obj, varargin)
-            %APPROXIMATE_PREDICT  The Python method approximate_predict (keywords: device).
+            %APPROXIMATE_PREDICT  The Python method approximate_predict (keywords: device). Assign new points to the clusters of the fitted clusterer without refitting: each point of `points_to_predict` (one row per point, the features the fit saw) takes the cluster of its nearest training point in mutual reachability distance, or -1 (noise) when that neighbor is noise or the point falls outside its cluster's lambda range. Returns (labels, probabilities): int32 labels and float32 membership strengths, one each per point. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value or another number of features.
+            %   device: Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same
+            %     side (str|None, default null).
+            %   Returns labels: Cluster of each point, -1 where its nearest mutual-reachability neighbor is noise or it
+            %     falls outside its cluster's lambda range.
+            %   Returns probabilities: Strength of each point's membership in its predicted cluster.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('approximate_predict', varargin{:});
         end
 
         function varargout = membership_vector(obj, varargin)
-            %MEMBERSHIP_VECTOR  The Python method membership_vector (keywords: batch_size, device).
+            %MEMBERSHIP_VECTOR  The Python method membership_vector (keywords: batch_size, device). The soft cluster membership of new points: a float32 array with one row per point of `points_to_predict` and one column per cluster (n_clusters_ columns, none when the fit found no cluster). Each row combines the point's distance to every cluster's exemplars with its outlier membership along the condensed tree, scaled so the row sums to the point's probability of being in some cluster. Each row is computed alone, so batch_size does not change the result. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value, another number of features or a batch_size below 1.
+            %   batch_size: Maximum number of points computed per call; rows are independent, so it does not change the
+            %     result. Must be positive (int, default 4096).
+            %   device: Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same
+            %     side (str|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('membership_vector', varargin{:});
         end
 
         function varargout = all_points_membership_vectors(obj, varargin)
-            %ALL_POINTS_MEMBERSHIP_VECTORS  The Python method all_points_membership_vectors (keywords: batch_size, device).
+            %ALL_POINTS_MEMBERSHIP_VECTORS  The Python method all_points_membership_vectors (keywords: batch_size, device). The soft cluster membership of every training point: a float32 array with one row per row the fit saw and one column per cluster (n_clusters_ columns, none when the fit found no cluster), computed as membership_vector computes it for new points, with the training points' own outlier memberships. Takes no points. Needs a clusterer fitted with prediction_data=True; raises ValueError for a batch_size below 1.
+            %   batch_size: Maximum number of training rows computed per call; rows are independent, so it does not
+            %     change the result. Must be positive (int, default 4096).
+            %   device: Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same
+            %     side (str|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('all_points_membership_vectors', varargin{:});
         end
     end

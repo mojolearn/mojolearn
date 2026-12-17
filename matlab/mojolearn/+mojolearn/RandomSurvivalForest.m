@@ -13,7 +13,7 @@ classdef RandomSurvivalForest < mojolearn.Model
 %     max_features: The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None) (str|int|float|None, default "sqrt").
 %     bootstrap: Grow each tree on a bootstrap sample (bool, default true).
 %     max_samples: The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (int|float|None, default null).
-%     random_state: The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible (int|None, default null).
+%     random_state: The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_bins: The most candidate thresholds per feature (its quantiles) (int, default 128).
 %     max_leaf_nodes: The most leaves a tree grows; None is unlimited (int|None, default null).
 %     min_impurity_decrease: A split is made only when its log-rank statistic exceeds this value (float, default 0.0).
@@ -67,12 +67,18 @@ classdef RandomSurvivalForest < mojolearn.Model
         end
 
         function varargout = predict_cumulative_hazard_function(obj, varargin)
-            %PREDICT_CUMULATIVE_HAZARD_FUNCTION  The Python method predict_cumulative_hazard_function (keywords: return_array, numeric_mode).
+            %PREDICT_CUMULATIVE_HAZARD_FUNCTION  The Python method predict_cumulative_hazard_function (keywords: return_array, numeric_mode). Each row's cumulative hazard from the forest: the average over trees of the Nelson-Aalen estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features.
+            %   return_array: Must be True: the functions are returned as one array (bool, default true).
+            %   numeric_mode: The numeric tier; None uses this library's (str|None, default null).
+            %   Returns cumulative_hazard: n_samples x n_unique_times cumulative hazards.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard_function', varargin{:});
         end
 
         function varargout = predict_survival_function(obj, varargin)
-            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: return_array, numeric_mode).
+            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: return_array, numeric_mode). Each row's survival probability from the forest: the average over trees of the Kaplan-Meier estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features.
+            %   return_array: Must be True (bool, default true).
+            %   numeric_mode: The numeric tier; None uses this library's (str|None, default null).
+            %   Returns survival: n_samples x n_unique_times survival probabilities.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
     end

@@ -34,12 +34,18 @@ classdef SLearner < mojolearn.Model
         end
 
         function varargout = effect(obj, varargin)
-            %EFFECT  The Python method effect (keywords: T0, T1).
+            %EFFECT  The Python method effect (keywords: T0, T1). The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.
+            %   T0: The control treatment: must be 0 (int|float, default 0).
+            %   T1: The treated treatment: must be 1 (int|float, default 1).
+            %   Returns effect: Conditional average treatment effect of each row of X.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('effect', varargin{:});
         end
 
         function varargout = ate(obj, varargin)
-            %ATE  The Python method ate (keywords: T0, T1).
+            %ATE  The Python method ate (keywords: T0, T1). The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.
+            %   T0: The control treatment: must be 0 (int|float, default 0).
+            %   T1: The treated treatment: must be 1 (int|float, default 1).
+            %   Returns ate: The mean of effect(X).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('ate', varargin{:});
         end
     end

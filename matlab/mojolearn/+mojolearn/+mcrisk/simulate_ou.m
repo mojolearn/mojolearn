@@ -10,7 +10,7 @@ function varargout = simulate_ou(varargin)
 %     n_steps: Steps of each path, at least 1 (int, required).
 %     n_paths: Paths, 1 to 2**32 - 1 (int, required).
 %     method: 'euler', 'milstein' or 'exact' (str, default "euler").
-%     random_state: The stream's seed: None (0) or a non-negative int (int|None, default null).
+%     random_state: The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: paths

@@ -19,6 +19,11 @@ inverse_real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__call__()}}{Synthesize real fields on the sphere from spherical harmonic coefficients: x holds complex64 coefficients of shape (..., lmax, mmax), or with pairs=True float32 (re, im) pairs of shape (..., lmax, mmax, 2). Returns float32 fields of shape (..., nlat, nlon) on the constructor's grid. Raises ValueError when the coefficient axes are not (lmax, mmax). Arguments: \code{pairs}: Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (default FALSE).}
+}
+}
 \examples{
 print(args(inverse_real_sht))
 }

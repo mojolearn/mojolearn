@@ -16,6 +16,13 @@ isotonic_regression(..., y_min = NULL, y_max = NULL, increasing = TRUE,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The fitted monotone function at the values `T` (shape (n,) or (n, 1)), interpolated linearly between the fitted thresholds; values outside the fitted range follow `out_of_bounds` ('nan', 'clip' or 'raise'). Returns float32 of shape (n,).}
+\item{\code{transform()}}{The same values as `predict(T)`: the fitted monotone function at `T`, shape (n,).}
+\item{\code{get_feature_names_out()}}{The name of the one column `transform` returns, `isotonicregression0`, as an array of str. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- isotonic_regression()

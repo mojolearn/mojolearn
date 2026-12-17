@@ -15,7 +15,7 @@ classdef RandomizedSearchCV < mojolearn.Model
 %     cv: As in GridSearchCV (int|None|estimator, default null).
 %     verbose: Accepted for compatibility; nothing is printed (int, default 0).
 %     pre_dispatch: Accepted for compatibility; not used (str|int, default "2*n_jobs").
-%     random_state: Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule) (int|None, default null).
+%     random_state: Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     error_score: As in GridSearchCV (str|float, default NaN).
 %     return_train_score: As in GridSearchCV (bool, default false).
 %     device: As in GridSearchCV (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -78,7 +78,7 @@ classdef RandomizedSearchCV < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end

@@ -66,52 +66,129 @@ classdef TransformerBlock < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward (keywords: state, lengths).
+            %FORWARD  The Python method forward (keywords: state, lengths). Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it.
+            %   state: None: a fresh prefill; a TransformerState's cache is read and updated (estimator|None, default
+            %     null).
+            %   lengths: B lengths in [1, L] for a ragged batch. Not with state (list|tuple|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: state).
+            %STEP  The Python method step (keywords: state). Decode one token per sequence: `x` of shape (B, 1, d_model) or (B, d_model) continues the sequences held in `state`, which is required (allocate_state makes a fresh one) and is updated in place. Returns the block's output for that token, float32 in the shape of `x`.
+            %   state: The state, updated in place (estimator, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. The gradients of a prefill from an empty state: given the input `x` (B, L, d_model) and `grad_output`, the gradient of a loss with respect to the block's output (same shape, finite), returns the gradient with respect to `x` followed by the gradient of each weight, named and shaped as in `state_dict`. The weights are not changed.
+            %   Returns x: Gradient with respect to x.
+            %   Returns input_layernorm.weight: Gradient.
+            %   Returns post_attention_layernorm.weight: Gradient.
+            %   Returns q_proj.weight: Gradient.
+            %   Returns k_proj.weight: Gradient.
+            %   Returns v_proj.weight: Gradient.
+            %   Returns o_proj.weight: Gradient.
+            %   Returns gate_proj.weight: Gradient.
+            %   Returns up_proj.weight: Gradient.
+            %   Returns down_proj.weight: Gradient.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The block's weights as an ordered mapping from name to a float32 array, in the names and shapes listed below; an optional tensor the block's options leave out is empty.
+            %   Returns input_layernorm.weight: (d_model,)
+            %   Returns post_attention_layernorm.weight: (d_model,)
+            %   Returns q_proj.weight: (n_heads * head_dim, d_model)
+            %   Returns k_proj.weight: (n_kv_heads * head_dim, d_model)
+            %   Returns v_proj.weight: (n_kv_heads * head_dim, d_model)
+            %   Returns o_proj.weight: (d_model, n_heads * head_dim)
+            %   Returns gate_proj.weight: (intermediate, d_model); empty for an ungated mlp
+            %   Returns up_proj.weight: (intermediate, d_model)
+            %   Returns down_proj.weight: (d_model, intermediate)
+            %   Returns q_proj.bias: qkv_bias; empty when off
+            %   Returns k_proj.bias: qkv_bias
+            %   Returns v_proj.bias: qkv_bias
+            %   Returns o_proj.bias: o_bias
+            %   Returns input_layernorm.bias: norm_bias
+            %   Returns post_attention_layernorm.bias: norm_bias
+            %   Returns up_proj.bias: mlp_bias
+            %   Returns down_proj.bias: mlp_bias
+            %   Returns gate_proj.bias: mlp_bias, gated
+            %   Returns q_norm.weight: qk_norm
+            %   Returns k_norm.weight: qk_norm
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. The block's weight arrays in the order of `state_dict`, without their names; an optional tensor the block's options leave out is skipped.
+            %   Returns input_layernorm.weight: As state_dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The block's weights as (name, array) pairs in the order of `state_dict`.
+            %   Returns input_layernorm.weight: As state_dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: strict).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: strict). Replace every weight of the block from `state_dict`, a mapping with the names and shapes `state_dict()` returns. The set must be complete (`strict` must be True), each optional tensor must be present exactly when its option is on, and a missing, extra or misshaped entry raises. Returns the block.
+            %   input_layernorm.weight: The normalization weight before the attention, float32 (d_model,).
+            %   post_attention_layernorm.weight: The normalization weight before the MLP, float32 (d_model,).
+            %   q_proj.weight: The query projection, float32 (n_heads * head_dim, d_model).
+            %   k_proj.weight: The key projection, float32 (n_kv_heads * head_dim, d_model).
+            %   v_proj.weight: The value projection, float32 (n_kv_heads * head_dim, d_model).
+            %   o_proj.weight: The attention output projection, float32 (d_model, n_heads * head_dim).
+            %   gate_proj.weight: The gate projection of a gated MLP, float32 (intermediate, d_model); present exactly
+            %     when the MLP is gated.
+            %   up_proj.weight: The MLP's up projection, float32 (intermediate, d_model).
+            %   down_proj.weight: The MLP's down projection, float32 (d_model, intermediate).
+            %   q_proj.bias: The query bias, float32 (n_heads * head_dim,); present exactly when the attention has
+            %     biases.
+            %   k_proj.bias: The key bias, float32 (n_kv_heads * head_dim,); present exactly when the attention has
+            %     biases.
+            %   v_proj.bias: The value bias, float32 (n_kv_heads * head_dim,); present exactly when the attention has
+            %     biases.
+            %   o_proj.bias: The attention output bias, float32 (d_model,); present exactly when its option is on.
+            %   input_layernorm.bias: The bias of the normalization before the attention, float32 (d_model,); present
+            %     exactly for a LayerNorm with bias.
+            %   post_attention_layernorm.bias: The bias of the normalization before the MLP, float32 (d_model,); present
+            %     exactly for a LayerNorm with bias.
+            %   up_proj.bias: The MLP's up-projection bias, float32 (intermediate,); present exactly when the MLP has
+            %     biases.
+            %   down_proj.bias: The MLP's down-projection bias, float32 (d_model,); present exactly when the MLP has
+            %     biases.
+            %   gate_proj.bias: The gate-projection bias, float32 (intermediate,); present exactly for a gated MLP with
+            %     biases.
+            %   q_norm.weight: The per-head RMSNorm weight of the queries, float32 (head_dim,); present exactly when
+            %     query-key normalization is on.
+            %   k_norm.weight: The per-head RMSNorm weight of the keys, float32 (head_dim,); present exactly when
+            %     query-key normalization is on.
+            %   strict: Must be True (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = allocate_state(obj, varargin)
-            %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size, max_tokens).
+            %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size, max_tokens). A new zero state for `batch_size` sequences, the recurrent state (or, for a transformer block, a key and value cache of `max_tokens` positions per sequence) that `forward`, `step` and `decode_session` continue from.
+            %   batch_size: Number of sequences (int, required).
+            %   max_tokens: Maximum total positions per sequence (int, required).
+            %   Returns state: A zero TransformerState.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('allocate_state', varargin{:});
         end
 
         function varargout = decode_session(obj, varargin)
-            %DECODE_SESSION  The Python method decode_session (keywords: state).
+            %DECODE_SESSION  The Python method decode_session (keywords: state). Open a decode session that keeps this block and `state` resident between calls, for repeated `step` and `decode` calls. The session holds the state until it is closed; `close` copies the state back.
+            %   state: The state to decode (estimator, required).
+            %   Returns session: The session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_session', varargin{:});
         end
 
         function varargout = to(obj, varargin)
-            %TO  The Python method to (keywords: device, dtype, non_blocking, copy).
+            %TO  The Python method to (keywords: device, dtype, non_blocking, copy). Accepted as torch's `Module.to` is: the block itself is returned, kept in float32 on the device of this installation; the move is synchronous. A dtype other than float32 raises.
+            %   device: This library's device keeps the block (str|None, default null).
+            %   dtype: float32 only (str|None, default null).
+            %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
+            %   copy: Accepted as torch takes it; the block itself is returned (bool, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
     end

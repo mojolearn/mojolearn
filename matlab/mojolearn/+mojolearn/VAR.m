@@ -79,7 +79,9 @@ classdef VAR < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: steps).
+            %FORECAST  The Python method forecast (keywords: steps). Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width.
+            %   steps: Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken)
+            %     (int, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end

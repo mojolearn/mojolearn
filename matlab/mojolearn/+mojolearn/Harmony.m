@@ -18,7 +18,7 @@ classdef Harmony < mojolearn.Model
 %     epsilon_cluster: Relative change of the objective that ends a round's clustering (float, default 0.001).
 %     epsilon_harmony: Relative decrease of the objective between rounds that ends the fit (float, default 0.01).
 %     reference_values: Batch labels (of any covariate) whose cells are not moved; None corrects every batch (int|float|bool|str|list|array|None, default null).
-%     random_state: Seed of the k-means initialization and of the update order; None is 0 (int|None, default 0).
+%     random_state: Seed of the k-means initialization and of the update order; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): embedding_, R_, cluster_centers_, objective_, n_iter_, converged_, n_clusters_, n_features_in_

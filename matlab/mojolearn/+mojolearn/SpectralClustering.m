@@ -8,7 +8,7 @@ classdef SpectralClustering < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of clusters (int, default 8).
 %     n_components: Dimension of the embedding; None follows n_clusters (int|None, default null).
-%     random_state: Seed; None is 0 (int|None, default null).
+%     random_state: Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_neighbors: Neighbors of the 'nearest_neighbors' graph (int, default 10).
 %     n_init: Restarts of the k-means label assignment (int, default 10).
 %     eigen_tol: Convergence tolerance of the Lanczos eigensolver; must be positive (float, default 1e-05).

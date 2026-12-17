@@ -33,12 +33,28 @@ classdef ConformalizedQuantileRegressor < mojolearn.Model
         end
 
         function varargout = conformalize(obj, varargin)
-            %CONFORMALIZE  The Python method conformalize (keywords: predict_params).
+            %CONFORMALIZE  The Python method conformalize (keywords: predict_params). Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite.
+            %   X_conformalize: The conformalization rows, shape (n_conformalize, n_features), held out from training,
+            %     every value finite.
+            %   y_conformalize: The true targets (class labels for a classifier) of the conformalization rows, one per
+            %     row of X_conformalize.
+            %   predict_params_arrays: The array entries of predict_params, each named by its key and passed to the
+            %     underlying model's predict.
+            %   predict_params: Keyword arguments of the estimators' predict (dict|None, default null).
+            %   Returns self: The estimator itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conformalize', varargin{:});
         end
 
         function varargout = predict_interval(obj, varargin)
-            %PREDICT_INTERVAL  The Python method predict_interval (keywords: minimize_interval_width, allow_infinite_bounds, symmetric_correction).
+            %PREDICT_INTERVAL  The Python method predict_interval (keywords: minimize_interval_width, allow_infinite_bounds, symmetric_correction). Conformalized quantile intervals for the rows of X: the lower and upper quantile models' predictions widened by conformalized quantiles of the conformity scores lo - y and y - hi at confidence_level: one correction of their larger value on both ends with symmetric_correction=True, else each end by its own. Returns (y_pred, y_pred_intervals): the median model's predictions and a float64 array of shape (n_samples, 2, 1). When the level needs more conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize.
+            %   X: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on.
+            %   minimize_interval_width: Has no effect (each end's correction is already its own conformal quantile)
+            %     (bool, default false).
+            %   allow_infinite_bounds: When the level needs more rows than were given, True returns infinite bounds;
+            %     False the largest score (bool, default false).
+            %   symmetric_correction: True: one correction on both ends; False: each end its own (bool, default false).
+            %   Returns y_pred: The median model's predictions.
+            %   Returns y_pred_intervals: (n_samples, 2, 1) intervals.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_interval', varargin{:});
         end
     end

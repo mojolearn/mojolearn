@@ -15,6 +15,14 @@ s_learner(..., overall_model = NULL, categories = "auto", allow_missing = FALSE,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite. Arguments: \code{T}: Treatment indicator of each row (0 or 1); each arm needs at least two rows (required). \code{inference}: Must be None (default NULL).}
+\item{\code{effect()}}{The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width. Arguments: \code{T0}: The control treatment: must be 0 (default 0). \code{T1}: The treated treatment: must be 1 (default 1). Returns: \code{effect}: Conditional average treatment effect of each row of X.}
+\item{\code{ate()}}{The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width. Arguments: \code{T0}: The control treatment: must be 0 (default 0). \code{T1}: The treated treatment: must be 1 (default 1). Returns: \code{ate}: The mean of effect(X).}
+\item{\code{predict()}}{The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width. Returns: \code{effect}: Conditional average treatment effect of each row of X (causalml's name for effect).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- s_learner()

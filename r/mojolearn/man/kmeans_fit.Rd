@@ -16,7 +16,7 @@ kmeans_fit(X, n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300,
 \item{n_init}{Number of restarts (default 1).}
 \item{max_iter}{Maximum number of iterations per restart (default 300).}
 \item{tol}{Stop when the centers move less than this between iterations (default 0.0001).}
-\item{random_state}{Seed for the starting centers (default 0).}
+\item{random_state}{Seed for the starting centers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{init_centroids}{Starting centers for `init='array'` (default NULL).}
 \item{metric}{'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances (default "euclidean").}
 \item{oversampling_factor}{Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling (default 2.0).}

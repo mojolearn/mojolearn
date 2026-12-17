@@ -84,82 +84,135 @@ classdef ParallelByteLanguageModelTrainer < mojolearn.Model
     methods
 
         function varargout = train_step(obj, varargin)
-            %TRAIN_STEP  The Python method train_step.
+            %TRAIN_STEP  The Python method train_step. Run one training step: shards is an int32 array of shape (logical_shards, batch, length + 1), one microbatch of token ids per logical shard in logical order. Each shard's gradient is computed by the same model kernels on whichever device holds it, the gradients are summed in a fixed left fold over the logical shards, and the optimizer updates the model once. Returns losses (one float per logical shard, in order), completed_steps (the step now committed), logical_shards and reduction ('ordered_sum'). Opens the GPU session on the first call. Raises ValueError when the shard count or shape differs from the trainer's, and an error on a machine without a GPU.
+            %   shards: int32[logical_shards, batch, length + 1]: the step's microbatches in logical order, read in
+            %     place.
+            %   Returns losses: One loss per logical shard, in logical order.
+            %   Returns completed_steps: The step now committed.
+            %   Returns logical_shards: The shard count.
+            %   Returns reduction: 'ordered_sum'.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step', varargin{:});
         end
 
         function varargout = train_step_from(obj, varargin)
-            %TRAIN_STEP_FROM  The Python method train_step_from (keywords: batches, steps).
+            %TRAIN_STEP_FROM  The Python method train_step_from (keywords: batches, steps). Run one training step on batches drawn from a TokenBatches: steps gives one batch index per logical shard, in logical order; the batches are gathered once and the step runs as train_step does. Returns losses, completed_steps, logical_shards and reduction as train_step. Raises TypeError when batches is not a TokenBatches and ValueError when the number of steps is not logical_shards, a step is negative, or the batches' batch or length differ from the trainer's.
+            %   batches: Batches whose batch and length match this trainer's (estimator, required).
+            %   steps: One step index per logical shard, each at least 0 (list, required).
+            %   Returns losses: One loss per logical shard, in logical order.
+            %   Returns completed_steps: The step now committed.
+            %   Returns logical_shards: The shard count.
+            %   Returns reduction: 'ordered_sum'.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step_from', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict (keywords: rank).
+            %STATE_DICT  The Python method state_dict (keywords: rank). The trainer's portable byte-LM state, gathered from the devices: state (the metadata as canonical JSON), then parameters, m and v (float32 vectors of n_total values: the weights and the optimizer's two moments) and flags (one int32 per tensor). rank chooses the replica with schedule 'replica'. LanguageModelTrainer.load_state_dict takes these five. Raises ValueError when a value is not finite or v holds a negative value, and AttributeError for a closed trainer.
+            %   rank: The replica to export ('replica'); 0 otherwise (int, default 0).
+            %   Returns state: The state's metadata (every field but the four arrays), canonical JSON: the portable
+            %     byte-LM state format.
+            %   Returns parameters: The flat model weights, n_total float32 values.
+            %   Returns m: The optimizer's first moment, n_total float32 values.
+            %   Returns v: The optimizer's second moment, n_total float32 values.
+            %   Returns flags: One int32 flag per parameter tensor, 0 or 1: the optimizer's per-tensor momentum flag.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = export_raw(obj, varargin)
-            %EXPORT_RAW  The Python method export_raw (keywords: rank, into).
+            %EXPORT_RAW  The Python method export_raw (keywords: rank, into). The weights, optimizer moments and flags of one replica (rank) without the metadata or the finiteness checks of state_dict: parameters, m and v (n_total float32 values each) and flags (one int32 per tensor). With into= each given array is written in place (it must be contiguous, one-dimensional and of the exact size and dtype); the others are returned. Raises TypeError or ValueError for a target of another dtype or shape.
+            %   rank: The replica to export (int, default 0).
+            %   into: Caller-owned buffers written in place and returned (dict|None, default null).
+            %   Returns parameters: The flat model weights, n_total float32 values.
+            %   Returns m: The optimizer's first moment, n_total float32 values.
+            %   Returns v: The optimizer's second moment, n_total float32 values.
+            %   Returns flags: One int32 flag per parameter tensor, 0 or 1: the optimizer's per-tensor momentum flag.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_raw', varargin{:});
         end
 
         function varargout = set_lr(obj, varargin)
-            %SET_LR  The Python method set_lr (keywords: lr).
+            %SET_LR  The Python method set_lr (keywords: lr). Set the learning rate every replica uses from its next update. lr is rounded to float32 and must be finite. Returns the stored float32 rate as a float. Raises ValueError for a rate that is not a finite float32.
+            %   lr: The rate every replica uses at its next update (admitted as float32) (float, required).
+            %   Returns lr: The float32 rate stored.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
         function varargout = export_gradients(obj, varargin)
-            %EXPORT_GRADIENTS  The Python method export_gradients (keywords: rank, into).
+            %EXPORT_GRADIENTS  The Python method export_gradients (keywords: rank, into). The summed gradient of the last committed step on one replica (rank): a float32 vector of n_total values, written into a given target in place (contiguous, one-dimensional, exact size) or returned.
+            %   rank: The replica (int, default 0).
+            %   into: A caller-owned float32[n_total] buffer written in place and returned (array|None, default null).
+            %   Returns gradients: The summed gradient of the last committed step.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_gradients', varargin{:});
         end
 
         function varargout = shard_gradient(obj, varargin)
-            %SHARD_GRADIENT  The Python method shard_gradient.
+            %SHARD_GRADIENT  The Python method shard_gradient. One logical shard's loss and gradient from the current state, with no update: the building block of a cross-vendor worker, which computes its own shards and sends the gradients to the coordinator's fold. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns loss (a float) and gradient (n_total float32 values, written into a given target or returned). Needs a trainer of one device, pool_optimizer=False and schedule 'replica'; raises otherwise, and ValueError for ids of another shape.
+            %   ids: int32[batch, length + 1].
+            %   Returns loss: The shard's loss.
+            %   Returns gradient: The shard's gradient, n_total float32 values.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('shard_gradient', varargin{:});
         end
 
         function varargout = apply_gradient(obj, varargin)
-            %APPLY_GRADIENT  The Python method apply_gradient.
+            %APPLY_GRADIENT  The Python method apply_gradient. Update the model with a folded gradient and commit the step: total is the float32 ordered fold of every logical shard's gradient, n_total values. Returns completed_steps, the step now committed. Needs the one-device 'replica' trainer of shard_gradient; raises otherwise, and ValueError for a total of another size.
+            %   total: float32[n_total]: the ordered fold of every shard's gradient (cross_vendor.ordered_fold).
+            %   Returns completed_steps: The step now committed.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply_gradient', varargin{:});
         end
 
         function varargout = fold_reset(obj, varargin)
-            %FOLD_RESET  The Python method fold_reset.
+            %FOLD_RESET  The Python method fold_reset. Start a gradient fold on the device for the chained protocol: the fold begins from prefix (the float32 fold of the shards before this worker's block, n_total values) or empty without it. Returns None. Needs the one-device 'replica' trainer of shard_gradient.
+            %   prefix: An already folded run of the shards before this worker's block; none: empty.
+            %   Returns result: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fold_reset', varargin{:});
         end
 
         function varargout = shard_gradient_fold(obj, varargin)
-            %SHARD_GRADIENT_FOLD  The Python method shard_gradient_fold.
+            %SHARD_GRADIENT_FOLD  The Python method shard_gradient_fold. Compute one logical shard's gradient from the current state, as shard_gradient does, and add it to the device fold in order instead of returning it. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns the shard's loss as a float. Needs the one-device 'replica' trainer of shard_gradient.
+            %   ids: int32[batch, length + 1].
+            %   Returns loss: The shard's loss.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('shard_gradient_fold', varargin{:});
         end
 
         function varargout = fold_add(obj, varargin)
-            %FOLD_ADD  The Python method fold_add.
+            %FOLD_ADD  The Python method fold_add. Add a given gradient (float32, n_total values) to the device fold, after what it holds. Returns None. Raises ValueError without a gradient or for one of another size; needs the one-device 'replica' trainer of shard_gradient.
+            %   gradient: float32[n_total]: the gradient to add.
+            %   Returns result: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fold_add', varargin{:});
         end
 
         function varargout = fold_export(obj, varargin)
-            %FOLD_EXPORT  The Python method fold_export (keywords: into).
+            %FOLD_EXPORT  The Python method fold_export (keywords: into). The device fold's total: n_total float32 values, written into a given target in place or returned. Needs the one-device 'replica' trainer of shard_gradient.
+            %   into: A caller-owned float32[n_total] buffer the total is written into, returned instead of the bytes
+            %     (the call's dst) (array|None, default null).
+            %   Returns total: The device fold's total (Python's bytes of it).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fold_export', varargin{:});
         end
 
         function varargout = optimizer_ownership(obj, varargin)
-            %OPTIMIZER_OWNERSHIP  The Python method optimizer_ownership.
+            %OPTIMIZER_OWNERSHIP  The Python method optimizer_ownership. Which device holds which part of the optimizer state: ownership has one row per owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of dicts). Raises NotImplementedError with schedule 'offload', whose optimizer state lives on the host.
+            %   Returns ownership: One row per owner: the device index, then the record's words.
+            %   Returns fields: The columns' names (Python's dict keys).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('optimizer_ownership', varargin{:});
         end
 
         function varargout = model_ownership(obj, varargin)
-            %MODEL_OWNERSHIP  The Python method model_ownership.
+            %MODEL_OWNERSHIP  The Python method model_ownership. Which device owns which decoder layers with schedule 'model_pool': ownership has one row per owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of dicts). Raises ValueError with any other schedule.
+            %   Returns ownership: One row per owner: the device index, then the record's words.
+            %   Returns fields: The columns' names (Python's dict keys).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('model_ownership', varargin{:});
         end
 
         function varargout = checkpoint(obj, varargin)
-            %CHECKPOINT  The Python method checkpoint (keywords: path).
+            %CHECKPOINT  The Python method checkpoint (keywords: path). Save the trainer: {schema, logical_shards, reduction, state}, the state in the portable byte-LM form. With path=None the checkpoint is returned (a dict in Python, canonical JSON text through C); with a path it is written to that file atomically and nothing is returned. from_checkpoint reads either. Raises TypeError for a path that is not a str.
+            %   path: The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is
+            %     returned instead (str|None, default null).
+            %   Returns checkpoint: The checkpoint {schema, logical_shards, reduction, state} as canonical JSON (absent
+            %     when path is given: then the file holds it).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('checkpoint', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Close the GPU session and release the devices' memory. Returns None. A trainer whose session never opened closes without error; a failure to release an open session raises.
+            %   Returns result: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end

@@ -12,10 +12,17 @@ transformed_target_regressor(regressor = NULL, ..., transformer = NULL, func = N
 \item{transformer}{A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is (default NULL).}
 \item{func}{Only None is accepted (a Python function cannot run in the core): give a transformer instead (default NULL).}
 \item{inverse_func}{Only None is accepted (a Python function cannot run in the core): give a transformer instead (default NULL).}
-\item{check_inverse}{Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not (default TRUE).}
+\item{check_inverse}{Check at fit that the transformer's inverse_transform undoes its transform on every max(1, n_samples // 10)-th target row (about ten rows); a UserWarning when it does not (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit transformer on y (a vector, or an (n_samples, n_targets) array when the regressor takes several targets), then fit regressor on X and the transformed y, with sample_weight passed to the regressor. Without a transformer the target is used as it is. Returns the estimator. func and inverse_func, Python callables, are refused: give a transformer instead. With check_inverse True, a transformer whose inverse_transform does not give y back on every max(1, n_samples // 10)-th target row (about ten rows) gives a warning (a UserWarning in Python); the fit goes on.}
+\item{\code{predict()}}{Predict the rows of X on the original target scale: the regressor's predictions mapped back through the transformer's inverse_transform. Returns a vector of n_samples values, or an (n_samples, n_targets) array for several targets, in the transformer's dtype. Raises NotFittedError before fit.}
+\item{\code{score()}}{The coefficient of determination R^2 of predict(X) against y on the original scale, weighted by sample_weight when given; the uniform average over several targets. Returns a float.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- transformed_target_regressor()

@@ -15,12 +15,23 @@ mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2,
 \item{top_k}{Experts per token; 1 <= top_k <= num_experts (default 2).}
 \item{norm_topk_prob}{Renormalize the kept routing probabilities (default TRUE).}
 \item{hidden_act}{Expert activation; only 'silu' (default "silu").}
-\item{random_state}{Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (default 0).}
+\item{random_state}{Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{forward()}}{Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights. Returns float32 in x's shape and sets the routing attributes (the chosen experts and their weights) for inspection and for `backward`.}
+\item{\code{backward()}}{The gradients of the block at input `x` given `dy`, the gradient of a loss with respect to its output (x's shape). Returns `dx` (float32, x's shape) and stores router_grad_, gate_up_proj_grad_ and down_proj_grad_ on the block, with the routing attributes of `x`. Arguments: \code{x}: The block's input, (..., hidden_size); converted to float32. \code{dy}: The gradient of the loss with respect to the block's output, in x's shape. Returns: \code{dx}: The gradient with respect to x, float32 in x's shape.}
+\item{\code{load_state_dict()}}{Replace the block's weights from the mapping `sd`: the keys `router`, `gate_up_proj` and `down_proj` are required and other keys are ignored. Returns the block. Returns: \code{self}: The layer itself, so calls can be chained.}
+\item{\code{set_weights()}}{Assign any of the three weights, `router`, `gate_up_proj` and `down_proj`, each kept as a float32 copy. The shape is checked at the next forward or backward, which raises for a shape that is not the block's. Returns the block. Arguments: \code{router}: The router's weight, (num_experts, hidden_size); left out, unchanged. \code{gate_up_proj}: The experts' gate and up projections, (num_experts, 2 * intermediate_size, hidden_size); left out, unchanged. \code{down_proj}: The experts' down projections, (num_experts, hidden_size, intermediate_size); left out, unchanged. Returns: \code{self}: The layer itself, so calls can be chained.}
+\item{\code{to_device()}}{Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device. Returns the tensor. Arguments: \code{a}: The host array to upload; converted to float32. \code{session}: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session) (default NULL). Returns: \code{tensor}: A new tensor of the session holding the array, in its shape.}
+\item{\code{forward_tensor()}}{The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., hidden_size), and the output is a new tensor of that session. The routing results stay on the device until a routing attribute is read. Arguments: \code{x}: A tensor id of `session`, (..., hidden_size) (required). \code{session}: The ops.Session that holds x (default NULL). Returns: \code{y}: A new tensor of the session: the block's output, in x's shape.}
+\item{\code{backward_tensor()}}{The backward of a device tensor `x` of the ops `session`, with `dy` given as a tensor of the session (`dy_tensor`) or as a host array. Returns `dx` as a new tensor of the session; the weight gradients and the routing attributes are set on the block as host arrays. Arguments: \code{dy}: The gradient of the loss with respect to the block's output as a host array, in x's shape; give it or dy_tensor. \code{x}: A tensor id of `session` (required). \code{dy_tensor}: dy as a device tensor: a tensor id of `session` (default NULL). \code{session}: The ops.Session that holds x and dy (default NULL). Returns: \code{dx}: A new tensor of the session: the gradient with respect to x, in x's shape.}
+}
+}
 \examples{
 print(args(mo_e_block))
 }

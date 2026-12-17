@@ -11,6 +11,14 @@ label_encoder(..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Learn the classes of the labels `y` (one per sample): classes_ becomes their sorted unique values. Returns the encoder.}
+\item{\code{transform()}}{Encode the labels `y` as their positions in classes_, int of shape (n,). A label not seen at fit raises ValueError.}
+\item{\code{fit_transform()}}{Learn the classes of `y` and return its codes, as `fit` then `transform` do, in one call.}
+\item{\code{inverse_transform()}}{The labels of the codes `y`: classes_[y], shape (n,). A code outside 0 .. n_classes - 1 (or not a whole number) raises ValueError naming it.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- label_encoder()

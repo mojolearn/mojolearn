@@ -40,7 +40,16 @@ classdef RadiusNeighbors < mojolearn.Model
         end
 
         function varargout = radius_neighbors(obj, varargin)
-            %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results).
+            %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results). Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, and each row is kept among its own neighbors at distance 0. Raises before fit and for a radius that is not positive and finite.
+            %   radius: Search radius for this call; None uses the constructor's `radius`. Must be positive and finite
+            %     (float|None, default null).
+            %   return_distance: Return the distances as well as the indices. `sort_results=True` requires it (bool,
+            %     default true).
+            %   sort_results: Sort each row by increasing distance (bool, default false).
+            %   Returns indptr: Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and
+            %     distances (n_queries + 1 values).
+            %   Returns indices: Row indices into the fitted data, row after row.
+            %   Returns distances: The distances, aligned with indices; not returned when return_distance is False.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('radius_neighbors', varargin{:});
         end
     end

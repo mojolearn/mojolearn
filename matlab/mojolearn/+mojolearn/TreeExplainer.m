@@ -44,17 +44,31 @@ classdef TreeExplainer < mojolearn.Model
         end
 
         function varargout = shap_values(obj, varargin)
-            %SHAP_VALUES  The Python method shap_values (keywords: y, tree_limit, approximate, check_additivity).
+            %SHAP_VALUES  The Python method shap_values (keywords: y, tree_limit, approximate, check_additivity). The exact SHAP values (TreeSHAP, path-dependent) of the model's raw output for each row of X: each row's values add up, with expected_value, to the model's raw output for that row. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). y must be None, tree_limit None or -1 (every tree) and approximate False.
+            %   X: The rows to explain, shape (n_samples, n_features), with the features the explained model takes.
+            %   y: Must be None (None, default null).
+            %   tree_limit: None or -1: every tree is explained (int|None, default null).
+            %   approximate: Must be False (bool, default false).
+            %   check_additivity: Accepted; the exact values add up to the model output by construction (bool, default
+            %     true).
+            %   Returns shap_values: (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs),
+            %     float32.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_values', varargin{:});
         end
 
         function varargout = shap_interaction_values(obj, varargin)
-            %SHAP_INTERACTION_VALUES  The Python method shap_interaction_values (keywords: y, tree_limit).
+            %SHAP_INTERACTION_VALUES  The Python method shap_interaction_values (keywords: y, tree_limit). The exact SHAP interaction values of the model's raw output for each row of X: entry (i, j) for i != j is half the interaction effect of features i and j, and the diagonal holds each feature's main effect; each row's matrix sums to its SHAP values along an axis. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features, n_features), with a last axis per output for several outputs. y must be None and tree_limit None or -1.
+            %   X: The rows to explain, shape (n_samples, n_features), with the features the explained model takes.
+            %   y: Must be None (None, default null).
+            %   tree_limit: None or -1: every tree is explained (int|None, default null).
+            %   Returns shap_interaction_values: (n_samples, n_features, n_features) for one output, else with a last
+            %     axis per output, float32.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_interaction_values', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Release the prepared trees the explainer holds on its device. Returns None; a later shap_values or shap_interaction_values raises RuntimeError (the explainer is closed).
+            %   Returns none: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end

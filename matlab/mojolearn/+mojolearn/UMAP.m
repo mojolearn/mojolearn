@@ -11,7 +11,7 @@ classdef UMAP < mojolearn.Model
 %     min_dist: Minimum distance between embedded points (float, default 0.1).
 %     spread: Scale of the embedded points (float, default 1.0).
 %     n_epochs: Optimization epochs; None picks 500 for small and 200 for large data (int|None, default null).
-%     random_state: Seed of the layout (int, default 0).
+%     random_state: Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     set_op_mix_ratio: Mix of fuzzy union (1) and intersection (0) (float, default 1.0).
 %     local_connectivity: Number of nearest neighbors assumed connected (float, default 1.0).
 %     metric: Distance metric of the neighbor graph (str, default "euclidean").
@@ -84,7 +84,9 @@ classdef UMAP < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the embedding's columns, `umap0`, `umap1`, ... up to n_components - 1, as an array of str. `input_features` is only checked against the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

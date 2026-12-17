@@ -8,7 +8,7 @@ classdef Halton < mojolearn.Model
 %     d: Dimension, 1 to 10000 (int, required).
 %     scramble: Scramble each digit by a random linear map drawn from seed (bool, default true).
 %     optimization: Only None (str|None, default null).
-%     seed: Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text (int|str|None, default null).
+%     seed: Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     device: Where the points are computed (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, reset, fast_forward
 %   Fitted attributes (properties): num_generated
@@ -29,17 +29,22 @@ classdef Halton < mojolearn.Model
         end
 
         function varargout = random(obj, varargin)
-            %RANDOM  The Python method random (keywords: n).
+            %RANDOM  The Python method random (keywords: n). The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far.
+            %   n: The number of points (int, default 1).
+            %   Returns points: The next n points.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end
 
         function varargout = reset(obj, varargin)
-            %RESET  The Python method reset.
+            %RESET  The Python method reset. Go back to the first point of the sequence. Returns the engine.
+            %   Returns num_generated: 0: back at the first point (Python returns the object).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reset', varargin{:});
         end
 
         function varargout = fast_forward(obj, varargin)
-            %FAST_FORWARD  The Python method fast_forward (keywords: n).
+            %FAST_FORWARD  The Python method fast_forward (keywords: n). Skip the next `n` points of the sequence. Returns the engine.
+            %   n: Points to skip (int, required).
+            %   Returns num_generated: The position after the skip (Python returns the object).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fast_forward', varargin{:});
         end
     end

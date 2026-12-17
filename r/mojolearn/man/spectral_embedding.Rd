@@ -11,7 +11,7 @@ spectral_embedding(n_components = 2, ..., affinity = "nearest_neighbors",
 \arguments{
 \item{n_components}{Dimension of the embedding (default 2).}
 \item{affinity}{How the graph is built (default "nearest_neighbors").}
-\item{random_state}{Seed; None is 0 (default NULL).}
+\item{random_state}{Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1) (default NULL).}
 \item{gamma}{Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features (default NULL).}
 \item{eigen_solver}{Must be None: the solver is the thick-restart Lanczos (default NULL).}

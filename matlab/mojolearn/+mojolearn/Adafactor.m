@@ -58,52 +58,88 @@ classdef Adafactor < mojolearn.Model
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step.
+            %STEP  The Python method step. Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+            %   params: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`;
+            %     read and written in place.
+            %   grads: One gradient per parameter, in the parameters' order and shapes (vectors or matrices); converted
+            %     to float32.
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = set_lr(obj, varargin)
-            %SET_LR  The Python method set_lr (keywords: value).
+            %SET_LR  The Python method set_lr (keywords: value). Set the `lr` property: the learning rate the next steps use.
+            %   value: The new learning rate (float, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
         function varargout = set_lr_schedule(obj, varargin)
-            %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value).
+            %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value). Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
+            %   value: A built-in learning-rate schedule; None: the constant learning rate (estimator|None, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr_schedule', varargin{:});
         end
 
         function varargout = set_t(obj, varargin)
-            %SET_T  The Python method set_t (keywords: value).
+            %SET_T  The Python method set_t (keywords: value). Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+            %   value: The number of steps taken, which the next step continues from (int, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_t', varargin{:});
         end
 
         function varargout = set_state(obj, varargin)
-            %SET_STATE  The Python method set_state (keywords: which).
+            %SET_STATE  The Python method set_state (keywords: which). Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
+            %   which: Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists
+            %     them) (int, default 0).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_state', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+            %   Returns state: A flat dict: the step count t, the learning rate lr, and per parameter i
+            %     state.<i>.row_var and state.<i>.col_var for a matrix or state.<i>.variance for a vector.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: sd).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: sd). Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+            %   sd: A state dict as state_dict returns it (dict, required).
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = step_all_reduce(obj, varargin)
-            %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size).
+            %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size). Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.
+            %   params: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`;
+            %     read and written in place.
+            %   replica_grads: This process's replicas' gradients: one list per replica, in ascending rank, each of one
+            %     float32 gradient per parameter in the parameters' order and shapes.
+            %   max_norm: Unused by this optimizer (its step takes no clip); None (None, default null).
+            %   world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size
+            %     given to join() (int|None, default null).
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step_all_reduce', varargin{:});
         end
 
         function varargout = join(obj, varargin)
-            %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout).
+            %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout). Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).
+            %   params: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`;
+            %     read and written in place.
+            %   address: The Coordinator's 'host:port' (str, required).
+            %   ranks: The global replica ranks this process holds (list|int, required).
+            %   world_size: Replicas in the whole run (int, required).
+            %   name: This worker's name; None: the host name (str|None, default null).
+            %   connect_timeout: Seconds to keep retrying the connection (float, default 60.0).
+            %   timeout: Seconds one network wait may take (float, default 120.0).
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('join', varargin{:});
         end
 
         function varargout = leave(obj, varargin)
-            %LEAVE  The Python method leave.
+            %LEAVE  The Python method leave. End the membership after the Coordinator's last step; returns the steps taken in the group.
+            %   Returns rounds: The number of steps taken in the group, an int.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('leave', varargin{:});
         end
     end

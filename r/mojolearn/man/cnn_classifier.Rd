@@ -21,7 +21,7 @@ cnn_classifier(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size =
 \item{batch_size}{Minibatch size (default 32).}
 \item{max_iter}{Epochs (default 10).}
 \item{shuffle}{Shuffle the rows every epoch (default TRUE).}
-\item{random_state}{Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run (default 0).}
+\item{random_state}{Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{optimizer}{The optimizer: 'sgd', 'adam' or 'adamw' (default "sgd").}
 \item{dampening}{``torch.optim.SGD``'s dampening, for ``optimizer='sgd'`` (default 0.0).}
@@ -31,6 +31,13 @@ cnn_classifier(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size =
 \item{device}{None runs on this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused.}
+\item{\code{predict()}}{The class of each image of X with the highest output, as the labels the fit saw. X is shaped as in fit. Returns a vector of n_samples labels. Raises NotFittedError before fit and ValueError when the images do not match input_shape.}
+\item{\code{predict_proba()}}{The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape.}
+}
+}
 \examples{
 print(args(cnn_classifier))
 }

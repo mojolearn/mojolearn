@@ -18,7 +18,7 @@ spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran",
 \item{n_perms}{Permutations of the cells for the permutation p-values (at least 1); None: none (default NULL).}
 \item{two_tailed}{Double the normal-approximation p-values (Squidpy's) (default FALSE).}
 \item{corr_method}{Multiple-testing correction added as <column>_<corr_method>; None adds none (default "fdr_bh").}
-\item{seed}{Seed of the permutations (not negative); None is 0 (default NULL).}
+\item{seed}{Seed of the permutations (not negative); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{alternative}{None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True) (default NULL).}
 \item{n_jobs}{Accepted for compatibility with Squidpy; no effect (default NULL).}
 \item{backend}{Accepted for compatibility with Squidpy; no effect (default "loky").}

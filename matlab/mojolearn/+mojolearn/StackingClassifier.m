@@ -64,7 +64,9 @@ classdef StackingClassifier < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: <class name in lower case>_<estimator name>, numbered from 0 when the member gives several columns, for each member that is not 'drop', then the input names (input_features, else x0, x1, ...) with passthrough=True. Returns an array of str.
+            %   input_features: Input feature names, appended with passthrough=True (their number must be
+            %     n_features_in_); None gives x0, x1,  (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

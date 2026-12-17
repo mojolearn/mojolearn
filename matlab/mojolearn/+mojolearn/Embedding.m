@@ -60,22 +60,45 @@ classdef Embedding < mojolearn.Model
     methods
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward (keywords: device, session).
+            %FORWARD  The Python method forward (keywords: device, session). Look up the rows of the embedding table for the integer `ids` (any shape): returns float32 of shape ids.shape + (embedding_dim,). Float and bool ids and an empty `ids` raise. With `device=True` the result is returned as a new tensor of the ops `session` instead of a host array.
+            %   ids: The integer ids, any shape, each in 0 .. num_embeddings - 1; float values raise.
+            %   device: True: return the rows as a new tensor of the ops `session` instead of a host array (bool,
+            %     default false).
+            %   session: With device=True: the ops.Session that holds the result (through C a device tensor is a tensor
+            %     id of a session) (estimator|None, default null).
+            %   Returns y: The looked-up rows, float32 of shape ids.shape + (embedding_dim,), when device is False.
+            %   Returns tensor: The looked-up rows as a new tensor of the session, when device is True.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward (keywords: dy_tensor, grad_tensor, session).
+            %BACKWARD  The Python method backward (keywords: dy_tensor, grad_tensor, session). The gradient of the embedding table for `ids` given `dy`, the gradient with respect to the forward's output: each row of `dy` is added into the row of its id. Returns `dW`, float32 of the table's shape; `dy` and `grad` may be device tensors of the ops `session` (`dy_tensor`, `grad_tensor`), and the result is then a tensor of that session.
+            %   ids: The integer ids, any shape, each in 0 .. num_embeddings - 1; float values raise.
+            %   dy: The gradient with respect to the forward's output, ids.shape + (embedding_dim,); required unless
+            %     dy_tensor is given.
+            %   grad: A gradient to accumulate into, of the table's shape (num_embeddings, embedding_dim); left out, dW
+            %     starts at zero.
+            %   dy_tensor: dy as a device tensor: a tensor id of `session`; the result is then a tensor of `session`
+            %     (int|None, default null).
+            %   grad_tensor: grad as a device tensor: a tensor id of `session` (int|None, default null).
+            %   session: The ops.Session of dy_tensor / grad_tensor (estimator|None, default null).
+            %   Returns dW: The table's gradient, float32 (num_embeddings, embedding_dim), for a host dy.
+            %   Returns tensor: The table's gradient as a new tensor of the session, for a device dy.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = set_weights(obj, varargin)
-            %SET_WEIGHTS  The Python method set_weights.
+            %SET_WEIGHTS  The Python method set_weights. Replace the embedding table (`layer.weight = table`) with `weight`, a 2-D array of shape (num_embeddings, embedding_dim) kept as float32. Returns the layer.
+            %   weight: The new table, (num_embeddings, embedding_dim); kept as float32.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_weights', varargin{:});
         end
 
         function varargout = to_device(obj, varargin)
-            %TO_DEVICE  The Python method to_device (keywords: session).
+            %TO_DEVICE  The Python method to_device (keywords: session). Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for use as `dy` in a device backward. Returns the tensor.
+            %   a: The host array to upload; converted to float32.
+            %   session: The ops.Session that holds the tensor (estimator|None, default null).
+            %   Returns tensor: A new tensor of the session holding the array, in its shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to_device', varargin{:});
         end
     end

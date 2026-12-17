@@ -76,7 +76,7 @@ classdef GridSearchCV < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end

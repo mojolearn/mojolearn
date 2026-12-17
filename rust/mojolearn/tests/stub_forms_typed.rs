@@ -243,6 +243,12 @@ fn stub_forms_typed_entries() {
     let made = mojolearn::BasicBlock::builder().inplanes(2).planes(2).stride(2).downsample(Some(true)).build().unwrap_or_else(|e| panic!("BasicBlock: {e}"));
     check("BasicBlock", &record_last(), &[("construct BasicBlock", &[] as &[&str]), ("value inplanes", &["kind=INT", "integer=2"] as &[&str]), ("value planes", &["kind=INT", "integer=2"] as &[&str]), ("value stride", &["kind=INT", "integer=2"] as &[&str]), ("value downsample", &["kind=BOOL", "number=1"] as &[&str])]);
     drop(made);
+    let made = mojolearn::GCNConv::builder().in_channels(2).out_channels(2).improved(true).build().unwrap_or_else(|e| panic!("GCNConv: {e}"));
+    check("GCNConv", &record_last(), &[("construct GCNConv", &[] as &[&str]), ("value in_channels", &["kind=INT", "integer=2"] as &[&str]), ("value out_channels", &["kind=INT", "integer=2"] as &[&str]), ("value improved", &["kind=BOOL", "number=1"] as &[&str])]);
+    drop(made);
+    let made = mojolearn::SAGEConv::builder().in_channels(2).out_channels(2).aggr("sum").normalize(true).build().unwrap_or_else(|e| panic!("SAGEConv: {e}"));
+    check("SAGEConv", &record_last(), &[("construct SAGEConv", &[] as &[&str]), ("value in_channels", &["kind=INT", "integer=2"] as &[&str]), ("value out_channels", &["kind=INT", "integer=2"] as &[&str]), ("value aggr", &["kind=TEXT", "text=sum"] as &[&str]), ("value normalize", &["kind=BOOL", "number=1"] as &[&str])]);
+    drop(made);
     let made = mojolearn::Embedding::builder().num_embeddings(2).embedding_dim(2).padding_idx(Some(2)).norm_type(0.5).scale_grad_by_freq(true).plan("scan").build().unwrap_or_else(|e| panic!("Embedding: {e}"));
     check("Embedding", &record_last(), &[("construct Embedding", &[] as &[&str]), ("value num_embeddings", &["kind=INT", "integer=2"] as &[&str]), ("value embedding_dim", &["kind=INT", "integer=2"] as &[&str]), ("value padding_idx", &["kind=INT", "integer=2"] as &[&str]), ("value norm_type", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value scale_grad_by_freq", &["kind=BOOL", "number=1"] as &[&str]), ("value plan", &["kind=TEXT", "text=scan"] as &[&str])]);
     drop(made);
@@ -261,8 +267,8 @@ fn stub_forms_typed_entries() {
     let made = mojolearn::WarmupLinearLR::builder().peak_lr(0.5).warmup_steps(2).min_lr(0.5).build().unwrap_or_else(|e| panic!("WarmupLinearLR: {e}"));
     check("WarmupLinearLR", &record_last(), &[("construct WarmupLinearLR", &[] as &[&str]), ("value peak_lr", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value warmup_steps", &["kind=INT", "integer=2"] as &[&str]), ("value min_lr", &["kind=FLOAT", "number=0.5"] as &[&str])]);
     drop(made);
-    let made = mojolearn::BatchSource::builder().path("a").batch_size(2).target(Some("a")).shuffle(false).seed(2).build().unwrap_or_else(|e| panic!("BatchSource: {e}"));
-    check("BatchSource", &record_last(), &[("construct BatchSource", &[] as &[&str]), ("value path", &["kind=TEXT", "text=a"] as &[&str]), ("value batch_size", &["kind=INT", "integer=2"] as &[&str]), ("value target", &["kind=TEXT", "text=a"] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str]), ("value seed", &["kind=INT", "integer=2"] as &[&str])]);
+    let made = mojolearn::BatchSource::builder().path("a").batch_size(2).target(Some("a")).shuffle(false).bucket_batches(2).build().unwrap_or_else(|e| panic!("BatchSource: {e}"));
+    check("BatchSource", &record_last(), &[("construct BatchSource", &[] as &[&str]), ("value path", &["kind=TEXT", "text=a"] as &[&str]), ("value batch_size", &["kind=INT", "integer=2"] as &[&str]), ("value target", &["kind=TEXT", "text=a"] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str]), ("value bucket_batches", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);
     let made = mojolearn::Sobol::builder().d(2).scramble(false).bits(Some(2)).optimization(Some("a")).build().unwrap_or_else(|e| panic!("Sobol: {e}"));
     check("Sobol", &record_last(), &[("construct Sobol", &[] as &[&str]), ("value d", &["kind=INT", "integer=2"] as &[&str]), ("value scramble", &["kind=BOOL", "number=0"] as &[&str]), ("value bits", &["kind=INT", "integer=2"] as &[&str]), ("value optimization", &["kind=TEXT", "text=a"] as &[&str])]);

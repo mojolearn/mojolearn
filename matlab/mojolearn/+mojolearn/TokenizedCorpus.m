@@ -51,12 +51,16 @@ classdef TokenizedCorpus < mojolearn.Model
         end
 
         function varargout = tokenizer(obj, varargin)
-            %TOKENIZER  The Python method tokenizer.
+            %TOKENIZER  The Python method tokenizer. A BpeTokenizer over the vocabulary this corpus was tokenized with (its vocabulary_path). Returns a new BpeTokenizer.
+            %   Returns tokenizer: A BpeTokenizer for this corpus's vocabulary (a new state the caller frees).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('tokenizer', varargin{:});
         end
 
         function varargout = batches(obj, varargin)
-            %BATCHES  The Python method batches (keywords: batch, length).
+            %BATCHES  The Python method batches (keywords: batch, length). Training batches over this corpus's token file: a TokenBatches of `batch` rows of length + 1 ids per step, read from the training range at the offsets its schedule fixes. Raises an error when the token file's bytes differ from the SHA-256 its manifest pins. Returns a new TokenBatches.
+            %   batch: Rows per batch (int, required).
+            %   length: Tokens per row (each row holds length + 1 ids) (int, required).
+            %   Returns batches: Training batches over this corpus (a new state the caller frees).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batches', varargin{:});
         end
     end

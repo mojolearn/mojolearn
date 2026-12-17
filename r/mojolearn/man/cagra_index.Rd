@@ -9,19 +9,24 @@ cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8,
     random_state = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{graph_degree}{Degree of the pruned search graph (at most the intermediate degree) (default 32).}
-\item{intermediate_graph_degree}{Degree of the k-nearest-neighbor graph before pruning (at most n_samples - 1) (default 64).}
+\item{graph_degree}{Degree of the pruned search graph; a larger value is lowered to the intermediate degree at fit (default 32).}
+\item{intermediate_graph_degree}{Degree of the k-nearest-neighbor graph before pruning; a larger value is lowered to n_samples - 1 at fit (default 64).}
 \item{n_neighbors}{Neighbors `search` returns per query (default 8).}
 \item{itopk_size}{Length of the search's internal candidate list (default 64).}
 \item{search_width}{Graph nodes expanded per iteration (default 1).}
-\item{max_iterations}{Search iterations; 0 uses itopk_size (default 0).}
-\item{n_seeds}{Random entry points per query; 0 uses itopk_size + search_width * graph_degree (default 0).}
-\item{random_state}{Seed of the search's random entry points; None uses a fixed seed (default NULL).}
+\item{max_iterations}{Search iterations; the search runs at least 2 * itopk_size plus the base-(graph_degree / 2) logarithm of n_samples (0 asks for that floor) (default 0).}
+\item{n_seeds}{Seed rows per query; the search uses at least min(n_samples, 262144 // n_features), four times that in fast mode on an Apple GPU (0 asks for that floor) (default 0).}
+\item{random_state}{Seed of the search's seed rows (at least 0); None spreads them evenly over the indexed rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{search()}}{Find approximately the n_neighbors nearest indexed rows of each query by walking the fitted graph: each query starts from n_seeds seed rows (spread evenly when random_state is None, drawn from it otherwise), keeps the itopk_size best candidates, expands search_width of them per step for max_iterations steps (raised to at least 2 * itopk_size plus the base-(graph_degree / 2) logarithm of n_samples), then returns the best n_neighbors. queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first. Raises ValueError before fit, when the queries' width differs from the index's, or when a search setting is out of range. Arguments: \code{filter}: One flag per indexed row; a row flagged False is never returned. Returns: \code{distances}: Squared Euclidean distances to the neighbors found, ascending; with a filter, a query with fewer than k allowed rows among its itopk_size candidates is padded with inf. \code{indices}: Row ids of the neighbors (-1 in a padded slot).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- cagra_index()

@@ -22,6 +22,11 @@ mamba3_state(theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig
 \item{pending}{True when set_input_states supplied the state (default FALSE).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{set_input_states()}}{Set the state's four recurrent values, `theta`, `h`, `pending_k` and `pending_v` (float32 arrays of the state's sizes for its batch), and mark them as the input the next forward or step continues from. Returns the state. Arguments: \code{theta}: The accumulated rotation angles, float32, batch x heads x 32 values (any shape with that count). \code{h}: The recurrent state, float32, batch x heads x 64 x 128 values (any shape with that count). \code{k}: The pending key (pending_k) of the last token, float32, batch x heads x 128 values. \code{v}: The pending value (pending_v) of the last token, float32, batch x heads x 64 values.}
+}
+}
 \examples{
 print(args(mamba3_state))
 }

@@ -16,7 +16,7 @@ randomized_svd(M, n_components, ..., n_oversamples = 10, n_iter = "auto",
 \item{power_iteration_normalizer}{Accepted for scikit-learn compatibility: every choice spans the same subspace (default "auto").}
 \item{transpose}{Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness (default "auto").}
 \item{flip_sign}{Make the largest-magnitude entry of each column of u positive (svd_flip) (default TRUE).}
-\item{random_state}{Seed of the random test matrix (its low 32 bits); None is 0 (default NULL).}
+\item{random_state}{Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

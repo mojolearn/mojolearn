@@ -5,7 +5,7 @@ function varargout = spectral_embedding(varargin)
 %     A: an array (F32/F64).
 %     n_components: Dimension of the embedding (8 here, as cuML's) (int, default 8).
 %     affinity: How the graph is built, as in SpectralEmbedding (str, default "nearest_neighbors").
-%     random_state: Seed; None means seed 0 (int|None, default null).
+%     random_state: Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     n_neighbors: Neighbors per row; None uses max(n_samples // 10, 1) (int|None, default null).
 %     norm_laplacian: Use the symmetric normalized graph Laplacian (bool, default true).
 %     drop_first: Drop the first (trivial) eigenvector (bool, default true).

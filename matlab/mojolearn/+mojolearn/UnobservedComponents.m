@@ -93,7 +93,10 @@ classdef UnobservedComponents < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: steps, signal_only).
+            %FORECAST  The Python method forecast (keywords: steps, signal_only). Forecast the next `steps` values (at least 1) past the end of the fitted sample from each series' last filtered state, as statsmodels' forecast does. Returns float32 of shape (steps,) for one series, (n_series, steps) for several. Raises before fit.
+            %   steps: The number of steps past the sample to forecast, at least 1 (int, default 1).
+            %   signal_only: Accepted for statsmodels compatibility: the model has no observation intercept, so the
+            %     values are the same (bool, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end

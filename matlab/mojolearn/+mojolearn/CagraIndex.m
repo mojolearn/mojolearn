@@ -6,14 +6,14 @@ classdef CagraIndex < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     graph_degree: Degree of the pruned search graph (at most the intermediate degree) (int, default 32).
-%     intermediate_graph_degree: Degree of the k-nearest-neighbor graph before pruning (at most n_samples - 1) (int, default 64).
+%     graph_degree: Degree of the pruned search graph; a larger value is lowered to the intermediate degree at fit (int, default 32).
+%     intermediate_graph_degree: Degree of the k-nearest-neighbor graph before pruning; a larger value is lowered to n_samples - 1 at fit (int, default 64).
 %     n_neighbors: Neighbors `search` returns per query (int, default 8).
 %     itopk_size: Length of the search's internal candidate list (int, default 64).
 %     search_width: Graph nodes expanded per iteration (int, default 1).
-%     max_iterations: Search iterations; 0 uses itopk_size (int, default 0).
-%     n_seeds: Random entry points per query; 0 uses itopk_size + search_width * graph_degree (int, default 0).
-%     random_state: Seed of the search's random entry points; None uses a fixed seed (int|None, default null).
+%     max_iterations: Search iterations; the search runs at least 2 * itopk_size plus the base-(graph_degree / 2) logarithm of n_samples (0 asks for that floor) (int, default 0).
+%     n_seeds: Seed rows per query; the search uses at least min(n_samples, 262144 // n_features), four times that in fast mode on an Apple GPU (0 asks for that floor) (int, default 0).
+%     random_state: Seed of the search's seed rows (at least 0); None spreads them evenly over the indexed rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this index; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: search
@@ -55,7 +55,11 @@ classdef CagraIndex < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search.
+            %SEARCH  The Python method search. Find approximately the n_neighbors nearest indexed rows of each query by walking the fitted graph: each query starts from n_seeds seed rows (spread evenly when random_state is None, drawn from it otherwise), keeps the itopk_size best candidates, expands search_width of them per step for max_iterations steps (raised to at least 2 * itopk_size plus the base-(graph_degree / 2) logarithm of n_samples), then returns the best n_neighbors. queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first. Raises ValueError before fit, when the queries' width differs from the index's, or when a search setting is out of range.
+            %   filter: One flag per indexed row; a row flagged False is never returned.
+            %   Returns distances: Squared Euclidean distances to the neighbors found, ascending; with a filter, a query
+            %     with fewer than k allowed rows among its itopk_size candidates is padded with inf.
+            %   Returns indices: Row ids of the neighbors (-1 in a padded slot).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
     end

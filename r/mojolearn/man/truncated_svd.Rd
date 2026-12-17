@@ -14,13 +14,21 @@ truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5,
 \item{n_iter}{Power iterations for 'randomized' (default 5).}
 \item{n_oversamples}{Extra random vectors for 'randomized' (default 10).}
 \item{power_iteration_normalizer}{Normalizer between power iterations for 'randomized' (default "auto").}
-\item{random_state}{Seed for 'randomized' (default NULL).}
+\item{random_state}{Seed for 'randomized'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{tol}{Only 0.0 is accepted (it is ARPACK's tolerance) (default 0.0).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{transform()}}{Project the rows of X on the right singular vectors, without centering: X @ components_.T. X is dense or sparse with the fit's n_features columns. Returns a float32 array of shape (n_samples, n_components). Raises NotFittedError before fit and ValueError for another feature count.}
+\item{\code{fit_transform()}}{Fit as fit does and return the projection of the training rows, X @ components_.T, from the same call.}
+\item{\code{inverse_transform()}}{Map projected rows back to the feature space: X @ components_. X has n_components columns. Returns a float32 array of shape (n_samples, n_features). Raises NotFittedError before fit.}
+\item{\code{get_feature_names_out()}}{The names of the output columns of transform: the class name in lower case followed by the column number from 0, one per row of components_ (pca0, pca1, ... for PCA). input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- truncated_svd()

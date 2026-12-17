@@ -51,32 +51,45 @@ classdef LayerNorm < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them. Returns float32 in x's shape; the input is kept for `backward`.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method call.
+            %INVOKE  The Python method call. Calling the layer, `layer(x)`, is `forward(x)`.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('call', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`. Raises when no forward came before it.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = to_device(obj, varargin)
-            %TO_DEVICE  The Python method to_device (keywords: session).
+            %TO_DEVICE  The Python method to_device (keywords: session). Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device; on a CPU installation the tensor holds the values on the host. Returns the tensor.
+            %   a: The host array to upload; converted to float32 (float64 raises).
+            %   session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session)
+            %     (estimator|None, default null).
+            %   Returns tensor: A new tensor of the session holding the array, in its shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to_device', varargin{:});
         end
 
         function varargout = forward_tensor(obj, varargin)
-            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session).
+            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session). The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., *normalized_shape), and the output is a new tensor of that session. `x` and the row statistics are kept on the device for the next backward, so `x` must stay unchanged until then.
+            %   x: A tensor id of `session`, (..., *normalized_shape) (int, required).
+            %   session: The ops.Session that holds x (estimator|None, default null).
+            %   Returns y: A new tensor of the session: the normalized output, in x's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward_tensor', varargin{:});
         end
 
         function varargout = backward_tensor(obj, varargin)
-            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: dy_tensor, session).
+            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: dy_tensor, session). The backward after a forward of a device tensor: `dy` is given as a tensor of the forward's session (`dy_tensor`) or as a host array, and `dx` is returned as a new tensor of that session; `weight_grad` and `bias_grad` are set as host arrays. A different session raises.
+            %   dy: The gradient of the loss with respect to the forward's output as a host array, in its shape; give it
+            %     or dy_tensor.
+            %   dy_tensor: dy as a device tensor: a tensor id of the forward's session (int|None, default null).
+            %   session: The ops.Session of dy_tensor; None: the forward's (another session is refused) (estimator|None,
+            %     default null).
+            %   Returns dx: A new tensor of the forward's session: the gradient with respect to x, in x's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward_tensor', varargin{:});
         end
     end

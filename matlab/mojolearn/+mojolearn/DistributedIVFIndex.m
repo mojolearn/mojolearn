@@ -59,7 +59,10 @@ classdef DistributedIVFIndex < mojolearn.Model
     methods
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search.
+            %SEARCH  The Python method search. Search the index for the nearest stored rows of each query row: every GPU searches its part with the index's n_neighbors and n_probes and the parts are merged per query. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, indices the original row ids; a query whose probed lists hold fewer than n_neighbors rows is padded with inf and -1.
+            %   Returns distances: Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows is
+            %     padded with inf.
+            %   Returns indices: The original row ids, -1 where padded.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
     end

@@ -8,7 +8,7 @@ classdef RBFSampler < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     gamma: RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero) (float|str, default 1.0).
 %     n_components: Number of random features; must be positive (int, default 100).
-%     random_state: Seed of the random draws (int, default 0).
+%     random_state: Seed of the random draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     numeric_mode: Numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
@@ -50,7 +50,9 @@ classdef RBFSampler < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output features: 'rbfsampler0', 'rbfsampler1', and so on, one per random feature, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

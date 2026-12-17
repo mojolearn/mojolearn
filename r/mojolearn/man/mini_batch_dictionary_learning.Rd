@@ -26,7 +26,7 @@ mini_batch_dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1
 \item{transform_alpha}{Penalty of the lasso or threshold transform; None uses `alpha` (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}
 \item{split_sign}{Split the code into its positive and negative parts (default FALSE).}
-\item{random_state}{Seed of the initial dictionary and the batch order (default NULL).}
+\item{random_state}{Seed of the initial dictionary and the batch order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{positive_code}{Keep the code non-negative (default FALSE).}
 \item{positive_dict}{Keep the dictionary non-negative (default FALSE).}
 \item{transform_max_iter}{Maximum iterations of the lasso transform (default 1000).}
@@ -38,6 +38,11 @@ mini_batch_dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- mini_batch_dictionary_learning()

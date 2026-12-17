@@ -17,6 +17,22 @@ grad_scaler(device = NULL, init_scale = 65536.0, growth_factor = 2.0,
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{scale()}}{Multiply each of `outputs` (typically the loss) by the current scale and return the scaled arrays in their shapes; with the scaler disabled they are returned unchanged. Arguments: \code{outputs}: The float32 arrays to scale, typically the loss; one or several. Returns: \code{scaled}: Each given array multiplied by the current scale, float32 in its shape; one array, or a list for several.}
+\item{\code{update()}}{Update the scale after a step: when the last step found an inf or NaN gradient the scale is multiplied by backoff_factor and the growth tracker restarts; after growth_interval consecutive finite steps it is multiplied by growth_factor. `new_scale` sets the scale directly instead. Returns None. Arguments: \code{new_scale}: The scale to use from now on; None: update it by the growth and backoff rule (default NULL). Returns: \code{none}: Nothing (None).}
+\item{\code{get_scale()}}{The current scale, a float (1.0 when the scaler is disabled). Returns: \code{value}: The value asked for, a float.}
+\item{\code{get_growth_factor()}}{The factor the scale grows by after growth_interval finite steps, a float. Returns: \code{value}: The value asked for, a float.}
+\item{\code{get_backoff_factor()}}{The factor the scale is multiplied by after a step with an inf or NaN gradient, a float. Returns: \code{value}: The value asked for, a float.}
+\item{\code{get_growth_interval()}}{The number of consecutive finite steps after which the scale grows, an int. Returns: \code{value}: The growth interval in steps, an int.}
+\item{\code{is_enabled()}}{Whether the scaler is enabled, a bool. Returns: \code{value}: True when the scaler is enabled, else False.}
+\item{\code{set_growth_factor()}}{Set the growth factor to `new_factor`. Arguments: \code{new_factor}: The new growth factor (required). Returns: \code{none}: Nothing (None).}
+\item{\code{set_backoff_factor()}}{Set the backoff factor to `new_factor`. Arguments: \code{new_factor}: The new backoff factor (required). Returns: \code{none}: Nothing (None).}
+\item{\code{set_growth_interval()}}{Set the growth interval to `new_interval` steps. Arguments: \code{new_interval}: The new number of consecutive finite steps before the scale grows (required). Returns: \code{none}: Nothing (None).}
+\item{\code{state_dict()}}{The scaler's state as a dict: scale, growth_factor, backoff_factor, growth_interval and _growth_tracker; empty when the scaler is disabled. Returns: \code{state}: A dict of scale, growth_factor, backoff_factor, growth_interval and _growth_tracker; empty when the scaler is disabled.}
+\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the scale, the growth and backoff factors, the growth interval and the growth tracker. Returns None. Arguments: \code{state}: A state as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- grad_scaler()

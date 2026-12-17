@@ -16,6 +16,11 @@ min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns: the input feature names seen at fit (x0, x1, ... when the fit saw none), one to one, as an array of str. `input_features`, when given, must match them. Raises before fit. Arguments: \code{input_features}: Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- min_max_scaler()

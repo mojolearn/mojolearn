@@ -57,12 +57,30 @@ classdef GARCH < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: horizon, method, simulations, seed).
+            %FORECAST  The Python method forecast (keywords: horizon, method, simulations, seed). The conditional variance forecast of every fitted series for horizon steps ahead: with method 'analytic' the forecast computed at fit (a horizon longer than the fit's refits the stored series first); with 'simulation' the mean over simulations simulated paths, seeded by seed. Returns a float32 array of shape (n_series, horizon) (a vector for one series). Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least 1, and NotFittedError before fit.
+            %   horizon: Number of steps ahead, a whole number of at least 1. With ``method="analytic"`` a horizon
+            %     longer than the one computed at fit refits the stored series first (int, default 1).
+            %   method: ``"analytic"``: the closed-form variance forecast. ``"simulation"``: the mean variance of
+            %     ``simulations`` simulated paths from the end of the fitted series (str, default "analytic").
+            %   simulations: Number of simulated paths per series (``method="simulation"``) (int, default 1000).
+            %   seed: Seed of the simulated innovations (``method="simulation"``); the same seed gives the same paths on
+            %     every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated
+            %     calls differ in a reproducible sequence (int|estimator, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
 
         function varargout = simulate(obj, varargin)
-            %SIMULATE  The Python method simulate (keywords: nobs, burn, simulations, seed).
+            %SIMULATE  The Python method simulate (keywords: nobs, burn, simulations, seed). Simulate each fitted series' process from its fitted parameters: simulations paths of nobs observations, after burn leading observations are simulated and dropped, the variance starting at its unconditional level, the innovations seeded by seed. Returns (values, volatility), float32 arrays of shape (n_series * simulations, nobs), path k of series b in row b * simulations + k. Raises NotFittedError before fit.
+            %   nobs: Number of observations to simulate, a whole number of at least 1 (int, required).
+            %   burn: Number of leading observations simulated and dropped, a whole number of at least 0 (int, default
+            %     500).
+            %   simulations: Number of simulated paths per series, a whole number of at least 1 (int, default 1).
+            %   seed: Seed of the simulated innovations; the same seed gives the same paths on every device. Also takes
+            %     a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
+            %     reproducible sequence (int|estimator, default 0).
+            %   Returns values: Simulated values, one row per path: path ``k`` of series ``b`` is row ``b * simulations
+            %     + k``.
+            %   Returns volatility: Conditional volatility of each simulated value.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('simulate', varargin{:});
         end
     end

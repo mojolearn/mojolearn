@@ -21,6 +21,13 @@ com_bat(batch_col, categorical_cols = NULL, continuous_cols = NULL, eb = TRUE,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Estimate the site effects on a table of subjects: X has one row per subject; the column at batch_col holds its site label, the columns in categorical_cols and continuous_cols are covariates whose effects are kept, and every other column is a feature to harmonize. Each feature is standardized by the least-squares fit of the site indicators and covariates, then the site location and scale effects are estimated (empirical Bayes when eb is True). Returns the estimator. Raises ValueError for fewer than two subjects or sites, a value that is not finite, sites confounded with a covariate, or eb=True with fewer than two feature columns; KeyError for a column position outside X.}
+\item{\code{fit_transform()}}{Fit as fit does and return the training subjects' harmonized features: a float32 array of shape (n_subjects, n_features_), the feature columns in table order, with the site effects removed and the covariate effects kept.}
+\item{\code{transform()}}{Harmonize held-out subjects with the fitted site effects: X is a table laid out as the fit's (the same batch, covariate and feature columns). Returns a float32 array of shape (n_subjects, n_features_), the feature columns in table order. Raises NotFittedError before fit, and ValueError for a site or a categorical level not seen at fit, or a table whose features or covariates do not match the fit's.}
+}
+}
 \examples{
 print(args(com_bat))
 }

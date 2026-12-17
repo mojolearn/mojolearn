@@ -11,12 +11,17 @@ kernel_explainer(model, data, ..., link = "identity", random_state = NULL,
 \item{model}{A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict (required).}
 \item{data}{Background rows of shape (n_background, n_features) that stand in for missing features (required).}
 \item{link}{'identity' or 'logit', applied to the model output before it is explained (default "identity").}
-\item{random_state}{Seed of the coalition sampling: None (seed 0) or a nonnegative int (default NULL).}
+\item{random_state}{Seed of the coalition sampling: None (seed 0) or a nonnegative int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode; None uses the model's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{shap_values()}}{Kernel SHAP values of the model's output for each row of X: nsamples feature coalitions are evaluated with the absent features taken from the background data, and the values come from the weighted linear regression of the coalitions' outputs (through link), so each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The draws are seeded by random_state. Arguments: \code{X}: The rows to explain, shape (n_samples, n_features), with the features the explained model takes. \code{nsamples}: Coalitions per row; 'auto' is 2 * n_features + 2048 (capped at 2**n_features - 2 for 30 features or fewer) (default "auto"). \code{l1_reg}: 'auto', False or 0 (no l1 feature selection is done) (default "auto"). Returns: \code{shap_values}: (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64.}
+}
+}
 \examples{
 print(args(kernel_explainer))
 }

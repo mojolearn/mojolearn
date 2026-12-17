@@ -16,6 +16,12 @@ fine_gray_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ties = "bre
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the Fine-Gray subdistribution hazards model for the cause `event_of_interest`: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), with optional case `weights` and `robust` sandwich standard errors. Subjects who had a competing event stay in the risk set with censoring weights. Sets params_, standard_errors_, the baseline cumulative subdistribution hazard and the other fitted attributes, and returns the fitter. Arguments: \code{event_observed}: 0 for a censored subject, k > 0 for an event of cause k (whole numbers) (required). \code{event_of_interest}: The cause to model; it must be one of the codes in event_observed (required). \code{weights}: Positive weight of each subject (default NULL). \code{robust}: Standard errors from the sandwich estimate with each subject's rows as one cluster (default TRUE). \code{fit_options}: step_size, precision, r_precision and max_steps of the iterations, as in CoxPHFitter (default NULL).}
+\item{\code{predict_cumulative_incidence()}}{Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit. Arguments: \code{times}: Times to read (sorted ascending in the result); None uses timeline_ (default NULL). Returns: \code{incidence}: n_times x n_rows: one row per time, one column per subject.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- fine_gray_fitter()

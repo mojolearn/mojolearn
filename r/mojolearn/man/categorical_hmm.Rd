@@ -16,7 +16,7 @@ categorical_hmm(n_components = 1, startprob_prior = 1.0, transmat_prior = 1.0, .
 \item{emissionprob_prior}{Dirichlet concentration of the emission probabilities (default 1.0).}
 \item{n_features}{Number of symbols; None takes the largest symbol of the first fit plus one (default NULL).}
 \item{algorithm}{Decoder used by predict and decode: 'viterbi' or 'map' (default "viterbi").}
-\item{random_state}{Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device (default NULL).}
+\item{random_state}{Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_iter}{Largest number of Baum-Welch iterations (default 10).}
 \item{tol}{The fit stops when the log-likelihood gains less than this (default 0.01).}
 \item{verbose}{Must be False; read the monitor attributes after the fit (default FALSE).}
@@ -27,6 +27,16 @@ categorical_hmm(n_components = 1, startprob_prior = 1.0, transmat_prior = 1.0, .
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the hidden Markov model to the observations X (one row per time step, sequences one after another, split by `lengths`, which must sum to n_samples; None is one sequence) by expectation-maximisation from the model's starting values, until the log-likelihood gain falls below tol or n_iter iterations. Takes no y. Sets startprob_, transmat_, the emission parameters and monitor_, and returns the model. Arguments: \code{lengths}: Length of each sequence in X; they must sum to n_samples. None means X is one sequence (default NULL).}
+\item{\code{score()}}{The log-likelihood of the observations X under the fitted model, summed over the sequences given by `lengths` (None: X is one sequence), a float. Takes no y. Raises before fit. Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL).}
+\item{\code{score_samples()}}{Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL). Returns: \code{log_prob}: The log-likelihood of X (the sum over the sequences). \code{posteriors}: The posterior probability of each state at each observation; the rows of a sequence with zero probability are NaN.}
+\item{\code{predict_proba()}}{Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL).}
+\item{\code{predict()}}{Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL).}
+\item{\code{decode()}}{The most likely hidden state of each observation in X, with the fitted model: with 'viterbi' the single most likely path and its log-probability, with 'map' each observation's most probable state and the summed log posterior of those states. Sequences are split by `lengths`. Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit. Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL). \code{algorithm}: 'viterbi' or 'map'; None uses the model's algorithm (default NULL). Returns: \code{log_prob}: The log-probability of the path (viterbi) or the sum of the posteriors it takes (map). \code{state_sequence}: The most likely state of each observation.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- categorical_hmm()

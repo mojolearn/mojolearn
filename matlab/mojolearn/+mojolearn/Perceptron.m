@@ -16,7 +16,7 @@ classdef Perceptron < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
 %     eta0: The constant learning rate (float, default 1.0).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
-%     random_state: The seed of the row shuffle; None is seed 0 (int|None, default 0).
+%     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
 %     early_stopping: Only False is supported (bool, default false).
 %     validation_fraction: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented) (float, default 0.1).
 %     n_iter_no_change: Epochs without improvement before stopping (int, default 5).

@@ -63,12 +63,12 @@ classdef VariogramModel < mojolearn.Model
         end
 
         function varargout = variogram(obj, varargin)
-            %VARIOGRAM  The Python method variogram.
+            %VARIOGRAM  The Python method variogram. The semivariance of the model at each distance in `h` (an array of any shape, non-negative and finite), returned as float32 in the shape of h. It uses the fitted parameters after fit, and before fit the constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a negative or non-finite distance or invalid parameters (a negative psill or nugget, a range not above 0 for any model but 'nugget').
             [varargout{1:max(nargout, 1)}] = obj.apply_method('variogram', varargin{:});
         end
 
         function varargout = covariance(obj, varargin)
-            %COVARIANCE  The Python method covariance.
+            %COVARIANCE  The Python method covariance. The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('covariance', varargin{:});
         end
     end

@@ -136,102 +136,181 @@ classdef SGD < mojolearn.Model
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: max_norm).
+            %STEP  The Python method step (keywords: max_norm). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   grads: One gradient per parameter, in the parameters' order and shapes; clipped in place with
+            %     `max_norm`.
+            %   max_norm: Clip the gradients to this total L2 norm before the step and return the norm before clipping;
+            %     None: no clipping (float|None, default null).
+            %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
+            %     given; else None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = step_accumulated(obj, varargin)
-            %STEP_ACCUMULATED  The Python method step_accumulated (keywords: tokens, max_norm).
+            %STEP_ACCUMULATED  The Python method step_accumulated (keywords: tokens, max_norm). One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   microbatch_grads: accumulation_steps lists, one per microbatch, each of one float32 gradient per
+            %     parameter in the parameters' order and shapes.
+            %   tokens: The whole step's token count over every microbatch (int|None, required).
+            %   max_norm: Clip the gradients to this total L2 norm before the step and return the norm before clipping;
+            %     None: no clipping (float|None, default null).
+            %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
+            %     given; else None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step_accumulated', varargin{:});
         end
 
         function varargout = zero_grad(obj, varargin)
-            %ZERO_GRAD  The Python method zero_grad.
+            %ZERO_GRAD  The Python method zero_grad. Set every array of `grads` to zero in place.
+            %   grads: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('zero_grad', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+            %   Returns state: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized;
+            %     with parameter groups, each group's under state.<g>. and its options under param_groups.<g>.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None.
+            %   state: A state dict as state_dict returns it (dict, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = params_resident_available(obj, varargin)
-            %PARAMS_RESIDENT_AVAILABLE  The Python method params_resident_available.
+            %PARAMS_RESIDENT_AVAILABLE  The Python method params_resident_available. Whether this optimizer can keep the parameters resident on the GPU between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer that steps on the host.
+            %   Returns available: True when the parameters can be kept resident on the GPU, else False.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('params_resident_available', varargin{:});
         end
 
         function varargout = params_to_device(obj, varargin)
-            %PARAMS_TO_DEVICE  The Python method params_to_device.
+            %PARAMS_TO_DEVICE  The Python method params_to_device. Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('params_to_device', varargin{:});
         end
 
         function varargout = params_to_host(obj, varargin)
-            %PARAMS_TO_HOST  The Python method params_to_host.
+            %PARAMS_TO_HOST  The Python method params_to_host. Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   Returns params: The list of parameter arrays, now holding the resident values.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('params_to_host', varargin{:});
         end
 
         function varargout = grads_to_device(obj, varargin)
-            %GRADS_TO_DEVICE  The Python method grads_to_device.
+            %GRADS_TO_DEVICE  The Python method grads_to_device. Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
+            %   grads: One float32 gradient per parameter, in the parameters' order and shapes.
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grads_to_device', varargin{:});
         end
 
         function varargout = grads_to_host(obj, varargin)
-            %GRADS_TO_HOST  The Python method grads_to_host.
+            %GRADS_TO_HOST  The Python method grads_to_host. Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them.
+            %   grads: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+            %   Returns grads: The arrays `grads`, now holding the resident gradients.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grads_to_host', varargin{:});
         end
 
         function varargout = step_device(obj, varargin)
-            %STEP_DEVICE  The Python method step_device (keywords: max_norm).
+            %STEP_DEVICE  The Python method step_device (keywords: max_norm). The step of `step` on the resident parameters and the gradients given by `grads_to_device`, without copying either to the host. Returns the norm before clipping with `max_norm`, else None. Raises when the parameters are not resident.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   grads: Host gradients for this step, one float32 array per parameter in the parameters' order and shapes
+            %     (clipped in place with `max_norm`); left out, the step reads the gradients given by `grads_to_device`.
+            %   max_norm: Clip the gradients to this total L2 norm before the step and return the norm before clipping;
+            %     None: no clipping (float|None, default null).
+            %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
+            %     given; else None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step_device', varargin{:});
         end
 
         function varargout = set_lr(obj, varargin)
-            %SET_LR  The Python method set_lr (keywords: value).
+            %SET_LR  The Python method set_lr (keywords: value). Set the `lr` property: the learning rate the next steps use.
+            %   value: The new learning rate (float, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
         function varargout = set_lr_schedule(obj, varargin)
-            %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value).
+            %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value). Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
+            %   value: A built-in learning-rate schedule; None: the constant learning rate (estimator|None, default
+            %     null).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr_schedule', varargin{:});
         end
 
         function varargout = set_t(obj, varargin)
-            %SET_T  The Python method set_t (keywords: value).
+            %SET_T  The Python method set_t (keywords: value). Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+            %   value: The number of steps taken, which the next step continues from (int, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_t', varargin{:});
         end
 
         function varargout = set_exp_avg(obj, varargin)
-            %SET_EXP_AVG  The Python method set_exp_avg (keywords: which).
+            %SET_EXP_AVG  The Python method set_exp_avg (keywords: which). Set the `exp_avg` property: the first-moment buffer, float32 with one value per parameter element in the parameters' order.
+            %   value: The new buffer, float32 with one value per parameter element in the parameters' order.
+            %   which: Which moment is set: 1, the first moment (exp_avg) (int, default 1).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_exp_avg', varargin{:});
         end
 
         function varargout = set_exp_avg_sq(obj, varargin)
-            %SET_EXP_AVG_SQ  The Python method set_exp_avg_sq (keywords: which).
+            %SET_EXP_AVG_SQ  The Python method set_exp_avg_sq (keywords: which). Set the `exp_avg_sq` property: the second-moment buffer, float32 with one value per parameter element in the parameters' order.
+            %   value: The new buffer, float32 with one value per parameter element in the parameters' order.
+            %   which: Which moment is set: 2, the second moment (exp_avg_sq) (int, default 2).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_exp_avg_sq', varargin{:});
         end
 
         function varargout = param_device(obj, varargin)
-            %PARAM_DEVICE  The Python method param_device (keywords: j, session).
+            %PARAM_DEVICE  The Python method param_device (keywords: j, session). Parameter `j` (negative counts from the end) of the resident parameters, copied on the device into a new tensor of the ops `session`; nothing passes through the host. Raises when the parameters are not resident (call `params_to_device` first).
+            %   j: The parameter's position in the optimizer's list; negative counts from the end (int, required). A
+            %     position, counted from 1 as MATLAB counts (0 and negative values are refused).
+            %   session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session)
+            %     (estimator|None, default null).
+            %   Returns tensor: A new tensor of the session holding a copy of the parameter, in its shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('param_device', varargin{:});
         end
 
         function varargout = step_all_reduce(obj, varargin)
-            %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size).
+            %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size). Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   replica_grads: This process's replicas' gradients: one list per replica, in ascending rank, each of one
+            %     float32 gradient per parameter in the parameters' order and shapes.
+            %   max_norm: Clip the averaged gradient's total norm to this (as step) (float|None, default null).
+            %   world_size: The number of replicas in the whole run (torch.distributed's world size); None: the replica
+            %     lists given, or the world_size given to join() (int|None, default null).
+            %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
+            %     given; else None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step_all_reduce', varargin{:});
         end
 
         function varargout = join(obj, varargin)
-            %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout).
+            %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout). Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted.
+            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
+            %     place.
+            %   address: The Coordinator's 'host:port' (str, required).
+            %   ranks: The global replica ranks this process holds (its logical shards) (list|int, required).
+            %   world_size: Replicas in the whole run: the Coordinator's logical_shards (int, required).
+            %   name: This worker's name (distinct in the group); None: the host name (str|None, default null).
+            %   connect_timeout: Seconds to keep retrying the connection (float, default 60.0).
+            %   timeout: Seconds one network wait may take (float, default 120.0).
+            %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('join', varargin{:});
         end
 
         function varargout = leave(obj, varargin)
-            %LEAVE  The Python method leave.
+            %LEAVE  The Python method leave. End the membership after the Coordinator's last step; returns the steps taken in the group.
+            %   Returns rounds: The number of steps taken in the group, an int.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('leave', varargin{:});
         end
     end

@@ -16,7 +16,10 @@ classdef BatchFeed < mojolearn.Model
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method call (keywords: step, shard).
+            %INVOKE  The Python method call (keywords: step, shard). The batch of one absolute training step and logical shard: feed(step, shard) reads row step - start_step of the kept batches. Returns an owned int32 array of shape (batch, length + 1). Raises ValueError when the step or shard falls outside the kept data.
+            %   step: The absolute training step (int, required).
+            %   shard: The logical shard (int, required).
+            %   Returns batch: The (batch, length + 1) int32 batch, an owned copy.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('call', varargin{:});
         end
     end

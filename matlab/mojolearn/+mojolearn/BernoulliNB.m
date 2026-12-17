@@ -76,7 +76,7 @@ classdef BernoulliNB < mojolearn.Model
         end
 
         function varargout = predict_joint_log_proba(obj, varargin)
-            %PREDICT_JOINT_LOG_PROBA  The Python method predict_joint_log_proba.
+            %PREDICT_JOINT_LOG_PROBA  The Python method predict_joint_log_proba. The unnormalized joint log-probability log P(x, c) = log P(c) + log P(x | c) of each row of `X` for each class, a float32 array of shape (n_samples, n_classes) with columns in the order of `classes_`; subtracting each row's log-sum-exp gives `predict_log_proba`. Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_joint_log_proba', varargin{:});
         end
     end

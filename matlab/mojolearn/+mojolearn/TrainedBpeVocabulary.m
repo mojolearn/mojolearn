@@ -57,27 +57,36 @@ classdef TrainedBpeVocabulary < mojolearn.Model
         end
 
         function varargout = render_ranks(obj, varargin)
-            %RENDER_RANKS  The Python method render_ranks.
+            %RENDER_RANKS  The Python method render_ranks. The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer.from_ranks_file reads this format. Returns a str.
+            %   Returns text: The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('render_ranks', varargin{:});
         end
 
         function varargout = render_tokenizer_json(obj, varargin)
-            %RENDER_TOKENIZER_JSON  The Python method render_tokenizer_json.
+            %RENDER_TOKENIZER_JSON  The Python method render_tokenizer_json. The vocabulary as the text of a Hugging Face tokenizer.json file (a byte-level BPE model with its vocabulary and merges, and <|endoftext|> as an added token). Returns a str.
+            %   Returns text: The vocabulary as Hugging Face tokenizer.json text.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('render_tokenizer_json', varargin{:});
         end
 
         function varargout = write_ranks(obj, varargin)
-            %WRITE_RANKS  The Python method write_ranks (keywords: path).
+            %WRITE_RANKS  The Python method write_ranks (keywords: path). Write render_ranks() to the file `path` and return path as given.
+            %   path: Where to write (str, required).
+            %   Returns path: path, as given.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('write_ranks', varargin{:});
         end
 
         function varargout = write_tokenizer_json(obj, varargin)
-            %WRITE_TOKENIZER_JSON  The Python method write_tokenizer_json (keywords: path).
+            %WRITE_TOKENIZER_JSON  The Python method write_tokenizer_json (keywords: path). Write render_tokenizer_json() to the file `path` and return path as given.
+            %   path: Where to write (str, required).
+            %   Returns path: path, as given.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('write_tokenizer_json', varargin{:});
         end
 
         function varargout = tokenizer(obj, varargin)
-            %TOKENIZER  The Python method tokenizer (keywords: device).
+            %TOKENIZER  The Python method tokenizer (keywords: device). A BpeTokenizer over this vocabulary, made in memory without writing a file; `device` is as for the BpeTokenizer constructor. Returns a new BpeTokenizer.
+            %   device: As for the BpeTokenizer constructor (str|None, default null).
+            %   Returns tokenizer: A BpeTokenizer over this vocabulary, without writing a file (a new state the caller
+            %     frees).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('tokenizer', varargin{:});
         end
     end

@@ -10,12 +10,17 @@ skewed_chi2_sampler(..., skewedness = 1.0, n_components = 100, random_state = NU
 \arguments{
 \item{skewedness}{The kernel's skewedness parameter (default 1.0).}
 \item{n_components}{Dimension of the output feature space (default 100).}
-\item{random_state}{Seed of the random weights; None: seed 0 (default NULL).}
+\item{random_state}{Seed of the random weights; None: seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the map runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility; not used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- skewed_chi2_sampler()

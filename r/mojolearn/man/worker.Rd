@@ -32,6 +32,12 @@ worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{run()}}{Connect to the coordinator at address (retrying for connect_timeout seconds) and serve it until it says done: each step, compute the gradients of this worker's logical shards from batches on its trainer (folding them along the chain when chained is True, else sending them), apply the agreed folded gradient with the step's learning rate (lr_for_step, or the trainer's), and commit the step: its losses and hashes are kept for drain_events, appended to log_path when given, checked against expected_commits when given, and a checkpoint is written to checkpoint_dir after the steps in checkpoint_steps. Returns the number of steps committed. Raises CrossVendorMismatch when a committed step differs from expected_commits or the coordinator refuses the group, and an error when a frame waits past timeout. Returns: \code{committed}: The steps committed.}
+\item{\code{drain_events()}}{The steps committed since the last drain, one row each, as parallel arrays (a list of event dicts in Python): the step, its hashes, losses, learning rate, timings and checkpoint; the kept list is emptied. Returns: \code{step}: Each row's committed step. \code{state}: Each row's agreed state hash. \code{total_sha256}: Each row's SHA-256 of the folded gradient. \code{losses}: Each row's shard losses in logical order (rows x logical shards). \code{hash_scheme}: Each row's hash scheme. \code{state_sha256}: Each row's SHA-256 of the committed state. \code{gradient_sha256}: Each row's SHA-256 of the applied gradient. \code{lr_f32_hex}: Each row's float32 learning rate as hexadecimal bits. \code{losses_f32_hex}: Each row's float32 shard losses as hexadecimal bits (rows x logical shards). \code{hash_seconds}: Each row's seconds spent hashing. \code{seconds}: Each row's seconds for the whole step. \code{checkpoint_path}: Each row's checkpoint file ('' when none was written). \code{checkpoint_sha256}: Each row's SHA-256 of that checkpoint ('' when none). \code{checkpoint_seconds}: Each row's seconds spent writing it (NaN when none). \code{expected_mismatch}: Each row's name of the first field that differs from expected_commits ('' when none differs). \code{total_bytes}: With retain_gradients, each row's applied summed gradient (rows x n_total).}
+}
+}
 \examples{
 print(args(worker))
 }

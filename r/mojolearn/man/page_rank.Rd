@@ -20,6 +20,11 @@ page_rank(alpha = 0.85, ..., personalization = NULL, max_iter = 100, tol = 1e-06
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Compute the PageRank score of every node of the directed graph `A`, a square matrix with one row and one column per node: dense, where A[i, j] is the weight of the edge from i to j (0 for none), or sparse, whose stored values are the weights. The scores go to pagerank_ and the number of power iterations to n_iter_. `y` is ignored. Returns the estimator.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- page_rank()

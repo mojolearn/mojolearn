@@ -78,87 +78,268 @@ classdef ImportedProgram < mojolearn.Model
         end
 
         function varargout = run(obj, varargin)
-            %RUN  The Python method run.
+            %RUN  The Python method run. Run the imported program on the host arrays `arrays` and return its outputs as host arrays, at the shapes it was imported with.
+            %   arrays: The program's inputs as host arrays: one per declared input in input order, or named by the
+            %     declared input names (every declared input given, in any order).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = run_torch(obj, varargin)
-            %RUN_TORCH  The Python method run_torch.
+            %RUN_TORCH  The Python method run_torch. Run this imported program on PyTorch tensors, one per declared input in input order; the outputs are PyTorch tensors.
+            %   tensors: The inputs, one PyTorch tensor (in C, one array) per declared input, in input order.
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run_torch', varargin{:});
         end
 
         function varargout = save(obj, varargin)
-            %SAVE  The Python method save (keywords: path, verify).
+            %SAVE  The Python method save (keywords: path, verify). Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`.
+            %   path: The file to write (str, required).
+            %   verify: Also write the verification report <path>.verify.json beside it, for verify_model on another
+            %     machine (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = free(obj, varargin)
-            %FREE  The Python method free.
+            %FREE  The Python method free. Release the program and its resources; using it afterwards raises.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('free', varargin{:});
         end
 
         function varargout = inspect(obj, varargin)
-            %INSPECT  The Python method inspect (keywords: optimize).
+            %INSPECT  The Python method inspect (keywords: optimize). A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
+            %   optimize: Report the program after its optimization passes; False reports it as captured. Nothing runs
+            %     (bool, default false).
+            %   Returns report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes,
+            %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and
+            %     floats) and outputs (the value each output reads).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('inspect', varargin{:});
         end
 
         function varargout = profile(obj, varargin)
-            %PROFILE  The Python method profile (keywords: dynamic_shapes, optimize).
+            %PROFILE  The Python method profile (keywords: dynamic_shapes, optimize). Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters.
+            %   arrays: The program's inputs as host arrays, one per program input, in order.
+            %   dynamic_shapes: Accept inputs whose dimensions differ from the captured ones (same ranks) and work out
+            %     every shape from them; False requires the captured shapes (bool, default false).
+            %   optimize: Run the program's optimization passes before it runs (bool, default false).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
+            %   Returns profile: A JSON report of the run: the executor's counters, the nodes before and after
+            %     optimization, the bytes uploaded, downloaded and held by parameters, the upload, download and per-node
+            %     synchronization times in nanoseconds, and one row per node with its time.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('profile', varargin{:});
         end
 
         function varargout = run_if(obj, varargin)
-            %RUN_IF  The Python method run_if (keywords: condition, otherwise, optimize).
+            %RUN_IF  The Python method run_if (keywords: condition, otherwise, optimize). Run the program `condition` on `arrays`; when it gives a nonzero scalar run this program, otherwise the program `otherwise`, and return that program's outputs.
+            %   arrays: The program's inputs as host arrays, one per program input, in order.
+            %   condition: A Program of this session that computes one value from the same inputs: nonzero selects this
+            %     program, zero selects otherwise (estimator, required).
+            %   otherwise: The Program of this session that runs when condition gives zero, with this program's inputs
+            %     and outputs (estimator, required).
+            %   optimize: Run the program's optimization passes before it runs (bool, default false).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run_if', varargin{:});
         end
 
         function varargout = run_dynamic(obj, varargin)
-            %RUN_DYNAMIC  The Python method run_dynamic (keywords: optimize, profile).
+            %RUN_DYNAMIC  The Python method run_dynamic (keywords: optimize, profile). Run the program on inputs whose sizes may differ from the captured ones, resolving every shape from the inputs; with `profile=True` a profile of the run is returned beside the outputs.
+            %   arrays: The program's inputs as host arrays, one per program input, in order.
+            %   optimize: Run the program's optimization passes before it runs (bool, default false).
+            %   profile: Also return a profile of the run, as profile gives (bool, default false).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
+            %   Returns profile: With profile=True, the JSON report profile gives for the run; absent otherwise.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run_dynamic', varargin{:});
         end
 
         function varargout = vjp_if(obj, varargin)
-            %VJP_IF  The Python method vjp_if (keywords: condition, otherwise, parameters).
+            %VJP_IF  The Python method vjp_if (keywords: condition, otherwise, parameters). Run `run_if` (this program or `otherwise`, chosen by `condition`) and backpropagate through the branch taken: returns the outputs, the gradients with respect to the inputs and to `parameters`, and the iteration count and stop flag.
+            %   arrays: The program's inputs as host arrays, one per input in order, then one seed per program output
+            %     (the gradient flowing into that output, of its shape), in order.
+            %   condition: A Program of this session that computes one value from the same inputs: nonzero selects this
+            %     program, zero selects otherwise (estimator, required).
+            %   otherwise: The Program of this session that runs when condition gives zero, with this program's inputs
+            %     and outputs (estimator, required).
+            %   parameters: The parameter tensors whose gradients are returned, one or a list; None returns every
+            %     parameter's (list|None, default null).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
+            %   Returns input_gradients: The gradient of each program input that takes one, a float32 array of the
+            %     input's shape, in input order; an input the outputs do not depend on has none.
+            %   Returns parameter_gradients: The gradient of each parameter asked for (parameters, or every parameter),
+            %     a float32 array of its shape, keyed by the parameter's handle.
+            %   Returns iterations: Always 0: a choice runs no loop (the word is vjp_while's).
+            %   Returns stopped: Always 0: a choice runs no loop (the word is vjp_while's).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('vjp_if', varargin{:});
         end
 
         function varargout = vjp_while(obj, varargin)
-            %VJP_WHILE  The Python method vjp_while (keywords: condition, max_iterations, parameters).
+            %VJP_WHILE  The Python method vjp_while (keywords: condition, max_iterations, parameters). Run `while_loop` and backpropagate through every iteration taken: returns the outputs, the gradients with respect to the inputs and to `parameters`, the number of iterations and whether `condition` stopped the loop before `max_iterations`.
+            %   arrays: The program's inputs as host arrays, one per input in order, then one seed per program output
+            %     (the gradient flowing into that output, of its shape), in order.
+            %   condition: A Program of this session that computes one value from the current state: a loop goes on
+            %     while it is nonzero (for save_control with otherwise, nonzero selects this program and zero otherwise)
+            %     (estimator, required).
+            %   max_iterations: The most iterations the loop runs, at least 0 (and at most 2^24) (int, required).
+            %   parameters: The parameter tensors whose gradients are returned, one or a list; None returns every
+            %     parameter's (list|None, default null).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
+            %   Returns input_gradients: The gradient of each program input that takes one, a float32 array of the
+            %     input's shape, in input order; an input the outputs do not depend on has none.
+            %   Returns parameter_gradients: The gradient of each parameter asked for (parameters, or every parameter),
+            %     a float32 array of its shape, keyed by the parameter's handle.
+            %   Returns iterations: The number of iterations run.
+            %   Returns stopped: Whether the condition stopped the loop before max_iterations (1) or the limit did (0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('vjp_while', varargin{:});
         end
 
         function varargout = while_loop(obj, varargin)
-            %WHILE_LOOP  The Python method while_loop (keywords: condition, max_iterations, optimize, check_every, iteration).
+            %WHILE_LOOP  The Python method while_loop (keywords: condition, max_iterations, optimize, check_every, iteration). Run the program repeatedly, its outputs feeding its next inputs, while the program `condition` gives a nonzero scalar (checked every `check_every` iterations) and at most `max_iterations` times; with `iteration=True` the iteration number is passed as an input. Returns the final outputs, the number of iterations and whether the condition stopped the loop.
+            %   arrays: The program's inputs as host arrays, one per program input, in order.
+            %   condition: A Program of this session that computes one value from the current state: a loop goes on
+            %     while it is nonzero (for save_control with otherwise, nonzero selects this program and zero otherwise)
+            %     (estimator, required).
+            %   max_iterations: The most iterations the loop runs, at least 0 (and at most 2^24) (int, required).
+            %   optimize: Run the program's optimization passes before it runs (bool, default false).
+            %   check_every: How many iterations run on the device between reads of the condition, at least 1; the loop
+            %     still stops at the first iteration whose condition is zero. None chooses it from the loop's size
+            %     (int|None, default null).
+            %   iteration: Pass the iteration number (from 0) to the program as its last input, a one-value input
+            %     (float, or int32 for an ids input) that is not part of the state (bool, default false).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
+            %   Returns iterations: The number of iterations run.
+            %   Returns stopped: Whether the condition stopped the loop before max_iterations (1) or the limit did (0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('while_loop', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
-            %DECODE  The Python method decode (keywords: n, state, unroll, iteration).
+            %DECODE  The Python method decode (keywords: n, state, unroll, iteration). Generate `n` tokens with the program as a decoding step: each step's output token is fed back with the carried `state`, `unroll` steps at a time. Returns the final outputs, the tokens produced and the number of steps.
+            %   arrays: The first step's inputs as host arrays, one per program input in order, then one array per state
+            %     tensor of state, in that order.
+            %   n: The number of decoding steps, at least 0 (int, required).
+            %   state: State tensors of this session to load before decoding (in Python a dict of state tensor to array;
+            %     in C the handles, their arrays following the inputs in arrays); None loads nothing (list|None, default
+            %     null).
+            %   unroll: How many steps run on the device between host reads, at least 1; the tokens are the same for any
+            %     value. None chooses it (int|None, default null).
+            %   iteration: Pass the iteration number (from 0) to the program as its last input, a one-value input
+            %     (float, or int32 for an ids input) that is not part of the state (bool, default false).
+            %   Returns outputs: The program's outputs as float32 arrays, one per program output, in order, each in its
+            %     own shape.
+            %   Returns tokens: The record of the first state output at every step, (n, ...) in step order: int32 token
+            %     ids when that state is an ids tensor, else float32 values.
+            %   Returns iterations: The number of iterations run.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = fit_if(obj, varargin)
-            %FIT_IF  The Python method fit_if (keywords: condition, otherwise, optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta, tol, n_iter_no_change, targets).
+            %FIT_IF  The Python method fit_if (keywords: condition, otherwise, optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta, tol, n_iter_no_change, targets). Train as `fit` does through the branch program `run_if` chooses per batch (this program or `otherwise`, by `condition`). Returns the program with `loss_curve_` and `n_iter_`.
+            %   arrays: The training data as host arrays sharing one row count: one per program input in capture order,
+            %     then the targets when given.
+            %   condition: A Program of this session that computes one value from the same inputs: nonzero selects this
+            %     program, zero selects otherwise (estimator, required).
+            %   otherwise: The Program of this session trained on a minibatch when condition gives zero; it has this
+            %     program's inputs and outputs (estimator, required).
+            %   optimizer: The optimizer that updates the parameters, as `Session.optimizer` returned it (int,
+            %     required).
+            %   parameters: The parameters to train: one tensor handle or a list of them; None trains every parameter of
+            %     the program (with fit_if, also of otherwise) except state tensors (int|list|None, default null).
+            %   loss: The loss between the program's output and the targets: 'mse', 'mae', 'huber', 'bce_with_logits' or
+            %     'cross_entropy'; or 'output', the program's output being the loss itself (no targets). Any other name
+            %     raises (str, default "mse").
+            %   epochs: The number of passes over the data, at least 1 (int, default 10).
+            %   batch_size: The rows per minibatch, at least 1 (int, default 32).
+            %   shuffle: Visit the rows in a new order every epoch, drawn from seed and the epoch; False keeps their
+            %     order (bool, default true).
+            %   seed: The seed of the row order each epoch (with shuffle=True), an integer in [0, 2**64); the same seed
+            %     gives the same order on every device. Also takes a `RandomStream`: each call draws its next seed from
+            %     the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   huber_delta: The threshold of loss='huber'; the other losses ignore it (float, default 1.0).
+            %   tol: Early stopping: training stops once the epoch loss has not fallen below the best so far minus tol
+            %     for n_iter_no_change epochs in a row; None trains every epoch (float|None, default null).
+            %   n_iter_no_change: The epochs without improvement by tol that stop training, at least 1; used only with
+            %     tol (int, default 5).
+            %   targets: Whether a targets array follows the inputs in arrays (in Python, the targets array itself, or
+            %     None); give targets for every loss but 'output' (bool, default false).
+            %   Returns self: The program itself, its parameters trained in place.
+            %   Returns loss_curve_: The mean training loss of each epoch this call ran, as a list of floats.
+            %   Returns n_iter_: The number of epochs this call ran: epochs, or fewer when early stopping ended it.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_if', varargin{:});
         end
 
         function varargout = partition(obj, varargin)
-            %PARTITION  The Python method partition (keywords: devices, stages, tensor_shards, microbatches, optimizer, parameters, seed).
+            %PARTITION  The Python method partition (keywords: devices, stages, tensor_shards, microbatches, optimizer, parameters, seed). Partition captured operations and model state across native workers: stages and tensor_shards fix the logical graph, microbatches the pipeline and gradient order; physical devices may change when restoring a checkpoint.
+            %   devices: The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more
+            %     than the logical shards or stages. The results depend on the logical layout only, so another device
+            %     list gives the same results (list, default [0]).
+            %   stages: The number of pipeline stages the graph is cut into, at least 1 and at least the number of
+            %     devices; part of the logical layout that fixes the results (int, default 2).
+            %   tensor_shards: The number of shards each matrix product's weight is split into (tensor parallelism), at
+            %     least 1; part of the logical layout (int, default 1).
+            %   microbatches: The number of microbatches each minibatch is split into for the pipeline, at least 1; it
+            %     fixes the gradient summation order (int, default 2).
+            %   optimizer: A session optimizer ('sgd', 'adam' or 'adamw', without gradient clipping); its settings and
+            %     state are moved to the stages that own each parameter (int, required).
+            %   parameters: The parameter tensors to train, a list of handles of the program's float parameters; empty
+            %     trains every floating-point parameter (list, default []).
+            %   seed: The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the same order
+            %     on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
+            %     repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   Returns program: The PartitionedProgram, its stages running on devices.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('partition', varargin{:});
         end
 
         function varargout = distribute(obj, varargin)
-            %DISTRIBUTE  The Python method distribute (keywords: devices, logical_shards, optimizer, parameters, seed).
+            %DISTRIBUTE  The Python method distribute (keywords: devices, logical_shards, optimizer, parameters, seed). Copy this program into native workers with sharded optimizer state; keep logical_shards unchanged when comparing physical topologies.
+            %   devices: The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more
+            %     than the logical shards or stages. The results depend on the logical layout only, so another device
+            %     list gives the same results (list, default [0]).
+            %   logical_shards: The number of data-parallel shards the optimizer state and each minibatch are split
+            %     into, at least the number of devices; the results depend on it, not on the devices, so keep it fixed
+            %     when comparing hardware (int, default 2).
+            %   optimizer: A session optimizer ('sgd', 'adam' or 'adamw', without gradient clipping); its settings and
+            %     state are copied into the workers (int, required).
+            %   parameters: The parameter tensors to train, a list of handles of the program's float parameters; empty
+            %     trains every floating-point parameter (list, default []).
+            %   seed: The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the same order
+            %     on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so
+            %     repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   Returns program: The DistributedProgram, its workers running on devices.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('distribute', varargin{:});
         end
 
         function varargout = save_control(obj, varargin)
-            %SAVE_CONTROL  The Python method save_control (keywords: path, condition, otherwise, max_iterations, optimizer, seed).
+            %SAVE_CONTROL  The Python method save_control (keywords: path, condition, otherwise, max_iterations, optimizer, seed). Save the program with its control flow (the `condition` and `otherwise` programs, `max_iterations`, the optimizer and the seed) to `path`, for `Session.load_control`; also returns the saved bytes.
+            %   path: The file to write (str, required).
+            %   condition: A Program of this session that computes one value from the current state: a loop goes on
+            %     while it is nonzero (for save_control with otherwise, nonzero selects this program and zero otherwise)
+            %     (estimator, required).
+            %   otherwise: The other branch of an if; None saves a while loop, which then needs max_iterations
+            %     (estimator|None, default null).
+            %   max_iterations: A while loop's iteration limit, at least 0; required when otherwise is None (int|None,
+            %     default null).
+            %   optimizer: An optimizer of this session saved with the program (its settings and state), for continued
+            %     training after load_control; None saves none (int|None, default null).
+            %   seed: A seed saved with the program, an integer in [0, 2**64), that load_control returns. Also takes a
+            %     `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
+            %     reproducible sequence (int|estimator, default 0).
+            %   Returns bytes: The number of bytes written to path.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save_control', varargin{:});
         end
 
         function varargout = save_training(obj, varargin)
-            %SAVE_TRAINING  The Python method save_training (keywords: path, optimizer, source).
+            %SAVE_TRAINING  The Python method save_training (keywords: path, optimizer, source). Save the program with its optimizer and the state of the BatchSource `source` to `path`, for `Session.load_training` to continue training; also returns the saved bytes.
+            %   path: The file to write (str, required).
+            %   optimizer: The optimizer that updates the parameters, as `Session.optimizer` returned it (int,
+            %     required).
+            %   source: The sealed BatchSource the program trains from, whose position (the last batch trained) is saved
+            %     too; None for training on arrays (estimator|None, default null).
+            %   Returns bytes: The number of bytes written to path.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save_training', varargin{:});
         end
     end

@@ -11,14 +11,14 @@ classdef ExtraTreesRegressor < mojolearn.Model
 %     max_depth: Maximum tree depth; None means unlimited (int|None, default null).
 %     min_samples_split: Minimum rows needed to split a node (int, default 2).
 %     min_samples_leaf: Minimum rows in a leaf (int, default 1).
-%     min_weight_fraction_leaf: Minimum fraction of the training rows required in each leaf, in [0.0, 0.5] (float, default 0.0).
+%     min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5] (float, default 0.0).
 %     max_features: Features drawn per split: a name, a count, a fraction, or None for all features (str|int|float|None, default 1.0).
-%     max_leaf_nodes: scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth (int|None, default null).
+%     max_leaf_nodes: scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth (int|None, default null).
 %     min_impurity_decrease: Minimum impurity decrease required to split (float, default 0.0).
 %     bootstrap: Sample rows with replacement for each tree (bool, default false).
 %     oob_score: Only False is accepted; out-of-bag scoring is not implemented (bool, default false).
 %     n_jobs: Only None is accepted (None, default null).
-%     random_state: Seed; None means seed 0 (int|None, default null).
+%     random_state: Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     verbose: Only 0 is accepted (int, default 0).
 %     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
 %     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
@@ -36,7 +36,7 @@ classdef ExtraTreesRegressor < mojolearn.Model
         n_offsets  % Each tree's first node (trees + 1 values, int32). Its core name is `_offsets`.
         n_colid  % Each node's split feature (int32). Its core name is `_colid`.
         n_quesval  % Each node's split threshold (float32). Its core name is `_quesval`.
-        n_left_child  % Each node's left child (int32; a leaf has none). Its core name is `_left_child`.
+        n_left_child  % Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). Its core name is `_left_child`.
         n_leaves  % Each node's leaf values, nodes x outputs (float32). Its core name is `_leaves`.
         n_n_node_samples  % Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units. Its core name is `_n_node_samples`.
         n_features_in_  % Number of features seen in `fit`.
@@ -86,17 +86,21 @@ classdef ExtraTreesRegressor < mojolearn.Model
         end
 
         function varargout = apply(obj, varargin)
-            %APPLY  The Python method apply.
+            %APPLY  The Python method apply. The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply', varargin{:});
         end
 
         function varargout = staged_predict(obj, varargin)
-            %STAGED_PREDICT  The Python method staged_predict.
+            %STAGED_PREDICT  The Python method staged_predict. The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.
+            %   Returns staged: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs):
+            %     Python's (rows, trees, outputs) array in the same order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('staged_predict', varargin{:});
         end
 
         function varargout = predict_with_leaves(obj, varargin)
-            %PREDICT_WITH_LEAVES  The Python method predict_with_leaves.
+            %PREDICT_WITH_LEAVES  The Python method predict_with_leaves. The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.
+            %   Returns prediction: Ordered raw mean scores.
+            %   Returns leaves: Leaf node indices, rows x trees, as `apply` returns them.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_with_leaves', varargin{:});
         end
     end

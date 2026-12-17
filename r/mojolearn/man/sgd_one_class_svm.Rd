@@ -16,7 +16,7 @@ sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
 \item{tol}{The stopping tolerance; None never stops early (default 0.001).}
 \item{shuffle}{Whether to shuffle the rows each epoch (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
-\item{random_state}{The seed of the row shuffle; None is seed 0 (default NULL).}
+\item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{learning_rate}{The learning-rate schedule (default "optimal").}
 \item{eta0}{The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (default 0.01).}
 \item{power_t}{The exponent of the 'invscaling' schedule (default 0.5).}

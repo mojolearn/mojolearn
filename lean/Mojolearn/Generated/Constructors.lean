@@ -307,7 +307,7 @@ structure FromFilesParams where
 def FromFilesParams.toArgs (p : FromFilesParams) : Array (String × Arg) :=
   #[("encoder_json", p.encoderJson), ("vocab_bpe", p.vocabBpe), ("device", p.device)]
 
-/-- Load the two files of the GPT-2 format: encoder.json (token spelling to id) and vocab.bpe (the merge list). (Python's `BpeTokenizer.from_files`; its parameters and `kwargs` by Python name.) -/
+/-- Load the two files of a byte-level BPE vocabulary: encoder.json (token spelling to id) and vocab.bpe (the merge list). (Python's `BpeTokenizer.from_files`; its parameters and `kwargs` by Python name.) -/
 def fromFiles (p : FromFilesParams := {}) (kwargs : Kwargs := #[]) : IO BpeTokenizer := do
   return ⟨← Runtime.construct "BpeTokenizer.from_files" (Runtime.given p.toArgs kwargs) Option.none⟩
 
@@ -388,7 +388,7 @@ structure FromNmtranParams where
   nIsSamples : Arg := .unset
   /-- As for the constructor. Default: `4`. -/
   isDf : Arg := .unset
-  /-- As for the constructor; None: the control stream's SEED, else 23456. Default: `none`. -/
+  /-- As for the constructor; None: the control stream's SEED, else 23456. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
   /-- Set by the control stream; refused as a keyword. Default: `none`. -/
   model : Arg := .unset

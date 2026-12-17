@@ -48,12 +48,17 @@ classdef SelectKBest < mojolearn.Model
         end
 
         function varargout = get_support(obj, varargin)
-            %GET_SUPPORT  The Python method get_support (keywords: indices).
+            %GET_SUPPORT  The Python method get_support (keywords: indices). Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.
+            %   indices: Return the kept columns' integer indices instead of a boolean mask (bool, default false).
+            %   Returns support: The kept columns: a boolean mask over the input columns, or their indices with
+            %     ``indices=True`` (positions in the state's index base; the mask is never shifted).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_support', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Input feature names (their number must be n_features_in_); None gives x0, x1, 
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

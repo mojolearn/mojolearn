@@ -84,7 +84,9 @@ classdef BayesianRidge < mojolearn.Model
         end
 
         function varargout = predict_std(obj, varargin)
-            %PREDICT_STD  The Python method predict_std.
+            %PREDICT_STD  The Python method predict_std. The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the weights' posterior covariance. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std).
+            %   Returns y_std: Predictive standard deviation.
+            %   Returns y_mean: Predicted values (the predictive mean).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_std', varargin{:});
         end
     end

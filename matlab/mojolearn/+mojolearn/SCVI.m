@@ -35,7 +35,7 @@ classdef SCVI < mojolearn.Model
 %     max_kl_weight: The KL weight after the warm-up (float, default 1.0).
 %     min_kl_weight: The KL weight at the start of the warm-up (float, default 0.0).
 %     warm_start: Continue from the fitted parameters on the next fit (bool, default false).
-%     random_state: Seed of the initialization, the split, the dropout masks and the samples (int, default 0).
+%     random_state: Seed of the initialization, the split, the dropout masks and the samples. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     device: None runs on this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_latent_representation, get_normalized_expression, posterior_predictive_sample, get_elbo, get_reconstruction_error, get_marginal_ll, get_state, set_state, save
 %   Fitted attributes (properties): params_, n_genes_, n_batch_, n_labels_, n_epochs_, n_features_in_, loss_curve_, validation_curve_
@@ -101,47 +101,155 @@ classdef SCVI < mojolearn.Model
     methods
 
         function varargout = get_latent_representation(obj, varargin)
-            %GET_LATENT_REPRESENTATION  The Python method get_latent_representation (keywords: indices, give_mean, mc_samples, batch_size, return_dist, dataloader).
+            %GET_LATENT_REPRESENTATION  The Python method get_latent_representation (keywords: indices, give_mean, mc_samples, batch_size, return_dist, dataloader). Encode the cells `X` (with their `batch` codes) into the latent space: float32 of shape (n_cells, n_latent), the posterior mean with `give_mean=True` or one posterior sample otherwise; with `return_dist=True` the posterior means and variances are returned instead. Cells are processed `batch_size` at a time. Raises before fit.
+            %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+            %     CSR, CSC or COO.
+            %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
+            %   indices: Not offered: pass the cells' rows as X (int|float|bool|str|None|tuple|list|array|dict, default
+            %     null).
+            %   give_mean: The posterior mean; otherwise one sample (int|float|bool|str|None|tuple|list|array|dict,
+            %     default true).
+            %   mc_samples: Draws averaged for the mean of a logistic-normal latent space
+            %     (int|float|bool|str|None|tuple|list|array|dict, default 5000).
+            %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   return_dist: Return the posterior's mean and variance instead
+            %     (int|float|bool|str|None|tuple|list|array|dict, default false).
+            %   dataloader: Not offered: pass X (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   Returns latent: (n_cells, n_latent).
+            %   Returns mean: The posterior means.
+            %   Returns variance: The posterior variances.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_latent_representation', varargin{:});
         end
 
         function varargout = get_normalized_expression(obj, varargin)
-            %GET_NORMALIZED_EXPRESSION  The Python method get_normalized_expression (keywords: indices, transform_batch, library_size, n_samples, n_samples_overall, weights, batch_size, return_mean, return_numpy, silent, dataloader).
+            %GET_NORMALIZED_EXPRESSION  The Python method get_normalized_expression (keywords: indices, transform_batch, library_size, n_samples, n_samples_overall, weights, batch_size, return_mean, return_numpy, silent, dataloader). The decoded, library-size-normalized expression of the cells `X`: float32 of shape (n_cells, n_genes), the mean over `n_samples` posterior samples with `return_mean=True`, else (n_samples, n_cells, n_genes). `transform_batch` decodes every cell as that batch (or averages over several), and `library_size` scales each cell to that size ('latent' uses the model's own). Raises before fit.
+            %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+            %     CSR, CSC or COO.
+            %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
+            %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
+            %   gene_list: The genes to return: their positions (counted from this language's first index) or a boolean
+            %     mask of n_genes; left out, every gene.
+            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   transform_batch: Decode every cell as this batch code, or average over these codes
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   library_size: Scale to this library size, or 'latent' (int|float|bool|str|None|tuple|list|array|dict,
+            %     default 1).
+            %   n_samples: Posterior samples (int|float|bool|str|None|tuple|list|array|dict, default 1).
+            %   n_samples_overall: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   weights: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   return_mean: Average the samples (int|float|bool|str|None|tuple|list|array|dict, default true).
+            %   return_numpy: False is not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   silent: There is no progress bar (int|float|bool|str|None|tuple|list|array|dict, default true).
+            %   dataloader: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   Returns expression: (n_cells, genes), or (n_samples, n_cells, genes) without return_mean.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_normalized_expression', varargin{:});
         end
 
         function varargout = posterior_predictive_sample(obj, varargin)
-            %POSTERIOR_PREDICTIVE_SAMPLE  The Python method posterior_predictive_sample (keywords: indices, n_samples, batch_size, dataloader).
+            %POSTERIOR_PREDICTIVE_SAMPLE  The Python method posterior_predictive_sample (keywords: indices, n_samples, batch_size, dataloader). New counts drawn from the model's posterior predictive distribution for the cells `X`: float32 of shape (n_cells, n_genes) for one sample, or (n_cells, n_genes, n_samples). Raises before fit.
+            %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+            %     CSR, CSC or COO.
+            %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
+            %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
+            %   gene_list: The genes to return: their positions (counted from this language's first index) or a boolean
+            %     mask of n_genes; left out, every gene.
+            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   n_samples: Samples per cell (int|float|bool|str|None|tuple|list|array|dict, default 1).
+            %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   dataloader: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   Returns samples: (n_cells, genes), or (n_cells, genes, n_samples).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('posterior_predictive_sample', varargin{:});
         end
 
         function varargout = get_elbo(obj, varargin)
-            %GET_ELBO  The Python method get_elbo (keywords: indices, batch_size, return_mean, dataloader).
+            %GET_ELBO  The Python method get_elbo (keywords: indices, batch_size, return_mean, dataloader). The evidence lower bound of the cells `X` under the fitted model: the mean over cells as a float with `return_mean=True`, else each cell's value as a float32 array of shape (n_cells,). Raises before fit.
+            %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+            %     CSR, CSC or COO.
+            %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
+            %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
+            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   return_mean: The mean over cells; otherwise each cell's (int|float|bool|str|None|tuple|list|array|dict,
+            %     default true).
+            %   dataloader: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   Returns elbo: The mean ELBO.
+            %   Returns elbo: Each cell's ELBO.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_elbo', varargin{:});
         end
 
         function varargout = get_reconstruction_error(obj, varargin)
-            %GET_RECONSTRUCTION_ERROR  The Python method get_reconstruction_error (keywords: indices, batch_size, return_mean, dataloader).
+            %GET_RECONSTRUCTION_ERROR  The Python method get_reconstruction_error (keywords: indices, batch_size, return_mean, dataloader). The reconstruction loss (negative log-likelihood of the counts) of the cells `X`: the mean over cells as a float with `return_mean=True`, else each cell's value as a float32 array of shape (n_cells,). Raises before fit.
+            %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+            %     CSR, CSC or COO.
+            %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
+            %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
+            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   return_mean: The mean over cells; otherwise each cell's (int|float|bool|str|None|tuple|list|array|dict,
+            %     default true).
+            %   dataloader: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   Returns reconstruction_loss: The reconstruction loss: a float64 scalar (the mean), or each cell's
+            %     (float32).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_reconstruction_error', varargin{:});
         end
 
         function varargout = get_marginal_ll(obj, varargin)
-            %GET_MARGINAL_LL  The Python method get_marginal_ll (keywords: indices, n_mc_samples, batch_size, return_mean, n_mc_samples_per_pass, dataloader).
+            %GET_MARGINAL_LL  The Python method get_marginal_ll (keywords: indices, n_mc_samples, batch_size, return_mean, n_mc_samples_per_pass, dataloader). An importance-sampling estimate of each cell's marginal log-likelihood log p(x) from `n_mc_samples` posterior samples: the mean over cells as a float with `return_mean=True`, else a float32 array of shape (n_cells,). Raises before fit.
+            %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+            %     CSR, CSC or COO.
+            %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
+            %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
+            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   n_mc_samples: Posterior samples per cell (int|float|bool|str|None|tuple|list|array|dict, default 1000).
+            %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   return_mean: The mean over cells; otherwise each cell's (int|float|bool|str|None|tuple|list|array|dict,
+            %     default true).
+            %   n_mc_samples_per_pass: Samples drawn together in one pass
+            %     (int|float|bool|str|None|tuple|list|array|dict, default 1).
+            %   dataloader: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   Returns marginal_ll: The mean estimate.
+            %   Returns marginal_ll: Each cell's estimate.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_marginal_ll', varargin{:});
         end
 
         function varargout = get_state(obj, varargin)
-            %GET_STATE  The Python method get_state.
+            %GET_STATE  The Python method get_state. The fitted model as a dict: every parameter (a copy), n_genes, n_batch, n_labels, n_epochs, the loss curve, the validation curve (None when there is none) and the constructor settings, for `set_state` or saving. Raises before fit.
+            %   Returns params: Every fitted parameter (a copy).
+            %   Returns n_genes: The number of genes the model was fitted on.
+            %   Returns n_batch: The number of batch codes.
+            %   Returns n_labels: The number of label codes.
+            %   Returns n_epochs: The number of epochs the fit ran.
+            %   Returns loss_curve: The training loss of each epoch.
+            %   Returns validation_curve: Absent when the model has none (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_state', varargin{:});
         end
 
         function varargout = set_state(obj, varargin)
-            %SET_STATE  The Python method set_state (keywords: n_genes, n_batch, n_labels, n_epochs, init_params).
+            %SET_STATE  The Python method set_state (keywords: n_genes, n_batch, n_labels, n_epochs, init_params). Restore a model from the dict `get_state` returned: the constructor settings are applied first, then the parameters, which must match the model's sizes. Returns the estimator.
+            %   params: The model's parameters as one flat vector, as `get_state` returns them; its length must match
+            %     the model's size.
+            %   loss_curve: The training loss of each epoch, as `get_state` returns it.
+            %   validation_curve: The validation loss of each epoch, as `get_state` returns it; left out when there was
+            %     none.
+            %   n_genes: Genes of the model (int|float|bool|str|None|tuple|list|array|dict, required).
+            %   n_batch: Batches of the model (int|float|bool|str|None|tuple|list|array|dict, required).
+            %   n_labels: Labels of the model (int|float|bool|str|None|tuple|list|array|dict, required).
+            %   n_epochs: Epochs the fit ran (int|float|bool|str|None|tuple|list|array|dict, required).
+            %   init_params: The constructor settings the saved state was made with (get_state's init_params): set on
+            %     the model before the state is restored, as the old set_state merged them. None or {}: the model's own
+            %     settings (dict|None, default null).
+            %   Returns self: The estimator itself.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_state', varargin{:});
         end
 
         function varargout = save(obj, varargin)
-            %SAVE  The Python method save (keywords: dir_path, prefix, overwrite, save_anndata).
+            %SAVE  The Python method save (keywords: dir_path, prefix, overwrite, save_anndata). Write the fitted model to `<dir_path>/<prefix>model.npz`, refusing to replace an existing file unless `overwrite=True`; `save_anndata` must be False. Raises before fit.
+            %   dir_path: The directory to save into (str, required).
+            %   prefix: Prefix of the file name (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   overwrite: Replace an existing file (int|float|bool|str|None|tuple|list|array|dict, default false).
+            %   save_anndata: Must be False (int|float|bool|str|None|tuple|list|array|dict, default false).
+            %   Returns result: Nothing (None); the file is written.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
     end

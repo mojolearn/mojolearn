@@ -63,7 +63,9 @@ classdef RealVectorSHT < mojolearn.Model
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method __call__ (keywords: pairs).
+            %INVOKE  The Python method __call__ (keywords: pairs). Transform real tangent vector fields on the sphere to their vector spherical harmonic coefficients: x holds the fields, shape (..., 2, nlat, nlon), the theta component then the phi component. Returns complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part; with pairs=True float32 (re, im) pairs with a last axis of 2. Raises ValueError when the last three axes are not (2, nlat, nlon).
+            %   pairs: Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (bool,
+            %     default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('__call__', varargin{:});
         end
     end

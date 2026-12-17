@@ -10,7 +10,7 @@ monte_carlo_method(n_resamples = 9999, batch = NULL, rvs = NULL, rng = NULL)
 \item{n_resamples}{The number of Monte Carlo samples (default 9999).}
 \item{batch}{Accepted for compatibility; it has no effect (default NULL).}
 \item{rvs}{Only None: the null samples are standard normal (default NULL).}
-\item{rng}{Seed of the draws. None uses seed 0 (default NULL).}
+\item{rng}{Seed of the draws. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

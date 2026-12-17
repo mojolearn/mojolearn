@@ -15,7 +15,7 @@ nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000
 \item{libraries}{an array (labels/text).}
 \item{n_perms}{Number of permutations (default 1000).}
 \item{numba_parallel}{Accepted for compatibility with Squidpy; no effect (default FALSE).}
-\item{seed}{Seed of the permutations; None is 0 (default NULL).}
+\item{seed}{Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{n_jobs}{Accepted for compatibility with Squidpy; no effect (default NULL).}
 \item{backend}{Accepted for compatibility with Squidpy; no effect (default "loky").}
 \item{show_progress_bar}{Accepted for compatibility with Squidpy; nothing is shown (default TRUE).}

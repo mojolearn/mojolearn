@@ -8,7 +8,7 @@ classdef AalenJohansenFitter < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     alpha: The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (float, default 0.05).
 %     jitter_level: Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative (float, default 0.0001).
-%     seed: Accepted for lifelines compatibility and fixed: nothing is drawn (int|None, default null).
+%     seed: Accepted for lifelines compatibility and fixed: nothing is drawn. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     calculate_variance: Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes) (bool, default true).
 %     device: Where the computation runs: the installation's device (None), the GPU or the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: cumulative_density_at_times
@@ -85,7 +85,10 @@ classdef AalenJohansenFitter < mojolearn.Model
         end
 
         function varargout = cumulative_density_at_times(obj, varargin)
-            %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label).
+            %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label). The fitted cumulative incidence of the cause of interest at each of the given times, float64 of shape (n,): a step function, 0 before the estimate's first time. Raises before fit.
+            %   label: No effect on the returned array (str|None, default null).
+            %   Returns cumulative_density: Cumulative incidence at each time (X, one column): a step function, 0 before
+            %     the first time.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('cumulative_density_at_times', varargin{:});
         end
     end

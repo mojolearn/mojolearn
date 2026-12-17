@@ -56,72 +56,105 @@ classdef GradScaler < mojolearn.Model
         end
 
         function varargout = scale(obj, varargin)
-            %SCALE  The Python method scale.
+            %SCALE  The Python method scale. Multiply each of `outputs` (typically the loss) by the current scale and return the scaled arrays in their shapes; with the scaler disabled they are returned unchanged.
+            %   outputs: The float32 arrays to scale, typically the loss; one or several.
+            %   Returns scaled: Each given array multiplied by the current scale, float32 in its shape; one array, or a
+            %     list for several.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('scale', varargin{:});
         end
 
         function varargout = unscale_(obj, varargin)
-            %UNSCALE_  The Python method unscale_ (keywords: optimizer).
+            %UNSCALE_  The Python method unscale_ (keywords: optimizer). Divide the gradients `grads` of `optimizer`'s parameters by the current scale, in place, and record whether any of them holds inf or NaN, so that the next `step` can be skipped. Call it before clipping or reading the gradients; `step` calls it when it was not called.
+            %   grads: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+            %   optimizer: The optimizer of this family whose parameters the gradients belong to (estimator, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('unscale_', varargin{:});
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: max_norm, optimizer).
+            %STEP  The Python method step (keywords: max_norm, optimizer). Unscale the gradients when `unscale_` was not called, then take `optimizer.step(grads, max_norm)` unless a gradient holds inf or NaN, in which case the step is skipped and the parameters are unchanged. Returns the optimizer step's answer: the norm before clipping with `max_norm`, else None.
+            %   params: The parameter arrays registered with `optimizer`, float32, in their order; the step writes them
+            %     in place.
+            %   grads: One float32 gradient per parameter, in the parameters' order and shapes; unscaled in place, and
+            %     clipped in place with `max_norm`.
+            %   max_norm: Passed to the optimizer's step: clip the unscaled gradients to this total L2 norm; None: no
+            %     clipping (float|None, default null).
+            %   optimizer: The optimizer of this family whose parameters the gradients belong to (estimator, required).
+            %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
+            %     given; else None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = update(obj, varargin)
-            %UPDATE  The Python method update (keywords: new_scale).
+            %UPDATE  The Python method update (keywords: new_scale). Update the scale after a step: when the last step found an inf or NaN gradient the scale is multiplied by backoff_factor and the growth tracker restarts; after growth_interval consecutive finite steps it is multiplied by growth_factor. `new_scale` sets the scale directly instead. Returns None.
+            %   new_scale: The scale to use from now on; None: update it by the growth and backoff rule (float|None,
+            %     default null).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('update', varargin{:});
         end
 
         function varargout = get_scale(obj, varargin)
-            %GET_SCALE  The Python method get_scale.
+            %GET_SCALE  The Python method get_scale. The current scale, a float (1.0 when the scaler is disabled).
+            %   Returns value: The value asked for, a float.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_scale', varargin{:});
         end
 
         function varargout = get_growth_factor(obj, varargin)
-            %GET_GROWTH_FACTOR  The Python method get_growth_factor.
+            %GET_GROWTH_FACTOR  The Python method get_growth_factor. The factor the scale grows by after growth_interval finite steps, a float.
+            %   Returns value: The value asked for, a float.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_growth_factor', varargin{:});
         end
 
         function varargout = get_backoff_factor(obj, varargin)
-            %GET_BACKOFF_FACTOR  The Python method get_backoff_factor.
+            %GET_BACKOFF_FACTOR  The Python method get_backoff_factor. The factor the scale is multiplied by after a step with an inf or NaN gradient, a float.
+            %   Returns value: The value asked for, a float.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_backoff_factor', varargin{:});
         end
 
         function varargout = get_growth_interval(obj, varargin)
-            %GET_GROWTH_INTERVAL  The Python method get_growth_interval.
+            %GET_GROWTH_INTERVAL  The Python method get_growth_interval. The number of consecutive finite steps after which the scale grows, an int.
+            %   Returns value: The growth interval in steps, an int.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_growth_interval', varargin{:});
         end
 
         function varargout = is_enabled(obj, varargin)
-            %IS_ENABLED  The Python method is_enabled.
+            %IS_ENABLED  The Python method is_enabled. Whether the scaler is enabled, a bool.
+            %   Returns value: True when the scaler is enabled, else False.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('is_enabled', varargin{:});
         end
 
         function varargout = set_growth_factor(obj, varargin)
-            %SET_GROWTH_FACTOR  The Python method set_growth_factor (keywords: new_factor).
+            %SET_GROWTH_FACTOR  The Python method set_growth_factor (keywords: new_factor). Set the growth factor to `new_factor`.
+            %   new_factor: The new growth factor (float, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_growth_factor', varargin{:});
         end
 
         function varargout = set_backoff_factor(obj, varargin)
-            %SET_BACKOFF_FACTOR  The Python method set_backoff_factor (keywords: new_factor).
+            %SET_BACKOFF_FACTOR  The Python method set_backoff_factor (keywords: new_factor). Set the backoff factor to `new_factor`.
+            %   new_factor: The new backoff factor (float, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_backoff_factor', varargin{:});
         end
 
         function varargout = set_growth_interval(obj, varargin)
-            %SET_GROWTH_INTERVAL  The Python method set_growth_interval (keywords: new_interval).
+            %SET_GROWTH_INTERVAL  The Python method set_growth_interval (keywords: new_interval). Set the growth interval to `new_interval` steps.
+            %   new_interval: The new number of consecutive finite steps before the scale grows (int, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_growth_interval', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The scaler's state as a dict: scale, growth_factor, backoff_factor, growth_interval and _growth_tracker; empty when the scaler is disabled.
+            %   Returns state: A dict of scale, growth_factor, backoff_factor, growth_interval and _growth_tracker;
+            %     empty when the scaler is disabled.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore a state that `state_dict` returned: the scale, the growth and backoff factors, the growth interval and the growth tracker. Returns None.
+            %   state: A state as state_dict returns it (dict, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
     end

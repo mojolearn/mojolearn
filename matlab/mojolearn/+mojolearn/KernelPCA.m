@@ -19,7 +19,7 @@ classdef KernelPCA < mojolearn.Model
 %     max_iter: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     iterated_power: Accepted for scikit-learn compatibility; ignored (int|str, default "auto").
 %     remove_zero_eig: Drop components with zero eigenvalue (bool, default false).
-%     random_state: Accepted for scikit-learn compatibility; the solve is deterministic (int|None, default null).
+%     random_state: Accepted for scikit-learn compatibility; the solve is deterministic. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
@@ -78,7 +78,8 @@ classdef KernelPCA < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility; not used (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

@@ -13,7 +13,7 @@ mutual_info_classif(X, y, ..., discrete_features = "auto", n_neighbors = 3, copy
 \item{discrete_features}{'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries) (default "auto"). A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{n_neighbors}{Number of neighbors of the continuous estimator, 1 to 32 (int() of the value) (default 3).}
 \item{copy}{Accepted for scikit-learn compatibility (X is never modified) (default TRUE).}
-\item{random_state}{Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's (default NULL).}
+\item{random_state}{Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility (every core of the device is used) (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

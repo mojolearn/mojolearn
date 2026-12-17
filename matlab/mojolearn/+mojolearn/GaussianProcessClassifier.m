@@ -12,7 +12,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
 %     max_iter_predict: Maximum number of Newton iterations per binary fit (int, default 100).
 %     warm_start: Only False is accepted (bool, default false).
 %     copy_X_train: Only True is accepted: X is always copied to float32 memory (bool, default true).
-%     random_state: Accepted for compatibility; nothing in the fit is random (int|None, default null).
+%     random_state: Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     multi_class: Only 'one_vs_rest' runs; 'one_vs_one' is refused (str, default "one_vs_rest").
 %     n_jobs: Only None is accepted; the binary fits run on one device (int|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
@@ -101,12 +101,19 @@ classdef GaussianProcessClassifier < mojolearn.Model
         end
 
         function varargout = latent_mean_and_variance(obj, varargin)
-            %LATENT_MEAN_AND_VARIANCE  The Python method latent_mean_and_variance.
+            %LATENT_MEAN_AND_VARIANCE  The Python method latent_mean_and_variance. The mean and variance of the latent function f at the rows of `X` under the Laplace approximation: returns (mean, var), each float32 of length n_samples; a positive mean favours the second class. Only a binary model has them: with more than two classes it raises ValueError. Raises an error before fit.
+            %   Returns mean: The latent function's mean at X.
+            %   Returns var: The latent function's variance at X.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('latent_mean_and_variance', varargin{:});
         end
 
         function varargout = log_marginal_likelihood(obj, varargin)
-            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel).
+            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel). The log marginal likelihood computed during fit, a float64 value: the binary fit's, or with more than two classes the mean over the one-vs-rest fits. Only theta=None and eval_gradient=False are served: a theta raises NotImplementedError and a true eval_gradient an error. Raises an error before fit.
+            %   theta: Only None is accepted: the value computed during fit (list|None, default null).
+            %   eval_gradient: Only False is accepted (a gradient needs a theta) (bool, default false).
+            %   clone_kernel: Accepted for scikit-learn compatibility; ignored (bool, default true).
+            %   Returns log_likelihood: The log marginal likelihood computed during fit
+            %     (log_marginal_likelihood_value_).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log_marginal_likelihood', varargin{:});
         end
     end

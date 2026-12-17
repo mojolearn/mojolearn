@@ -5,7 +5,7 @@ classdef RandomStream < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     seed: Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text (int|str|None, default 0).
+%     seed: Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default 0).
 %     stream: Stream id in [0, 2**32): streams with the same seed are independent (int, default 0).
 %     device: Where the draws run: None on this library's device; every device returns the same values (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, uniform, normal, standard_normal, exponential, standard_exponential, gamma, standard_gamma, integers, permutation, state_dict, load_state_dict
@@ -37,62 +37,102 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = random(obj, varargin)
-            %RANDOM  The Python method random (keywords: size).
+            %RANDOM  The Python method random (keywords: size). Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device.
+            %   size: Output shape. None returns one value (its RESULT shape is empty) (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape; for size=None one value (a scalar in Python).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end
 
         function varargout = uniform(obj, varargin)
-            %UNIFORM  The Python method uniform (keywords: low, high, size).
+            %UNIFORM  The Python method uniform (keywords: low, high, size). Uniform draws in [low, high) from the stream, float32 in the shape `size` (one value when None).
+            %   low: Lower end (float, default 0.0).
+            %   high: Upper end (float, default 1.0).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('uniform', varargin{:});
         end
 
         function varargout = normal(obj, varargin)
-            %NORMAL  The Python method normal (keywords: loc, scale, size).
+            %NORMAL  The Python method normal (keywords: loc, scale, size). Normal draws with mean `loc` and standard deviation `scale` from the stream, float32 in the shape `size` (one value when None).
+            %   loc: Mean (float, default 0.0).
+            %   scale: Standard deviation, non-negative (float, default 1.0).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('normal', varargin{:});
         end
 
         function varargout = standard_normal(obj, varargin)
-            %STANDARD_NORMAL  The Python method standard_normal (keywords: size).
+            %STANDARD_NORMAL  The Python method standard_normal (keywords: size). Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in the shape `size` (one value when None).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_normal', varargin{:});
         end
 
         function varargout = exponential(obj, varargin)
-            %EXPONENTIAL  The Python method exponential (keywords: scale, size).
+            %EXPONENTIAL  The Python method exponential (keywords: scale, size). Exponential draws with mean `scale` from the stream, float32 in the shape `size` (one value when None).
+            %   scale: Mean, non-negative (float, default 1.0).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('exponential', varargin{:});
         end
 
         function varargout = standard_exponential(obj, varargin)
-            %STANDARD_EXPONENTIAL  The Python method standard_exponential (keywords: size).
+            %STANDARD_EXPONENTIAL  The Python method standard_exponential (keywords: size). Exponential draws with mean 1 from the stream, float32 in the shape `size` (one value when None).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_exponential', varargin{:});
         end
 
         function varargout = gamma(obj, varargin)
-            %GAMMA  The Python method gamma (keywords: shape, scale, size).
+            %GAMMA  The Python method gamma (keywords: shape, scale, size). Gamma draws with `shape` and `scale` from the stream (shape 0 gives 0), float32 in the shape `size` (one value when None).
+            %   shape: Shape, non-negative; 0 gives 0 (float, required).
+            %   scale: Scale, non-negative (float, default 1.0).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gamma', varargin{:});
         end
 
         function varargout = standard_gamma(obj, varargin)
-            %STANDARD_GAMMA  The Python method standard_gamma (keywords: shape, size).
+            %STANDARD_GAMMA  The Python method standard_gamma (keywords: shape, size). Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size` (one value when None).
+            %   shape: Shape, non-negative (float, required).
+            %   size: Output shape (int|tuple|None, default null).
+            %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_gamma', varargin{:});
         end
 
         function varargout = integers(obj, varargin)
-            %INTEGERS  The Python method integers (keywords: low, high, size, dtype, endpoint).
+            %INTEGERS  The Python method integers (keywords: low, high, size, dtype, endpoint). Uniform integer draws in [low, high) (in [0, low) when high is None; high included with `endpoint=True`), int64 in the shape `size` (one value when None). Raises when high - low exceeds 2**32 or for a dtype other than int64.
+            %   low: Lowest value; with high None the values are in [0, low) (int, required).
+            %   high: One past the highest value (the highest with endpoint=True) (int|None, default null).
+            %   size: Output shape (int|tuple|None, default null).
+            %   dtype: Only int64 is drawn; convert the result for another type (str|None, default "int64").
+            %   endpoint: Include high (bool, default false).
+            %   Returns values: The draws, int64 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('integers', varargin{:});
         end
 
         function varargout = permutation(obj, varargin)
-            %PERMUTATION  The Python method permutation (keywords: x).
+            %PERMUTATION  The Python method permutation (keywords: x). A random permutation of the `x` positions drawn from the stream, int64 of shape (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. Index an array with it to shuffle it. `x` is at most 2**32.
+            %   x: Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))] (int, required).
+            %   Returns values: A random permutation of the x positions, of shape (x,): range(x), counted from 1 in a
+            %     language that counts from 1, as every position is.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('permutation', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The stream's state as a dict {'seed', 'stream', 'counter'}: its seed, its stream id and the number of calls made; `load_state_dict` restores it so the draws that follow repeat.
+            %   Returns seed: The seed (its 64 bits as an int64).
+            %   Returns stream: The stream id.
+            %   Returns counter: The number of calls made on the stream.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore a state from `state_dict`: the seed, stream id and call counter. Returns None.
+            %   state: A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three
+            %     int64 words of state_dict's result [seed, stream, counter] (exact for every seed) (dict|tuple,
+            %     required).
+            %   Returns counter: The call counter now held (Python returns None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
     end

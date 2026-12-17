@@ -10,12 +10,18 @@ aalen_johansen_fitter(alpha = 0.05, jitter_level = 0.0001, seed = NULL,
 \arguments{
 \item{alpha}{The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (default 0.05).}
 \item{jitter_level}{Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative (default 0.0001).}
-\item{seed}{Accepted for lifelines compatibility and fixed: nothing is drawn (default NULL).}
+\item{seed}{Accepted for lifelines compatibility and fixed: nothing is drawn. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{calculate_variance}{Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes) (default TRUE).}
 \item{device}{Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Estimate the Aalen-Johansen cumulative incidence of the cause `event_of_interest` from `durations` and `event_observed` (0 censored, k for an event of cause k), with optional left-truncation `entry` times and case `weights`; the other causes are competing risks. Sets cumulative_density_, its confidence band at level 1 - alpha, timeline_ and the other fitted attributes, and returns the fitter. Arguments: \code{event_observed}: 0 for a censored subject, k > 0 for an event of cause k (whole numbers) (required). \code{event_of_interest}: The cause to estimate; it must be one of the codes in event_observed (required). \code{timeline}: Times at which to report the estimate (sorted); None uses the unique durations and entry times (default NULL). \code{entry}: Time each subject entered the study (left truncation); each at most its duration (default NULL). \code{label}: Name of the estimate (label_; 'AJ_estimate' when None), kept by the state (default NULL). \code{alpha}: Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it) (default NULL). \code{ci_labels}: Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value) (default NULL). \code{weights}: Positive weight of each subject (default NULL).}
+\item{\code{cumulative_density_at_times()}}{The fitted cumulative incidence of the cause of interest at each of the given times, float64 of shape (n,): a step function, 0 before the estimate's first time. Raises before fit. Arguments: \code{label}: No effect on the returned array (default NULL). Returns: \code{cumulative_density}: Cumulative incidence at each time (X, one column): a step function, 0 before the first time.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- aalen_johansen_fitter()

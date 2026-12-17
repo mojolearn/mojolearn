@@ -14,7 +14,7 @@ neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL,
 \item{method}{'exact' or 'ivf' (the approximate search of knn_graph) (default "exact").}
 \item{n_lists}{k-means lists for 'ivf' (None or in [1, n_samples]) (default NULL).}
 \item{n_probes}{Lists searched per row (None or >= 1, at most n_lists) (default NULL).}
-\item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows (default 0).}
+\item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default 0).}
 \item{set_op_mix_ratio}{Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1] (default 1.0).}
 \item{local_connectivity}{Nearest neighbors assumed locally connected (>= 0) (default 1.0).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}

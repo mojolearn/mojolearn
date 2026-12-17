@@ -34,6 +34,12 @@ model_plan(kind = NULL, n_layers = NULL, d_model = NULL, n_heads = NULL,
 \item{family}{[tokenizer, note], as JSON text (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{layer_weights()}}{Where the weights of layer `i` come from: a list of (block key, checkpoint name, row slice or None) records, one per weight of the layer's block, the row slice naming the rows taken from a fused checkpoint tensor (JSON text through the C interface). Arguments: \code{i}: The layer (required). Returns: \code{value}: [(block_key, checkpoint_name, row_slice or None)] of layer i, as JSON.}
+\item{\code{checkpoint_names()}}{Every checkpoint tensor name the plan reads, as a list of str: the names outside the layers first, then each layer's in order, a name read twice listed once. A CausalLM's state_dict holds exactly these names. Returns: \code{names}: Every checkpoint name of the plan: the outer names, then each layer's, first occurrence kept.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- model_plan()

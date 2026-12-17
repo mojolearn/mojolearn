@@ -10,12 +10,19 @@ rbf_sampler(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode
 \arguments{
 \item{gamma}{RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero) (default 1.0).}
 \item{n_components}{Number of random features; must be positive (default 100).}
-\item{random_state}{Seed of the random draws (default 0).}
+\item{random_state}{Seed of the random draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Draw the random projection weights (normal, standard deviation sigma_ = sqrt(2 * gamma)) and the phase offsets (uniform on [0, 2 pi)) for the number of features of `X`, seeded by random_state. Only X's number of features is read, and its variance when gamma is 'scale'. `y` is ignored. Returns the estimator.}
+\item{\code{transform()}}{The random Fourier features of the rows of `X`: scale_ * cos(X times random_weights_ plus random_offset_), so that the dot product of two mapped rows approximates their RBF kernel value. Returns float32 of shape (n_samples, n_components). Raises NotFittedError before fit, and an error when X has another number of features than the fit saw.}
+\item{\code{get_feature_names_out()}}{The names of the output features: 'rbfsampler0', 'rbfsampler1', and so on, one per random feature, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- rbf_sampler()

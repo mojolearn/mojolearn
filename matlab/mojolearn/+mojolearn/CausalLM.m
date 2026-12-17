@@ -105,82 +105,174 @@ classdef CausalLM < mojolearn.Model
     methods
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward (keywords: state).
+            %FORWARD  The Python method forward (keywords: state). Run the model over `ids`, an integer array of shape (B, L) of token ids, and return the float32 logits of shape (B, L, vocab_size): row b, position t holds the scores of the token after ids[b, t]. Without state the sequences start from fresh caches; with a CausalLMState the ids continue the sequences it holds and the state is updated in place (its capacity must hold the new positions). Raises an error for ids of another rank or outside the vocabulary.
+            %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
+            %     each id below the vocabulary size.
+            %   state: A state updated in place; None: the sequence starts from fresh caches (estimator|None, default
+            %     null).
+            %   Returns logits: (B, L, vocabulary) logits.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: state).
+            %STEP  The Python method step (keywords: state). Feed one token per sequence and return the next-token logits: `ids` holds one id per row, of shape (B,) or (B, 1), the state (required) is advanced by one position in place, and the result is float32 of shape (B, vocab_size). Raises an error when the sequence would exceed the state's capacity or the model's max_positions.
+            %   ids: The next token ids, read after the ids the state holds: a vector with one id per row, or a (batch,
+            %     length) matrix.
+            %   state: The state, updated in place (estimator, required).
+            %   Returns logits: (B, vocabulary) logits of one token per row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = allocate_state(obj, varargin)
-            %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size, max_tokens).
+            %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size, max_tokens). A new, empty decode state for this model: caches for batch_size sequences of up to max_tokens positions each (attention keys and values for a transformer, the recurrent states for a Mamba model). forward and step read and update it. Raises TypeError when batch_size or max_tokens is not an integer, and an error when either is not positive or max_tokens exceeds max_positions.
+            %   batch_size: Number of sequences the state holds (int, required).
+            %   max_tokens: Number of positions (tokens) each sequence can hold (int, required).
+            %   Returns state: Fresh caches (a new state the caller frees; it holds its model: a model freed first is
+            %     freed with its last state or stream, C_LIBRARY_NN_SURFACE.md 3.3).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('allocate_state', varargin{:});
         end
 
         function varargout = reset_state(obj, varargin)
-            %RESET_STATE  The Python method reset_state (keywords: state).
+            %RESET_STATE  The Python method reset_state (keywords: state). Empty a decode state in place so its sequences start again from position 0, keeping its batch size and capacity. Returns the same state.
+            %   state: The state, reset in place (same batch size and capacity) (estimator, required).
+            %   Returns none: Python returns the same state object; the C caller keeps its handle.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reset_state', varargin{:});
         end
 
         function varargout = generate(obj, varargin)
-            %GENERATE  The Python method generate (keywords: max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident).
+            %GENERATE  The Python method generate (keywords: max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. With greedy=True each token is the most likely one (ties to the lowest id); with greedy=False it is sampled with seed (required), after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
+            %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
+            %     each id below the vocabulary size.
+            %   max_new_tokens: At most this many new ids per row (int, required).
+            %   greedy: True takes the most likely id at each step (ties to the lowest id); False samples, which needs a
+            %     seed (bool, default true).
+            %   seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal
+            %     text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls
+            %     differ in a reproducible sequence (int|str|None|estimator, default null).
+            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   top_k: 0: no top-k cut (int, default 0).
+            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded (int|list|None, default null).
+            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   resident: True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default
+            %     (bool, default false).
+            %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate', varargin{:});
         end
 
         function varargout = stream(obj, varargin)
-            %STREAM  The Python method stream (keywords: max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id).
+            %STREAM  The Python method stream (keywords: max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates.
+            %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
+            %     each id below the vocabulary size.
+            %   max_new_tokens: At most this many new ids per row (int, required).
+            %   greedy: True takes the most likely id at each step (ties to the lowest id); False samples, which needs a
+            %     seed (bool, default true).
+            %   seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal
+            %     text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls
+            %     differ in a reproducible sequence (int|str|None|estimator, default null).
+            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   top_k: 0: no top-k cut (int, default 0).
+            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded (int|list|None, default null).
+            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   Returns stream: A continuation read by read(n); read size does not change sampled ids (a new state the
+            %     caller frees; it holds its model).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('stream', varargin{:});
         end
 
         function varargout = generate_text(obj, varargin)
-            %GENERATE_TEXT  The Python method generate_text (keywords: text, max_new_tokens, tokenizer, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id).
+            %GENERATE_TEXT  The Python method generate_text (keywords: text, max_new_tokens, tokenizer, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Continue a text prompt: `text` is encoded with `tokenizer` (with its template), continued as generate does with the same options, and the new ids are decoded back to text, end-of-sequence ids left out. Returns the continuation as a str (without the prompt).
+            %   text: The prompt text (encoded with the tokenizer's template) (str, required).
+            %   max_new_tokens: At most this many new ids (int, required).
+            %   tokenizer: A models.Tokenizer loaded for this checkpoint (estimator, required).
+            %   greedy: True takes the most likely id at each step (ties to the lowest id); False samples, which needs a
+            %     seed (bool, default true).
+            %   seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal
+            %     text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls
+            %     differ in a reproducible sequence (int|str|None|estimator, default null).
+            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   top_k: 0: no top-k cut (int, default 0).
+            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded (int|list|None, default null).
+            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   Returns text: The decoded continuation, EOS ids excluded.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate_text', varargin{:});
         end
 
         function varargout = stream_text(obj, varargin)
-            %STREAM_TEXT  The Python method stream_text (keywords: text, max_new_tokens, tokenizer, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id).
+            %STREAM_TEXT  The Python method stream_text (keywords: text, max_new_tokens, tokenizer, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id). Start the continuation generate_text would make for `text`, as a GenerationStream: each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a str, holding back the bytes of a character not yet complete. The stream holds the model and the tokenizer.
+            %   text: The prompt text (encoded with the tokenizer's template) (str, required).
+            %   max_new_tokens: At most this many new ids (int, required).
+            %   tokenizer: A models.Tokenizer loaded for this checkpoint; held by the stream (estimator, required).
+            %   greedy: True takes the most likely id at each step (ties to the lowest id); False samples, which needs a
+            %     seed (bool, default true).
+            %   seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal
+            %     text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls
+            %     differ in a reproducible sequence (int|str|None|estimator, default null).
+            %   temperature: Applied before top-k, then top-p (float, default 1.0).
+            %   top_k: 0: no top-k cut (int, default 0).
+            %   top_p: Nucleus mass in (0, 1] (float, default 1.0).
+            %   eos_token_id: One id or a sequence of ids; finished rows are padded (int|list|None, default null).
+            %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
+            %   Returns stream: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8
+            %     text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's
+            %     "keep").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('stream_text', varargin{:});
         end
 
         function varargout = resume_generation(obj, varargin)
-            %RESUME_GENERATION  The Python method resume_generation (keywords: tokenizer).
+            %RESUME_GENERATION  The Python method resume_generation (keywords: tokenizer). Resume a generation from `checkpoint`, the dict GenerationStream.state_dict() returned: a new GenerationStream that continues with exactly the ids the original stream would have produced. A text stream's checkpoint also needs its tokenizer. The checkpoint's checksum and its model are checked first; a checkpoint of another model or a damaged one raises an error.
+            %   checkpoint: The checkpoint's arrays by name, as a generation stream's state_dict gives them (prompt,
+            %     current, lengths, finished, layers.<i>.<attribute>, ...).
+            %   tokenizer: The tokenizer of a text checkpoint (estimator|None, default null).
+            %   Returns stream: The resumed continuation (a new state the caller frees; it holds its model, and a text
+            %     checkpoint's tokenizer).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('resume_generation', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The model's weights as a dict from checkpoint name to a float32 array (a copy), in the plan's checkpoint order; load_state_dict takes the same dict back.
+            %   Returns names: The checkpoint names in order; then one F32 field per tensor, named by its checkpoint
+            %     name (copies).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. The model's weight tensors as float32 arrays (copies), in the plan's checkpoint order, without their names.
+            %   Returns names: As state_dict: the arrays in checkpoint order (the C library hands copies).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The model's weights as (checkpoint name, float32 array) pairs (copies), in the plan's checkpoint order.
+            %   Returns names: As state_dict: (checkpoint name, array) pairs in order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict.
+            %LOAD_STATE_DICT  The Python method load_state_dict. Replace the model's weights with `state_dict`, a dict from checkpoint name to float32 array holding exactly the names of checkpoint_names, each in its shape. All or nothing: a missing or unexpected name, a tensor that is not float32 or of another shape raises an error and leaves the model unchanged. Refused while a stream of the model is generating. Returns None.
+            %   Returns none: All or nothing: a refused load leaves the model unchanged.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = vendor_used(obj, varargin)
-            %VENDOR_USED  The Python method vendor_used.
+            %VENDOR_USED  The Python method vendor_used. The hardware this installation runs the model on, as a str: 'metal', 'cuda', 'hip' or 'cpu'.
+            %   Returns value: 'metal', 'cuda', 'hip' or 'cpu': this library's column.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('vendor_used', varargin{:});
         end
 
         function varargout = numeric_mode_used(obj, varargin)
-            %NUMERIC_MODE_USED  The Python method numeric_mode_used.
+            %NUMERIC_MODE_USED  The Python method numeric_mode_used. The numeric mode this installation runs the model in, as a str: 'identical' or 'fast'.
+            %   Returns value: 'identical' or 'fast': this library's mode.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('numeric_mode_used', varargin{:});
         end
 
         function varargout = blocks(obj, varargin)
-            %BLOCKS  The Python method blocks (keywords: index).
+            %BLOCKS  The Python method blocks (keywords: index). Layer `index` of the model (a negative index counts from the end) as its own block (TransformerBlock, Mamba1Block or Mamba2Block) with forward, step, allocate_state and state_dict. The block is a copy: loading weights into it does not change the model. Raises IndexError for an index outside the n_layers layers.
+            %   index: The layer (a negative index counts from the end); n_layers gives the count (int, required).
+            %   Returns block: The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state,
+            %     state_dict, digest_ as the Python block's); made from the layer as the model holds it: a
+            %     load_state_dict on it does not change the model (CausalLM.load_state_dict does).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('blocks', varargin{:});
         end
     end

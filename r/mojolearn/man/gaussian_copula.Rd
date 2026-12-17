@@ -14,6 +14,14 @@ gaussian_copula(corr = NULL, k_dim = 2, ..., numeric_mode = NULL, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{rvs()}}{Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length. Arguments: \code{nobs}: The number of samples (default 1). \code{args}: Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major (default c()). \code{random_state}: The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL). Returns: \code{samples}: Uniform margins with the copula's dependence, nobs x k_dim.}
+\item{\code{logpdf()}}{The log density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there. Arguments: \code{args}: Parameters to use in place of the copula's own (default c()).}
+\item{\code{pdf()}}{The density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there. Arguments: \code{args}: Parameters to use in place of the copula's own (default c()).}
+\item{\code{fit_corr_param()}}{Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2. Returns: \code{param}: 1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- gaussian_copula()

@@ -56,22 +56,26 @@ classdef RFE < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. The final estimator's decision_function on the kept columns of X, in its shape and dtype. Needs an estimator that has decision_function.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = get_support(obj, varargin)
-            %GET_SUPPORT  The Python method get_support.
+            %GET_SUPPORT  The Python method get_support. Which input columns the selection keeps: get_support(indices=False) returns a bool vector of n_features_in_ values, True for a kept column; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.
+            %   Returns support: Mask of the selected features (bool).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_support', varargin{:});
         end
 
         function varargout = get_support_indices(obj, varargin)
-            %GET_SUPPORT_INDICES  The Python method get_support_indices.
+            %GET_SUPPORT_INDICES  The Python method get_support_indices. The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit.
+            %   Returns indices: Indices of the selected features, ascending (positions in the state's index base).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_support_indices', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the kept columns: the input feature names (input_features, else feature_names_in_, else x0, x1, ...) of the columns support_ keeps, in order. Returns an array of str. Raises ValueError when input_features does not have n_features_in_ names.
+            %   input_features: Input feature names; None uses x0, x1, ...; their number must equal n_features_in_
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

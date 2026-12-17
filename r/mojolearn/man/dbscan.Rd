@@ -21,6 +21,12 @@ dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit_predict()}}{Cluster X as fit does and return labels_: the cluster of each training row, numbered from 0, -1 for noise. A row is a core sample when its eps-neighborhood (itself included) holds at least min_samples rows (weighted by sample_weight when given); clusters are the connected core samples with the rows they reach. With metric='precomputed' X is the square distance matrix.}
+\item{\code{predict()}}{Label new rows: each row of X takes the label of its nearest core sample within eps, -1 (noise) when none is within eps, and every row -1 when the fit found no core sample. Exists only with prediction_data=True. Returns an int32 vector of n_samples labels. Raises NotFittedError before fit and ValueError when the fit did not keep the core samples or X has another feature count.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- dbscan()

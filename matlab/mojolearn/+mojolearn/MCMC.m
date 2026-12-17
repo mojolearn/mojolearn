@@ -119,22 +119,134 @@ classdef MCMC < mojolearn.Model
         end
 
         function varargout = run(obj, varargin)
-            %RUN  The Python method fit (keywords: rng_key, extra_fields, init_params).
+            %RUN  The Python method fit (keywords: rng_key, extra_fields, init_params). Run every chain of the sampler on its target: num_warmup warmup iterations (discarded; they tune the step size and mass matrix), then num_samples iterations of which every thinning-th draw is kept. rng_key is a non-negative integer seed (a JAX PRNGKey is refused); extra_fields names the per-draw fields get_extra_fields returns besides diverging; init_params gives the starting points in the unconstrained space. Returns None; the draws are read with get_samples, get_extra_fields and summary. Model arguments (*args, **kwargs) are refused: the target is the sampler's model object. Raises ValueError when num_samples // thinning is below 1 or init_params is not finite, has another shape or gives a non-finite log density, and RuntimeError when a chain finds no finite starting point in 100 draws.
+            %   rng_key: A non-negative integer seed. Chain c reads its own stream of the seed, so the draws do not
+            %     depend on how many chains run or where (int, default 0).
+            %   extra_fields: The per-draw fields get_extra_fields returns besides 'diverging': any of 'accept_prob',
+            %     'potential_energy', 'num_steps' and 'tree_depth' (tuple|list|str, default []).
+            %   init_params: Starting points in the unconstrained space, shape (n_params,) or (num_chains, n_params);
+            %     None draws each coordinate uniformly from (-2, 2) (array|list|float|int|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fit', varargin{:});
         end
 
         function varargout = get_samples(obj, varargin)
-            %GET_SAMPLES  The Python method get_samples (keywords: group_by_chain).
+            %GET_SAMPLES  The Python method get_samples (keywords: group_by_chain). The kept draws of every site of the target, by site name (a dict in Python; a site the model does not have is absent). Each site's array has shape (num_chains * num_draws, size), or (num_chains * num_draws,) for a scalar site; with group_by_chain=True the chains are a leading axis: (num_chains, num_draws, size). num_draws is num_samples // thinning. Raises RuntimeError before run.
+            %   group_by_chain: Shape (num_chains, num_draws, ...) when True, else (num_chains * num_draws, ...) (bool,
+            %     default false).
+            %   Returns x: MultivariateNormalModel's draws.
+            %   Returns coef: The regression models' coefficients.
+            %   Returns intercept: The regression models' intercept (when fitted).
+            %   Returns sigma: LinearRegressionModel's noise standard deviation.
+            %   Returns mu: HierarchicalNormalModel's population mean.
+            %   Returns tau: HierarchicalNormalModel's population standard deviation.
+            %   Returns theta: HierarchicalNormalModel's group effects, or a one-input UserModel's parameter.
+            %   Returns eta: HierarchicalNormalModel's standardized group effects.
+            %   Returns theta_0: A UserModel's input 0 (several inputs).
+            %   Returns theta_1: A UserModel's input 1.
+            %   Returns theta_2: A UserModel's input 2.
+            %   Returns theta_3: A UserModel's input 3.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_samples', varargin{:});
         end
 
         function varargout = get_extra_fields(obj, varargin)
-            %GET_EXTRA_FIELDS  The Python method get_extra_fields (keywords: group_by_chain).
+            %GET_EXTRA_FIELDS  The Python method get_extra_fields (keywords: group_by_chain). Per-draw sampler fields of the kept draws, by name: diverging always, and each field run's extra_fields named (accept_prob, potential_energy, num_steps, tree_depth). Each is a vector of num_chains * num_draws values, or a (num_chains, num_draws) array with group_by_chain=True. Raises RuntimeError before run.
+            %   group_by_chain: Shape (num_chains, num_draws) when True, else (num_chains * num_draws,) (bool, default
+            %     false).
+            %   Returns accept_prob: The transition's mean acceptance probability.
+            %   Returns potential_energy: The negative log density, up to a constant.
+            %   Returns diverging: 1 for a divergent transition.
+            %   Returns num_steps: Leapfrog steps.
+            %   Returns tree_depth: NUTS doublings.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_extra_fields', varargin{:});
         end
 
         function varargout = summary(obj, varargin)
-            %SUMMARY  The Python method summary (keywords: var_names).
+            %SUMMARY  The Python method summary (keywords: var_names). Convergence diagnostics of each site's kept draws, as ArviZ defines them: per site a dict of mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat (rank-normalized split R-hat), each a value per element of the site. var_names chooses the sites (None: every site); a name the draws do not have is refused with ValueError, as is a site with fewer than 4 kept draws per chain or a draw that is not finite. Raises RuntimeError before run.
+            %   var_names: The sample names to summarize; None summarizes every one (list|tuple|str|None, default null).
+            %   Returns x__mean: summary()['x']['mean'].
+            %   Returns x__sd: summary()['x']['sd'].
+            %   Returns x__mcse_mean: summary()['x']['mcse_mean'].
+            %   Returns x__mcse_sd: summary()['x']['mcse_sd'].
+            %   Returns x__ess_bulk: summary()['x']['ess_bulk'].
+            %   Returns x__ess_tail: summary()['x']['ess_tail'].
+            %   Returns x__r_hat: summary()['x']['r_hat'].
+            %   Returns coef__mean: summary()['coef']['mean'].
+            %   Returns coef__sd: summary()['coef']['sd'].
+            %   Returns coef__mcse_mean: summary()['coef']['mcse_mean'].
+            %   Returns coef__mcse_sd: summary()['coef']['mcse_sd'].
+            %   Returns coef__ess_bulk: summary()['coef']['ess_bulk'].
+            %   Returns coef__ess_tail: summary()['coef']['ess_tail'].
+            %   Returns coef__r_hat: summary()['coef']['r_hat'].
+            %   Returns intercept__mean: summary()['intercept']['mean'].
+            %   Returns intercept__sd: summary()['intercept']['sd'].
+            %   Returns intercept__mcse_mean: summary()['intercept']['mcse_mean'].
+            %   Returns intercept__mcse_sd: summary()['intercept']['mcse_sd'].
+            %   Returns intercept__ess_bulk: summary()['intercept']['ess_bulk'].
+            %   Returns intercept__ess_tail: summary()['intercept']['ess_tail'].
+            %   Returns intercept__r_hat: summary()['intercept']['r_hat'].
+            %   Returns sigma__mean: summary()['sigma']['mean'].
+            %   Returns sigma__sd: summary()['sigma']['sd'].
+            %   Returns sigma__mcse_mean: summary()['sigma']['mcse_mean'].
+            %   Returns sigma__mcse_sd: summary()['sigma']['mcse_sd'].
+            %   Returns sigma__ess_bulk: summary()['sigma']['ess_bulk'].
+            %   Returns sigma__ess_tail: summary()['sigma']['ess_tail'].
+            %   Returns sigma__r_hat: summary()['sigma']['r_hat'].
+            %   Returns mu__mean: summary()['mu']['mean'].
+            %   Returns mu__sd: summary()['mu']['sd'].
+            %   Returns mu__mcse_mean: summary()['mu']['mcse_mean'].
+            %   Returns mu__mcse_sd: summary()['mu']['mcse_sd'].
+            %   Returns mu__ess_bulk: summary()['mu']['ess_bulk'].
+            %   Returns mu__ess_tail: summary()['mu']['ess_tail'].
+            %   Returns mu__r_hat: summary()['mu']['r_hat'].
+            %   Returns tau__mean: summary()['tau']['mean'].
+            %   Returns tau__sd: summary()['tau']['sd'].
+            %   Returns tau__mcse_mean: summary()['tau']['mcse_mean'].
+            %   Returns tau__mcse_sd: summary()['tau']['mcse_sd'].
+            %   Returns tau__ess_bulk: summary()['tau']['ess_bulk'].
+            %   Returns tau__ess_tail: summary()['tau']['ess_tail'].
+            %   Returns tau__r_hat: summary()['tau']['r_hat'].
+            %   Returns theta__mean: summary()['theta']['mean'].
+            %   Returns theta__sd: summary()['theta']['sd'].
+            %   Returns theta__mcse_mean: summary()['theta']['mcse_mean'].
+            %   Returns theta__mcse_sd: summary()['theta']['mcse_sd'].
+            %   Returns theta__ess_bulk: summary()['theta']['ess_bulk'].
+            %   Returns theta__ess_tail: summary()['theta']['ess_tail'].
+            %   Returns theta__r_hat: summary()['theta']['r_hat'].
+            %   Returns eta__mean: summary()['eta']['mean'].
+            %   Returns eta__sd: summary()['eta']['sd'].
+            %   Returns eta__mcse_mean: summary()['eta']['mcse_mean'].
+            %   Returns eta__mcse_sd: summary()['eta']['mcse_sd'].
+            %   Returns eta__ess_bulk: summary()['eta']['ess_bulk'].
+            %   Returns eta__ess_tail: summary()['eta']['ess_tail'].
+            %   Returns eta__r_hat: summary()['eta']['r_hat'].
+            %   Returns theta_0__mean: summary()['theta_0']['mean'].
+            %   Returns theta_0__sd: summary()['theta_0']['sd'].
+            %   Returns theta_0__mcse_mean: summary()['theta_0']['mcse_mean'].
+            %   Returns theta_0__mcse_sd: summary()['theta_0']['mcse_sd'].
+            %   Returns theta_0__ess_bulk: summary()['theta_0']['ess_bulk'].
+            %   Returns theta_0__ess_tail: summary()['theta_0']['ess_tail'].
+            %   Returns theta_0__r_hat: summary()['theta_0']['r_hat'].
+            %   Returns theta_1__mean: summary()['theta_1']['mean'].
+            %   Returns theta_1__sd: summary()['theta_1']['sd'].
+            %   Returns theta_1__mcse_mean: summary()['theta_1']['mcse_mean'].
+            %   Returns theta_1__mcse_sd: summary()['theta_1']['mcse_sd'].
+            %   Returns theta_1__ess_bulk: summary()['theta_1']['ess_bulk'].
+            %   Returns theta_1__ess_tail: summary()['theta_1']['ess_tail'].
+            %   Returns theta_1__r_hat: summary()['theta_1']['r_hat'].
+            %   Returns theta_2__mean: summary()['theta_2']['mean'].
+            %   Returns theta_2__sd: summary()['theta_2']['sd'].
+            %   Returns theta_2__mcse_mean: summary()['theta_2']['mcse_mean'].
+            %   Returns theta_2__mcse_sd: summary()['theta_2']['mcse_sd'].
+            %   Returns theta_2__ess_bulk: summary()['theta_2']['ess_bulk'].
+            %   Returns theta_2__ess_tail: summary()['theta_2']['ess_tail'].
+            %   Returns theta_2__r_hat: summary()['theta_2']['r_hat'].
+            %   Returns theta_3__mean: summary()['theta_3']['mean'].
+            %   Returns theta_3__sd: summary()['theta_3']['sd'].
+            %   Returns theta_3__mcse_mean: summary()['theta_3']['mcse_mean'].
+            %   Returns theta_3__mcse_sd: summary()['theta_3']['mcse_sd'].
+            %   Returns theta_3__ess_bulk: summary()['theta_3']['ess_bulk'].
+            %   Returns theta_3__ess_tail: summary()['theta_3']['ess_tail'].
+            %   Returns theta_3__r_hat: summary()['theta_3']['r_hat'].
             [varargout{1:max(nargout, 1)}] = obj.apply_method('summary', varargin{:});
         end
     end

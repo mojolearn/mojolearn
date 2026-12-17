@@ -15,12 +15,23 @@ gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE,
 \item{add_self_loops}{Add the remaining self loops before normalizing (default TRUE).}
 \item{normalize}{Apply the symmetric normalization (default TRUE).}
 \item{bias}{Add a learned bias (default TRUE).}
-\item{random_state}{Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (default 0).}
+\item{random_state}{Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{cached}{Reuse the graph whenever the same edge arrays are passed, without reading their contents (default FALSE).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{forward()}}{Apply the graph convolution to node features `x`, float32 of shape (n_nodes, in_channels), over the edges `edge_index`, an integer array of shape (2, n_edges) of source and target node positions. Returns the new node features, float32 of shape (n_nodes, out_channels). The input is kept for the next `backward`. Arguments: \code{x}: The node features, float32 (n_nodes, in_channels). \code{edge_index}: The edges, (2, n_edges): source and target node positions (rows of x), counted from this language's first index. \code{edge_weight}: One float32 weight per edge, (n_edges,); left out, every edge weighs 1. Returns: \code{out}: The new node features, float32 (n_nodes, out_channels).}
+\item{\code{backward()}}{Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (n_nodes, out_channels), through the layer. Returns `grad_x`, the float32 gradient with respect to the node features, and stores the weight and bias gradients on the layer. Raises when no forward came before it. Arguments: \code{grad_out}: The gradient of the loss with respect to the last forward's output, float32 (n_nodes, out_channels). Returns: \code{grad_x}: The gradient with respect to the node features, float32 (n_nodes, in_channels).}
+\item{\code{state_dict()}}{Copies of the layer's weights and biases under PyTorch Geometric's names and in its order, as an ordered mapping from name to float32 array. Returns: \code{state_dict}: Copies of the layer's arrays by name: lin.weight and, with bias=True, bias.}
+\item{\code{parameters()}}{The arrays of `state_dict`, in its order, without their names. Returns: \code{parameters}: Copies of the layer's arrays as a list, in the order of `state_dict`.}
+\item{\code{named_parameters()}}{The arrays of `state_dict` as (name, array) pairs, in its order. Returns: \code{named_parameters}: Copies of the layer's arrays as (name, array) pairs, in the order of `state_dict`.}
+\item{\code{load_state_dict()}}{Replace the layer's weights and biases from a mapping with the names and shapes of `state_dict()`; a missing, extra or misshaped entry raises. Returns the layer. Returns: \code{self}: The layer itself, so calls can be chained.}
+\item{\code{set_cached()}}{Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward. Arguments: \code{value}: True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward (required). Returns: \code{none}: Nothing (None).}
+}
+}
 \examples{
 print(args(gcn_conv))
 }

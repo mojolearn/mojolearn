@@ -64,7 +64,9 @@ classdef Pipeline < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns the pipeline's transform returns: the input names passed through each step's get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its columns.
+            %   input_features: The input feature names (checked against feature_names_in_ and n_features_in_); None:
+            %     feature_names_in_, else x0 .. x{n-1} (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

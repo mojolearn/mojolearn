@@ -46,12 +46,37 @@ classdef AutoARIMA < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search (keywords: s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate).
+            %SEARCH  The Python method search (keywords: s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate). Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (several D values, h or truncate other than their defaults).
+            %   s: Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0) (int|None, default null).
+            %   d: Differencing options; a list must be 0, 1, ..., d_max. With one value it is used for every series;
+            %     otherwise the KPSS test picks d per series (int|list, default [0, 1, 2]).
+            %   D: Seasonal differencing; with s set, give one value (the seasonal test over several values is not
+            %     supported) (int|list, default [0, 1]).
+            %   p: Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal) (int|list, default [1,
+            %     2, 3]).
+            %   q: Non-seasonal MA order options, clipped to [0, 4] (or [0, s - 1] when seasonal) (int|list, default [1,
+            %     2, 3]).
+            %   P: Seasonal AR order options, clipped to [0, 4] (0 when non-seasonal) (int|list, default [0, 1, 2]).
+            %   Q: Seasonal MA order options, clipped to [0, 4] (0 when non-seasonal) (int|list, default [0, 1, 2]).
+            %   fit_intercept: Whether candidates include an intercept: "auto", a bool, or a list of 0 / 1
+            %     (bool|str|list, default "auto").
+            %   ic: Information criterion: "aic", "aicc" or "bic" (str, default "aicc").
+            %   test: Stationarity test that chooses d: "kpss" (str, default "kpss").
+            %   seasonal_test: Only used with several D options, which are not supported (str, default "seas").
+            %   h: Only the default is supported (float, default 1e-08).
+            %   maxiter: Optimizer iterations per candidate fit (int, default 20).
+            %   method: Fitting method of the candidates: "auto" or "ml" (maximum likelihood); "css" and "css-ml" raise
+            %     NotImplementedError (str, default "auto").
+            %   truncate: Only 0 is supported (int, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: nsteps, level).
+            %FORECAST  The Python method forecast (keywords: nsteps, level). Forecast every series nsteps values past its end with its chosen model. Returns a float32 array of shape (n_series, nsteps). level must be None (prediction intervals are not offered). Raises NotFittedError before fit.
+            %   nsteps: Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken) (int,
+            %     required).
+            %   level: Prediction intervals are not supported; anything other than None raises NotImplementedError
+            %     (None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end

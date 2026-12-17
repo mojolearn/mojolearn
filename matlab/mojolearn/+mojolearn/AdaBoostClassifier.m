@@ -10,7 +10,7 @@ classdef AdaBoostClassifier < mojolearn.Model
 %     n_estimators: Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier (int, default 50).
 %     learning_rate: Shrinks each member's weight; must be > 0 (float, default 1.0).
 %     algorithm: Only SAMME is supported; 'SAMME.R' raises NotImplementedError (str, default "SAMME").
-%     random_state: Seed for the members' seeds. None means seed 0, so repeated fits are the same (int|None, default null).
+%     random_state: Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this estimator. None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: decision_function
@@ -62,7 +62,7 @@ classdef AdaBoostClassifier < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. The SAMME decision scores of each row of X: each boosted estimator adds its weight (estimator_weights_) to its predicted class and minus its weight over n_classes - 1 to every other class, and the sums are divided by the total weight. Returns a float64 vector of n_samples values for two classes (positive favours classes_[1]) and an (n_samples, n_classes) array otherwise. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end

@@ -12,7 +12,7 @@ classdef CategoricalHMM < mojolearn.Model
 %     emissionprob_prior: Dirichlet concentration of the emission probabilities (float, default 1.0).
 %     n_features: Number of symbols; None takes the largest symbol of the first fit plus one (int|None, default null).
 %     algorithm: Decoder used by predict and decode: 'viterbi' or 'map' (str, default "viterbi").
-%     random_state: Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device (int|None, default null).
+%     random_state: Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_iter: Largest number of Baum-Welch iterations (int, default 10).
 %     tol: The fit stops when the log-likelihood gains less than this (float, default 0.01).
 %     verbose: Must be False; read the monitor attributes after the fit (bool, default false).
@@ -70,11 +70,19 @@ classdef CategoricalHMM < mojolearn.Model
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples (keywords: lengths).
+            %   lengths: Length of each sequence in X; None means one sequence (list|None, default null).
+            %   Returns log_prob: The log-likelihood of X (the sum over the sequences).
+            %   Returns posteriors: The posterior probability of each state at each observation; the rows of a sequence
+            %     with zero probability are NaN.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
-            %DECODE  The Python method decode (keywords: lengths, algorithm).
+            %DECODE  The Python method decode (keywords: lengths, algorithm). The most likely hidden state of each observation in X, with the fitted model: with 'viterbi' the single most likely path and its log-probability, with 'map' each observation's most probable state and the summed log posterior of those states. Sequences are split by `lengths`. Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit.
+            %   lengths: Length of each sequence in X; None means one sequence (list|None, default null).
+            %   algorithm: 'viterbi' or 'map'; None uses the model's algorithm (str|None, default null).
+            %   Returns log_prob: The log-probability of the path (viterbi) or the sum of the posteriors it takes (map).
+            %   Returns state_sequence: The most likely state of each observation.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
     end

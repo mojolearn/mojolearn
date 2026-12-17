@@ -16,7 +16,7 @@ gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL,
 \item{max_iter_predict}{Maximum number of Newton iterations per binary fit (default 100).}
 \item{warm_start}{Only False is accepted (default FALSE).}
 \item{copy_X_train}{Only True is accepted: X is always copied to float32 memory (default TRUE).}
-\item{random_state}{Accepted for compatibility; nothing in the fit is random (default NULL).}
+\item{random_state}{Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{multi_class}{Only 'one_vs_rest' runs; 'one_vs_one' is refused (default "one_vs_rest").}
 \item{n_jobs}{Only None is accepted; the binary fits run on one device (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
@@ -24,6 +24,12 @@ gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{latent_mean_and_variance()}}{The mean and variance of the latent function f at the rows of `X` under the Laplace approximation: returns (mean, var), each float32 of length n_samples; a positive mean favours the second class. Only a binary model has them: with more than two classes it raises ValueError. Raises an error before fit. Returns: \code{mean}: The latent function's mean at X. \code{var}: The latent function's variance at X.}
+\item{\code{log_marginal_likelihood()}}{The log marginal likelihood computed during fit, a float64 value: the binary fit's, or with more than two classes the mean over the one-vs-rest fits. Only theta=None and eval_gradient=False are served: a theta raises NotImplementedError and a true eval_gradient an error. Raises an error before fit. Arguments: \code{theta}: Only None is accepted: the value computed during fit (default NULL). \code{eval_gradient}: Only False is accepted (a gradient needs a theta) (default FALSE). \code{clone_kernel}: Accepted for scikit-learn compatibility; ignored (default TRUE). Returns: \code{log_likelihood}: The log marginal likelihood computed during fit (log_marginal_likelihood_value_).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- gaussian_process_classifier()

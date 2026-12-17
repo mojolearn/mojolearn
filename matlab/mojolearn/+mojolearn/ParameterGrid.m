@@ -16,12 +16,18 @@ classdef ParameterGrid < mojolearn.Model
         end
 
         function varargout = len(obj, varargin)
-            %LEN  The Python method __len__.
+            %LEN  The Python method __len__. The number of parameter settings iteration yields, an int: `len(grid)`.
+            %   Returns len: The number of candidates, one exact int64 (rank 0: one number in every language).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('__len__', varargin{:});
         end
 
         function varargout = items(obj, varargin)
-            %ITEMS  The Python method __iter__.
+            %ITEMS  The Python method __iter__. The parameter settings, one dict per setting mapping each parameter name to its value, in a fixed order: for a grid, every combination of each dict's lists, keys in sorted order; for a sampler, n_iter settings drawn with random_state.
+            %   Returns dict: The dict index of each candidate, in iteration order.
+            %   Returns choices: Candidate i's value position in each grid entry's list (entries in the order
+            %     mojolearn_estimator_grid gave them; -1 for an entry of another dict).
+            %   Returns order: The grid entries in the order a candidate's dict lists its keys (each dict in order, its
+            %     keys sorted): indices into choices' columns.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('__iter__', varargin{:});
         end
 

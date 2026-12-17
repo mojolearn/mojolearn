@@ -12,6 +12,12 @@ leave_p_groups_out(n_groups, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{split()}}{The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time. Arguments: \code{groups}: Group labels of the rows (required) (default NULL). Returns: \code{train}: Every split's train rows, end to end, in split order. \code{train_ends}: Where each split's train rows end in train. \code{test}: Every split's test rows, end to end, in split order. \code{test_ends}: Where each split's test rows end in test.}
+\item{\code{get_n_splits()}}{The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups. Arguments: \code{groups}: Group labels of the rows (required) (default NULL). Returns: \code{n_splits}: The number of splitting iterations, one exact int64.}
+}
+}
 \examples{
 print(args(leave_p_groups_out))
 }

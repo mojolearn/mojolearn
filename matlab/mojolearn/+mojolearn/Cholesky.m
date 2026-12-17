@@ -53,12 +53,12 @@ classdef Cholesky < mojolearn.Model
         end
 
         function varargout = solve(obj, varargin)
-            %SOLVE  The Python method solve.
+            %SOLVE  The Python method solve. Solve (A + jitter * I) X = B with the fitted factor. B has n rows: a vector of n values or a matrix of shape (n, n_rhs). Returns X, float32, of B's shape. Raises NotFittedError before fit, ValueError when B's row count is not n or B has no column, and an error when the factor failed (info_ != 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('solve', varargin{:});
         end
 
         function varargout = profile_jitter(obj, varargin)
-            %PROFILE_JITTER  The Python method profile_jitter.
+            %PROFILE_JITTER  The Python method profile_jitter. The fixed ridge jitter=None adds on this estimator's device, as a float; fitted or not.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('profile_jitter', varargin{:});
         end
     end

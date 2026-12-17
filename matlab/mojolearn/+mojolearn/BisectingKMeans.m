@@ -9,7 +9,7 @@ classdef BisectingKMeans < mojolearn.Model
 %     n_clusters: Number of clusters; between 1 and the number of samples (int, default 8).
 %     init: How each bisection's two centers start: 'random' or 'k-means++' (str, default "random").
 %     n_init: Number of initializations of each bisection; the best one is kept (int, default 1).
-%     random_state: Non-negative seed; None is 0 (int|None, default null).
+%     random_state: Non-negative seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     max_iter: Maximum iterations of each bisection (int, default 300).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     tol: Convergence tolerance of each bisection (float, default 0.0001).
@@ -62,7 +62,9 @@ classdef BisectingKMeans < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns (the distance to each cluster centre): the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

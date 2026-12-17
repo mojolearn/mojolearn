@@ -10,11 +10,17 @@ stratified_group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL,
 \arguments{
 \item{n_splits}{Number of folds, at least 2 (default 5).}
 \item{shuffle}{Shuffle the group order instead of sorting it (default FALSE).}
-\item{random_state}{Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError (default NULL).}
+\item{random_state}{Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device (default NULL).}
 \item{device}{Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{split()}}{The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time. Arguments: \code{groups}: Group labels of the rows (required) (default NULL). Returns: \code{train}: Every split's train rows, end to end, in split order. \code{train_ends}: Where each split's train rows end in train. \code{test}: Every split's test rows, end to end, in split order. \code{test_ends}: Where each split's test rows end in test.}
+\item{\code{get_n_splits()}}{The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups. Arguments: \code{groups}: Ignored; accepted for scikit-learn compatibility (default NULL). Returns: \code{n_splits}: The number of splitting iterations, one exact int64.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- stratified_group_k_fold()

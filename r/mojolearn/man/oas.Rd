@@ -15,6 +15,14 @@ oas(..., store_precision = TRUE, assume_centered = FALSE, numeric_mode = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{score()}}{The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit.}
+\item{\code{mahalanobis()}}{The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit.}
+\item{\code{error_norm()}}{The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm. Arguments: \code{norm}: 'frobenius' or 'spectral' (default "frobenius"). \code{scaling}: Divide the squared norm by the number of features (default TRUE). \code{squared}: Return the squared norm (else its square root) (default TRUE).}
+\item{\code{get_precision()}}{The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- oas()

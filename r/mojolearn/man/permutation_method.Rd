@@ -9,8 +9,8 @@ permutation_method(n_resamples = 9999, batch = NULL, random_state = NULL, ..., r
 \arguments{
 \item{n_resamples}{The number of random arrangements; float('inf') enumerates every arrangement (default 9999).}
 \item{batch}{Accepted for compatibility; it has no effect (default NULL).}
-\item{random_state}{Seed of the arrangements (the legacy name of rng) (default NULL).}
-\item{rng}{Seed of the arrangements. None uses seed 0 (default NULL).}
+\item{random_state}{Seed of the arrangements (the legacy name of rng). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
+\item{rng}{Seed of the arrangements. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

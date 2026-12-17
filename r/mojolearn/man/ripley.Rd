@@ -20,7 +20,7 @@ ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2,
 \item{n_observations}{Random points per simulation (and of 'F''s sample) (default 1000).}
 \item{max_dist}{Largest radius; None is sqrt(area / 2) (default NULL).}
 \item{n_steps}{Number of radii from 0 to max_dist (at least 2; not read with support) (default 50).}
-\item{seed}{Seed of the random points; None is 0 (default NULL).}
+\item{seed}{Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{area}{Area of the intensity (positive); None is the window's area (default NULL).}
 \item{edge_correction}{For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections (default NULL).}
 \item{window}{Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax) (default NULL).}

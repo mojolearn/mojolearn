@@ -33,6 +33,12 @@ simple_kriging(x, y, z, mean = 0.0, variogram_model = "spherical",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator.}
+\item{\code{execute()}}{Krige the target points and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer of at least 1 for simple kriging and at least 2 for ordinary kriging, and at most the number of data points). Style 'masked' and its mask are not available. Raises NotFittedError on a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is not positive definite (coincident data points need a nugget). Arguments: \code{style}: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])) (required). \code{xpoints}: x coordinates of the targets (required). \code{ypoints}: y coordinates of the targets (required). \code{mask}: Belongs to style 'masked'; must be None (default NULL). \code{backend}: Accepted for PyKrige compatibility; every value runs the same computation (default "vectorized"). \code{n_closest_points}: Krige each point from its nearest data points only (a moving window; ties go to the lower data index) (default NULL). Returns: \code{zvalues}: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'. \code{sigmasq}: The kriging variances, in the shape of zvalues.}
+}
+}
 \examples{
 print(args(simple_kriging))
 }

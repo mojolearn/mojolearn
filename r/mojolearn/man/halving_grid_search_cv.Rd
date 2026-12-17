@@ -22,13 +22,23 @@ halving_grid_search_cv(estimator, param_grid, ..., factor = 3, resource = "n_sam
 \item{refit}{True refits the best candidate of the last iteration on all the data; False does not (default TRUE).}
 \item{error_score}{'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead (default NaN).}
 \item{return_train_score}{Also record training scores (`mean_train_score`) (default TRUE).}
-\item{random_state}{Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run (default NULL).}
+\item{random_state}{Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_jobs}{The most fits that run at once: None or -1 every core. The results do not depend on it (default NULL).}
 \item{verbose}{Accepted for compatibility; nothing is printed (default 0).}
 \item{device}{Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Search the grid by successive halving: every candidate of param_grid is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor of the candidates go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached (aggressive_elimination drops more candidates early when the resource is short). Every round's scores go to cv_results_ (with its iteration and resource); the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator. Arguments: \code{groups}: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY) (default NULL).}
+\item{\code{predict()}}{best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.}
+\item{\code{decision_function()}}{best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.}
+\item{\code{transform()}}{best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.}
+\item{\code{score()}}{The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.}
+}
+}
 \examples{
 print(args(halving_grid_search_cv))
 }

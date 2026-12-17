@@ -12,7 +12,7 @@ host_gbdt(..., loss, text, n_features_in, approx_dim, n_classes = NULL,
 \item{text}{The model text (GradientBoosting.model_) (required).}
 \item{n_features_in}{Number of input features; must agree with the model text (required).}
 \item{approx_dim}{Number of raw outputs per row; must agree with the model text (required).}
-\item{n_classes}{Number of classes of a classification model, or None (default NULL).}
+\item{n_classes}{Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text (default NULL).}
 \item{numeric_mode}{The numeric mode recorded with the model. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{bias}{The starting constant; must agree with the model text when given (default NULL).}
 \item{estimator}{The class that saved the model (default "GradientBoosting").}
@@ -20,6 +20,12 @@ host_gbdt(..., loss, text, n_features_in, approx_dim, n_classes = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The raw scores of the saved model for the rows of `X`, computed on the CPU: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid). Raises an error when X has another number of features than n_features_in_.}
+\item{\code{predict_proba()}}{The class probabilities of the saved model for the rows of `X`, computed on the CPU, the same values GradientBoosting.predict_proba gives for the same model. A binary loss (Logloss or CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score). MultiClass gives float32 rows of n_classes_ columns that sum to 1 (the softmax over every class); MultiClassOneVsAll gives float32 rows of n_classes_ columns, each the sigmoid of its own score, so a row need not sum to 1. Any other loss has no probabilities and raises an error; use predict for its raw scores.}
+}
+}
 \examples{
 print(args(host_gbdt))
 }

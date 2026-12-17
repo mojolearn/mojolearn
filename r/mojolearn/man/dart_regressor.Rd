@@ -24,15 +24,15 @@ dart_regressor(..., n_estimators = 100, learning_rate = 0.1, num_leaves = 31,
 \item{skip_drop}{Probability of skipping the dropout in an iteration, in [0, 1] (default 0.5).}
 \item{xgboost_dart_mode}{Use XGBoost's DART normalization (default FALSE).}
 \item{uniform_drop}{Drop trees uniformly instead of in proportion to their weights (default FALSE).}
-\item{drop_seed}{Seed for the dropout draws (default 4).}
-\item{random_state}{Seed for the trees; None means seed 0 (default NULL).}
+\item{drop_seed}{Seed for the dropout draws; None means seed 0 (default 4).}
+\item{random_state}{Seed for the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{reg_alpha}{L1 regularization on leaf values; must be >= 0 (default 0.0).}
 \item{max_delta_step}{Clip on each leaf value; 0 means no clip (default 0.0).}
 \item{colsample_bytree}{Fraction of features sampled for each tree, in (0, 1] (default 1.0).}
 \item{subsample}{Fraction of rows bagged, in (0, 1]; used when subsample_freq > 0 (default 1.0).}
 \item{subsample_freq}{Re-draw the row bag every this many iterations; 0 disables bagging (default 0).}
-\item{feature_fraction_seed}{Seed for the per-tree feature sampling (default 2).}
-\item{bagging_seed}{Seed for the row bagging (default 3).}
+\item{feature_fraction_seed}{Seed for the per-tree feature sampling; None means seed 0 (default 2).}
+\item{bagging_seed}{Seed for the row bagging; None means seed 0 (default 3).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

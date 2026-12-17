@@ -26,7 +26,7 @@ from core.member_schema_types import (
 )
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row
-comptime SCHEMA_DECODE_STAMP = 384862468
+comptime SCHEMA_DECODE_STAMP = 4002046612
 
 
 @no_inline
@@ -813,234 +813,231 @@ def schema_unpack_method(mut r: PackedReader, owner: String) raises -> SchemaMet
             _schema_set_text(r, v.missing_y)
             continue
         if f == 23:
-            _schema_set_text(r, v.defined_in)
-            continue
-        if f == 24:
             _schema_set_flag(r, v.second_in_weights)
             continue
-        if f == 25:
+        if f == 24:
             _schema_set_int(r, v.names_attribute)
             continue
-        if f == 26:
+        if f == 25:
             _schema_set_int(r, v.names_axis)
             continue
-        if f == 27:
+        if f == 26:
             _schema_set_text(r, v.names_prefix)
             continue
-        if f == 28:
+        if f == 27:
             _schema_set_int(r, v.sparse_rule)
             continue
-        if f == 29:
+        if f == 28:
             _schema_set_int(r, v.sparse_form)
             continue
-        if f == 30:
+        if f == 29:
             _schema_set_int(r, v.sparse_hook)
             continue
-        if f == 31:
+        if f == 30:
             _schema_set_flag(r, v.sparse_sorted)
             continue
-        if f == 32:
+        if f == 31:
             _schema_set_int(r, v.sparse_output)
             continue
-        if f == 33:
+        if f == 32:
             _schema_set_int(r, v.names_kind)
             continue
-        if f == 34:
+        if f == 33:
             _schema_set_int(r, v.names_block)
             continue
-        if f == 35:
+        if f == 34:
             _schema_set_int(r, v.names_word)
             continue
-        if f == 36:
+        if f == 35:
             _schema_set_flag(r, v.names_unfitted)
             continue
-        if f == 37:
+        if f == 36:
             _schema_set_flag(r, v.names_ignores_input)
             continue
-        if f == 38:
+        if f == 37:
             _schema_set_flag(r, v.admit)
             continue
-        if f == 39:
+        if f == 38:
             v.arrays.append(schema_unpack_array(r, owner))
             continue
-        if f == 40:
+        if f == 39:
             _schema_set_flag(r, v.arrays_named)
             continue
-        if f == 41:
+        if f == 40:
             _schema_set_text(r, v.arrays_unknown_text)
             continue
-        if f == 42:
+        if f == 41:
             _schema_set_int_add(r, v.out_kinds)
             continue
-        if f == 43:
+        if f == 42:
             _schema_set_int_add(r, v.out_state_index)
             continue
-        if f == 44:
+        if f == 43:
             _schema_set_int_add(r, v.out_holds)
             continue
-        if f == 45:
+        if f == 44:
             _schema_set_text_add(r, v.out_hold_params)
             continue
-        if f == 46:
+        if f == 45:
             _schema_set_int_add(r, v.out_when)
             continue
-        if f == 47:
+        if f == 46:
             _schema_set_int(r, v.out_absent_when_empty)
             continue
-        if f == 48:
+        if f == 47:
             _schema_set_int_add(r, v.out_state_family)
             continue
-        if f == 49:
+        if f == 48:
             _schema_set_int(r, v.settings_param)
             continue
-        if f == 50:
+        if f == 49:
             _schema_set_int_add(r, v.out_roles)
             continue
-        if f == 51:
+        if f == 50:
             _schema_set_int(r, v.shape_form)
             continue
-        if f == 52:
+        if f == 51:
             _schema_set_int(r, v.stages_count)
             continue
-        if f == 53:
+        if f == 52:
             _schema_set_int(r, v.stages_param)
             continue
-        if f == 54:
+        if f == 53:
             _schema_set_int(r, v.shape_output)
             continue
-        if f == 55:
+        if f == 54:
             _schema_set_int(r, v.shape_block)
             continue
-        if f == 56:
+        if f == 55:
             _schema_set_int(r, v.out_none_negative)
             continue
-        if f == 57:
+        if f == 56:
             _schema_set_text_add(r, v.x_columns)
             continue
-        if f == 58:
+        if f == 57:
             _schema_set_int(r, v.list_output)
             continue
-        if f == 59:
+        if f == 58:
             _schema_set_int(r, v.list_sizes_block)
             continue
-        if f == 60:
+        if f == 59:
             _schema_set_flag(r, v.list_by_rows)
             continue
-        if f == 61:
+        if f == 60:
             _schema_set_int(r, v.list_attribute)
             continue
-        if f == 62:
+        if f == 61:
             _schema_set_text(r, v.nested_separator)
             continue
-        if f == 63:
+        if f == 62:
             _schema_set_flag(r, v.fold_pairs)
             continue
-        if f == 64:
+        if f == 63:
             _schema_set_int(r, v.out_text_string)
             continue
-        if f == 65:
+        if f == 64:
             _schema_set_int(r, v.out_text_bool)
             continue
-        if f == 66:
+        if f == 65:
             _schema_set_int(r, v.x_vector)
             continue
-        if f == 67:
+        if f == 66:
             _schema_set_flag(r, v.keyword_sized)
             continue
-        if f == 68:
+        if f == 67:
             _schema_set_int(r, v.field_block)
             continue
-        if f == 69:
+        if f == 68:
             _schema_set_int(r, v.ragged_x)
             continue
-        if f == 70:
+        if f == 69:
             _schema_set_flag(r, v.x_ids)
             continue
-        if f == 71:
+        if f == 70:
             _schema_set_flag(r, v.x_table)
             continue
-        if f == 72:
+        if f == 71:
             _schema_set_text(r, v.per_output)
             continue
-        if f == 73:
+        if f == 72:
             _schema_set_int_add(r, v.out_given_at)
             continue
-        if f == 74:
+        if f == 73:
             _schema_set_text_add(r, v.out_given_param)
             continue
-        if f == 75:
+        if f == 74:
             _schema_set_text_add(r, v.out_given_text)
             continue
-        if f == 76:
+        if f == 75:
             _schema_set_text(r, v.result_object_class)
             continue
-        if f == 77:
+        if f == 76:
             _schema_set_text_add(r, v.result_object_attributes)
             continue
-        if f == 78:
+        if f == 77:
             _schema_set_flag(r, v.rows_independent)
             continue
-        if f == 79:
+        if f == 78:
             _schema_set_int(r, v.grid_candidates)
             continue
-        if f == 80:
+        if f == 79:
             _schema_set_text(r, v.pair_first)
             continue
-        if f == 81:
+        if f == 80:
             _schema_set_text_add(r, v.pair_dict)
             continue
-        if f == 82:
+        if f == 81:
             _schema_set_text(r, v.cut_values)
             continue
-        if f == 83:
+        if f == 82:
             _schema_set_text(r, v.cut_counts)
             continue
-        if f == 84:
+        if f == 83:
             _schema_set_int(r, v.container_output)
             continue
-        if f == 85:
+        if f == 84:
             _schema_set_int(r, v.container_form)
             continue
-        if f == 86:
+        if f == 85:
             _schema_set_int_add(r, v.container_types)
             continue
-        if f == 87:
+        if f == 86:
             _schema_set_flag(r, v.container_rows)
             continue
-        if f == 88:
+        if f == 87:
             _schema_set_text_add(r, v.flag_names)
             continue
-        if f == 89:
+        if f == 88:
             _schema_set_int_add(r, v.flag_methods)
             continue
-        if f == 90:
+        if f == 89:
             _schema_set_text(r, v.flag_exclusive)
             continue
-        if f == 91:
+        if f == 90:
             _schema_set_text_add(r, v.alias_names)
             continue
-        if f == 92:
+        if f == 91:
             _schema_set_text_add(r, v.alias_targets)
             continue
-        if f == 93:
+        if f == 92:
             _schema_set_text_add(r, v.block_items)
             continue
-        if f == 94:
+        if f == 93:
             _schema_set_text_add(r, v.block_flags)
             continue
-        if f == 95:
+        if f == 94:
             _schema_set_text_add(r, v.block_counts)
             continue
-        if f == 96:
+        if f == 95:
             _schema_set_int(r, v.fit_keywords_of)
             continue
-        if f == 97:
+        if f == 96:
             _schema_set_int(r, v.out_positions)
             continue
-        if f == 98:
+        if f == 97:
             _schema_set_flag(r, v.x_not_features)
             continue
-        if f == 99:
+        if f == 98:
             _schema_set_text(r, v.unknown_text)
             continue
         raise Error("mojolearn core: packed rows: SchemaMethod has no field " + String(f))

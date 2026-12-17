@@ -17,7 +17,7 @@ scrublet(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_doublet_rate
 \item{gene_mask}{The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene (default NULL).}
 \item{log_transform}{Take ``log10(1 + x)`` of the normalized counts before standardizing (default FALSE).}
 \item{threshold}{The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram (default NULL).}
-\item{random_state}{Seed of the doublet simulation (default 0).}
+\item{random_state}{Seed of the doublet simulation. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{device}{Where the detector runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

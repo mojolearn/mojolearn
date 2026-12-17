@@ -12,6 +12,15 @@ checkpoint(files, weight_map, root)
 \item{root}{The checkpoint directory (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{names()}}{The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order. Returns: \code{names}: The tensor names, the shards' records merged in shard order.}
+\item{\code{info()}}{The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held. Arguments: \code{name}: The tensor's name (required). Returns: \code{info}: The tensor's header record (a new TensorInfo state); KeyError 'checkpoint holds no tensor <name>' for an unknown name.}
+\item{\code{contains()}}{Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data. Arguments: \code{name}: The tensor's name (required). Returns: \code{found}: 1 when the checkpoint holds the tensor, else 0 (Python's `name in checkpoint`).}
+\item{\code{read()}}{Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file. Arguments: \code{name}: The tensor's name (required). \code{bf16}: 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's words ('safetensors: bf16 must be widen or bits') (default "widen"). Returns: \code{tensor}: The tensor: float32 for F32, F16 and BF16 (widened exactly), int32 / int64 as stored, or BF16 bits with bf16='bits'; its shape the header's.}
+\item{\code{close()}}{Release the open files. The object stays usable: a later read opens what it needs again. Returns None. Returns: \code{none}: The opened shards are dropped (a later read opens them again).}
+}
+}
 \examples{
 print(args(checkpoint))
 }

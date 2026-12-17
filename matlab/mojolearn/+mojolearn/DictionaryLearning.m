@@ -20,7 +20,7 @@ classdef DictionaryLearning < mojolearn.Model
 %     callback: Not carried: must be None (None, default null).
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool, default false).
 %     split_sign: Split the code into its positive and negative parts (bool, default false).
-%     random_state: Seed of the initial dictionary (int|None, default null).
+%     random_state: Seed of the initial dictionary. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     positive_code: Keep the code non-negative (bool, default false).
 %     positive_dict: Keep the dictionary non-negative (bool, default false).
 %     transform_max_iter: Maximum iterations of the lasso transform (int, default 1000).
@@ -60,7 +60,9 @@ classdef DictionaryLearning < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

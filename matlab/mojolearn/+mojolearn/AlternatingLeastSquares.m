@@ -12,7 +12,7 @@ classdef AlternatingLeastSquares < mojolearn.Model
 %     iterations: Number of alternating sweeps (int, default 15).
 %     use_cg: Solve each step by conjugate gradient instead of Cholesky (bool, default false).
 %     calculate_training_loss: Record the training loss of each sweep (bool, default false).
-%     random_state: Seed of the initial factors (int|None, default null).
+%     random_state: Seed of the initial factors. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     cg_steps: Conjugate-gradient steps per solve (with `use_cg`) (int, default 3).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -60,12 +60,34 @@ classdef AlternatingLeastSquares < mojolearn.Model
         end
 
         function varargout = recommend(obj, varargin)
-            %RECOMMEND  The Python method recommend (keywords: userid, user_items, N, filter_already_liked_items).
+            %RECOMMEND  The Python method recommend (keywords: userid, user_items, N, filter_already_liked_items, filter_items). The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true, and never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. With an array of user ids, one row per user: both of shape (len(userid), min(N, items)), each row filtered by that user's row of `user_items` and by `filter_items`, a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N.
+            %   userid: Row of the user, or an array of user rows (one answer row each) (int|array, required). A
+            %     position, counted from 1 as MATLAB counts (0 and negative values are refused).
+            %   user_items: Interactions used to filter items the user already has: row `userid`, or the single row
+            %     given; for an array of user ids, one row per id (or the users' rows of a matrix over every fitted
+            %     user); None filters nothing (array|None, required).
+            %   N: Number of items to return; must be non-negative (int, default 10).
+            %   filter_already_liked_items: Skip items with a nonzero entry in the user's row (bool, default true).
+            %   filter_items: Item ids never returned, whatever their score; None leaves nothing out
+            %     (array|list|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative
+            %     values are refused).
+            %   Returns ids: The top item ids: at most N for one user; (len(userid), min(N, items)) for an array, a
+            %     row's unused places -1.
+            %   Returns scores: Their scores, in the shape of ids (-inf at an unused place).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('recommend', varargin{:});
         end
 
         function varargout = similar_items(obj, varargin)
-            %SIMILAR_ITEMS  The Python method similar_items (keywords: itemid, N).
+            %SIMILAR_ITEMS  The Python method similar_items (keywords: itemid, N, filter_items). The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first, never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 similarities, at most N of each. With an array of item ids, one row per item: both of shape (len(itemid), min(N, items)), a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for an item outside the fitted items, and for a negative N.
+            %   itemid: Row of the item, or an array of item rows (one answer row each) (int|array, required). A
+            %     position, counted from 1 as MATLAB counts (0 and negative values are refused).
+            %   N: Number of items to return; must be non-negative (int, default 10).
+            %   filter_items: Item ids never returned, whatever their similarity; None leaves nothing out
+            %     (array|list|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative
+            %     values are refused).
+            %   Returns ids: The ids of the most similar items: at most N for one item; (len(itemid), min(N, items)) for
+            %     an array, a row's unused places -1.
+            %   Returns scores: Their cosine similarities, in the shape of ids (-inf at an unused place).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('similar_items', varargin{:});
         end
     end

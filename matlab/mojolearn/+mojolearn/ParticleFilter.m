@@ -15,7 +15,7 @@ classdef ParticleFilter < mojolearn.Model
 %     verbose: Must be False (bool, default false).
 %     qmc: Must be False (bool, default false).
 %     collect: Must be None: the weighted means and variances are always kept (None, default null).
-%     random_state: Seed of the random stream (None is 0) (int|None, default null).
+%     random_state: Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the computation runs. Every device returns the same result (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: filter
 %   Fitted attributes (properties): logLt_, logLts_, ESSs_, rs_flags_, means_, vars_, X_, lw_
@@ -71,7 +71,7 @@ classdef ParticleFilter < mojolearn.Model
         end
 
         function varargout = filter(obj, varargin)
-            %FILTER  The Python method filter.
+            %FILTER  The Python method filter. Run the particle filter over the observations `data`: shape (T,) or (T, dy) for one series, or (n_filters, T, dy) for several filtered at once. Each step propagates N particles through the model, weights them by the observation and resamples when the effective sample size falls below the threshold. Sets logLt_, logLts_, ESSs_ and the other result attributes and returns the filter. NaN and infinity in the data raise.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
     end

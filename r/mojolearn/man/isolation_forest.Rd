@@ -16,7 +16,7 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \item{max_features}{Features per tree: an int in [1, n_features] or a float in (0, 1] (default 1.0).}
 \item{bootstrap}{Draw each tree's subsample with replacement (default FALSE).}
 \item{contamination}{Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores (default "auto").}
-\item{random_state}{Seed in [0, 2**32 - 1]; None means 0 (default NULL).}
+\item{random_state}{Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{warm_start}{Only False is accepted (default FALSE).}
 \item{n_jobs}{Only None is accepted (default NULL).}
 \item{verbose}{Only False is accepted (default FALSE).}
@@ -26,6 +26,15 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y and no sample weights. Returns the estimator.}
+\item{\code{score_samples()}}{The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit.}
+\item{\code{decision_function()}}{score_samples(X) minus offset_, float64 of length n_samples: negative for a row the model calls an outlier, zero or positive for an inlier. Raises NotFittedError before fit.}
+\item{\code{predict()}}{Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit.}
+\item{\code{fit_predict()}}{Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- isolation_forest()

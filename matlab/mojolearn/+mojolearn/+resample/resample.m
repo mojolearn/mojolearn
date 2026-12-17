@@ -5,7 +5,7 @@ function varargout = resample(varargin)
 %     arrays: an array (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text), optional, or a cell of them.
 %     replace: Draw with replacement (Python's truthiness) (bool, default true).
 %     n_samples: Number of rows to draw; None means the array's length (int|None, default null).
-%     random_state: Seed (int, default 0).
+%     random_state: Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     stratify: Not supported: any value other than None is refused (array|None, default null).
 %     sample_weight: Not supported: any value other than None is refused (array|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

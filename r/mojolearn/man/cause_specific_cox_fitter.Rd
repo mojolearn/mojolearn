@@ -16,6 +16,12 @@ cause_specific_cox_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit one Cox proportional hazards model per cause: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), each cause's model treating the other causes' events as censored. Takes optional case `weights`, left-truncation `entry` times and `robust` sandwich variances. Sets causes_ and the per-cause models, and returns the fitter. Arguments: \code{event_observed}: 0 for a censored subject, k > 0 for an event of cause k (whole numbers) (required). \code{weights}: Positive weight of each subject (default NULL). \code{entry}: Time each subject entered the study (left truncation); each before its duration (default NULL). \code{robust}: Use the robust (sandwich) variance in every model (default FALSE). \code{fit_options}: As in CoxPHFitter.fit (default NULL).}
+\item{\code{predict_cumulative_incidence()}}{Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit. Arguments: \code{times}: Times to read (sorted ascending in the result); None uses the models' baseline times (default NULL). \code{event_of_interest}: The cause to read; None reads every cause in causes_ order (default NULL). Returns: \code{incidence}: n_times x n_rows for one cause; for every cause (Python's (n_causes, n_times, n_rows)) the n_causes blocks of n_times rows one after another.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- cause_specific_cox_fitter()

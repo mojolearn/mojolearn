@@ -12,7 +12,7 @@ leiden(resolution = 1.0, ..., objective_function = "modularity", n_iterations = 
 \item{resolution}{Resolution of the quality function; None is 1.0 (default 1.0).}
 \item{objective_function}{Quality to optimize: 'modularity', 'CPM', 'RBER', 'Significance' or 'Surprise', or a leidenalg partition-type name (default "modularity").}
 \item{n_iterations}{Number of iterations of the whole algorithm; a negative value runs until the quality stops improving (default -1).}
-\item{random_state}{Seed of the node coloring that fixes the order of the moves (default 0).}
+\item{random_state}{Seed of the node coloring that fixes the order of the moves. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{label_order}{How communities are numbered: 'first' or 'size' (Scanpy's order) (default "first").}
 \item{directed}{Scanpy's directed: on the symmetric graph every value gives the same partition (default NULL).}
 \item{use_weights}{Cluster the weighted graph; False gives every stored edge weight 1 (default TRUE).}
@@ -21,6 +21,12 @@ leiden(resolution = 1.0, ..., objective_function = "modularity", n_iterations = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Find the communities of the undirected graph `A` by the Leiden algorithm: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, quality_ and n_iterations_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator.}
+\item{\code{fit_predict()}}{Run fit on the graph `A` and return labels_: the community of each node, an int32 array with one entry per node, numbered as label_order says. `y` is ignored.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- leiden()

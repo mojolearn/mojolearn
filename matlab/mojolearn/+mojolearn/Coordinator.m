@@ -35,12 +35,33 @@ classdef Coordinator < mojolearn.Model
         end
 
         function varargout = run(obj, varargin)
-            %RUN  The Python method run.
+            %RUN  The Python method run. Listen on host and port, accept the workers connections, check that they split the logical shards between them exactly once and start from the same state, then drive every step from their completed step up to steps in lockstep: gather (or, with chained=True, fold along the chain) the shard gradients, check that every worker reaches the same state hash, and record the step. Returns the rows of the committed steps as parallel arrays: step, losses (rows x logical_shards), state, total_sha256, protocol, workers, worker_states (rows x workers), vendors, timing_keys and timing (rows x marks, seconds). Each committed row is also appended to log_path when given. Raises CrossVendorMismatch, naming what differs, on a bad split, a different starting state or a disagreement after a step (every worker is told first), and an error when a frame or the accept waits past its timeout.
+            %   Returns step: Each row's step number (the step it committed).
+            %   Returns losses: Each row's shard losses in logical order (rows x logical_shards).
+            %   Returns state: Each row's agreed state hash.
+            %   Returns total_sha256: Each row's SHA-256 of the folded gradient.
+            %   Returns protocol: Each row's protocol: 'gathered' or 'chained'.
+            %   Returns workers: The workers' names in the steps' order (the keys of Python's row['workers']).
+            %   Returns worker_states: Each row's worker state hashes, one per worker in the order of `workers` (rows x
+            %     workers, row-major).
+            %   Returns vendors: Each worker's declared vendor, in the order of `workers`.
+            %   Returns timing_keys: The names of the timing marks of a row.
+            %   Returns timing: Each row's timing marks in seconds, rounded to 3 decimals (rows x marks).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = drain_events(obj, varargin)
-            %DRAIN_EVENTS  The Python method drain_events.
+            %DRAIN_EVENTS  The Python method drain_events. The rows committed since the last drain, in run's form (parallel arrays: step, losses, state, total_sha256, protocol, workers, worker_states, vendors, timing_keys, timing); the kept list is emptied. Returns empty arrays when no row was committed since.
+            %   Returns step: As run's, for the rows committed since the last drain.
+            %   Returns losses: As run's.
+            %   Returns state: As run's.
+            %   Returns total_sha256: As run's.
+            %   Returns protocol: As run's.
+            %   Returns workers: As run's.
+            %   Returns worker_states: As run's.
+            %   Returns vendors: As run's.
+            %   Returns timing_keys: As run's.
+            %   Returns timing: As run's.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('drain_events', varargin{:});
         end
     end

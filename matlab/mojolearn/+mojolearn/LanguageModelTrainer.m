@@ -45,82 +45,134 @@ classdef LanguageModelTrainer < mojolearn.Model
         end
 
         function varargout = train_step(obj, varargin)
-            %TRAIN_STEP  The Python method train_step.
+            %TRAIN_STEP  The Python method train_step. Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary.
+            %   Returns loss: The step's mean cross-entropy (float32, as a float).
+            %   Returns step: Completed steps after this one.
+            %   Returns completed_steps: The same count.
+            %   Returns next_batch_index: The index of the next batch (= completed_steps).
+            %   Returns flags: Per-tensor flags (lean); empty with step_result='full'.
+            %   Returns flat_gradients: The pre-update gradient, flat (full); empty with 'lean'.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step', varargin{:});
         end
 
         function varargout = train_steps(obj, varargin)
-            %TRAIN_STEPS  The Python method train_steps.
+            %TRAIN_STEPS  The Python method train_steps. Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary.
+            %   Returns losses: One loss per step.
+            %   Returns loss: The last step's loss.
+            %   Returns step: Completed steps.
+            %   Returns completed_steps: The same count.
+            %   Returns next_batch_index: The next batch's index.
+            %   Returns flags: The last step's flags (lean).
+            %   Returns flat_gradients: The last step's gradient (full).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_steps', varargin{:});
         end
 
         function varargout = evaluate(obj, varargin)
-            %EVALUATE  The Python method evaluate.
+            %EVALUATE  The Python method evaluate. The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('evaluate', varargin{:});
         end
 
         function varargout = logits(obj, varargin)
-            %LOGITS  The Python method logits (keywords: lengths).
+            %LOGITS  The Python method logits (keywords: lengths). The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with batch from 1 to 1024 and length from 1 to the configured length: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and its padding positions get +0.0. No state changes. Raises ValueError for another shape or a length outside [1, length].
+            %   lengths: Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0
+            %     (list|None, default null).
+            %   Returns logits: Float32 logits (batch, length, vocab_size).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('logits', varargin{:});
         end
 
         function varargout = next_bytes(obj, varargin)
-            %NEXT_BYTES  The Python method next_bytes (keywords: lengths).
+            %NEXT_BYTES  The Python method next_bytes (keywords: lengths). The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. No state changes.
+            %   lengths: Ragged row lengths, as for logits (list|None, default null).
+            %   Returns next: One token id per row (the greedy pick, ties to the lowest id).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('next_bytes', varargin{:});
         end
 
         function varargout = export_gradients(obj, varargin)
-            %EXPORT_GRADIENTS  The Python method export_gradients (keywords: named).
+            %EXPORT_GRADIENTS  The Python method export_gradients (keywords: named). The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input.
+            %   named: Also return the gradient split into named tensors (the C form: the flat vector and the registry's
+            %     offsets) (bool, default true).
+            %   Returns flat_gradients: The pre-update gradient of the last completed step.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_gradients', varargin{:});
         end
 
         function varargout = export_state(obj, varargin)
-            %EXPORT_STATE  The Python method export_state.
+            %EXPORT_STATE  The Python method export_state. The whole training state, enough to resume exactly: its metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape) and four arrays, the flat float32 parameters, AdamW's first and second moments, and the int32 per-tensor flags. load_state_dict takes the same. Takes no input.
+            %   Returns state: The state's metadata as canonical JSON (schema, profile, numeric_mode, registry,
+            %     completed_steps, next_batch_index, config, data_schedule, model_shape).
+            %   Returns parameters: The flat parameters.
+            %   Returns m: AdamW's first moments.
+            %   Returns v: AdamW's second moments.
+            %   Returns flags: Per-tensor flags.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_state', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The same as export_state: the training state's metadata as canonical JSON and its parameters, AdamW moments and per-tensor flags, which load_state_dict takes back.
+            %   Returns state: The state's metadata as canonical JSON.
+            %   Returns parameters: The flat parameters.
+            %   Returns m: AdamW's first moments.
+            %   Returns v: AdamW's second moments.
+            %   Returns flags: Per-tensor flags.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Copy the device state (parameters, moments, counters) to the host and release the device session; the next training call opens a new session from that state. Returns the trainer.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
 
         function varargout = attention_stage_report(obj, varargin)
-            %ATTENTION_STAGE_REPORT  The Python method attention_stage_report.
+            %ATTENTION_STAGE_REPORT  The Python method attention_stage_report. The memory the open session's attention stages hold, as canonical JSON; empty (None) when no session is open. Takes no input and changes nothing.
+            %   Returns report: The open session's attention stage memory as canonical JSON; empty when no session is
+            %     open (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('attention_stage_report', varargin{:});
         end
 
         function varargout = run_metadata(obj, varargin)
-            %RUN_METADATA  The Python method run_metadata.
+            %RUN_METADATA  The Python method run_metadata. A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located.
+            %   Returns metadata: Profile, configuration, schedule and the library's build arms as canonical JSON, with
+            %     binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its
+            %     SHA-256.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run_metadata', varargin{:});
         end
 
         function varargout = load_parameters(obj, varargin)
-            %LOAD_PARAMETERS  The Python method load_parameters.
+            %LOAD_PARAMETERS  The Python method load_parameters. Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
+            %   Returns self: The object itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Replace the training state with one export_state returned: its metadata text and its parameters, first and second moments and flags. The whole state is checked before anything changes, and any open device session is released without being exported. Raises ValueError for missing or unknown fields, another shape or a value that is not finite. Returns the trainer.
+            %   parameters: Every model parameter, float32, flattened in the state's tensor order (export_state's
+            %     parameters).
+            %   m: AdamW's first moment of every parameter, float32, in the order of parameters.
+            %   v: AdamW's second moment of every parameter, float32, in the order of parameters.
+            %   flags: One int32 flag per tensor of the state, as export_state gives them.
+            %   state: The state's metadata (export_state's `state` text: every field but the four arrays) (str,
+            %     required).
+            %   Returns self: The object itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = save_checkpoint(obj, varargin)
-            %SAVE_CHECKPOINT  The Python method save_checkpoint (keywords: path).
+            %SAVE_CHECKPOINT  The Python method save_checkpoint (keywords: path). Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None.
+            %   path: Destination file (str, required).
+            %   Returns result: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save_checkpoint', varargin{:});
         end
 
         function varargout = export_checkpoint(obj, varargin)
-            %EXPORT_CHECKPOINT  The Python method export_checkpoint (keywords: path).
+            %EXPORT_CHECKPOINT  The Python method export_checkpoint (keywords: path). Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
+            %   path: Destination file (str, required).
+            %   Returns result: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_checkpoint', varargin{:});
         end
 
         function varargout = export_checkpoint_binary(obj, varargin)
-            %EXPORT_CHECKPOINT_BINARY  The Python method export_checkpoint_binary (keywords: path).
+            %EXPORT_CHECKPOINT_BINARY  The Python method export_checkpoint_binary (keywords: path). Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
+            %   path: Destination file (str, required).
+            %   Returns sha256: The file's SHA-256.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_checkpoint_binary', varargin{:});
         end
     end

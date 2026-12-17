@@ -17,6 +17,20 @@ rfe(estimator, ..., n_features_to_select = NULL, step = 1, verbose = 0,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Select features by recursive elimination: the estimator is fitted on the kept columns, the step least important columns (by coef_ or feature_importances_, or importance_getter) are dropped, and this repeats until n_features_to_select remain; the estimator is then fitted once more on them (estimator_). y is the targets, or the class labels for a classifier; sample_weight and the estimator's fit keywords are passed to every fit. Returns the estimator, with support_ and ranking_ (1 for a kept column, larger the earlier it was dropped). Raises ValueError without y. Arguments: \code{feature_importances}: A forest estimator's request to compute ``feature_importances_`` in the final fit (default FALSE).}
+\item{\code{predict()}}{The final estimator's predict on the kept columns of X (X has all n_features_in_ columns; the selection is applied first). Returns its predictions in its dtype, class labels as the fit saw them for a classifier. Raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{The final estimator's predict_proba on the kept columns of X: one probability column per class. Needs an estimator that has predict_proba.}
+\item{\code{decision_function()}}{The final estimator's decision_function on the kept columns of X, in its shape and dtype. Needs an estimator that has decision_function.}
+\item{\code{score()}}{The final estimator's score on the kept columns of X and on y. Returns a float.}
+\item{\code{transform()}}{Keep the selected columns of X: a float32 array of shape (n_samples, n_features_), the kept columns in their order. Raises NotFittedError before fit and ValueError for another feature count.}
+\item{\code{fit_transform()}}{Fit as fit does (with the same keywords) and return the kept columns of the training X, as transform gives them, from the same call. Arguments: \code{feature_importances}: A forest estimator's request to compute ``feature_importances_`` in the final fit (default FALSE).}
+\item{\code{get_support()}}{Which input columns the selection keeps: get_support(indices=False) returns a bool vector of n_features_in_ values, True for a kept column; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit. Returns: \code{support}: Mask of the selected features (bool).}
+\item{\code{get_support_indices()}}{The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit. Returns: \code{indices}: Indices of the selected features, ascending (positions in the state's index base).}
+\item{\code{get_feature_names_out()}}{The names of the kept columns: the input feature names (input_features, else feature_names_in_, else x0, x1, ...) of the columns support_ keeps, in order. Returns an array of str. Raises ValueError when input_features does not have n_features_in_ names. Arguments: \code{input_features}: Input feature names; None uses x0, x1, ...; their number must equal n_features_in_ (default NULL).}
+}
+}
 \examples{
 print(args(rfe))
 }

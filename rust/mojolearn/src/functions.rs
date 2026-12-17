@@ -158,10 +158,10 @@ impl<'a> KnnGraph<'a> {
         self
     }
 
-    /// Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows (default `0`).
-    pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+    /// Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+    pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
         let call = &mut self.call;
-        call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+        call.value(c"random_state", random_state.into());
         self
     }
 
@@ -244,10 +244,10 @@ impl<'a> NeighborsGraph<'a> {
         self
     }
 
-    /// Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows (default `0`).
-    pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+    /// Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+    pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
         let call = &mut self.call;
-        call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+        call.value(c"random_state", random_state.into());
         self
     }
 
@@ -1232,10 +1232,10 @@ impl<'a> RandomizedSvd<'a> {
         self
     }
 
-    /// Seed of the random test matrix (its low 32 bits); None is 0 (default `None`).
-    pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+    /// Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+    pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
         let call = &mut self.call;
-        call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+        call.value(c"random_state", random_state.into());
         self
     }
 
@@ -2247,10 +2247,10 @@ impl<'a> SpatialAutocorr<'a> {
         self
     }
 
-    /// Seed of the permutations (not negative); None is 0 (default `None`).
-    pub fn seed(mut self, seed: Option<i64>) -> Self {
+    /// Seed of the permutations (not negative); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+    pub fn seed(mut self, seed: impl Into<Value>) -> Self {
         let call = &mut self.call;
-        call.value(c"seed", match seed { Some(v) => Value::Int(v), None => Value::None });
+        call.value(c"seed", seed.into());
         self
     }
 
@@ -2376,10 +2376,10 @@ impl<'a> Ripley<'a> {
         self
     }
 
-    /// Seed of the random points; None is 0 (default `None`).
-    pub fn seed(mut self, seed: Option<i64>) -> Self {
+    /// Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+    pub fn seed(mut self, seed: impl Into<Value>) -> Self {
         let call = &mut self.call;
-        call.value(c"seed", match seed { Some(v) => Value::Int(v), None => Value::None });
+        call.value(c"seed", seed.into());
         self
     }
 
@@ -2477,10 +2477,10 @@ impl<'a> NhoodEnrichment<'a> {
         self
     }
 
-    /// Seed of the permutations; None is 0 (default `None`).
-    pub fn seed(mut self, seed: Option<i64>) -> Self {
+    /// Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+    pub fn seed(mut self, seed: impl Into<Value>) -> Self {
         let call = &mut self.call;
-        call.value(c"seed", match seed { Some(v) => Value::Int(v), None => Value::None });
+        call.value(c"seed", seed.into());
         self
     }
 
@@ -3587,7 +3587,7 @@ impl<'a> MutualInfoClassif<'a> {
         self
     }
 
-    /// Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's (default `None`).
+    /// Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
     pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"random_state", random_state.into());
@@ -3660,7 +3660,7 @@ impl<'a> MutualInfoRegression<'a> {
         self
     }
 
-    /// Seed of the tie-breaking noise; None is seed 0 (default `None`).
+    /// Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
     pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"random_state", random_state.into());
@@ -11104,10 +11104,10 @@ pub mod chem {
             self
         }
 
-        /// Seed of the first random pick; None uses 0, so calls repeat (default `None`).
-        pub fn seed(mut self, seed: Option<i64>) -> Self {
+        /// Seed of the first random pick; None uses 0, so calls repeat. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn seed(mut self, seed: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"seed", match seed { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"seed", seed.into());
             self
         }
 
@@ -11277,10 +11277,10 @@ pub mod conformal {
             self
         }
 
-        /// Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -11478,10 +11478,10 @@ pub mod conformal {
             self
         }
 
-        /// Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -16427,10 +16427,10 @@ pub mod manifold {
             self
         }
 
-        /// Seed; None means seed 0 (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17016,10 +17016,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed: None (0) or a non-negative int (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17080,10 +17080,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed: None (0) or a non-negative int (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17147,10 +17147,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed: None (0) or a non-negative int (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17224,10 +17224,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed: None (0) or a non-negative int (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed: None (0) or a non-negative int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17315,10 +17315,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17408,10 +17408,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17492,10 +17492,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -17726,10 +17726,10 @@ pub mod mcrisk {
             self
         }
 
-        /// The stream's seed (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -23712,7 +23712,7 @@ pub mod model_selection {
             self
         }
 
-        /// Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split (default `None`).
+        /// Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", random_state.into());
@@ -23770,10 +23770,10 @@ pub mod model_selection {
             self
         }
 
-        /// Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -24228,10 +24228,10 @@ pub mod model_selection {
             self
         }
 
-        /// The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -24316,10 +24316,10 @@ pub mod model_selection {
             self
         }
 
-        /// The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result (default `0`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -25469,10 +25469,10 @@ pub mod ops {
             self
         }
 
-        /// Seed of the upstream gradient and the directions (default `0`).
-        pub fn seed(mut self, seed: i64) -> Self {
+        /// Seed of the upstream gradient and the directions. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn seed(mut self, seed: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"seed", Value::Int(seed));
+            call.value(c"seed", seed.into());
             self
         }
 
@@ -26037,7 +26037,7 @@ pub mod training {
             self
         }
 
-        /// 64-bit seed in [0, 2**64) (default `0`).
+        /// 64-bit seed in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
         pub fn seed(mut self, seed: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"seed", seed.into());
@@ -26102,7 +26102,7 @@ pub mod training {
             self
         }
 
-        /// The forward's seed (default `0`).
+        /// The forward's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
         pub fn seed(mut self, seed: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"seed", seed.into());
@@ -27283,10 +27283,10 @@ pub mod parallel_classical {
             self
         }
 
-        /// Seed of the replicate stream (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -27377,10 +27377,10 @@ pub mod parallel_classical {
             self
         }
 
-        /// Seed of the permutation stream (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -27445,10 +27445,10 @@ pub mod parallel_classical {
             self
         }
 
-        /// Seed of the draw stream (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -31156,10 +31156,10 @@ pub mod resample {
             self
         }
 
-        /// Seed of the replicate stream (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -31256,10 +31256,10 @@ pub mod resample {
             self
         }
 
-        /// Seed of the permutation stream (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -31324,10 +31324,10 @@ pub mod resample {
     }
 
     impl<'a> MonteCarloIntegrate<'a> {
-        /// Seed of the draw stream (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -31396,10 +31396,10 @@ pub mod resample {
             self
         }
 
-        /// Seed (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 
@@ -31467,10 +31467,10 @@ pub mod resample {
             self
         }
 
-        /// Seed (default `0`).
-        pub fn random_state(mut self, random_state: i64) -> Self {
+        /// Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", Value::Int(random_state));
+            call.value(c"random_state", random_state.into());
             self
         }
 

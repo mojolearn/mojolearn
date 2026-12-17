@@ -22,6 +22,13 @@ agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Build the merge tree of the rows of `X` (one row per sample, one column per feature) with the constructor's linkage and metric, and cut it into n_clusters clusters or at distance_threshold. A connectivity matrix (n_samples x n_samples) given to the constructor limits the merges to connected rows. The result goes to labels_, children_, n_clusters_ and, with distance_threshold or compute_distances, distances_; with prediction_data=True the rows predict compares against are kept. Returns the estimator. Arguments: \code{connectivity}: The constructor's sparse connectivity matrix, shape (n_samples, n_samples): only connected clusters merge.}
+\item{\code{fit_predict()}}{Arguments: \code{connectivity}: The constructor's sparse connectivity matrix, shape (n_samples, n_samples): only connected clusters merge.}
+\item{\code{predict()}}{The cluster of each row of `X`: the cluster of its nearest training row by euclidean distance, an int32 array with one entry per row. It exists only on a clusterer made with prediction_data=True, and only linkage='single' with metric 'euclidean' or 'l2' has this rule: any other fitted linkage or metric raises NotImplementedError, and a model whose rows were not kept raises an error.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- agglomerative_clustering()

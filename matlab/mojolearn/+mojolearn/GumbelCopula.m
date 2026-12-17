@@ -7,7 +7,7 @@ classdef GumbelCopula < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     theta: The dependence parameter (at least 1) (float|None, default null).
-%     k_dim: The dimension, at least 2 (sampling only above 2) (int, default 2).
+%     k_dim: The dimension, at least 2; rvs takes any, while logpdf, pdf, cdf and fit_corr_param need 2 (int, default 2).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: rvs, logpdf, pdf, cdf, fit_corr_param
@@ -34,27 +34,37 @@ classdef GumbelCopula < mojolearn.Model
         end
 
         function varargout = rvs(obj, varargin)
-            %RVS  The Python method rvs (keywords: nobs, args, random_state).
+            %RVS  The Python method rvs (keywords: nobs, args, random_state). Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.
+            %   nobs: The number of samples (int, default 1).
+            %   args: (theta,) to use in place of the copula's own (tuple|None, default []).
+            %   random_state: The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is
+            %     given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream,
+            %     so repeated calls differ in a reproducible sequence (int|str|None|estimator, default null).
+            %   Returns samples: Uniform margins with the copula's dependence, nobs x k_dim.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rvs', varargin{:});
         end
 
         function varargout = logpdf(obj, varargin)
-            %LOGPDF  The Python method logpdf (keywords: args).
+            %LOGPDF  The Python method logpdf (keywords: args). The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube.
+            %   args: (theta,) to use in place of the copula's own (tuple|None, default []).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('logpdf', varargin{:});
         end
 
         function varargout = pdf(obj, varargin)
-            %PDF  The Python method pdf (keywords: args).
+            %PDF  The Python method pdf (keywords: args). The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube.
+            %   args: (theta,) to use in place of the copula's own (tuple|None, default []).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pdf', varargin{:});
         end
 
         function varargout = cdf(obj, varargin)
-            %CDF  The Python method cdf (keywords: args).
+            %CDF  The Python method cdf (keywords: args). The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube.
+            %   args: (theta,) to use in place of the copula's own (tuple|None, default []).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('cdf', varargin{:});
         end
 
         function varargout = fit_corr_param(obj, varargin)
-            %FIT_CORR_PARAM  The Python method fit_corr_param.
+            %FIT_CORR_PARAM  The Python method fit_corr_param. Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.
+            %   Returns param: 1 x 1: theta from Kendall's tau (Python's float).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_corr_param', varargin{:});
         end
     end

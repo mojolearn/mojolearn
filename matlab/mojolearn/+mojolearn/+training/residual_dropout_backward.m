@@ -4,7 +4,7 @@ function varargout = residual_dropout_backward(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     gradient: an array (F32).
 %     p: The forward's p (float, default 0.5).
-%     seed: The forward's seed (int|str, default 0).
+%     seed: The forward's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|str|estimator, default 0).
 %     stream: The forward's stream (int, default 0).
 %     offset: The forward's offset (int, default 0).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

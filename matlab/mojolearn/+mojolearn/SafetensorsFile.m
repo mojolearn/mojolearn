@@ -30,17 +30,23 @@ classdef SafetensorsFile < mojolearn.Model
         end
 
         function varargout = names(obj, varargin)
-            %NAMES  The Python method names.
+            %NAMES  The Python method names. The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order.
+            %   Returns names: The tensor names, in the header's order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('names', varargin{:});
         end
 
         function varargout = info(obj, varargin)
-            %INFO  The Python method info (keywords: name).
+            %INFO  The Python method info (keywords: name). The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held.
+            %   name: The tensor's name (str, required).
+            %   Returns info: The tensor's header record (a new TensorInfo state); KeyError 'safetensors holds no tensor
+            %     <name>' for an unknown name.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('info', varargin{:});
         end
 
         function varargout = contains(obj, varargin)
-            %CONTAINS  The Python method contains (keywords: name).
+            %CONTAINS  The Python method contains (keywords: name). Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data.
+            %   name: The tensor's name (str, required).
+            %   Returns found: 1 when the file holds the tensor, else 0 (Python's `name in file`).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('contains', varargin{:});
         end
 
@@ -50,12 +56,16 @@ classdef SafetensorsFile < mojolearn.Model
         end
 
         function varargout = read(obj, varargin)
-            %READ  The Python method read (keywords: name, bf16).
+            %READ  The Python method read (keywords: name, bf16). Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file.
+            %   name: The tensor's name (str, required).
+            %   bf16: 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16) (str, default "widen").
+            %   Returns tensor: The tensor, as Checkpoint.read answers it.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('read', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Release the open files. The object stays usable: a later read opens what it needs again. Returns None.
+            %   Returns none: Releases the file (the C reader keeps no handle open between reads).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end

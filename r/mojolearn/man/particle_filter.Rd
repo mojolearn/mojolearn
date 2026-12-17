@@ -18,11 +18,16 @@ particle_filter(model = NULL, ..., N = 100, resampling = "systematic", ESSrmin =
 \item{verbose}{Must be False (default FALSE).}
 \item{qmc}{Must be False (default FALSE).}
 \item{collect}{Must be None: the weighted means and variances are always kept (default NULL).}
-\item{random_state}{Seed of the random stream (None is 0) (default NULL).}
+\item{random_state}{Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{device}{Where the computation runs. Every device returns the same result. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{filter()}}{Run the particle filter over the observations `data`: shape (T,) or (T, dy) for one series, or (n_filters, T, dy) for several filtered at once. Each step propagates N particles through the model, weights them by the observation and resamples when the effective sample size falls below the threshold. Sets logLt_, logLts_, ESSs_ and the other result attributes and returns the filter. NaN and infinity in the data raise.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- particle_filter()

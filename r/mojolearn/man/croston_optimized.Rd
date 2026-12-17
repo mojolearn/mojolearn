@@ -11,6 +11,13 @@ croston_optimized(alias = NULL, numeric_mode = NULL)
 \item{numeric_mode}{Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the intermittent-demand model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own; the non-zero demands and the intervals between them are smoothed separately. A given X is refused (exogenous regressors are not taken). Returns the estimator.}
+\item{\code{predict()}}{Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series), each series' flat forecast of demand per period (the smoothed demand over the smoothed interval, scaled as the method says). X is ignored; level must be None (prediction intervals are not offered). Raises NotFittedError before fit. Arguments: \code{h}: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast) (required). \code{level}: Prediction intervals are not supported; anything other than None raises NotImplementedError (default NULL).}
+\item{\code{forecast()}}{Fit the model to y and forecast h steps in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as predict does. X_future is ignored; level must be None and fitted False. Arguments: \code{h}: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast) (required). \code{level}: Prediction intervals are not supported; anything other than None raises NotImplementedError (default NULL). \code{fitted}: In-sample fitted values are not supported; True raises NotImplementedError (default FALSE).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- croston_optimized()

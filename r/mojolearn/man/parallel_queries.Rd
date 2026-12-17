@@ -13,6 +13,11 @@ parallel_queries(estimator, ..., devices = c(0.0), rows_per_shard = 128)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{query()}}{Run one query `method` of the wrapped estimator ('kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples') on the rows of X, spread across the GPUs, with the method's own keywords (n_neighbors, return_distance, radius, sort_results). The answer is the estimator's own for that method: (distances, indices) for kneighbors, ragged distance and index arrays for radius_neighbors, the values for the others. Arguments: \code{method}: 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order (default NULL). \code{n_neighbors}: kneighbors' number of neighbors; None uses the estimator's (default NULL). \code{return_distance}: kneighbors and radius_neighbors: also return the distances (default TRUE). \code{radius}: radius_neighbors' search radius; None uses the estimator's (default NULL). \code{sort_results}: radius_neighbors: sort each row by increasing distance (default FALSE). Returns: \code{distances}: kneighbors: the distances, rows x n_neighbors, nearest first; radius_neighbors: every row's distances end to end (CSR, with indptr). Not returned when return_distance is False. \code{indices}: kneighbors: the fitted rows' indices, rows x n_neighbors; radius_neighbors: every row's indices end to end (CSR). \code{indptr}: radius_neighbors: row starts (n_queries + 1 values): query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances. \code{values}: predict / predict_proba / score_samples: the estimator's answer for each row.}
+}
+}
 \examples{
 print(args(parallel_queries))
 }

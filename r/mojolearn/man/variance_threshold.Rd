@@ -11,6 +11,12 @@ variance_threshold(threshold = 0.0, device = NULL)
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_support()}}{Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit. Arguments: \code{indices}: Return the kept columns' integer indices instead of a boolean mask (default FALSE). Returns: \code{support}: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True`` (positions in the state's index base; the mask is never shifted).}
+\item{\code{get_feature_names_out()}}{The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- variance_threshold()

@@ -8,10 +8,15 @@ diffusion_map(n_comps = 15, ..., random_state = 0)
 }
 \arguments{
 \item{n_comps}{Number of eigenvectors to compute; at least 1 and fewer than the number of nodes (default 15).}
-\item{random_state}{Seed of the Lanczos start vector, in [0, 2**32); None means 0 (default 0).}
+\item{random_state}{Seed of the Lanczos start vector, in [0, 2**32); None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{pseudotime()}}{Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt without branchings): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings is positive, or no cell has a finite distance to the root. Arguments: \code{root}: Index of the root node (required). \code{n_dcs}: Number of diffusion components to use, from 1 to n_comps; None uses all of them (default NULL). \code{n_branchings}: Only 0 is supported; a positive value is refused (default 0).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- diffusion_map()

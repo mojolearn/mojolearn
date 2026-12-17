@@ -23,6 +23,13 @@ tree_explainer(model, data = NULL, model_output = "raw",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{shap_values()}}{The exact SHAP values (TreeSHAP, path-dependent) of the model's raw output for each row of X: each row's values add up, with expected_value, to the model's raw output for that row. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). y must be None, tree_limit None or -1 (every tree) and approximate False. Arguments: \code{X}: The rows to explain, shape (n_samples, n_features), with the features the explained model takes. \code{y}: Must be None (default NULL). \code{tree_limit}: None or -1: every tree is explained (default NULL). \code{approximate}: Must be False (default FALSE). \code{check_additivity}: Accepted; the exact values add up to the model output by construction (default TRUE). Returns: \code{shap_values}: (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float32.}
+\item{\code{shap_interaction_values()}}{The exact SHAP interaction values of the model's raw output for each row of X: entry (i, j) for i != j is half the interaction effect of features i and j, and the diagonal holds each feature's main effect; each row's matrix sums to its SHAP values along an axis. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features, n_features), with a last axis per output for several outputs. y must be None and tree_limit None or -1. Arguments: \code{X}: The rows to explain, shape (n_samples, n_features), with the features the explained model takes. \code{y}: Must be None (default NULL). \code{tree_limit}: None or -1: every tree is explained (default NULL). Returns: \code{shap_interaction_values}: (n_samples, n_features, n_features) for one output, else with a last axis per output, float32.}
+\item{\code{close()}}{Release the prepared trees the explainer holds on its device. Returns None; a later shap_values or shap_interaction_values raises RuntimeError (the explainer is closed). Returns: \code{none}: Nothing (Python's None).}
+}
+}
 \examples{
 print(args(tree_explainer))
 }

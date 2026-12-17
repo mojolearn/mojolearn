@@ -13,7 +13,7 @@ classdef GaussianProcessRegressor < mojolearn.Model
 %     normalize_y: Center and scale y by its mean and standard deviation before the fit, and scale the predictions back (bool, default false).
 %     copy_X_train: Only True is accepted: X is always copied to float32 memory (bool, default true).
 %     n_targets: Only None is accepted; multi-target models are not supported (None, default null).
-%     random_state: Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0 (int|None, default null).
+%     random_state: Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_std, predict_cov, sample_y, log_marginal_likelihood
@@ -110,22 +110,38 @@ classdef GaussianProcessRegressor < mojolearn.Model
         end
 
         function varargout = predict_std(obj, varargin)
-            %PREDICT_STD  The Python method predict_std.
+            %PREDICT_STD  The Python method predict_std. The predictive standard deviation and mean at the rows of `X`, from one query: returns (std, mean), each float32 of length n_samples, in the units of y. A variance that rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Raises NotFittedError before fit.
+            %   Returns std: The predictive standard deviation; negative variances from rounding are clamped to zero
+            %     (`clamped_`, `n_clamped_`).
+            %   Returns mean: The predictive mean, from the same query.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_std', varargin{:});
         end
 
         function varargout = predict_cov(obj, varargin)
-            %PREDICT_COV  The Python method predict_cov.
+            %PREDICT_COV  The Python method predict_cov. The posterior covariance and mean at the rows of `X`, from one query: returns (cov, mean), cov float32 of shape (n_samples, n_samples), exactly symmetric and not clamped, and mean float32 of length n_samples, in the units of y. The memory grows with the square of the number of rows. Raises an error before fit (the unfitted prior is not served).
+            %   Returns cov: The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped.
+            %   Returns mean: The predictive mean, from the same query.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cov', varargin{:});
         end
 
         function varargout = sample_y(obj, varargin)
-            %SAMPLE_Y  The Python method sample_y (keywords: n_samples, random_state).
+            %SAMPLE_Y  The Python method sample_y (keywords: n_samples, random_state). Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of shape (number of rows of X, n_samples), one column per draw, in the units of y. random_state seeds the draws: the same value gives the same draws on every device. Raises an error before fit (the unfitted prior is not sampled) and when n_samples is below 1.
+            %   n_samples: Number of joint draws (int, default 1).
+            %   random_state: Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its
+            %     next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default
+            %     0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sample_y', varargin{:});
         end
 
         function varargout = log_marginal_likelihood(obj, varargin)
-            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel).
+            %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel). The log marginal likelihood of the training data, a float64 value. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters, and with eval_gradient=True its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ is never changed. Raises an error before fit, for eval_gradient=True without theta, and with theta None when the fit's Cholesky factorization failed (info_ not 0).
+            %   theta: None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters
+            %     (one entry per kernel_.n_dims), at which the likelihood is evaluated (list|float|int|None, default
+            %     null).
+            %   eval_gradient: Also return the gradient with respect to theta; requires a theta (bool, default false).
+            %   clone_kernel: Accepted for scikit-learn compatibility; kernel_ is never modified (bool, default true).
+            %   Returns log_likelihood: The log marginal likelihood.
+            %   Returns gradient: Its gradient with respect to theta (eval_gradient=True); empty otherwise.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log_marginal_likelihood', varargin{:});
         end
     end

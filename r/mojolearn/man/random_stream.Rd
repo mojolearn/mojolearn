@@ -7,12 +7,28 @@
 random_stream(seed = 0, stream = 0, ..., device = NULL)
 }
 \arguments{
-\item{seed}{Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text (default 0).}
+\item{seed}{Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
 \item{stream}{Stream id in [0, 2**32): streams with the same seed are independent (default 0).}
 \item{device}{Where the draws run: None on this library's device; every device returns the same values. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{random()}}{Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device. Arguments: \code{size}: Output shape. None returns one value (its RESULT shape is empty) (default NULL). Returns: \code{values}: The draws, float32 in size's shape; for size=None one value (a scalar in Python).}
+\item{\code{uniform()}}{Uniform draws in [low, high) from the stream, float32 in the shape `size` (one value when None). Arguments: \code{low}: Lower end (default 0.0). \code{high}: Upper end (default 1.0). \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{normal()}}{Normal draws with mean `loc` and standard deviation `scale` from the stream, float32 in the shape `size` (one value when None). Arguments: \code{loc}: Mean (default 0.0). \code{scale}: Standard deviation, non-negative (default 1.0). \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{standard_normal()}}{Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in the shape `size` (one value when None). Arguments: \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{exponential()}}{Exponential draws with mean `scale` from the stream, float32 in the shape `size` (one value when None). Arguments: \code{scale}: Mean, non-negative (default 1.0). \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{standard_exponential()}}{Exponential draws with mean 1 from the stream, float32 in the shape `size` (one value when None). Arguments: \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{gamma()}}{Gamma draws with `shape` and `scale` from the stream (shape 0 gives 0), float32 in the shape `size` (one value when None). Arguments: \code{shape}: Shape, non-negative; 0 gives 0 (required). \code{scale}: Scale, non-negative (default 1.0). \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{standard_gamma()}}{Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size` (one value when None). Arguments: \code{shape}: Shape, non-negative (required). \code{size}: Output shape (default NULL). Returns: \code{values}: The draws, float32 in size's shape.}
+\item{\code{integers()}}{Uniform integer draws in [low, high) (in [0, low) when high is None; high included with `endpoint=True`), int64 in the shape `size` (one value when None). Raises when high - low exceeds 2**32 or for a dtype other than int64. Arguments: \code{low}: Lowest value; with high None the values are in [0, low) (required). \code{high}: One past the highest value (the highest with endpoint=True) (default NULL). \code{size}: Output shape (default NULL). \code{dtype}: Only int64 is drawn; convert the result for another type (default "int64"). \code{endpoint}: Include high (default FALSE). Returns: \code{values}: The draws, int64 in size's shape.}
+\item{\code{permutation()}}{A random permutation of the `x` positions drawn from the stream, int64 of shape (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. Index an array with it to shuffle it. `x` is at most 2**32. Arguments: \code{x}: Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))] (required). Returns: \code{values}: A random permutation of the x positions, of shape (x,): range(x), counted from 1 in a language that counts from 1, as every position is.}
+\item{\code{state_dict()}}{The stream's state as a dict \{'seed', 'stream', 'counter'\}: its seed, its stream id and the number of calls made; `load_state_dict` restores it so the draws that follow repeat. Returns: \code{seed}: The seed (its 64 bits as an int64). \code{stream}: The stream id. \code{counter}: The number of calls made on the stream.}
+\item{\code{load_state_dict()}}{Restore a state from `state_dict`: the seed, stream id and call counter. Returns None. Arguments: \code{state}: A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result [seed, stream, counter] (exact for every seed) (required). Returns: \code{counter}: The call counter now held (Python returns None).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- random_stream()

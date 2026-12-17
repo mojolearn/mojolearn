@@ -21,7 +21,7 @@ gaussian_hmm(n_components = 1, covariance_type = "diag", min_covar = 0.001,
 \item{covars_prior}{Inverse-gamma prior on the variances (hmmlearn's MAP update) (default 0.01).}
 \item{covars_weight}{Weight of the inverse-gamma prior on the variances (default 1).}
 \item{algorithm}{Decoder used by predict and decode: 'viterbi' or 'map' (default "viterbi").}
-\item{random_state}{Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing (default NULL).}
+\item{random_state}{Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_iter}{Largest number of Baum-Welch iterations (default 10).}
 \item{tol}{The fit stops when the log-likelihood gains less than this (default 0.01).}
 \item{verbose}{Must be False; read the monitor attributes after the fit (default FALSE).}
@@ -31,6 +31,16 @@ gaussian_hmm(n_components = 1, covariance_type = "diag", min_covar = 0.001,
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the hidden Markov model to the observations X (one row per time step, sequences one after another, split by `lengths`, which must sum to n_samples; None is one sequence) by expectation-maximisation from the model's starting values, until the log-likelihood gain falls below tol or n_iter iterations. Takes no y. Sets startprob_, transmat_, the emission parameters and monitor_, and returns the model. Arguments: \code{lengths}: Length of each sequence in X; they must sum to n_samples. None means X is one sequence (default NULL).}
+\item{\code{score()}}{The log-likelihood of the observations X under the fitted model, summed over the sequences given by `lengths` (None: X is one sequence), a float. Takes no y. Raises before fit. Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL).}
+\item{\code{score_samples()}}{Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL). Returns: \code{log_prob}: The log-likelihood of X (the sum over the sequences). \code{posteriors}: The posterior probability of each state at each observation; the rows of a sequence with zero probability are NaN.}
+\item{\code{predict_proba()}}{Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL).}
+\item{\code{predict()}}{Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL).}
+\item{\code{decode()}}{The most likely hidden state of each observation in X, with the fitted model: with 'viterbi' the single most likely path and its log-probability, with 'map' each observation's most probable state and the summed log posterior of those states. Sequences are split by `lengths`. Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit. Arguments: \code{lengths}: Length of each sequence in X; None means one sequence (default NULL). \code{algorithm}: 'viterbi' or 'map'; None uses the model's algorithm (default NULL). Returns: \code{log_prob}: The log-probability of the path (viterbi) or the sum of the posteriors it takes (map). \code{state_sequence}: The most likely state of each observation.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- gaussian_hmm()

@@ -40,7 +40,15 @@ classdef WaveletPacket < mojolearn.Model
         end
 
         function varargout = get_level(obj, varargin)
-            %GET_LEVEL  The Python method get_level (keywords: level, order, decompose).
+            %GET_LEVEL  The Python method get_level (keywords: level, order, decompose). The nodes of the packet tree at `level` (1 to maxlevel), in 'natural' order ('aa', 'ad', 'da', 'dd') or 'freq' order (by frequency band). Returns (data, natural_index, path): the nodes' coefficients one row each, each node's natural index, and each node's path string.
+            %   level: The level, from 1 to maxlevel (int, required).
+            %   order: 'natural' ('aa', 'ad', 'da', 'dd') or 'freq' (frequency order, pywt's Gray-code order) (str,
+            %     default "natural").
+            %   decompose: Accepted for pywt compatibility; every node exists since the fit (bool, default true).
+            %   Returns data: The level's nodes, one row each (each node's coefficients, C order).
+            %   Returns natural_index: Each row's node as its natural index: its path with a = 0 and d = 1, the first
+            %     character the most significant bit.
+            %   Returns path: Each row's node path ('aa', 'ad', ...), in the rows' order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_level', varargin{:});
         end
 
@@ -50,7 +58,9 @@ classdef WaveletPacket < mojolearn.Model
         end
 
         function varargout = reconstruct(obj, varargin)
-            %RECONSTRUCT  The Python method reconstruct (keywords: update).
+            %RECONSTRUCT  The Python method reconstruct (keywords: update). Rebuild the signal from the leaves at maxlevel, including any coefficients changed with `tree[path] = ...`. With `update=True` the tree's data becomes the reconstruction. Returns the signal, float32.
+            %   update: Replace the tree's data with the reconstruction (bool, default true).
+            %   Returns data: The signal rebuilt from the leaves at maxlevel.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reconstruct', varargin{:});
         end
 

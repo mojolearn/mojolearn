@@ -1,5 +1,5 @@
 classdef BpeTokenizer < mojolearn.Model
-%BPETOKENIZER  Byte-level BPE tokenizer in the GPT-2 format, over your vocabulary.
+%BPETOKENIZER  Byte-level BPE tokenizer over your vocabulary (a token-to-id map and a merge list, as in an encoder.json and vocab.bpe pair).
 %
 %   m = mojolearn.BpeTokenizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -53,7 +53,7 @@ classdef BpeTokenizer < mojolearn.Model
         end
 
         function obj = from_files(varargin)
-            %FROM_FILES  Load the two files of the GPT-2 format: encoder.json (token spelling to id) and vocab.bpe (the merge list).
+            %FROM_FILES  Load the two files of a byte-level BPE vocabulary: encoder.json (token spelling to id) and vocab.bpe (the merge list).
             obj = mojolearn.BpeTokenizer(mojolearn.Model.construct_named('BpeTokenizer.from_files', varargin));
         end
 
@@ -66,37 +66,52 @@ classdef BpeTokenizer < mojolearn.Model
     methods
 
         function varargout = encode_bytes(obj, varargin)
-            %ENCODE_BYTES  The Python method encode_bytes (keywords: allow_endoftext).
+            %ENCODE_BYTES  The Python method encode_bytes (keywords: allow_endoftext). The token ids of raw bytes, as a list of int: the bytes are split by the byte-level pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the text <|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as ordinary bytes. A str is refused: use encode.
+            %   allow_endoftext: Recognize <|endoftext|> as the special token (bool, default false).
+            %   Returns ids: The token ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_bytes', varargin{:});
         end
 
         function varargout = encode(obj, varargin)
-            %ENCODE  The Python method encode (keywords: allow_endoftext).
+            %ENCODE  The Python method encode (keywords: allow_endoftext). The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes does. With allow_endoftext=True the text <|endoftext|> becomes its one id (eot_token); otherwise it is encoded as ordinary text.
+            %   allow_endoftext: Recognize <|endoftext|> as the special token (bool, default false).
+            %   Returns ids: The token ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode', varargin{:});
         end
 
         function varargout = encode_batch(obj, varargin)
-            %ENCODE_BATCH  The Python method encode_batch (keywords: allow_endoftext).
+            %ENCODE_BATCH  The Python method encode_batch (keywords: allow_endoftext). Encode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per document, in order, the same as encode on each document. allow_endoftext applies to every document.
+            %   allow_endoftext: Recognize <|endoftext|> as the special token (bool, default false).
+            %   Returns ids: Every document's ids, back to back.
+            %   Returns counts: Each document's id count.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_batch', varargin{:});
         end
 
         function varargout = decode_bytes(obj, varargin)
-            %DECODE_BYTES  The Python method decode_bytes.
+            %DECODE_BYTES  The Python method decode_bytes. The bytes of `ids` (a sequence of int), each id's bytes joined in order; eot_token gives the bytes of <|endoftext|>. Raises ValueError, naming the value and its position, for an id outside [0, n_vocab), before anything is decoded. Returns bytes.
+            %   Returns bytes: The decoded bytes.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_bytes', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
-            %DECODE  The Python method decode (keywords: errors).
+            %DECODE  The Python method decode (keywords: errors). The text of `ids`: decode_bytes(ids) read as UTF-8 with the `errors` handler ('replace' by default; 'strict' raises on invalid UTF-8; 'surrogateescape' and 'surrogatepass' are refused where they would produce lone surrogates). Returns a str.
+            %   errors: The UTF-8 error handler, as bytes.decode takes it (str, default "replace").
+            %   Returns text: The decoded text, as UTF-8.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = decode_bytes_batch(obj, varargin)
-            %DECODE_BYTES_BATCH  The Python method decode_bytes_batch.
+            %DECODE_BYTES_BATCH  The Python method decode_bytes_batch. decode_bytes for each sequence of ids in a list, in one call: returns one bytes object per sequence, in order. Any id outside [0, n_vocab) raises ValueError before anything is decoded.
+            %   Returns bytes: Every sequence's bytes, back to back.
+            %   Returns lengths: Each sequence's byte count.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_bytes_batch', varargin{:});
         end
 
         function varargout = decode_batch(obj, varargin)
-            %DECODE_BATCH  The Python method decode_batch (keywords: errors).
+            %DECODE_BATCH  The Python method decode_batch (keywords: errors). decode for each sequence of ids in a list, in one call, with one `errors` handler for all: returns one str per sequence, in order.
+            %   errors: The UTF-8 error handler, as bytes.decode takes it (str, default "replace").
+            %   Returns text: Every sequence's text, as UTF-8, back to back.
+            %   Returns lengths: Each sequence's byte count.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_batch', varargin{:});
         end
     end

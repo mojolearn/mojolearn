@@ -17,6 +17,13 @@ ipw_estimator(estimand = "ate", weighting = "hajek", propensity_model = NULL,
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Estimate the treatment effect by inverse probability weighting: fit(X, treatment, y, p=None). X is the covariates (n_samples, n_features), used to fit propensity_model unless p gives the propensity scores (then X may be None); treatment is each row's 0 or 1; y is the outcome. The scores are clipped to clip_bounds, trimmed by trim, and the weighted arm means (weighting) give effect_ for the estimand ('ate' or 'att') with its influence-function standard error, p-value and level 1 - alpha interval. Returns the estimator. Raises ValueError for a value that is not finite, a treatment that is not binary or has one arm only, lengths that differ, no X and no p, or a trimming rule that keeps no row of an arm. Arguments: \code{treatment}: Treatment indicator of each row (0 or 1) (required). \code{p}: Propensity scores to use instead of fitting a model (clipped to clip_bounds) (default NULL).}
+\item{\code{estimate_ate()}}{Fit as fit does (estimate_ate(X, treatment, y, p=None)) and return (effect, lower, upper): the estimate for the constructor's estimand (the ATT when estimand is 'att') and its normal interval at level 1 - alpha, three floats. Arguments: \code{treatment}: Treatment indicator of each row (0 or 1) (required). \code{p}: Propensity scores to use instead of fitting a model (default NULL). Returns: \code{effect}: The estimated effect. \code{lower}: Lower end of its interval. \code{upper}: Upper end of its interval.}
+\item{\code{conf_int()}}{The normal confidence interval of the fitted effect at level 1 - alpha: effect_ -/+ the normal quantile of 1 - alpha / 2 times stderr_. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1). Arguments: \code{alpha}: The interval has level 1 - alpha, 0 < alpha < 1 (default 0.05). Returns: \code{lower}: Lower end of the normal interval of the fitted effect. \code{upper}: Upper end.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- ipw_estimator()

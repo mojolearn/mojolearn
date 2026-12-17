@@ -64,22 +64,34 @@ classdef WarmupLinearLR < mojolearn.Model
     methods
 
         function varargout = lr_at(obj, varargin)
-            %LR_AT  The Python method lr_at (keywords: t).
+            %LR_AT  The Python method lr_at (keywords: t). The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.
+            %   t: One-based step (int, required).
+            %   Returns lr: The float32 rate as Python's float.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_at', varargin{:});
         end
 
         function varargout = lr_values(obj, varargin)
-            %LR_VALUES  The Python method lr_values (keywords: n).
+            %LR_VALUES  The Python method lr_values (keywords: n). The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).
+            %   n: Number of steps from 1 (int, required).
+            %   Returns values: lr_at(1) .. lr_at(n), float32.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_values', varargin{:});
         end
 
         function varargout = bits_at(obj, varargin)
-            %BITS_AT  The Python method bits_at (keywords: t).
+            %BITS_AT  The Python method bits_at (keywords: t). The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.
+            %   t: One-based step (int, required).
+            %   Returns bits: lr_at(t)'s float32 bit pattern.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('bits_at', varargin{:});
         end
 
         function varargout = config(obj, varargin)
-            %CONFIG  The Python method config.
+            %CONFIG  The Python method config. The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'.
+            %   Returns kind: 'linear', the schedule's kind.
+            %   Returns peak_lr: peak_lr as stored (float32-rounded).
+            %   Returns warmup_steps: warmup_steps.
+            %   Returns total_steps: total_steps, or None when it was not given.
+            %   Returns min_lr: min_lr as stored (float32-rounded).
+            %   Returns device: The device as constructed (None when not given).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('config', varargin{:});
         end
     end

@@ -12,7 +12,7 @@ function varargout = ripley(varargin)
 %     n_observations: Random points per simulation (and of 'F''s sample) (int, default 1000).
 %     max_dist: Largest radius; None is sqrt(area / 2) (float|int|None, default null).
 %     n_steps: Number of radii from 0 to max_dist (at least 2; not read with support) (int, default 50).
-%     seed: Seed of the random points; None is 0 (int|None, default null).
+%     seed: Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     area: Area of the intensity (positive); None is the window's area (float|int|None, default null).
 %     edge_correction: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections (str|None, default null).
 %     window: Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax) (str|tuple|list|array|None, default null).

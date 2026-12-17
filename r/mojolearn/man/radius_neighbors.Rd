@@ -16,6 +16,11 @@ radius_neighbors(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{radius_neighbors()}}{Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, and each row is kept among its own neighbors at distance 0. Raises before fit and for a radius that is not positive and finite. Arguments: \code{radius}: Search radius for this call; None uses the constructor's `radius`. Must be positive and finite (default NULL). \code{return_distance}: Return the distances as well as the indices. `sort_results=True` requires it (default TRUE). \code{sort_results}: Sort each row by increasing distance (default FALSE). Returns: \code{indptr}: Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values). \code{indices}: Row indices into the fitted data, row after row. \code{distances}: The distances, aligned with indices; not returned when return_distance is False.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- radius_neighbors()

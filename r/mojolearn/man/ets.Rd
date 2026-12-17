@@ -19,6 +19,13 @@ ets(season_length = 1, model = "AAN", damped = TRUE, alpha = NULL, beta = NULL,
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator.}
+\item{\code{predict()}}{Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level must be None (prediction intervals are not offered). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit. Arguments: \code{h}: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast) (required). \code{level}: Prediction intervals are not supported; anything other than None raises NotImplementedError (default NULL).}
+\item{\code{forecast()}}{Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level must be None and fitted False (prediction intervals and in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at least 0. Arguments: \code{h}: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast) (required). \code{level}: Prediction intervals are not supported; anything other than None raises NotImplementedError (default NULL). \code{fitted}: In-sample fitted values are not supported; True raises NotImplementedError (default FALSE).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- ets()

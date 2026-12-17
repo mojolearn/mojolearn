@@ -16,7 +16,7 @@ mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100,
 \item{batch_size}{Rows per mini-batch (default 1024).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
 \item{compute_labels}{Accepted for scikit-learn compatibility; `labels_` is always computed (default TRUE).}
-\item{random_state}{Non-negative seed for the batch draws and initialization; None is 0 (default NULL).}
+\item{random_state}{Non-negative seed for the batch draws and initialization; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{tol}{Early-stop tolerance on center movement (default 0.0).}
 \item{max_no_improvement}{Stop after this many steps without improvement of the smoothed batch inertia; None disables it (default 10).}
 \item{init_size}{Number of rows used for initialization; None uses scikit-learn's rule (default NULL).}
@@ -27,6 +27,11 @@ mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns (the distance to each cluster centre): the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- mini_batch_k_means()

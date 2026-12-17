@@ -27,6 +27,12 @@ bayesian_ridge(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{Arguments: \code{return_std}: Also return the standard deviation of the posterior predictive distribution (default FALSE).}
+\item{\code{predict_std()}}{The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the weights' posterior covariance. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std). Returns: \code{y_std}: Predictive standard deviation. \code{y_mean}: Predicted values (the predictive mean).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- bayesian_ridge()

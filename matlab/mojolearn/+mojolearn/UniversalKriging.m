@@ -93,7 +93,19 @@ classdef UniversalKriging < mojolearn.Model
         end
 
         function varargout = execute(obj, varargin)
-            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, mask, backend, specified_drift_arrays).
+            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, mask, backend, specified_drift_arrays). Krige the target points with the drift terms and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts needs specified_drift_arrays, one row of values at the targets per specified drift. Every target is kriged from all data points (there is no moving window here). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not positive definite.
+            %   style: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs
+            %     (xpoints[i], ypoints[i])) (str, required).
+            %   xpoints: x coordinates of the targets (array|list, required).
+            %   ypoints: y coordinates of the targets (array|list, required).
+            %   mask: Must be None (array|None, default null).
+            %   backend: Accepted for PyKrige compatibility; every value runs the same computation (str, default
+            %     "vectorized").
+            %   specified_drift_arrays: Values of each specified drift at the points: one row per specified drift, one
+            %     value per output cell (in the order of the result's cells) (array|list|None, default null).
+            %   Returns zvalues: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for
+            %     'points'.
+            %   Returns sigmasq: The kriging variances, in the shape of zvalues.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('execute', varargin{:});
         end
     end

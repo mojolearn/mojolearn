@@ -11,6 +11,15 @@ hf_config(data, path = NULL)
 \item{path}{The file the config came from (kept, not read) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get()}}{The value of the configuration field `key`, or `default` (None unless given) when the field is missing, as a dict's get does. Returned as the value itself (JSON text through the C interface). A default that is not a number, a bool, a str, None or a list of numbers raises TypeError. Arguments: \code{key}: The field's name (required). \code{default}: What a missing field answers (a number, a bool, a text, None or a list of numbers) (default NULL). Returns: \code{value}: The field's value (or the default) as JSON text.}
+\item{\code{getitem()}}{The value of the configuration field `key` (config[key] in Python), returned as the value itself (JSON text through the C interface). Raises KeyError for a missing field. Arguments: \code{key}: The field's name (required). Returns: \code{value}: The field's value as JSON text (Python's config[key]); KeyError with the key's repr for a missing field.}
+\item{\code{contains()}}{Whether the configuration has a field called `key`: true or false (`key in config` in Python). Arguments: \code{key}: The field's name (required). Returns: \code{found}: 1 when the config has the field, else 0 (Python's `key in config`).}
+\item{\code{keys()}}{The names of the configuration's top-level fields, as a list of str in the file's order. Returns: \code{keys}: The field names, in the file's order.}
+\item{\code{to_dict()}}{The whole configuration as a dict of its fields (JSON text through the C interface), in the file's order. Returns: \code{value}: The whole config as JSON text.}
+}
+}
 \examples{
 print(args(hf_config))
 }

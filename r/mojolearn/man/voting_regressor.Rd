@@ -17,6 +17,15 @@ voting_regressor(estimators, ..., weights = NULL, n_jobs = NULL, verbose = FALSE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The weighted mean of the estimators' predictions for each row of X (weights, or equal weights when None). Returns a float64 vector of n_samples values. Raises NotFittedError before fit.}
+\item{\code{score()}}{The coefficient of determination R^2 of predict(X) (rounded to float32) against y, weighted by sample_weight when given. Returns a float.}
+\item{\code{transform()}}{Each estimator's prediction for the rows of X side by side, rounded to float32: a float64 array of shape (n_samples, n_estimators), estimators set to 'drop' left out. Raises NotFittedError before fit.}
+\item{\code{fit_transform()}}{Fit every estimator on X and y (sample_weight passed to each) and return transform of the training rows from the same call.}
+\item{\code{get_feature_names_out()}}{The names of the output columns of transform: <class name in lower case>_<estimator name> for each estimator that is not 'drop' (votingregressor_lr, ...). input_features is checked against the fitted features and not used. Returns an array of str. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 print(args(voting_regressor))
 }

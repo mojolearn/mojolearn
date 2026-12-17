@@ -5,7 +5,7 @@ function varargout = cross_val_score(varargin)
 %     X: an array (F32).
 %     y: an array (F32/F64/I32/I64).
 %     groups: an array (F32/F64/I32/I64), optional.
-%     estimator: The estimator made by name whose configuration each fold clones (its state handle) (estimator, required).
+%     estimator: The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names, at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits inside one fold of a meta-estimator or a search share that fold's seeds (estimator, required).
 %     devices: Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker (list|tuple, required).
 %     cv: None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C library (int|estimator|None, default null).
 %     scoring: None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold scored by model_selection.cross_val_score's fold scoring on its device (str|estimator|None, default null).

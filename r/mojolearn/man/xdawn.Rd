@@ -16,6 +16,13 @@ xdawn(nfilter = 4, classes = NULL, estimator = "scm", baseline_cov = NULL,
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the xDAWN filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y each epoch's class label. For each class, the nfilter generalized eigenvectors of its average evoked response's covariance against the covariance of all the epochs (largest first, unit norm) become its filters; filters_, patterns_ and evokeds_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions or X and y of different lengths; sample_weight is refused.}
+\item{\code{transform()}}{Project every epoch on every class's filters: X has shape (n_epochs, n_channels, n_times) with the fit's channels. Returns the filtered signals, shape (n_epochs, n_classes * nfilter, n_times), classes in label order (flattened to (n_epochs, n_classes * nfilter * n_times) through C). Raises NotFittedError before fit and ValueError for another channel count.}
+\item{\code{fit_transform()}}{Fit as fit does and return transform of the training epochs from the same call.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- xdawn()

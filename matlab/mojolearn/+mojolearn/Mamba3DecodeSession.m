@@ -32,27 +32,27 @@ classdef Mamba3DecodeSession < mojolearn.Model
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step.
+            %STEP  The Python method step. Decode one token per sequence on the session's resident block and state: `x` of shape (B, 1, d_model) or (B, d_model), B the state's batch size. Returns the block's output for that token, float32 in the shape of `x`, and advances the held state.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
-            %DECODE  The Python method decode.
+            %DECODE  The Python method decode. Decode N tokens per sequence in one call: `x` of shape (B, N, d_model). The result, float32 of the same shape, is bit for bit what N calls of `step` give, and the held state advances by N tokens.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = sync_state(obj, varargin)
-            %SYNC_STATE  The Python method sync_state.
+            %SYNC_STATE  The Python method sync_state. Copy the session's held state into the state object's arrays, so the state can be read or saved; the session stays open. Returns the state.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sync_state', varargin{:});
         end
 
         function varargout = load_state(obj, varargin)
-            %LOAD_STATE  The Python method load_state.
+            %LOAD_STATE  The Python method load_state. Reload the session's held state from the state object's arrays, after they were changed outside the session. Returns the state.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Copy the held state back into the state object and release the session's resources; closing a closed session does nothing. Returns the state.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end

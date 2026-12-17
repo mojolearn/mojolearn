@@ -12,7 +12,7 @@ bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state
 \item{n_clusters}{Number of clusters; between 1 and the number of samples (default 8).}
 \item{init}{How each bisection's two centers start: 'random' or 'k-means++' (default "random").}
 \item{n_init}{Number of initializations of each bisection; the best one is kept (default 1).}
-\item{random_state}{Non-negative seed; None is 0 (default NULL).}
+\item{random_state}{Non-negative seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{max_iter}{Maximum iterations of each bisection (default 300).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
 \item{tol}{Convergence tolerance of each bisection (default 0.0001).}
@@ -24,6 +24,11 @@ bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns (the distance to each cluster centre): the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- bisecting_k_means()

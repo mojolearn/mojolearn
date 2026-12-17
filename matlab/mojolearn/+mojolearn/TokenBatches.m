@@ -77,22 +77,33 @@ classdef TokenBatches < mojolearn.Model
         end
 
         function varargout = ids(obj, varargin)
-            %IDS  The Python method ids (keywords: step_index).
+            %IDS  The Python method ids (keywords: step_index). The batch of training step `step_index`: an int32 array of `batch` rows of length + 1 ids, row b starting at token lo + (step_index * batch * length + b * length) % modulus of the token file. The same step always gives the same batch.
+            %   step_index: The training step; its row base is int(step_index * batch * length) (int|float, required).
+            %   Returns batch: The batch for that step: batch rows of length + 1 ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('ids', varargin{:});
         end
 
         function varargout = prefetch(obj, varargin)
-            %PREFETCH  The Python method prefetch (keywords: start_step, steps, depth).
+            %PREFETCH  The Python method prefetch (keywords: start_step, steps, depth). The batches of `steps` consecutive steps from start_step, as ids would give them, in order: an iterator of (step, batch) pairs in Python, each batch made as the iterator reaches it with at most `depth` batches alive at once; through the C interface the steps and their batches in one answer. An error is raised at the step it belongs to.
+            %   start_step: First step, at least 0 (int, required).
+            %   steps: Number of steps, at least 0 (int, required).
+            %   depth: Maximum number of batches alive at once in Python's iterator; at least 1 (int, default 2).
+            %   Returns steps: The steps, in order.
+            %   Returns batches: Each step's batch, in order: steps * batch rows of length + 1 ids.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('prefetch', varargin{:});
         end
 
         function varargout = describe(obj, varargin)
-            %DESCRIBE  The Python method describe.
+            %DESCRIBE  The Python method describe. A record of these batches as a dict (JSON text through the C interface): the token file and its hashes, the training range and the schedule. Changes nothing.
+            %   Returns description: The token file, its hashes, the training range and the schedule.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('describe', varargin{:});
         end
 
         function varargout = data_schedule(obj, varargin)
-            %DATA_SCHEDULE  The Python method data_schedule (keywords: extra).
+            %DATA_SCHEDULE  The Python method data_schedule (keywords: extra). The data_schedule record a trainer stores to say which ids it trains on, in which order, from which vocabulary, as a dict (JSON text through the C interface); the entries of `extra` replace a key of the record with the same name or are added after it.
+            %   extra: Entries added to the record (Python's keyword arguments, here one dict of numbers) (dict|None,
+            %     default null).
+            %   Returns schedule: The trainer's data_schedule: which ids, in which order, from which vocabulary.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('data_schedule', varargin{:});
         end
     end

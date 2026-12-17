@@ -9,7 +9,7 @@ function varargout = bootstrap(varargin)
 %     confidence_level: Confidence level of the interval, in (0, 1) (float|int, default 0.95).
 %     method: 'percentile', 'basic' or 'BCa' (case-insensitive), or its code (str|int, default "percentile").
 %     alternative: 'two-sided', 'less' or 'greater', or its code (str|int, default "two-sided").
-%     random_state: Seed of the replicate stream (int, default 0).
+%     random_state: Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     q_or_prop: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise (float|int, default 0.5).
 %     r_first: Index of the first replicate (int, default 0).
 %     numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (str|None, default null).

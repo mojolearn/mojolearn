@@ -17,7 +17,7 @@ classdef LinearSVR < mojolearn.Model
 %     linesearch_max_iter: Maximum number of line-search steps per iteration (int, default 100).
 %     lbfgs_memory: Number of past updates kept by L-BFGS (int, default 5).
 %     verbose: Accepted for scikit-learn compatibility; ignored (int|bool, default 0).
-%     random_state: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect (int|None, default null).
+%     random_state: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, objective_, retcode_, n_features_in_, input_copied_
 %

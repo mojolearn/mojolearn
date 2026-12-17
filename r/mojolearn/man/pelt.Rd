@@ -17,6 +17,13 @@ pelt(model = "l2", custom_cost = NULL, min_size = 2, jump = 5, params = NULL, ..
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Take the signal to segment, shape (n_samples,) or (n_samples, n_features), and prepare the segment costs of the chosen model. Takes no y. Returns the detector; `predict` then finds the change points.}
+\item{\code{predict()}}{The change points of the fitted signal by the PELT search with penalty `pen` per change point (a larger pen gives fewer changes): the sorted segment ends as a list of ints, the last being n_samples. Raises before fit. Arguments: \code{pen}: The penalty of each change point (ruptures' pen) (required). Returns: \code{breakpoints}: The sorted segment ends, the last being n_samples.}
+\item{\code{fit_predict()}}{Fit the signal and return its change points with penalty `pen`, as `fit` then `predict` do, in one call. Arguments: \code{pen}: The penalty of each change point (ruptures' pen) (required). Returns: \code{breakpoints}: The sorted segment ends, the last being n_samples.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- pelt()

@@ -12,7 +12,7 @@ classdef SAGEConv < mojolearn.Model
 %     root_weight: Add lin_r(x_i) (bool, default true).
 %     bias: lin_l has a learned bias (bool, default true).
 %     project: Project the source features through relu(lin(x)) first (bool, default false).
-%     random_state: Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (int|None, default 0).
+%     random_state: Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     cached: Reuse the graph whenever the same edge array is passed, without reading its contents (bool, default false).
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -95,37 +95,53 @@ classdef SAGEConv < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. Apply the graph convolution to node features `x`, float32 of shape (n_nodes, in_channels), over the edges `edge_index`, an integer array of shape (2, n_edges) of source and target node positions. Returns the new node features, float32 of shape (n_nodes, out_channels). The input is kept for the next `backward`.
+            %   x: The node features, float32 (n_nodes, in_channels).
+            %   edge_index: The edges, (2, n_edges): source and target node positions (rows of x), counted from this
+            %     language's first index.
+            %   Returns out: The new node features, float32 (n_nodes, out_channels).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (n_nodes, out_channels), through the layer. Returns `grad_x`, the float32 gradient with respect to the node features, and stores the weight and bias gradients on the layer. Raises when no forward came before it.
+            %   grad_out: The gradient of the loss with respect to the last forward's output, float32 (n_nodes,
+            %     out_channels).
+            %   Returns grad_x: The gradient with respect to the node features, float32 (n_nodes, in_channels).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. Copies of the layer's weights and biases under PyTorch Geometric's names and in its order, as an ordered mapping from name to float32 array.
+            %   Returns state_dict: Copies of the layer's arrays by name: lin.weight and lin.bias with project=True,
+            %     lin_l.weight, lin_l.bias with bias=True, and lin_r.weight with root_weight=True.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. The arrays of `state_dict`, in its order, without their names.
+            %   Returns parameters: Copies of the layer's arrays as a list, in the order of `state_dict`.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The arrays of `state_dict` as (name, array) pairs, in its order.
+            %   Returns named_parameters: Copies of the layer's arrays as (name, array) pairs, in the order of
+            %     `state_dict`.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict.
+            %LOAD_STATE_DICT  The Python method load_state_dict. Replace the layer's weights and biases from a mapping with the names and shapes of `state_dict()`; a missing, extra or misshaped entry raises. Returns the layer.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = set_cached(obj, varargin)
-            %SET_CACHED  The Python method set_cached (keywords: value).
+            %SET_CACHED  The Python method set_cached (keywords: value). Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward.
+            %   value: True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on
+            %     every forward (bool, required).
+            %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_cached', varargin{:});
         end
     end

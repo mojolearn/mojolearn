@@ -12,6 +12,12 @@ batch_feed(batches, ..., start_step = 0)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Keep a copy of the batches the feed serves: an int32 array of shape (steps, logical_shards, batch, length + 1), steps at least 0 and every other dimension at least 1. The generated constructor makes this call with its data; it is not called otherwise. Returns the feed. Raises ValueError for another rank or dtype, or a dimension outside its range. Arguments: \code{batches}: int32[steps, logical_shards, batch, length + 1].}
+\item{\code{call()}}{The batch of one absolute training step and logical shard: feed(step, shard) reads row step - start_step of the kept batches. Returns an owned int32 array of shape (batch, length + 1). Raises ValueError when the step or shard falls outside the kept data. Arguments: \code{step}: The absolute training step (required). \code{shard}: The logical shard (required). Returns: \code{batch}: The (batch, length + 1) int32 batch, an owned copy.}
+}
+}
 \examples{
 print(args(batch_feed))
 }

@@ -12,7 +12,7 @@ classdef GradientBoosting < mojolearn.Model
 %     learning_rate: None under SymmetricTree is CatBoost's GPU auto-selection (float|None, default null).
 %     l2_leaf_reg: None takes the loss's CatBoost default: 3.0, and 0 for YetiRank (float|None, default null).
 %     border_count: Quantization bins per numeric feature (int, default 128).
-%     random_state: Random seed (int, default 0).
+%     random_state: Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     loss_alpha: Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha (float|None, default null).
 %     loss_q: Lq's q (float|None, default null).
 %     loss_delta: Huber's delta (float|None, default null).
@@ -128,17 +128,19 @@ classdef GradientBoosting < mojolearn.Model
         end
 
         function varargout = predict_classes(obj, varargin)
-            %PREDICT_CLASSES  The Python method predict_classes.
+            %PREDICT_CLASSES  The Python method predict_classes. The predicted class code of each row of `X`, an int64 array of length n_samples: the column of the largest predict_proba value (the first such column on a tie), so codes run from 0 to n_classes - 1. Only a classification loss (Logloss, CrossEntropy, MultiClass, MultiClassOneVsAll) has classes; any other loss raises an error naming it. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_classes', varargin{:});
         end
 
         function varargout = get_tree_leaf_counts(obj, varargin)
-            %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts.
+            %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts. The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit.
+            %   Returns leaf_counts: The number of leaves of each tree.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_tree_leaf_counts', varargin{:});
         end
 
         function varargout = get_leaf_values(obj, varargin)
-            %GET_LEAF_VALUES  The Python method get_leaf_values.
+            %GET_LEAF_VALUES  The Python method get_leaf_values. Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit.
+            %   Returns leaf_values: The stored leaf values, tree-major then leaf-major.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_leaf_values', varargin{:});
         end
     end

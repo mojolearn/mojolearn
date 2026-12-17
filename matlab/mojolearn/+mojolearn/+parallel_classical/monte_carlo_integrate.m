@@ -7,7 +7,7 @@ function varargout = monte_carlo_integrate(varargin)
 %     upper: Upper corner of the box, 2 values (list|tuple|array, required).
 %     n_samples: Number of uniform draws (int, required).
 %     devices: Distinct GPU indices, the first the root (list|tuple, default [0]).
-%     random_state: Seed of the draw stream (int, default 0).
+%     random_state: Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     i_first: Index of the first draw (int, default 0).
 %     numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (str|None, default null).
 %   Outputs, in this order: integral, mean, volume, closed_form

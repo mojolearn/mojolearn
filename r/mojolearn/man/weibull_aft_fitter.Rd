@@ -17,6 +17,16 @@ weibull_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, fit_intercept 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Arguments: \code{event_observed}: 1 when the event was observed, 0 when censored; None means every event was observed (default NULL). \code{weights}: Positive weight of each subject (default NULL). \code{ancillary}: Must be False (or None): the scale parameter has an intercept only (default FALSE). \code{fit_options}: precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations (default NULL). \code{initial_point}: Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it (default NULL).}
+\item{\code{predict_survival_function()}}{Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit. Arguments: \code{times}: Times to read (sorted ascending in the result); None uses timeline_ (default NULL). Returns: \code{survival}: n_times x n_rows survival probabilities.}
+\item{\code{predict_cumulative_hazard()}}{Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit. Arguments: \code{times}: Times to read (sorted ascending in the result); None uses timeline_ (default NULL). Returns: \code{cumulative_hazard}: n_times x n_rows cumulative hazards.}
+\item{\code{predict_percentile()}}{Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit. Arguments: \code{p}: Survival probability in (0, 1) (default 0.5). Returns: \code{percentile}: Time at which each row's survival falls to p.}
+\item{\code{predict_median()}}{Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit. Returns: \code{median}: Median survival time of each row.}
+\item{\code{predict_expectation()}}{Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit. Returns: \code{expectation}: Expected survival time of each row (inf where infinite).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- weibull_aft_fitter()

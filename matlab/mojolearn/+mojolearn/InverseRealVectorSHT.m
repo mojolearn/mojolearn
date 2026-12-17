@@ -63,7 +63,9 @@ classdef InverseRealVectorSHT < mojolearn.Model
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method __call__ (keywords: pairs).
+            %INVOKE  The Python method __call__ (keywords: pairs). Synthesize real tangent vector fields on the sphere from vector spherical harmonic coefficients: x holds complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part (float32 (re, im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the theta component then the phi component. Raises ValueError when the coefficient axes are not (2, lmax, mmax).
+            %   pairs: Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (bool,
+            %     default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('__call__', varargin{:});
         end
     end

@@ -17,7 +17,7 @@ random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_sp
 \item{max_features}{The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None) (default "sqrt").}
 \item{bootstrap}{Grow each tree on a bootstrap sample (default TRUE).}
 \item{max_samples}{The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (default NULL).}
-\item{random_state}{The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible (default NULL).}
+\item{random_state}{The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_bins}{The most candidate thresholds per feature (its quantiles) (default 128).}
 \item{max_leaf_nodes}{The most leaves a tree grows; None is unlimited (default NULL).}
 \item{min_impurity_decrease}{A split is made only when its log-rank statistic exceeds this value (default 0.0).}
@@ -25,6 +25,14 @@ random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_sp
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{numeric_mode}: The numeric tier; None uses this library's (default NULL).}
+\item{\code{predict()}}{Arguments: \code{numeric_mode}: The numeric tier; None uses this library's (default NULL). Returns: \code{risk}: The risk score of each sample: the sum of its predicted cumulative hazard over the event times.}
+\item{\code{predict_cumulative_hazard_function()}}{Each row's cumulative hazard from the forest: the average over trees of the Nelson-Aalen estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features. Arguments: \code{return_array}: Must be True: the functions are returned as one array (default TRUE). \code{numeric_mode}: The numeric tier; None uses this library's (default NULL). Returns: \code{cumulative_hazard}: n_samples x n_unique_times cumulative hazards.}
+\item{\code{predict_survival_function()}}{Each row's survival probability from the forest: the average over trees of the Kaplan-Meier estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features. Arguments: \code{return_array}: Must be True (default TRUE). \code{numeric_mode}: The numeric tier; None uses this library's (default NULL). Returns: \code{survival}: n_samples x n_unique_times survival probabilities.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- random_survival_forest()

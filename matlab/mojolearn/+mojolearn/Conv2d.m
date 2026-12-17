@@ -14,7 +14,7 @@ classdef Conv2d < mojolearn.Model
 %     groups: Independent channel groups; groups == in_channels is a depthwise convolution (int, default 1).
 %     bias: Add a learned bias per output channel (bool, default true).
 %     padding_mode: 'zeros', 'reflect', 'replicate' or 'circular' (str, default "zeros").
-%     random_state: Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (int|None, default 0).
+%     random_state: Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -97,57 +97,82 @@ classdef Conv2d < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then.
+            %   x: The input batch, (N, C, H, W); converted to float32.
+            %   Returns y: The layer's output, float32, in PyTorch's layout for the layer.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
+            %   grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape;
+            %     converted to float32.
+            %   x: The forward input to differentiate at, in its shape; leave it out to use the last forward's input.
+            %   Returns dx: The gradient of the loss with respect to the last forward's input, float32, in that input's
+            %     shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = set_weights(obj, varargin)
-            %SET_WEIGHTS  The Python method set_weights.
+            %SET_WEIGHTS  The Python method set_weights. Replace the convolution's `weight` (shape (out_channels, in_channels / groups, *kernel_size)) and, when given, its `bias` (shape (out_channels,)); values are converted to float32. Returns the layer.
+            %   weight: The new weights, (out_channels, in_channels / groups, *kernel_size); converted to float32.
+            %   bias: The new bias, (out_channels,); converted to float32. Left out: the bias is unchanged.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_weights', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array.
+            %   Returns state: An ordered mapping from PyTorch's array names to copies of the arrays.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. Copies of the trainable arrays (the weights and biases) in the order of `state_dict`.
+            %   Returns parameters: The trainable arrays (weights and biases), in PyTorch's order, under their names.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`.
+            %   Returns parameters: The trainable arrays (weights and biases), in PyTorch's order, under their names.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict.
+            %LOAD_STATE_DICT  The Python method load_state_dict. Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = pin_weights(obj, varargin)
-            %PIN_WEIGHTS  The Python method pin_weights.
+            %PIN_WEIGHTS  The Python method pin_weights. Keep the convolution's weights resident on the GPU across calls, uploading them now; on the CPU it does nothing. Returns the layer.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('pin_weights', varargin{:});
         end
 
         function varargout = unpin_weights(obj, varargin)
-            %UNPIN_WEIGHTS  The Python method unpin_weights.
+            %UNPIN_WEIGHTS  The Python method unpin_weights. Drop the pin of `pin_weights`; the next call on the GPU uploads and pins the weights again. Returns the layer.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('unpin_weights', varargin{:});
         end
 
         function varargout = forward_tensor(obj, varargin)
-            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session).
+            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session). The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device. `x` is kept as the input of the next backward.
+            %   x: A tensor id of `session`, (N, C, H, W) (int, required).
+            %   session: The ops.Session that holds x (through C a device tensor is a tensor id of a session)
+            %     (estimator|None, default null).
+            %   Returns y: A new tensor of the session: the layer's output, float32, in PyTorch's layout.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward_tensor', varargin{:});
         end
 
         function varargout = backward_tensor(obj, varargin)
-            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: grad_out, x, session).
+            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: grad_out, x, session). The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session. The weight gradients stay on the device until they are read.
+            %   grad_out: A tensor id of `session`, the forward output's shape (int, required).
+            %   x: The forward input to differentiate at (None: the last forward's) (int|None, default null).
+            %   session: The ops.Session that holds grad_out (estimator|None, default null).
+            %   Returns dx: A new tensor of the session: the gradient of the loss with respect to the last forward's
+            %     input, in that input's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward_tensor', varargin{:});
         end
     end

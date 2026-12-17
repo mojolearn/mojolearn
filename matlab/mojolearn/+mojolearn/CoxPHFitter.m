@@ -170,42 +170,65 @@ classdef CoxPHFitter < mojolearn.Model
         end
 
         function varargout = predict_partial_hazard(obj, varargin)
-            %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard (keywords: strata).
+            %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard (keywords: strata). Each row's partial hazard, exp((x - norm_mean_) . params_), its hazard relative to a subject at the training means; float64 of shape (n,). Pass each row's stratum in `strata` when the fit used strata. Raises before fit.
+            %   strata: Stratum of each row (required when fitted with strata) (array|None, default null).
+            %   Returns partial_hazard: exp((x - norm_mean_) . params_) of each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_partial_hazard', varargin{:});
         end
 
         function varargout = predict_log_partial_hazard(obj, varargin)
-            %PREDICT_LOG_PARTIAL_HAZARD  The Python method predict_log_partial_hazard (keywords: strata).
+            %PREDICT_LOG_PARTIAL_HAZARD  The Python method predict_log_partial_hazard (keywords: strata). Each row's log partial hazard, (x - norm_mean_) . params_; float64 of shape (n,). Raises before fit.
+            %   strata: Stratum of each row (array|None, default null).
+            %   Returns log_partial_hazard: (x - norm_mean_) . params_ of each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_partial_hazard', varargin{:});
         end
 
         function varargout = predict_cumulative_hazard(obj, varargin)
-            %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times, strata).
+            %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times, strata). Each row's cumulative hazard over time: the baseline cumulative hazard (of the row's stratum) times the row's partial hazard, at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject as lifelines lays it out. Raises before fit.
+            %   times: Times to read (default timeline_); between the baseline's times the baseline is interpolated
+            %     linearly (float|array|None, default null).
+            %   strata: Stratum of each row (array|None, default null).
+            %   Returns cumulative_hazard: n_times x n_rows: one row per time, one column per subject (lifelines'
+            %     layout).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard', varargin{:});
         end
 
         function varargout = predict_survival_function(obj, varargin)
-            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times, strata).
+            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times, strata). Each row's survival probability over time, exp(-cumulative hazard), at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
+            %   times: Times to read (default timeline_) (float|array|None, default null).
+            %   strata: Stratum of each row (array|None, default null).
+            %   Returns survival: n_times x n_rows survival probabilities.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
 
         function varargout = predict_median(obj, varargin)
-            %PREDICT_MEDIAN  The Python method predict_median (keywords: strata).
+            %PREDICT_MEDIAN  The Python method predict_median (keywords: strata). Each row's median survival time: the first time of timeline_ at which its survival is at most 0.5 (inf when it never is); float64 of shape (n,). Raises before fit.
+            %   strata: Stratum of each row (array|None, default null).
+            %   Returns median: First time of timeline_ at which each row's survival is at most 0.5 (inf if never).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_median', varargin{:});
         end
 
         function varargout = predict_percentile(obj, varargin)
-            %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p, strata).
+            %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p, strata). Each row's survival time at probability `p` in [0, 1]: the first time of timeline_ at which its survival is at most p (inf when it never is); float64 of shape (n,). Raises before fit or for p outside [0, 1].
+            %   p: Survival probability in [0, 1] (checked by the member: "ValueError: CoxPHFitter: p must be in [0,
+            %     1]") (float, default 0.5).
+            %   strata: Stratum of each row (array|None, default null).
+            %   Returns percentile: First time of timeline_ at which each row's survival is at most p (inf if never).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_percentile', varargin{:});
         end
 
         function varargout = predict_expectation(obj, varargin)
-            %PREDICT_EXPECTATION  The Python method predict_expectation (keywords: strata).
+            %PREDICT_EXPECTATION  The Python method predict_expectation (keywords: strata). Each row's expected survival time: the trapezoid integral of its survival function over timeline_; float64 of shape (n,). Raises before fit.
+            %   strata: Stratum of each row (array|None, default null).
+            %   Returns expectation: The trapezoid integral of each row's survival over timeline_.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_expectation', varargin{:});
         end
 
         function varargout = log_likelihood_ratio_test(obj, varargin)
-            %LOG_LIKELIHOOD_RATIO_TEST  The Python method log_likelihood_ratio_test.
+            %LOG_LIKELIHOOD_RATIO_TEST  The Python method log_likelihood_ratio_test. Test the fitted model against the model with no covariates: the statistic 2 (log_likelihood_ - log_likelihood_null_), its chi-squared p-value, and the degrees of freedom (the number of covariates). Python returns lifelines' StatisticalResult. Raises before fit.
+            %   Returns test_statistic: 2 (log_likelihood_ - log_likelihood_null_).
+            %   Returns p_value: The chi-squared tail of the statistic.
+            %   Returns degrees_of_freedom: The number of covariates.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('log_likelihood_ratio_test', varargin{:});
         end
     end

@@ -7,7 +7,7 @@ function varargout = mutual_info_regression(varargin)
 %     discrete_features: 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (str|bool|array|list, default "auto"). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     n_neighbors: Number of neighbors, 1 to 32 (int() of the value) (int|float|bool, default 3).
 %     copy: Accepted for scikit-learn compatibility (X is never modified) (bool, default true).
-%     random_state: Seed of the tie-breaking noise; None is seed 0 (int|float|bool|None, default null).
+%     random_state: Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|float|bool|None|estimator, default null).
 %     n_jobs: Accepted for scikit-learn compatibility (int|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: mi

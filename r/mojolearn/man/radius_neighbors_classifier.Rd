@@ -22,6 +22,12 @@ radius_neighbors_classifier(radius = 1.0, ..., weights = "uniform", algorithm = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{radius_neighbors()}}{Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite. Arguments: \code{radius}: Search radius; None uses the constructor's `radius` (default NULL). \code{return_distance}: Return the distances as well as the indices. `sort_results=True` requires it (default TRUE). \code{sort_results}: Sort each row by increasing distance (ties by the lower index) (default FALSE). Returns: \code{indptr}: Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values). \code{indices}: Training row indices, row after row. \code{distances}: The distances, aligned with indices; not returned when return_distance is False.}
+\item{\code{radius_neighbors_graph()}}{The radius neighbors of each query row as a sparse matrix of shape (n_queries, n_fitted_rows) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite. Arguments: \code{radius}: Search radius; None uses the constructor's `radius` (default NULL). \code{mode}: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (default "connectivity"). \code{sort_results}: Store each row's entries by increasing distance (default FALSE). Returns: \code{indptr}: Row starts of the CSR graph (n_queries + 1 values). \code{indices}: Column (training row) indices of the stored entries. \code{data}: 1.0 for every neighbor ('connectivity') or its distance ('distance').}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- radius_neighbors_classifier()

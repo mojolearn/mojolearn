@@ -82,12 +82,30 @@ classdef Worker < mojolearn.Model
         end
 
         function varargout = run(obj, varargin)
-            %RUN  The Python method run.
+            %RUN  The Python method run. Connect to the coordinator at address (retrying for connect_timeout seconds) and serve it until it says done: each step, compute the gradients of this worker's logical shards from batches on its trainer (folding them along the chain when chained is True, else sending them), apply the agreed folded gradient with the step's learning rate (lr_for_step, or the trainer's), and commit the step: its losses and hashes are kept for drain_events, appended to log_path when given, checked against expected_commits when given, and a checkpoint is written to checkpoint_dir after the steps in checkpoint_steps. Returns the number of steps committed. Raises CrossVendorMismatch when a committed step differs from expected_commits or the coordinator refuses the group, and an error when a frame waits past timeout.
+            %   Returns committed: The steps committed.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = drain_events(obj, varargin)
-            %DRAIN_EVENTS  The Python method drain_events.
+            %DRAIN_EVENTS  The Python method drain_events. The steps committed since the last drain, one row each, as parallel arrays (a list of event dicts in Python): the step, its hashes, losses, learning rate, timings and checkpoint; the kept list is emptied.
+            %   Returns step: Each row's committed step.
+            %   Returns state: Each row's agreed state hash.
+            %   Returns total_sha256: Each row's SHA-256 of the folded gradient.
+            %   Returns losses: Each row's shard losses in logical order (rows x logical shards).
+            %   Returns hash_scheme: Each row's hash scheme.
+            %   Returns state_sha256: Each row's SHA-256 of the committed state.
+            %   Returns gradient_sha256: Each row's SHA-256 of the applied gradient.
+            %   Returns lr_f32_hex: Each row's float32 learning rate as hexadecimal bits.
+            %   Returns losses_f32_hex: Each row's float32 shard losses as hexadecimal bits (rows x logical shards).
+            %   Returns hash_seconds: Each row's seconds spent hashing.
+            %   Returns seconds: Each row's seconds for the whole step.
+            %   Returns checkpoint_path: Each row's checkpoint file ('' when none was written).
+            %   Returns checkpoint_sha256: Each row's SHA-256 of that checkpoint ('' when none).
+            %   Returns checkpoint_seconds: Each row's seconds spent writing it (NaN when none).
+            %   Returns expected_mismatch: Each row's name of the first field that differs from expected_commits (''
+            %     when none differs).
+            %   Returns total_bytes: With retain_gradients, each row's applied summed gradient (rows x n_total).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('drain_events', varargin{:});
         end
     end

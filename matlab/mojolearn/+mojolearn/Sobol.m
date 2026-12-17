@@ -9,7 +9,7 @@ classdef Sobol < mojolearn.Model
 %     scramble: Scramble the points (a random linear matrix scramble and a digital shift drawn from seed) (bool, default true).
 %     bits: 32 (None means 32) (int|None, default null).
 %     optimization: Only None (str|None, default null).
-%     seed: Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text (int|str|None, default null).
+%     seed: Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     device: Where the points are computed (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, random_base2, reset, fast_forward
 %   Fitted attributes (properties): num_generated
@@ -30,22 +30,29 @@ classdef Sobol < mojolearn.Model
         end
 
         function varargout = random(obj, varargin)
-            %RANDOM  The Python method random (keywords: n).
+            %RANDOM  The Python method random (keywords: n). The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far.
+            %   n: The number of points (int, default 1).
+            %   Returns points: The next n points.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end
 
         function varargout = random_base2(obj, varargin)
-            %RANDOM_BASE2  The Python method random_base2 (keywords: m).
+            %RANDOM_BASE2  The Python method random_base2 (keywords: m). The next 2**m points of the Sobol sequence, float32 of shape (2**m, d); the total drawn must stay a power of two to keep the sequence's balance properties.
+            %   m: The next 2**m points; the total drawn must stay a power of two (int, required).
+            %   Returns points: The next 2**m points.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random_base2', varargin{:});
         end
 
         function varargout = reset(obj, varargin)
-            %RESET  The Python method reset.
+            %RESET  The Python method reset. Go back to the first point of the sequence. Returns the engine.
+            %   Returns num_generated: 0: back at the first point (Python returns the object).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('reset', varargin{:});
         end
 
         function varargout = fast_forward(obj, varargin)
-            %FAST_FORWARD  The Python method fast_forward (keywords: n).
+            %FAST_FORWARD  The Python method fast_forward (keywords: n). Skip the next `n` points of the sequence. Returns the engine.
+            %   n: Points to skip (int, required).
+            %   Returns num_generated: The position after the skip (Python returns the object).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fast_forward', varargin{:});
         end
     end

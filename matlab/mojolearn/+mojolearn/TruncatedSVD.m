@@ -11,7 +11,7 @@ classdef TruncatedSVD < mojolearn.Model
 %     n_iter: Power iterations for 'randomized' (int|str, default 5).
 %     n_oversamples: Extra random vectors for 'randomized' (int, default 10).
 %     power_iteration_normalizer: Normalizer between power iterations for 'randomized' (str, default "auto").
-%     random_state: Seed for 'randomized' (int|None, default null).
+%     random_state: Seed for 'randomized'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     tol: Only 0.0 is accepted (it is ARPACK's tolerance) (float, default 0.0).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -64,7 +64,9 @@ classdef TruncatedSVD < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: the class name in lower case followed by the column number from 0, one per row of components_ (pca0, pca1, ... for PCA). input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

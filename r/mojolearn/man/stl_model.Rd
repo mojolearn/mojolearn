@@ -25,6 +25,11 @@ stl_model(endog, period = NULL, seasonal = 7, trend = NULL, low_pass = NULL,
 \item{device}{Where the decomposition runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Decompose the constructor's endog into seasonal, trend and residual parts by STL: inner_iter passes of the seasonal and trend Loess smoothers inside outer_iter robustness passes (robust=True reweights the points by their residuals). Returns a DecomposeResult whose observed, seasonal, trend, resid and weights arrays have endog's shape (one row per series); observed = seasonal + trend + resid. Arguments: \code{inner_iter}: Inner loop iterations. None uses 2 when ``robust`` and 5 otherwise (default NULL). \code{outer_iter}: Outer (robustness) iterations. None uses 15 when ``robust`` and 0 otherwise (default NULL).}
+}
+}
 \examples{
 print(args(stl_model))
 }

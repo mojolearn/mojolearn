@@ -167,12 +167,15 @@ classdef MixedLM < mojolearn.Model
         end
 
         function varargout = conf_int(obj, varargin)
-            %CONF_INT  The Python method conf_int (keywords: alpha).
+            %CONF_INT  The Python method conf_int (keywords: alpha). Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.
+            %   alpha: The intervals cover each coefficient with level 1 - alpha (float, default 0.05).
+            %   Returns conf_int: Lower and upper bounds of the fixed effects.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conf_int', varargin{:});
         end
 
         function varargout = cov_params(obj, varargin)
-            %COV_PARAMS  The Python method cov_params.
+            %COV_PARAMS  The Python method cov_params. The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit.
+            %   Returns cov_params: scale * (X' V^-1 X)^-1.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('cov_params', varargin{:});
         end
     end

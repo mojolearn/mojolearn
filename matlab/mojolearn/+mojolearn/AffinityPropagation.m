@@ -13,7 +13,7 @@ classdef AffinityPropagation < mojolearn.Model
 %     preference: Preference of each row to be an exemplar (a scalar, one per row, or None for the median similarity) (float|array|None, default null).
 %     affinity: 'euclidean' (negative squared distances) or 'precomputed' (X is the similarity matrix) (str, default "euclidean").
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool, default false).
-%     random_state: Non-negative seed; None is 0 (int|None, default null).
+%     random_state: Non-negative seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): cluster_centers_, cluster_centers_indices_, labels_, affinity_matrix_, message_diag_, n_iter_, n_features_in_

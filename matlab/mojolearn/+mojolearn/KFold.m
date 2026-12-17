@@ -8,7 +8,7 @@ classdef KFold < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     n_splits: Number of folds, at least 2 (int, default 5).
 %     shuffle: Shuffle the rows before splitting into folds (bool, default false).
-%     random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError (int|None, default null).
+%     random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device (int|None|estimator, default null).
 %     device: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: split, get_n_splits
 %
@@ -20,12 +20,19 @@ classdef KFold < mojolearn.Model
         end
 
         function varargout = split(obj, varargin)
-            %SPLIT  The Python method split (keywords: groups).
+            %SPLIT  The Python method split (keywords: groups). The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.
+            %   groups: Group labels of the rows (read by the group splitters only) (array|list|str|None, default null).
+            %   Returns train: Every split's train rows, end to end, in split order.
+            %   Returns train_ends: Where each split's train rows end in train.
+            %   Returns test: Every split's test rows, end to end, in split order.
+            %   Returns test_ends: Where each split's test rows end in test.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('split', varargin{:});
         end
 
         function varargout = get_n_splits(obj, varargin)
-            %GET_N_SPLITS  The Python method get_n_splits (keywords: groups).
+            %GET_N_SPLITS  The Python method get_n_splits (keywords: groups). The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.
+            %   groups: Group labels (read by the group-out splitters only) (array|list|str|None, default null).
+            %   Returns n_splits: The number of splitting iterations, one exact int64.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_n_splits', varargin{:});
         end
     end

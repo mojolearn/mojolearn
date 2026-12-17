@@ -10,7 +10,7 @@ classdef PolynomialCountSketch < mojolearn.Model
 %     degree: Degree of the polynomial kernel (int, default 2).
 %     coef0: Constant term of the polynomial kernel (float, default 0).
 %     n_components: Dimension of the output feature space (int, default 100).
-%     random_state: Seed of the hash draws; None: seed 0 (int|None, default null).
+%     random_state: Seed of the hash draws; None: seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): indexHash_, bitHash_, n_features_in_
@@ -41,7 +41,9 @@ classdef PolynomialCountSketch < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Input feature names (their number must be n_features_in_); None gives x0, x1, 
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

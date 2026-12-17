@@ -59,17 +59,20 @@ classdef OAS < mojolearn.Model
         end
 
         function varargout = mahalanobis(obj, varargin)
-            %MAHALANOBIS  The Python method mahalanobis.
+            %MAHALANOBIS  The Python method mahalanobis. The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mahalanobis', varargin{:});
         end
 
         function varargout = error_norm(obj, varargin)
-            %ERROR_NORM  The Python method error_norm (keywords: norm, scaling, squared).
+            %ERROR_NORM  The Python method error_norm (keywords: norm, scaling, squared). The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.
+            %   norm: 'frobenius' or 'spectral' (str, default "frobenius").
+            %   scaling: Divide the squared norm by the number of features (bool, default true).
+            %   squared: Return the squared norm (else its square root) (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('error_norm', varargin{:});
         end
 
         function varargout = get_precision(obj, varargin)
-            %GET_PRECISION  The Python method get_precision.
+            %GET_PRECISION  The Python method get_precision. The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_precision', varargin{:});
         end
     end

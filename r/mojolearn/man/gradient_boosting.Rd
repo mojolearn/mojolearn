@@ -29,7 +29,7 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{learning_rate}{None under SymmetricTree is CatBoost's GPU auto-selection (default NULL).}
 \item{l2_leaf_reg}{None takes the loss's CatBoost default: 3.0, and 0 for YetiRank (default NULL).}
 \item{border_count}{Quantization bins per numeric feature (default 128).}
-\item{random_state}{Random seed (default 0).}
+\item{random_state}{Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{loss_alpha}{Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha (default NULL).}
 \item{loss_q}{Lq's q (default NULL).}
 \item{loss_delta}{Huber's delta (default NULL).}
@@ -79,6 +79,16 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{eval_set}: Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model (default NULL). \code{group_id}: One query id per row (integers or strings); rows of a query are consecutive (default NULL). \code{subgroup_id}: Not read by any loss; refused by name (default NULL). \code{pairs}: PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id (default NULL). \code{pairs_weight}: One weight per pair, default 1.0 (default NULL). \code{eval_at}: For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30) (default NULL).}
+\item{\code{predict()}}{The raw scores of the model for the rows of `X`: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid); predict_proba and predict_classes apply it. Raises NotFittedError before fit, and an error when X has another number of features than the fit saw.}
+\item{\code{predict_proba()}}{The class probabilities of a classification model for the rows of `X`. A binary loss (Logloss, CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score); MultiClass gives float32 rows of one column per class (the softmax of the scores), and MultiClassOneVsAll one independent sigmoid per class, so its rows need not sum to 1. Any other loss raises an error naming the loss: use predict and apply the link yourself. Raises NotFittedError before fit.}
+\item{\code{predict_classes()}}{The predicted class code of each row of `X`, an int64 array of length n_samples: the column of the largest predict_proba value (the first such column on a tie), so codes run from 0 to n_classes - 1. Only a classification loss (Logloss, CrossEntropy, MultiClass, MultiClassOneVsAll) has classes; any other loss raises an error naming it. Raises NotFittedError before fit.}
+\item{\code{get_tree_leaf_counts()}}{The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Returns: \code{leaf_counts}: The number of leaves of each tree.}
+\item{\code{get_leaf_values()}}{Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Returns: \code{leaf_values}: The stored leaf values, tree-major then leaf-major.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- gradient_boosting()

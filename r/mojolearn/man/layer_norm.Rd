@@ -17,6 +17,16 @@ layer_norm(normalized_shape, eps = 1e-05, elementwise_affine = TRUE, bias = TRUE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{forward()}}{Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them. Returns float32 in x's shape; the input is kept for `backward`.}
+\item{\code{call()}}{Calling the layer, `layer(x)`, is `forward(x)`.}
+\item{\code{backward()}}{Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`. Raises when no forward came before it.}
+\item{\code{to_device()}}{Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device; on a CPU installation the tensor holds the values on the host. Returns the tensor. Arguments: \code{a}: The host array to upload; converted to float32 (float64 raises). \code{session}: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session) (default NULL). Returns: \code{tensor}: A new tensor of the session holding the array, in its shape.}
+\item{\code{forward_tensor()}}{The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., *normalized_shape), and the output is a new tensor of that session. `x` and the row statistics are kept on the device for the next backward, so `x` must stay unchanged until then. Arguments: \code{x}: A tensor id of `session`, (..., *normalized_shape) (required). \code{session}: The ops.Session that holds x (default NULL). Returns: \code{y}: A new tensor of the session: the normalized output, in x's shape.}
+\item{\code{backward_tensor()}}{The backward after a forward of a device tensor: `dy` is given as a tensor of the forward's session (`dy_tensor`) or as a host array, and `dx` is returned as a new tensor of that session; `weight_grad` and `bias_grad` are set as host arrays. A different session raises. Arguments: \code{dy}: The gradient of the loss with respect to the forward's output as a host array, in its shape; give it or dy_tensor. \code{dy_tensor}: dy as a device tensor: a tensor id of the forward's session (default NULL). \code{session}: The ops.Session of dy_tensor; None: the forward's (another session is refused) (default NULL). Returns: \code{dx}: A new tensor of the forward's session: the gradient with respect to x, in x's shape.}
+}
+}
 \examples{
 print(args(layer_norm))
 }

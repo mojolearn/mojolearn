@@ -12,12 +12,17 @@ ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20,
 \item{n_probes}{Number of lists scanned per query; in [1, n_lists] (required).}
 \item{n_neighbors}{Neighbors `search` returns per query (default 8).}
 \item{kmeans_n_iters}{k-means iterations of the coarse quantizer (default 20).}
-\item{random_state}{Seed of the k-means initialization and the random rotation (default 0).}
+\item{random_state}{Seed of the k-means initialization and the random rotation. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{search()}}{Find approximately the n_neighbors nearest indexed rows of each query: the query is compared with the n_probes lists whose centers are nearest it, and each row of those lists is scored by the squared Euclidean distance estimated from its one-bit code, residual norm and correction factor. queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, and sets n_candidates_. Raises ValueError before fit, when the queries' width differs from the index's, or when n_probes is not in [1, n_lists]. Arguments: \code{filter}: One flag per indexed row; a row flagged False is never returned. Returns: \code{distances}: Approximate distances to the neighbors, ascending; a query whose probed lists hold fewer than k rows is padded with inf. \code{indices}: Row ids of the neighbors (-1 in a padded slot).}
+}
+}
 \examples{
 print(args(ivf_ra_bit_q_index))
 }

@@ -16,6 +16,14 @@ warmup_cosine_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{lr_at()}}{The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Arguments: \code{t}: One-based step (required). Returns: \code{lr}: The float32 rate as Python's float.}
+\item{\code{lr_values()}}{The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Arguments: \code{n}: Number of steps from 1 (required). Returns: \code{values}: lr_at(1) .. lr_at(n), float32.}
+\item{\code{bits_at()}}{The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Arguments: \code{t}: One-based step (required). Returns: \code{bits}: lr_at(t)'s float32 bit pattern.}
+\item{\code{config()}}{The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'. Returns: \code{kind}: 'cosine', the schedule's kind. \code{peak_lr}: peak_lr as stored (float32-rounded). \code{warmup_steps}: warmup_steps. \code{total_steps}: total_steps, or None when it was not given. \code{min_lr}: min_lr as stored (float32-rounded). \code{device}: The device as constructed (None when not given).}
+}
+}
 \examples{
 print(args(warmup_cosine_lr))
 }

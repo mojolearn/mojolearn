@@ -17,7 +17,7 @@ classdef SVC < mojolearn.Model
 %     nochange_steps: Stop when the objective has not changed for this many steps (int, default 1000).
 %     verbose: Only False is accepted (bool, default false).
 %     output_type: Only None is accepted: results are mojolearn Arrays (None, default null).
-%     random_state: Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True (int|None, default null).
+%     random_state: Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     class_weight: Per-class multipliers of C: a dict of label to weight, 'balanced', or None (str|dict|None, default null).
 %     decision_function_shape: 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (str, default "ovr").
 %     probability: Fit Platt's sigmoid per class pair so that predict_proba is available (bool, default false).
@@ -97,12 +97,12 @@ classdef SVC < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_[1]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = predict_log_proba(obj, varargin)
-            %PREDICT_LOG_PROBA  The Python method predict_log_proba.
+            %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_proba', varargin{:});
         end
     end

@@ -12,7 +12,7 @@ classdef MoEBlock < mojolearn.Model
 %     top_k: Experts per token; 1 <= top_k <= num_experts (int, default 2).
 %     norm_topk_prob: Renormalize the kept routing probabilities (bool, default true).
 %     hidden_act: Expert activation; only 'silu' (str, default "silu").
-%     random_state: Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (int|None, default 0).
+%     random_state: Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default 0).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, load_state_dict, set_weights, to_device, forward_tensor, backward_tensor
@@ -94,37 +94,60 @@ classdef MoEBlock < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights. Returns float32 in x's shape and sets the routing attributes (the chosen experts and their weights) for inspection and for `backward`.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. The gradients of the block at input `x` given `dy`, the gradient of a loss with respect to its output (x's shape). Returns `dx` (float32, x's shape) and stores router_grad_, gate_up_proj_grad_ and down_proj_grad_ on the block, with the routing attributes of `x`.
+            %   x: The block's input, (..., hidden_size); converted to float32.
+            %   dy: The gradient of the loss with respect to the block's output, in x's shape.
+            %   Returns dx: The gradient with respect to x, float32 in x's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict.
+            %LOAD_STATE_DICT  The Python method load_state_dict. Replace the block's weights from the mapping `sd`: the keys `router`, `gate_up_proj` and `down_proj` are required and other keys are ignored. Returns the block.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = set_weights(obj, varargin)
-            %SET_WEIGHTS  The Python method set_weights.
+            %SET_WEIGHTS  The Python method set_weights. Assign any of the three weights, `router`, `gate_up_proj` and `down_proj`, each kept as a float32 copy. The shape is checked at the next forward or backward, which raises for a shape that is not the block's. Returns the block.
+            %   router: The router's weight, (num_experts, hidden_size); left out, unchanged.
+            %   gate_up_proj: The experts' gate and up projections, (num_experts, 2 * intermediate_size, hidden_size);
+            %     left out, unchanged.
+            %   down_proj: The experts' down projections, (num_experts, hidden_size, intermediate_size); left out,
+            %     unchanged.
+            %   Returns self: The layer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_weights', varargin{:});
         end
 
         function varargout = to_device(obj, varargin)
-            %TO_DEVICE  The Python method to_device (keywords: session).
+            %TO_DEVICE  The Python method to_device (keywords: session). Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device. Returns the tensor.
+            %   a: The host array to upload; converted to float32.
+            %   session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session)
+            %     (estimator|None, default null).
+            %   Returns tensor: A new tensor of the session holding the array, in its shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to_device', varargin{:});
         end
 
         function varargout = forward_tensor(obj, varargin)
-            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session).
+            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session). The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., hidden_size), and the output is a new tensor of that session. The routing results stay on the device until a routing attribute is read.
+            %   x: A tensor id of `session`, (..., hidden_size) (int, required).
+            %   session: The ops.Session that holds x (estimator|None, default null).
+            %   Returns y: A new tensor of the session: the block's output, in x's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward_tensor', varargin{:});
         end
 
         function varargout = backward_tensor(obj, varargin)
-            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: x, dy_tensor, session).
+            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: x, dy_tensor, session). The backward of a device tensor `x` of the ops `session`, with `dy` given as a tensor of the session (`dy_tensor`) or as a host array. Returns `dx` as a new tensor of the session; the weight gradients and the routing attributes are set on the block as host arrays.
+            %   dy: The gradient of the loss with respect to the block's output as a host array, in x's shape; give it
+            %     or dy_tensor.
+            %   x: A tensor id of `session` (int, required).
+            %   dy_tensor: dy as a device tensor: a tensor id of `session` (int|None, default null).
+            %   session: The ops.Session that holds x and dy (estimator|None, default null).
+            %   Returns dx: A new tensor of the session: the gradient with respect to x, in x's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward_tensor', varargin{:});
         end
     end

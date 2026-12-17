@@ -24,13 +24,23 @@ halving_random_search_cv(estimator, param_distributions, ..., n_candidates = "ex
 \item{refit}{As in HalvingGridSearchCV (default TRUE).}
 \item{error_score}{As in HalvingGridSearchCV (default NaN).}
 \item{return_train_score}{As in HalvingGridSearchCV (default TRUE).}
-\item{random_state}{Seed for the candidates' draw and the subsamples (Mojolearn's counter-based generator); None uses a fixed seed (default NULL).}
+\item{random_state}{Seed for the candidates' draw and the subsamples (Mojolearn's counter-based generator); None uses a fixed seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_jobs}{As in HalvingGridSearchCV (default NULL).}
 \item{verbose}{Accepted for compatibility; nothing is printed (default 0).}
 \item{device}{As in HalvingGridSearchCV. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Search by successive halving over n_candidates candidates drawn from param_distributions (seeded by random_state): every candidate is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached. Every round's scores go to cv_results_; the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator. Arguments: \code{groups}: Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row (default NULL).}
+\item{\code{predict()}}{best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.}
+\item{\code{decision_function()}}{best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.}
+\item{\code{transform()}}{best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.}
+\item{\code{score()}}{The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.}
+}
+}
 \examples{
 print(args(halving_random_search_cv))
 }

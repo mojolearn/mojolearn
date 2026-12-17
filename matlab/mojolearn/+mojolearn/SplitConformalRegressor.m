@@ -11,7 +11,7 @@ classdef SplitConformalRegressor < mojolearn.Model
 %     prefit: True: the estimator is already fitted and fit is not called (bool, default true).
 %     n_jobs: Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism (int|None, default null).
 %     verbose: Accepted for MAPIE compatibility (int, default 0).
-%     random_state: Accepted for MAPIE compatibility (the split method draws nothing) (int|None, default null).
+%     random_state: Accepted for MAPIE compatibility (the split method draws nothing). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: conformalize, predict_interval
 %   Fitted attributes (properties): conformity_scores_, estimator_
@@ -37,12 +37,27 @@ classdef SplitConformalRegressor < mojolearn.Model
         end
 
         function varargout = conformalize(obj, varargin)
-            %CONFORMALIZE  The Python method conformalize (keywords: predict_params).
+            %CONFORMALIZE  The Python method conformalize (keywords: predict_params). Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite.
+            %   X_conformalize: The conformalization rows, shape (n_conformalize, n_features), held out from training,
+            %     every value finite.
+            %   y_conformalize: The true targets (class labels for a classifier) of the conformalization rows, one per
+            %     row of X_conformalize.
+            %   predict_params_arrays: The array entries of predict_params, each named by its key and passed to the
+            %     underlying model's predict.
+            %   predict_params: Keyword arguments of the estimator's predict (dict|None, default null).
+            %   Returns self: The estimator itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conformalize', varargin{:});
         end
 
         function varargout = predict_interval(obj, varargin)
-            %PREDICT_INTERVAL  The Python method predict_interval (keywords: minimize_interval_width, allow_infinite_bounds).
+            %PREDICT_INTERVAL  The Python method predict_interval (keywords: minimize_interval_width, allow_infinite_bounds). Prediction intervals for the rows of X: each row's prediction -/+ the conformalized absolute-residual quantile of each confidence_level. Returns (y_pred, y_pred_intervals): the fitted model's predictions, in its own dtype, and a float64 array of shape (n_samples, 2, n_confidence_levels) holding the lower and upper ends. When a level needs more conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize, or when confidence_level changed after it.
+            %   X: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on.
+            %   minimize_interval_width: Has no effect for the absolute score, whose interval is symmetric and already
+            %     the narrowest (bool, default false).
+            %   allow_infinite_bounds: When a level needs more conformalization rows than were given, True returns
+            %     infinite bounds and False the largest score (bool, default false).
+            %   Returns y_pred: The estimator's predictions.
+            %   Returns y_pred_intervals: (n_samples, 2, n_confidence_levels) intervals.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_interval', varargin{:});
         end
     end

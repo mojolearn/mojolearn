@@ -5,7 +5,7 @@
 \description{Gaussian mixture model fitted by expectation-maximization. The estimator GaussianMixture of the mojolearn core.}
 \usage{
 gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001,
-    reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = 0,
+    reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = NULL,
     n_init = 1, warm_start = FALSE, means_init = NULL, weights_init = NULL,
     precisions_init = NULL, ..., numeric_mode = NULL, device = NULL)
 }
@@ -16,7 +16,7 @@ gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001,
 \item{reg_covar}{Added to the diagonal of each covariance (default 1e-06).}
 \item{max_iter}{Maximum number of EM iterations (default 100).}
 \item{init_params}{How the responsibilities are initialized (default "kmeans").}
-\item{random_state}{Seed for initialization and for `sample` (default 0).}
+\item{random_state}{Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_init}{Number of initializations; the best one is kept (default 1).}
 \item{warm_start}{Start from the previous fit's solution when the shape and covariance type match (default FALSE).}
 \item{means_init}{Initial means (default NULL).}
@@ -27,6 +27,15 @@ gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{score_samples()}}{The log-likelihood of each row of `X` under the fitted mixture, log of the sum over components of weight times Gaussian density, as a float32 array of shape (n_samples,). Raises when the model is not fitted.}
+\item{\code{score()}}{The mean log-likelihood per row of `X` under the fitted mixture, a float. `y` is ignored and no sample weights are taken. Raises when the model is not fitted.}
+\item{\code{bic()}}{The Bayesian information criterion of the fitted mixture on `X`: -2 times the total log-likelihood of `X` plus the number of free parameters times log(n_samples), a float; lower is better. Raises when the model is not fitted.}
+\item{\code{aic()}}{The Akaike information criterion of the fitted mixture on `X`: -2 times the total log-likelihood of `X` plus 2 times the number of free parameters, a float; lower is better. Raises when the model is not fitted.}
+\item{\code{sample()}}{Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. With `random_state` None every call draws new rows. Every fitted model samples, whatever its covariance_type, init_params, n_init, warm_start or starting values: a model whose precision factors are tied, diagonal or spherical draws as the full model with the same parameters. Raises when the model is not fitted and when `n_samples` is below 1. Arguments: \code{n_samples}: Number of rows to draw; below 1 is refused (default 1). Returns: \code{x}: The drawn rows, grouped by component in ascending order. \code{y}: The component each row was drawn from.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- gaussian_mixture()

@@ -116,27 +116,37 @@ classdef WeibullAFTFitter < mojolearn.Model
         end
 
         function varargout = predict_survival_function(obj, varargin)
-            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times).
+            %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times). Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
+            %   times: Times to read (sorted ascending in the result); None uses timeline_ (float|array|None, default
+            %     null).
+            %   Returns survival: n_times x n_rows survival probabilities.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
 
         function varargout = predict_cumulative_hazard(obj, varargin)
-            %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times).
+            %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times). Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.
+            %   times: Times to read (sorted ascending in the result); None uses timeline_ (float|array|None, default
+            %     null).
+            %   Returns cumulative_hazard: n_times x n_rows cumulative hazards.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard', varargin{:});
         end
 
         function varargout = predict_percentile(obj, varargin)
-            %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p).
+            %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p). Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.
+            %   p: Survival probability in (0, 1) (float, default 0.5).
+            %   Returns percentile: Time at which each row's survival falls to p.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_percentile', varargin{:});
         end
 
         function varargout = predict_median(obj, varargin)
-            %PREDICT_MEDIAN  The Python method predict_median.
+            %PREDICT_MEDIAN  The Python method predict_median. Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.
+            %   Returns median: Median survival time of each row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_median', varargin{:});
         end
 
         function varargout = predict_expectation(obj, varargin)
-            %PREDICT_EXPECTATION  The Python method predict_expectation.
+            %PREDICT_EXPECTATION  The Python method predict_expectation. Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.
+            %   Returns expectation: Expected survival time of each row (inf where infinite).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_expectation', varargin{:});
         end
     end

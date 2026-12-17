@@ -11,12 +11,18 @@ min_cov_det(..., store_precision = TRUE, assume_centered = FALSE, support_fracti
 \item{store_precision}{Publish `precision_` (the precision is always computed) (default TRUE).}
 \item{assume_centered}{Take the location as zero (default FALSE).}
 \item{support_fraction}{Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2 (default NULL).}
-\item{random_state}{Seed of the random subsets (default NULL).}
+\item{random_state}{Seed of the random subsets. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{mahalanobis()}}{The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.}
+\item{\code{get_precision()}}{The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- min_cov_det()

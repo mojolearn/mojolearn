@@ -11,7 +11,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
 %     learning_rate: As in GradientBoosting (float|None, default null).
 %     l2_leaf_reg: As in GradientBoosting (float|None, default null).
 %     border_count: As in GradientBoosting (int, default 128).
-%     random_state: As in GradientBoosting (int, default 0).
+%     random_state: As in GradientBoosting. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     leaf_estimation_method: As in GradientBoosting (str|None, default null).
 %     leaf_estimation_iterations: As in GradientBoosting (int|None, default null).
 %     bootstrap_type: As in GradientBoosting (str|None, default null).
@@ -122,7 +122,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. The raw score of the model for each row of `X`, a float32 array of length n_samples: the log-odds of the second class of classes_, so a positive value predicts classes_[1]. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end

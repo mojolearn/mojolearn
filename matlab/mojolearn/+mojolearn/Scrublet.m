@@ -14,7 +14,7 @@ classdef Scrublet < mojolearn.Model
 %     gene_mask: The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene (array|None, default null).
 %     log_transform: Take ``log10(1 + x)`` of the normalized counts before standardizing (bool, default false).
 %     threshold: The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram (float|None, default null).
-%     random_state: Seed of the doublet simulation (int, default 0).
+%     random_state: Seed of the doublet simulation. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     device: Where the detector runs: ``'cpu'``, a GPU, or None for the default device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): numeric_mode_, n_features_in_, threshold_, detected_doublet_rate_, detectable_doublet_fraction_, overall_doublet_rate_, n_neighbors_, doublet_scores_, doublet_errors_, doublet_scores_sim_, doublet_errors_sim_, z_scores_, doublet_parents_, predicted_doublets_
 %

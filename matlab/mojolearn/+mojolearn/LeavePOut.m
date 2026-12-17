@@ -18,17 +18,25 @@ classdef LeavePOut < mojolearn.Model
         end
 
         function w = split(obj, varargin)
-            %SPLIT  The Python method split (keywords: groups). Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), 4096 splits read at a time (split_window); w.Count from get_n_splits; m.apply_method('split', ...) answers them all.
+            %SPLIT  The Python method split (keywords: groups). The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time. Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), 4096 splits read at a time (split_window); w.Count from get_n_splits; m.apply_method('split', ...) answers them all.
             w = mojolearn.Windows(obj, 'split_window', 'get_n_splits', 4096, varargin);
         end
 
         function varargout = split_window(obj, varargin)
-            %SPLIT_WINDOW  The Python method split_window (keywords: start, count).
+            %SPLIT_WINDOW  The Python method split_window (keywords: start, count). The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row), as a list of (train, test) pairs. split iterates these windows.
+            %   start: The position of the window's first split in split's order (int, required).
+            %   count: The most splits the window holds (cut at the last split) (int, required).
+            %   Returns train: The window's splits' train rows, end to end, in split order.
+            %   Returns train_ends: Where each of the window's splits' train rows end in train.
+            %   Returns test: The window's splits' test rows, end to end, in split order.
+            %   Returns test_ends: Where each of the window's splits' test rows end in test.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('split_window', varargin{:});
         end
 
         function varargout = get_n_splits(obj, varargin)
-            %GET_N_SPLITS  The Python method get_n_splits (keywords: groups).
+            %GET_N_SPLITS  The Python method get_n_splits (keywords: groups). The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.
+            %   groups: Ignored; accepted for scikit-learn compatibility (array|list|str|None, default null).
+            %   Returns n_splits: The number of splitting iterations, one exact int64.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_n_splits', varargin{:});
         end
     end

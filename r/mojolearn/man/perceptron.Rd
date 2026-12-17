@@ -21,7 +21,7 @@ perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept =
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{eta0}{The constant learning rate (default 1.0).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
-\item{random_state}{The seed of the row shuffle; None is seed 0 (default 0).}
+\item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{early_stopping}{Only False is supported (default FALSE).}
 \item{validation_fraction}{Accepted for scikit-learn compatibility; unused (early_stopping is not implemented) (default 0.1).}
 \item{n_iter_no_change}{Epochs without improvement before stopping (default 5).}

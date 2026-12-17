@@ -15,6 +15,11 @@ reference_sharded_neighbors(estimator, ..., devices = c(0.0),
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{kneighbors()}}{The `n_neighbors` nearest fitted rows to each row of X (the estimator's n_neighbors when None), searched over every GPU's block and merged. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, indices into the fitted data; only the indices when `return_distance` is False. Arguments: \code{n_neighbors}: Number of neighbors; None uses the estimator's n_neighbors (default NULL). \code{return_distance}: Also return the distances (default TRUE). Returns: \code{distances}: Distance to each neighbor, nearest first; not returned when return_distance is False. \code{indices}: Row indices of the neighbors into the fitted data, nearest first.}
+}
+}
 \examples{
 print(args(reference_sharded_neighbors))
 }

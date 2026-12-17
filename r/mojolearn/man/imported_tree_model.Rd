@@ -16,6 +16,11 @@ imported_tree_model(model_file = NULL, ..., model_str = NULL, format = "auto",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The imported model's prediction for each row of X, as its source library gives it: the transformed output by the model's objective (probabilities for a classifier objective, the class for multi:softmax), or the raw margins with output_margin (raw_score); with pred_leaf each row's leaf index in every tree (int32); with pred_contribs the exact TreeSHAP contributions with the bias last; with pred_interactions the SHAP interaction values. iteration_range, or start_iteration and num_iteration, limit the trees used; missing names an extra missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output, or the leaf ids or contributions per row (flattened per row through C). Raises ValueError when X does not have n_features_in_ columns and validate_features is True, and RuntimeError after close. Arguments: \code{output_margin}: Return the raw margins (default FALSE). \code{pred_leaf}: Return each row's leaf index in every tree (default FALSE). \code{iteration_range}: XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration (default NULL). \code{raw_score}: LightGBM's word for output_margin (default FALSE). \code{start_iteration}: LightGBM's first iteration to use (default 0). \code{num_iteration}: Iterations to use; None, or 0 or less, uses every remaining one (default NULL). \code{missing}: An XGBoost model's extra missing value (NaN is always missing) (default NaN). \code{pred_contribs}: Return the exact TreeSHAP contributions (the bias last) (default FALSE). \code{pred_interactions}: Return the SHAP interaction values (default FALSE). \code{approx_contribs}: Must be False (default FALSE). \code{pred_contrib}: LightGBM's contributions layout (default FALSE). \code{validate_features}: Require exactly n_features_in_ columns (default TRUE). \code{strict_shape}: Always one column per output (default FALSE). \code{training}: Must be False (default FALSE).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- imported_tree_model()

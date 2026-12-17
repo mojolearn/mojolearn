@@ -19,6 +19,11 @@ inverse_real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangula
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__call__()}}{Synthesize real tangent vector fields on the sphere from vector spherical harmonic coefficients: x holds complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part (float32 (re, im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the theta component then the phi component. Raises ValueError when the coefficient axes are not (2, lmax, mmax). Arguments: \code{pairs}: Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (default FALSE).}
+}
+}
 \examples{
 print(args(inverse_real_vector_sht))
 }

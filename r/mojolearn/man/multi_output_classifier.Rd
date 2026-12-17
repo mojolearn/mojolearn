@@ -14,6 +14,14 @@ multi_output_classifier(estimator, ..., n_jobs = NULL, numeric_mode = NULL, devi
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit one copy of estimator per output: y has shape (n_samples, n_outputs) of class labels, and copy j is fitted on X and column j of y (sample_weight passed to each). Returns the estimator.}
+\item{\code{predict()}}{Each output's classifier's labels for the rows of X, side by side: an array of shape (n_samples, n_outputs). Raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{Each output's class probabilities for the rows of X: a list with one array per output, of shape (n_samples, n_classes of that output) (through C one array of every output's columns side by side, split by n_classes_per_output_). Needs a classifier that has predict_proba.}
+\item{\code{score()}}{The subset accuracy on X and y: the share of rows whose every output is predicted correctly. Returns a float.}
+}
+}
 \examples{
 print(args(multi_output_classifier))
 }

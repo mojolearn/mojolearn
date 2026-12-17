@@ -10,7 +10,7 @@ classdef NearestNeighborMatch < mojolearn.Model
 %     replace: Whether a control may be matched to several treated rows (bool, default false).
 %     ratio: Controls per treated row (int, default 1).
 %     shuffle: Order the treated rows by a shuffle (it decides ties between rows without replacement) (bool, default true).
-%     random_state: Seed of the shuffled order; None uses 0, so a match is reproducible (int|None, default null).
+%     random_state: Seed of the shuffled order; None uses 0, so a match is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_jobs: The host's cores are always used; must be -1 (int|None, default -1).
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: match, estimate_att, att_interval
@@ -62,17 +62,29 @@ classdef NearestNeighborMatch < mojolearn.Model
         end
 
         function varargout = match(obj, varargin)
-            %MATCH  The Python method match (keywords: treatment).
+            %MATCH  The Python method match (keywords: treatment). Match each treated row to its ratio nearest control rows on the score: match(score, treatment). score is one value per row (a propensity score, say) and treatment each row's 0 or 1. A control is eligible when its score lies within caliper * std(score) of the treated row's (no caliper when caliper is None); ties go to the smaller control row. Without replace a control is used once and the treated rows are served in row order, or in a seeded random order when shuffle is True. Returns (treated_index, control_index), two int vectors of 0-based rows, one entry per matched pair, and keeps them as treated_index_ and control_index_ with n_matched_ and caliper_. Raises ValueError for a treatment that is not binary or has one arm only, lengths that differ, or a score that is not finite.
+            %   treatment: Treatment indicator of each row (0 or 1) (array|list, required).
+            %   Returns treated_index: Row of the treated row of each matched pair.
+            %   Returns control_index: Row of the control row of each matched pair.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('match', varargin{:});
         end
 
         function varargout = estimate_att(obj, varargin)
-            %ESTIMATE_ATT  The Python method estimate_att (keywords: treatment).
+            %ESTIMATE_ATT  The Python method estimate_att (keywords: treatment). Match as match does, then estimate the average effect on the treated: estimate_att(y, score, treatment). Each matched treated row's effect is its y minus the mean y of its matched controls; the ATT is the mean of those effects and its standard error their standard deviation (ddof 1) over the square root of their count. Returns (att, stderr), two floats, and keeps them as att_ and att_stderr_ with att_pvalue_. att is NaN when no treated row is matched and stderr NaN with fewer than two. Raises ValueError without y and for the inputs match refuses.
+            %   treatment: Treatment indicator of each row (0 or 1) (array|list, required).
+            %   Returns att: Mean over matched treated rows of y minus the mean y of its controls; NaN when no treated
+            %     row is matched.
+            %   Returns stderr: Its standard error (the effects' sd, ddof 1, over sqrt of their count); NaN with fewer
+            %     than two matched treated rows.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('estimate_att', varargin{:});
         end
 
         function varargout = att_interval(obj, varargin)
-            %ATT_INTERVAL  The Python method att_interval (keywords: alpha).
+            %ATT_INTERVAL  The Python method att_interval (keywords: alpha). The normal confidence interval of the last estimate_att at level 1 - alpha: att_ -/+ the normal quantile of 1 - alpha / 2 times att_stderr_. Returns (lower, upper), two floats, NaN when the standard error is. Raises AttributeError before estimate_att and ValueError when alpha is not in (0, 1).
+            %   alpha: The interval has level 1 - alpha, 0 < alpha < 1 (float, default 0.05).
+            %   Returns lower: Lower end of the normal interval of the ATT; NaN when its standard error is (fewer than
+            %     two matched treated rows).
+            %   Returns upper: Upper end; NaN when its standard error is.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('att_interval', varargin{:});
         end
     end

@@ -21,7 +21,7 @@ linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C =
 \item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 100).}
 \item{lbfgs_memory}{Number of past updates kept by L-BFGS (default 5).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
-\item{random_state}{Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect (default NULL).}
+\item{random_state}{Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

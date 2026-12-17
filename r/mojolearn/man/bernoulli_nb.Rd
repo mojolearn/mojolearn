@@ -17,6 +17,11 @@ bernoulli_nb(..., alpha = 1.0, force_alpha = TRUE, binarize = 0.0, fit_prior = T
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_joint_log_proba()}}{The unnormalized joint log-probability log P(x, c) = log P(c) + log P(x | c) of each row of `X` for each class, a float32 array of shape (n_samples, n_classes) with columns in the order of `classes_`; subtracting each row's log-sum-exp gives `predict_log_proba`. Raises before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- bernoulli_nb()

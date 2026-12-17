@@ -44,7 +44,7 @@ nonlinear_mixed_effects_from_nmtran(control_stream, ..., device = NULL, method =
 \item{n_fim_iter}{As for the constructor (default 200).}
 \item{n_is_samples}{As for the constructor; None: the control stream's, else 5000 (default NULL).}
 \item{is_df}{As for the constructor (default 4).}
-\item{seed}{As for the constructor; None: the control stream's SEED, else 23456 (default NULL).}
+\item{seed}{As for the constructor; None: the control stream's SEED, else 23456. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{model}{Set by the control stream; refused as a keyword (default NULL).}
 \item{theta}{Set by the control stream; refused as a keyword (default NULL).}
 \item{omega}{Set by the control stream; refused as a keyword (default NULL).}

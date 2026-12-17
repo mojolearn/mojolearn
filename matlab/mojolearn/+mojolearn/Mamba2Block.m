@@ -44,52 +44,97 @@ classdef Mamba2Block < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward (keywords: state, lengths).
+            %FORWARD  The Python method forward (keywords: state, lengths). Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it.
+            %   state: None: a self-contained prefill; a Mamba2State is read and updated in place (estimator|None,
+            %     default null).
+            %   lengths: B lengths in [1, L] for a ragged batch. Not with state (list|tuple|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: state).
+            %STEP  The Python method step (keywords: state). Decode one token per sequence: `x` of shape (B, 1, d_model) or (B, d_model) continues the sequences held in `state`, which is required (allocate_state makes a fresh one) and is updated in place. Returns the block's output for that token, float32 in the shape of `x`.
+            %   state: The state, updated in place (estimator, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. The gradients of a prefill from an empty state: given the input `x` (B, L, d_model) and `grad_output`, the gradient of a loss with respect to the block's output (same shape, finite), returns the gradient with respect to `x` followed by the gradient of each weight, named and shaped as in `state_dict`. The weights are not changed.
+            %   Returns x: Gradient with respect to x.
+            %   Returns block_norm.weight: Gradient.
+            %   Returns in_proj.weight: Gradient.
+            %   Returns conv1d.weight: Gradient.
+            %   Returns conv1d.bias: Gradient.
+            %   Returns dt_bias: Gradient.
+            %   Returns A_log: Gradient.
+            %   Returns D: Gradient.
+            %   Returns norm.weight: Gradient.
+            %   Returns out_proj.weight: Gradient.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The block's weights as an ordered mapping from name to a float32 array, in the names and shapes listed below; an optional tensor the block's options leave out is empty.
+            %   Returns block_norm.weight: (d_model,)
+            %   Returns in_proj.weight: (2 * d_inner + 256 + H, d_model)
+            %   Returns conv1d.weight: (CD, 4), CD = d_inner + 256
+            %   Returns conv1d.bias: (CD,)
+            %   Returns dt_bias: (H,), H = d_inner / 64
+            %   Returns A_log: (H,)
+            %   Returns D: (H,)
+            %   Returns norm.weight: (d_inner,)
+            %   Returns out_proj.weight: (d_model, d_inner)
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters.
+            %PARAMETERS  The Python method parameters. The block's weight arrays in the order of `state_dict`, without their names; an optional tensor the block's options leave out is skipped.
+            %   Returns block_norm.weight: As state_dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters.
+            %NAMED_PARAMETERS  The Python method named_parameters. The block's weights as (name, array) pairs in the order of `state_dict`.
+            %   Returns block_norm.weight: As state_dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: strict).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: strict). Replace every weight of the block from `state_dict`, a mapping with the names and shapes `state_dict()` returns. The set must be complete (`strict` must be True), each optional tensor must be present exactly when its option is on, and a missing, extra or misshaped entry raises. Returns the block.
+            %   block_norm.weight: The block's input RMSNorm weight, float32 (d_model,).
+            %   in_proj.weight: The input projection to z, x, B, C (128 each) and the step size per head, float32 (2 *
+            %     d_inner + 256 + nheads, d_model).
+            %   conv1d.weight: The depthwise causal convolution's kernel over x, B and C, width 4, float32 (conv_dim, 4)
+            %     (PyTorch's (conv_dim, 1, 4) is taken too).
+            %   conv1d.bias: The convolution's bias, float32 (conv_dim,).
+            %   dt_bias: The step-size bias per head (before the softplus), float32 (nheads,).
+            %   A_log: The log of minus each head's scalar decay (A = -exp(A_log)), float32 (nheads,).
+            %   D: The skip connection's weight per head, float32 (nheads,).
+            %   norm.weight: The gated RMSNorm weight applied before the output projection, float32 (d_inner,).
+            %   out_proj.weight: The output projection, float32 (d_model, d_inner).
+            %   strict: Must be True (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = allocate_state(obj, varargin)
-            %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size).
+            %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size). A new zero state for `batch_size` sequences, the recurrent state (or, for a transformer block, a key and value cache of `max_tokens` positions per sequence) that `forward`, `step` and `decode_session` continue from.
+            %   batch_size: Number of sequences B (int, required).
+            %   Returns state: A zero Mamba2State.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('allocate_state', varargin{:});
         end
 
         function varargout = decode_session(obj, varargin)
-            %DECODE_SESSION  The Python method decode_session (keywords: state).
+            %DECODE_SESSION  The Python method decode_session (keywords: state). Open a decode session that keeps this block and `state` resident between calls, for repeated `step` and `decode` calls. The session holds the state until it is closed; `close` copies the state back.
+            %   state: The state to decode from (estimator, required).
+            %   Returns session: The session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_session', varargin{:});
         end
 
         function varargout = to(obj, varargin)
-            %TO  The Python method to (keywords: device, dtype, non_blocking, copy).
+            %TO  The Python method to (keywords: device, dtype, non_blocking, copy). Accepted as torch's `Module.to` is: the block itself is returned, kept in float32 on the device of this installation; the move is synchronous. A dtype other than float32 raises.
+            %   device: This library's device keeps the block (str|None, default null).
+            %   dtype: float32 only (str|None, default null).
+            %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
+            %   copy: Accepted as torch takes it; the block itself is returned (bool, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
     end

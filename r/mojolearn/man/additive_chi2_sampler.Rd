@@ -15,6 +15,11 @@ additive_chi2_sampler(..., sample_steps = 2, sample_interval = NULL, numeric_mod
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- additive_chi2_sampler()

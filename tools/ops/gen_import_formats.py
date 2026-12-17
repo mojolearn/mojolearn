@@ -89,7 +89,8 @@ SWITCHES = {"IMPORT_NMS_PADDED"}
 FAMILY_KEYS = {"model_type", "tokenizer", "note", "refused"}
 SAFETENSORS_KEYS = {"single_name", "index_name", "dtypes"}
 DTYPE_KEYS = {"dtype", "typestr", "view", "itemsize", "storage"}
-PATTERN_KEYS = {"name", "code", "spellings"}
+#: name: the public spelling of `pattern` a user may already write; property: the core's name of what it does (PATTERN_*)
+PATTERN_KEYS = {"name", "property", "code", "spellings"}
 BYTE_LM_KEYS = {"format", "tokenizer", "note", "fixed", "layer"}
 LOWERING_GATES = ("_unary_code", "_is_unary", "_is_binary", "_is_reduce", "_in_table")
 
@@ -431,7 +432,7 @@ def drift(data, root):
     if text is not None and "tokenizers" in data:
         core = {name.lower(): int(code) for name, code in
                 re.findall(r"^comptime PATTERN_([A-Z0-9_]+) = (\d+)\s*$", text, re.M)}
-        rows = {r.get("name"): r.get("code") for r in data["tokenizers"].get("patterns", []) if isinstance(r, dict)}
+        rows = {r.get("property"): r.get("code") for r in data["tokenizers"].get("patterns", []) if isinstance(r, dict)}
         if core != rows:
             problem(PRETOKENIZE, "DRIFT: its PATTERN_* codes %s differ from %s/tokenizers.json's %s"
                     % (sorted(core.items()), DATA_DIR, sorted(rows.items())))

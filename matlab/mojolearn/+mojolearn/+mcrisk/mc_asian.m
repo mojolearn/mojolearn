@@ -13,7 +13,7 @@ function varargout = mc_asian(varargin)
 %     n_steps: Averaging dates, at least 1 (int, default 252).
 %     n_paths: Paths (int, default 100000).
 %     antithetic: Antithetic sampling (bool, default false).
-%     random_state: The stream's seed (int|None, default null).
+%     random_state: The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: price, stderr, n_paths

@@ -29,7 +29,11 @@ classdef ReferenceShardedNeighbors < mojolearn.Model
         end
 
         function varargout = kneighbors(obj, varargin)
-            %KNEIGHBORS  The Python method kneighbors (keywords: n_neighbors, return_distance).
+            %KNEIGHBORS  The Python method kneighbors (keywords: n_neighbors, return_distance). The `n_neighbors` nearest fitted rows to each row of X (the estimator's n_neighbors when None), searched over every GPU's block and merged. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, indices into the fitted data; only the indices when `return_distance` is False.
+            %   n_neighbors: Number of neighbors; None uses the estimator's n_neighbors (int|None, default null).
+            %   return_distance: Also return the distances (bool, default true).
+            %   Returns distances: Distance to each neighbor, nearest first; not returned when return_distance is False.
+            %   Returns indices: Row indices of the neighbors into the fitted data, nearest first.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('kneighbors', varargin{:});
         end
     end

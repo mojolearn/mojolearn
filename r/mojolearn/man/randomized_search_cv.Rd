@@ -18,13 +18,23 @@ randomized_search_cv(estimator, param_distributions, ..., n_iter = 10, scoring =
 \item{cv}{As in GridSearchCV (default NULL).}
 \item{verbose}{Accepted for compatibility; nothing is printed (default 0).}
 \item{pre_dispatch}{Accepted for compatibility; not used (default "2*n_jobs").}
-\item{random_state}{Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule) (default NULL).}
+\item{random_state}{Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{error_score}{As in GridSearchCV (default NaN).}
 \item{return_train_score}{As in GridSearchCV (default FALSE).}
 \item{device}{As in GridSearchCV. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Search n_iter candidates drawn from param_distributions (the combinations of its lists are shuffled by random_state and the first n_iter kept, so none is drawn twice; every combination, with a warning, when there are fewer than n_iter): each is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator. Arguments: \code{groups}: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY) (default NULL).}
+\item{\code{predict()}}{best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.}
+\item{\code{decision_function()}}{best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.}
+\item{\code{transform()}}{best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.}
+\item{\code{score()}}{The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.}
+}
+}
 \examples{
 print(args(randomized_search_cv))
 }

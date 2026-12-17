@@ -12,7 +12,7 @@ classdef GaussianMixture < mojolearn.Model
 %     reg_covar: Added to the diagonal of each covariance (float, default 1e-06).
 %     max_iter: Maximum number of EM iterations (int, default 100).
 %     init_params: How the responsibilities are initialized (str, default "kmeans").
-%     random_state: Seed for initialization and for `sample` (int, default 0).
+%     random_state: Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     n_init: Number of initializations; the best one is kept (int, default 1).
 %     warm_start: Start from the previous fit's solution when the shape and covariance type match (bool, default false).
 %     means_init: Initial means (array|None, default null).
@@ -84,22 +84,25 @@ classdef GaussianMixture < mojolearn.Model
         end
 
         function varargout = score_samples(obj, varargin)
-            %SCORE_SAMPLES  The Python method score_samples.
+            %SCORE_SAMPLES  The Python method score_samples. The log-likelihood of each row of `X` under the fitted mixture, log of the sum over components of weight times Gaussian density, as a float32 array of shape (n_samples,). Raises when the model is not fitted.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = bic(obj, varargin)
-            %BIC  The Python method bic.
+            %BIC  The Python method bic. The Bayesian information criterion of the fitted mixture on `X`: -2 times the total log-likelihood of `X` plus the number of free parameters times log(n_samples), a float; lower is better. Raises when the model is not fitted.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('bic', varargin{:});
         end
 
         function varargout = aic(obj, varargin)
-            %AIC  The Python method aic.
+            %AIC  The Python method aic. The Akaike information criterion of the fitted mixture on `X`: -2 times the total log-likelihood of `X` plus 2 times the number of free parameters, a float; lower is better. Raises when the model is not fitted.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('aic', varargin{:});
         end
 
         function varargout = sample(obj, varargin)
-            %SAMPLE  The Python method sample (keywords: n_samples).
+            %SAMPLE  The Python method sample (keywords: n_samples). Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. With `random_state` None every call draws new rows. Every fitted model samples, whatever its covariance_type, init_params, n_init, warm_start or starting values: a model whose precision factors are tied, diagonal or spherical draws as the full model with the same parameters. Raises when the model is not fitted and when `n_samples` is below 1.
+            %   n_samples: Number of rows to draw; below 1 is refused (int, default 1).
+            %   Returns x: The drawn rows, grouped by component in ascending order.
+            %   Returns y: The component each row was drawn from.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sample', varargin{:});
         end
     end

@@ -12,7 +12,7 @@ classdef IsolationForest < mojolearn.Model
 %     max_features: Features per tree: an int in [1, n_features] or a float in (0, 1] (int|float, default 1.0).
 %     bootstrap: Draw each tree's subsample with replacement (bool, default false).
 %     contamination: Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores (str|float, default "auto").
-%     random_state: Seed in [0, 2**32 - 1]; None means 0 (int|None, default null).
+%     random_state: Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     warm_start: Only False is accepted (bool, default false).
 %     n_jobs: Only None is accepted (None, default null).
 %     verbose: Only False is accepted (bool, default false).
@@ -78,12 +78,12 @@ classdef IsolationForest < mojolearn.Model
         end
 
         function varargout = score_samples(obj, varargin)
-            %SCORE_SAMPLES  The Python method score_samples.
+            %SCORE_SAMPLES  The Python method score_samples. The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function.
+            %DECISION_FUNCTION  The Python method decision_function. score_samples(X) minus offset_, float64 of length n_samples: negative for a row the model calls an outlier, zero or positive for an inlier. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end

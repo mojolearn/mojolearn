@@ -15,7 +15,7 @@ classdef SGDClassifier < mojolearn.Model
 %     tol: The stopping tolerance; None never stops early (float|None, default 0.001).
 %     shuffle: Whether to shuffle the rows each epoch (bool, default true).
 %     epsilon: The width of the insensitive zone of the epsilon losses (float, default 0.1).
-%     random_state: The seed of the row shuffle; None is seed 0 (int|None, default null).
+%     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     learning_rate: The learning-rate schedule (str, default "optimal").
 %     eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (float, default 0.01).
 %     power_t: The exponent of the 'invscaling' schedule (float, default 0.5).

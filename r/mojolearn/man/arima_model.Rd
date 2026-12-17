@@ -21,6 +21,13 @@ arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood (L-BFGS, at most maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs) fitted together; exog, when given, holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for method 'css' or 'css-ml', and for an exog whose rows do not match y.}
+\item{\code{forecast()}}{Forecast every fitted series steps values past its end: forecast(steps, exog=None), steps required. exog gives the future regressors, shape (n_series, steps, n_exog), and is required when the fit had exog and refused when it had none. Returns a float32 array of shape (n_series, steps) (a vector for one series). Raises NotFittedError before fit. Arguments: \code{steps}: Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken) (required).}
+\item{\code{predict()}}{In-sample predictions and forecasts for the time steps start to end - 1: predict(start=0, end=None, exog=None), end None meaning n_obs. Steps inside the fitted series are one-step-ahead predictions and steps past it are forecasts; exog gives the regressors of the steps past the end, shape (n_series, end - n_obs, n_exog), required then when the fit had exog and refused otherwise. Returns a float32 array of shape (n_series, end - start) (a vector for one series). Raises ValueError unless start < end, and NotFittedError before fit. Arguments: \code{start}: First index to predict (default 0). \code{end}: Index to stop before; None means n_obs. Must be greater than start (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- arima_model()

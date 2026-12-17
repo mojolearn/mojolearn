@@ -8,7 +8,7 @@ classdef KernelExplainer < mojolearn.Model
 %     model: A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict (estimator, required).
 %     data: Background rows of shape (n_background, n_features) that stand in for missing features (array, required).
 %     link: 'identity' or 'logit', applied to the model output before it is explained (str, default "identity").
-%     random_state: Seed of the coalition sampling: None (seed 0) or a nonnegative int (int|None, default null).
+%     random_state: Seed of the coalition sampling: None (seed 0) or a nonnegative int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode; None uses the model's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the explanation runs: None on this installation's device, 'cpu' or 'gpu' (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: shap_values
@@ -40,7 +40,13 @@ classdef KernelExplainer < mojolearn.Model
         end
 
         function varargout = shap_values(obj, varargin)
-            %SHAP_VALUES  The Python method shap_values (keywords: nsamples, l1_reg).
+            %SHAP_VALUES  The Python method shap_values (keywords: nsamples, l1_reg). Kernel SHAP values of the model's output for each row of X: nsamples feature coalitions are evaluated with the absent features taken from the background data, and the values come from the weighted linear regression of the coalitions' outputs (through link), so each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The draws are seeded by random_state.
+            %   X: The rows to explain, shape (n_samples, n_features), with the features the explained model takes.
+            %   nsamples: Coalitions per row; 'auto' is 2 * n_features + 2048 (capped at 2**n_features - 2 for 30
+            %     features or fewer) (int|str, default "auto").
+            %   l1_reg: 'auto', False or 0 (no l1 feature selection is done) (str|bool|int, default "auto").
+            %   Returns shap_values: (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs),
+            %     float64.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_values', varargin{:});
         end
     end

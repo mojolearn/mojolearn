@@ -9,7 +9,7 @@ classdef ExperimentalTwoLevelFeatureFreq < mojolearn.Model
 %     sources: At least two distinct column indices holding dense category codes 0..k-1 (array|tuple, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     learning_rate: The learning rate (float, default 0.03).
 %     l2_leaf_reg: The L2 leaf regularization (float, default 3.0).
-%     random_state: Random seed (int, default 0).
+%     random_state: Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     numeric_mode: 'identical' or 'fast'; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_classes, get_tree_leaf_counts, get_leaf_values
@@ -81,17 +81,19 @@ classdef ExperimentalTwoLevelFeatureFreq < mojolearn.Model
         end
 
         function varargout = predict_classes(obj, varargin)
-            %PREDICT_CLASSES  The Python method predict_classes.
+            %PREDICT_CLASSES  The Python method predict_classes. Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no classes, so the call always raises an error naming the loss; use predict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_classes', varargin{:});
         end
 
         function varargout = get_tree_leaf_counts(obj, varargin)
-            %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts.
+            %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts. The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit.
+            %   Returns leaf_counts: The number of leaves of each tree.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_tree_leaf_counts', varargin{:});
         end
 
         function varargout = get_leaf_values(obj, varargin)
-            %GET_LEAF_VALUES  The Python method get_leaf_values.
+            %GET_LEAF_VALUES  The Python method get_leaf_values. Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit.
+            %   Returns leaf_values: The stored leaf values, tree-major then leaf-major.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_leaf_values', varargin{:});
         end
     end

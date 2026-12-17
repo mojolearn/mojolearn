@@ -9,10 +9,16 @@ parameter_sampler(param_distributions, n_iter, ..., random_state = NULL)
 \arguments{
 \item{param_distributions}{Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (required).}
 \item{n_iter}{Number of combinations to sample (required).}
-\item{random_state}{Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample (default NULL).}
+\item{random_state}{Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__len__()}}{The number of parameter settings iteration yields, an int: `len(grid)`. Returns: \code{len}: The number of candidates, one exact int64 (rank 0: one number in every language).}
+\item{\code{__iter__()}}{The parameter settings, one dict per setting mapping each parameter name to its value, in a fixed order: for a grid, every combination of each dict's lists, keys in sorted order; for a sampler, n_iter settings drawn with random_state. Returns: \code{dict}: The dict index of each sampled candidate, in iteration order. \code{choices}: Each sampled candidate's value position in each grid entry's list (-1 for an entry of another dict). \code{order}: The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns.}
+}
+}
 \examples{
 print(args(parameter_sampler))
 }

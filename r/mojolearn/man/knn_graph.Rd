@@ -13,7 +13,7 @@ knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes =
 \item{method}{'exact' or 'ivf' (k-means lists, n_probes of them searched per row) (default "exact").}
 \item{n_lists}{k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384] (default NULL).}
 \item{n_probes}{Lists searched per row, at most n_lists; None: min(16, n_lists) (default NULL).}
-\item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows (default 0).}
+\item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default 0).}
 \item{metric}{Squared euclidean distances or their roots; the neighbors are the same (default "sqeuclidean").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}

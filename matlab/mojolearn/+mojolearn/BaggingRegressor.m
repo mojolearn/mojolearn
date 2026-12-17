@@ -15,7 +15,7 @@ classdef BaggingRegressor < mojolearn.Model
 %     oob_score: Score the ensemble on the rows each member did not draw. Requires bootstrap=True (bool, default false).
 %     warm_start: Only False is accepted; True raises NotImplementedError (bool, default false).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
-%     random_state: Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same (int|None, default null).
+%     random_state: Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept (int|None|estimator, default null).
 %     verbose: Only 0 is accepted (int, default 0).
 %     numeric_mode: Numeric mode for this estimator. None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -68,7 +68,10 @@ classdef BaggingRegressor < mojolearn.Model
         end
 
         function varargout = set_estimators(obj, varargin)
-            %SET_ESTIMATORS  The Python method set_estimators (keywords: value).
+            %SET_ESTIMATORS  The Python method set_estimators (keywords: value). Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's.
+            %   value: The fitted members, one per member of the bag, each of its member's kind (estimator_list,
+            %     required).
+            %   Returns none: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_estimators', varargin{:});
         end
     end

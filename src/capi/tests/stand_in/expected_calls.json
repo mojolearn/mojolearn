@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 556344346781677042,
+ "schema_hash": 88006339608059089,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -8788,6 +8788,138 @@
    ]
   },
   {
+   "name": "GCNConv",
+   "shape": [
+    [
+     "int",
+     "int"
+    ],
+    [
+     "bool"
+    ]
+   ],
+   "values": [
+    {
+     "name": "in_channels",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "out_channels",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "improved",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct GCNConv",
+     []
+    ],
+    [
+     "value in_channels",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value out_channels",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value improved",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "SAGEConv",
+   "shape": [
+    [
+     "int",
+     "int"
+    ],
+    [
+     "bool",
+     "str"
+    ]
+   ],
+   "values": [
+    {
+     "name": "in_channels",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "out_channels",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "aggr",
+     "kind": "str",
+     "value": "sum",
+     "required": false
+    },
+    {
+     "name": "normalize",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct SAGEConv",
+     []
+    ],
+    [
+     "value in_channels",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value out_channels",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value aggr",
+     [
+      "kind=TEXT",
+      "text=sum"
+     ]
+    ],
+    [
+     "value normalize",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
    "name": "Embedding",
    "shape": [
     [
@@ -9221,7 +9353,7 @@
      "required": false
     },
     {
-     "name": "seed",
+     "name": "bucket_batches",
      "kind": "int",
      "value": 2,
      "required": false
@@ -9261,7 +9393,7 @@
      ]
     ],
     [
-     "value seed",
+     "value bucket_batches",
      [
       "kind=INT",
       "integer=2"

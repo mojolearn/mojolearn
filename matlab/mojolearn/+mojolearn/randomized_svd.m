@@ -9,7 +9,7 @@ function varargout = randomized_svd(varargin)
 %     power_iteration_normalizer: Accepted for scikit-learn compatibility: every choice spans the same subspace (str, default "auto").
 %     transpose: Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness (bool|str, default "auto").
 %     flip_sign: Make the largest-magnitude entry of each column of u positive (svd_flip) (bool, default true).
-%     random_state: Seed of the random test matrix (its low 32 bits); None is 0 (int|None, default null).
+%     random_state: Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: u, s, vt

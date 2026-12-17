@@ -2,7 +2,7 @@
 \name{extra_trees_regressor}
 \alias{extra_trees_regressor}
 \title{Extra-trees regressor with scikit-learn's defaults}
-\description{Extra-trees regressor with scikit-learn's defaults. The estimator ExtraTreesRegressor of the mojolearn core. Positions count from 1 as R counts: leaves.}
+\description{Extra-trees regressor with scikit-learn's defaults. The estimator ExtraTreesRegressor of the mojolearn core. Positions count from 1 as R counts: _left_child, leaves.}
 \usage{
 extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
     max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1,
@@ -18,14 +18,14 @@ extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{max_depth}{Maximum tree depth; None means unlimited (default NULL).}
 \item{min_samples_split}{Minimum rows needed to split a node (default 2).}
 \item{min_samples_leaf}{Minimum rows in a leaf (default 1).}
-\item{min_weight_fraction_leaf}{Minimum fraction of the training rows required in each leaf, in [0.0, 0.5] (default 0.0).}
+\item{min_weight_fraction_leaf}{Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5] (default 0.0).}
 \item{max_features}{Features drawn per split: a name, a count, a fraction, or None for all features (default 1.0).}
-\item{max_leaf_nodes}{scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth (default NULL).}
+\item{max_leaf_nodes}{scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth (default NULL).}
 \item{min_impurity_decrease}{Minimum impurity decrease required to split (default 0.0).}
 \item{bootstrap}{Sample rows with replacement for each tree (default FALSE).}
 \item{oob_score}{Only False is accepted; out-of-bag scoring is not implemented (default FALSE).}
 \item{n_jobs}{Only None is accepted (default NULL).}
-\item{random_state}{Seed; None means seed 0 (default NULL).}
+\item{random_state}{Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{verbose}{Only 0 is accepted (default 0).}
 \item{warm_start}{Only False is accepted; there is no incremental fit (default FALSE).}
 \item{ccp_alpha}{Only 0.0 is accepted; cost-complexity pruning is not implemented (default 0.0).}
@@ -37,6 +37,13 @@ extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{apply()}}{The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.}
+\item{\code{staged_predict()}}{The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Returns: \code{staged}: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.}
+\item{\code{predict_with_leaves()}}{The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Returns: \code{prediction}: Ordered raw mean scores. \code{leaves}: Leaf node indices, rows x trees, as `apply` returns them.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- extra_trees_regressor()

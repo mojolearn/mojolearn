@@ -14,7 +14,7 @@ classdef DRLearner < mojolearn.Model
 %     categories: The treatment is 0 or 1 (str, default "auto").
 %     cv: Number of cross-fitting folds (int, default 2).
 %     mc_iters: Must be None (one cross-fitting split) (None, default null).
-%     random_state: Seed of the fold assignment; None uses 0, so a fit is reproducible (int|None, default null).
+%     random_state: Seed of the fold assignment; None uses 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: effect, ate, ate_interval, att_interval
 %   Fitted attributes (properties): ate_, ate_stderr_, ate_pvalue_, att_, att_stderr_, att_pvalue_, intercept_, n_features_in_, propensity_, mu0_, mu1_, pseudo_outcome_, folds_, coef_
@@ -100,22 +100,37 @@ classdef DRLearner < mojolearn.Model
         end
 
         function varargout = effect(obj, varargin)
-            %EFFECT  The Python method effect (keywords: T0, T1).
+            %EFFECT  The Python method effect (keywords: T0, T1). The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_. T0 must be 0 and T1 must be 1. Raises NotFittedError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width.
+            %   T0: The control treatment: must be 0 (int|float, default 0).
+            %   T1: The treated treatment: must be 1 (int|float, default 1).
+            %   Returns effect: Conditional average treatment effect of each row of X (the one ATE for a learner fitted
+            %     without X).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('effect', varargin{:});
         end
 
         function varargout = ate(obj, varargin)
-            %ATE  The Python method ate (keywords: T0, T1).
+            %ATE  The Python method ate (keywords: T0, T1). The average treatment effect: the mean of effect(X) over the rows of X, or, without X, the cross-fitted AIPW estimate ate_ (intercept_ for a learner fitted without X). Returns one float. T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError for an X of another width.
+            %   T0: The control treatment: must be 0 (int|float, default 0).
+            %   T1: The treated treatment: must be 1 (int|float, default 1).
+            %   Returns ate: The mean of effect(X), or the cross-fitted AIPW estimate without X.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('ate', varargin{:});
         end
 
         function varargout = ate_interval(obj, varargin)
-            %ATE_INTERVAL  The Python method ate_interval (keywords: T0, T1, alpha).
+            %ATE_INTERVAL  The Python method ate_interval (keywords: T0, T1, alpha). The normal confidence interval of the cross-fitted ATE at level 1 - alpha: ate_ -/+ the normal quantile of 1 - alpha / 2 times ate_stderr_. X, T0 and T1 are accepted for econml's signature and not read. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1).
+            %   T0: Not read (econml's signature) (int|float, default 0).
+            %   T1: Not read (econml's signature) (int|float, default 1).
+            %   alpha: The interval has level 1 - alpha, 0 < alpha < 1 (float, default 0.05).
+            %   Returns lower: Lower end of the normal interval of the cross-fitted ATE.
+            %   Returns upper: Upper end.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('ate_interval', varargin{:});
         end
 
         function varargout = att_interval(obj, varargin)
-            %ATT_INTERVAL  The Python method att_interval (keywords: alpha).
+            %ATT_INTERVAL  The Python method att_interval (keywords: alpha). The normal confidence interval of the doubly robust ATT at level 1 - alpha: att_ -/+ the normal quantile of 1 - alpha / 2 times att_stderr_. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1).
+            %   alpha: The interval has level 1 - alpha, 0 < alpha < 1 (float, default 0.05).
+            %   Returns lower: Lower end of the normal interval of the ATT.
+            %   Returns upper: Upper end.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('att_interval', varargin{:});
         end
     end

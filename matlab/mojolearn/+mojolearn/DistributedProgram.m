@@ -93,37 +93,68 @@ classdef DistributedProgram < mojolearn.Model
         end
 
         function varargout = run(obj, varargin)
-            %RUN  The Python method run.
+            %RUN  The Python method run. Run the program across its devices on the inputs `arrays` and return the output as a host array.
+            %   arrays: The program's inputs, in order.
+            %   Returns output: The program's output for the inputs, a float32 array of its shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = state(obj, varargin)
-            %STATE  The Python method state.
+            %STATE  The Python method state. The training state gathered from every device: the parameters, the optimizer's first and second moments, the epoch, step and seed, and the logical layout.
+            %   Returns parameters_: Every trained parameter as a float32 array of its shape, in the program's parameter
+            %     order.
+            %   Returns first_moments_: The optimizer's first moment (Adam) or momentum buffer (SGD) of each parameter,
+            %     gathered from the workers, in the same order.
+            %   Returns second_moments_: The optimizer's second moment of each parameter (zeros for SGD), in the same
+            %     order.
+            %   Returns epoch: The epochs trained so far.
+            %   Returns step: The optimizer steps taken so far.
+            %   Returns seed: The seed of the row orders.
+            %   Returns logical_shards: The number of logical shards.
+            %   Returns batch: The first row of the next minibatch of epoch `epoch` (0: an epoch boundary).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state', varargin{:});
         end
 
         function varargout = join(obj, varargin)
-            %JOIN  The Python method join (keywords: address, shards, name, connect_timeout, timeout).
+            %JOIN  The Python method join (keywords: address, shards, name, connect_timeout, timeout). Train across processes: join a cross_vendor.Coordinator's group as a Worker owning these logical shards. Every later fit minibatch is one Coordinator round; the shards' gradients are summed in logical order, so the group's result is the one-process result.
+            %   address: The cross_vendor.Coordinator's 'host:port' (str, required).
+            %   shards: The logical shards (0 .. logical_shards-1) this process trains; the group holds each once
+            %     (list|int, required).
+            %   name: This worker's name; None: the host name (str|None, default null).
+            %   connect_timeout: Seconds to keep retrying the connection (float, default 60.0).
+            %   timeout: Seconds one network wait may take (float, default 120.0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('join', varargin{:});
         end
 
         function varargout = leave(obj, varargin)
-            %LEAVE  The Python method leave.
+            %LEAVE  The Python method leave. End the membership after the Coordinator's last round.
+            %   Returns rounds: The Coordinator rounds taken.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('leave', varargin{:});
         end
 
         function varargout = residency(obj, varargin)
-            %RESIDENCY  The Python method residency.
+            %RESIDENCY  The Python method residency. Where the program's data lives: the devices, how many parameter and optimizer elements each holds and which ranges, and the logical layout.
+            %   Returns devices: The physical device of each worker rank.
+            %   Returns optimizer_elements_per_rank: The number of optimizer-state elements each rank owns.
+            %   Returns optimizer_ranges: Per rank and parameter, [first, width] (ranks x n_params x 2, flat).
+            %   Returns n_params: The number of trained parameters.
+            %   Returns parameter_residency: How parameters are held: 'replicated' (every rank holds them all).
+            %   Returns optimizer_residency: How optimizer state is held: 'disjoint contiguous ranges' (each rank owns
+            %     its own slice).
+            %   Returns logical_shards: The number of logical shards.
+            %   Returns transport: How the ranks exchange data: 'native host staging'.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('residency', varargin{:});
         end
 
         function varargout = save(obj, varargin)
-            %SAVE  The Python method save (keywords: path).
+            %SAVE  The Python method save (keywords: path). Save the complete program and its training state to `path`, for `Session.load_distributed` or `Session.load_partitioned`; also returns the saved bytes.
+            %   path: The file to write (str, required).
+            %   Returns bytes: The number of bytes written to path.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Release the program's workers and device memory.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end

@@ -49,32 +49,47 @@ classdef LanguageModelInference < mojolearn.Model
     methods
 
         function varargout = logits(obj, varargin)
-            %LOGITS  The Python method logits (keywords: lengths, threaded, threads).
+            %LOGITS  The Python method logits (keywords: lengths, threaded, threads). The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with length at most the configured length, computed on the CPU: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and its padding positions get +0.0. threaded and threads override the instance settings for this call only; the threaded and single-threaded paths give the same bits. Raises ValueError for another shape or a length outside [1, length].
+            %   lengths: Ragged row lengths: padding positions get +0.0 (list|None, default null).
+            %   threaded: Override the instance setting (bool|None, default null).
+            %   threads: Override the instance setting (int|None, default null).
+            %   Returns logits: Float32 logits (batch, length, vocab_size).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('logits', varargin{:});
         end
 
         function varargout = loss_bits(obj, varargin)
-            %LOSS_BITS  The Python method loss_bits (keywords: threaded, threads).
+            %LOSS_BITS  The Python method loss_bits (keywords: threaded, threads). The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1): each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. threaded and threads override the instance settings for this call only.
+            %   threaded: Override the instance setting (bool|None, default null).
+            %   threads: Override the instance setting (int|None, default null).
+            %   Returns bits: The float32 loss's IEEE-754 bits.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loss_bits', varargin{:});
         end
 
         function varargout = loss(obj, varargin)
-            %LOSS  The Python method loss (keywords: threaded, threads).
+            %LOSS  The Python method loss (keywords: threaded, threads). The mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as loss_bits computes it, returned as a float (the float32 value widened). threaded and threads override the instance settings for this call only.
+            %   threaded: Override the instance setting (bool|None, default null).
+            %   threads: Override the instance setting (int|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loss', varargin{:});
         end
 
         function varargout = next_bytes(obj, varargin)
-            %NEXT_BYTES  The Python method next_bytes (keywords: lengths, threaded, threads).
+            %NEXT_BYTES  The Python method next_bytes (keywords: lengths, threaded, threads). The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. threaded and threads override the instance settings for this call only.
+            %   lengths: Ragged row lengths, as for logits (list|None, default null).
+            %   threaded: Override the instance setting (bool|None, default null).
+            %   threads: Override the instance setting (int|None, default null).
+            %   Returns next: One token id per row.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('next_bytes', varargin{:});
         end
 
         function varargout = parameters_sha256(obj, varargin)
-            %PARAMETERS_SHA256  The Python method parameters_sha256.
+            %PARAMETERS_SHA256  The Python method parameters_sha256. The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.
+            %   Returns sha256: SHA-256 of the parameters' little-endian float32 bytes.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters_sha256', varargin{:});
         end
 
         function varargout = load_parameters(obj, varargin)
-            %LOAD_PARAMETERS  The Python method load_parameters.
+            %LOAD_PARAMETERS  The Python method load_parameters. Give a model made with named parameters its tensors, once, before any other call: one tensor per name of the trainer's parameter_registry, in its shape. A float tensor may have any float dtype (cast to float32 once); a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row) is expanded exactly, and all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or formats are mixed. Returns the model.
+            %   Returns self: The object itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_parameters', varargin{:});
         end
     end

@@ -10,6 +10,15 @@ safetensors_file(path)
 \item{path}{The .safetensors file (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{names()}}{The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order. Returns: \code{names}: The tensor names, in the header's order.}
+\item{\code{info()}}{The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held. Arguments: \code{name}: The tensor's name (required). Returns: \code{info}: The tensor's header record (a new TensorInfo state); KeyError 'safetensors holds no tensor <name>' for an unknown name.}
+\item{\code{contains()}}{Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data. Arguments: \code{name}: The tensor's name (required). Returns: \code{found}: 1 when the file holds the tensor, else 0 (Python's `name in file`).}
+\item{\code{read()}}{Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file. Arguments: \code{name}: The tensor's name (required). \code{bf16}: 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16) (default "widen"). Returns: \code{tensor}: The tensor, as Checkpoint.read answers it.}
+\item{\code{close()}}{Release the open files. The object stays usable: a later read opens what it needs again. Returns None. Returns: \code{none}: Releases the file (the C reader keeps no handle open between reads).}
+}
+}
 \examples{
 print(args(safetensors_file))
 }

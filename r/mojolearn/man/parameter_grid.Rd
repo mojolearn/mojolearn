@@ -10,6 +10,13 @@ parameter_grid(param_grid)
 \item{param_grid}{Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__len__()}}{The number of parameter settings iteration yields, an int: `len(grid)`. Returns: \code{len}: The number of candidates, one exact int64 (rank 0: one number in every language).}
+\item{\code{__iter__()}}{The parameter settings, one dict per setting mapping each parameter name to its value, in a fixed order: for a grid, every combination of each dict's lists, keys in sorted order; for a sampler, n_iter settings drawn with random_state. Returns: \code{dict}: The dict index of each candidate, in iteration order. \code{choices}: Candidate i's value position in each grid entry's list (entries in the order mojolearn_estimator_grid gave them; -1 for an entry of another dict). \code{order}: The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns.}
+\item{\code{__getitem__()}}{The parameter setting at position `ind` of the iteration order, as a dict of parameter name to value, without building the others. Raises IndexError when ind is outside the grid and TypeError when it is not an integer. Arguments: \code{ind}: The candidate's index; a negative index counts from the end (required). Returns: \code{dict}: The candidate's dict index. \code{choices}: The candidate's value position in each grid entry's list (-1 for an entry of another dict). \code{order}: The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns.}
+}
+}
 \examples{
 print(args(parameter_grid))
 }

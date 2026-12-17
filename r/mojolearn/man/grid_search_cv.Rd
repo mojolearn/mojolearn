@@ -23,6 +23,16 @@ grid_search_cv(estimator, param_grid, ..., scoring = NULL, n_jobs = NULL, refit 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Search the grid: every candidate of param_grid is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit (True, or the metric to choose by for several scorers) best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator. Arguments: \code{groups}: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY) (default NULL).}
+\item{\code{predict()}}{best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.}
+\item{\code{decision_function()}}{best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.}
+\item{\code{transform()}}{best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.}
+\item{\code{score()}}{The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.}
+}
+}
 \examples{
 print(args(grid_search_cv))
 }

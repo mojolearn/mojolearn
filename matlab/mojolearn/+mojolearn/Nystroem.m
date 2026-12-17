@@ -11,7 +11,7 @@ classdef Nystroem < mojolearn.Model
 %     degree: Degree of the 'poly' kernel (int, default 3).
 %     coef0: Independent term of the 'poly' and 'sigmoid' kernels (float, default 1.0).
 %     n_components: Number of basis rows; a value above n_samples warns and uses n_samples (int, default 100).
-%     random_state: Seed of the basis selection (int, default 0).
+%     random_state: Seed of the basis selection. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -64,7 +64,9 @@ classdef Nystroem < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output features: 'nystroem0', 'nystroem1', and so on, one per row of components_, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

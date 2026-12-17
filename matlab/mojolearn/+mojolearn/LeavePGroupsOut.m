@@ -18,12 +18,19 @@ classdef LeavePGroupsOut < mojolearn.Model
         end
 
         function varargout = split(obj, varargin)
-            %SPLIT  The Python method split (keywords: groups).
+            %SPLIT  The Python method split (keywords: groups). The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.
+            %   groups: Group labels of the rows (required) (array|list|str|None, default null).
+            %   Returns train: Every split's train rows, end to end, in split order.
+            %   Returns train_ends: Where each split's train rows end in train.
+            %   Returns test: Every split's test rows, end to end, in split order.
+            %   Returns test_ends: Where each split's test rows end in test.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('split', varargin{:});
         end
 
         function varargout = get_n_splits(obj, varargin)
-            %GET_N_SPLITS  The Python method get_n_splits (keywords: groups).
+            %GET_N_SPLITS  The Python method get_n_splits (keywords: groups). The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.
+            %   groups: Group labels of the rows (required) (array|list|str|None, default null).
+            %   Returns n_splits: The number of splitting iterations, one exact int64.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_n_splits', varargin{:});
         end
     end

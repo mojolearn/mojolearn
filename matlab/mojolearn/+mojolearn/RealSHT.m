@@ -63,7 +63,9 @@ classdef RealSHT < mojolearn.Model
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method __call__ (keywords: pairs).
+            %INVOKE  The Python method __call__ (keywords: pairs). Transform real fields on the sphere to their spherical harmonic coefficients: x holds the fields, shape (..., nlat, nlon) on the constructor's grid. Returns complex64 coefficients of shape (..., lmax, mmax) (degree, order), normalized by norm and with the Condon-Shortley phase when csphase is True; with pairs=True float32 (re, im) pairs, shape (..., lmax, mmax, 2). Raises ValueError when the last two axes are not (nlat, nlon).
+            %   pairs: Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (bool,
+            %     default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('__call__', varargin{:});
         end
     end

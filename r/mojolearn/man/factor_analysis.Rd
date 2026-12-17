@@ -17,12 +17,19 @@ factor_analysis(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 10
 \item{svd_method}{Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both (default "randomized").}
 \item{iterated_power}{Accepted for scikit-learn compatibility; the exact solver needs no power iterations (default 3).}
 \item{rotation}{Rotation of the components: None, 'varimax' or 'quartimax' (default NULL).}
-\item{random_state}{Accepted for scikit-learn compatibility; the exact solver is not random (default 0).}
+\item{random_state}{Accepted for scikit-learn compatibility; the exact solver is not random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_covariance()}}{The covariance the fitted factor model implies, components_.T @ components_ + diag(noise_variance_), float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.}
+\item{\code{get_precision()}}{The inverse of `get_covariance`, the factor model's precision matrix, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.}
+\item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- factor_analysis()

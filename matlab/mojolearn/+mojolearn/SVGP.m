@@ -68,12 +68,16 @@ classdef SVGP < mojolearn.Model
         end
 
         function varargout = predict_f(obj, varargin)
-            %PREDICT_F  The Python method predict_f.
+            %PREDICT_F  The Python method predict_f. The latent function's predictive mean and variance at each row of X under the fitted variational posterior over the inducing points. Returns (mean, var), float32 of shape (n,) each. Raises before fit.
+            %   Returns mean: The latent function's mean.
+            %   Returns var: The latent function's variance.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_f', varargin{:});
         end
 
         function varargout = predict_y(obj, varargin)
-            %PREDICT_Y  The Python method predict_y.
+            %PREDICT_Y  The Python method predict_y. The predictive mean and variance of a new observation at each row of X: the latent mean, and the latent variance plus the fitted noise_variance. Returns (mean, var), float32 of shape (n,) each. Raises before fit.
+            %   Returns mean: The observations' mean.
+            %   Returns var: The observations' variance: the latent variance plus noise_variance.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_y', varargin{:});
         end
     end

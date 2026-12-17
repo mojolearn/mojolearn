@@ -17,7 +17,9 @@ classdef LearningRateTable < mojolearn.Model
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method call (keywords: step).
+            %INVOKE  The Python method call (keywords: step). The learning rate of one absolute training step: table(step) is rates[step - start_step], as kept in float32. Returns a float. Raises ValueError when the step falls outside the table.
+            %   step: The absolute training step (int, required).
+            %   Returns rate: The step's float32 rate (Python's float of it).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('call', varargin{:});
         end
     end

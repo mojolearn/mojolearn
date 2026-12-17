@@ -63,7 +63,9 @@ classdef InverseRealSHT < mojolearn.Model
         end
 
         function varargout = invoke(obj, varargin)
-            %INVOKE  The Python method __call__ (keywords: pairs).
+            %INVOKE  The Python method __call__ (keywords: pairs). Synthesize real fields on the sphere from spherical harmonic coefficients: x holds complex64 coefficients of shape (..., lmax, mmax), or with pairs=True float32 (re, im) pairs of shape (..., lmax, mmax, 2). Returns float32 fields of shape (..., nlat, nlon) on the constructor's grid. Raises ValueError when the coefficient axes are not (lmax, mmax).
+            %   pairs: Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64 (bool,
+            %     default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('__call__', varargin{:});
         end
     end

@@ -69,12 +69,27 @@ classdef LanguageModelConfig < mojolearn.Model
         end
 
         function varargout = to_dict(obj, varargin)
-            %TO_DICT  The Python method to_dict.
+            %TO_DICT  The Python method to_dict. The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.
+            %   Returns batch: Sequences per training step.
+            %   Returns length: Tokens per sequence.
+            %   Returns d_model: Model width.
+            %   Returns n_heads: Attention heads.
+            %   Returns n_kv: Key/value heads.
+            %   Returns head_dim: Width of each head.
+            %   Returns intermediate: MLP hidden width.
+            %   Returns n_layers: Decoder layers.
+            %   Returns vocab_size: Vocabulary size.
+            %   Returns chunked_lm_head_v2: 1 with the chunked head, else 0 (Python's bool).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to_dict', varargin{:});
         end
 
         function varargout = parameter_registry(obj, varargin)
-            %PARAMETER_REGISTRY  The Python method parameter_registry.
+            %PARAMETER_REGISTRY  The Python method parameter_registry. The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.
+            %   Returns names: Every tensor's name, in packing order (NUL-ended values).
+            %   Returns offsets: Each tensor's start in the flat parameter vector.
+            %   Returns sizes: Each tensor's element count.
+            %   Returns shapes: Every tensor's dimensions, end to end.
+            %   Returns shape_ends: Where each tensor's dimensions end in shapes.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameter_registry', varargin{:});
         end
     end

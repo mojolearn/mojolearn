@@ -39,7 +39,7 @@ classdef NonlinearMixedEffects < mojolearn.Model
 %     n_fim_iter: SAEM: simulation steps for the Fisher information (int, default 200).
 %     n_is_samples: SAEM: importance samples per subject (int, default 5000).
 %     is_df: SAEM: degrees of freedom of the importance-sampling proposal (int, default 4).
-%     seed: SAEM: seed of every random draw of the fit (int, default 23456).
+%     seed: SAEM: seed of every random draw of the fit. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 23456).
 %     theta_bounds: Bounds of each THETA: an n x 2 array (lower, upper), NaN for no bound (array|None, default null).
 %     theta_fixed: Which THETAs are fixed (one 0 / 1 per THETA) (list|None, default null).
 %     covariate_bounds: Bounds of each covariate effect's THETA, as theta_bounds (array|None, default null).
@@ -347,12 +347,26 @@ classdef NonlinearMixedEffects < mojolearn.Model
     methods
 
         function varargout = simulate(obj, varargin)
-            %SIMULATE  The Python method simulate (keywords: AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates).
+            %SIMULATE  The Python method simulate (keywords: AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates). Simulate the dependent variable at every record from the model: subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation with the same seed.
+            %   AMT: Dose amounts, one per record (array|None, default null).
+            %   EVID: Event types, as fit's (array|None, default null).
+            %   MDV: Missing dependent variable flags (array|None, default null).
+            %   RATE: Infusion rates (array|None, default null).
+            %   CMT: Dose compartments (array|None, default null).
+            %   SS: Steady-state flags (array|None, default null).
+            %   II: Interdose intervals (array|None, default null).
+            %   ADDL: Additional doses (array|None, default null).
+            %   COV: Covariates, one row per record (array|None, default null).
+            %   seed: Seed of the random effects and residuals. Also takes a `RandomStream`: each call draws its next
+            %     seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
+            %   n_replicates: Replicates of the whole data set drawn at once (NONMEM's $SIMULATION NSUBPROBLEMS); None:
+            %     one (int|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('simulate', varargin{:});
         end
 
         function varargout = to_nmtran(obj, varargin)
-            %TO_NMTRAN  The Python method to_nmtran.
+            %TO_NMTRAN  The Python method to_nmtran. The NONMEM control stream the model was read from, with its initial estimates replaced by the fitted ones, as a str. Raises ValueError for a model not made by `from_nmtran` and NotFittedError before fit.
+            %   Returns text: The control stream with the final estimates, as UTF-8.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to_nmtran', varargin{:});
         end
     end

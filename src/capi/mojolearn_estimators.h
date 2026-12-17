@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 556344346781677042LL
+#define MOJOLEARN_SCHEMA_HASH 88006339608059089LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2434,9 +2434,9 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * ExtraTreesClassifier attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -2484,9 +2484,9 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * ExtraTreesRegressor attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -3075,7 +3075,7 @@
  *   numeric_mode               mode                   fit_xy    default null
  *   criterion                  enum                   construct default "gini"
  *   min_weight_fraction_leaf   number                 construct default 0.0
- *   max_leaf_nodes             refuse_unless_default  construct default null
+ *   max_leaf_nodes             number                 fit_xy    default null
  *   oob_score                  truthy                 construct default false
  *   warm_start                 refuse_unless_default  construct default false
  *   ccp_alpha                  refuse_unless_default  construct default 0.0
@@ -3101,9 +3101,9 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * RandomForestClassifier attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -3134,7 +3134,7 @@
  *   numeric_mode               mode                   fit_xy    default null
  *   criterion                  enum                   construct default "squared_error"
  *   min_weight_fraction_leaf   number                 construct default 0.0
- *   max_leaf_nodes             refuse_unless_default  construct default null
+ *   max_leaf_nodes             number                 fit_xy    default null
  *   oob_score                  truthy                 construct default false
  *   warm_start                 refuse_unless_default  construct default false
  *   ccp_alpha                  refuse_unless_default  construct default 0.0
@@ -3158,9 +3158,9 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,k])
  * RandomForestRegressor attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -4944,6 +4944,8 @@
  *   decode             MOJOLEARN_OP_PREDICT query 2 admit (ids[], *, errors="replace") -> (text U8)
  *   decode_bytes       MOJOLEARN_OP_PREDICT query 3 admit (ids[]) -> (data U8)
  *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8)
+ *   encode_batch       MOJOLEARN_OP_PREDICT query 5 admit (, *, texts=null, *, add_special_tokens=true, *, allow_special=true) -> (ids I64, counts I64)
+ *   decode_batch       MOJOLEARN_OP_PREDICT query 6 admit (, *, batch=null, *, errors="replace") -> (data U8, lengths I64)
  * Tokenizer attributes:
  *   pattern                MOJOLEARN_BLOCK_FAMILY+0 scalar text
  *   normalizer             MOJOLEARN_BLOCK_FAMILY+1 scalar text
@@ -5618,7 +5620,7 @@
  *   tol                        number                 fit_xy    default 0.001
  *   reg_covar                  number                 fit_xy    default 1e-06
  *   max_iter                   number                 fit_xy    default 100
- *   random_state               number                 fit_xy    default 0
+ *   random_state               number                 fit_xy    default null
  *   weights_init               array                  fit_xy    default null
  *   means_init                 array                  fit_xy    default null
  *   precisions_init            array                  fit_xy    default null
@@ -8473,7 +8475,7 @@
  *   split              MOJOLEARN_OP_PREDICT query 95 admit (, *, x=null, *, sizes_or_sections=null, *, axis=0) -> (views tensors)
  *   take               MOJOLEARN_OP_PREDICT query 97 admit (indices[], *, x=null, *, indices_tensor=null, *, axis=0) -> (result tensor)
  *   conv2d             MOJOLEARN_OP_PREDICT query 98 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
- *   max_pool2d         MOJOLEARN_OP_PREDICT query 100 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor)
+ *   max_pool2d         MOJOLEARN_OP_PREDICT query 100 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
  *   avg_pool2d         MOJOLEARN_OP_PREDICT query 101 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
  *   erf                MOJOLEARN_OP_PREDICT query 58 admit (, *, x=null) -> (result tensor)
  *   gelu               MOJOLEARN_OP_PREDICT query 102 admit (, *, x=null, *, approximate="none") -> (result tensor)
@@ -8523,7 +8525,7 @@
  *   attention_block    MOJOLEARN_OP_PREDICT query 135 admit (weights[], *, n_heads=null, *, max_positions=null, *, batch_size=1, *, n_kv_heads=null, *, window=0, *, requires_grad=false, *, rope_theta=10000.0, *, rope_scaling=null, *, rope_dim=null, *, qkv_bias=false, *, o_bias=false, *, norm="rmsnorm", *, norm_eps=1e-06, *, norm_bias=false, *, mlp="swiglu", *, mlp_bias=false, *, qk_norm=false, *, attn_softcap=null) -> (block I64)
  *   attention_step     MOJOLEARN_OP_PREDICT query 137 admit (, *, x=null, *, block=null) -> (result tensor)
  *   small_mlp          MOJOLEARN_OP_PREDICT query 138 admit (, *, x=null, *, weight1=null, *, bias1=null, *, weight2=null, *, bias2=null) -> (result tensor)
- *   lm_head_loss       MOJOLEARN_OP_PREDICT query 139 admit (, *, hidden=null, *, weight=null, *, codes=null) -> (result tensor)
+ *   lm_head_loss       MOJOLEARN_OP_PREDICT query 139 admit (, *, hidden=null, *, weight=null, *, codes=null, *, ignore_index=null) -> (result tensor)
  *   lstm               MOJOLEARN_OP_PREDICT query 146 admit (, *, x=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, c_0=null, *, lengths=null, *, reverse=false, *, return_state=false, *, weight_hr=null) -> (output tensor, state tensors)
  *   gru                MOJOLEARN_OP_PREDICT query 147 admit (, *, x=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, lengths=null, *, reverse=false, *, return_state=false) -> (output tensor, state tensors)
  *   rnn                MOJOLEARN_OP_PREDICT query 148 admit (, *, x=null, *, weight_ih=null, *, weight_hh=null, *, bias_ih=null, *, bias_hh=null, *, h_0=null, *, lengths=null, *, reverse=false, *, return_state=false) -> (output tensor, state tensors)
@@ -8540,7 +8542,7 @@
  *   mae                MOJOLEARN_OP_PREDICT query 126 admit (, *, prediction=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
  *   huber              MOJOLEARN_OP_PREDICT query 127 admit (, *, prediction=null, *, target=null, *, delta=1.0, *, reduction="mean", *, weight=null) -> (result tensor)
  *   bce_with_logits    MOJOLEARN_OP_PREDICT query 128 admit (, *, logits=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
- *   cross_entropy      MOJOLEARN_OP_PREDICT query 129 admit (, *, logits=null, *, codes=null, *, reduction="mean", *, weight=null, *, probabilities=false) -> (result tensor)
+ *   cross_entropy      MOJOLEARN_OP_PREDICT query 129 admit (, *, logits=null, *, codes=null, *, reduction="mean", *, weight=null, *, probabilities=false, *, ignore_index=null, *, label_smoothing=0.0, *, class_weight=null) -> (result tensor)
  *   accuracy           MOJOLEARN_OP_PREDICT query 130 admit (, *, y_true=null, *, prediction=null) -> (value scalar)
  *   log_loss           MOJOLEARN_OP_PREDICT query 131 admit (, *, y_true=null, *, probability=null) -> (value scalar)
  *   roc_auc            MOJOLEARN_OP_PREDICT query 132 admit (, *, y_true=null, *, scores=null) -> (value scalar)
@@ -8588,15 +8590,15 @@
  *   conv_transpose1d   MOJOLEARN_OP_PREDICT query 1133 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
  *   conv_transpose2d   MOJOLEARN_OP_PREDICT query 1134 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
  *   conv_transpose3d   MOJOLEARN_OP_PREDICT query 1135 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, dilation=1) -> (result tensor)
- *   max_pool1d         MOJOLEARN_OP_PREDICT query 1140 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor)
+ *   max_pool1d         MOJOLEARN_OP_PREDICT query 1140 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
  *   avg_pool1d         MOJOLEARN_OP_PREDICT query 1141 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true) -> (result tensor)
- *   max_pool3d         MOJOLEARN_OP_PREDICT query 1144 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor)
+ *   max_pool3d         MOJOLEARN_OP_PREDICT query 1144 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
  *   avg_pool3d         MOJOLEARN_OP_PREDICT query 1145 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
  *   adaptive_avg_pool1d MOJOLEARN_OP_PREDICT query 1147 admit (, *, x=null, *, output_size=null) -> (result tensor)
  *   adaptive_avg_pool2d MOJOLEARN_OP_PREDICT query 1142 admit (, *, x=null, *, output_size=null) -> (result tensor)
  *   adaptive_avg_pool3d MOJOLEARN_OP_PREDICT query 1146 admit (, *, x=null, *, output_size=null) -> (result tensor)
- *   adaptive_max_pool1d MOJOLEARN_OP_PREDICT query 1148 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor)
- *   adaptive_max_pool2d MOJOLEARN_OP_PREDICT query 1143 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor)
+ *   adaptive_max_pool1d MOJOLEARN_OP_PREDICT query 1148 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
+ *   adaptive_max_pool2d MOJOLEARN_OP_PREDICT query 1143 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
  *   sequence_mask      MOJOLEARN_OP_PREDICT query 1180 admit (, *, lengths=null, *, max_length=null) -> (result tensor)
  *   topk               MOJOLEARN_OP_PREDICT query 1181 admit (, *, x=null, *, k=null, *, axis=-1, *, largest=true, *, sorted=true) -> (values tensor, indices tensor)
  *   gather             MOJOLEARN_OP_PREDICT query 1182 admit (, *, x=null, *, axis=null, *, index=null) -> (result tensor)
@@ -8672,7 +8674,7 @@
  *   ssd_scan           MOJOLEARN_OP_PREDICT query 1173 admit (, *, x=null, *, dt=null, *, A_log=null, *, D=null) -> (result tensor)
  *   trapezoid_scan     MOJOLEARN_OP_PREDICT query 1174 admit (, *, v=null, *, k=null, *, q=null, *, dt=null, *, A=null, *, trap=null, *, D=null, *, heads=null) -> (result tensor)
  *   nn_conv            MOJOLEARN_OP_PREDICT query 1300 admit (, *, x=null, *, src=null, *, dst=null, *, weight=null, *, aggr="add", *, root_weight=null, *, bias=null) -> (result tensor)
- *   dmpnn              MOJOLEARN_OP_PREDICT query 1301 admit (, *, atom_features=null, *, bond_features=null, *, src=null, *, dst=null, *, rev=null, *, batch=null, *, num_molecules=null, *, W_i=null, *, W_h=null, *, W_o=null, *, b_o=null, *, b_i=null, *, b_h=null, *, depth=3, *, activation="relu", *, aggregation="mean", *, aggregation_norm=100.0, *, atom_messages=false, *, undirected=false, *, dropout=0.0, *, training=false, *, seed=0, *, counter=0, *, ffn=[], *, ffn_activation=null, *, V_d=null, *, W_d=null, *, b_d=null, *, X_d=null, *, batch_norm=false, *, ffn_dropout=null) -> (result tensor)
+ *   dmpnn              MOJOLEARN_OP_PREDICT query 1301 admit (, *, atom_features=null, *, bond_features=null, *, src=null, *, dst=null, *, rev=null, *, batch=null, *, num_molecules=null, *, W_i=null, *, W_h=null, *, W_o=null, *, b_o=null, *, b_i=null, *, b_h=null, *, depth=3, *, activation="relu", *, aggregation="mean", *, aggregation_norm=100.0, *, atom_messages=false, *, undirected=false, *, dropout=0.0, *, training=false, *, seed=0, *, counter=0, *, ffn=[], *, ffn_activation=null, *, V_d=null, *, W_d=null, *, b_d=null, *, X_d=null, *, batch_norm=false, *, ffn_dropout=null, *, bn_weight=null, *, bn_bias=null, *, bn_running_mean=null, *, bn_running_var=null, *, bn_momentum=0.1, *, bn_eps=1e-05) -> (result tensor)
  *   mesh_block         MOJOLEARN_OP_PREDICT query 1302 admit (, *, grid_nodes=null, *, mesh_nodes=null, *, grid2mesh=null, *, mesh=null, *, mesh2grid=null, *, weights=null, *, activation="swish", *, eps=1e-05, *, gnn_msg_steps=null) -> (result tensor)
  * Session attributes:
  */
@@ -11761,9 +11763,9 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
  *   get_n_leaves       MOJOLEARN_OP_PREDICT query 80 () -> I64
  * DecisionTreeClassifier attributes:
@@ -11811,9 +11813,9 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I64[n,t])
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
  *   get_n_leaves       MOJOLEARN_OP_PREDICT query 80 () -> I64
  * DecisionTreeRegressor attributes:
@@ -11856,7 +11858,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,w]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> (embedding F64[n,w])
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I64[n,t]
  *   get_feature_names_out names of n_output_features_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RandomTreesEmbedding attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -12155,6 +12157,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
+ *   sample             MOJOLEARN_OP_PREDICT query 70 (, *, n_samples=1) -> (x F32[s,d], y I32[s])
  * BayesianGaussianMixture attributes:
  *   weights_               MOJOLEARN_BLOCK_FAMILY+8 [k] F32
  *   means_                 MOJOLEARN_BLOCK_FAMILY+9 [k,d] F32
@@ -12933,8 +12936,8 @@
  *   device                     device                 construct default null
  * AlternatingLeastSquares methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], *, show_progress=false) -> self
- *   recommend          MOJOLEARN_OP_PREDICT query 1 (, *, userid=null, *, user_items=null, *, N=10, *, filter_already_liked_items=true) -> (ids I32, scores F32)
- *   similar_items      MOJOLEARN_OP_PREDICT query 2 (, *, itemid=null, *, N=10) -> (ids I32, scores F32)
+ *   recommend          MOJOLEARN_OP_PREDICT query 1 (, *, userid=null, *, user_items=null, *, N=10, *, filter_already_liked_items=true, *, filter_items=null) -> (ids I32, scores F32)
+ *   similar_items      MOJOLEARN_OP_PREDICT query 2 (, *, itemid=null, *, N=10, *, filter_items=null) -> (ids I32, scores F32)
  * AlternatingLeastSquares attributes:
  *   user_factors           MOJOLEARN_BLOCK_FAMILY [n,f] F32
  *   user_factors_          MOJOLEARN_BLOCK_FAMILY [n,f] F32

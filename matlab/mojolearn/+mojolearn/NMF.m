@@ -12,7 +12,7 @@ classdef NMF < mojolearn.Model
 %     beta_loss: The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number (str|float, default "frobenius").
 %     tol: Tolerance of the stopping condition (float, default 0.0001).
 %     max_iter: Maximum number of iterations (int, default 200).
-%     random_state: Seed for the random initialization and the coordinate shuffle (int|None, default null).
+%     random_state: Seed for the random initialization and the coordinate shuffle. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     alpha_W: Regularization of W (float, default 0.0).
 %     alpha_H: Regularization of H; 'same' uses `alpha_W` (float|str, default "same").
 %     l1_ratio: The L1 share of the regularization (float, default 0.0).
@@ -64,7 +64,9 @@ classdef NMF < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

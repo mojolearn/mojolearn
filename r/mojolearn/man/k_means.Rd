@@ -15,7 +15,7 @@ k_means(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.
 \item{n_init}{Number of restarts (default 1).}
 \item{max_iter}{Maximum number of iterations per restart (default 300).}
 \item{tol}{Stop when the centers move less than this between iterations (default 0.0001).}
-\item{random_state}{Seed for the starting centers (default 0).}
+\item{random_state}{Seed for the starting centers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{init_centroids}{Starting centers for `init='array'` (default NULL).}
 \item{metric}{'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances (default "euclidean").}
 \item{oversampling_factor}{Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling (default 2.0).}
@@ -26,6 +26,14 @@ k_means(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The cluster of each row of `X`: the index of its nearest centre in cluster_centers_, an int32 array of length n_samples. Raises an error before fit.}
+\item{\code{transform()}}{The distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. The distance is the model's metric: squared Euclidean for 'euclidean' and 'l2_expanded', Euclidean for 'l2_sqrt_expanded'. Raises an error before fit.}
+\item{\code{score()}}{Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit.}
+\item{\code{get_feature_names_out()}}{The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- k_means()

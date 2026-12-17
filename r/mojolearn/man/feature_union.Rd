@@ -16,6 +16,13 @@ feature_union(transformer_list, ..., n_jobs = NULL, transformer_weights = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{transform()}}{Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit.}
+\item{\code{fit_transform()}}{Fit every transformer of transformer_list on X (and y, passed to each) and return their joined outputs as transform does, from the same call.}
+\item{\code{get_feature_names_out()}}{The names of the output columns of transform, in order: each transformer that is not 'drop' gives the names of its own outputs for the input names ('passthrough' gives the input names), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. Arguments: \code{input_features}: The input feature names; None: feature_names_in_, else x0 .. x\{n-1\} (default NULL).}
+}
+}
 \examples{
 print(args(feature_union))
 }

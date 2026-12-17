@@ -13,11 +13,18 @@ batch_source(path, batch_size, ..., inputs = NULL, target = NULL, shuffle = TRUE
 \item{inputs}{The source fields each program input reads, in capture order (a TEXTS value through C) (default NULL).}
 \item{target}{'targets' to train against the shards' targets, or None (default NULL).}
 \item{shuffle}{Shuffle the batch order each epoch (default TRUE).}
-\item{seed}{Seed of the batch order (default 0).}
+\item{seed}{Seed of the batch order. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default 0).}
 \item{bucket_batches}{Batches per length bucket window (default 1).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{state_dict()}}{The source's position as a dict, so that a later fit, after `load_state_dict`, continues from the same batch. Returns: \code{state}: A dict (JSON text in C) of eleven keys: format, epoch, consumed (batches trained in that epoch), fingerprint and seed (as decimal text), batch_size, bucket_batches, shuffle, inputs, target and sealed.}
+\item{\code{load_state_dict()}}{Restore the source's position from `state`, a dict `state_dict` returned. Arguments: \code{state}: The position state_dict returned (in C, its JSON text), taken on sealed data with the same settings and fields as this source; another format, an unsealed state or a position past the epoch's batches raises (required).}
+\item{\code{next_records()}}{The record ids of the next batch the source will train, in row order; the source's position does not move. Returns: \code{records}: The ids (row numbers in the source's data) of the next batch's records, in the order the batch holds them.}
+}
+}
 \examples{
 print(args(batch_source))
 }

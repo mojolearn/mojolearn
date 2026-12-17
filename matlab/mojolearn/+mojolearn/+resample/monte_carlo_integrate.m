@@ -6,7 +6,7 @@ function varargout = monte_carlo_integrate(varargin)
 %     lower: Lower corner of the box, 2 values (each rounded to float32) (list|tuple|array, required).
 %     upper: Upper corner of the box, 2 values (list|tuple|array, required).
 %     n_samples: Number of uniform draws (int, required).
-%     random_state: Seed of the draw stream (int, default 0).
+%     random_state: Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     i_first: Index of the first draw (int, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

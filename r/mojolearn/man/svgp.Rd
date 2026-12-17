@@ -20,6 +20,12 @@ svgp(n_inducing = 32, ..., inducing_points = NULL, kernel_variance = 1.0,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_f()}}{The latent function's predictive mean and variance at each row of X under the fitted variational posterior over the inducing points. Returns (mean, var), float32 of shape (n,) each. Raises before fit. Returns: \code{mean}: The latent function's mean. \code{var}: The latent function's variance.}
+\item{\code{predict_y()}}{The predictive mean and variance of a new observation at each row of X: the latent mean, and the latent variance plus the fitted noise_variance. Returns (mean, var), float32 of shape (n,) each. Raises before fit. Returns: \code{mean}: The observations' mean. \code{var}: The observations' variance: the latent variance plus noise_variance.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- svgp()

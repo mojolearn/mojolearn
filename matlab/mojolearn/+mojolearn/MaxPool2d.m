@@ -53,27 +53,44 @@ classdef MaxPool2d < mojolearn.Model
         end
 
         function varargout = forward(obj, varargin)
-            %FORWARD  The Python method forward.
+            %FORWARD  The Python method forward. Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then.
+            %   x: The input batch, (N, C, H, W); converted to float32.
+            %   Returns y: The layer's output, float32, in PyTorch's layout for the layer.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward.
+            %BACKWARD  The Python method backward. Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
+            %   grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape;
+            %     converted to float32.
+            %   Returns dx: The gradient of the loss with respect to the last forward's input, float32, in that input's
+            %     shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = forward_tensor(obj, varargin)
-            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session).
+            %FORWARD_TENSOR  The Python method forward_tensor (keywords: x, session). The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device. `x` is kept as the input of the next backward.
+            %   x: A tensor id of `session`, (N, C, H, W) (int, required).
+            %   session: The ops.Session that holds x (through C a device tensor is a tensor id of a session)
+            %     (estimator|None, default null).
+            %   Returns y: A new tensor of the session: the layer's output, float32, in PyTorch's layout.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forward_tensor', varargin{:});
         end
 
         function varargout = backward_tensor(obj, varargin)
-            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: grad_out, session).
+            %BACKWARD_TENSOR  The Python method backward_tensor (keywords: grad_out, session). The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session. The weight gradients stay on the device until they are read.
+            %   grad_out: A tensor id of `session`, the forward output's shape (int, required).
+            %   session: The ops.Session that holds grad_out (estimator|None, default null).
+            %   Returns dx: A new tensor of the session: the gradient of the loss with respect to the last forward's
+            %     input, in that input's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward_tensor', varargin{:});
         end
 
         function varargout = set_indices(obj, varargin)
-            %SET_INDICES  The Python method set_indices.
+            %SET_INDICES  The Python method set_indices. Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.
+            %   value: The winners, int32, in the shape of indices_ (the forward's output shape) or as one row per
+            %     sample; the element count must match.
+            %   Returns none: Nothing; the winners are replaced in place.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_indices', varargin{:});
         end
     end

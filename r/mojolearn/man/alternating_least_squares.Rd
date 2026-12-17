@@ -2,7 +2,7 @@
 \name{alternating_least_squares}
 \alias{alternating_least_squares}
 \title{Implicit-feedback matrix factorization by alternating least squares}
-\description{Implicit-feedback matrix factorization by alternating least squares. The estimator AlternatingLeastSquares of the mojolearn core.}
+\description{Implicit-feedback matrix factorization by alternating least squares. The estimator AlternatingLeastSquares of the mojolearn core. Positions count from 1 as R counts: ids.}
 \usage{
 alternating_least_squares(factors = 100, regularization = 0.01, alpha = 1.0,
     iterations = 15, use_cg = FALSE, calculate_training_loss = FALSE, random_state = NULL,
@@ -15,12 +15,19 @@ alternating_least_squares(factors = 100, regularization = 0.01, alpha = 1.0,
 \item{iterations}{Number of alternating sweeps (default 15).}
 \item{use_cg}{Solve each step by conjugate gradient instead of Cholesky (default FALSE).}
 \item{calculate_training_loss}{Record the training loss of each sweep (default FALSE).}
-\item{random_state}{Seed of the initial factors (default NULL).}
+\item{random_state}{Seed of the initial factors. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{cg_steps}{Conjugate-gradient steps per solve (with `use_cg`) (default 3).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model. Arguments: \code{show_progress}: Accepted for compatibility with implicit; no progress is shown (default FALSE).}
+\item{\code{recommend()}}{The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true, and never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. With an array of user ids, one row per user: both of shape (len(userid), min(N, items)), each row filtered by that user's row of `user_items` and by `filter_items`, a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N. Arguments: \code{userid}: Row of the user, or an array of user rows (one answer row each) (required). \code{user_items}: Interactions used to filter items the user already has: row `userid`, or the single row given; for an array of user ids, one row per id (or the users' rows of a matrix over every fitted user); None filters nothing (required). \code{N}: Number of items to return; must be non-negative (default 10). \code{filter_already_liked_items}: Skip items with a nonzero entry in the user's row (default TRUE). \code{filter_items}: Item ids never returned, whatever their score; None leaves nothing out (default NULL). Returns: \code{ids}: The top item ids: at most N for one user; (len(userid), min(N, items)) for an array, a row's unused places -1. \code{scores}: Their scores, in the shape of ids (-inf at an unused place).}
+\item{\code{similar_items()}}{The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first, never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 similarities, at most N of each. With an array of item ids, one row per item: both of shape (len(itemid), min(N, items)), a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for an item outside the fitted items, and for a negative N. Arguments: \code{itemid}: Row of the item, or an array of item rows (one answer row each) (required). \code{N}: Number of items to return; must be non-negative (default 10). \code{filter_items}: Item ids never returned, whatever their similarity; None leaves nothing out (default NULL). Returns: \code{ids}: The ids of the most similar items: at most N for one item; (len(itemid), min(N, items)) for an array, a row's unused places -1. \code{scores}: Their cosine similarities, in the shape of ids (-inf at an unused place).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- alternating_least_squares()

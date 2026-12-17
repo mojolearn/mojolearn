@@ -11,7 +11,7 @@ iterative_imputer(estimator = NULL, ..., missing_values = NaN, sample_posterior 
     add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)
 }
 \arguments{
-\item{estimator}{A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression (default NULL).}
+\item{estimator}{A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression. Every step of one fit uses the same seed for it, as scikit-learn's clones of it each start from a copy of its generator; a RandomStream it names gives one seed per IterativeImputer fit (default NULL).}
 \item{missing_values}{Value that marks a missing entry (default NaN).}
 \item{sample_posterior}{Draw each imputed value from the predictive normal distribution, truncated to ``[min_value, max_value]``, instead of using its mean (default FALSE).}
 \item{max_iter}{Maximum number of imputation rounds (default 10).}
@@ -24,13 +24,21 @@ iterative_imputer(estimator = NULL, ..., missing_values = NaN, sample_posterior 
 \item{min_value}{Lower bound for imputed values: one value, or one per feature (default -Inf).}
 \item{max_value}{Upper bound for imputed values: one value, or one per feature (default Inf).}
 \item{verbose}{Accepted for scikit-learn compatibility (default 0).}
-\item{random_state}{Seed for the random order, the feature draws and the posterior samples. None uses seed 0 (default NULL).}
+\item{random_state}{Seed for the random order, the feature draws and the posterior samples. None uses seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{add_indicator}{Append missing-indicator columns (1.0 where missing) (default FALSE).}
 \item{keep_empty_features}{Keep columns that had no observed values in fit (default FALSE).}
 \item{device}{Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Learn the imputation of X, an (n_samples, n_features) array whose missing entries equal missing_values: the missing entries are first filled by a SimpleImputer (initial_strategy), then for up to max_iter rounds each feature with missing values, in imputation_order, is regressed by estimator on the other features (or its n_nearest_features) over its observed rows, and its missing entries are replaced by the prediction (a posterior draw with sample_posterior), clipped to [min_value, max_value]; the rounds stop early when the largest change falls below tol times the largest absolute observed value. y is ignored. Returns the estimator.}
+\item{\code{transform()}}{Fill the missing entries of X by applying the fitted steps in order: the initial fill, then each round's regressions. Returns a float32 array: the kept columns (columns with no observed value at fit are dropped unless keep_empty_features), then a missing-indicator column per feature that had missing values when add_indicator is True. Raises NotFittedError before fit and ValueError for another feature count.}
+\item{\code{get_feature_names_out()}}{The names of the output columns of transform: the input names of the kept columns, then missingindicator_<name> for each indicator column. input_features names the inputs (feature_names_in_, else x0, x1, ... when None). Returns an array of str. Arguments: \code{input_features}: Input feature names (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+\item{\code{fit_transform()}}{Fit as fit does and return the training X as the fit's last round imputed it (not a second transform), laid out as transform's output.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- iterative_imputer()

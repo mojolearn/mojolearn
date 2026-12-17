@@ -25,6 +25,11 @@ host_forest(..., estimator, offsets, colid, quesval, left_child, leaves, n_featu
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_proba()}}{Class probabilities, for classifier models only; a regressor model raises AttributeError.}
+}
+}
 \examples{
 print(args(host_forest))
 }

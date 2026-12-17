@@ -6,7 +6,7 @@ classdef IterativeImputer < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression (estimator|None, default null).
+%     estimator: A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression. Every step of one fit uses the same seed for it, as scikit-learn's clones of it each start from a copy of its generator; a RandomStream it names gives one seed per IterativeImputer fit (estimator|None, default null).
 %     missing_values: Value that marks a missing entry (float|None, default NaN).
 %     sample_posterior: Draw each imputed value from the predictive normal distribution, truncated to ``[min_value, max_value]``, instead of using its mean (bool, default false).
 %     max_iter: Maximum number of imputation rounds (int, default 10).
@@ -19,7 +19,7 @@ classdef IterativeImputer < mojolearn.Model
 %     min_value: Lower bound for imputed values: one value, or one per feature (float|array, default -Inf).
 %     max_value: Upper bound for imputed values: one value, or one per feature (float|array, default Inf).
 %     verbose: Accepted for scikit-learn compatibility (int, default 0).
-%     random_state: Seed for the random order, the feature draws and the posterior samples. None uses seed 0 (int|None, default null).
+%     random_state: Seed for the random order, the feature draws and the posterior samples. None uses seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     add_indicator: Append missing-indicator columns (1.0 where missing) (bool, default false).
 %     keep_empty_features: Keep columns that had no observed values in fit (bool, default false).
 %     device: Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -77,7 +77,9 @@ classdef IterativeImputer < mojolearn.Model
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: the input names of the kept columns, then missingindicator_<name> for each indicator column. input_features names the inputs (feature_names_in_, else x0, x1, ... when None). Returns an array of str.
+            %   input_features: Input feature names (their number must be n_features_in_); None gives x0, x1, 
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

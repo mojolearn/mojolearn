@@ -12,11 +12,19 @@ sobol(d, ..., scramble = TRUE, bits = NULL, optimization = NULL, seed = NULL,
 \item{scramble}{Scramble the points (a random linear matrix scramble and a digital shift drawn from seed) (default TRUE).}
 \item{bits}{32 (None means 32) (default NULL).}
 \item{optimization}{Only None (default NULL).}
-\item{seed}{Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text (default NULL).}
+\item{seed}{Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{device}{Where the points are computed. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{random()}}{The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Arguments: \code{n}: The number of points (default 1). Returns: \code{points}: The next n points.}
+\item{\code{random_base2()}}{The next 2**m points of the Sobol sequence, float32 of shape (2**m, d); the total drawn must stay a power of two to keep the sequence's balance properties. Arguments: \code{m}: The next 2**m points; the total drawn must stay a power of two (required). Returns: \code{points}: The next 2**m points.}
+\item{\code{reset()}}{Go back to the first point of the sequence. Returns the engine. Returns: \code{num_generated}: 0: back at the first point (Python returns the object).}
+\item{\code{fast_forward()}}{Skip the next `n` points of the sequence. Returns the engine. Arguments: \code{n}: Points to skip (required). Returns: \code{num_generated}: The position after the skip (Python returns the object).}
+}
+}
 \examples{
 print(args(sobol))
 }

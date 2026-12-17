@@ -48,7 +48,12 @@ classdef GraphIR < mojolearn.Model
         end
 
         function varargout = data_bytes(obj, varargin)
-            %DATA_BYTES  The Python method data_bytes (keywords: buffer, start, stop).
+            %DATA_BYTES  The Python method data_bytes (keywords: buffer, start, stop). The raw little-endian bytes of a tensor's data, as its data {buffer, start, stop} names them.
+            %   buffer: The buffer's index, as a tensor's data entry names it (int, required).
+            %   start: The first byte (int, required).
+            %   stop: One past the last byte (int, required).
+            %   Returns data: The bytes from start to stop of the buffer, a one-dimensional uint8 array of stop - start
+            %     values.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('data_bytes', varargin{:});
         end
     end

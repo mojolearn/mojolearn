@@ -10,7 +10,7 @@ classdef BatchSource < mojolearn.Model
 %     inputs: The source fields each program input reads, in capture order (a TEXTS value through C) (tuple, default null).
 %     target: 'targets' to train against the shards' targets, or None (str|None, default null).
 %     shuffle: Shuffle the batch order each epoch (bool, default true).
-%     seed: Seed of the batch order (int, default 0).
+%     seed: Seed of the batch order. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|estimator, default 0).
 %     bucket_batches: Batches per length bucket window (int, default 1).
 %   Methods: state_dict, load_state_dict, next_records
 %   Fitted attributes (properties): n_records, n_batches, n_features, max_length, target_width, sealed
@@ -56,17 +56,25 @@ classdef BatchSource < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict.
+            %STATE_DICT  The Python method state_dict. The source's position as a dict, so that a later fit, after `load_state_dict`, continues from the same batch.
+            %   Returns state: A dict (JSON text in C) of eleven keys: format, epoch, consumed (batches trained in that
+            %     epoch), fingerprint and seed (as decimal text), batch_size, bucket_batches, shuffle, inputs, target
+            %     and sealed.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore the source's position from `state`, a dict `state_dict` returned.
+            %   state: The position state_dict returned (in C, its JSON text), taken on sealed data with the same
+            %     settings and fields as this source; another format, an unsealed state or a position past the epoch's
+            %     batches raises (dict|str, required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = next_records(obj, varargin)
-            %NEXT_RECORDS  The Python method next_records.
+            %NEXT_RECORDS  The Python method next_records. The record ids of the next batch the source will train, in row order; the source's position does not move.
+            %   Returns records: The ids (row numbers in the source's data) of the next batch's records, in the order
+            %     the batch holds them.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('next_records', varargin{:});
         end
     end

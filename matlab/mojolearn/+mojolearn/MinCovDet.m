@@ -9,7 +9,7 @@ classdef MinCovDet < mojolearn.Model
 %     store_precision: Publish `precision_` (the precision is always computed) (bool, default true).
 %     assume_centered: Take the location as zero (bool, default false).
 %     support_fraction: Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2 (float|None, default null).
-%     random_state: Seed of the random subsets (int|None, default null).
+%     random_state: Seed of the random subsets. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: mahalanobis, get_precision
@@ -71,12 +71,12 @@ classdef MinCovDet < mojolearn.Model
         end
 
         function varargout = mahalanobis(obj, varargin)
-            %MAHALANOBIS  The Python method mahalanobis.
+            %MAHALANOBIS  The Python method mahalanobis. The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mahalanobis', varargin{:});
         end
 
         function varargout = get_precision(obj, varargin)
-            %GET_PRECISION  The Python method get_precision.
+            %GET_PRECISION  The Python method get_precision. The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_precision', varargin{:});
         end
     end

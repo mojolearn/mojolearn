@@ -22,7 +22,7 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol =
 \item{nochange_steps}{Stop when the objective has not changed for this many steps (default 1000).}
 \item{verbose}{Only False is accepted (default FALSE).}
 \item{output_type}{Only None is accepted: results are mojolearn Arrays (default NULL).}
-\item{random_state}{Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True (default NULL).}
+\item{random_state}{Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{class_weight}{Per-class multipliers of C: a dict of label to weight, 'balanced', or None (default NULL).}
 \item{decision_function_shape}{'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (default "ovr").}
 \item{probability}{Fit Platt's sigmoid per class pair so that predict_proba is available (default FALSE).}
@@ -31,6 +31,13 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{decision_function()}}{The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_[1]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit.}
+\item{\code{predict_log_proba()}}{The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- svc()

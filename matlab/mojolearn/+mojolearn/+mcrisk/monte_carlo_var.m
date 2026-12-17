@@ -9,7 +9,7 @@ function varargout = monte_carlo_var(varargin)
 %     n_scenarios: Scenarios, 1 to 2**32 - 1 (int, default 100000).
 %     distribution: 'normal' or 't' (mcrisk_mcvar_dist) (str, default "normal").
 %     df: The Student t degrees of freedom (needed with distribution='t'), positive (float|None, default null).
-%     random_state: The stream's seed (int|None, default null).
+%     random_state: The stream's seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     return_pnl: Also return the simulated P&L (Python's bool() of the value) (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

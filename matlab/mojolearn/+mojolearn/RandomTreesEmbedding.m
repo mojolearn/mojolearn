@@ -15,7 +15,7 @@ classdef RandomTreesEmbedding < mojolearn.Model
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
 %     sparse_output: Only False is accepted: the embedding is a dense float64 array (bool, default false).
 %     n_jobs: Only None is accepted (None, default null).
-%     random_state: Seed for the random targets and the trees; None means seed 0 (int|None, default null).
+%     random_state: Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     verbose: Only 0 is accepted (int, default 0).
 %     warm_start: Only False is accepted (bool, default false).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
@@ -32,7 +32,7 @@ classdef RandomTreesEmbedding < mojolearn.Model
         n_offsets  % Each tree's first node (trees + 1 values, int32). Its core name is `_offsets`.
         n_colid  % Each node's split feature (int32). Its core name is `_colid`.
         n_quesval  % Each node's split threshold (float32). Its core name is `_quesval`.
-        n_left_child  % Each node's left child (int32; a leaf has none). Its core name is `_left_child`.
+        n_left_child  % Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). Its core name is `_left_child`.
         n_leaves  % Each node's leaf values, nodes x outputs (float32). Its core name is `_leaves`.
         n_n_node_samples  % Each node's number of training samples (int32). Its core name is `_n_node_samples`.
         n_node_col  % Each node's output column in the embedding (int32). Its core name is `_node_col`.
@@ -94,12 +94,14 @@ classdef RandomTreesEmbedding < mojolearn.Model
         end
 
         function varargout = apply(obj, varargin)
-            %APPLY  The Python method apply.
+            %APPLY  The Python method apply. The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
-            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
+            %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the one-hot leaf columns `transform` returns, `randomtreesembedding_<tree>_<leaf>` for every leaf of every tree, as an array of str. Raises before fit.
+            %   input_features: Accepted for scikit-learn compatibility: checked against the fitted features, never used
+            %     (list|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end

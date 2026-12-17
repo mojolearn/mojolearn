@@ -2,7 +2,7 @@
 \name{random_trees_embedding}
 \alias{random_trees_embedding}
 \title{An unsupervised embedding by totally random trees}
-\description{An unsupervised embedding by totally random trees. The estimator RandomTreesEmbedding of the mojolearn core.}
+\description{An unsupervised embedding by totally random trees. The estimator RandomTreesEmbedding of the mojolearn core. Positions count from 1 as R counts: _left_child.}
 \usage{
 random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split = 2,
     min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_leaf_nodes = NULL,
@@ -20,7 +20,7 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \item{min_impurity_decrease}{A node is split only if the split decreases impurity by at least this much (default 0.0).}
 \item{sparse_output}{Only False is accepted: the embedding is a dense float64 array (default FALSE).}
 \item{n_jobs}{Only None is accepted (default NULL).}
-\item{random_state}{Seed for the random targets and the trees; None means seed 0 (default NULL).}
+\item{random_state}{Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{verbose}{Only 0 is accepted (default 0).}
 \item{warm_start}{Only False is accepted (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
@@ -28,6 +28,13 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit_transform()}}{Returns: \code{embedding}: The dense one-hot embedding of X, rows x n_output_features_.}
+\item{\code{apply()}}{The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.}
+\item{\code{get_feature_names_out()}}{The names of the one-hot leaf columns `transform` returns, `randomtreesembedding_<tree>_<leaf>` for every leaf of every tree, as an array of str. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- random_trees_embedding()

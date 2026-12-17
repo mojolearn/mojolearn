@@ -1449,7 +1449,7 @@
          "params": [
            {"name": "userid", "type": "union", "required": true, "default": null, "positions": true, "pack": {"count_tail": 8},
             "forms": [{"accept": "number", "words": {"7": 1, "0": "value"}}, {"accept": "bool", "words": {"7": 1, "0": "value"}}, {"accept": "array", "words": {"7": 2}}],
-            "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "kind_texts": ["", "", "", "TypeError: recommend: userid takes an int or an array of ints, not {type}", "TypeError: recommend: userid takes an int or an array of ints, not {type}"],
             "note": "implicit's recommend(userid, ...): one id (option word 0, a number truncated as int(); form word 7 = 1) answers 1-D, an array of ids (form word 7 = 2, count_tail word 8: the ids are the first tail) answers (len(userid), N), row i for userid[i] (decomposition/xdecomp_member.mojo `_query_als_rows`; the outputs' \"rank\": \"call\", as the kriging grids').",
             "stage": "call", "value": "int|array", "doc": "Row of the user, or an array of user rows (one answer row each)."},
            {"name": "user_items", "type": "array", "required": true, "default": null, "pack": {"matrix_words": 3},
@@ -1474,7 +1474,7 @@
          "params": [
            {"name": "itemid", "type": "union", "required": true, "default": null, "positions": true, "pack": {"count_tail": 4},
             "forms": [{"accept": "number", "words": {"3": 1, "0": "value"}}, {"accept": "bool", "words": {"3": 1, "0": "value"}}, {"accept": "array", "words": {"3": 2}}],
-            "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "kind_texts": ["", "", "", "TypeError: similar_items: itemid takes an int or an array of ints, not {type}", "TypeError: similar_items: itemid takes an int or an array of ints, not {type}"],
             "note": "implicit's similar_items(itemid, ...): one id (option word 0; form word 3 = 1) answers 1-D, an array (form word 3 = 2, count_tail word 4: the ids are the first tail) answers (len(itemid), N).",
             "stage": "call", "value": "int|array", "doc": "Row of the item, or an array of item rows (one answer row each)."},
            {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},

@@ -18,6 +18,14 @@ mixed_glm(endog, exog, groups, exog_re = NULL, family = NULL, missing = "none", 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the generalized linear mixed model on the data given to the constructor (endog, exog, exog_re and groups) by maximizing the likelihood with the random effects integrated out, with a Nelder-Mead search stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects and the other results are then available. Arguments: \code{method}: The optimizer: None or 'nm' (Nelder-Mead over the fixed effects and the random-effects covariance together) (default NULL). \code{maxiter}: Most Nelder-Mead iterations (default 1000). \code{xatol}: Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol (default 1e-06). \code{fatol}: See xatol (default 1e-08).}
+\item{\code{conf_int()}}{Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit. Arguments: \code{alpha}: The intervals cover each coefficient with level 1 - alpha (default 0.05). Returns: \code{conf_int}: Lower and upper bounds of the fixed effects.}
+\item{\code{cov_params()}}{The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit. Returns: \code{cov_params}: The inverse of the fixed effects' information with the random effects integrated out at their modes.}
+\item{\code{predict()}}{The predicted mean of each row from the fixed effects alone: the inverse link of exog @ params + offset + log(exposure) (the identity link for a linear mixed model), a float64 array of shape (n_rows,). `exog` None uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog whose columns are not the coefficients', for values that are not finite, for an offset or exposure whose length is not the rows', and for an exposure that is not positive. Arguments: \code{exog}: The rows to predict; None uses the model's own rows (default NULL). \code{offset}: Added to the linear predictor (default NULL). \code{exposure}: Positive; its logarithm is added to the linear predictor (default NULL). Returns: \code{predict}: g^-1(exog @ fe_params + offset + log(exposure)) (the fixed effects only).}
+}
+}
 \examples{
 print(args(mixed_glm))
 }

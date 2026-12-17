@@ -18,6 +18,12 @@ transformer_state(batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache
 \item{window}{Sliding-window size; 0 is full causal attention (default 0).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{keys()}}{The used part of the key cache, float32 of shape (B, n_kv_heads, held, head_dim), held the positions the cache holds; a sliding window's ring is returned in ascending position order. Returns: \code{keys}: (B, n_kv_heads, held, head_dim): the used cache, a window's ring in ascending position order.}
+\item{\code{values()}}{The used part of the value cache, in the shape and order of `keys()`. Returns: \code{values}: As keys(), for the value cache.}
+}
+}
 \examples{
 print(args(transformer_state))
 }

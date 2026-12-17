@@ -38,6 +38,12 @@ universal_kriging(x, y, z, variogram_model = "spherical", variogram_parameters =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator.}
+\item{\code{execute()}}{Krige the target points with the drift terms and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts needs specified_drift_arrays, one row of values at the targets per specified drift. Every target is kriged from all data points (there is no moving window here). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not positive definite. Arguments: \code{style}: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])) (required). \code{xpoints}: x coordinates of the targets (required). \code{ypoints}: y coordinates of the targets (required). \code{mask}: Must be None (default NULL). \code{backend}: Accepted for PyKrige compatibility; every value runs the same computation (default "vectorized"). \code{specified_drift_arrays}: Values of each specified drift at the points: one row per specified drift, one value per output cell (in the order of the result's cells) (default NULL). Returns: \code{zvalues}: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'. \code{sigmasq}: The kriging variances, in the shape of zvalues.}
+}
+}
 \examples{
 print(args(universal_kriging))
 }

@@ -104,27 +104,49 @@ classdef KaplanMeierFitter < mojolearn.Model
         end
 
         function varargout = fit_right_censoring(obj, varargin)
-            %FIT_RIGHT_CENSORING  The Python method fit_right_censoring (keywords: event_observed, timeline, entry, label, alpha, ci_labels, weights).
+            %FIT_RIGHT_CENSORING  The Python method fit_right_censoring (keywords: event_observed, timeline, entry, label, alpha, ci_labels, weights). The same as `fit`, under lifelines' second name for it: same arguments, same result.
+            %   event_observed: 1 when the event was observed, 0 when censored; None means every event was observed
+            %     (array|None, default null).
+            %   timeline: Times at which to report the estimate (sorted); None uses the unique durations and entry times
+            %     (array|None, default null).
+            %   entry: Time each subject entered the study (left truncation); each at most its duration (array|None,
+            %     default null).
+            %   label: Name of the estimate; None keeps the constructor's (str|None, default null).
+            %   alpha: Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float()
+            %     reads it) (float|None, default null).
+            %   ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value)
+            %     (tuple|None, default null).
+            %   weights: Positive weight of each subject (array|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_right_censoring', varargin{:});
         end
 
         function varargout = survival_function_at_times(obj, varargin)
-            %SURVIVAL_FUNCTION_AT_TIMES  The Python method survival_function_at_times (keywords: label, interpolate).
+            %SURVIVAL_FUNCTION_AT_TIMES  The Python method survival_function_at_times (keywords: label, interpolate). The fitted survival probability at each of the given times, float64 of shape (n,): 1 before the estimate's first time. `interpolate=True` interpolates linearly between the estimate's times. Raises before fit.
+            %   label: lifelines' name of its returned Series: no effect on the returned array (str|None, default null).
+            %   interpolate: False reads the step function; True interpolates linearly (bool, default false).
+            %   Returns survival: Survival probability at each time (1 before the first time of the estimate).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('survival_function_at_times', varargin{:});
         end
 
         function varargout = cumulative_density_at_times(obj, varargin)
-            %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label, interpolate).
+            %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label, interpolate). One minus the fitted survival probability at each of the given times: the probability the event has happened by then, float64 of shape (n,). Raises before fit.
+            %   label: No effect on the returned array (str|None, default null).
+            %   interpolate: False reads the step function; True interpolates linearly (bool, default false).
+            %   Returns cumulative_density: One minus the survival probability at each time.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('cumulative_density_at_times', varargin{:});
         end
 
         function varargout = percentile(obj, varargin)
-            %PERCENTILE  The Python method percentile.
+            %PERCENTILE  The Python method percentile. For each probability `p` in [0, 1], the first time at which the fitted survival function falls to p or below (inf when it never does), float64 of shape (n,); p = 0.5 gives the median survival time. Raises before fit.
+            %   Returns time: Time at which the survival function first falls to each probability p (X, in [0, 1]) or
+            %     below; inf where never.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('percentile', varargin{:});
         end
 
         function varargout = at_risk_counts(obj, varargin)
-            %AT_RISK_COUNTS  The Python method at_risk_counts.
+            %AT_RISK_COUNTS  The Python method at_risk_counts. For each of the given times, the weighted number of subjects at risk just after it, censored up to it and with the event observed up to it: float64 of shape (n_times, 3), the table under a Kaplan-Meier plot. Raises before fit.
+            %   Returns counts: Per time: subjects at risk just after it, censored and observed up to it (n_times x 3,
+            %     weighted).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('at_risk_counts', varargin{:});
         end
     end

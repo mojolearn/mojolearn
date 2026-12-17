@@ -55,7 +55,12 @@ classdef CauseSpecificCoxFitter < mojolearn.Model
         end
 
         function varargout = predict_cumulative_incidence(obj, varargin)
-            %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times, event_of_interest).
+            %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times, event_of_interest). Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit.
+            %   times: Times to read (sorted ascending in the result); None uses the models' baseline times
+            %     (float|array|None, default null).
+            %   event_of_interest: The cause to read; None reads every cause in causes_ order (int|None, default null).
+            %   Returns incidence: n_times x n_rows for one cause; for every cause (Python's (n_causes, n_times,
+            %     n_rows)) the n_causes blocks of n_times rows one after another.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_incidence', varargin{:});
         end
     end

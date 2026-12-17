@@ -7,7 +7,7 @@ function varargout = permutation_test(varargin)
 %     statistic: A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one) (str|int, default "diff_means").
 %     n_resamples: Number of permutations (int, default 9999).
 %     alternative: The alternative hypothesis (str|int, default "two-sided").
-%     random_state: Seed of the permutation stream (int, default 0).
+%     random_state: Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     r_first: Index of the first permutation (int, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first (str, default "independent").

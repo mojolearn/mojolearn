@@ -12,12 +12,17 @@ ada_boost_classifier(estimator = NULL, ..., n_estimators = 50, learning_rate = 1
 \item{n_estimators}{Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier (default 50).}
 \item{learning_rate}{Shrinks each member's weight; must be > 0 (default 1.0).}
 \item{algorithm}{Only SAMME is supported; 'SAMME.R' raises NotImplementedError (default "SAMME").}
-\item{random_state}{Seed for the members' seeds. None means seed 0, so repeated fits are the same (default NULL).}
+\item{random_state}{Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{decision_function()}}{The SAMME decision scores of each row of X: each boosted estimator adds its weight (estimator_weights_) to its predicted class and minus its weight over n_classes - 1 to every other class, and the sums are divided by the total weight. Returns a float64 vector of n_samples values for two classes (positive favours classes_[1]) and an (n_samples, n_classes) array otherwise. Raises NotFittedError before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- ada_boost_classifier()

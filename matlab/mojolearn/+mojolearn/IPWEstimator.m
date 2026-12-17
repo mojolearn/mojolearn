@@ -87,12 +87,20 @@ classdef IPWEstimator < mojolearn.Model
         end
 
         function varargout = estimate_ate(obj, varargin)
-            %ESTIMATE_ATE  The Python method estimate_ate (keywords: treatment, p).
+            %ESTIMATE_ATE  The Python method estimate_ate (keywords: treatment, p). Fit as fit does (estimate_ate(X, treatment, y, p=None)) and return (effect, lower, upper): the estimate for the constructor's estimand (the ATT when estimand is 'att') and its normal interval at level 1 - alpha, three floats.
+            %   treatment: Treatment indicator of each row (0 or 1) (array|list, required).
+            %   p: Propensity scores to use instead of fitting a model (array|list|None, default null).
+            %   Returns effect: The estimated effect.
+            %   Returns lower: Lower end of its interval.
+            %   Returns upper: Upper end of its interval.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('estimate_ate', varargin{:});
         end
 
         function varargout = conf_int(obj, varargin)
-            %CONF_INT  The Python method conf_int (keywords: alpha).
+            %CONF_INT  The Python method conf_int (keywords: alpha). The normal confidence interval of the fitted effect at level 1 - alpha: effect_ -/+ the normal quantile of 1 - alpha / 2 times stderr_. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1).
+            %   alpha: The interval has level 1 - alpha, 0 < alpha < 1 (float, default 0.05).
+            %   Returns lower: Lower end of the normal interval of the fitted effect.
+            %   Returns upper: Upper end.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conf_int', varargin{:});
         end
     end

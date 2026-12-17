@@ -41,7 +41,11 @@ classdef HFConfig < mojolearn.Model
     methods
 
         function varargout = get_(obj, varargin)
-            %GET_  The Python method get (keywords: key, default). Its core name is `get`.
+            %GET_  The Python method get (keywords: key, default). The value of the configuration field `key`, or `default` (None unless given) when the field is missing, as a dict's get does. Returned as the value itself (JSON text through the C interface). A default that is not a number, a bool, a str, None or a list of numbers raises TypeError. Its core name is `get`.
+            %   key: The field's name (str, required).
+            %   default: What a missing field answers (a number, a bool, a text, None or a list of numbers)
+            %     (bool|int|float|str|None|list, default null).
+            %   Returns value: The field's value (or the default) as JSON text.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get', varargin{:});
         end
 
@@ -51,7 +55,9 @@ classdef HFConfig < mojolearn.Model
         end
 
         function varargout = contains(obj, varargin)
-            %CONTAINS  The Python method contains (keywords: key).
+            %CONTAINS  The Python method contains (keywords: key). Whether the configuration has a field called `key`: true or false (`key in config` in Python).
+            %   key: The field's name (str, required).
+            %   Returns found: 1 when the config has the field, else 0 (Python's `key in config`).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('contains', varargin{:});
         end
 
@@ -61,12 +67,14 @@ classdef HFConfig < mojolearn.Model
         end
 
         function varargout = keys(obj, varargin)
-            %KEYS  The Python method keys.
+            %KEYS  The Python method keys. The names of the configuration's top-level fields, as a list of str in the file's order.
+            %   Returns keys: The field names, in the file's order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('keys', varargin{:});
         end
 
         function varargout = to_dict(obj, varargin)
-            %TO_DICT  The Python method to_dict.
+            %TO_DICT  The Python method to_dict. The whole configuration as a dict of its fields (JSON text through the C interface), in the file's order.
+            %   Returns value: The whole config as JSON text.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to_dict', varargin{:});
         end
     end

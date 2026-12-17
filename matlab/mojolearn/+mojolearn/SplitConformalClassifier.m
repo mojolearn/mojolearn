@@ -11,7 +11,7 @@ classdef SplitConformalClassifier < mojolearn.Model
 %     prefit: True: the estimator is already fitted and fit is not called (bool, default true).
 %     n_jobs: Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism (int|None, default null).
 %     verbose: Accepted for MAPIE compatibility (int, default 0).
-%     random_state: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result (int|None, default null).
+%     random_state: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     k_reg: RAPS: the rank after which the penalty applies; None estimates it per level (int|None, default null).
 %     lambda_reg: RAPS: the penalty per rank past k_reg (float, default 0.01).
 %     device: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -54,12 +54,25 @@ classdef SplitConformalClassifier < mojolearn.Model
         end
 
         function varargout = conformalize(obj, varargin)
-            %CONFORMALIZE  The Python method conformalize (keywords: predict_params).
+            %CONFORMALIZE  The Python method conformalize (keywords: predict_params). Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite.
+            %   X_conformalize: The conformalization rows, shape (n_conformalize, n_features), held out from training,
+            %     every value finite.
+            %   y_conformalize: The true targets (class labels for a classifier) of the conformalization rows, one per
+            %     row of X_conformalize.
+            %   predict_params_arrays: The array entries of predict_params, each named by its key and passed to the
+            %     underlying model's predict.
+            %   predict_params: Keyword arguments of the estimator's predict_proba (dict|None, default null).
+            %   Returns self: The estimator itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conformalize', varargin{:});
         end
 
         function varargout = predict_set(obj, varargin)
-            %PREDICT_SET  The Python method predict_set (keywords: conformity_score_params).
+            %PREDICT_SET  The Python method predict_set (keywords: conformity_score_params). Prediction sets for the rows of X: for each confidence_level, the classes whose score under conformity_score ('lac', 'aps' or 'raps') is within the conformalized quantile; include_last_label in conformity_score_params decides whether the class that crosses the quantile is kept (True), dropped (False) or kept at random ('randomized', seeded by random_state). Returns (y_pred, y_pred_set): the classifier's predictions and an array of shape (n_samples, n_classes, n_confidence_levels), 1 where the class is in the set and 0 elsewhere, the classes in the order of the classifier's classes_. Raises ValueError before conformalize, or when confidence_level changed after it.
+            %   X: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on.
+            %   conformity_score_params: {'include_last_label': True | False | 'randomized'} for APS and RAPS (default
+            %     True) (dict|None, default null).
+            %   Returns y_pred: The estimator's predictions.
+            %   Returns y_pred_set: (n_samples, n_classes, n_confidence_levels): 1 where the class is in the set.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_set', varargin{:});
         end
     end

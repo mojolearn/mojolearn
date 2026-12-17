@@ -139,12 +139,16 @@ classdef ModelPlan < mojolearn.Model
         end
 
         function varargout = layer_weights(obj, varargin)
-            %LAYER_WEIGHTS  The Python method layer_weights (keywords: i).
+            %LAYER_WEIGHTS  The Python method layer_weights (keywords: i). Where the weights of layer `i` come from: a list of (block key, checkpoint name, row slice or None) records, one per weight of the layer's block, the row slice naming the rows taken from a fused checkpoint tensor (JSON text through the C interface).
+            %   i: The layer (int, required).
+            %   Returns value: [(block_key, checkpoint_name, row_slice or None)] of layer i, as JSON.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('layer_weights', varargin{:});
         end
 
         function varargout = checkpoint_names(obj, varargin)
-            %CHECKPOINT_NAMES  The Python method checkpoint_names.
+            %CHECKPOINT_NAMES  The Python method checkpoint_names. Every checkpoint tensor name the plan reads, as a list of str: the names outside the layers first, then each layer's in order, a name read twice listed once. A CausalLM's state_dict holds exactly these names.
+            %   Returns names: Every checkpoint name of the plan: the outer names, then each layer's, first occurrence
+            %     kept.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('checkpoint_names', varargin{:});
         end
     end

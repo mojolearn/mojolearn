@@ -11,7 +11,7 @@ function varargout = gradcheck(varargin)
 %     eps: The finite-difference step; it must be positive (float, default 0.005).
 %     atol: The absolute tolerance (float, default 1e-05).
 %     rtol: The relative tolerance (float, default 0.01).
-%     seed: Seed of the upstream gradient and the directions (int, default 0).
+%     seed: Seed of the upstream gradient and the directions. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|estimator, default 0).
 %     raise_exception: Raise GradcheckError on a disagreement; with False, return False instead (bool, default true).
 %     numeric_mode: Numeric mode of the recording session the check runs in: None uses the library's (str|None, default null).
 %     device: Where the check runs: None on this library's column (str|None, default null).

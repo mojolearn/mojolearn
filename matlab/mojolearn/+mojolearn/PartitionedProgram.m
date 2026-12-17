@@ -93,32 +93,62 @@ classdef PartitionedProgram < mojolearn.Model
         end
 
         function varargout = run(obj, varargin)
-            %RUN  The Python method run.
+            %RUN  The Python method run. Run the program across its devices on the inputs `arrays` and return the output as a host array.
+            %   arrays: The program's inputs, in order.
+            %   Returns output: The program's output for the inputs, a float32 array of its shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = state(obj, varargin)
-            %STATE  The Python method state.
+            %STATE  The Python method state. The training state gathered from every device: the parameters, the optimizer's first and second moments, the epoch, step and seed, and the logical layout.
+            %   Returns parameters_: Every trained parameter as a float32 array of its shape, in the program's parameter
+            %     order.
+            %   Returns first_moments_: The optimizer's first moment (Adam) or momentum buffer (SGD) of each parameter,
+            %     gathered from the workers, in the same order.
+            %   Returns second_moments_: The optimizer's second moment of each parameter (zeros for SGD), in the same
+            %     order.
+            %   Returns epoch: The epochs trained so far.
+            %   Returns step: The optimizer steps taken so far.
+            %   Returns seed: The seed of the row orders.
+            %   Returns logical_stages: The number of pipeline stages.
+            %   Returns tensor_shards: The number of tensor shards.
+            %   Returns microbatches: The number of microbatches per minibatch.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state', varargin{:});
         end
 
         function varargout = residency(obj, varargin)
-            %RESIDENCY  The Python method residency.
+            %RESIDENCY  The Python method residency. Where the program's data lives: the devices, how many parameter and optimizer elements each holds and which ranges, and the logical layout.
+            %   Returns devices: The physical device of each worker rank.
+            %   Returns parameter_elements_per_rank: The number of parameter elements each rank owns.
+            %   Returns parameter_owner_devices: The device that owns each parameter shard.
+            %   Returns node_devices: The device each graph node runs on.
+            %   Returns parameter_residency: How parameters are held: 'one authoritative device owner per tensor shard'.
+            %   Returns optimizer_residency: How optimizer state is held: 'same unique owner as its parameter shard'.
+            %   Returns activation_residency: How activations move between stages: 'native host-staged bytes with local
+            %     recomputation'.
+            %   Returns logical_stages: The number of pipeline stages.
+            %   Returns tensor_shards: The number of tensor shards.
+            %   Returns microbatches: The number of microbatches per minibatch.
+            %   Returns partitioned_products: The number of matrix products split across tensor shards.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('residency', varargin{:});
         end
 
         function varargout = save(obj, varargin)
-            %SAVE  The Python method save (keywords: path).
+            %SAVE  The Python method save (keywords: path). Save the complete program and its training state to `path`, for `Session.load_distributed` or `Session.load_partitioned`; also returns the saved bytes.
+            %   path: The file to write (str, required).
+            %   Returns bytes: The number of bytes written to path.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = close(obj, varargin)
-            %CLOSE  The Python method close.
+            %CLOSE  The Python method close. Release the program's workers and device memory.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
 
         function varargout = profile(obj, varargin)
-            %PROFILE  The Python method profile.
+            %PROFILE  The Python method profile. The recorded intervals of the partitioned program's runs, one row per interval: node, microbatch, stage, device, whether it was a backward, and its start and end time in nanoseconds.
+            %   Returns events: One row per recorded interval: node, microbatch, stage, device, backward, start_ns,
+            %     end_ns.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('profile', varargin{:});
         end
     end

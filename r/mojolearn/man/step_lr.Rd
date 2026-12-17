@@ -14,6 +14,14 @@ step_lr(base_lr, step_size, gamma = 0.1, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{lr_at()}}{The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Arguments: \code{t}: One-based step (required). Returns: \code{lr}: The float32 rate as Python's float.}
+\item{\code{lr_values()}}{The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Arguments: \code{n}: Number of steps from 1 (required). Returns: \code{values}: lr_at(1) .. lr_at(n), float32.}
+\item{\code{bits_at()}}{The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Arguments: \code{t}: One-based step (required). Returns: \code{bits}: lr_at(t)'s float32 bit pattern.}
+\item{\code{lrs()}}{The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n). Arguments: \code{n}: Number of steps from 1 (required). Returns: \code{lrs}: lr_at(1) .. lr_at(n) as Python's list of floats.}
+}
+}
 \examples{
 print(args(step_lr))
 }

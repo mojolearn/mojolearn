@@ -7,13 +7,20 @@
 causal_lm_state(batch_size, max_tokens, layers, ..., owner = NULL)
 }
 \arguments{
-\item{batch_size}{Sequences (required).}
-\item{max_tokens}{Positions (required).}
+\item{batch_size}{Number of sequences the state holds (required).}
+\item{max_tokens}{Number of positions (tokens) each sequence can hold (required).}
 \item{layers}{The layer states as named arrays '<layer>.<attribute>' (Python's layer state attributes): '0.k_cache', '0.v_cache', '0.cached_tokens' (transformer); '0.conv_window', '0.h', '0.absolute_position', '0.profile_id' (Mamba-1); '0.conv_window', '0.h', '0.buffer_xbc', '0.buffer_dtraw', '0.buffered_tokens' (Mamba-2). Every array of every layer is required (float32, the layer's shape); a counter (one integer) left out takes the fresh state's value (required).}
 \item{owner}{The model the state belongs to (held by the state). Required through the C library: its layers' shapes are the model's (None is refused naming CausalLM.allocate_state) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{load_layers()}}{Give a state made from layer arrays its layers, once, at construction: the named arrays '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh state's value). Raises an error when an array is missing or of another shape, or when the layers were already given. Returns None. Arguments: \code{layers}: The state's cached layers by name (layers.<i>.<attribute>), as a state's export gives them. Returns: \code{none}: The constructor's layers (construct_with); once, at construction.}
+\item{\code{layer_state()}}{The counters and profile of layer `index` (0 to n_layers - 1) as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward sets it), a Mamba-1 layer's absolute_position and profile_id, a Mamba-2 layer's buffered_tokens. Changes nothing. Arguments: \code{index}: The layer, 0 .. n_layers - 1 (required). Returns: \code{value}: The layer state's counters and profile as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward publishes the model's); a Mamba-1 layer's absolute_position and profile_id; a Mamba-2 layer's buffered_tokens.}
+\item{\code{set_layer_state()}}{Set the counters of transformer layer `index` in place: cached_tokens (0 to max_tokens) and arithmetic_profile ('' clears it); a value left as None is unchanged. A later forward refuses a layer whose profile is not the model's. Returns None. Arguments: \code{index}: The layer, 0 .. n_layers - 1 (required). \code{cached_tokens}: The transformer layer's cached token count, 0 .. max_tokens; None leaves it (default NULL). \code{arithmetic_profile}: The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs') (default NULL). Returns: \code{none}: The layer state changed in place.}
+}
+}
 \examples{
 print(args(causal_lm_state))
 }

@@ -148,7 +148,9 @@ classdef ARIMA < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: steps).
+            %FORECAST  The Python method forecast (keywords: steps). Forecast every fitted series steps values past its end: forecast(steps, exog=None), steps required. exog gives the future regressors, shape (n_series, steps, n_exog), and is required when the fit had exog and refused when it had none. Returns a float32 array of shape (n_series, steps) (a vector for one series). Raises NotFittedError before fit.
+            %   steps: Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken) (int,
+            %     required).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end

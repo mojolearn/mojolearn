@@ -21,6 +21,15 @@ stacking_classifier(estimators, final_estimator = NULL, ..., cv = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict()}}{The final estimator's class for each row of X, read from the meta features transform gives (each member's stacked output, then X with passthrough=True). Returns a vector of n_samples labels as the fit saw them. Raises NotFittedError before fit.}
+\item{\code{predict_proba()}}{The final estimator's class probabilities for each row of X, read from the meta features: an array of shape (n_samples, n_classes), columns in the order of classes_, in the final estimator's dtype. Raises NotFittedError before fit.}
+\item{\code{transform()}}{The meta features the final estimator reads for the rows of X: each member's stack_method_ output (its class probabilities, decision values or predictions; one column instead of two for a two-class member), members in order, then X's columns with passthrough=True. Returns a float64 array. Raises NotFittedError before fit.}
+\item{\code{get_feature_names_out()}}{The names of the output columns of transform: <class name in lower case>_<estimator name>, numbered from 0 when the member gives several columns, for each member that is not 'drop', then the input names (input_features, else x0, x1, ...) with passthrough=True. Returns an array of str. Arguments: \code{input_features}: Input feature names, appended with passthrough=True (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
+\item{\code{fit_transform()}}{Fit as fit does and return transform of the training rows (the members refitted on every row) from the same call.}
+}
+}
 \examples{
 print(args(stacking_classifier))
 }

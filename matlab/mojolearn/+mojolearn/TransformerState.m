@@ -72,12 +72,15 @@ classdef TransformerState < mojolearn.Model
         end
 
         function varargout = keys(obj, varargin)
-            %KEYS  The Python method keys.
+            %KEYS  The Python method keys. The used part of the key cache, float32 of shape (B, n_kv_heads, held, head_dim), held the positions the cache holds; a sliding window's ring is returned in ascending position order.
+            %   Returns keys: (B, n_kv_heads, held, head_dim): the used cache, a window's ring in ascending position
+            %     order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('keys', varargin{:});
         end
 
         function varargout = values(obj, varargin)
-            %VALUES  The Python method values.
+            %VALUES  The Python method values. The used part of the value cache, in the shape and order of `keys()`.
+            %   Returns values: As keys(), for the value cache.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('values', varargin{:});
         end
     end

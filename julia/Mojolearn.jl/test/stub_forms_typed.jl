@@ -425,6 +425,16 @@ end
         check(last_call(), [("construct BasicBlock", String[]), ("value inplanes", String["kind=INT", "integer=2"]), ("value planes", String["kind=INT", "integer=2"]), ("value stride", String["kind=INT", "integer=2"]), ("value downsample", String["kind=BOOL", "number=1"])])
         close(m)
     end
+    @testset "GCNConv" begin
+        m = ML.GCNConv(; in_channels = 2, out_channels = 2, improved = true)
+        check(last_call(), [("construct GCNConv", String[]), ("value in_channels", String["kind=INT", "integer=2"]), ("value out_channels", String["kind=INT", "integer=2"]), ("value improved", String["kind=BOOL", "number=1"])])
+        close(m)
+    end
+    @testset "SAGEConv" begin
+        m = ML.SAGEConv(; in_channels = 2, out_channels = 2, aggr = "sum", normalize = true)
+        check(last_call(), [("construct SAGEConv", String[]), ("value in_channels", String["kind=INT", "integer=2"]), ("value out_channels", String["kind=INT", "integer=2"]), ("value aggr", String["kind=TEXT", "text=sum"]), ("value normalize", String["kind=BOOL", "number=1"])])
+        close(m)
+    end
     @testset "Embedding" begin
         m = ML.Embedding(; num_embeddings = 2, embedding_dim = 2, padding_idx = 2, norm_type = 0.5, scale_grad_by_freq = true, plan = "scan")
         check(last_call(), [("construct Embedding", String[]), ("value num_embeddings", String["kind=INT", "integer=2"]), ("value embedding_dim", String["kind=INT", "integer=2"]), ("value padding_idx", String["kind=INT", "integer=2"]), ("value norm_type", String["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", String["kind=BOOL", "number=1"]), ("value plan", String["kind=TEXT", "text=scan"])])
@@ -456,8 +466,8 @@ end
         close(m)
     end
     @testset "BatchSource" begin
-        m = ML.BatchSource(; path = "a", batch_size = 2, target = "a", shuffle = false, seed = 2)
-        check(last_call(), [("construct BatchSource", String[]), ("value path", String["kind=TEXT", "text=a"]), ("value batch_size", String["kind=INT", "integer=2"]), ("value target", String["kind=TEXT", "text=a"]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value seed", String["kind=INT", "integer=2"])])
+        m = ML.BatchSource(; path = "a", batch_size = 2, target = "a", shuffle = false, bucket_batches = 2)
+        check(last_call(), [("construct BatchSource", String[]), ("value path", String["kind=TEXT", "text=a"]), ("value batch_size", String["kind=INT", "integer=2"]), ("value target", String["kind=TEXT", "text=a"]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value bucket_batches", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "Sobol" begin

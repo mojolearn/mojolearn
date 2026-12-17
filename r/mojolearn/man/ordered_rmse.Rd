@@ -18,6 +18,15 @@ ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_re
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{permutation}: The row order of the ordered boosting: one row id per training row, each row once (required).}
+\item{\code{predict_proba()}}{Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no probabilities, so the call always raises an error naming the loss; use predict.}
+\item{\code{predict_classes()}}{Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no classes, so the call always raises an error naming the loss; use predict.}
+\item{\code{get_tree_leaf_counts()}}{The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Returns: \code{leaf_counts}: The number of leaves of each tree.}
+\item{\code{get_leaf_values()}}{Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Returns: \code{leaf_values}: The stored leaf values, tree-major then leaf-major.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- ordered_rmse()

@@ -17,6 +17,14 @@ wavelet_packet(data, wavelet, mode = "symmetric", maxlevel = NULL, axis = -1, ..
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{the model, made from data.}
+\section{Methods}{
+\describe{
+\item{\code{get_level()}}{The nodes of the packet tree at `level` (1 to maxlevel), in 'natural' order ('aa', 'ad', 'da', 'dd') or 'freq' order (by frequency band). Returns (data, natural_index, path): the nodes' coefficients one row each, each node's natural index, and each node's path string. Arguments: \code{level}: The level, from 1 to maxlevel (required). \code{order}: 'natural' ('aa', 'ad', 'da', 'dd') or 'freq' (frequency order, pywt's Gray-code order) (default "natural"). \code{decompose}: Accepted for pywt compatibility; every node exists since the fit (default TRUE). Returns: \code{data}: The level's nodes, one row each (each node's coefficients, C order). \code{natural_index}: Each row's node as its natural index: its path with a = 0 and d = 1, the first character the most significant bit. \code{path}: Each row's node path ('aa', 'ad', ...), in the rows' order.}
+\item{\code{__getitem__()}}{The node at `path` ('' the root, 'a', 'ad', ...), as `tree[path]`: its coefficients and its path. Raises when no node has that path. Arguments: \code{path}: The node's path ('' the root, 'a', 'ad', ...) (required). Returns: \code{data}: The node's coefficients (the root: the data), shaped as the data with the node's length on the transformed axis. \code{path}: The node's path ('' the root); Python returns the node object (path, node_name, level, data).}
+\item{\code{reconstruct()}}{Rebuild the signal from the leaves at maxlevel, including any coefficients changed with `tree[path] = ...`. With `update=True` the tree's data becomes the reconstruction. Returns the signal, float32. Arguments: \code{update}: Replace the tree's data with the reconstruction (default TRUE). Returns: \code{data}: The signal rebuilt from the leaves at maxlevel.}
+\item{\code{__setitem__()}}{Replace the coefficients of the node at `path` with `data`, in the node's shape, as `tree[path] = data`; a later `reconstruct` uses them. Returns None. Arguments: \code{path}: The node's path ('' the root, 'a', 'ad', ...) (required). \code{data}: The node's new coefficients, in the node's shape (required). Returns: \code{data}: The node's coefficients as now held (Python returns None).}
+}
+}
 \examples{
 print(args(wavelet_packet))
 }

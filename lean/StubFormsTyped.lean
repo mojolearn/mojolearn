@@ -316,6 +316,12 @@ def main : IO UInt32 := do
   case "BasicBlock" do
     let _ ← BasicBlock.new { inplanes := Arg.given (.int 2), planes := Arg.given (.int 2), stride := Arg.given (.int 2), downsample := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct BasicBlock", []), ("value inplanes", ["kind=INT", "integer=2"]), ("value planes", ["kind=INT", "integer=2"]), ("value stride", ["kind=INT", "integer=2"]), ("value downsample", ["kind=BOOL", "number=1"])]
+  case "GCNConv" do
+    let _ ← GCNConv.new { inChannels := Arg.given (.int 2), outChannels := Arg.given (.int 2), improved := Arg.given (.bool true) }
+    return checkRecord (← lastRecord) [("construct GCNConv", []), ("value in_channels", ["kind=INT", "integer=2"]), ("value out_channels", ["kind=INT", "integer=2"]), ("value improved", ["kind=BOOL", "number=1"])]
+  case "SAGEConv" do
+    let _ ← SAGEConv.new { inChannels := Arg.given (.int 2), outChannels := Arg.given (.int 2), aggr := Arg.given (.text "sum"), normalize := Arg.given (.bool true) }
+    return checkRecord (← lastRecord) [("construct SAGEConv", []), ("value in_channels", ["kind=INT", "integer=2"]), ("value out_channels", ["kind=INT", "integer=2"]), ("value aggr", ["kind=TEXT", "text=sum"]), ("value normalize", ["kind=BOOL", "number=1"])]
   case "Embedding" do
     let _ ← Embedding.new { numEmbeddings := Arg.given (.int 2), embeddingDim := Arg.given (.int 2), paddingIdx := Arg.given (.int 2), normType := Arg.given (.float 0.5), scaleGradByFreq := Arg.given (.bool true), plan := Arg.given (.text "scan") }
     return checkRecord (← lastRecord) [("construct Embedding", []), ("value num_embeddings", ["kind=INT", "integer=2"]), ("value embedding_dim", ["kind=INT", "integer=2"]), ("value padding_idx", ["kind=INT", "integer=2"]), ("value norm_type", ["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", ["kind=BOOL", "number=1"]), ("value plan", ["kind=TEXT", "text=scan"])]
@@ -335,8 +341,8 @@ def main : IO UInt32 := do
     let _ ← WarmupLinearLR.new { peakLr := Arg.given (.float 0.5), warmupSteps := Arg.given (.int 2), minLr := Arg.given (.float 0.5) }
     return checkRecord (← lastRecord) [("construct WarmupLinearLR", []), ("value peak_lr", ["kind=FLOAT", "number=0.5"]), ("value warmup_steps", ["kind=INT", "integer=2"]), ("value min_lr", ["kind=FLOAT", "number=0.5"])]
   case "BatchSource" do
-    let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool false), seed := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=0"]), ("value seed", ["kind=INT", "integer=2"])]
+    let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool false), bucketBatches := Arg.given (.int 2) }
+    return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=0"]), ("value bucket_batches", ["kind=INT", "integer=2"])]
   case "Sobol" do
     let _ ← Sobol.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), bits := Arg.given (.int 2), optimization := Arg.given (.text "a") }
     return checkRecord (← lastRecord) [("construct Sobol", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value bits", ["kind=INT", "integer=2"]), ("value optimization", ["kind=TEXT", "text=a"])]
