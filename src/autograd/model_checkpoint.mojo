@@ -741,11 +741,6 @@ def model_checkpoint_wide_read(ck: Checkpoint, at: Int, path: String) raises -> 
     var e = Int(xi[at + 4])
     if (out.dtype != 1 and out.dtype != 6) or n != ck.n_total() or e < 0 or buffers < 0 or buffers > 2:
         raise _damaged(path)
-    if e > len(xi) - at - SEQ_WIDE_HEAD:
-        # lane w464 (2026-12-17): the curve's length is held to the words present before `words` is formed (n is the
-        # container's own count, below 2**32; a huge e wrapped the sum to the record's length and the curve loop read
-        # past it). Such a record was refused as damaged below whenever the sum did not wrap.
-        raise _damaged(path)
     var words = n * (1 + 2 * (1 if keeps else 0) + (1 if buffers == 2 else 0)) + e
     if len(xi) != at + SEQ_WIDE_HEAD + words:
         raise _damaged(path)
