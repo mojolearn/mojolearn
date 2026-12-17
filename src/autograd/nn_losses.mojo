@@ -6,21 +6,21 @@
 # positive-class weight of binary cross-entropy with logits. Each is ONE
 # `@always_inline` body called by autograd/loss_ops.mojo's loss_term /
 # loss_term_dp / loss_term_dy, which every column runs: the host loop, the
-# device kernel (OP_LS_ELEM_FWD / OP_LS_ELEM_VJP), the loss fold's leaf
-# chain (autograd/fold_ops.mojo OP_AGS_LOSS_PART / OP_AGS_LOSS_VJP) and the
+# device kernels (OP_LS_KIND_FWD / _DP / _DY + kind), the loss fold's leaf
+# chain (autograd/fold_ops.mojo OP_AGS_LOSS_PART / _DP / _DY + kind) and the
 # trainers' loss_value_into. No launch, allocation or Python in a body.
 #
 # Launches (Tape.loss_reduced, the form the Sequential fit records): one
 # fold launch forward when the terms fit one leaf block, else the leaf launch
 # plus the fold finish (autograd/fold.mojo loss_fold); one launch backward per
-# operand that takes a gradient (OP_AGS_LOSS_VJP, the model's output only in a
+# operand that takes a gradient (OP_AGS_LOSS_DP / _DY + kind, the model's output only in a
 # fit). The reduction factor (1 / elements, 1 / rows or 1) is a host scalar
 # computed once per call.
 from std.sys.compile import is_defined
 from sequence.ops import add, sub, mul
 from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_sigmoid
 
-# Elementwise loss kinds of this lane (a.i0 of OP_LS_ELEM_FWD / VJP; codes
+# Elementwise loss kinds of this lane (the kind of OP_LS_KIND_* + kind; codes
 # 1..4 and 7 are autograd/loss_ops.mojo's, 5 and 6 stay retired).
 comptime LS_SMOOTH_L1 = 8
 comptime LS_NLL = 9

@@ -87,7 +87,10 @@ from autograd.nn_scatter import OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SCATTER_ND
 from autograd.nms import OPS_NMS, OPS_NMS_COUNT
 from autograd.session_ops_resize import (
     OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, RSZ_NEAREST, RSZ_LINEAR, RSZ_BILINEAR,
-    RSZ_PAD_REFLECT, RSZ_PAD_REPLICATE,
+    RSZ_PAD_REFLECT, RSZ_PAD_REPLICATE, RSZ_PAD_CIRCULAR,
+)
+from autograd.session_resample import (
+    OPS_RESAMPLE, RS_LINEAR, RS_LINEAR_AA, RS_CUBIC, RS_CUBIC_AA, RS_NEAREST_EXACT, RS_AREA,
 )
 from autograd.session_ops_conv import (
     OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D, OPS_CONV_TRANSPOSE3D,
@@ -95,15 +98,16 @@ from autograd.session_ops_conv import (
 )
 from autograd.session_ops_pool import (
     OPS_POOL_MAX1D, OPS_POOL_AVG1D, OPS_POOL_MAX2D, OPS_POOL_AVG2D, OPS_POOL_MAX3D, OPS_POOL_AVG3D,
-    OPS_POOL_ADAPTIVE_AVG3D, OPS_POOL_ADAPTIVE_AVG, OPS_POOL_ADAPTIVE_MAX,
+    OPS_POOL_ADAPTIVE_AVG3D, OPS_POOL_ADAPTIVE_AVG, OPS_POOL_ADAPTIVE_MAX, OPS_POOL_INDICES,
 )
 from autograd.session_ops_extra import (
     OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
-    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, OPS_FLIP,
+    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, OPS_FLIP, OPS_SOFT_CROSS_ENTROPY_OPTIONS,
 )
 from autograd.session_ops_rest import (
     SOR_BATCH_NORM, SOR_GROUP_NORM, SOR_INSTANCE_NORM, SOR_PRELU, SOR_MISH, SOR_MHA, SOR_POS_ENC, SOR_SMOOTH_L1,
     SOR_NLL, SOR_KL_DIV, SOR_BCE_POS_WEIGHT, SOR_CTC, SOR_SELECTIVE_SCAN, SOR_SSD_SCAN, SOR_TRAPEZOID_SCAN,
+    SOR_CE_CLASSES,
 )
 from autograd.special_session import OPS_SPF_FIRST
 from autograd.spectral_session import OPS_SPX_FIRST
@@ -120,6 +124,7 @@ from autograd.tensor_ops import (
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
 )
+from autograd.tensor_ops import _reshape as _tns_reshape
 
 comptime _VP = UnsafePointer[SchemaValue, MutUntrackedOrigin]
 comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
@@ -791,8 +796,7 @@ def _pool_words(a: SessionArgs, n: Int, is_max: Bool) raises -> List[Int]:
         _append(words, _pool_axes(a, 2, n, "stride", 1))
     _append(words, _pool_axes(a, 3, n, "padding", 0))
     if is_max:
-        if a.truthy(6):
-            raise Error("ValueError: return_indices=True is not supported: a Session operation returns one tensor")
+        # return_indices (6) is read by the caller (_pool_with_indices); the words are the pool's either way
         _append(words, _pool_axes(a, 4, n, "dilation", 1))
         words.append(Int(a.truthy(5)))
     else:
@@ -918,9 +922,10 @@ def _pad_mode(a: SessionArgs, mode: Int, value: Int) raises -> Int:
     elif name == "replicate":
         word = RSZ_PAD_REPLICATE
     elif name == "circular":
-        raise Error("ValueError: pad: mode 'circular' is not available; use 'constant', 'reflect' or 'replicate'")
+        word = RSZ_PAD_CIRCULAR
     else:
-        raise Error("ValueError: pad: unknown mode '" + name + "'; use 'constant', 'reflect' or 'replicate'")
+        raise Error("ValueError: pad: unknown mode '" + name + "'; use 'constant', 'reflect', 'replicate' or "
+                    + "'circular'")
     var kind = a.kind(value)
     if not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL) or a.real(
             value, "") != 0.0:
@@ -955,10 +960,8 @@ def _interpolate_words(a: SessionArgs) raises -> List[Int]:
         mode = RSZ_LINEAR
     elif name == "bilinear":
         mode = RSZ_BILINEAR
-    elif name == "trilinear" or name == "bicubic" or name == "area" or name == "nearest-exact":
-        raise Error("ValueError: interpolate: mode '" + name + "' is not available; use 'nearest', 'linear' "
-                    + "(N, C, L) or 'bilinear' (N, C, H, W)")
     else:
+        # 'trilinear', 'bicubic', 'area', 'nearest-exact' never come here (_resample_wanted takes them)
         raise Error("ValueError: interpolate: unknown mode '" + name + "'")
     var align = 0
     if not a.nil(4):
@@ -966,8 +969,7 @@ def _interpolate_words(a: SessionArgs) raises -> List[Int]:
             raise Error("ValueError: interpolate: align_corners can only be set with mode 'linear' or 'bilinear'")
         align = Int(a.truthy(4))
     var recompute = 0 if a.nil(5) else Int(a.truthy(5))
-    if a.truthy(6):
-        raise Error("ValueError: interpolate: antialias=True is not available")
+    # antialias=True never comes here (_resample_wanted takes it)
     var size_kind = 0
     var s0 = 0
     var s1 = 0
@@ -1001,6 +1003,90 @@ def _interpolate_scales(a: SessionArgs) raises -> List[Float32]:
         fs[1] = Float32(a.real_item(2, 1, text)) if a.count(2) == 2 else fs[0]
     if not (fs[0] > Float32(0)) or not (fs[1] > Float32(0)):
         raise Error("ValueError: interpolate: scale_factor must be positive")
+    return fs^
+
+
+def _resample_wanted(a: SessionArgs) raises -> Bool:
+    """interpolate's call takes the separable resampling body (OPS_RESAMPLE): a mode without a kernel of its own
+    ('bicubic', 'trilinear', 'area', 'nearest-exact') or antialias=True. Decided from the words, once a call."""
+    if not a.is_text(3):
+        return False
+    var name = a.text(3)
+    return (name == "trilinear" or name == "bicubic" or name == "area" or name == "nearest-exact"
+            or a.truthy(6))
+
+
+def _resample_words(a: SessionArgs) raises -> List[Int]:
+    """OPS_RESAMPLE's words (autograd/session_resample.mojo session_resample): [filter, align_corners,
+    recompute_scale_factor, sizes given (-1 one int for every axis, else the list's length), size 0..2, scales given
+    (likewise)] from interpolate's (x, size, scale_factor, mode, align_corners, recompute_scale_factor, antialias)."""
+    if a.nil(1) == a.nil(2):
+        raise Error("ValueError: interpolate: give exactly one of size or scale_factor")
+    var name = a.text(3)
+    var aa = a.truthy(6)
+    var kind = RS_LINEAR
+    if name == "nearest-exact":
+        kind = RS_NEAREST_EXACT
+    elif name == "area":
+        kind = RS_AREA
+    elif name == "bicubic":
+        kind = RS_CUBIC_AA if aa else RS_CUBIC
+    elif name == "linear" or name == "bilinear" or name == "trilinear":
+        kind = RS_LINEAR_AA if aa else RS_LINEAR
+    else:
+        raise Error("ValueError: interpolate: antialias=True takes mode 'bilinear' or 'bicubic' (torch's), not '"
+                    + name + "'")
+    if aa and name != "bilinear" and name != "bicubic":
+        raise Error("ValueError: interpolate: antialias=True takes mode 'bilinear' or 'bicubic' (torch's), not '"
+                    + name + "'")
+    var align = 0
+    if not a.nil(4):
+        if kind == RS_NEAREST_EXACT or kind == RS_AREA:
+            raise Error("ValueError: interpolate: align_corners can only be set with mode 'linear', 'bilinear', "
+                        + "'bicubic' or 'trilinear'")
+        align = Int(a.truthy(4))
+    var recompute = 0 if a.nil(5) else Int(a.truthy(5))
+    if recompute == 1 and not a.nil(1):
+        raise Error("ValueError: interpolate: recompute_scale_factor needs scale_factor, not size")
+    var words: List[Int] = [kind, align, recompute, 0, 0, 0, 0, 0]
+    if not a.nil(1):
+        if a.is_int(1):
+            words[3] = -1
+            words[4] = a.integer(1, "size", 1)
+        else:
+            var n = a.count(1)
+            if n < 1 or n > 3:
+                raise Error("ValueError: interpolate: size takes one to three values")
+            words[3] = n
+            for k in range(n):  # small-loop(at most three spatial axes): admission words
+                words[4 + k] = a.item(1, k, "size", 1)
+    else:
+        var kind2 = a.kind(2)
+        if kind2 == SCHEMA_VALUE_INT or kind2 == SCHEMA_VALUE_FLOAT or kind2 == SCHEMA_VALUE_BOOL:
+            words[7] = -1
+        else:
+            var n = a.count(2)
+            if n < 1 or n > 3:
+                raise Error("ValueError: interpolate: scale_factor takes one to three values")
+            words[7] = n
+    return words^
+
+
+def _resample_scales(a: SessionArgs) raises -> List[Float32]:
+    """OPS_RESAMPLE's three scale_factor slots (0 where not given)."""
+    var fs: List[Float32] = [Float32(0), Float32(0), Float32(0)]
+    if a.nil(2):
+        return fs^
+    var kind = a.kind(2)
+    if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
+        fs[0] = a.f32(2, "scale_factor")
+    else:
+        var text = String("TypeError: scale_factor must be a native real scalar without conversion hooks")
+        for k in range(min(a.count(2), 3)):  # small-loop(at most three spatial axes): admission words
+            fs[k] = Float32(a.real_item(2, k, text))
+    for k in range(3):  # small-loop(three slots)
+        if fs[k] < Float32(0):
+            raise Error("ValueError: interpolate: scale_factor must be positive")
     return fs^
 
 
@@ -1089,12 +1175,11 @@ def _sor_reduction(a: SessionArgs, k: Int, name: String, batchmean: Bool) raises
         return 1
     if batchmean and r == "batchmean":
         return 2
-    var choices = String("'mean' or 'sum'")
-    if batchmean:
-        choices = String("'mean', 'sum' or 'batchmean'")
     if r == "none":
-        raise Error("ValueError: " + name + ": reduction='none' is not supported (the loss is one value); use "
-                    + choices)
+        return 3  # losses.REDUCTION_NONE: the per-element (per-sample) losses
+    var choices = String("'mean', 'sum' or 'none'")
+    if batchmean:
+        choices = String("'mean', 'sum', 'batchmean' or 'none'")
     raise Error("ValueError: " + name + ": reduction must be " + choices)
 
 
@@ -1181,9 +1266,9 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         var q = a.integer(0, "query", 1)
         var k = a.integer(1, "key", 1)
         var v = a.integer(2, "value", 1)
-        if k != v:
-            raise Error("ValueError: multi_head_attention: key and value must be the same tensor (its keys and "
-                        + "values are projections of one sequence); for separate keys and values use Session.attention")
+        # a value that is not the key (torch's MultiheadAttention(query, key, value)): its own operand, the last one,
+        # projected by the value columns of the same weights (autograd/nn_attention.mojo nn_mha_core)
+        var separate_value = k != v
         var self_attn = q == k
         var heads = a.integer(3, "num_heads", 1)
         hs.append(q)
@@ -1218,9 +1303,12 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         if not a.nil(8):
             lens = 1
             hs.append(a.integer(8, "key_lengths", 1))
+        # attn_mask (torch's: a boolean mask made with Session.ids leaves out its True words, a float mask is added
+        # to the scaled scores), alone or with is_causal and key_lengths; the last operand, its flag the last word
+        var has_mask = 0
         if not a.nil(9):
-            raise Error("ValueError: multi_head_attention: attn_mask is not supported; use is_causal=True for a causal "
-                        + "mask and key_lengths for key padding, or Session.attention for any other mask")
+            has_mask = 1
+            hs.append(a.integer(9, "attn_mask", 1))
         ints.append(heads)
         ints.append(1 if self_attn else 0)
         ints.append(bias)
@@ -1229,6 +1317,10 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         ints.append(a.flag(12, "training"))
         a.seed_words(13, ints)
         ints.append(a.integer(14, "counter", 0))
+        ints.append(has_mask)
+        ints.append(1 if separate_value else 0)
+        if separate_value:
+            hs.append(v)
         fs.append(_sor_dropout_p(a, 11, name))
         return code
     if code == SOR_POS_ENC:
@@ -1248,36 +1340,53 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         fs.append(beta)
         return code
     if code == SOR_NLL:
-        if not a.nil(2):
-            raise Error("ValueError: nll_loss: weight (class weights) is not supported; pass weight=None")
-        if not a.is_int(3) or a.integer(3, "ignore_index") != -100:
-            raise Error("ValueError: nll_loss: ignore_index is not supported; every target must be a class id")
+        # torch's nll_loss: weight (C class weights, a tensor of this session), ignore_index (any int), reduction
+        # ints [reduction, ignore_index, weight given]; hs [input, target, (weight)]
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "target", 1))
+        if not a.nil(2):
+            hs.append(a.integer(2, "weight", 1))
+        if not a.is_int(3):
+            raise Error("TypeError: nll_loss: ignore_index must be an integer")
         ints.append(_sor_reduction(a, 4, "nll_loss", False))
+        ints.append(a.integer(3, "ignore_index"))
+        ints.append(0 if a.nil(2) else 1)
         return code
     if code == SOR_KL_DIV:
-        if a.flag(3, "log_target") != 0:
-            raise Error("ValueError: kl_div: log_target=True is not supported; pass the target as probabilities")
+        # ints [reduction (2 batchmean, 3 none), log_target]
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "target", 1))
         ints.append(_sor_reduction(a, 2, "kl_div", True))
+        ints.append(a.flag(3, "log_target"))
         return code
     if code == SOR_BCE_POS_WEIGHT:
-        if not a.nil(2):
-            raise Error("ValueError: binary_cross_entropy_with_logits: weight is not supported here; "
-                        + "Session.bce_with_logits takes a per-element weight")
+        # torch's binary_cross_entropy_with_logits: weight (a tensor broadcast to the input), pos_weight (one float
+        # for every output, or a tensor of one weight per class of the last axis)
+        # hs [input, target, (weight), (pos_weight tensor)], ints [reduction, weight given, pos_weight a tensor],
+        # floats [pos_weight (1 with a tensor)]
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "target", 1))
         ints.append(_sor_reduction(a, 3, "binary_cross_entropy_with_logits", False))
+        var has_weight = 0
+        if not a.nil(2):
+            has_weight = 1
+            hs.append(a.integer(2, "weight", 1))
         var pw = Float32(1)
+        var pw_tensor = 0
         if not a.nil(4):
-            if not a.is_float(4):
-                raise Error("TypeError: binary_cross_entropy_with_logits: pos_weight must be a float, one weight "
-                            + "for every output (a tensor of per-class weights is not supported)")
-            pw = Float32(a.real(4, ""))
-            if not (pw > 0):
-                raise Error("ValueError: binary_cross_entropy_with_logits: pos_weight must be positive")
+            if a.is_float(4):
+                pw = Float32(a.real(4, ""))
+                if not (pw > 0):
+                    raise Error("ValueError: binary_cross_entropy_with_logits: pos_weight must be positive")
+            elif a.is_int(4):
+                # an int is a tensor handle of this session (the schema's tensor form)
+                pw_tensor = 1
+                hs.append(a.integer(4, "pos_weight", 1))
+            else:
+                raise Error("TypeError: binary_cross_entropy_with_logits: pos_weight must be a float or a tensor of "
+                            + "one weight per class")
+        ints.append(has_weight)
+        ints.append(pw_tensor)
         fs.append(pw)
         return code
     if code == SOR_CTC:
@@ -1398,10 +1507,15 @@ def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         ints.append(1 if pair else 0)
         return OPS_GNN_NN_CONV
     if op == _SOP_GNN_DMPNN:
-        if a.flag(29, "batch_norm") == 1:
-            raise Error("ValueError: dmpnn: batch_norm=True is not part of this operation; pass ffn=() and X_d=None, "
-                        + "apply Session.batch_norm to the fingerprints, join X_d, then the head's Session.linear "
-                        + "layers")
+        # batch_norm (29): chemprop's MPNN(batch_norm=True), the fingerprints batch-normalized before X_d is joined;
+        # its four tensors (31..34) are the last operands, momentum and eps (35, 36) the last floats
+        var has_bn = a.flag(29, "batch_norm")
+        if has_bn == 1 and (a.nil(31) or a.nil(32) or a.nil(33) or a.nil(34)):
+            raise Error("ValueError: dmpnn: batch_norm=True needs bn_weight, bn_bias, bn_running_mean and "
+                        + "bn_running_var")
+        if has_bn == 0 and not (a.nil(31) and a.nil(32) and a.nil(33) and a.nil(34)):
+            raise Error("ValueError: dmpnn: bn_weight, bn_bias, bn_running_mean and bn_running_var are the "
+                        + "batch normalization's; pass batch_norm=True")
         hs.append(a.integer(0, "atom_features", 1))
         hs.append(a.integer(1, "bond_features", 1))
         hs.append(a.integer(2, "src", 1))
@@ -1475,6 +1589,18 @@ def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         fs.append(p)
         fs.append(a.number(16, "aggregation_norm"))
         fs.append(p_ffn)
+        # batch_norm: ints[17], hs [..., bn_weight, bn_bias, bn_running_mean, bn_running_var], fs [momentum, eps]
+        ints.append(has_bn)
+        if has_bn == 1:
+            hs.append(a.integer(31, "bn_weight", 1))
+            hs.append(a.integer(32, "bn_bias", 1))
+            hs.append(a.integer(33, "bn_running_mean", 1))
+            hs.append(a.integer(34, "bn_running_var", 1))
+            var momentum = a.number(35, "bn_momentum")
+            if not (momentum >= 0 and momentum <= 1):
+                raise Error("ValueError: dmpnn: bn_momentum must be in [0, 1]")
+            fs.append(Float32(momentum))
+            fs.append(_sor_eps(a, 36, "dmpnn"))
         return OPS_GNN_DMPNN
     if op == _SOP_GNN_MESH_BLOCK:
         hs.append(a.integer(0, "grid_nodes", 1))
@@ -1538,6 +1664,30 @@ def _tns_handles(a: SessionArgs, k: Int, name: String) raises -> List[Int]:
 
 def _tns_keep(a: SessionArgs, k: Int) raises -> Int:
     return -1 if a.nil(k) else a.flag(k, "keepdims")
+
+
+def _pool_with_indices[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, pool_code: Int, words: List[Int], mut sink: SessionSink,
+) raises:
+    """A max pool with return_indices=True (torch): the winners (OPS_POOL_INDICES, the pool's own kernel) as the
+    `indices` output, and the values gathered from x's (sample, channel) planes at them (OPS_GATHER_AXIS) as
+    `result`, so the gradient reaches the winners through the gather. Session ops only: a captured Program records
+    the same calls."""
+    var fs = List[Float32]()
+    var hs: List[Int] = [x]
+    var ints: List[Int] = [pool_code]
+    _append(ints, words)
+    var idx = s.op(OPS_POOL_INDICES, hs, ints, fs)
+    var xd = s.shape_nd(x)
+    var od = s.shape_nd(idx)
+    var planes = xd.d[0] * xd.d[1]
+    var xv = _tns_reshape(s, x, [xd.d[0], xd.d[1], xd.count() // planes])
+    var iv = _tns_reshape(s, idx, [xd.d[0], xd.d[1], od.count() // planes])
+    var gh: List[Int] = [xv, iv]
+    var gi: List[Int] = [2]
+    var g = s.op(OPS_GATHER_AXIS, gh, gi, fs)
+    sink.put_int(0, "result", _tns_reshape(s, g, od.dims()))
+    sink.put_int(1, "indices", idx)
 
 
 def tns_admit[E: Exec & Movable & Deinitable](
@@ -1615,10 +1765,9 @@ def tns_admit[E: Exec & Movable & Deinitable](
         return
     if op == _SOP_TNS_SCATTER or op == _SOP_TNS_SCATTER_REDUCE:
         var plain = op == _SOP_TNS_SCATTER
-        if not plain and a.flag(5, "include_self") != 1:
-            raise Error("ValueError: scatter_reduce: only include_self=True is supported")
+        var include_self = True if plain else a.flag(5, "include_self") == 1
         sink.put_int(0, "result", tns_scatter(s, a.integer(0, "x", 1), a.integer(1, "dim"), a.integer(2, "index", 1),
-                                              a.integer(3, "src", 1), _tns_scatter_reduce(a, 4, plain)))
+                                              a.integer(3, "src", 1), _tns_scatter_reduce(a, 4, plain), include_self))
         return
     if op == _SOP_TNS_NEG:
         sink.put_int(0, "result", tns_neg(s, a.integer(0, "x", 1)))
@@ -1874,6 +2023,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             elif act != "none":
                 raise Error("ValueError: activation must be None, 'relu', 'sigmoid', 'tanh' or 'softmax'")
             ints.append(activation)
+    elif op == _SOP_MAX_POOL2D and a.truthy(6):
+        _pool_with_indices(s, session_h(a, 0), OPS_POOL_MAX2D, _pool_words(a, 2, True), sink)
+        return True
     elif op == _SOP_MAX_POOL2D or op == _SOP_AVG_POOL2D:
         hs.append(session_h(a, 0))
         if _pool2d_plain_args(a, op == _SOP_MAX_POOL2D):
@@ -2030,9 +2182,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(session_h(a, 0))
         hs.append(session_h(a, 1))
         var reduction = a.word(3 if op == _SOP_HUBER else 2)
-        if reduction != "mean" and reduction != "sum":
-            raise Error("ValueError: reduction must be 'mean' or 'sum'")
-        ints.append(0 if reduction == "mean" else 1)
+        if reduction != "mean" and reduction != "sum" and reduction != "none":
+            raise Error("ValueError: reduction must be 'mean', 'sum' or 'none'")
+        # 'none' (losses.REDUCTION_NONE, 3): the per-element (cross_entropy: per-position) losses themselves
+        ints.append(0 if reduction == "mean" else (1 if reduction == "sum" else 3))
         var delta = Float32(1)
         if op == _SOP_HUBER:
             delta = a.f32(2, "delta")
@@ -2041,9 +2194,54 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             fs.append(delta)
         var weight = 4 if op == _SOP_HUBER else 3
         var soft = False
+        # cross_entropy's torch options (2026-12-16): ignore_index (5), label_smoothing (6), class_weight (7);
+        # given (or reduction='none' with probabilities) they take the general bodies' codes, otherwise the codes
+        # of before, word for word
+        var ce_options = False
+        var ce_ignore = False
+        var ce_smooth = Float32(0)
         if op == _SOP_CROSS_ENTROPY:
             soft = a.truthy(4)
-        if soft:
+            ce_ignore = not a.nil(5)
+            if ce_ignore and not a.is_int(5):
+                raise Error("TypeError: cross_entropy: ignore_index must be an integer or None")
+            ce_smooth = a.f32(6, "label_smoothing")
+            if not (ce_smooth >= Float32(0) and ce_smooth <= Float32(1)):
+                raise Error("ValueError: cross_entropy: label_smoothing must be in [0, 1], got " + String(ce_smooth))
+            ce_options = (ce_smooth > Float32(0) or not a.nil(7) or (ce_ignore and not soft)
+                          or (soft and ints[0] == 3))
+        if ce_options:
+            var red_word = ints[0]
+            ints.clear()
+            fs.clear()
+            if soft:
+                # [logits, target distribution, (position weight), (class weight)], ints [reduction, position
+                # weight given, class weight given], floats [label_smoothing]
+                code = OPS_SOFT_CROSS_ENTROPY_OPTIONS
+                ints.append(red_word)
+                ints.append(0 if a.nil(weight) else 1)
+                ints.append(0 if a.nil(7) else 1)
+            else:
+                # [logits, codes, (class weight), (position weight)], ints [reduction, ignore given, ignore_index,
+                # class weight given, position weight given], floats [label_smoothing]
+                code = SOR_CE_CLASSES
+                ints.append(red_word)
+                ints.append(1 if ce_ignore else 0)
+                ints.append(a.integer(5, "ignore_index") if ce_ignore else 0)
+                ints.append(0 if a.nil(7) else 1)
+                ints.append(0 if a.nil(weight) else 1)
+            if soft:
+                if not a.nil(weight):
+                    hs.append(a.integer(weight, "weight", 1))
+                if not a.nil(7):
+                    hs.append(a.integer(7, "class_weight", 1))
+            else:
+                if not a.nil(7):
+                    hs.append(a.integer(7, "class_weight", 1))
+                if not a.nil(weight):
+                    hs.append(a.integer(weight, "weight", 1))
+            fs.append(ce_smooth)
+        elif soft:
             code = OPS_SOFT_CROSS_ENTROPY
             if not a.nil(weight):
                 hs.append(a.integer(weight, "weight", 1))
@@ -2089,6 +2287,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(a.integer(0, "hidden", 1))
         hs.append(a.integer(1, "weight", 1))
         hs.append(a.integer(2, "codes", 1))
+        # ignore_index (3): torch's -100 by default; None ignores no code (every code must then be a token)
+        if not a.nil(3) and not a.is_int(3):
+            raise Error("TypeError: lm_head_loss: ignore_index must be an integer or None")
+        ints.append(0 if a.nil(3) else 1)
+        ints.append(0 if a.nil(3) else a.integer(3, "ignore_index"))
     elif op == _SOP_ACCURACY or op == _SOP_LOG_LOSS or op == _SOP_ROC_AUC:
         var metric = 1 if op == _SOP_ACCURACY else (2 if op == _SOP_LOG_LOSS else 3)
         hs.append(session_h(a, 0))
@@ -2124,6 +2327,15 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(a.integer(0, "data", 1))
         hs.append(a.integer(1, "segment_ids", 1))
         ints.append(a.integer(2, "num_segments"))
+    elif op == _SOP_INTERPOLATE and _resample_wanted(a):
+        # 'bicubic', 'trilinear', 'area', 'nearest-exact' and antialias=True: the separable resampling body
+        # (autograd/session_resample.mojo); the other modes keep OPS_INTERPOLATE below, word for word
+        code = OPS_RESAMPLE
+        hs.append(a.integer(0, "input", 1))
+        _append(ints, _resample_words(a))
+        var rs = _resample_scales(a)
+        for k in range(3):  # small-loop(three scale slots): admission words
+            fs.append(rs[k])
     elif op == _SOP_INTERPOLATE:
         code = OPS_INTERPOLATE
         hs.append(a.integer(0, "input", 1))
@@ -2158,6 +2370,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_MAX_POOL1D or op == _SOP_AVG_POOL1D or op == _SOP_MAX_POOL3D or op == _SOP_AVG_POOL3D:
         var pool_max = op == _SOP_MAX_POOL1D or op == _SOP_MAX_POOL3D
         var pool_n = 1 if (op == _SOP_MAX_POOL1D or op == _SOP_AVG_POOL1D) else 3
+        if pool_max and a.truthy(6):
+            _pool_with_indices(s, a.integer(0, "input", 1), OPS_POOL_MAX1D if pool_n == 1 else OPS_POOL_MAX3D,
+                               _pool_words(a, pool_n, True), sink)
+            return True
         hs.append(a.integer(0, "input", 1))
         _append(ints, _pool_words(a, pool_n, pool_max))
         if pool_n == 1:
@@ -2168,10 +2384,12 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
           or op == _SOP_ADAPTIVE_MAX_POOL2D):
         var adapt_max = op == _SOP_ADAPTIVE_MAX_POOL1D or op == _SOP_ADAPTIVE_MAX_POOL2D
         var adapt_n = 2 if (op == _SOP_ADAPTIVE_AVG_POOL2D or op == _SOP_ADAPTIVE_MAX_POOL2D) else 1
-        hs.append(a.integer(0, "input", 1))
-        if adapt_max and a.truthy(2):
-            raise Error("ValueError: return_indices=True is not supported: a Session operation returns one tensor")
         var sizes = _adaptive_sizes(a, 1, adapt_n)
+        if adapt_max and a.truthy(2):
+            var aw: List[Int] = [adapt_n, sizes[0], sizes[1] if adapt_n == 2 else 0]
+            _pool_with_indices(s, a.integer(0, "input", 1), OPS_POOL_ADAPTIVE_MAX, aw, sink)
+            return True
+        hs.append(a.integer(0, "input", 1))
         ints.append(adapt_n)
         ints.append(sizes[0])
         ints.append(sizes[1] if adapt_n == 2 else 0)

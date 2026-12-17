@@ -19,7 +19,9 @@ from autograd.ops import (
     TRANSPOSE, RESHAPE, REDUCE, SOFTMAX, LOG_SOFTMAX, LOSS_ELEM, LOSS_CE, MATMUL, LINEAR, CUSTOM,
 )
 from autograd.data_ops import OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, DROPOUT
-from autograd.loss_ops import OP_LS_FIRST, OP_LS_LAST, OP_LS_ELEM_FWD, OP_LS_ELEM_VJP, OP_LS_CE_FWD, OP_LS_CE_VJP
+from autograd.loss_ops import (
+    OP_LS_FIRST, OP_LS_LAST, OP_LS_KIND_FWD, OP_LS_KIND_DP, OP_LS_KIND_DY, LS_KIND_SLOTS, OP_LS_CE_FWD, OP_LS_CE_VJP,
+)
 from autograd.optim import OP_AGO_FIRST, OP_AGO_LAST
 from autograd.model_ops import OP_AGM_FIRST, OP_AGM_LAST
 
@@ -58,10 +60,10 @@ def ag_op_name(op: Int) -> String:
         return "ag_dropout_fwd"
     if op == OP_AG_DROPOUT_VJP:
         return "ag_dropout_vjp"
-    if op == OP_LS_ELEM_FWD:
-        return "loss_elem_fwd"
-    if op == OP_LS_ELEM_VJP:
-        return "loss_elem_vjp"
+    if op > OP_LS_KIND_FWD and op < OP_LS_KIND_FWD + LS_KIND_SLOTS:
+        return "loss_elem_fwd_" + String(op - OP_LS_KIND_FWD)
+    if op > OP_LS_KIND_DP and op < OP_LS_KIND_DY + LS_KIND_SLOTS:
+        return "loss_elem_vjp_" + String(op - (OP_LS_KIND_DP if op < OP_LS_KIND_DY else OP_LS_KIND_DY))
     if op == OP_LS_CE_FWD:
         return "loss_ce_fwd"
     if op == OP_LS_CE_VJP:

@@ -23,6 +23,11 @@ One test, test_gnn_edge, runs eight independent units across host cores (each on
     other words, training=False the words of dropout=0.
   - unit 7, the refusals in words: an edge id out of range (by position and value), dmpnn without rev for bond
     messages, a mesh_block weight count that is not 64 + 12 * steps, gnn_msg_steps against the weights.
+  - unit 9, dmpnn with batch_norm=True (chemprop's MPNN.bn, unit 3's bond messages without a head): in training the
+    fingerprints are (fp - mean) / sqrt(var + eps) * w + b over the two molecules (var the biased batch variance)
+    and the running statistics become 0.9 running + 0.1 (mean, unbiased variance); then with training=False the
+    running statistics normalize, and the gradient of W_o against central differences. The planted fault
+    MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_NORM_EPS[_HOST] (the batch norm's epsilon off by one) moves both.
   - one `GNN_EDGE <case> digest` line over the value and gradient words of each unit.
 
 Columns: the CPU column runs on HostExec. The device column runs each unit on DeviceExec AND HostExec and requires
@@ -553,6 +558,124 @@ def run_dmpnn_case[E: Exec](mut ex: E, atom: Bool) raises -> List[Float32]:
     return words^
 
 
+def _bn64(fp: List[Float64], mean: List[Float64], var_: List[Float64], w: List[Float64], b: List[Float64],
+          eps: Float64) -> List[Float64]:
+    """torch's batch norm of the (_B, _H) fingerprints with the given per-channel statistics."""
+    var y = List[Float64](length=len(fp), fill=0.0)
+    for r in range(_B):  # small-loop(oracle)
+        for c in range(_H):  # small-loop(oracle)
+            y[r * _H + c] = (fp[r * _H + c] - mean[c]) / sqrt(var_[c] + eps) * w[c] + b[c]
+    return y^
+
+
+def run_dmpnn_bn_case[E: Exec](mut ex: E) raises -> List[Float32]:
+    var name = String("dmpnn batch_norm")
+    var act = GNN_ACT_TANH
+    var readout = GNN_READ_MEAN
+    var Nb = len(_dm_src())
+    var host = List[List[Float32]]()
+    host.append(_vals(_NA * _FA, UInt64(41), 1.0))
+    host.append(_vals(Nb * _FB, UInt64(43), 1.0))
+    host.append(_vals((_FA + _FB) * _H, UInt64(47), 0.6))
+    host.append(_vals(_H, UInt64(53), 0.2))
+    host.append(_vals(_H * _H, UInt64(59), 0.6))
+    host.append(_vals(_H, UInt64(61), 0.2))
+    host.append(_vals((_FA + _H) * _H, UInt64(67), 0.6))
+    host.append(_vals(_H, UInt64(71), 0.2))
+    var rows: List[Int] = [_NA, Nb, _FA + _FB, 1, _H, 1, _FA + _H, 1]
+    var bw: List[Float32] = [1.0, 0.5, 2.0, -1.0]
+    var bb: List[Float32] = [0.1, -0.2, 0.0, 0.3]
+    var rm0: List[Float32] = [0.0, 0.25, -0.5, 0.0]
+    var rv0: List[Float32] = [1.0, 2.0, 0.5, 1.0]
+    var momentum = Float32(0.1)
+    var eps = Float32(1.0e-5)
+    var p = List[List[Float64]]()
+    for t in range(len(host)):  # small-loop(operands)
+        p.append(_f64(host[t]))
+    var no_head = List[Int]()
+    var fp = _dm_forward(p, False, False, act, readout, 1.0, 3, 0, 0, 0, no_head)
+    var mean = List[Float64](length=_H, fill=0.0)
+    var vb = List[Float64](length=_H, fill=0.0)
+    for c in range(_H):  # small-loop(oracle)
+        for r in range(_B):  # small-loop(oracle)
+            mean[c] += fp[r * _H + c] / Float64(_B)
+        for r in range(_B):  # small-loop(oracle)
+            vb[c] += (fp[r * _H + c] - mean[c]) ** 2 / Float64(_B)
+    var w64 = _f64(bw)
+    var b64 = _f64(bb)
+    var want_train = _bn64(fp, mean, vb, w64, b64, Float64(eps))
+    var want_rm = List[Float64]()
+    var want_rv = List[Float64]()
+    for c in range(_H):  # small-loop(oracle)
+        want_rm.append(0.9 * Float64(rm0[c]) + 0.1 * mean[c])
+        want_rv.append(0.9 * Float64(rv0[c]) + 0.1 * vb[c] * Float64(_B) / Float64(_B - 1))
+    var words = List[Float32]()
+    var grads = List[Float32]()
+    var running = List[Float32]()
+    for phase in range(2):  # small-loop(training, then evaluation with the updated running statistics)
+        var tape = Tape()
+        var run = _Run()
+        var ts = List[Tensor]()
+        ts.append(_put(tape, ex, run, host[0], _NA, _FA, False))
+        ts.append(_put(tape, ex, run, host[1], Nb, _FB, False))
+        _put_ids(tape, ex, run, _dm_src())
+        _put_ids(tape, ex, run, _dm_dst())
+        _put_ids(tape, ex, run, _dm_rev())
+        _put_ids(tape, ex, run, _dm_batch())
+        for t in range(2, len(host)):  # small-loop(operands)
+            ts.append(_put(tape, ex, run, host[t], rows[t], len(host[t]) // rows[t], phase == 1))
+        _ = _put(tape, ex, run, bw, 1, _H, False)
+        _ = _put(tape, ex, run, bb, 1, _H, False)
+        # the running statistics: the starting ones, then (evaluation) the ones training wrote
+        var cur_rm = rm0.copy()
+        var cur_rv = rv0.copy()
+        if phase == 1:
+            for c in range(_H):  # small-loop(oracle)
+                cur_rm[c] = running[c]
+                cur_rv[c] = running[_H + c]
+        var trm = _put(tape, ex, run, cur_rm, 1, _H, False)
+        var trv = _put(tape, ex, run, cur_rv, 1, _H, False)
+        var ints: List[Int] = [3, act, readout, 0, 0, 1, 1, 1, _B, 0, act, 1 if phase == 0 else 0, 0, 0, 0, 0, 0, 1]
+        var fs: List[Float32] = [Float32(0.0), Float32(1.0), Float32(0.0), momentum, eps]
+        var y = gnn_session_op(tape, ex, OPS_GNN_DMPNN, run.x, run.iw, ints, fs)
+        _require(tape.rows(y) == _B and tape.cols(y) == _H, name + ": the result shape")
+        var got = tape.values(ex, y)
+        if phase == 0:
+            _close(name + " training values", got, want_train, 1.0e-4)
+            running = tape.values(ex, trm)
+            running.extend(tape.values(ex, trv))
+            var want_run = want_rm.copy()
+            want_run.extend(want_rv.copy())
+            _close(name + " running statistics", running, want_run, 1.0e-5)
+            words.extend(got.copy())
+            words.extend(running.copy())
+            tape.release(ex)
+        else:
+            var rm1 = _f64(cur_rm)
+            var rv1 = _f64(cur_rv)
+            _close(name + " evaluation values", got, _bn64(fp, rm1, rv1, w64, b64, Float64(eps)), 2.0e-5)
+            var cw = _vals(_B * _H, UInt64(103), 1.0)
+            _backward(tape, ex, y, cw)
+            grads = tape.gradients(ex, ts[6])
+            tape.release(ex)
+            var fd = List[Float64]()
+            for i in range(len(p[6])):  # small-loop(fixture)
+                var h = 1.0e-4
+                var pp = p.copy()
+                pp[6][i] += h
+                var up = _objective(_bn64(_dm_forward(pp, False, False, act, readout, 1.0, 3, 0, 0, 0, no_head), rm1,
+                                          rv1, w64, b64, Float64(eps)), cw)
+                pp[6][i] -= 2.0 * h
+                var down = _objective(_bn64(_dm_forward(pp, False, False, act, readout, 1.0, 3, 0, 0, 0, no_head),
+                                            rm1, rv1, w64, b64, Float64(eps)), cw)
+                fd.append((up - down) / (2.0 * h))
+            _fd_check(name + " gradient of W_o", grads, fd, 2.0e-3)
+            words.extend(got.copy())
+            words.extend(grads.copy())
+    print("GNN_EDGE", name, "digest", _digest(words))
+    return words^
+
+
 # ---------------------------------------------------------------- mesh_block
 comptime _NG = 5
 comptime _NM = 3
@@ -931,12 +1054,12 @@ def run_kept_index_case[E: Exec](mut ex: E) raises -> List[Float32]:
     return second^
 
 
-comptime _UNITS = 9
+comptime _UNITS = 10
 
 
 def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
     """Units: 0-2 nn_conv (sum, mean, max), 3-4 dmpnn (bond, atom messages), 5 mesh_block, 6 dropout, 7 the
-    refusals, 8 the kept edge indices."""
+    refusals, 8 the kept edge indices, 9 dmpnn's batch_norm."""
     var t0 = perf_counter_ns()
     var words: List[Float32]
     if unit < 3:
@@ -949,6 +1072,8 @@ def _run_unit[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
         words = run_dropout_case(ex)
     elif unit == 7:
         words = run_refusals(ex)
+    elif unit == 9:
+        words = run_dmpnn_bn_case(ex)
     else:
         words = run_kept_index_case(ex)
     print("GNN_EDGE unit", unit, "seconds", Float64(perf_counter_ns() - t0) * 1.0e-9)

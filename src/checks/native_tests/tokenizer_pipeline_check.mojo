@@ -45,7 +45,9 @@ PARALLEL PLAN: the composed files are independent, one case each; the nine units
 `check_cases`.
 """
 from std.testing import TestSuite
-from checks.native_tests.testsuite_cases import check_cases, require, fixture_path, read_fixture_bytes
+from checks.native_tests.testsuite_cases import (
+    check_cases, check_cases_serial, CPU_COLUMN_BUILD, require, fixture_path, read_fixture_bytes,
+)
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_OBJECT, JSON_STRING, json_count, json_item, json_member, json_number_int, json_parse,
 )
@@ -152,7 +154,11 @@ def test_composed_files() raises:
     def _one(k: Int) raises {imm doc_at, imm steps}:
         _check_composed(doc_at[].names[steps][k], doc_at[], json_item(doc_at[], steps, k))
 
-    check_cases("composed tokenizer files", json_count(doc, steps), _one)
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("composed tokenizer files", json_count(doc, steps), _one)
+    else:
+        # one device context, no public call around these: one case after another (core/device_work_lock.mojo)
+        check_cases_serial("composed tokenizer files", json_count(doc, steps), _one)
 
 
 # ---------------------------------------------------------------- regular expressions
@@ -757,7 +763,11 @@ def _unit(unit: Int) raises:
 
 
 def test_pipeline_units() raises:
-    check_cases("tokenizer pipeline units", PIPELINE_UNITS, _unit)
+    comptime if CPU_COLUMN_BUILD:
+        check_cases("tokenizer pipeline units", PIPELINE_UNITS, _unit)
+    else:
+        # one device context, no public call around these: one case after another (core/device_work_lock.mojo)
+        check_cases_serial("tokenizer pipeline units", PIPELINE_UNITS, _unit)
 
 
 def main() raises:

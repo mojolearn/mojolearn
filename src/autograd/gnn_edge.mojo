@@ -49,6 +49,7 @@ from autograd.layers import layer_norm
 from autograd.import_api import imp_unary
 from autograd.import_ops import IMP_LEAKY_RELU, IMP_ELU, IMP_SILU, IMP_GELU_ERF
 from checks.numerics import identical_div
+from autograd.session_ops_rest import sor_batch_norm
 from autograd.gnn_rules import (
     GnnIndex, GnnIndexCache, gnn_index, gnn_gather, gnn_segment, GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX,
 )
@@ -285,10 +286,14 @@ def gnn_dmpnn[E: Exec](
     head: Linear, then (act, dropout, Linear) for each further layer (chemprop v2's MLP). Every sum is the fixed-order
     aggregation of autograd/gnn_rules.mojo. With atom descriptors V_d (chemprop v2's d_vd): H_v =
     dropout(W_d [H_v, V_d] + b_d) after the output layer; with molecule descriptors X_d: the fingerprint is
-    [readout, X_d] before the head (chemprop v2 MPNN.fingerprint)."""
+    [readout, X_d] before the head (chemprop v2 MPNN.fingerprint). With batch_norm (ints[17], chemprop v2
+    MPNN(batch_norm=True)): the readout batch-normalized over the molecules (torch.nn.BatchNorm1d of the
+    fingerprint width: weight, bias and the running statistics the last four operands, momentum and eps the floats
+    3 and 4; training uses the batch's statistics and updates the running ones in place) before X_d is joined."""
     var name = String("dmpnn")
-    if len(ints) != 17 or len(fs) != 3:
-        raise Error("ValueError: ops: dmpnn takes 17 integers and 3 floats")
+    var has_bn = len(ints) == 18 and ints[17] != 0
+    if not ((len(ints) == 17 or len(ints) == 18) and len(fs) == (5 if has_bn else 3)):
+        raise Error("ValueError: ops: dmpnn takes 18 integers and 3 floats (5 with batch_norm)")
     var depth = ints[0]
     var act = _gnn_act_code(ints[1], name)
     var readout = ints[2]
@@ -336,7 +341,7 @@ def gnn_dmpnn[E: Exec](
                     + "undirected=True")
     # V, E, src, dst, batch, W_i, W_h, W_o, b_o, the optional rev, b_i and b_h, V_d W_d b_d, X_d, two per head layer
     var want = (9 + (1 if has_rev else 0) + (1 if has_b_i else 0) + (1 if has_b_h else 0) + (3 if has_vd else 0)
-                + (1 if has_xd else 0) + 2 * n_ffn)
+                + (1 if has_xd else 0) + 2 * n_ffn + (4 if has_bn else 0))
     if len(x) != want:
         raise Error("ValueError: ops: dmpnn takes " + String(want) + " tensors here, got " + String(len(x)))
     # operands
@@ -468,6 +473,14 @@ def gnn_dmpnn[E: Exec](
         fp = gnn_segment(tape, ex, Hv, mol, GNN_AGG_SUM)
         if readout == GNN_READ_NORM:
             fp = tape.scale(ex, fp, identical_div(Float32(1), norm))
+    if has_bn:
+        # chemprop's MPNN.bn: BatchNorm1d over the fingerprints (molecules the batch, the width the channels),
+        # Session.batch_norm's body (the same records, the running statistics updated in place when training)
+        var k_bn = k_ffn + 2 * n_ffn
+        if not (fs[3] >= Float32(0) and fs[3] <= Float32(1)) or not (fs[4] > Float32(0)):
+            raise Error("ValueError: ops: dmpnn: bn_momentum must be in [0, 1] and bn_eps positive")
+        fp = sor_batch_norm(tape, ex, fp, Optional[Tensor](x[k_bn + 2]), Optional[Tensor](x[k_bn + 3]),
+                            Optional[Tensor](x[k_bn]), Optional[Tensor](x[k_bn + 1]), training, fs[3], fs[4])
     if has_xd:
         fp = _gnn_cat2(tape, ex, fp, x[k_xd])
     # the feed-forward head

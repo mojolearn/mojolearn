@@ -57,7 +57,9 @@ from autograd.model_blocks import (
     block_shape, bn_state, is_block, BLOCK_INIT_S4D,
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
-from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
+from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss, _x
+from autograd.embedding_ops import embedding_check_words, embedding_first_bad
+from autograd.session_ops_extra_ops import OP_SOX_IDS_KEEP
 # p090n-blocks (2026-12-01): the fused blocks as layer kinds 95..98 and the tied lm_head: the per-call runtime
 # (step entries, block state, tie gradients), made only for a description that has them
 from autograd.model_blocks import LAYER_EMBEDDING
@@ -2124,9 +2126,17 @@ def _fused_codes(cfg: FitConfig) -> Bool:
 
 
 # lm_head (lane neural-blocks-3-lm)
-def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: String) raises:
-    """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form). No scan
-    of the ids (lane p090n-sambafix): the masked head form is chosen once a fit by compile's ignore_index."""
+def _token_ids[E: Exec](
+    mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: String, vocab: Int, mut cfg: FitConfig,
+) raises:
+    """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form).
+
+    ADMISSION (2026-12-16; once a fit, never per batch): the ids are searched on the executor for one outside
+    [0, vocab) (the embedding's first-bad search, one two-word read-back). An id equal to compile's ignore_index (or,
+    when compile gave none, torch's default -100) is ignored as torch ignores it: the head takes its masked form for
+    this fit (cfg.token_ignore, autograd/lm_head_ignore.mojo), the mean over the kept tokens. Any other id outside
+    the vocabulary is refused, naming its value and position, before a batch is trained: no kernel reads past the
+    head's rows for it."""
     # lane verify-fix (2026-12-04): a strided int32 view (`ids[:, 1:]`, the next-token targets of a window) is read
     # through upload_cast_i32: one upload of its span and one OP_CAST_I32 launch (the same int32 words); C order stays
     # one plain upload. It was refused ("C-contiguous int32 token ids"), which bindings/mojolearn/tests/
@@ -2136,6 +2146,34 @@ def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: Str
         raise Error(what + " must be the (n_samples, " + String(T) + ") int32 token ids")
     var ids = ex.alloc(N * T)
     upload_cast_i32(ex, ids, Y, what)
+    var n = N * T
+    var cw = embedding_check_words(n)
+    var sa = ex.alloc(cw)
+    var sb = ex.alloc(cw)
+    var found = embedding_first_bad(ex, ids, n, vocab, sa, sb, ids)
+    if found[0] >= 0:
+        var ignore = cfg.ignore_index if cfg.token_ignore else -100
+        if found[1] == ignore:
+            # the ignored id met: every other id must be a token
+            var keep = ex.alloc(n)
+            var ka = Args()
+            ka.p0 = ids
+            ka.p1 = keep
+            ka.i2 = ignore
+            ex.launch[OP_SOX_IDS_KEEP](ka, n)
+            found = embedding_first_bad(ex, keep, n, vocab, sa, sb, ids)
+            ex.free(keep)
+            if found[0] < 0 and not cfg.token_ignore:
+                cfg.token_ignore = True
+                cfg.ignore_index = ignore
+        if found[0] >= 0:
+            ex.free(sa)
+            ex.free(sb)
+            ex.free(ids)
+            raise Error("ValueError: " + what + ": token id " + String(found[1]) + " at position " + String(found[0])
+                        + " is outside [0, " + String(vocab) + ") and is not ignore_index")
+    ex.free(sa)
+    ex.free(sb)
     var oh = Args()
     oh.p0 = ids
     oh.p1 = dst
@@ -3662,7 +3700,7 @@ def _model_fit_state[
         if no_batch:
             pass  # lane p090n-step: apply_gradients reads no targets (one test a call; False for every fit)
         elif token:
-            _token_ids(ex, Y, N, TW, dY, "model fit: y")
+            _token_ids(ex, Y, N, TW, dY, "model fit: y", _x(spec.xargs, spec.n_layers() - 1, 0), cfg)
         # nn-losses-2 begin: the target rows, one pack launch once per fit
         elif ctc:
             var dLab = ex.alloc(N * ctc_S)
@@ -3910,7 +3948,7 @@ def _model_fit_state[
         vy = ex.alloc(nv * VW)
         upload_cast(ex, vx, v.x)
         if token:
-            _token_ids(ex, v.y, nv, TW, vy, "validation y")
+            _token_ids(ex, v.y, nv, TW, vy, "validation y", _x(spec.xargs, spec.n_layers() - 1, 0), cfg)
         elif cfg.target == TARGET_DENSE:
             if v.y.cols != O:
                 raise Error("validation targets must have the model's output width")
