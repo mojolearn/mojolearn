@@ -34,10 +34,12 @@ from tokenizer.decode_steps import (
     decode_byte_level, decode_byte_level_bytes, decode_bpe, decode_byte_fallback, decode_ctc, decode_fuse,
     decode_metaspace, decode_replace, decode_strip,
 )
-from tokenizer.impl.unicode_steps import StepTables, char_at
+from tokenizer.impl.unicode_steps import StepTables, char_at, char_before
+from tokenizer.vocab import added_white_space
+from tokenizer.metaspace import METASPACE_FIRST
 from tokenizer.normalize_steps import (
     normalize_byte_level, normalize_form_step, normalize_lowercase, normalize_prepend, normalize_replace,
-    normalize_strip,
+    normalize_strip, step_matches,
 )
 from tokenizer.pre_steps import (
     pre_byte_level, pre_delimiter, pre_digits, pre_fixed_length, pre_metaspace, pre_scripts, pre_split,
@@ -72,6 +74,9 @@ struct Pipeline(Movable):
     var post: PostProcessor
     var settings: List[UInt8]
     """The file's steps and model options as text (the fingerprint)."""
+    var lead_needed: Bool
+    """A pre-tokenizer step is Metaspace with prepend_scheme "first", the one reader of a piece's lead
+    (step_types.mojo THE LEAD): only then do the sections count it (`pipeline_close_added`, once per load)."""
 
     def __init__(out self, var model: TokenModel):
         self.normalizer = List[TextStep]()
@@ -83,62 +88,64 @@ struct Pipeline(Movable):
         self.tables = StepTables()
         self.post = PostProcessor()
         self.settings = List[UInt8]()
+        self.lead_needed = False
 
 
 # ---------------------------------------------------------------- the dispatch
 
 
-def normalizer_apply(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+def normalizer_apply(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     """One normalizer step (step_types.mojo, the normalizer form)."""
     var k = step.kind
     if k == NORM_NFC or k == NORM_NFD or k == NORM_NFKC or k == NORM_NFKD:
-        return normalize_form_step(step, tables, text, dst)
-    if k == NORM_LOWERCASE:
-        return normalize_lowercase(step, tables, text, dst)
-    if k == NORM_STRIP:
-        return normalize_strip(step, tables, text, dst)
-    if k == NORM_PREPEND:
-        return normalize_prepend(step, tables, text, dst)
-    if k == NORM_REPLACE:
-        return normalize_replace(step, tables, text, dst)
-    if k == NORM_BYTE_LEVEL:
-        return normalize_byte_level(step, tables, text, dst)
-    if k == NORM_BERT:
-        return bert_normalize(step, tables, text, dst)
-    if k == NORM_STRIP_ACCENTS:
-        return strip_accents_apply(step.marks, text, dst)
-    if k == NORM_NMT:
-        return nmt_apply(text, dst)
-    if k == NORM_PRECOMPILED:
-        return precompiled_apply(step.precompiled.value(), text, dst)
-    raise Error("tokenizer: unknown normalizer step " + String(k))
+        normalize_form_step(step, tables, text, dst)
+    elif k == NORM_LOWERCASE:
+        normalize_lowercase(step, tables, text, dst)
+    elif k == NORM_STRIP:
+        normalize_strip(step, tables, text, dst)
+    elif k == NORM_PREPEND:
+        normalize_prepend(step, tables, text, dst)
+    elif k == NORM_REPLACE:
+        normalize_replace(step, tables, text, dst)
+    elif k == NORM_BYTE_LEVEL:
+        normalize_byte_level(step, tables, text, dst)
+    elif k == NORM_BERT:
+        bert_normalize(step, tables, text, dst)
+    elif k == NORM_STRIP_ACCENTS:
+        strip_accents_apply(step.marks, text, dst)
+    elif k == NORM_NMT:
+        nmt_apply(text, dst)
+    elif k == NORM_PRECOMPILED:
+        precompiled_apply(step.precompiled.value(), text, dst)
+    else:
+        raise Error("tokenizer: unknown normalizer step " + String(k))
 
 
-def pre_apply(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool, mut dst: Pieces) raises:
+def pre_apply(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int, mut dst: Pieces) raises:
     """One pre-tokenizer step over one piece."""
     var k = step.kind
     if k == PRE_BYTE_LEVEL:
-        pre_byte_level(step, tables, piece, at_start, dst)
+        pre_byte_level(step, tables, piece, lead, dst)
     elif k == PRE_SPLIT:
-        pre_split(step, tables, piece, at_start, dst)
+        pre_split(step, tables, piece, lead, dst)
     elif k == PRE_DIGITS:
-        pre_digits(step, tables, piece, at_start, dst)
+        pre_digits(step, tables, piece, lead, dst)
     elif k == PRE_DELIMITER:
-        pre_delimiter(step, tables, piece, at_start, dst)
+        pre_delimiter(step, tables, piece, lead, dst)
     elif k == PRE_METASPACE:
-        pre_metaspace(step, tables, piece, at_start, dst)
+        pre_metaspace(step, tables, piece, lead, dst)
     elif k == PRE_SCRIPTS:
-        pre_scripts(step, tables, piece, at_start, dst)
+        pre_scripts(step, tables, piece, lead, dst)
     elif k == PRE_FIXED_LENGTH:
-        pre_fixed_length(step, tables, piece, at_start, dst)
+        pre_fixed_length(step, tables, piece, lead, dst)
     elif k == PRE_BERT:
-        bert_pre_tokenize(step, tables, piece, at_start, dst)
+        bert_pre_tokenize(step, tables, piece, lead, dst)
     elif k == PRE_WHITESPACE:
-        whitespace_pre(step, tables, piece, at_start, dst)
+        whitespace_pre(step, tables, piece, lead, dst)
     elif k == PRE_WHITESPACE_SPLIT:
-        whitespace_split_pre(step, tables, piece, at_start, dst)
+        whitespace_split_pre(step, tables, piece, lead, dst)
     elif k == PRE_PUNCTUATION:
-        punctuation_pre(step, tables, piece, at_start, dst)
+        punctuation_pre(step, tables, piece, lead, dst)
     else:
         raise Error("tokenizer: unknown pre_tokenizer step " + String(k))
 
@@ -201,9 +208,13 @@ def pipeline_close_added(mut p: Pipeline) raises:
                 continue
             for s in range(len(p.normalizer)):  # small-loop(the normalizer steps)
                 var rewritten = List[UInt8]()
-                _ = normalizer_apply(p.normalizer[s], p.tables, Span(content), rewritten)
+                normalizer_apply(p.normalizer[s], p.tables, Span(content), rewritten)
                 content = rewritten^
             p.added.after.add(Span(content), a)
+    # the one reader of a piece's lead (step_types.mojo THE LEAD): without it every piece carries 0
+    for s in range(len(p.pre)):  # small-loop(the pre-tokenizer steps, at load)
+        if p.pre[s].kind == PRE_METASPACE and p.pre[s].metaspace.value().prepend_scheme == METASPACE_FIRST:
+            p.lead_needed = True
 
 
 # ---------------------------------------------------------------- encode
@@ -221,23 +232,104 @@ def pipeline_sections(p: Pipeline, text: List[UInt8], is_text: Bool, allow_speci
     """The text normalized, between the added tokens (the raw ones, then
     those matched in normalized text): what the pre-tokenizer reads."""
     var raw = Pieces()
-    p.added.split(Span(text), True, False, allow_special, p.tables, raw)
+    # the original text's lead is its first character (step_types.mojo THE LEAD); 0 when no step reads it
+    var lead = char_at(Span(text), 0)[1] if p.lead_needed and len(text) > 0 else 0
+    p.added.split(Span(text), True, lead, allow_special, p.tables, raw)
     var pieces = Pieces()
     for k in range(raw.count()):  # small-loop(the sections between the added tokens)
         if raw.fixed[k] >= 0:
             pieces.add_fixed(raw.fixed[k])
             continue
         var section = List[UInt8](Span(raw.text)[raw.starts[k] : raw.end(k)])
-        var at_start = raw.at_start[k]
+        var section_lead = raw.lead[k]
         for s in range(len(p.normalizer)):  # small-loop(the normalizer's steps)
             var rewritten = List[UInt8](capacity=len(section) + 8)
             if not is_text and p.normalizer[s].kind <= NORM_NFKD:
                 form_over_valid_runs(p.normalizer[s], p.tables, Span(section), rewritten)
-            elif not normalizer_apply(p.normalizer[s], p.tables, Span(section), rewritten):
-                at_start = False
+            else:
+                normalizer_apply(p.normalizer[s], p.tables, Span(section), rewritten)
+            if section_lead > 0:
+                section_lead = normalizer_lead(p.normalizer[s], p.tables, Span(section), section_lead, Span(rewritten))
             section = rewritten^
-        p.added.split(Span(section), False, not at_start, allow_special, p.tables, pieces)
+        p.added.split(Span(section), False, section_lead, allow_special, p.tables, pieces)
     return pieces^
+
+
+def _lead_form_stop(tables: StepTables, text: Span[UInt8, _], lead: Int) -> Int:
+    """The lead held over the characters after it that a normalization form joins to it (canonical combining class
+    above 0: a mark composes into, or reorders behind, the lead's last character)."""
+    var stop = lead
+    while stop < len(text):  # small-loop(the marks after the lead: a few characters)
+        var s = char_at(text, stop)
+        if s[0] < 0 or tables.forms.ccc.get(s[0], 0) == 0:
+            break
+        stop += s[1]
+    return stop
+
+
+def normalizer_lead(
+    step: TextStep, tables: StepTables, text: Span[UInt8, _], lead: Int, output: Span[UInt8, _]
+) raises -> Int:
+    """The lead (step_types.mojo THE LEAD) of a normalizer step's `output` from the lead of its input
+    `text`: the length of the output's prefix whose spans start at offset 0 of the original, by the reference's
+    transforms (tokenizer/normalizer.rs `transform_range`, `replace`, `prepend`, `lrstrip`). Only a file with a
+    Metaspace step of scheme "first" asks (Pipeline.lead_needed), and only for a section whose lead is above 0.
+
+      Prepend       the content takes the first character's span: lead + the content's length
+      Strip         kept characters keep their spans: lead less the white space taken from the start
+      Replace       text between matches keeps its spans; a match's content takes the span of the match's last
+                    character (an empty match: the character before it, the start at 0): the output walked to the
+                    first byte whose span is past the lead
+      forms         a character's output takes its span, and a mark a form joins to the character before it goes
+                    with it: the form of the lead and the marks after it (`_lead_form_stop`)
+      every other   one character in, its replacement out (Lowercase, ByteLevel, StripAccents, Nmt, Precompiled,
+                    BertNormalizer: a kept, replacing or inserted character takes the span of the character it
+                    stands on or follows): the step over the lead's bytes
+      Precompiled   as every other, but a first character it maps to nothing removes nothing at the start
+                    (normalizers/precompiled.rs `replace` folds a removal into the transform BEFORE it, and there
+                    is none): the next output character stands on the first input character, so the lead is at
+                    least the first output character"""
+    var k = step.kind
+    var n = len(text)
+    var held = min(lead, n)
+    var written = len(output)
+    if k == NORM_PREPEND:
+        return min(written, held + len(step.content)) if n > 0 else 0
+    if k == NORM_STRIP:
+        var removed = 0
+        if step.flag_a:
+            while removed < n:  # small-loop(the white space at one text's start)
+                var s = char_at(text, removed)
+                if not added_white_space(s[0]):
+                    break
+                removed += s[1]
+        return min(written, max(0, held - removed))
+    if k == NORM_REPLACE:
+        var found = List[Int]()
+        step_matches(step, text, found)
+        var at = 0
+        var last = 0
+        for m in range(0, len(found), 2):  # small-loop(one text's matches, up to the lead's end)
+            var s = found[m]
+            var e = found[m + 1]
+            if held <= s:
+                return min(written, at + (held - last))
+            at += s - last
+            var anchor = (e - char_before(text, e)[1]) if e > s else s - 1
+            if anchor >= held:
+                return min(written, at)
+            at += len(step.content)
+            last = e
+        return min(written, at + max(0, held - last))
+    var part = List[UInt8](capacity=2 * held + 8)
+    if k == NORM_NFC or k == NORM_NFD or k == NORM_NFKC or k == NORM_NFKD:
+        # (over well-formed stretches: encode_bytes' sections may hold a stray byte; valid UTF-8 is one stretch)
+        form_over_valid_runs(step, tables, text[0 : _lead_form_stop(tables, text, held)], part)
+    else:
+        normalizer_apply(step, tables, text[0:held], part)
+    if k == NORM_PRECOMPILED and len(part) == 0 and written > 0:
+        return char_at(output, 0)[1]
+    return min(written, len(part))
 
 
 def form_over_valid_runs(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
@@ -257,7 +349,7 @@ def form_over_valid_runs(step: TextStep, tables: StepTables, text: Span[UInt8, _
         if i == len(text) or bad:
             if i > run:
                 var part = List[UInt8]()
-                _ = normalizer_apply(step, tables, text[run:i], part)
+                normalizer_apply(step, tables, text[run:i], part)
                 dst.extend(Span(part))
             if bad:
                 dst.append(text[i])
@@ -331,7 +423,7 @@ def _copy_piece(src: Pieces, k: Int, mut dst: Pieces):
     if src.fixed[k] >= 0:
         dst.add_fixed(src.fixed[k])
     else:
-        dst.add(Span(src.text)[src.starts[k] : src.end(k)], src.at_start[k])
+        dst.add(Span(src.text)[src.starts[k] : src.end(k)], src.lead[k])
 
 
 def _steps_over(p: Pipeline, var pieces: Pieces, lo: Int, hi: Int) raises -> Pieces:
@@ -344,7 +436,7 @@ def _steps_over(p: Pipeline, var pieces: Pieces, lo: Int, hi: Int) raises -> Pie
                 cut.add_fixed(pieces.fixed[k])
             else:
                 pre_apply(
-                    p.pre[s], p.tables, Span(pieces.text)[pieces.starts[k] : pieces.end(k)], pieces.at_start[k], cut
+                    p.pre[s], p.tables, Span(pieces.text)[pieces.starts[k] : pieces.end(k)], pieces.lead[k], cut
                 )
         pieces = cut^
     return pieces^
@@ -415,7 +507,7 @@ def pipeline_pretokenize(p: Pipeline, data: List[UInt8], mut offsets: List[Int])
     pieces back to back and their m + 1 offsets. When its last step is the byte
     alphabet the pieces are read back as the bytes they spell."""
     var whole = Pieces()
-    whole.add(Span(data), True)
+    whole.add(Span(data), char_at(Span(data), 0)[1] if p.lead_needed and len(data) > 0 else 0)
     var pieces = _pre_run(p, whole^)
     var n = len(p.pre)
     var spelled = n > 0 and p.pre[n - 1].kind == PRE_BYTE_LEVEL

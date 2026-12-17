@@ -186,28 +186,28 @@ def class_split(tables: StepTables, cls: Int, behavior: Int, piece: Span[UInt8, 
     split_by_behavior(b, e, f, behavior, False, piece_begin, piece_end)
 
 
-def _add_all(piece: Span[UInt8, _], at_start: Bool, pb: List[Int], pe: List[Int], mut dst: Pieces):
+def _add_all(piece: Span[UInt8, _], lead: Int, pb: List[Int], pe: List[Int], mut dst: Pieces):
     for k in range(len(pb)):  # small-loop(the pieces of one piece)
-        dst.add(piece[pb[k] : pe[k]], at_start and pb[k] == 0)
+        dst.add(piece[pb[k] : pe[k]], lead - pb[k])
 
 
-def whitespace_split_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def whitespace_split_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                          mut dst: Pieces) raises:
     var pb = List[Int]()
     var pe = List[Int]()
     class_split(tables, CLASS_WHITE_SPACE, SPLIT_REMOVED, piece, pb, pe)
-    _add_all(piece, at_start, pb, pe, dst)
+    _add_all(piece, lead, pb, pe, dst)
 
 
-def punctuation_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def punctuation_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                     mut dst: Pieces) raises:
     var pb = List[Int]()
     var pe = List[Int]()
     class_split(tables, CLASS_PUNCTUATION, step.behavior, piece, pb, pe)
-    _add_all(piece, at_start, pb, pe, dst)
+    _add_all(piece, lead, pb, pe, dst)
 
 
-def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                       mut dst: Pieces) raises:
     """The white-space split (removed), then each piece split on punctuation (isolated)."""
     var wb = List[Int]()
@@ -219,10 +219,10 @@ def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _],
         class_split(tables, CLASS_PUNCTUATION, SPLIT_ISOLATED, piece[wb[k] : we[k]], qb, qe)
         for j in range(len(qb)):  # small-loop(the punctuation pieces of one piece)
             var b = wb[k] + qb[j]
-            dst.add(piece[b : wb[k] + qe[j]], at_start and b == 0)
+            dst.add(piece[b : wb[k] + qe[j]], lead - b)
 
 
-def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                    mut dst: Pieces) raises:
     """The matches of `\\w+|[^\\w\\s]+` (leftmost, greedy): maximal runs of word characters (class 1) or of characters
     neither word nor white space (class 2); white space (class 0) belongs to no match."""
@@ -235,9 +235,9 @@ def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at
         var cls = 1 if is_word_char(c[0], tables) else (0 if added_white_space(c[0]) else 2)
         if cls != run_class:
             if run_class != 0:
-                dst.add(piece[run_start:p], at_start and run_start == 0)
+                dst.add(piece[run_start:p], lead - run_start)
             run_class = cls
             run_start = p
         p += c[1]
     if run_class != 0 and n > run_start:
-        dst.add(piece[run_start:n], at_start and run_start == 0)
+        dst.add(piece[run_start:n], lead - run_start)

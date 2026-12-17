@@ -178,12 +178,12 @@ def _nmt_cases(label: String) raises:
         0, 97, 1, 9, 11, 13, 10, 98, 0xE2, 0x80, 0x8B, 0x7F, 99, 0xEF, 0xBB, 0xBF, 0xC2, 0xA0
     ]
     var got = List[UInt8]()
-    require(nmt_apply(Span(given), got), label + ": the first character was kept")
+    nmt_apply(Span(given), got)
     var want: List[UInt8] = [0, 97, 32, 32, 32, 98, 32, 99, 32, 0xC2, 0xA0]
     require(_text(got) == _text(want), label + ": got " + _text(got))
     var lead: List[UInt8] = [1, 97]
     var rest = List[UInt8]()
-    require(not nmt_apply(Span(lead), rest), label + ": a dropped first character is reported")
+    nmt_apply(Span(lead), rest)
     _same(rest, String("a"), label + " after the first")
 
 
@@ -194,18 +194,18 @@ def _accent_cases(label: String) raises:
         0x65, 0xCC, 0x81, 0xE0, 0xA4, 0x95, 0xE0, 0xA4, 0xBE, 0xE2, 0x83, 0x9D, 0xC3, 0xA9
     ]
     var got = List[UInt8]()
-    require(strip_accents_apply(marks, Span(given), got), label + ": the first character was kept")
+    strip_accents_apply(marks, Span(given), got)
     var want: List[UInt8] = [0x65, 0xE0, 0xA4, 0x95, 0xC3, 0xA9]
     require(_text(got) == _text(want), label + ": got " + _text(got))
     var lead: List[UInt8] = [0xCC, 0x81, 0x65]
     var rest = List[UInt8]()
-    require(not strip_accents_apply(marks, Span(lead), rest), label + ": a dropped first mark is reported")
+    strip_accents_apply(marks, Span(lead), rest)
     _same(rest, String("e"), label + " after the first")
     # marks encoded after Unicode 9.0.0 stay, as in the library: U+0898 (14.0), U+1ABF (13.0), U+07FD (11.0);
     # U+08D4 (9.0) goes
     var late: List[UInt8] = [0x61, 0xE0, 0xA2, 0x98, 0xE1, 0xAA, 0xBF, 0xDF, 0xBD, 0xE0, 0xA3, 0x94]
     var kept = List[UInt8]()
-    _ = strip_accents_apply(marks, Span(late), kept)
+    strip_accents_apply(marks, Span(late), kept)
     var kept_want: List[UInt8] = [0x61, 0xE0, 0xA2, 0x98, 0xE1, 0xAA, 0xBF, 0xDF, 0xBD]
     require(_text(kept) == _text(kept_want), label + ": marks after Unicode 9.0.0: got " + _text(kept))
 
@@ -290,7 +290,7 @@ def _charsmap(keys: List[List[UInt8]], values: List[String]) -> List[UInt8]:
 
 def _mapped(step: Precompiled, text: List[UInt8], want: String, label: String) raises:
     var got = List[UInt8]()
-    require(precompiled_apply(step, Span(text), got), label + ": the first character counts as kept")
+    precompiled_apply(step, Span(text), got)
     _same(got, want, label)
 
 
@@ -314,7 +314,7 @@ def _precompiled_cases(label: String) raises:
     _mapped(step, [97, 0xCC, 0x81, 98], String("xb"), label + " a short cluster is replaced whole")
     var seven: List[UInt8] = [97, 0xCC, 0x81, 0xCC, 0x81, 0xCC, 0x81]
     var by_characters = List[UInt8]()
-    _ = precompiled_apply(step, Span(seven), by_characters)
+    precompiled_apply(step, Span(seven), by_characters)
     seven[0] = 120
     require(_text(by_characters) == _text(seven), label + " a cluster of seven bytes goes by characters: got "
             + _text(by_characters))
@@ -322,7 +322,7 @@ def _precompiled_cases(label: String) raises:
     _mapped(step, [0xC2, 0xAD, 97], String("x"), label + " an empty replacement")
     var zero: List[UInt8] = [0, 98]
     var same = List[UInt8]()
-    _ = precompiled_apply(step, Span(zero), same)
+    precompiled_apply(step, Span(zero), same)
     require(_text(same) == _text(zero), label + " a zero byte begins no key: got " + _text(same))
 
 

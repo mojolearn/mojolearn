@@ -17,9 +17,8 @@ replacement stands for the whole cluster, the characters after that key
 included. A longer cluster, or one no key begins, is looked up character by
 character the same way; a character with no key stays.
 
-The first character always counts as kept (tokenizer/step_types.mojo, the
-normalizer form): the library's offsets stay at 0 there even when its
-replacement is empty.
+A first character mapped to nothing removes nothing at the start of the
+library's offsets (tokenizer/pipeline.mojo `normalizer_lead`, Precompiled).
 
 FAST BODY: an ASCII byte followed by another ASCII byte, or ending the text,
 is a cluster of its own unless it is CR before LF; its answer is read from a
@@ -198,9 +197,8 @@ def precompiled_from_json(doc: JsonDoc, node: Int) raises -> Precompiled:
     return Precompiled(_base64(doc.text[m]))
 
 
-def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
-    """The step over `src`, appended to `dst` (module note THE STEP); True:
-    the first character counts as kept."""
+def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt8]):
+    """The step over `src`, appended to `dst` (module note THE STEP)."""
     var n = len(src)
     var p = 0
     while p < n:  # small-loop(the clusters of one text: one pass)
@@ -229,4 +227,3 @@ def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt
                 for k in range(width):  # small-loop(the bytes of one character)
                     dst.append(src[p + k])
             p += width
-    return True

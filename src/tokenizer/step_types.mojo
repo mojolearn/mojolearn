@@ -7,13 +7,23 @@ pre-tokenizer steps, a model, a post-processor, decoder steps. Every step is
 one `TextStep` (its kind and the options the format gives that kind); a
 `Sequence` of the format is the list of its steps. The bodies:
 
-  normalizer      def x(step, tables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool
-                  the rewritten text appended to `dst` (empty on entry);
-                  False when the text's first character was REMOVED (then the
-                  text no longer starts at offset 0 of the original)
-  pre-tokenizer   def x(step, tables, piece: Span[UInt8, _], at_start: Bool, mut dst: Pieces) raises
+  normalizer      def x(step, tables, text: Span[UInt8, _], mut dst: List[UInt8]) raises
+                  the rewritten text appended to `dst` (empty on entry)
+  pre-tokenizer   def x(step, tables, piece: Span[UInt8, _], lead: Int, mut dst: Pieces) raises
                   the pieces of one piece, in order, each with `dst.add`
-                  (which drops an empty one)
+                  (which drops an empty one) and its own lead
+
+THE LEAD (what Metaspace's prepend_scheme "first" reads). The reference keeps, for every byte of the normalized
+text, the span of the original text it comes from (NormalizedString alignments, tokenizer/normalizer.rs); a piece is
+"first" when the span of its first byte starts at offset 0 of the original (`offsets_original().0 == 0`, which a
+slice's `original_shift` gives: tokenizer/normalizer.rs `slice`). Every transform keeps those starts in text order
+(`transform_range`: a kept or replacing character takes the span of the input character it stands on, an inserted
+one the span of the character before it, or (0, 0) at the very start; `replace` gives the content the span of the
+match's last character), so the bytes whose span starts at 0 are a PREFIX of the text. One count per piece is
+therefore the whole information: `lead`, the length of that prefix in bytes (0: none). A piece is first exactly when
+its lead is above 0; a piece cut at byte b of a piece with lead L has lead max(0, L - b); a rewriting step maps L
+(tokenizer/pipeline.mojo `normalizer_lead`, pre_steps.mojo `pre_byte_level` / `pre_metaspace`). The pipeline counts
+it only for a file with a Metaspace step of scheme "first" (Pipeline.lead_needed); every other file carries 0.
   decoder         def x(step, tokens: TokenTexts, mut dst: TokenTexts) raises
                   the new list of token texts, each with `dst.add`
 
@@ -114,14 +124,14 @@ struct Pieces(Copyable, Movable):
     var text: List[UInt8]
     var starts: List[Int]
     var fixed: List[Int]
-    var at_start: List[Bool]
-    """The piece starts at offset 0 of the original text."""
+    var lead: List[Int]
+    """The piece's first `lead` bytes come from offset 0 of the original text (module note THE LEAD); 0: none."""
 
     def __init__(out self):
         self.text = List[UInt8]()
         self.starts = List[Int]()
         self.fixed = List[Int]()
-        self.at_start = List[Bool]()
+        self.lead = List[Int]()
 
     def count(self) -> Int:
         return len(self.starts)
@@ -129,20 +139,20 @@ struct Pieces(Copyable, Movable):
     def end(self, k: Int) -> Int:
         return self.starts[k + 1] if k + 1 < len(self.starts) else len(self.text)
 
-    def add(mut self, piece: Span[UInt8, _], at_start: Bool):
-        """One more piece; an empty one is dropped."""
+    def add(mut self, piece: Span[UInt8, _], lead: Int):
+        """One more piece with its lead (held to the piece's length; below 0 is 0); an empty one is dropped."""
         if len(piece) == 0:
             return
         self.starts.append(len(self.text))
         self.fixed.append(-1)
-        self.at_start.append(at_start)
+        self.lead.append(min(max(lead, 0), len(piece)))
         self.text.extend(piece)
 
     def add_fixed(mut self, id: Int):
         """An added token's piece (its text is not needed again)."""
         self.starts.append(len(self.text))
         self.fixed.append(id)
-        self.at_start.append(False)
+        self.lead.append(0)
 
 
 struct TokenTexts(Movable):

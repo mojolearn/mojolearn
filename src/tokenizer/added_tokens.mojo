@@ -132,18 +132,18 @@ struct AddedTokens(Copyable, Movable):
         return best
 
     def split(
-        self, text: Span[UInt8, _], raw: Bool, moved: Bool, allow_special: Bool, tables: StepTables, mut dst: Pieces
+        self, text: Span[UInt8, _], raw: Bool, lead: Int, allow_special: Bool, tables: StepTables, mut dst: Pieces
     ):
         """The text's sections and the added tokens between them, appended to
         `dst`. `raw`: the raw text's tokens, else the normalized text's;
-        `moved`: the text does not start at offset 0 of the original."""
+        `lead`: the text's lead (step_types.mojo THE LEAD); a section cut at byte b has lead max(0, lead - b)."""
         if raw:
-            self._split(self.raw, text, moved, allow_special, tables, dst)
+            self._split(self.raw, text, lead, allow_special, tables, dst)
         else:
-            self._split(self.after, text, moved, allow_special, tables, dst)
+            self._split(self.after, text, lead, allow_special, tables, dst)
 
     def _split(
-        self, trie: ContentTrie, text: Span[UInt8, _], moved: Bool, allow_special: Bool, tables: StepTables,
+        self, trie: ContentTrie, text: Span[UInt8, _], lead: Int, allow_special: Bool, tables: StepTables,
         mut dst: Pieces,
     ):
         var n = len(text)
@@ -186,10 +186,10 @@ struct AddedTokens(Copyable, Movable):
                         break
                     hi += s[1]
             if began < lo:
-                dst.add(text[began:lo], began == 0 and not moved)
+                dst.add(text[began:lo], lead - began)
             dst.add_fixed(self.id[token])
             began = hi
         if began < n:
-            dst.add(text[began:n], began == 0 and not moved)
+            dst.add(text[began:n], lead - began)
 
 

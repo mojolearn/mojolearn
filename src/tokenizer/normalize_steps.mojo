@@ -44,7 +44,7 @@ def byte_level_text(text: Span[UInt8, _], mut dst: List[UInt8]):
         utf8_append_codepoint(dst, alphabet[Int(text[i])])
 
 
-def normalize_form_step(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+def normalize_form_step(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     if nfc_is_ascii(text):
         dst.extend(text)
     elif step.kind == NORM_NFC:
@@ -55,10 +55,9 @@ def normalize_form_step(step: TextStep, tables: StepTables, text: Span[UInt8, _]
         dst = normalize_form[True, True](tables.forms, text)
     else:
         dst = normalize_form[True, False](tables.forms, text)
-    return True
 
 
-def normalize_lowercase(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+def normalize_lowercase(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     var i = 0
     while i < len(text):  # small-loop(one text's characters: one pass)
         var s = char_at(text, i)
@@ -67,10 +66,9 @@ def normalize_lowercase(step: TextStep, tables: StepTables, text: Span[UInt8, _]
         else:
             tables.append_lower(s[0], dst)
         i += s[1]
-    return True
 
 
-def normalize_strip(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+def normalize_strip(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     var lo = 0
     var hi = len(text)
     if step.flag_a:
@@ -86,30 +84,17 @@ def normalize_strip(step: TextStep, tables: StepTables, text: Span[UInt8, _], mu
                 break
             hi -= s[1]
     dst.extend(text[lo:hi])
-    return lo == 0
 
 
-def normalize_prepend(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+def normalize_prepend(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     if len(text) > 0:
         dst.extend(Span(step.content))
         dst.extend(text)
-    return True
 
 
-def normalize_replace(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
-    if len(step.content) == 0:
-        # the text's first character is gone when a match stands at its start
-        var found = List[Int]()
-        step_matches(step, text, found)
-        if len(found) > 0 and found[0] == 0 and found[1] > 0:
-            replace_matches(step, text, dst)
-            return False
+def normalize_replace(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     replace_matches(step, text, dst)
-    return True
 
 
-def normalize_byte_level(
-    step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]
-) raises -> Bool:
+def normalize_byte_level(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     byte_level_text(text, dst)
-    return True
