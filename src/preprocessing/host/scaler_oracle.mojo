@@ -70,7 +70,7 @@ offset's subtraction into an addition. When data_min is zero, it adds one
 to the offset instead: changing the sign of zero left the constant-zero
 fixture unchanged. Since lane/inference-linear-svm (2026-09-15) it also makes both
 transform kernels read the next column's statistics: saved-model inference
-(`mojolearn.host_model`, through the estimators host binding) runs the
+(`load_model(path, device='cpu')`; was `mojolearn.host_model`) runs the
 transforms alone with stored statistics, and the fit arms never reached it
 (measured: before this arm the saved-model check read EQUAL on all five
 scaler lanes under the sabotage build). Read back by

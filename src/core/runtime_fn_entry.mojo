@@ -92,8 +92,8 @@ comptime RUNTIME_OP_SET_PROFILE = 6
 comptime RUNTIME_OP_PROFILES = 7
 comptime RUNTIME_OP_MEASURED = 8
 comptime RUNTIME_OP_DIGEST = 9
-#: Ops 10-12 (host_model / host_predict / host_predict_proba) are retired: those functions are core/host_fn_entry.mojo's
-#: table mojolearn.host.functions.v1 (lane misc-a; W-HOST-2, applied by lane wire-core, removed the refusal stubs).
+#: Ops 10-12 (host_model / host_predict / host_predict_proba) are retired; the three functions were deleted 2026-12-17
+#: (one name per feature: load_model(path, device=...) and the loaded model's predict / predict_proba).
 #: The numbers stay unused (an operation number is never reused).
 # ---- the old package's `check()` through C (decision (s); audit-p3-f9 "LEFT: check", its design's two runtime ops; lane
 # W2-CORE): the activity record (core/launch_log.mojo, the same switch and record `python -m mojolearn verify` reads) and

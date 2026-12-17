@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A WHOLE FILE'S BYTES for the core (lane misc-a, 2026-12-07): the host model functions read a saved model at the path
-the caller names (core/host_fn_entry.mojo), as the captured programs' paths are read (usermodel/lower.mojo,
+"""A WHOLE FILE'S BYTES for the core (lane misc-a, 2026-12-07): a file at the path the caller names (a model
+check's file: recipe/check_model_entry.mojo), as the captured programs' paths are read (usermodel/lower.mojo,
 training/checkpoint.mojo `_read_all_bytes`: `open(path, "r")` then `read_bytes()`, the repository's pattern with
 evidence behind it), without its per-byte copy. A file that cannot be opened or read is refused in Python's open()
 words. Pure: no state; once per call; serial by nature (one stream)."""
