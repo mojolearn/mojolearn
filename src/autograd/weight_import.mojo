@@ -118,7 +118,9 @@ def wi_record_starts(recs: List[Int], n: Int, what: String) raises -> List[Int]:
     """The first word of each of the `n` records laid end to end in `recs`
     (each record is as long as its own rank makes it); every word of `recs`
     belongs to exactly one record."""
-    var starts = List[Int](capacity=n)
+    # lane w464 (2026-12-17): the reserve is held to the records the words can hold (a caller's count is not a size
+    # to allocate), and a rank is held to the words left before `at` moves by it (a huge rank wrapped `at`)
+    var starts = List[Int](capacity=min(max(n, 0), len(recs) // WI_RECORD_HEAD))
     var at = 0
     for r in range(n):  # driver-loop: over source tensors (metadata words, no data)
         if at + 8 > len(recs):
@@ -126,6 +128,8 @@ def wi_record_starts(recs: List[Int], n: Int, what: String) raises -> List[Int]:
         var nd = recs[at + 7]
         if nd < 1:
             raise Error(what + ": record " + String(r) + " has rank " + String(nd) + "; a weight has 1 or more dimensions")
+        if nd > (len(recs) - at - WI_RECORD_HEAD) // 2:
+            raise Error(what + ": the import records end inside record " + String(r))
         starts.append(at)
         at += wi_record_words(nd)
     if at != len(recs):
@@ -158,7 +162,7 @@ def wi_source(recs: List[Int], base: Int, name: String) raises -> WeightSource:
     var nd = recs[base + 7]
     if nd < 1:
         raise Error(_q(name) + ": a weight has 1 or more dimensions")
-    if base + wi_record_words(nd) > len(recs):
+    if nd > (len(recs) - base - WI_RECORD_HEAD) // 2:  # lane w464: base + 9 + 2 * nd without a sum that wraps
         raise Error(_q(name) + ": the import record runs past its words")
     var dims = List[Int](capacity=nd)
     for k in range(nd):  # small-loop(nd: the tensor rank): record parsing, no data

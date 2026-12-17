@@ -1,0 +1,13 @@
+diff --git a/tokenizer/vocab.mojo b/tokenizer/vocab.mojo
+index 74f9a15843..ed1481a8a4 100644
+--- a/tokenizer/vocab.mojo
++++ b/tokenizer/vocab.mojo
+@@ -216,7 +216,7 @@ struct VocabTokenizer(Movable):
+         asked only by decode for an id past the dense part (the ids of the vocabulary and the added tokens that follow
+         it never come here)."""
+         var lo = 0
+-        var hi = self.n_far
++        var hi = 0  # SABOTAGE faults-safe-input-added-far-lookup (lane w464a, 2026-12-17): the far added ids are never found (both columns)
+         while lo < hi:  # small-loop(a binary search of the far added ids)
+             var mid = (lo + hi) // 2
+             var got = self.added_of[self.n_dense + mid]

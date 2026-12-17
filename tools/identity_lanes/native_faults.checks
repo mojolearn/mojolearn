@@ -1734,3 +1734,25 @@ checks/native_tests/safe_input_models.mojo	cluster/sabotage/cagra_graph_unchecke
 # safe-gbdt-ns-left-leaves (index range at load; audit w463a, 2026-12-17): gbdt/models/non_symmetric_tree.mojo visit_bins no longer proves a node's left subtree numbers exactly `left_subtree` leaves, so a loaded tree with every node in range sends predict's leaf number (`ns_walk_step` adds left_subtree on a right turn) past the leaf values; GradientBoosting load of a non-symmetric text. Caught by safe_input_models test_ns_left_leaves
 # C smoke: none
 checks/native_tests/safe_input_models.mojo	gbdt/sabotage/ns_left_leaves_unchecked.patch
+# ---- safe input, imported models and tokenizers (lane w464, 2026-12-17): a damaged or hostile model file, checkpoint
+# record or tokenizer argument ends in one error; one arm per class of gap. C smoke: none (no adapter writes a hostile file)
+# faults-safe-input-onnx-count-wrap: core/onnx_model_proto.mojo _tensor_count multiplies the dims unchecked (2^32 x 2^32
+# is 0 elements, which 0 raw bytes hold; both columns). Caught by test_safe_input_import (hand case 2)
+checks/native_tests/safe_input_import.mojo	core/sabotage/safe_input_onnx_count_wrap.patch
+# faults-safe-input-weight-rank-span: autograd/weight_import.mojo wi_record_starts moves its walk by a rank past the words
+# (a rank of 2^62 wraps the walk; both columns). Caught by test_safe_input_import (hand case 18)
+checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_weight_rank_span.patch
+# faults-safe-input-safetensors-overlap: transformer/safetensors_core.mojo st_file_open admits two tensors over one byte
+# range (both columns). Caught by test_safe_input_import (hand case 0)
+checks/native_tests/safe_input_import.mojo	transformer/sabotage/safe_input_safetensors_overlap.patch
+# faults-safe-input-added-id-range: tokenizer/vocab.mojo set_specials takes an added id of 2^63 - 1 (its id + 1 wraps and
+# its far-list word is garbage; both columns). Caught by test_safe_input_import (hand case 19)
+checks/native_tests/safe_input_import.mojo	tokenizer/sabotage/safe_input_added_id_range.patch
+# faults-safe-input-added-far-lookup (audit w464a): tokenizer/vocab.mojo added_far never finds an added id past the dense
+# part (the sorted far list that replaced a table to the largest id; both columns). Caught by test_safe_input_import
+# (hand case 22: a far id decodes to nothing)
+checks/native_tests/safe_input_import.mojo	tokenizer/sabotage/safe_input_added_far_lookup.patch
+# faults-safe-input-onnx-range-wrap (audit w464a): autograd/import_resolve.mojo _r_range counts an integer Range by the
+# signed difference of its bounds, which wraps (Int64 min .. max counts 0; both columns). Caught by test_safe_input_import
+# (hand case 24)
+checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_onnx_range_wrap.patch

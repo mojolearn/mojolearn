@@ -340,6 +340,8 @@ struct _Reader(Movable):
         var dims = List[Int](capacity=nd)
         for _ in range(nd):  # small-loop(ndim: tensor rank, at most 8): shape words, no data
             dims.append(self.take(xi, what))
+        # lane w464a (2026-12-17): rn_shape refuses a product that wraps (the one check of a saved shape's count: a
+        # training checkpoint compares it with the values its layout holds)
         return rn_shape(dims, what)
 
 
@@ -404,7 +406,7 @@ def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises 
         for _ in range(ni):  # small-loop(ints: a node's integer arguments): description words, no data
             p.ints.append(r.take(xi, what))
         var nf = r.take(xi, what)
-        if nf < 0 or nf_total + nf > len(xf):
+        if nf < 0 or nf > len(xf) - nf_total:  # lane w464: no wrapping sum (xf[nf_total + j] below)
             raise Error(what + ": a damaged float count")
         for j in range(nf):  # small-loop(fs: a node's float arguments): description words, no data
             p.fs.append(xf[nf_total + j])

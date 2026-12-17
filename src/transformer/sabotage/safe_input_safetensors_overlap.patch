@@ -1,0 +1,13 @@
+diff --git a/transformer/safetensors_core.mojo b/transformer/safetensors_core.mojo
+index 5960992c86..5b9978dbab 100644
+--- a/transformer/safetensors_core.mojo
++++ b/transformer/safetensors_core.mojo
+@@ -201,7 +201,7 @@ def st_file_open(path: String) raises -> StFile:
+             shape.append(_st_int(doc, json_item(doc, shape_node, j)))
+         f.by_name[name] = len(f.infos)
+         f.infos.append(StInfo(name, _st_string(doc, dtype_node), shape^, begin, end, path))
+-    _st_spans_disjoint(f)
++    pass  # SABOTAGE faults-safe-input-safetensors-overlap (lane w464, 2026-12-17): overlapping tensor ranges admitted (both columns)
+     return f^
+ 
+ 

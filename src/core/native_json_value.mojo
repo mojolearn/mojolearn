@@ -232,7 +232,10 @@ def _json_token_int(token: String, mut exact: Bool) raises -> Int:
             value = value * 10 + digits[i]
         elif digits[i] != 0:
             exact = False
-    for _ in range(max(whole - len(digits), 0)):  # small-loop(trailing zeros of a scaled token)
+    # lane w464 (2026-12-17): a zero value stays zero, so its exponent's zeros are not walked (an exponent of up to a
+    # million digits' worth, "0e999999", once per token, made a document of such tokens run for hours); a nonzero
+    # value raises within nineteen steps, as before
+    for _ in range(max(whole - len(digits), 0) if value != 0 else 0):  # small-loop(trailing zeros of a scaled token)
         if value > 9223372036854775807 // 10:
             raise Error("OverflowError: corpus metadata integer exceeds the native word")
         value *= 10

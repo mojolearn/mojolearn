@@ -2934,7 +2934,7 @@ def _onnx_import_graph[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("onnx_import: the shapes argument is shorter than its ranks")
         var rank = flat[pos]
         pos += 1
-        if rank < 0 or pos + rank > len(flat):
+        if rank < 0 or rank > len(flat) - pos:  # lane w464a: pos + rank could wrap
             raise Error("onnx_import: the shapes argument is shorter than its ranks")
         var dims = List[Int]()
         for _ in range(rank):  # cpu-route: model graph lowered on the host (one per axis)

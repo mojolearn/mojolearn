@@ -53,6 +53,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.os.path import exists, isfile, realpath
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.checked_size import checked_count, checked_mul
 # lane onnx-port (2026-12-10): the wire format and the message parse are the shared floor's (core/onnx_proto.mojo,
 # core/onnx_model_proto.mojo: ONE reader for this graph reader and the classical importer)
 from core.onnx_proto import PB_UTF8_PREFIX, PB_VARINT, pb_packed_ints, pb_utf8
@@ -492,7 +493,10 @@ def _parse_py_int(s: String, mut ok: Bool) -> Int:
     while i < n:  # cpu-route: model file parsing (one string)
         var c = b[i]
         if c >= 0x30 and c <= 0x39:
-            v = v * 10 + Int(c - 0x30)
+            # lane w464 (2026-12-17): held at the largest Int instead of wrapping, so an offset or length past any
+            # file stays past it (Python's int() does not wrap: such a value is refused by the range check after)
+            var digit = Int(c - 0x30)
+            v = v * 10 + digit if v <= (9223372036854775807 - digit) // 10 else 9223372036854775807
             prev_digit = True
             ok = True
         elif c == 0x5F and prev_digit and i + 1 < n and b[i + 1] >= 0x30 and b[i + 1] <= 0x39:
@@ -584,7 +588,7 @@ struct _Reader(Movable):
             length = _parse_py_int(len_s, ok)
         if not ok:
             raise Error("external data offset/length of '" + loc + "' are not integers")
-        if o < 0 or length != nbytes or o + length > size:
+        if o < 0 or length != nbytes or o > size - length:  # lane w464: o + length could wrap past size
             raise Error("external data '" + loc + "' [offset " + String(o) + ", length " + String(length)
                         + "] does not hold the " + String(nbytes) + " bytes the tensor needs (file size "
                         + String(size) + ")")
@@ -705,10 +709,10 @@ struct _Reader(Movable):
         for i in range(len(t.dims)):  # cpu-route: model file parsing (one per axis)
             if t.dims[i] < 0:
                 raise Error("negative dimension in " + fmt_tuple(t.dims))
-        var numel = 1
-        for i in range(len(t.dims)):  # cpu-route: model file parsing (one per axis)
-            numel *= t.dims[i]
-        var nbytes = numel * itemsize(dt)
+        # lane w464 (2026-12-17): the count and the byte size cannot wrap (a wrapped size could equal the bytes
+        # present while the shape names far more; the lowering reads by the shape). The dims are nonnegative here.
+        var numel = checked_count(t.dims, "an ONNX tensor's shape")
+        var nbytes = checked_mul(numel, itemsize(dt), "an ONNX tensor's byte size")
         var buf = BUF_MODEL
         var off = 0
         var n = 0

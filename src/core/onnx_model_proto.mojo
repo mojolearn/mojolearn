@@ -17,6 +17,7 @@ on, and the classical tensor readers below decode an attribute's values once per
 # cpu-route: model file parsing. Everything here is the explicit input step before the runtime: it walks a file's
 # description (names, dims, attribute lists, byte ranges) on the host.
 from std.memory import bitcast
+from core.checked_size import checked_count
 from core.onnx_proto import (
     PB_FIXED32, PB_FIXED64, PB_LEN, PB_VARINT, PbField, PbFields, pb_f32, pb_packed_ints, pb_utf8, pb_u32,
 )
@@ -434,13 +435,10 @@ def onnx_text(buf: List[UInt8], off: Int, n: Int) raises -> String:
 
 
 def _tensor_count(t: RawTensor) raises -> Int:
-    """The element count its dims say (no dims: one scalar), refused when a dim is negative."""
-    var count = 1
-    for d in range(len(t.dims)):  # small-loop(a tensor's axes)
-        if t.dims[d] < 0:
-            raise Error("a negative dimension")
-        count *= t.dims[d]
-    return count
+    """The element count its dims say (no dims: one scalar), refused when a dim is negative or the count is larger
+    than any memory (lane w464, 2026-12-17: the product wrapped, and a wrapped count times the width could equal the
+    raw bytes present, so the read loop below walked past them)."""
+    return checked_count(t.dims, "an ONNX tensor's shape")
 
 
 def onnx_tensor_reals(buf: List[UInt8], t: RawTensor, what: String, mut dst: List[Float64]) raises:
@@ -454,7 +452,7 @@ def onnx_tensor_reals(buf: List[UInt8], t: RawTensor, what: String, mut dst: Lis
         raise Error(what + " has ONNX data type " + String(t.data_type) + "; a float or double tensor is expected")
     var width = 4 if t.data_type == ONNX_FLOAT else 8
     if t.has_raw:
-        if t.raw_n != count * width:
+        if t.raw_n % width != 0 or t.raw_n // width != count:  # lane w464: count * width could wrap
             raise Error(what + " holds " + String(t.raw_n) + " raw bytes for " + String(count) + " values")
         for k in range(count):  # cpu-route: model file parsing (one attribute's values, once per import)
             var at = t.raw_off + width * k
@@ -506,7 +504,7 @@ def onnx_tensor_ints(buf: List[UInt8], t: RawTensor, what: String, mut dst: List
         raise Error(what + " has ONNX data type " + String(dt) + "; an integer tensor is expected")
     if t.has_raw:
         var width = 8 if dt == ONNX_INT64 else (4 if dt == ONNX_INT32 else 1)
-        if t.raw_n != count * width:
+        if t.raw_n % width != 0 or t.raw_n // width != count:  # lane w464: count * width could wrap
             raise Error(what + " holds " + String(t.raw_n) + " raw bytes for " + String(count) + " values")
         for k in range(count):  # cpu-route: model file parsing (one attribute's values, once per import)
             var at = t.raw_off + width * k

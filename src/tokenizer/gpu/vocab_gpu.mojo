@@ -113,6 +113,9 @@ struct VocabGpuTable(Movable):
     var nsp: Int
     var n_always: Int
     var nadded: Int
+    """The dense part of the host's `added_of` (ids below it); `nfar` far added ids follow it, ascending, then their
+    indices (tokenizer/vocab.mojo `VocabTokenizer.added_of`, lane w464a)."""
+    var nfar: Int
     var pattern: Int
     var digits: Int
     var strips: Bool
@@ -132,7 +135,7 @@ struct VocabGpuTable(Movable):
         sp_off_addr: Int, sp_len_addr: Int, sp_id_addr: Int, sp_special_addr: Int, nsp: Int, added_of_addr: Int,
         nadded: Int, pattern: Int, digits: Int, prio_addr: Int, left_addr: Int, rank_rule: Int, pstart_addr: Int,
         nmerges: Int, byte_id_addr: Int, missing: Int, unk: Int, longest: Int, joins_addr: Int, njoins: Int,
-        wide_addr: Int, nwide: Int,
+        wide_addr: Int, nwide: Int, nfar: Int,
     ) raises:
         self.longest = longest
         self.njoins = njoins
@@ -152,12 +155,13 @@ struct VocabGpuTable(Movable):
             raise Error("tokenizer (gpu): unknown pattern code " + String(pattern))
         if digits != DIGITS_NONE and digits != DIGITS_INDIVIDUAL and digits != DIGITS_CONTIGUOUS:
             raise Error("tokenizer (gpu): unknown digits code " + String(digits))
-        if ntok < 1 or nsp < 0 or nadded < 0 or nbuckets < 1 or mask < 0:
+        if ntok < 1 or nsp < 0 or nadded < 0 or nfar < 0 or nbuckets < 1 or mask < 0:
             raise Error("tokenizer (gpu): invalid vocabulary table sizes")
         self.mask = mask
         self.ntok = ntok
         self.nsp = nsp
         self.nadded = nadded
+        self.nfar = nfar
         self.pattern = pattern
         self.digits = digits
         # the added tokens matched in every text, counted once at load (the host's `n_always`), and their
@@ -190,7 +194,7 @@ struct VocabGpuTable(Movable):
         self.sp_len = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.sp_id = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.sp_special = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
-        self.added_of = ctx.enqueue_create_buffer[DType.int64](max(nadded, 1))
+        self.added_of = ctx.enqueue_create_buffer[DType.int64](max(nadded + 2 * nfar, 1))
         # the pair rule's tables (per merge: position, left length; per id: its merges' start), uploaded only when
         # the rule is on; the single bytes' ids only when a byte has no token
         var nrule = nmerges if rank_rule != RANK_RULE_IDS else 0
@@ -208,7 +212,7 @@ struct VocabGpuTable(Movable):
         _up64(ctx, self.sp_len, sp_len_addr, nsp)
         _up64(ctx, self.sp_id, sp_id_addr, nsp)
         _up64(ctx, self.sp_special, sp_special_addr, nsp)
-        _up64(ctx, self.added_of, added_of_addr, nadded)
+        _up64(ctx, self.added_of, added_of_addr, nadded + 2 * nfar)
         if nrule > 0:
             _up64(ctx, self.tprio, prio_addr, nrule)
             _up64(ctx, self.tleft, left_addr, nrule)
@@ -493,14 +497,29 @@ def vgpu_digit_cut_kernel(text: U8P, n: Int64, cover: U8P, use_cover: Int64, dig
 
 
 @always_inline
-def _added(added_of: I64P, nadded: Int, id: Int) -> Int:
+def _added(added_of: I64P, nadded: Int, nfar: Int, id: Int) -> Int:
+    """The host's `append_decoded` lookup: the dense part, then (an id past it, only when the tokenizer has far added
+    ids) a binary search of the far ids (`VocabTokenizer.added_far`)."""
     if id >= 0 and id < nadded:
         return Int(added_of[id])
+    if id < 0 or nfar == 0:
+        return -1
+    var lo = 0
+    var hi = nfar
+    while lo < hi:  # small-loop(a binary search of the far added ids)
+        var mid = (lo + hi) // 2
+        var got = Int(added_of[nadded + mid])
+        if got == id:
+            return Int(added_of[nadded + nfar + mid])
+        if got < id:
+            lo = mid + 1
+        else:
+            hi = mid
     return -1
 
 
 def vgpu_decode_len_kernel(
-    ids: I64P, nids: Int64, tlen: I64P, ntok: Int64, added_of: I64P, nadded: Int64, sp_len: I64P,
+    ids: I64P, nids: Int64, tlen: I64P, ntok: Int64, added_of: I64P, nadded: Int64, nfar: Int64, sp_len: I64P,
     lens: I32P, st: I32P,
 ):
     """One thread per id: its byte length (an added token's content first, then a rank's bytes); an id
@@ -510,7 +529,7 @@ def vgpu_decode_len_kernel(
     if i >= Int(nids):
         return
     var id = Int(ids[i])
-    var r = _added(added_of, Int(nadded), id)
+    var r = _added(added_of, Int(nadded), Int(nfar), id)
     var m = 0
     if r >= 0:
         m = Int(sp_len[r])
@@ -524,7 +543,7 @@ def vgpu_decode_len_kernel(
 
 def vgpu_decode_copy_kernel(
     ids: I64P, nids: Int64, arena: U8P, toff: I64P, tlen: I64P, ntok: Int64, added_of: I64P, nadded: Int64,
-    sp_arena: U8P, sp_off: I64P, sp_len: I64P, pfx: I32P, out_bytes: U8P, skip: Int64,
+    nfar: Int64, sp_arena: U8P, sp_off: I64P, sp_len: I64P, pfx: I32P, out_bytes: U8P, skip: Int64,
 ):
     """One thread per id: its bytes at its scanned offset, the DECODE_WALK of them from `skip` on (the caller launches
     once for each such stretch of the longest token)."""
@@ -533,7 +552,7 @@ def vgpu_decode_copy_kernel(
         return
     var id = Int(ids[i])
     var at = Int(pfx[i])
-    var r = _added(added_of, Int(nadded), id)
+    var r = _added(added_of, Int(nadded), Int(nfar), id)
     var first = Int(skip)
     if r >= 0:
         var o = Int(sp_off[r])
@@ -759,7 +778,7 @@ def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     var ctx = bpe_gpu_ctx()
     var table = VocabGpuTable(ctx, a[0], p[0], a[1], a[2], p[1], a[3], p[2], p[3], a[4], p[4], a[5], a[6],
                               a[7], a[9], p[5], a[8], p[6], p[7], p[8], a[10], a[11], p[9], a[12], p[10], a[13], p[11],
-                              p[12], p[13], a[14], p[14], a[15], p[15])
+                              p[12], p[13], a[14], p[14], a[15], p[15], p[16])
     var slot = alloc[VocabGpuTable](1)
     slot.unsafe_write(table^)
     return Int(slot)
@@ -789,9 +808,9 @@ def vocab_gpu_load_tokenizer(tok: VocabTokenizer) raises -> Int:
         rule = RANK_RULE_PAIRS_WHOLE if ranks.whole_first else RANK_RULE_PAIRS
     var p: List[Int] = [
         len(ranks.arena), len(ranks.offset), len(ranks.buckets), ranks.mask, len(tok.sp_arena), len(tok.sp_id),
-        len(tok.added_of), tok.pattern, tok.digits, rule, len(ranks.prio),
+        tok.n_dense, tok.pattern, tok.digits, rule, len(ranks.prio),
         0 if not ranks.missing_bytes else (1 if ranks.unk_id < 0 else (3 if ranks.fuse_unk else 2)), ranks.unk_id,
-        ranks.longest, len(joins) // 2, len(wide),
+        ranks.longest, len(joins) // 2, len(wide), tok.n_far,
     ]
     var handle = vocab_gpu_load(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(a.unsafe_ptr())),
                                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr())))
@@ -858,14 +877,14 @@ def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: 
     ctx.enqueue_function[gpu_state_init_kernel](_p32(d_st), grid_dim=1, block_dim=1)  # small-launch(one state word)
     ref t = table[]
     ctx.enqueue_function[vgpu_decode_len_kernel](
-        _p64(d_ids), Int64(nids), _p64(t.tlen), Int64(t.ntok), _p64(t.added_of), Int64(t.nadded), _p64(t.sp_len),
+        _p64(d_ids), Int64(nids), _p64(t.tlen), Int64(t.ntok), _p64(t.added_of), Int64(t.nadded), Int64(t.nfar), _p64(t.sp_len),
         _p32(lens), _p32(d_st), grid_dim=nblk, block_dim=BPE_TPB,
     )
     _scan(ctx, _p32(lens), _p32(pfx), _p32(d_st), nids)
     for skip in range(0, t.widest, DECODE_WALK):  # driver-loop: over the stretches of the longest token
         ctx.enqueue_function[vgpu_decode_copy_kernel](
             _p64(d_ids), Int64(nids), _p8(t.arena), _p64(t.toff), _p64(t.tlen), Int64(t.ntok), _p64(t.added_of),
-            Int64(t.nadded), _p8(t.sp_arena), _p64(t.sp_off), _p64(t.sp_len), _p32(pfx), _p8(d_out), Int64(skip),
+            Int64(t.nadded), Int64(t.nfar), _p8(t.sp_arena), _p64(t.sp_off), _p64(t.sp_len), _p32(pfx), _p8(d_out), Int64(skip),
             grid_dim=nblk, block_dim=BPE_TPB,
         )
     var h_st = List[Int32](length=S_LEN, fill=Int32(0))

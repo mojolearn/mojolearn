@@ -108,9 +108,16 @@ def rn_shape(dims: List[Int], what: String) raises -> ShapeN:
     if len(dims) > RN_MAX_RANK:
         raise Error(what + ": tensors have at most " + String(RN_MAX_RANK) + " dimensions")
     var d = Array[Int, RN_MAX_RANK](fill=1)
+    var count = 1
     for k in range(len(dims)):  # small-loop(dims: the tensor dims, at most 8): shape metadata, no data
         if dims[k] < 1:
             raise Error(what + ": every dimension must be positive")
+        # lane w464a (2026-12-17): the element count cannot wrap (the dims may come from a file or a caller, and the
+        # tensors are sized and indexed by their product). One inline compare per dim of this existing walk, no call;
+        # the dims are positive here, so the running count is at least 1
+        if dims[k] > Int.MAX // count:
+            raise Error(what + ": the dimensions' product is larger than any memory")
+        count *= dims[k]
         d[k] = dims[k]
     return ShapeN(len(dims), d)
 
