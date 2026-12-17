@@ -50,9 +50,31 @@ its choice becomes a pair of another rank:
      pair of rank r in the place of the pair (left, right): a scan over the parts gives each its state.
   2. The scan goes on to the next pair of rank r unless a merge made a pair of a LOWER rank, which it would then take
      first. So each merge's two new pairs are looked up (`gpu_word_cut_kernel`), the leftmost merge that made a lower one
-     is found, and the round stops behind it (`gpu_word_merge_kernel`). In a table whose ranks rise with its merges
-     there is none, and a round does every merge of its rank.
-A round merges at least one pair, so the rounds end; a round is six launches and nothing is read back inside it.
+     is found IN ITS WORD, and that word's round stops behind it (`gpu_word_merge_kernel`). In a table whose ranks rise
+     with its merges there is none, and a round does every merge of its rank.
+WHY THE IDS ARE THE SCAN'S, also where parts and runs meet:
+  a. Runs. Two pairs of rank r overlap when they share a piece (`aaa`, or x y z with xy = yz = token r). The scan takes the
+     left one and the right one has lost its left piece: in a run of k pairs of rank r in a row it merges the 1st, 3rd,
+     5th ... pair, the parity of the pair's place in the run, wherever the parts cut the run. That is the machine's
+     LINK_OPEN / LINK_DONE: a piece opens a merge when its pair has rank r and the piece before it does not.
+  b. Borders. The pair of a part's last piece with the first piece of the next part that holds one is the left part's
+     (`gpu_word_rank_kernel` looks it up across the border). A part's map of the three states is constant once a pair
+     of another rank breaks its last run, else the run's parity (`gpu_word_links_kernel`); maps compose associatively,
+     so the state before every part is their prefix in any grouping (`gpu_links_kernel`). A merge whose halves lie in
+     two parts is written by the left one, and the right one drops its first piece when the state before it is
+     LINK_OPEN; a part that holds nothing maps every state to itself and is passed over.
+  c. A lower rank made. A merge makes two pairs: with the piece before it as the scan then has it (the round's token
+     when the merge before ended there, else the piece as it was; across a border, the tail of the part before) and
+     with the piece after it as it stood. Every merge's two are looked up; the smallest start of a merge that made one
+     below r is the word's cut. Merges up to the cut are the scan's (nothing below r existed before them), the scan's
+     next choice is that lower pair, and it is the word's lowest at the next round, which takes it. No other word is
+     held back: words are encoded alone, so the order across words does not reach the ids.
+THE ROUNDS END. A round with a rank merges at least the leftmost pair of that rank in the word that holds it (no cut
+lies before it). In a table whose ranks rise with its merges (a pair a merge makes ranks above the token it made, as in
+every trained table) no cut happens and each round's rank is above the last, so the rounds are at most the distinct
+ranks the long words merge, never more than the table's tokens. In a table whose ranks do not rise a round may stop at
+its first merge: the rounds are then at most the merges, at most the long words' bytes. A round is six launches; the
+state is read back after 8, 16, 32 and then every 64 rounds.
 
 SEGMENTS. A document is encoded alone (`encode_batch`); with `allow_endoftext=True` every
 `<|endoftext|>` inside a document is its own piece (the eot id) and ends the text before it, as the
@@ -62,10 +84,10 @@ search finds the same set); a match never crosses a document end.
 
 PACKING. Per-byte id counts, an integer exclusive scan (the scan kernels of
 `tokenizer/fast/bpe_device.mojo`, shared, not copied), then one thread per pre-token copies its ids
-to its place: every document's ids back to back, each document's count, the total. The host knows
-only the byte and document counts, so one word is read back before the result: whether there is a
-long word (if so, the sizes and the end of its rounds too). Each part of a long word packs like a
-pre-token.
+to its place: every document's ids back to back, each document's count, the total. Whether the
+merge kernel met a long word is one word, copied back with the call's last wait; only a text that
+holds one then merges its parts (their sizes and the end of their rounds are read back too) and
+packs again. Each part of a long word packs like a pre-token.
 
 DECODE is a gather: per id its byte length (the eot literal for the eot id; an id outside
 [0, n_vocab) is recorded, the FIRST such position by an atomic min, and refused after the call in
@@ -112,11 +134,16 @@ comptime CL_SPAN = 5  # a byte of an `<|endoftext|>` occurrence (allow_endoftext
 comptime G_BAD = 6
 comptime G_NONE = Int32(2147483647)
 
-#: The longest pre-token one thread merges: it takes the lowest of its pairs' kept ranks at every merge, up to 512 * 512 / 2
-#: steps in all (some ms), while the launch waits for it; a longer one is a long word. Every token of more bytes than
-#: this is looked up by the ids of its two parts (`RankTable.wide_joins`), never by its bytes.
+#: The longest pre-token one thread merges; a longer one is a long word. The walk over L bytes is at most L - 1 merges,
+#: each a scan of at most L kept ranks, a shift of at most 2 L words and two look-ups of at most L bytes: under 3 L^2
+#: steps, 790,000 at 512, a few ms on one GPU thread in the worst case, and a launch whose every thread holds such a
+#: piece still ends in a fraction of a second. At 4096 it would be 50 million steps on one thread. Below the bound the
+#: walk is also the cheaper way: a long word's rounds cost six launches of some microseconds each per rank it merges,
+#: whatever its length. Every token of more bytes than this is looked up by the ids of its two parts
+#: (`RankTable.wide_joins`), never by its bytes.
 comptime PIECE_WALK: Int = 512
-#: The bytes of a token one thread copies in one launch of decode.
+#: The bytes of a token one thread copies in one launch of decode: some microseconds a thread, and a vocabulary whose
+#: tokens are all shorter (a trained one) decodes in one launch; a token of a megabyte takes 256 launches, each as short.
 comptime DECODE_WALK: Int = 4096
 #: tflag of a long word's first byte, set by the merge kernel (1 a pre-token, 2 an `<|endoftext|>` or an added token).
 comptime T_LONG: Int = 3
@@ -769,8 +796,9 @@ def gpu_links_kernel(
 # state words of the rounds
 comptime W_GO: Int = 0  # 1 while a pair may merge
 comptime W_RANK: Int = 1  # the round's rank
-comptime W_CUT: Int = 2  # where the leftmost merge that made a pair of a lower rank starts (G_NONE: no such merge)
-comptime W_TOKEN: Int = 3  # the token the round's rank makes
+comptime W_TOKEN: Int = 2  # the token the round's rank makes
+# Where, in each word, the leftmost merge that made a pair of a lower rank starts (G_NONE: no such merge) is the word's
+# entry of `wcut`: a cut holds back only its own word.
 
 
 @always_inline
@@ -990,11 +1018,17 @@ def gpu_word_rank_kernel(
     low.unsafe_store(c, best)
 
 
-def gpu_word_round_kernel(low: I32P, ws: I32P, parts: Int64):
-    """ONE threadgroup of BPE_RT threads: the round's rank, the lowest of all parts; none left ends the rounds."""
+def gpu_word_round_kernel(low: I32P, ws: I32P, parts: Int64, wcut: I32P, words: Int64):
+    """ONE threadgroup of BPE_RT threads: the round's rank, the lowest of all parts; none left ends the rounds. Every
+    word's cut is set to none. A thread reads parts / BPE_RT words and writes words / BPE_RT: below 2^31 bytes of text
+    (positions are int32) at most 8192 and 16384."""
     var tid = Int(thread_idx.x)
     if ws[W_GO] == 0:
         return
+    var nw = Int(words)
+    var wper = (nw + BPE_RT - 1) // BPE_RT
+    for w in range(min(tid * wper, nw), min(tid * wper + wper, nw)):
+        wcut.unsafe_store(w, G_NONE)
     var np = Int(parts)
     var per = (np + BPE_RT - 1) // BPE_RT
     var lo = min(tid * per, np)
@@ -1017,7 +1051,6 @@ def gpu_word_round_kernel(low: I32P, ws: I32P, parts: Int64):
         ws.unsafe_store(W_GO, Int32(0))
         return
     ws.unsafe_store(W_RANK, sh[0])
-    ws.unsafe_store(W_CUT, G_NONE)
 
 
 @always_inline
@@ -1096,14 +1129,15 @@ def gpu_word_cut_kernel(
     src: U8P, at: I32P, blen: I32P, parts: Int64, bnd: I32P, outi: I32P, head: I32P, nt: I32P, link: I32P, before: I32P,
     low: I32P, ws: I32P, tail: I32P, tail_id: I32P, byte_id: I64P, missing: Int64, arena: U8P, toff: I64P, tlen: I64P,
     buckets: I64P, tmask: Int64, longest: Int64, joins: I64P, njoins: Int64, prio: I64P, left: I64P, pstart: I64P,
-    pairs: Int64,
+    pairs: Int64, item: I32P, wcut: I32P,
 ):
     """One thread per part: the two pairs each merge of the round makes, as the scan would meet them: with the piece
     before it (the round's token itself when the merge before ended there), and with the piece after it as it stood. A
-    rank below the round's marks that merge: the smallest start of such a one in W_CUT (an atomic min)."""
+    rank below the round's marks that merge: the smallest start of such a one in its word's `wcut` (an atomic min)."""
     var c = _gtid()
     if c >= Int(parts) or ws[W_GO] == 0:
         return
+    var cut_at = wcut + Int(item[c])
     var n = Int(nt[c])
     var r = ws[W_RANK]
     var state = Int(link[c])
@@ -1134,7 +1168,7 @@ def gpu_word_cut_kernel(
                                 joins, nj)
                 var q = _merge_rank(t, size, prio, left, pstart, pairs)
                 if q >= 0 and Int32(q) < r:
-                    _ = Atomic.min(ws + W_CUT, Int32(lo - size))
+                    _ = Atomic.min(cut_at, Int32(lo - size))
             if bnd[r0 + j] == r:
                 var x_lo = old_lo
                 var x = old_id
@@ -1146,7 +1180,7 @@ def gpu_word_cut_kernel(
                                     top, joins, nj)
                     var q = _merge_rank(t, lo - x_lo, prio, left, pstart, pairs)
                     if q >= 0 and Int32(q) < r:
-                        _ = Atomic.min(ws + W_CUT, Int32(lo))
+                        _ = Atomic.min(cut_at, Int32(lo))
                 state = LINK_OPEN
             else:
                 state = LINK_NONE
@@ -1159,20 +1193,20 @@ def gpu_word_cut_kernel(
 
 def gpu_word_merge_kernel(
     at: I32P, blen: I32P, parts: Int64, bnd: I32P, outi: I32P, head: I32P, nt: I32P, link: I32P, low: I32P,
-    touched: I32P, ws: I32P, tlen: I64P,
+    touched: I32P, ws: I32P, tlen: I64P, item: I32P, wcut: I32P,
 ):
-    """One thread per part: the round's merges that start at or before W_CUT, in place. The merged piece stays in the
-    part of its first half; the ranks beside a merge are to be looked up again."""
+    """One thread per part: the round's merges that start at or before its word's cut, in place. The merged piece stays
+    in the part of its first half; the ranks beside a merge are to be looked up again."""
     var c = _gtid()
     if c >= Int(parts) or ws[W_GO] == 0:
         return
     var n = Int(nt[c])
-    var r = ws[W_RANK]
-    var cut = Int(ws[W_CUT])
-    var token = ws[W_TOKEN]
-    var size = Int(tlen[Int(token)])
     if n == 0:
         return
+    var r = ws[W_RANK]
+    var cut = Int(wcut[Int(item[c])])
+    var token = ws[W_TOKEN]
+    var size = Int(tlen[Int(token)])
     var ids = Int(at[c])
     var e0 = 2 * ids
     var r0 = e0 + Int(blen[c])
@@ -1430,14 +1464,6 @@ def split_words(ctx: DeviceContext, off: I64P, lens: I32P, m: Int, over: Int) ra
     return parts^
 
 
-def _any_long(ctx: DeviceContext, long: DeviceBuffer[DType.int32]) raises -> Bool:
-    """Whether the merge kernel met a long word: one word read back, once per encode call."""
-    var word = List[Int32](length=1, fill=Int32(0))
-    ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(word.unsafe_ptr())), src_buf=long)
-    ctx.synchronize()
-    return word[0] != Int32(0)
-
-
 def _encode_long_words(
     ctx: DeviceContext, text: U8P, n: Int, tflag: U8P, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, mask: Int,
     longest: Int, wide: List[Int], joins: I64P, njoins: Int, prio: I64P, left: I64P, pstart: I64P, pairs: Int64,
@@ -1506,7 +1532,7 @@ def _encode_long_words(
     _ = pfx^
     if parts.n > 0:
         _merge_long_words(ctx, src, parts, _p64(woff), arena, toff, tlen, buckets, mask, longest, joins, njoins, prio, left,
-                          pstart, pairs, byte_id, missing, unk, bnd, outi, cnt, st)
+                          pstart, pairs, byte_id, missing, unk, bnd, outi, cnt, st, words)
     _ = parts^
     _ = woff^
     _ = wlen^
@@ -1516,9 +1542,9 @@ def _encode_long_words(
 def _merge_long_words(
     ctx: DeviceContext, src: U8P, parts: WordParts, woff: I64P, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P,
     mask: Int, longest: Int, joins: I64P, njoins: Int, prio: I64P, left: I64P, pstart: I64P, pairs: Int64, byte_id: I64P,
-    missing: Int, unk: Int, bnd: I32P, outi: I32P, cnt: I32P, st: I32P,
+    missing: Int, unk: Int, bnd: I32P, outi: I32P, cnt: I32P, st: I32P, words: Int,
 ) raises:
-    """The rounds of `_encode_long_words` over its parts."""
+    """The rounds of `_encode_long_words` over the parts of its `words` long words."""
     var np = parts.n
     var pblk = _blocks(np)
     var head = ctx.enqueue_create_buffer[DType.int32](np)
@@ -1533,8 +1559,10 @@ def _merge_long_words(
     var tail = ctx.enqueue_create_buffer[DType.int32](np)
     var tail_id = ctx.enqueue_create_buffer[DType.int32](np)
     var ws = ctx.enqueue_create_buffer[DType.int32](S_LEN)
-    var start: List[Int32] = [1, 0, G_NONE, 0, 0, 0, 0, 0]  # W_GO is on
+    var wcut = ctx.enqueue_create_buffer[DType.int32](max(words, 1))
+    var start: List[Int32] = [1, 0, 0, 0, 0, 0, 0, 0]  # W_GO is on
     ctx.enqueue_copy(dst_buf=ws, src_ptr=I32P(unsafe_from_address=Int(start.unsafe_ptr())))
+    wcut.enqueue_fill(G_NONE)
     seen.enqueue_fill(Int32(-1))
     touched.enqueue_fill(Int32(1))
     links.enqueue_fill(Int32(LINKS_SAME))
@@ -1556,7 +1584,7 @@ def _merge_long_words(
                 Int64(longest), joins, Int64(njoins), prio, left, pstart, pairs, grid_dim=pblk, block_dim=BPE_TPB,
             )
             ctx.enqueue_function[gpu_word_round_kernel](  # small-launch(one threadgroup over the parts' lowest ranks)
-                _p32(low), _p32(ws), Int64(np), grid_dim=1, block_dim=BPE_RT,
+                _p32(low), _p32(ws), Int64(np), _p32(wcut), Int64(words), grid_dim=1, block_dim=BPE_RT,
             )
             ctx.enqueue_function[gpu_word_links_kernel](
                 src, _p32(parts.at), _p32(parts.lens), _p32(parts.ends), Int64(np), bnd, outi, _p32(head), _p32(nt),
@@ -1570,12 +1598,12 @@ def _merge_long_words(
             ctx.enqueue_function[gpu_word_cut_kernel](
                 src, _p32(parts.at), _p32(parts.lens), Int64(np), bnd, outi, _p32(head), _p32(nt), _p32(link), _p32(before),
                 _p32(low), _p32(ws), _p32(tail), _p32(tail_id), byte_id, Int64(missing), arena, toff, tlen, buckets,
-                Int64(mask), Int64(longest), joins, Int64(njoins), prio, left, pstart, pairs,
+                Int64(mask), Int64(longest), joins, Int64(njoins), prio, left, pstart, pairs, _p32(parts.item), _p32(wcut),
                 grid_dim=pblk, block_dim=BPE_TPB,
             )
             ctx.enqueue_function[gpu_word_merge_kernel](
                 _p32(parts.at), _p32(parts.lens), Int64(np), bnd, outi, _p32(head), _p32(nt), _p32(link), _p32(low),
-                _p32(touched), _p32(ws), tlen, grid_dim=pblk, block_dim=BPE_TPB,
+                _p32(touched), _p32(ws), tlen, _p32(parts.item), _p32(wcut), grid_dim=pblk, block_dim=BPE_TPB,
             )
         if _read_state(ctx, ws)[W_GO] == Int32(0):
             break
@@ -1596,6 +1624,7 @@ def _merge_long_words(
     _ = tail^
     _ = tail_id^
     _ = ws^
+    _ = wcut^
 
 
 def bpe_gpu_encode_device(
@@ -1644,16 +1673,28 @@ def bpe_gpu_encode_device(
         Int64(-1),  # ranks are ids and every byte has a token here: the pair and missing-byte words are never read
         Int64(table.longest), _p32(long), grid_dim=nblk, block_dim=BPE_TPB,
     )
-    if _any_long(ctx, long):
-        _encode_long_words(
-            ctx, text, n, _p8(tflag), _p8(table.arena), _p64(table.toff), _p64(table.tlen), _p64(table.buckets), table.mask,
-            table.longest, table.wide, _p64(table.joins), table.njoins, _p64(table.toff), _p64(table.toff),
-            _p64(table.toff), Int64(0), True, _p64(table.toff), text, 0, -1, _p32(bnd), _p32(outi), _p32(cnt), st,
-        )
-    _scan(ctx, _p32(cnt), _p32(pfx), st, n)
-    ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n), grid_dim=nblk, block_dim=BPE_TPB)
-    ctx.enqueue_function[gpu_doc_counts_kernel](offs, _p32(pfx), counts, Int64(ndocs), grid_dim=_blocks(ndocs), block_dim=BPE_TPB)
-    ctx.synchronize()
+    # Whether a long word was met comes back with the call's last wait. Only a text that holds one then merges its parts
+    # and packs again, so a text without one waits no more often than if long words did not exist.
+    var met = List[Int32](length=1, fill=Int32(0))
+    for again in range(2):  # driver-loop: over the packings (the second only after a long word)
+        if again == 1:
+            if met[0] == Int32(0):
+                break
+            _encode_long_words(
+                ctx, text, n, _p8(tflag), _p8(table.arena), _p64(table.toff), _p64(table.tlen), _p64(table.buckets),
+                table.mask, table.longest, table.wide, _p64(table.joins), table.njoins, _p64(table.toff),
+                _p64(table.toff), _p64(table.toff), Int64(0), True, _p64(table.toff), text, 0, -1, _p32(bnd), _p32(outi),
+                _p32(cnt), st,
+            )
+        _scan(ctx, _p32(cnt), _p32(pfx), st, n)
+        ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n), grid_dim=nblk,
+                                              block_dim=BPE_TPB)
+        ctx.enqueue_function[gpu_doc_counts_kernel](offs, _p32(pfx), counts, Int64(ndocs), grid_dim=_blocks(ndocs),
+                                                    block_dim=BPE_TPB)
+        if again == 0:
+            ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(met.unsafe_ptr())), src_buf=long)
+        ctx.synchronize()
+    _ = len(met)
     _ = mflag^
     _ = ustart^
     _ = ulen^

@@ -38,8 +38,11 @@ ENCODE (`vocab_gpu_encode_device`):
      id (`vgpu_special_id_kernel`), then the ids packed by an integer scan. A piece of more than
      PIECE_WALK bytes is merged in parts (bpe_gpu.mojo, ONE LONG WORD IN PARTS).
 
-No thread's work grows with the text: whitespace runs and added tokens' pieces are read from scans
-too, so a page of spaces beside an lstrip token is one step.
+No thread's work grows with the text. With a token that takes the whitespace beside it (lstrip or
+rstrip) a piece may be as long as the text, so whitespace runs and the bytes inside pieces are read
+from scans and a page of spaces beside such a token is one step. Without one a piece is its token's
+bytes, at most the file's longest added token, and the piece's own thread marks them: such a file
+pays for no scan.
 
 DECODE is a gather: per id its byte length (an added token's content wins over a rank with the
 same id; an id with no token or past the table is 0 bytes, as Hugging Face's decode skips it; a
@@ -64,7 +67,7 @@ from tokenizer.vocab import (
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL
 from tokenizer.gpu.bpe_gpu import (
     G_BAD, G_NONE, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel, gpu_start_kernel,
-    gpu_merge_kernel, gpu_pack_kernel, gpu_state_init_kernel, gpu_cut_runpos_kernel, DECODE_WALK, PIECE_WALK, _any_long,
+    gpu_merge_kernel, gpu_pack_kernel, gpu_state_init_kernel, gpu_cut_runpos_kernel, DECODE_WALK, PIECE_WALK,
     _encode_long_words, _gtid, _blocks, _up8, _up64, _p8, _p32,
     _p64, _scan, _decode_cp, _width, _in_ranges,
 )
@@ -379,14 +382,32 @@ def vgpu_piece_edge_kernel(spk: I32P, plen: I64P, n: Int64, edge: I32P):
     _ = Atomic.fetch_add(edge + b + Int(plen[b]), Int32(-1))
 
 
-def vgpu_special_tflag_kernel(spk: I32P, edge: I32P, epfx: I32P, n: Int64, tflag: U8P):
+@always_inline
+def _inside_piece(spk: I32P, edge: I32P, epfx: I32P, strips: Int64, b: Int) -> Bool:
+    """Byte `b` lies in a chosen token's piece after its first byte, as the edges' running sum says (only read when a
+    token of the file takes whitespace: a piece may then be as long as the text)."""
+    return strips != 0 and spk[b] < 0 and epfx[b] + edge[b] > 0
+
+
+@always_inline
+def _piece_rest(spk: I32P, plen: I64P, strips: Int64, b: Int) -> Int:
+    """The bytes after the first of the piece that starts at `b`, which its own thread marks when no token of the file
+    takes whitespace: a piece is then its token's bytes, at most the longest added token, a property of the file."""
+    if strips != 0 or spk[b] < 0:
+        return 0
+    return Int(plen[b]) - 1
+
+
+def vgpu_special_tflag_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, strips: Int64, n: Int64, tflag: U8P):
     """One thread per byte (GPT-2): a chosen token's piece is one piece: flag 2 at its first byte, 0 at the others."""
     var b = _gtid()
     if b >= Int(n):
         return
     if spk[b] >= 0:
         tflag.unsafe_store(b, UInt8(2))
-    elif epfx[b] + edge[b] > 0:
+        for j in range(1, 1 + _piece_rest(spk, plen, strips, b)):
+            tflag.unsafe_store(b + j, UInt8(0))
+    elif _inside_piece(spk, edge, epfx, strips, b):
         tflag.unsafe_store(b, UInt8(0))
 
 
@@ -413,11 +434,15 @@ def vgpu_special_id_kernel(spr: I32P, sp_id: I64P, n: Int64, outi: I32P):
         outi.unsafe_store(b, Int32(sp_id[r]))
 
 
-def vgpu_cover_kernel(spk: I32P, edge: I32P, epfx: I32P, n: Int64, cover: U8P):
+def vgpu_cover_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, strips: Int64, n: Int64, cover: U8P):
     """One thread per byte: the bytes after a chosen token's first, inside it, marked 1 in
     `cover` (zeroed by the caller): no Digits boundary falls inside an added token's piece."""
     var b = _gtid()
-    if b < Int(n) and spk[b] < 0 and epfx[b] + edge[b] > 0:
+    if b >= Int(n):
+        return
+    for j in range(1, 1 + _piece_rest(spk, plen, strips, b)):
+        cover.unsafe_store(b + j, UInt8(1))
+    if _inside_piece(spk, edge, epfx, strips, b):
         cover.unsafe_store(b, UInt8(1))
 
 
@@ -544,9 +569,12 @@ def vocab_gpu_encode_device(
     var spr = ctx.enqueue_create_buffer[DType.int32](n + 1)
     var plen = ctx.enqueue_create_buffer[DType.int64](n + 1)
     spk.enqueue_fill(Int32(-1))
-    # Where those pieces start and end, and the running sum of that: which bytes lie inside one.
-    var edge = ctx.enqueue_create_buffer[DType.int32](n + 1 if has_sp else 1)
-    var epfx = ctx.enqueue_create_buffer[DType.int32](n + 1 if has_sp else 1)
+    # Where those pieces start and end, and the running sum of that: which bytes lie inside one. Only a file with a token
+    # that takes whitespace needs them (a piece is then as long as the whitespace beside it); else a piece is its token's
+    # bytes and its own thread marks them (`_piece_rest`).
+    var strips = Int64(1) if has_sp and t.strips else Int64(0)
+    var edge = ctx.enqueue_create_buffer[DType.int32](n + 1 if strips != 0 else 1)
+    var epfx = ctx.enqueue_create_buffer[DType.int32](n + 1 if strips != 0 else 1)
     var ndocs = 1
     var offs_host: List[Int64] = [Int64(0), Int64(n)]
     if has_sp or has_digits:
@@ -590,7 +618,7 @@ def vocab_gpu_encode_device(
                 text, _p32(sm), _p32(on0), _p64(t.sp_len), _p64(t.sp_special), Int64(n), _p32(wpfx), _p32(wpos),
                 _p32(spfx), _p32(spos), _p32(spk), _p32(spr), _p64(plen), _p32(bflag), grid_dim=nblk1, block_dim=BPE_TPB,
             )
-            if has_digits or t.pattern == PATTERN_GPT2:
+            if strips != 0 and (has_digits or t.pattern == PATTERN_GPT2):
                 edge.enqueue_fill(Int32(0))
                 ctx.enqueue_function[vgpu_piece_edge_kernel](_p32(spk), _p64(plen), Int64(n), _p32(edge),
                                                              grid_dim=nblk, block_dim=BPE_TPB)
@@ -609,7 +637,8 @@ def vocab_gpu_encode_device(
             var cover = ctx.enqueue_create_buffer[DType.uint8](n + 1)
             cover.enqueue_fill(UInt8(0))
             if has_sp:
-                ctx.enqueue_function[vgpu_cover_kernel](_p32(spk), _p32(edge), _p32(epfx), Int64(n), _p8(cover),
+                ctx.enqueue_function[vgpu_cover_kernel](_p32(spk), _p64(plen), _p32(edge), _p32(epfx), strips, Int64(n),
+                                                        _p8(cover),
                                                         grid_dim=nblk, block_dim=BPE_TPB)
             ctx.enqueue_function[vgpu_digit_cut_kernel](
                 text, Int64(n), _p8(cover), Int64(1) if has_sp else Int64(0), Int64(t.digits),
@@ -655,7 +684,8 @@ def vocab_gpu_encode_device(
             _p8(tflag), grid_dim=nblk, block_dim=BPE_TPB,
         )
         if has_sp:
-            ctx.enqueue_function[vgpu_special_tflag_kernel](_p32(spk), _p32(edge), _p32(epfx), Int64(n), _p8(tflag),
+            ctx.enqueue_function[vgpu_special_tflag_kernel](_p32(spk), _p64(plen), _p32(edge), _p32(epfx), strips,
+                                                            Int64(n), _p8(tflag),
                                                             grid_dim=nblk, block_dim=BPE_TPB)
     else:
         cut_llama_marks(ctx, text, _p64(d_offs), ndocs, n, 3 if t.pattern == PATTERN_LLAMA3 else 1, _p8(ustart),
@@ -669,20 +699,29 @@ def vocab_gpu_encode_device(
         Int64(0) if t.rank_rule == RANK_RULE_PAIRS else Int64(1), _p64(t.byte_id), _p8(cbuf), Int64(t.missing),
         Int64(t.unk), Int64(t.longest), _p32(long), grid_dim=nblk, block_dim=BPE_TPB,
     )
-    if _any_long(ctx, long):
-        _encode_long_words(
-            ctx, text, n, _p8(tflag), _p8(t.arena), _p64(t.toff), _p64(t.tlen), _p64(t.buckets), t.mask, t.longest, t.wide,
-            _p64(t.joins), t.njoins, _p64(t.tprio), _p64(t.tleft), _p64(t.tpstart),
-            Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1), t.rank_rule != RANK_RULE_PAIRS, _p64(t.byte_id),
-            _p8(cbuf), t.missing, t.unk, _p32(bnd), _p32(outi), _p32(cnt), st,
-        )
     if has_sp:
         ctx.enqueue_function[vgpu_special_id_kernel](_p32(spr), _p64(t.sp_id), Int64(n), _p32(outi),
                                                      grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(cnt), _p32(pfx), st, n)
-    ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n),
-                                          grid_dim=nblk, block_dim=BPE_TPB)
-    ctx.synchronize()
+    # Whether a long word was met comes back with the call's last wait; only a text that holds one merges its parts
+    # (they touch no added token's piece) and packs again (bpe_gpu.mojo, PACKING).
+    var met = List[Int32](length=1, fill=Int32(0))
+    for again in range(2):  # driver-loop: over the packings (the second only after a long word)
+        if again == 1:
+            if met[0] == Int32(0):
+                break
+            _encode_long_words(
+                ctx, text, n, _p8(tflag), _p8(t.arena), _p64(t.toff), _p64(t.tlen), _p64(t.buckets), t.mask, t.longest,
+                t.wide, _p64(t.joins), t.njoins, _p64(t.tprio), _p64(t.tleft), _p64(t.tpstart),
+                Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1), t.rank_rule != RANK_RULE_PAIRS, _p64(t.byte_id),
+                _p8(cbuf), t.missing, t.unk, _p32(bnd), _p32(outi), _p32(cnt), st,
+            )
+        _scan(ctx, _p32(cnt), _p32(pfx), st, n)
+        ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n),
+                                              grid_dim=nblk, block_dim=BPE_TPB)
+        if again == 0:
+            ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(met.unsafe_ptr())), src_buf=long)
+        ctx.synchronize()
+    _ = len(met)
     _ = len(offs_host)
     _ = d_offs^
     _ = spk^
