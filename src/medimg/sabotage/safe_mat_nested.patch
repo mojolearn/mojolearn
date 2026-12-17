@@ -1,0 +1,13 @@
+diff --git a/formats/formats_analyze.mojo b/formats/formats_analyze.mojo
+index ca5e322cd4..645731ff0a 100644
+--- a/formats/formats_analyze.mojo
++++ b/formats/formats_analyze.mojo
+@@ -202,7 +202,7 @@ def _mat5_find(data: List[UInt8], start: Int, end: Int, big: Bool, name: String,
+         if mi_type == 15:
+             # SAFE INPUT (w462, 2026-12-17): MATLAB compresses top-level variables only; a compressed element inside a
+             # compressed one is refused, so a deflate stream that inflates to itself (a quine) cannot recurse for ever
+-            if nested:
++            if nested and False:  # SABOTAGE safe-mat-nested (lane w462): a compressed element inside a compressed one recurses again (depth unbounded for a self-inflating stream)
+                 raise Error("ValueError: the .mat file holds a compressed element inside a compressed element")
+             var inner = mi_inflate(_slice(data, p + 8, nbytes), 0, 15, String("the .mat file"))
+             var found = _mat5_find(inner, 0, len(inner), big, name, True)

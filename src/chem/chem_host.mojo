@@ -119,7 +119,7 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
         var lo = k * CHEM_HOST_GRAIN
         var hi = min(lo + CHEM_HOST_GRAIN, m)
         for i in range(lo, hi):  # the task's molecules in ascending order
-            _ = smiles_body(i, text, offs, False, pnone, l0, ps)
+            _ = smiles_body(i, text, offs, False, pnone, l0, pnone, ps)
 
     host_parallelize(count_task, _tasks(m))
     var bad = _first_refusal(ps, m, 4)
@@ -146,14 +146,20 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
         rb += Int(stat[4 * i + 3])
     pg[l.atom_ptr() + m] = Int32(ra)
     pg[l.bond_ptr() + m] = Int32(rb)
+    # the fill pass's per-atom bond lists (chem/smiles.mojo _add_bond: the duplicate-bond test walks the two atoms'
+    # bonds; was every earlier bond of the molecule), one allocation per call; each molecule writes only its own
+    # atoms' and bonds' words
+    var links = List[Int32](length=max(na + 2 * nb, 1), fill=Int32(-1))
+    var pk = IP(unsafe_from_address=Int(links.unsafe_ptr()))
 
-    def fill_task(k: Int) {imm text, imm offs, imm ps, imm pg, imm m, imm l}:
+    def fill_task(k: Int) {imm text, imm offs, imm ps, imm pg, imm pk, imm m, imm l}:
         var lo = k * CHEM_HOST_GRAIN
         var hi = min(lo + CHEM_HOST_GRAIN, m)
         for i in range(lo, hi):  # the task's molecules in ascending order
-            _ = smiles_body(i, text, offs, True, pg, l, ps)
+            _ = smiles_body(i, text, offs, True, pg, l, pk, ps)
 
     host_parallelize(fill_task, _tasks(m))
+    _ = links^  # read only through pk: kept alive to here (AGENTS part 6), freed before the finishing passes
     bad = _first_refusal(ps, m, 4)
     if bad >= 0:
         raise Error("ValueError: " + who + ": SMILES " + String(bad) + " does not read at character "

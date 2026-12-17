@@ -675,6 +675,80 @@ def test_chunked_deflate_shuffle() raises:
     _drop(path)
 
 
+def test_chunk_ratio_refused() raises:
+    """SAFE INPUT (w462a, 2026-12-17): a 2 x 2 int32 dataset whose one deflated chunk is declared 16384 x 16384 (1 GiB)
+    over a stream of a few bytes is refused before the output and the workers' chunk scratch are sized (deflate
+    gives at most 1032 bytes a byte: formats/hdf5_data.mojo _chunked); the decode used to allocate two 1 GiB scratch
+    chunks and then find the stream short ("inflates to")."""
+    var w = _W()
+    var entry = _superblock0(w)
+    var values: List[Int] = [1, 2, 3, 4]
+    var raw = _W()
+    for k in range(4):  # small-loop(the values)
+        raw.le(values[k], 4)
+    var packed = mi_deflate(raw.b, 15, 6)
+    w.pad8()
+    var chunk_at = w.at()
+    w.raw(packed)
+    w.pad8()
+    var tree = w.at()
+    w.text("TREE")
+    w.u8(1)
+    w.u8(0)
+    w.le(1, 2)
+    w.undef()
+    w.undef()
+    w.le(len(packed), 4)
+    w.le(0, 4)
+    w.le(0, 8)
+    w.le(0, 8)
+    w.le(0, 8)
+    w.le(chunk_at, 8)
+    w.le(0, 4)
+    w.le(0, 4)
+    w.le(16384, 8)
+    w.le(16384, 8)
+    w.le(0, 8)
+    var layout = _W()
+    layout.u8(3)
+    layout.u8(2)
+    layout.u8(3)
+    layout.le(tree, 8)
+    layout.le(16384, 4)
+    layout.le(16384, 4)
+    layout.le(4, 4)
+    var pipeline = _W()
+    pipeline.u8(2)
+    pipeline.u8(1)
+    pipeline.le(1, 2)
+    pipeline.le(0, 2)
+    pipeline.le(1, 2)
+    pipeline.le(6, 4)
+    var kinds: List[Int] = [0x01, 0x03, 0x0B, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space1(_d2(2, 2)))
+    bodies.append(_t_int(4, True))
+    bodies.append(pipeline.b.copy())
+    bodies.append(layout.b.copy())
+    var d_at = _oh1(w, kinds, bodies)
+    var names: List[String] = [String("m")]
+    var addrs: List[Int] = [d_at]
+    var root = _group_v1(w, names, addrs)
+    w.put(entry + 8, root, 8)
+    var path = _base("chunk_ratio.h5")
+    mi_write_file(path, w.b)
+    var text = String("")
+    try:
+        var f = h5_open(path)
+        var o = h5_object(f, h5_path(f, "m"))
+        _ = h5_read_data(f, o, "m")
+    except e:
+        text = String(e)
+    _drop(path)
+    _require(text.find("chunk 0 holds " + String(len(packed)) + " bytes; a chunk is 1073741824") >= 0,
+             "a 1 GiB deflated chunk over " + String(len(packed)) + " bytes was not refused before the decode: " + text)
+
+
 def test_superblock2_vlen_attrs() raises:
     """Superblock version 2, object headers version 2 with link messages, variable-length strings in a global heap,
     attributes (a variable-length string, a float64 pair, a bool)."""
@@ -792,6 +866,28 @@ def _affine_word(k: Int) -> Float64:
 
 
 def test_minc2_volume() raises:
+    var path = _base("minc2.mnc")
+    mi_write_file(path, _minc2_bytes(_d3(2, 2, 2)))
+    _minc_check(path)
+    _drop(path)
+
+
+def test_minc2_dimorder_short() raises:
+    """SAFE INPUT (w462a, 2026-12-17): a 4-D image whose `dimorder` names three dimensions (nibabel cuts the names to
+    the rank and gives one zoom per NAMED dimension): the zooms are the three steps and the fourth pixdim stays 0 (the
+    reader read a fourth step past the three-entry lists, formats_minc.mojo _volume)."""
+    var dims: List[Int] = [2, 2, 2, 1]
+    var path = _base("minc2_short.mnc")
+    mi_write_file(path, _minc2_bytes(dims))
+    var f = mi_open_volume(path)
+    _drop(path)
+    _require(len(f.dims) == 4, "the 4-D shape")
+    _require(f.pixdim[1] == 3.0 and f.pixdim[2] == 2.0 and f.pixdim[3] == 1.0, "the zooms |step| (3, 2, 1)")
+    _require(f.pixdim[4] == 0.0, "no zoom for the unnamed fourth dimension, got " + String(f.pixdim[4]))
+
+
+def _minc2_bytes(image_dims: List[Int]) raises -> List[UInt8]:
+    """The MINC2 file of _minc_check's volume (eight voxels), its image dataset of shape `image_dims`."""
     var w = _W()
     var root_word = _superblock2(w)
     var dim_names: List[String] = [String("xspace"), String("yspace"), String("zspace")]
@@ -817,7 +913,7 @@ def test_minc2_volume() raises:
         raw.le(10 * j, 2)
     var ikinds: List[Int] = [0x01, 0x03, 0x08, 0x0C, 0x0C]
     var ibodies = List[List[UInt8]]()
-    ibodies.append(_space(_d3(2, 2, 2)))
+    ibodies.append(_space(image_dims))
     ibodies.append(_t_int(2, True))
     ibodies.append(_compact(raw.b))
     ibodies.append(_fixed_attr("dimorder", "zspace,yspace,xspace"))
@@ -857,10 +953,7 @@ def test_minc2_volume() raises:
     var root = _group2(w, n3, a3)
     w.put(root_word, root, 8)
     _seal(w, 0, 44)
-    var path = _base("minc2.mnc")
-    mi_write_file(path, w.b)
-    _minc_check(path)
-    _drop(path)
+    return _bytes(w^)
 
 
 def _nc_name(mut w: _W, name: String):

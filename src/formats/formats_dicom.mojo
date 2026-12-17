@@ -65,6 +65,7 @@ from formats.formats_io import (
 from formats.formats_orient import mi_axcodes
 from formats.jpeg_frames import (
     jpeg_ts_decoded, jpeg_ts_is_jpeg2000, encap_frame_spans, encap_frame_bytes, jpeg_decode_frame,
+    jpeg_ts_samples_per_byte,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -215,8 +216,9 @@ def _w32(addr: Int, at: Int, big: Bool) -> Int:
     return _w16(addr, at, False) | (_w16(addr, at + 2, False) << 16)
 
 
-def _element_at(addr: Int, size: Int, at: Int, explicit: Bool, big: Bool) raises -> DcmElem:
-    """The element whose header starts at `at`; its end found by skipping an undefined length's items."""
+def _element_head(addr: Int, size: Int, at: Int, explicit: Bool, big: Bool) raises -> DcmElem:
+    """The header of the element that starts at `at`: its value's span checked inside `size` when its length is
+    defined (`length` -1 and `end` its value's first byte when undefined: the caller skips the items)."""
     if at + 8 > size:
         raise Error("ValueError: the DICOM data set ends inside an element header")
     var tag = (_w16(addr, at, big) << 16) | _w16(addr, at + 2, big)
@@ -241,41 +243,72 @@ def _element_at(addr: Int, size: Int, at: Int, explicit: Bool, big: Bool) raises
     else:
         length = _w32(addr, at + 4, big)
     if length == _UNDEFINED:
-        # a sequence, encapsulated pixel data, or an explicit UN holding implicit VR Little Endian items
-        var nested_explicit = explicit and vr != "UN"
-        var nested_big = big and vr != "UN"
-        var end = _skip_items(addr, size, value_at, nested_explicit, nested_big)
-        return DcmElem(tag, vr^, at, value_at, -1, end)
+        return DcmElem(tag, vr^, at, value_at, -1, value_at)
     if value_at + length > size:
         raise Error("ValueError: the DICOM element (" + _tag_text(tag) + ") runs past the end of the file")
     return DcmElem(tag, vr^, at, value_at, length, value_at + length)
 
 
+def _element_at(addr: Int, size: Int, at: Int, explicit: Bool, big: Bool) raises -> DcmElem:
+    """The element whose header starts at `at`; its end found by skipping an undefined length's items."""
+    var e = _element_head(addr, size, at, explicit, big)
+    if e.length == -1 and e.tag != T_ITEM and e.tag != T_ITEM_END and e.tag != T_SEQUENCE_END:
+        # a sequence, encapsulated pixel data, or an explicit UN holding implicit VR Little Endian items
+        e.end = _skip_items(addr, size, e.value_at, explicit and e.vr != "UN", big and e.vr != "UN")
+    return e^
+
+
 def _skip_items(addr: Int, size: Int, at: Int, explicit: Bool, big: Bool) raises -> Int:
     """The byte after the Sequence Delimitation Item of the undefined-length value starting at `at`: each item
-    skipped by its length, or element by element up to its Item Delimitation."""
+    skipped by its length, or element by element up to its Item Delimitation.
+
+    SAFE INPUT (w462, 2026-12-17): nested undefined-length sequences are walked with an explicit stack (was one
+    recursion through _element_at per level: a file of nested empty sequences, twenty bytes a level, overflowed the
+    stack). Every step moves `pos` forward by at least eight bytes, so the walk ends within size / 8 steps."""
+    # one level per open undefined-length value: kind 0 a sequence (its items), kind 1 an item (its elements), with
+    # the byte order and VR form its contents are read in
+    var kinds = List[Int]()
+    var forms = List[Int]()  # bit 0 explicit, bit 1 big-endian
+    kinds.append(0)
+    forms.append((1 if explicit else 0) | (2 if big else 0))
     var pos = at
-    while pos + 8 <= size:  # driver-loop: over the items of one undefined-length value
-        var tag = (_w16(addr, pos, big) << 16) | _w16(addr, pos + 2, big)
-        var n = _w32(addr, pos + 4, big)
-        if tag == T_SEQUENCE_END:
-            return pos + 8
-        if tag != T_ITEM:
-            raise Error("ValueError: the DICOM sequence holds element (" + _tag_text(tag) + ") where an item belongs")
-        if n != _UNDEFINED:
-            pos += 8 + n
-            continue
-        pos += 8
-        while True:  # driver-loop: over the elements of one undefined-length item
-            if pos + 8 > size:
-                raise Error("ValueError: the DICOM data set ends inside a sequence item")
-            var inner = (_w16(addr, pos, big) << 16) | _w16(addr, pos + 2, big)
-            if inner == T_ITEM_END:
+    while len(kinds) > 0:  # driver-loop: over the items and elements of one undefined-length value, every level
+        var top = len(kinds) - 1
+        var ex = (forms[top] & 1) != 0
+        var bg = (forms[top] & 2) != 0
+        if pos + 8 > size:
+            if kinds[top] == 0:
+                raise Error("ValueError: the DICOM data set ends inside a sequence")
+            raise Error("ValueError: the DICOM data set ends inside a sequence item")
+        var tag = (_w16(addr, pos, bg) << 16) | _w16(addr, pos + 2, bg)
+        if kinds[top] == 0:
+            var n = _w32(addr, pos + 4, bg)
+            if tag == T_SEQUENCE_END:
                 pos += 8
-                break
-            var e = _element_at(addr, size, pos, explicit, big)
-            pos = e.end
-    raise Error("ValueError: the DICOM data set ends inside a sequence")
+                _ = kinds.pop()
+                _ = forms.pop()
+                continue
+            if tag != T_ITEM:
+                raise Error("ValueError: the DICOM sequence holds element (" + _tag_text(tag)
+                    + ") where an item belongs")
+            pos += 8
+            if n != _UNDEFINED:
+                pos += n
+                continue
+            kinds.append(1)
+            forms.append(forms[top])
+            continue
+        if tag == T_ITEM_END:
+            pos += 8
+            _ = kinds.pop()
+            _ = forms.pop()
+            continue
+        var e = _element_head(addr, size, pos, ex, bg)
+        pos = e.end
+        if e.length == -1 and e.tag != T_ITEM and e.tag != T_SEQUENCE_END:
+            kinds.append(0)
+            forms.append((1 if ex and e.vr != "UN" else 0) | (2 if bg and e.vr != "UN" else 0))
+    return pos
 
 
 def _tag_text(tag: Int) -> String:
@@ -358,10 +391,21 @@ def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
     var n_frames = 1
     var spans = encap_frame_spans(f.bytes_addr(), f.elems[k].value_at, f.elems[k].end, n_frames, f.ts != TS_RLE,
                                   f.path)
+    # 16-bit Rows and Columns, one sample of at most four bytes: the product cannot wrap
+    var frame_bytes = n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8)
+    # SAFE INPUT (w462, 2026-12-17): the buffer is allocated only when the frame's bytes can decode to it (the codec's
+    # largest ratio: RLE's replicate run gives 128 bytes for 2, the JPEG family jpeg_ts_samples_per_byte); a header
+    # naming 65535 x 65535 pixels over a few bytes of data is refused here, before a 17 GB allocation
+    var held = 0
+    for s in range(len(spans[0]) // 2):  # small-loop(the frame's fragments)
+        held += spans[0][2 * s + 1]
+    var ratio = 64 if f.ts == TS_RLE else jpeg_ts_samples_per_byte(f.ts) * (bits // 8)
+    if frame_bytes > ratio * held:
+        raise Error("ValueError: " + f.path + ": the compressed frame's " + String(held) + " bytes cannot hold the "
+            + String(dicom_us(f, T_ROWS, 0)) + " x " + String(dicom_us(f, T_COLUMNS, 0)) + " image")
     # unfilled: a decoded frame writes every byte of its place (RLE: each segment its whole byte lane, else refused;
     # the JPEG decoders: every sample's whole word), and a frame that fails refuses the file before any read
-    f.pixels = List[UInt8](
-        unsafe_uninit_length=n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8))
+    f.pixels = List[UInt8](unsafe_uninit_length=frame_bytes)
     return spans^
 
 

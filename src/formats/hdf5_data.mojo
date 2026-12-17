@@ -35,6 +35,7 @@ CARE: once per dataset: its index walked once, each chunk read and inflated once
 output; a contiguous or compact dataset is not copied at all (a view of the file's bytes). Element loops split across
 the host's workers. No state."""
 from std.memory import bitcast, unsafe_memcpy
+from std.ffi import external_call, c_size_t
 from std.builtin.sort import sort
 from std.collections import Dict
 from core.host_parallel import host_parallelize
@@ -132,8 +133,21 @@ def h5_read_data(f: H5File, o: H5Object, name: String) raises -> H5Data:
                    o.layout_at)
 
 
-def _filled(f: H5File, o: H5Object, count: Int, item: Int) -> List[UInt8]:
+def _room(f: H5File, nbytes: Int) raises:
+    """SAFE INPUT (w462a, 2026-12-17): refused with MemoryError, as h5py's NumPy allocation is, when the system will
+    not give `nbytes` (one malloc and free, once per dataset; the List allocation that follows aborts the process
+    on failure). A dataset with no stored data (storage not allocated, or chunks missing) is filled from its
+    dataspace alone, which the file's bytes do not bound: the HDF5 meaning, so no quota, but a tiny file naming an
+    impossible size gets an error, not an abort."""
+    var raw = external_call["malloc", Optional[H5U8P]](c_size_t(max(nbytes, 1)))
+    if not raw:
+        raise Error("MemoryError: " + f.path + ": unable to allocate " + String(nbytes) + " bytes for a dataset")
+    external_call["free", NoneType](raw.value())
+
+
+def _filled(f: H5File, o: H5Object, count: Int, item: Int) raises -> List[UInt8]:
     """`count` elements of the fill value (zeros when none is defined), written in parallel."""
+    _room(f, count * item)
     var nonzero = False
     if o.fill_at >= 0 and o.fill_size == item and item > 0:
         for k in range(item):  # small-loop(the fill value's bytes)
@@ -275,10 +289,25 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     # audit-dist: every chunk the index names stands inside the grid once (an index naming one chunk twice left
     # another cell unwritten in an unfilled output); one sort of the named cells, once per dataset
     var covered = _grid_once(f, plan, grid, o.layout_at)
+    # SAFE INPUT (w462a, 2026-12-17): before the output is sized, every named chunk's stored bytes can hold its chunk:
+    # whole when the pipeline has no deflate (moved here from _chunk_source, where the decode checked it after the
+    # allocation), else at deflate's largest ratio (1032 output bytes a byte, plus the stream's framing: the bound of
+    # core/native_archive_codec.mojo). A header naming 4 GiB chunks over a few stored bytes is refused here. One
+    # compare a chunk, once per dataset, in chunk order (the decode's first refusal in chunk order is kept).
+    var deflated = False
+    for k in range(len(plan.filter_ids)):  # small-loop(the pipeline's filters)
+        if plan.filter_ids[k] == 1:
+            deflated = True
+    var least = (plan.chunk_bytes - 1024 + 1031) // 1032 if deflated else plan.chunk_bytes
+    for k in range(plan.count()):  # driver-loop: over the named chunks, one compare each
+        if plan.stored[k] < least:
+            raise Error("ValueError: " + f.path + ": dataset '" + name + "': chunk " + String(k) + " holds "
+                + String(plan.stored[k]) + " bytes; a chunk is " + String(plan.chunk_bytes))
     var out = List[UInt8]()
     if covered < total:
         out = _filled(f, o, count, item)
     else:
+        _room(f, count * item)
         out = List[UInt8](unsafe_uninit_length=max(count * item, 1))  # unfilled: every byte is a chunk's
     plan.file_at = f.at_address()
     plan.file_len = len(f.data)
@@ -533,10 +562,8 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
         # no deflate in the pipeline: shuffle (or nothing) undone per chunk
         for k in range(begin, end):  # driver-loop: over this worker's chunks
             var at = _chunk_source(p, k)
-            if p.stored[k] < cb:
-                # audit-dist: shuffle keeps a chunk's size; fewer stored bytes were read past the chunk
-                raise Error("chunk " + String(k) + " holds " + String(p.stored[k]) + " bytes; a chunk is "
-                    + String(cb))
+            # audit-dist: shuffle keeps a chunk's size; fewer stored bytes were read past the chunk (checked once per
+            # dataset before the output is sized: _chunked, every chunk's stored bytes at least a chunk without deflate)
             var skip_all = p.edge_raw and p.partial(k)
             for j in range(nf - 1, -1, -1):  # small-loop(the pipeline's filters, undone in reverse order)
                 if skip_all or ((p.mask[k] >> j) & 1) == 1:
@@ -615,8 +642,7 @@ def _chunk_source(p: _Chunks, k: Int) raises -> Int:
     if src < 0 or size < 0 or src > p.file_len or size > p.file_len - src or size > 0xFFFFFFFF:
         raise Error("chunk " + String(k) + " at byte " + String(src) + " (" + String(size)
             + " bytes) runs past the end of the file")
-    if len(p.filter_ids) == 0 and size < p.chunk_bytes:
-        raise Error("chunk " + String(k) + " holds " + String(size) + " bytes; a chunk is " + String(p.chunk_bytes))
+    # an unfiltered chunk holds a whole chunk: checked once per dataset in _chunked, before the output is sized
     if len(p.filter_ids) > 0 and p.edge_raw and p.partial(k) and size < p.chunk_bytes:
         raise Error("chunk " + String(k) + " holds " + String(size) + " bytes; a chunk is " + String(p.chunk_bytes))
     return p.file_at + src

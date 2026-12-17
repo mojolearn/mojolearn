@@ -191,7 +191,8 @@ def _mat5_matrix(data: List[UInt8], start: Int, end: Int, big: Bool, name: Strin
     return out^
 
 
-def _mat5_find(data: List[UInt8], start: Int, end: Int, big: Bool, name: String) raises -> _MatVar:
+def _mat5_find(data: List[UInt8], start: Int, end: Int, big: Bool, name: String, nested: Bool) raises -> _MatVar:
+    """The file's top-level data elements (`nested` True: the bytes of one miCOMPRESSED element)."""
     var p = start
     while p + 8 <= end:  # driver-loop: over the file's top-level data elements (a few variables)
         var mi_type = mi_u32(data, p, big)
@@ -199,8 +200,12 @@ def _mat5_find(data: List[UInt8], start: Int, end: Int, big: Bool, name: String)
         if p + 8 + nbytes > end:
             raise Error("ValueError: the .mat file's data element runs past the end of the file")
         if mi_type == 15:
+            # SAFE INPUT (w462, 2026-12-17): MATLAB compresses top-level variables only; a compressed element inside a
+            # compressed one is refused, so a deflate stream that inflates to itself (a quine) cannot recurse for ever
+            if nested:
+                raise Error("ValueError: the .mat file holds a compressed element inside a compressed element")
             var inner = mi_inflate(_slice(data, p + 8, nbytes), 0, 15, String("the .mat file"))
-            var found = _mat5_find(inner, 0, len(inner), big, name)
+            var found = _mat5_find(inner, 0, len(inner), big, name, True)
             if found.found:
                 return found^
             p += 8 + nbytes
@@ -284,7 +289,7 @@ def _mat_find(data: List[UInt8], name: String, path: String) raises -> _MatVar:
     if major == 2:
         raise Error("NotImplementedError: " + schema_repr_text(path) + " is a MATLAB v7.3 (HDF5) file; Mojolearn reads "
             + "MATLAB v4 and v5 .mat files")
-    return _mat5_find(data, 128, len(data), big, name)
+    return _mat5_find(data, 128, len(data), big, name, False)
 
 
 def _times_111(a: List[Float64], sign: Float64) -> List[Float64]:

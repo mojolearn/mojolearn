@@ -1,0 +1,13 @@
+diff --git a/formats/jpeg_lossless.mojo b/formats/jpeg_lossless.mojo
+index f70fd82673..123ca76de6 100644
+--- a/formats/jpeg_lossless.mojo
++++ b/formats/jpeg_lossless.mojo
+@@ -86,7 +86,7 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
+                 raise st.fail("the lossless JPEG scan names a Huffman table the frame does not define")
+             # SAFE INPUT (w462, 2026-12-17): each component is coded in exactly one scan (T.81 B.2.3); a repeated
+             # one would decode the whole plane again, once per SOS a file repeats
+-            if seen[st.scan[j]]:
++            if seen[st.scan[j]] and False:  # SABOTAGE safe-jpeg-scan-once (lane w462): a component's second scan decoded again
+                 raise st.fail("the JPEG frame's component " + String(comp.id) + " is in more than one scan")
+             seen[st.scan[j]] = True
+             tables[j] = comp.td

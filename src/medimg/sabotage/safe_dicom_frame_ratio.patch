@@ -1,0 +1,13 @@
+diff --git a/formats/formats_dicom.mojo b/formats/formats_dicom.mojo
+index 31ce78a7fc..d661060a56 100644
+--- a/formats/formats_dicom.mojo
++++ b/formats/formats_dicom.mojo
+@@ -400,7 +400,7 @@ def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
+     for s in range(len(spans[0]) // 2):  # small-loop(the frame's fragments)
+         held += spans[0][2 * s + 1]
+     var ratio = 64 if f.ts == TS_RLE else jpeg_ts_samples_per_byte(f.ts) * (bits // 8)
+-    if frame_bytes > ratio * held:
++    if frame_bytes > ratio * held and False:  # SABOTAGE safe-dicom-frame-ratio (lane w462): the frame buffer allocated from Rows x Columns whatever the frame's bytes
+         raise Error("ValueError: " + f.path + ": the compressed frame's " + String(held) + " bytes cannot hold the "
+             + String(dicom_us(f, T_ROWS, 0)) + " x " + String(dicom_us(f, T_COLUMNS, 0)) + " image")
+     # unfilled: a decoded frame writes every byte of its place (RLE: each segment its whole byte lane, else refused;

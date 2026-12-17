@@ -352,6 +352,10 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
                 raise st.fail("the JPEG scan names Huffman table slot " + String(max(comp.td, comp.ta)) + " (0 .. 3)")
             if not st.dc[comp.td].defined or not st.ac[comp.ta].defined or not st.qt_defined[comp.tq]:
                 raise st.fail("the JPEG scan names a Huffman or quantization table the frame does not define")
+            # SAFE INPUT (w462, 2026-12-17): a sequential frame codes each component in exactly one scan (T.81
+            # B.2.3); a second scan of it would decode the whole plane again, once per SOS a file repeats
+            if seen[st.scan[j]]:
+                raise st.fail("the JPEG frame's component " + String(comp.id) + " is in more than one scan")
             seen[st.scan[j]] = True
         var preds = List[Int](length=ns, fill=0)
         var bits = JpegBits(st.addr, st.size, st.data_at, False, st.what)
