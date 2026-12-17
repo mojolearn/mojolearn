@@ -1579,3 +1579,13 @@ checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_processing_pair
 # MergedWithPrevious (Punctuation MergedWithNext, GPU columns only). Caught by wordpiece_gpu_identity
 # test_every_punctuation_behavior_matches_the_host ("a..b"). C smoke: none.
 checks/native_tests/wordpiece_gpu_identity.mojo	tokenizer/sabotage/wordpiece_gpu_merged_with_next.patch
+# ---- the tokenizer pipeline (2026-12-16)
+# faults-regex-negative-lookahead: tokenizer/impl/regex.mojo:1358 a negative lookahead is taken for a positive one
+# (every pattern step, every column). Caught by unit 0 ("\s+(?!\S)|\s"). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/regex_negative_lookahead.patch
+# faults-bpe-model-first-pair: tokenizer/bpe_model.mojo:324 the pair a merge makes with the first symbol is no candidate
+# (BPE over spellings, every column). Caught by unit 7 ("aab": ab, then a ab). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/bpe_model_first_pair.patch
+# faults-added-raw-first: tokenizer/pipeline.mojo:194 a raw added token is looked for in the normalized text with the
+# others (every pipeline file, every column). Caught by unit 5 ("xab xa"). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/added_raw_first.patch

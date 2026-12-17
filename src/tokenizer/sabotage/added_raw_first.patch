@@ -1,0 +1,12 @@
+diff --git a/tokenizer/pipeline.mojo b/tokenizer/pipeline.mojo
+--- a/tokenizer/pipeline.mojo
++++ b/tokenizer/pipeline.mojo
+@@ -191,7 +191,7 @@
+                 p.tables.need_characters()
+             var at = p.added.offset[a]
+             var content = List[UInt8](Span(p.added.arena)[at : at + p.added.length[a]])
+-            if not p.added.normalized[a]:
++            if a < 0:  # SABOTAGE faults-added-raw-first: a raw added token is looked for in the normalized text with the others (every pipeline file, every column)
+                 p.added.raw.add(Span(content), a)
+                 continue
+             for s in range(len(p.normalizer)):  # small-loop(the normalizer steps)

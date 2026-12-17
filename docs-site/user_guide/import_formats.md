@@ -157,28 +157,37 @@ read:
 
 ## Tokenizers
 
-`mojolearn.models.Tokenizer.from_pretrained` reads a byte-level BPE `tokenizer.json` whose pre-tokenization
-pattern is one of these (`mojolearn.models.tokenizer.pattern_name` names the pattern of a regex):
+`mojolearn.models.Tokenizer.from_pretrained` reads a Hugging Face `tokenizer.json` and gives the ids and the
+text Hugging Face's library gives. It runs the file's steps in the file's order, any step after any other:
+
+- `normalizer`: `NFC`, `NFD`, `NFKC`, `NFKD`, `Lowercase`, `Strip`, `StripAccents`, `Prepend`, `Replace`,
+  `BertNormalizer`, `Nmt`, `Precompiled`, `ByteLevel`;
+- `pre_tokenizer`: `ByteLevel`, `Split` (a string or a regular expression, every behavior, `invert`),
+  `Digits`, `Punctuation`, `Whitespace`, `WhitespaceSplit`, `BertPreTokenizer`, `Metaspace`,
+  `CharDelimiterSplit`, `UnicodeScripts`, `FixedLength`;
+- `model`: `BPE` (with `byte_fallback`, `continuing_subword_prefix`, `end_of_word_suffix`, `unk_token`,
+  `fuse_unk`, `ignore_merges`), `WordPiece`, `Unigram`, `WordLevel`;
+- `post_processor`: `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`;
+- `decoder`: `ByteLevel`, `WordPiece`, `Metaspace`, `BPEDecoder`, `CTC`, `Replace`, `ByteFallback`, `Fuse`,
+  `Strip`;
+
+and a `Sequence` of any of them. Added tokens are matched as Hugging Face's `encode` matches them, with their
+`normalized`, `single_word`, `lstrip` and `rstrip`: the special ones too, unless `allow_special=False` (their
+characters are then ordinary text, for untrusted input). A truncation or padding stored in the file is not
+applied. `model.dropout` is refused, because it makes encoding random, and so is a regular expression with a
+back reference, a conditional, `\K`, `\G` or `\X`.
+
+A byte-level BPE file whose cut is one of these patterns also encodes and decodes on the GPU
+(`mojolearn.models.tokenizer.pattern_name` names the pattern of a regex):
 
 - `gpt2`: `'(?:[sdmt]|ll|ve|re)| ?\p{L}++| ?\p{N}++| ?[^\s\p{L}\p{N}]++|\s++$|\s+(?!\S)|\s`, `'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+`
 - `llama3`: `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 - `qwen2`: `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 
-The cut is the `pre_tokenizer`'s `ByteLevel` step (the `gpt2` pattern) or a `Split` step with one of
-these patterns, in a `Sequence` that may start with a `Digits` step (each number alone, or runs of
-numbers, as SmolLM2 and StarCoder use). Added tokens are matched before the cut, leftmost and longest
-first, as Hugging Face's `encode` matches them: the special ones too, unless `allow_special=False`
-(their characters are then ordinary text, for untrusted input); `lstrip` and `rstrip` take the
-whitespace beside a token into it. Token ids are the file's own, wherever the added tokens sit in the
-vocabulary; a file whose ids do not follow its merge list (RoBERTa) is merged in the list's order, as
-Hugging Face merges it. A file without `model.type` (GPT-2, RoBERTa) is read as BPE. The normalizer
-is none or NFC.
-
-The release check compares these public files with Hugging Face's own ids: GPT-2, RoBERTa, Pythia,
-Mamba (the GPT-NeoX vocabulary), OLMo, Phi-2, Falcon-RW, SmolLM, SmolLM2, StarCoder2, Qwen2.5, Qwen3,
-Llama 3.2, and with a Unigram model T5, ALBERT and XLM-RoBERTa. Not read: SentencePiece-style BPE
-(`byte_fallback`: Llama 2, Mistral, TinyLlama), a `Split` with other regexes (DeepSeek-Coder) and
-WordPiece.
+The release check compares these public files with Hugging Face's own ids: GPT-2, RoBERTa, BART, Pythia,
+Mamba (the GPT-NeoX vocabulary), OLMo, Phi-2, Phi-3, Falcon-RW, BLOOM, SmolLM, SmolLM2, StarCoder2, Qwen2.5,
+Qwen3, Llama 2, Llama 3.2, TinyLlama, Mistral, Gemma 2, DeepSeek-Coder, DeepSeek-V3, CLIP, Whisper, BERT,
+DistilBERT, MiniLM, T5, ALBERT and XLM-RoBERTa.
 
 ## Mojolearn's byte-level checkpoints
 

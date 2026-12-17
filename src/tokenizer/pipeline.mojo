@@ -270,7 +270,7 @@ def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
     var n = pieces.count()
     var total = len(pieces.text)
     var ids = List[Int]()
-    var tasks = min(host_predict_workers(), n, total // (PIPELINE_SPLIT_BYTES // 2))
+    var tasks = min(min(host_predict_workers(), n), total // (PIPELINE_SPLIT_BYTES // 2))
     if total < PIPELINE_SPLIT_BYTES or tasks < 2:
         _model_run(m, pieces, 0, n, ids)
         return ids^
