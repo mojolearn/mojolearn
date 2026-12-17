@@ -295,10 +295,12 @@
      "construct": [{"param": "alias", "kind": "str", "value": "demand"}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}]},
-       {"method": "predict", "refusal": {"text": "TypeError: _Croston.predict() missing 1 required positional argument: 'h'"}},
-       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": -1}], "refusal": {"text": "Croston: h must be >= 0"}},
+       {"method": "predict", "refusal": {"text": "TypeError: CrostonClassic.predict() missing 1 required positional argument: 'h'"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": -1}], "refusal": {"text": "ValueError: CrostonClassic.predict: h must be a whole number of at least 0, got -1"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "float", "number": 2.5}], "refusal": {"text": "ValueError: CrostonClassic.predict: h must be a whole number of at least 0, got 2.5"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "float", "number": 3.0}], "expect": [{"shape": [2, 3]}]},
        {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "level", "kind": "int", "integer": 90}],
-        "refusal": {"text": "NotImplementedError: Croston: prediction intervals are not implemented"}}
+        "refusal": {"text": "NotImplementedError: CrostonClassic: prediction intervals are not implemented"}}
      ]},
 
     {"name": "p3fcstx_croston_case_forecast",
@@ -314,11 +316,11 @@
         "expect": [{"same_as": "$fc"}]},
        {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": -1}],
         "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [2, 0, 0, 8, 0, 0, 4, 0, 0, 10, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0, 0, 4, 0, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0, 0, 4, 0, 0, 10, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0]}],
-        "refusal": {"text": "Croston: h must be >= 0"}},
+        "refusal": {"text": "ValueError: CrostonClassic.forecast: h must be a whole number of at least 0, got -1"}},
        {"method": "predict", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"same_as": "$fc"}]},
        {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "fitted", "kind": "bool", "integer": 1}],
         "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}],
-        "refusal": {"text": "NotImplementedError: croston: fitted values are not implemented"}}
+        "refusal": {"text": "NotImplementedError: CrostonClassic: fitted values are not implemented"}}
      ]},
 
     {"name": "p3fcstx_garch_case_forecast_before_fit",
@@ -327,7 +329,7 @@
      "construct": [{"param": "mean", "kind": "str", "value": "Zero"}],
      "calls": [
        {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 1}],
-        "refusal": {"text": "AttributeError: GARCH: call fit() before forecast()"}}
+        "refusal": {"text": "NotFittedError: This GARCH instance is not fitted yet. Call 'fit' with appropriate arguments before using forecast."}}
      ]},
 
     {"name": "p3fcstx_garch_case_no_term",
@@ -371,6 +373,51 @@
      "estimator": "GARCH",
      "construct": [{"param": "power", "kind": "float", "value": "nan"}],
      "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
+
+    {"name": "ipw_conf_int_before_fit",
+     "fixture": "IPWEstimator(): conf_int before fit is scikit-learn's NotFittedError (it was the reference's AttributeError naming effect_)",
+     "estimator": "IPWEstimator",
+     "calls": [
+       {"method": "conf_int", "refusal": {"text": "NotFittedError: This IPWEstimator instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}}
+     ]},
+
+    {"name": "dbscan_predict_before_fit",
+     "fixture": "DBSCAN(prediction_data=True): predict of one 1 x 2 row before fit is scikit-learn's NotFittedError (the words had no error type)",
+     "estimator": "DBSCAN",
+     "construct": [{"param": "prediction_data", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 1.5]}],
+        "refusal": {"text": "NotFittedError: This DBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}}
+     ]},
+
+    {"name": "drlearner_reads_before_fit",
+     "fixture": "DRLearner(): ate, ate_interval and att_interval before fit are scikit-learn's NotFittedError (they were AttributeErrors naming coef_, ate_ and att_)",
+     "estimator": "DRLearner",
+     "calls": [
+       {"method": "ate", "refusal": {"text": "NotFittedError: This DRLearner instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}},
+       {"method": "ate_interval", "refusal": {"text": "NotFittedError: This DRLearner instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}},
+       {"method": "att_interval", "refusal": {"text": "NotFittedError: This DRLearner instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}}
+     ]},
+
+    {"name": "garch_horizon_refusals",
+     "fixture": "GARCH(mean='Zero') on one series of 12 observations: fit with horizon 0 refused (it once computed 1), fit with horizon 2 then forecast(2) finite; forecast with horizon 0, -1 (once read as a slice: no column, the last dropped) and 1.5 (once truncated to 1) refused, each naming the method and horizon (core/schema/forecast_x.json horizon min and whole_text; tsa/xseq_forecast_x_run.mojo forecast_run_garch_check_horizon)",
+     "estimator": "GARCH",
+     "construct": [{"param": "mean", "kind": "str", "value": "Zero"}],
+     "calls": [
+       {"method": "fit", "values": [{"key": "horizon", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9]}],
+        "refusal": {"text": "ValueError: GARCH.fit: horizon must be a whole number of at least 1, got 0"}},
+       {"method": "fit", "values": [{"key": "horizon", "kind": "int", "integer": 2}],
+        "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9]}]},
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 2}], "expect": [{"finite": true}]},
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "float", "number": 2.0}], "expect": [{"finite": true}]},
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 0}],
+        "refusal": {"text": "ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 0"}},
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": -1}],
+        "refusal": {"text": "ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got -1"}},
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "float", "number": 1.5}],
+        "refusal": {"text": "ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 1.5"}}
+     ]},
 
     {"name": "p3gbdt_twice_gradient_boosting",
      "fixture": "capi/tests/smoke_p3gbdt.h:120-138 p3gbdt_twice (with p3gbdt_predicts :96-118), called at :478-480: GradientBoosting(loss='RMSE', n_estimators=20, max_depth=3) fitted on the shared conformance fixture (12 x 3, the case file's F record \"shared\") with targets 0 .. 11 (float64): predict finite, n_features_in_ 3, and two equal fits give one digest (a fast library refuses the digest in its words)",

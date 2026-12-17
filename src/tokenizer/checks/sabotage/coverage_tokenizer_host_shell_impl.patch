@@ -14,7 +14,7 @@
 +        for s in range(len(tok.ranks.buckets)):
 +            if tok.ranks.buckets[s] == 1 or tok.ranks.buckets[s] == 2:
 +                tok.ranks.buckets[s] = 3 - tok.ranks.buckets[s]
-     var longest = len(String(GPT2_ENDOFTEXT).as_bytes())
+     var longest = len(String(END_OF_TEXT).as_bytes())
      for i in range(tok.ranks.n_tokens()):
          if tok.ranks.length[i] > longest:
 @@ -487,7 +497,7 @@

@@ -48,15 +48,14 @@ Fault arm core/sabotage/seed_stream_stands_still.patch (a seed drawn for random_
 test_splits_are_a_sequence here, and the verify tests identity.random-stream-seeds.kfold-second and .kmeans-second-fit
 catch it too (tools/identity_lanes/native_faults.checks). Fault arm core/sabotage/seed_stream_one_seed_per_search.patch
 (every unit of a search fits with the first unit's seed) fails test_search_order_and_workers and test_functions (each
-fold's score against its own twin integer) here; it has no row in native_faults.checks: tools/ops/native_fault_runner.py takes
-drivers under src/ only, and no verify test digests a search's fold scores (the search tests digest the refit's
-predict, which the arm leaves alone). Apply it by hand with `git apply --directory=src`.
+fold's score against its own twin integer) here, its row in tools/identity_lanes/native_faults.checks (this file is a
+linked driver of tools/ops/native_fault_runner.py). The meta-estimators' nested fits:
+tests/native/random_stream_nested_check.mojo.
 
 Light: a dozen rows; serial but for the threaded case, whose point is the threads.
 """
 from std.testing import TestSuite
-from checks.native_tests.testsuite_base import require
-from core.host_parallel import host_parallelize
+from checks.native_tests.testsuite_base import check_cases_threads, require
 from mojo_api.capi_extern import SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from mojo_api.values import SchemaValue
 from native.parity_b_common import (
@@ -554,6 +553,18 @@ def test_stream_outlives_its_handle() raises:
         pb_free(twin)
 
 
+def _two_splits(unit: Int, context: Int) raises:
+    """One thread of test_two_threads_two_places, a file-scope `ThreadBody` (checks/native_tests/testsuite_base.mojo):
+    two splits, on its own splitters, over the one stream. `context`: the address of two words, the splitters' and the
+    answers' lists. A refused split fails the unit (check_cases_threads names it)."""
+    var words = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=context)
+    var splitters_at = words[unsafe_offset=0]
+    var got_at = words[unsafe_offset=1]
+    for k in range(2 * unit, 2 * unit + 2):  # small-loop(this thread's two splitters)
+        var h = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=splitters_at)[k]
+        MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=got_at)[k] = _split(h)
+
+
 def test_two_threads_two_places() raises:
     var rng = _stream(42)
     var twin = _stream(42)
@@ -561,21 +572,16 @@ def test_two_threads_two_places() raises:
     for _ in range(8):  # small-loop(eight splitters)
         splitters.append(_kfold(rng))
     var got = List[List[Float64]](length=8, fill=List[Float64]())
-    var got_at = Int(got.unsafe_ptr())
-    var splitters_at = Int(splitters.unsafe_ptr())
-
-    def task(t: Int) {imm got_at, imm splitters_at}:
-        # two splits a thread, on its own splitters, over the one stream
-        for k in range(2 * t, 2 * t + 2):
-            try:
-                var h = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=splitters_at)[k]
-                MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=got_at)[k] = _split(h)
-            except:
-                pass  # (an empty answer: not among the sequence below)
-
-    host_parallelize(task, 4)
-    _ = len(splitters)
+    # the body's two words (the splitters, the answers), read by `_two_splits` through their address until
+    # check_cases_threads returns
+    var words = List[Int](length=2, fill=0)
+    words[0] = Int(splitters.unsafe_ptr())
+    words[1] = Int(got.unsafe_ptr())
     try:
+        check_cases_threads(String("random stream: four threads"), 4, _two_splits, Int(words.unsafe_ptr()))
+        _ = len(words)
+        _ = len(splitters)
+        _ = len(got)
         require(_counter(rng) == 8, "eight splits on four threads are not eight draws")
         var taken = List[Bool](length=8, fill=False)
         for place in range(8):  # small-loop(the first eight seeds of the sequence)

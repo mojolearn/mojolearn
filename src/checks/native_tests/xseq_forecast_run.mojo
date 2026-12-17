@@ -21,7 +21,8 @@ from sequence.xseq_forecast_run import (
 # lane seams (2026-12-10): the Croston and GARCH runs moved unchanged to the ForecastX member's module
 from tsa.xseq_forecast_x_run import (
     forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_round_half_even,
-    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words,
+    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_check_horizon,
+    forecast_run_garch_words,
     forecast_run_garch_stall,
 )
 
@@ -62,18 +63,18 @@ def run_case(unit: Int) raises:
         _ = info
         require(len(codes) == 2 and codes[0] == 2 and codes[1] == 1, "theta codes truncate toward zero")
     elif unit == 4:
-        forecast_run_croston_check_n(1)
-        forecast_run_croston_check_h(0)
+        forecast_run_croston_check_n(1, "CrostonSBA")
+        forecast_run_croston_check_h(0, "CrostonSBA.predict")
         try:
-            forecast_run_croston_check_n(0)
+            forecast_run_croston_check_n(0, "CrostonSBA")
             require(False, "empty series accepted")
         except problem:
-            _refuses(problem, "Croston: y must hold at least one observation per series")
+            _refuses(problem, "ValueError: CrostonSBA: y must hold at least one observation per series")
         try:
-            forecast_run_croston_check_h(-1)
+            forecast_run_croston_check_h(-1, "CrostonSBA.predict")
             require(False, "negative horizon accepted")
         except problem:
-            _refuses(problem, "Croston: h must be >= 0")
+            _refuses(problem, "ValueError: CrostonSBA.predict: h must be a whole number of at least 0, got -1")
     elif unit == 5:
         try:
             forecast_run_ets_check_n(3)
@@ -143,7 +144,20 @@ def run_case(unit: Int) raises:
             require(False, "non-finite series accepted")
         except problem:
             _refuses(problem, "GARCH: y holds a non-finite value")
-        require(forecast_run_garch_horizon(0) == 1 and forecast_run_garch_horizon(5) == 5, "garch horizon")
+        # a horizon of at least 1 passes; 0 and a negative one are refused naming the method and horizon (fit once
+        # computed 1 for them and forecast read them as a slice)
+        forecast_run_garch_check_horizon(1, "fit")
+        forecast_run_garch_check_horizon(5, "forecast")
+        try:
+            forecast_run_garch_check_horizon(0, "fit")
+            require(False, "a zero fit horizon accepted")
+        except problem:
+            _refuses(problem, "ValueError: GARCH.fit: horizon must be a whole number of at least 1, got 0")
+        try:
+            forecast_run_garch_check_horizon(-2, "forecast")
+            require(False, "a negative forecast horizon accepted")
+        except problem:
+            _refuses(problem, "ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got -2")
     else:
         var words = forecast_run_garch_words(2, 20, 3, 1, 0, 1, True)
         require(len(words) == 7 and words[6] == 1 and words[3] == 1, "garch words")

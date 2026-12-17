@@ -35,9 +35,12 @@
         {"name": "random_state", "type": "number", "truncate": true, "default": 0, "pack": [{"split32": 18}, {"split32": 21}], "none": 0, "fresh_word": 20, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_xy", "value": "int|None", "doc": "Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "x_rank4": true, "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "fit", "op": "FIT", "x_rank4": true, "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self",
+         "doc": "Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused."},
+        {"name": "predict", "op": "PREDICT", "x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes",
+         "doc": "The class of each image of X with the highest output, as the labels the fit saw. X is shaped as in fit. Returns a vector of n_samples labels. Raises NotFittedError before fit and ValueError when the images do not match input_shape."},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "doc": "The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape."}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},

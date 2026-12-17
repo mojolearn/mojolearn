@@ -228,38 +228,9 @@ struct MselOtherTier(Copyable, Movable, Defaultable):
         self.own_score = False
 
 
-struct MselSeeded(Copyable, Movable):
-    """THE SEED OF ONE FIT (core/seed_stream.mojo EVERY FIT DRAWS): an estimator given a RandomStream fits each unit and
-    the refit with a seed of its own, drawn by the search's fit admission before any worker starts
-    (model_selection/meta_admit_search.mojo `_seeded_fits`). The words its candidate's plan holds at the places that seed
-    packs into (`at` in its NEW words, `fit_at` in its fit option words), set on that fit's plan copy (`apply`): a seed
-    packs into one or two words, so a fit pays a copy of those few words, never a construction."""
-    var at: List[Int]
-    var words: List[Float64]
-    var fit_at: List[Int]
-    var fit_words: List[Float64]
-    # the fit's whole fit option words when its seed packs into one (empty otherwise): a tree family's candidate whose
-    # option words are all 0 carries none (ensemble/meta_admit.mojo `meta_nested_carry`), so the fit takes these
-    var fit_full: List[Float64]
-
-    def __init__(out self):
-        self.at = List[Int]()
-        self.words = List[Float64]()
-        self.fit_at = List[Int]()
-        self.fit_words = List[Float64]()
-        self.fit_full = List[Float64]()
-
-    def apply(self, mut plan: MemberPlan):
-        """This fit's seed words on `plan` (a unit's or the refit's own copy of its candidate's plan)."""
-        for i in range(len(self.at)):  # small-loop(the seed's words: one or two)
-            if self.at[i] < len(plan.params):
-                plan.params[self.at[i]] = self.words[i]
-        if len(self.fit_at) > 0 and len(plan.fit_options) == 0:
-            plan.fit_options = self.fit_full.copy()  # (no option word was carried: nothing of the candidate's to keep)
-            return
-        for i in range(len(self.fit_at)):  # small-loop(the seed's fit option words: none, one or two)
-            if self.fit_at[i] < len(plan.fit_options):
-                plan.fit_options[self.fit_at[i]] = self.fit_words[i]
+# THE SEED OF ONE FIT: core/seed_fit_words.mojo `SeedFitWords` (was `MselSeeded` here; one mechanism with the
+# meta-estimators' nested fits)
+from core.seed_fit_words import SeedFitWords
 
 
 struct MselSearchPlan(Movable):
@@ -378,12 +349,12 @@ struct MselSearchPlan(Movable):
     # knows every class of its fit), and the state stays the caller's (never
     # released here). Every other search: 0, the statements as before.
     var prefit: Int
-    # THE SEED OF EVERY FIT (`MselSeeded`; empty: no RandomStream given, one length test per wave unit): unit u of this
+    # THE SEED OF EVERY FIT (`SeedFitWords`; empty: no RandomStream given, one length test per wave unit): unit u of this
     # RUN (candidate c, fold f: u = c * `seeded_folds` + f) fits with `seeded[seeded_from + u]`, the refit of candidate
     # c with `seeded_refit[c]`. `seeded_from` moves by `seeded_block` per permuted target (`msel_search_run_targets`);
     # a halving search hands each iteration its own (model_selection/msel_halving_run.mojo).
-    var seeded: List[MselSeeded]
-    var seeded_refit: List[MselSeeded]
+    var seeded: List[SeedFitWords]
+    var seeded_refit: List[SeedFitWords]
     var seeded_from: Int
     var seeded_folds: Int
     var seeded_block: Int
@@ -438,8 +409,8 @@ struct MselSearchPlan(Movable):
         self.given_dtype = MEMBER_F64
         self.other = MselOtherTier()
         self.prefit = 0
-        self.seeded = List[MselSeeded]()
-        self.seeded_refit = List[MselSeeded]()
+        self.seeded = List[SeedFitWords]()
+        self.seeded_refit = List[SeedFitWords]()
         self.seeded_from = 0
         self.seeded_folds = 0
         self.seeded_block = 0

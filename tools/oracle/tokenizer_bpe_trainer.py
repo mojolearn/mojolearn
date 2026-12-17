@@ -460,7 +460,7 @@ def check_pattern():
     implements, or a vocabulary trained here is wrong for the encoder that
     reads it. `_syn.PAT_STR` is the fixture's, and
     `tokenizer/checks/tokenizer_check.mojo` already holds THAT to
-    `encoding.mojo`'s `GPT2_PAT_STR`, so this closes the chain."""
+    `encoding.mojo`'s `SPACE_LED_PAT_STR`, so this closes the chain."""
     if PAT_STR != _syn.PAT_STR:
         raise AssertionError("mojolearn: the trainer's pattern is not the tokenizer's")
     return PAT_STR

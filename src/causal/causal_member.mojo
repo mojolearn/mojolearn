@@ -719,7 +719,9 @@ def _ipw_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query != CAUSAL_Q_1:
         raise Error("RuntimeError: unknown IPWEstimator read " + String(query))
     if not slot[].fitted:
-        raise _no_attribute("IPWEstimator", "effect_")
+        # scikit-learn's NotFittedError (a subclass of AttributeError), as every other method before fit; it was
+        # the reference's "'IPWEstimator' object has no attribute 'effect_'"
+        raise _not_fitted("IPWEstimator")
     var opts = _Options(call)
     var r = _interval(slot[].scalars[CAUSAL_S_IPW_EFFECT], slot[].scalars[CAUSAL_S_IPW_STDERR], opts.word_or(0, 0.05))
     var out: List[Float64] = [r.lower, r.upper]
@@ -905,7 +907,7 @@ def _dr_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == CAUSAL_Q_2 or query == CAUSAL_Q_3:
         var est = CAUSAL_S_DR_ATE if query == CAUSAL_Q_2 else CAUSAL_S_DR_ATT
         if not slot[].fitted:
-            raise _no_attribute(who, "ate_" if query == CAUSAL_Q_2 else "att_")
+            raise _not_fitted(who)  # NotFittedError, a subclass of AttributeError (was "no attribute 'ate_'")
         # ate_interval: T0, T1 at option words 0 and 1, alpha at 2; att_interval: alpha at 0
         var alpha = opts.word_or(2 if query == CAUSAL_Q_2 else 0, 0.05)
         var r = _interval(slot[].scalars[est], slot[].scalars[est + 1], alpha)
@@ -917,7 +919,7 @@ def _dr_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     _t01(opts, who)
     var want_mean = query == CAUSAL_Q_1
     if not slot[].fitted:
-        raise _no_attribute(who, "coef_")
+        raise _not_fitted(who)  # NotFittedError, a subclass of AttributeError (was "no attribute 'coef_'")
     var intercept = slot[].scalars[CAUSAL_S_DR_INTERCEPT]
     var d = Int(slot[].scalars[CAUSAL_S_DR_FEATURES])
     if d == 0:

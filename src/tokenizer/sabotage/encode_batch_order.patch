@@ -1,0 +1,11 @@
+diff --git a/transformer/hf_tokenizer_core.mojo b/transformer/hf_tokenizer_core.mojo
+--- a/transformer/hf_tokenizer_core.mojo
++++ b/transformer/hf_tokenizer_core.mojo
+@@ -1181,5 +1181,5 @@
+     for k in range(n):  # small-loop(the batch's texts: one join in order)
+         counts.append(len(per[k]))
+-        for i in range(len(per[k])):  # small-loop(one text's ids: the join)
+-            ids.append(per[k][i])
++        for i in range(len(per[n - 1 - k])):  # SABOTAGE faults-encode-batch-order: the texts' ids joined last first (encode_batch, every column)
++            ids.append(per[n - 1 - k][i])
+     return ids^

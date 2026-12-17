@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""`mojolearn.models.Tokenizer` ENCODE AND DECODE ON THE GPU, EVERY VENDOR (lane vdf2-tokmodel,
-2026-11-24): the `device="gpu"` side of the pretrained-vocabulary tokenizer, the same ids, id for
+"""`mojolearn.models.Tokenizer` ENCODE AND DECODE ON THE GPU, EVERY VENDOR: the
+`device="gpu"` side of the pretrained-vocabulary tokenizer, the same ids, id for
 id, and the same bytes as the host column (`tokenizer/vocab.mojo` `VocabTokenizer.encode` /
-`append_decoded`), for the GPT-2, Llama 3 and Qwen 2 patterns and the file's added tokens.
+`append_decoded`), for the three split patterns with a fast body (tokenizer/impl/pretokenize.mojo
+PATTERN_*) and the file's added tokens.
 
 Integer work only (byte compares, the rank table's FNV-1a hash and probe, integer scans, index
 gathers): no fold whose order could move a bit, so the host column is unchanged and every vendor
@@ -31,9 +32,9 @@ ENCODE (`vocab_gpu_encode_device`):
      ends cut the text into segments (an integer scan packs them as segment
      offsets; the tail is filled with n so the segment count stays a bound known on the host);
      a token is a segment of its own.
-  pieces. The units of every segment (`gpu_unit_kernel`, bounded by its segment), then for GPT-2
-     the local start rule (`gpu_start_kernel`) and for Llama 3 / Qwen 2 the segment-aware step
-     chain (`cut_llama_marks`); a chosen token's segment is one piece of flag 2.
+  pieces. The units of every segment (`gpu_unit_kernel`, bounded by its segment), then for the
+     space-led pattern the local start rule (`gpu_start_kernel`) and for the caseless-contraction
+     patterns the segment-aware step chain (`cut_caseless_marks`); a chosen token's segment is one piece of flag 2.
   merge. `gpu_merge_kernel` per piece (the host `bpe_append`), a chosen token's piece written as its
      id (`vgpu_special_id_kernel`), then the ids packed by an integer scan. A piece of more than
      PIECE_WALK bytes is merged in parts (bpe_gpu.mojo, ONE LONG WORD IN PARTS).
@@ -58,7 +59,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.impl.pretokenize import (
-    PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
+    PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
     digits_cut_before,
 )
 from tokenizer.vocab import (
@@ -71,12 +72,12 @@ from tokenizer.gpu.bpe_gpu import (
     _encode_long_words, _gtid, _blocks, _up8, _up64, _p8, _p32,
     _p64, _scan, _decode_cp, _width, _in_ranges,
 )
-from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, cut_llama_marks, gpu_cut_pack_kernel
+from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, cut_caseless_marks, gpu_cut_pack_kernel
 
 
 # ------------------------------------------------------------------ the device table
 
-comptime RANK_RULE_IDS = 0          # ranks are ids, the whole pre-token looked up first (tiktoken's rule)
+comptime RANK_RULE_IDS = 0          # ranks are ids, the whole pre-token looked up first (a rank file: the ids are the merge order)
 comptime RANK_RULE_PAIRS = 1        # the pair rule (tokenizer/impl/ranks.mojo `RankTable.prio`), no whole lookup
 comptime RANK_RULE_PAIRS_WHOLE = 2  # the pair rule after the whole lookup (the file's ignore_merges)
 
@@ -147,7 +148,7 @@ struct VocabGpuTable(Movable):
         if rank_rule != RANK_RULE_IDS and rank_rule != RANK_RULE_PAIRS and rank_rule != RANK_RULE_PAIRS_WHOLE:
             raise Error("tokenizer (gpu): unknown rank rule code " + String(rank_rule))
         self.rank_rule = rank_rule
-        if pattern != PATTERN_GPT2 and pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
+        if pattern != PATTERN_SPACE_LED and pattern != PATTERN_CASELESS_DIGITS3 and pattern != PATTERN_CASELESS_DIGIT1:
             raise Error("tokenizer (gpu): unknown pattern code " + String(pattern))
         if digits != DIGITS_NONE and digits != DIGITS_INDIVIDUAL and digits != DIGITS_CONTIGUOUS:
             raise Error("tokenizer (gpu): unknown digits code " + String(digits))
@@ -399,7 +400,7 @@ def _piece_rest(spk: I32P, plen: I64P, strips: Int64, b: Int) -> Int:
 
 
 def vgpu_special_tflag_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, strips: Int64, n: Int64, tflag: U8P):
-    """One thread per byte (GPT-2): a chosen token's piece is one piece: flag 2 at its first byte, 0 at the others."""
+    """One thread per byte (PATTERN_SPACE_LED): a chosen token's piece is one piece: flag 2 at its first byte, 0 at the others."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -411,8 +412,8 @@ def vgpu_special_tflag_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, str
         tflag.unsafe_store(b, UInt8(0))
 
 
-def vgpu_llama_tflag_kernel(on: I32P, spk: I32P, n: Int64, tflag: U8P):
-    """One thread per byte (Llama 3 / Qwen 2): 2 at a chosen token, 1 at every other piece start of
+def vgpu_caseless_tflag_kernel(on: I32P, spk: I32P, n: Int64, tflag: U8P):
+    """One thread per byte (the caseless-contraction patterns): 2 at a chosen token, 1 at every other piece start of
     the chain, 0 elsewhere."""
     var b = _gtid()
     if b >= Int(n):
@@ -618,7 +619,7 @@ def vocab_gpu_encode_device(
                 text, _p32(sm), _p32(on0), _p64(t.sp_len), _p64(t.sp_special), Int64(n), _p32(wpfx), _p32(wpos),
                 _p32(spfx), _p32(spos), _p32(spk), _p32(spr), _p64(plen), _p32(bflag), grid_dim=nblk1, block_dim=BPE_TPB,
             )
-            if strips != 0 and (has_digits or t.pattern == PATTERN_GPT2):
+            if strips != 0 and (has_digits or t.pattern == PATTERN_SPACE_LED):
                 edge.enqueue_fill(Int32(0))
                 ctx.enqueue_function[vgpu_piece_edge_kernel](_p32(spk), _p64(plen), Int64(n), _p32(edge),
                                                              grid_dim=nblk, block_dim=BPE_TPB)
@@ -678,7 +679,7 @@ def vocab_gpu_encode_device(
         _p64(t.classes.spaces), Int64(t.classes.ns), _p8(ustart), _p8(ulen), _p8(ucls),
         grid_dim=nblk, block_dim=BPE_TPB,
     )
-    if t.pattern == PATTERN_GPT2:
+    if t.pattern == PATTERN_SPACE_LED:
         ctx.enqueue_function[gpu_start_kernel](
             text, _p64(d_offs), Int64(ndocs), Int64(n), _p8(mflag), Int64(0), _p8(ustart), _p8(ulen), _p8(ucls),
             _p8(tflag), grid_dim=nblk, block_dim=BPE_TPB,
@@ -688,9 +689,9 @@ def vocab_gpu_encode_device(
                                                             Int64(n), _p8(tflag),
                                                             grid_dim=nblk, block_dim=BPE_TPB)
     else:
-        cut_llama_marks(ctx, text, _p64(d_offs), ndocs, n, 3 if t.pattern == PATTERN_LLAMA3 else 1, _p8(ustart),
+        cut_caseless_marks(ctx, text, _p64(d_offs), ndocs, n, 3 if t.pattern == PATTERN_CASELESS_DIGITS3 else 1, _p8(ustart),
                         _p8(ulen), _p8(ucls), _p32(spk), _p64(plen), has_sp, on, st)
-        ctx.enqueue_function[vgpu_llama_tflag_kernel](_p32(on), _p32(spk), Int64(n), _p8(tflag),
+        ctx.enqueue_function[vgpu_caseless_tflag_kernel](_p32(on), _p32(spk), Int64(n), _p8(tflag),
                                                       grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_merge_kernel](
         text, _p64(d_offs), Int64(ndocs), Int64(n), _p8(tflag), _p8(t.arena), _p64(t.toff), _p64(t.tlen),

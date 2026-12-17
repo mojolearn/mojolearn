@@ -11,7 +11,7 @@ HIP and Metal. Everything here is integer work (byte compares, an FNV-1a hash, r
 integer prefix sums), so the ids do not depend on the order threads run in: there is no fold whose
 order could move a bit, and the host column is unchanged.
 
-THE PRE-TOKENIZER IS PARALLEL PER BYTE. The host scans the GPT-2 pattern left to right
+THE PRE-TOKENIZER IS PARALLEL PER BYTE. The host scans the space-led pattern left to right
 (`tokenizer/impl/pretokenize.mojo` `pretoken_end`, leftmost-first over seven alternatives). With
 possessive runs that scan has a LOCAL characterization, which three per-byte kernels compute:
 

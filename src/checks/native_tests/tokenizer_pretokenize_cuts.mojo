@@ -9,7 +9,7 @@ The entry is the one the tokenizer door's `vocab_cut` runs
 (bindings/tokenizer_public_native_door.mojo): tokenizer/impl/pretokenize.mojo
 `pretokenize_pattern(data, builtin_unicode_classes(), pattern)`, which returns
 `m + 1` boundaries, first 0 and last `len(data)`. Each case is one literal byte
-string, its pattern code (PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2) and the
+string, its pattern code (PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1) and the
 boundaries of the pieces the Python test listed:
 
   0-13  llama3: "Hello world", "IT'S", "a  b", "12345", " 123", "x,\\n\\ny",
@@ -27,7 +27,7 @@ independent and run across host cores.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from tokenizer.encoding import string_bytes
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, pretokenize_pattern
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1, pretokenize_pattern
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 
 
@@ -53,7 +53,7 @@ def _invalid() -> List[UInt8]:
 def _case(index: Int, mut data: List[UInt8], mut pattern: Int) raises -> List[Int]:
     """The case's text and pattern into `data` and `pattern`; returns the
     expected boundaries."""
-    pattern = PATTERN_LLAMA3
+    pattern = PATTERN_CASELESS_DIGITS3
     if index == 0:
         data = _ascii("Hello world")
         return [0, 5, 11]
@@ -97,14 +97,14 @@ def _case(index: Int, mut data: List[UInt8], mut pattern: Int) raises -> List[In
         data = _invalid()
         return [0, 1, 2]
     if index == 14:
-        pattern = PATTERN_QWEN2
+        pattern = PATTERN_CASELESS_DIGIT1
         data = _ascii("12345")
         return [0, 1, 2, 3, 4, 5]
     if index == 15:
-        pattern = PATTERN_QWEN2
+        pattern = PATTERN_CASELESS_DIGIT1
         data = _ascii("Hello world")
         return [0, 5, 11]
-    pattern = PATTERN_GPT2
+    pattern = PATTERN_SPACE_LED
     if index == 16:
         data = _ascii("IT'S")
         return [0, 2, 3, 4]

@@ -545,9 +545,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 D11): the member reads the C path's aux lending of
                   # its array params packed {"aux": k} (false: such a value is refused at construction, as before)
                   "aux_lent",
-                  # lane AUDIT-W1B: Python's own TypeError when fit(X) is called without y, for a class whose fit is
-                  # INHERITED (Python names the defining class, `_GLMBase.fit()`, and its argument, `'Y'` for _PLS);
-                  # without it the core says "<Estimator>.fit() missing 1 required positional argument: 'y'"
+                  # lane AUDIT-W1B: the TypeError when fit(X) is called without y, for a fit whose y argument has
+                  # another name (`'Y'` for PLSCanonical, `'durations'` for the AFT fitters); it names the estimator
+                  # itself (checked: never a defining base class, 2026-12-16); without it the core says
+                  # "<Estimator>.fit() missing 1 required positional argument: 'y'"
                   "fit_missing_y",
                   # W2-GEN (manifest only): the public submodules the class is also exported from (audit-a3-python
                   # SN1: checked against the old layout while bindings/ exists); an estimator stated by a module-level
@@ -757,8 +758,6 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "available_kept",
                # lane wiring-rows (G12 W7): the member's per-state RESULT field names (SchemaMethod.rename_block)
                "rename_block",
-               # lane AUDIT-P3-M-FCST: the class that DEFINES an inherited method (Python's argument TypeError names it)
-               "defined_in",
                # W1C-CORE's: a method reading y whose SECOND output is lent as call.weights (audit-p3-m-xdec S2, PLS
                # transform with y); the names form of get_feature_names_out (decision (a), op "NAMES")
                "second_in_weights", "names",
@@ -1560,7 +1559,9 @@ def numbers_text(p):
             set(str(p.get("value", "")).split("|")) & {"tuple", "list"}:
         return ""  # a reading that takes any kind: its own reading decides (as `kind_texts` for array / dict)
     t = p["kind_texts"][3] if "kind_texts" in p else ""
-    if t and "str" not in t:
+    # int()'s / float()'s failure on an unparsable str names no type but is no tuple's refusal (a tuple given to a
+    # text_read param was refused "invalid literal for int() ...": the derived TypeError naming the param instead)
+    if t and "str" not in t and t not in TEXT_READ_TEXTS.values():
         return t
     return "TypeError: {estimator}: %s takes %s, not a tuple of numbers; got {repr}" % (
         p["name"], " or ".join(str(p.get("value", "")).split("|")))
@@ -2511,6 +2512,66 @@ def check_unknown_text(d, where):
         problem(where, "unknown_text beside unknown_kept: a kept keyword is never refused")
 
 
+#: (2026-12-16) words that make a method's user text a status note (AGENTS.md "Public docs and docstrings": omit, never
+#: caveat): matched case-blind as whole words
+METHOD_DOC_STATUS_RE = re.compile(r"\b(todo|fixme|not implemented|not yet implemented|not yet supported|known defect|"
+                                  r"for now|work in progress|unverified)\b", re.I)
+
+
+_STANDARD_METHOD_NAMES = []
+
+
+def standard_method_names():
+    """The method names with a standard text: the keys of METHOD_DOCS in adapter_templates/python_template.py, read
+    once from its source (ast, no import: the template's package is the adapters' generator), so the generator and the
+    templates share one list."""
+    if not _STANDARD_METHOD_NAMES:
+        import ast
+        path = Path(__file__).resolve().parent / "adapter_templates" / "python_template.py"
+        for node in ast.parse(path.read_text()).body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "METHOD_DOCS"
+                                                    for t in node.targets):
+                _STANDARD_METHOD_NAMES.extend(sorted(ast.literal_eval(node.value)))
+        if not _STANDARD_METHOD_NAMES:
+            raise SystemExit("gen_member_schema: no METHOD_DOCS in %s" % path)
+    return _STANDARD_METHOD_NAMES
+
+
+def check_value_docs(m, where):
+    """(2026-12-16) Every keyword parameter, array and output of a public method has a "doc": the text each
+    language prints in the method's help beside the method's own (what it is: type, shape, default, meaning). Plain
+    ASCII text on one line, as the method's own text (MATLAB's help and Lean's hover show no other)."""
+    for kind, key in (("parameter", "params"), ("array", "arrays"), ("output", "outputs")):
+        values = m.get(key)
+        for q in values if isinstance(values, list) else ():  # driver-loop: over the method's values (generation)
+            if not isinstance(q, dict):
+                continue
+            doc = q.get("doc")
+            if not isinstance(doc, str) or not doc.strip():
+                problem(where, "%s %r has no doc: write what it is (its type, shape, default and meaning)"
+                        % (kind, q.get("name")))
+            elif "\n" in doc or not doc.isascii():
+                problem(where, "%s %r: doc is plain ASCII text on one line" % (kind, q.get("name")))
+
+
+def check_method_doc(doc, where):
+    """A method's "doc" (2026-12-16): its user documentation, carried by the manifest to every adapter (Python's
+    docstring, Julia's and R's method lines, the doc comments of the typed languages); the core library holds none of
+    it. One or more plain sentences on one line: not empty, ends with a full stop, no backslash (a docstring escape in
+    Python and Mojo, a macro in R's Rd), no status word."""
+    if not isinstance(doc, str) or not doc.strip():
+        problem(where, "doc is the method's user text: one or more sentences, not empty")
+        return
+    if doc != doc.strip() or "\n" in doc or "\\" in doc or not doc.isascii():
+        problem(where, "doc is one line of ASCII text with no surrounding spaces and no backslash")
+    if not doc.endswith("."):
+        problem(where, "doc ends with a full stop")
+    found = METHOD_DOC_STATUS_RE.search(doc)
+    if found:
+        problem(where, "doc holds the status word %r: user text says what the method does, never its state"
+                % found.group(0))
+
+
 def arrays_text(m):
     """True when a method's "unknown_text" is the C54 refusal of an unknown ARRAY name (it goes with "arrays" and
     carries no "{key}"); with "{key}" the same key is lane core9's refusal of an unknown KEYWORD. (The two uses met
@@ -2564,10 +2625,14 @@ def check_estimator(e, file_doc):
         fit = next((m for m in e["methods"] if isinstance(m, dict) and m.get("name") == "fit"), None)
         takes_y = fit is not None and any(isinstance(s, str) and s.startswith("y:") and not s.endswith("?")
                                           for s in fit.get("inputs", []))
-        if not takes_y or not re.match(r"^TypeError: [\w.]+\.fit\(\) missing 1 required positional argument: '\w+'$",
-                                       str(e["fit_missing_y"])):
-            problem(where, "fit_missing_y is Python's \"TypeError: <Owner>.fit() missing 1 required positional "
-                    "argument: '<y>'\" of a fit method taking y without '?'")
+        if not takes_y or not re.match(r"^TypeError: %s\.fit\(\) missing 1 required positional argument: '\w+'$"
+                                       % re.escape(str(e.get("name"))), str(e["fit_missing_y"])) \
+                or str(e["fit_missing_y"]).endswith("argument: 'y'"):
+            # (2026-12-16) the estimator's own name: a text naming another class (a base class such as _GLMBase, a
+            # sibling such as AutoTheta) is refused, the copy that once reached users; and only for an argument not
+            # named y (the core's own text says 'y': core/member_host_door.mojo)
+            problem(where, "fit_missing_y is \"TypeError: <this estimator>.fit() missing 1 required positional "
+                    "argument: '<name>'\" of a fit method taking y without '?', for a y argument not named 'y'")
     for j, p in enumerate(e["params"]):
         check_param(e, p, j, "%s param %s" % (where, p.get("name") if isinstance(p, dict) else j),
                     {"method": None, "params": e["params"], "pending": pending})
@@ -2786,6 +2851,14 @@ def check_method(e, m, where):
     if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
     check_unknown_text(m, w)  # lane core9
+    if "doc" in m:
+        check_method_doc(m["doc"], w)
+    elif "c_pending" not in m and m.get("python_name", m.get("name")) not in standard_method_names():
+        # (2026-12-16) every public method has its own text unless its name has the standard one
+        problem(w, "has no doc and %r has no text in adapter_templates/python_template.py METHOD_DOCS: write the "
+                "method's \"doc\" (what it does, takes, returns and raises)" % m.get("python_name", m.get("name")))
+    if "c_pending" not in m:
+        check_value_docs(m, w)
     if "admit" in m and "inputs" not in m:
         # lane wire-gen (C59): an admit method takes no X-shaped input; its data is its array block (C54)
         m["inputs"] = []
@@ -2814,11 +2887,6 @@ def check_method(e, m, where):
                                  or not all(isinstance(x, str) and re.match(r"^[A-Za-z_]\w*$", x)
                                             for x in m["python_unused"])):
         problem(w, "python_unused lists the Python argument names the C form leaves out (Python never reads them)")
-    if "defined_in" in m and (not isinstance(m["defined_in"], str)
-                              or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", m["defined_in"])):
-        # (the class's own name is allowed: the defining class of a method shared by a base and its subclasses, as
-        # forecast_seq.json's AutoTheta / ETS rows beside their subclasses')
-        problem(w, "defined_in is the Python class that defines this method (an identifier)")
     # W2-GEN (manifest only): Python's public name and positional keywords (audit-p3-n-mixbayes R2-F, audit-a3-python
     # SN3), the nested dict result (R2-J), the result object (STL's DecomposeResult), the square size rule
     # (audit-new-finance 2)
@@ -3259,14 +3327,16 @@ def check_wave1_method(e, m, w):
     # lists cut by the counts output, of pretokenize's pieces cut at the RESULT's offsets, as 0.9.0 answered them)
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
                                                               "names_dict", "names_values", "names_items",
-                                                              "list", "lists", "bytes_list"):
+                                                              "list", "lists", "bytes_list", "text_list"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
         problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"flat_dict\" (dotted names "
                    "nested), \"iter_values\" or \"iter_items\" (an iterator of the fields' values / (name, value) "
                    "pairs), or \"names_dict\" / \"names_values\" / \"names_items\" (the same three forms in the order "
-                   "the RESULT's TEXT names field gives)")
+                   "the RESULT's TEXT names field gives), \"list\" / \"lists\" / \"bytes_list\" (ids, id lists cut by "
+                   "the counts output, pieces cut at the offsets field) or \"text_list\" (the U8 output cut by the "
+                   "lengths output, each piece one UTF-8 text)")
     # lane integ2 (nn2b2 W2; manifest only): a method Python does not offer (the adapter calls it itself: bind_params,
     # an ImportedProgram's io), the attributes built from its JSON output, a property that `del` resets (the setter
     # called with None)
@@ -4230,8 +4300,11 @@ SEED_DOCS = {
     "splitter": "`None`: fresh randomness, a new split every call. `42`: the same split every call. "
                 "`RandomStream(42)`: different splits in a reproducible sequence, the same on every device.",
     "fit": "Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a "
-           "reproducible sequence, and inside a search or a cross-validation function every fit draws its own seed "
-           "(an integer gives every fit the same seed).",
+           "reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit "
+           "draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and "
+           "the causal estimators give every fit of their estimator within one of their calls the same seed, as "
+           "the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; "
+           "a Bagging sets its members' seeds from its own.",
     "made": "Also takes a `RandomStream`: the seed is drawn from the stream when the object is made.",
     "call": "Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a "
             "reproducible sequence.",
@@ -6048,10 +6121,8 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("second_in_weights"):
         # audit-p3-m-xdec S2 (W1C-CORE's SchemaMethod.second_in_weights): output 1 lent as call.weights
         out.append("    m%d.second_in_weights = True" % k)
-    if m.get("defined_in"):
-        # lane AUDIT-P3-M-FCST SHARED NEED 3: the defining class of an inherited method ("AutoTheta.predict() missing
-        # ..."; SchemaMethod.defined_in, W1C-CORE)
-        out.append("    m%d.defined_in = String(%s)" % (k, mojo_str(m["defined_in"])))
+    # (2026-12-16: SchemaMethod.defined_in and the schema's "defined_in" key deleted: an inherited method's refusals
+    # name the estimator the caller made, not its defining class)
     if e.get("fit_missing_y") and fit_takes_y(m):
         # lane AUDIT-W1B: Python's TypeError for an inherited fit (the estimator's "fit_missing_y"); audit-p3-m-xcl X5:
         # every FIT-op method taking y, its own name in the text (".fit()" -> ".fit_transform()")
@@ -7502,11 +7573,7 @@ def manifest_method(m):
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
     for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
-                "c_only",  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
-                # (lane fix-py-conf audit: the Python class that defines the method, _Croston / _MetaLearner: the
-                # Python template names the def by it, python_template.py `defined_in_lines`, as Python names the
-                # method in its own TypeError, the words the core's keyword view gives)
-                "defined_in"):
+                "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
         if key in m:
             out[key] = m[key]
     if "python_unused" in m:
@@ -7634,6 +7701,10 @@ def manifest_output(o):
         item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
     if o.get("named"):
         item["named"] = True  # nn-cnn W3: the member names the fields (read every field the RESULT gives)
+    if o.get("doc"):
+        # (2026-12-16) the output's user text: every language prints it in the method's help, beside the method's
+        # own "doc" and its parameters' (manifest only; the core holds none of it)
+        item["doc"] = o["doc"]
     mark = _conformance_cases().nonfinite_mark(o.get("doc"))
     if mark is not None:
         # the output's own doc states it may hold NaN or an infinity (an IVF search's distances "padded with inf"):
@@ -7669,7 +7740,8 @@ def manifest_array(a):
            "optional": bool(a.get("optional")), "variadic": bool(a.get("variadic"))}
     # (genfix: form_of, the keyword this array is a form of; lane wire5-gen, leftovers3 W-LO14: dict_of, the
     # dict_arrays param whose array entries this variadic array carries)
-    for key in ("same_count_as", "shape", "form_of", "dict_of"):
+    # ((2026-12-16) "doc": the array's user text, printed with the method's parameters in every language)
+    for key in ("same_count_as", "shape", "form_of", "dict_of", "doc"):
         if key in a:
             out[key] = a[key]
     if "extents" in a:
@@ -8829,9 +8901,9 @@ def admit_cases(e):
     # the labelled case predicts the labels back and reads classes_: an estimator whose fit takes labels but that has
     # no predict (HighlyVariableGenes' batch labels, spec C32) has no such case (lane cfix-f GENERATOR NEEDS 1)
     predicts = any(m["name"] == "predict" and not m.get("c_pending") for m in e["methods"])
-    # lane sfix-ts: an inherited fit is named by its defining class, as the core's keyword view names it
-    # (core/member_schema_cache.mojo `defined_in`: Python's "_Croston.fit() got an unexpected keyword argument")
-    owner = fit.get("defined_in") or e["name"]
+    # an inherited fit is named by the estimator, as the core's keyword view names it (core/member_schema_cache.mojo
+    # `schema_method_view`, 2026-12-16: once its defining class, "_Croston.fit() got an unexpected keyword argument")
+    owner = e["name"]
     # lane core9: a fit with its own unknown-keyword words ("unknown_text") refuses in them
     unknown = (fit["unknown_text"].replace("{key}", "bogus") if fit.get("unknown_text") and not arrays_text(fit)
                else "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % owner)

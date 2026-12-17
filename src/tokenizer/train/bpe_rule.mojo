@@ -229,7 +229,7 @@ def part_cut(text: MutPointer[UInt8, MutUntrackedOrigin], at: Int, lo: Int, hi: 
     with the same pre-tokens as the whole; `hi` when there is none.
 
     The cut falls before a space or a newline whose left neighbour is no whitespace character (a character of any
-    script, or a byte that is not UTF-8). No alternative of the GPT-2 pattern takes whitespace after something else, so a
+    script, or a byte that is not UTF-8). No alternative of the space-led pattern takes whitespace after something else, so a
     pre-token ends there. What decided the earlier cuts reads the same on both sides of it: a contraction holds no
     whitespace; a whitespace run before the cut ends before it; a UTF-8 sequence cannot go on into an ASCII byte, so one
     cut short is invalid with the rest of the document behind it or without. The pattern never looks back. One very long

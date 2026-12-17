@@ -47717,7 +47717,7 @@
      "refusal": {
       "contains": [
        "ValueError",
-       "steps must be >= 1"
+       "steps must be a whole number of at least 1"
       ]
      }
     },
@@ -51034,8 +51034,8 @@
      ],
      "refusal": {
       "contains": [
-       "ValueError",
-       "fit before solve"
+       "NotFittedError",
+       "before using solve"
       ]
      }
     },

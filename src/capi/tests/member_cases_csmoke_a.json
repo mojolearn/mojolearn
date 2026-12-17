@@ -361,11 +361,11 @@
     {"name": "fam2a_elasticnet_refusal", "fixture": "capi/tests/smoke_fam2a.h:306-308 FAM2A_CASES: positive=True refused at the fit (core/schema/cd.json:55)",
      "estimator": "ElasticNet", "construct": [{"param": "positive", "kind": "bool", "value": true}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-                "refusal": {"text": "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:143)"}}]},
-    {"name": "fam2a_lasso_refusal", "fixture": "capi/tests/smoke_fam2a.h:309-311 FAM2A_CASES: positive=True refused at the fit in the shared ElasticNet door's words (core/schema/cd.json:151)",
+                "refusal": {"text": "NotImplementedError: mojolearn ElasticNet: positive=True is not supported"}}]},
+    {"name": "fam2a_lasso_refusal", "fixture": "capi/tests/smoke_fam2a.h:309-311 FAM2A_CASES: positive=True refused at the fit, the refusal naming Lasso (core/schema/cd.json:152)",
      "estimator": "Lasso", "construct": [{"param": "positive", "kind": "bool", "value": true}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-                "refusal": {"text": "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:143)"}}]},
+                "refusal": {"text": "NotImplementedError: mojolearn Lasso: positive=True is not supported"}}]},
     {"name": "fam2a_sgdclassifier_refusal", "fixture": "capi/tests/smoke_fam2a.h:315-317 FAM2A_CASES: early_stopping=True refused at the fit (core/schema/sgd.json)",
      "estimator": "SGDClassifier", "construct": [{"param": "early_stopping", "kind": "bool", "value": true}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
@@ -2662,6 +2662,12 @@
        {"attribute": "filters_", "expect": [{"abs": true, "tolerance": 1e-6, "rtol": 1e-5, "values": [0.4183300132670378, 0, 0, 0.2958039891549808]}]},
        {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}],
         "expect": [{"tolerance": 1e-4, "values": [1, -1, 1, -1, -1, 1, -1, 1]}]}
+     ]},
+    {"name": "new_csp_transform_before_fit", "fixture": "CSP(n_components 2): transform of one 2 x 4 epoch before fit is scikit-learn's NotFittedError (it was MNE's AttributeError naming filters_)",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1]}],
+        "refusal": {"text": "NotFittedError: This CSP instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}}
      ]},
     {"name": "new_csp_csp_three_classes", "fixture": "capi/tests/smoke_new_csp.h:266-282 smoke_new_csp: CSP(n_components 2) on five epochs (labels 3, 3, 7, 7, 9): Pham's joint diagonalizer stays I, mutual-information order ch1 first: filters_ [0, sqrt(63/268); sqrt(63/148), 0] up to sign (1e-5)",
      "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],

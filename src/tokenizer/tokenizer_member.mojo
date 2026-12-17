@@ -117,7 +117,7 @@ from core.cluster_member_words import member_words_byte_slots
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
 )
-from tokenizer.encoding import GPT2_ENDOFTEXT, GPT2_PAT_STR, BpeTokenizer, string_bytes
+from tokenizer.encoding import END_OF_TEXT, SPACE_LED_PAT_STR, BpeTokenizer, string_bytes
 from tokenizer.impl.ranks import RankTable
 from tokenizer.impl.byte_unicode import codepoint_to_byte
 from tokenizer.impl.vocab_build import MergeCheck, check_loose, ranks_text, table_from_tokens, unspell_error
@@ -581,7 +581,7 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
             place[name.copy()] = len(names)
             names.append(name^)
             kids.append(doc.kids[root][k])
-    var eot = String(GPT2_ENDOFTEXT)
+    var eot = String(END_OF_TEXT)
     var n = 0
     var eot_node = -1
     for k in range(len(names)):  # driver-loop: over vocabulary entries (read once at load)
@@ -611,7 +611,7 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
     var inv = codepoint_to_byte()
     var arena = List[UInt8]()
     var lengths = List[Int](capacity=n)
-    var vf = spelled_vocab_tokens(sv, inv, n, arena, lengths)  # the GPT-2 files' rule: ids dense in [0, n)
+    var vf = spelled_vocab_tokens(sv, inv, n, arena, lengths)  # the encoder.json files' rule: ids dense in [0, n)
     if vf.code != SPELLED_OK:
         var key = py_str_repr(shown_keys[vf.k])
         if vf.code == SPELLED_BAD_ID:
@@ -738,7 +738,7 @@ def _decode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             at += Int(slot[].lengths[s])
             offs[s + 1] = Int64(at)
         var handle = _bpe(slot)
-        var cap = n * max(handle[].max_token_bytes, String(GPT2_ENDOFTEXT).byte_length())
+        var cap = n * max(handle[].max_token_bytes, String(END_OF_TEXT).byte_length())
         var out = List[UInt8](length=max(cap, 1), fill=UInt8(0))
         var lens = List[Int64](length=max(seqs, 1), fill=Int64(0))
         var total = bpe_gpu_handle_decode(slot[].gpu, Int(all_ids.unsafe_ptr()), Int(offs.unsafe_ptr()),
@@ -851,7 +851,7 @@ def _trained_text(slot: _SlotPtr, which: Int) raises -> String:
     """render_ranks / render_tokenizer_json (`_trained_render` :1076-1081)."""
     if which == 0:
         return render_ranks(slot[].trained)
-    return render_tokenizer_json(slot[].trained, String(GPT2_PAT_STR), String(GPT2_ENDOFTEXT))
+    return render_tokenizer_json(slot[].trained, String(SPACE_LED_PAT_STR), String(END_OF_TEXT))
 
 
 def _trained_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
@@ -1471,7 +1471,7 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
 def tok_real_params(address: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
     """THE REAL PARAMETERS of an adopted state (lane lm1b; tokenizer/corpus_entry.mojo `tok_state_mint`), what its
     get_params answers and a clone is made from, read from the slot at `address`: a BpeTokenizer its rank file (None
-    when it was made from token bytes or the GPT-2 pair, as `from_token_bytes` / `from_files` construct it), a
+    when it was made from token bytes or the encoder.json / vocab.bpe pair, as `from_token_bytes` / `from_files` construct it), a
     TrainedBpeVocabulary its tokens (BYTES), merges (ARRAY m x 3, exact) and stats (JSON text), a TokenizedCorpus its
     two paths, a TokenBatches its directory, batch and length. Once per state output; a vocabulary's lists are copied
     once (Python's object holds the same lists)."""

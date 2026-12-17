@@ -53,6 +53,14 @@ per fit in the order the fits would run one after another (candidate, then fold)
 before any work starts, so the result does not depend on `n_jobs`. An integer gives every fit the same seed. A clone
 shares its original's stream. A saved model holds the last seed as an integer, not the stream.
 
+A meta-estimator does the same for the estimators inside it: `OneVsRestClassifier` fits each class, `MultiOutput*` each
+output, `CalibratedClassifierCV` each fold, `StackingClassifier` each member on each fold, `RFE` each elimination round,
+each with its own seed from the stream, in the order those fits would run one after another. A meta-estimator inside
+another fit (a `Pipeline` step inside a search, a `OneVsRestClassifier` inside a stack) takes one seed for that fit, and
+the fits inside it take theirs from a stream started from that seed, so the result still does not depend on `n_jobs` or
+on the number of devices. `BaggingClassifier`, `BaggingRegressor` and the AdaBoost classes set their members' seeds from
+their own `random_state`, as scikit-learn does, so a stream given to their member is not used.
+
 Threads may share one stream: each call gets its own place in the sequence, in the order the calls arrive, and no seed
 is lost or handed out twice. For a result that does not depend on timing, give each thread its own stream id:
 `RandomStream(42, stream=i)`. An estimator keeps its stream alive, so the stream may be closed once it is given.

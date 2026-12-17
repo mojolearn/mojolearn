@@ -47,7 +47,7 @@ def bpe_append(
         return
 
     # The whole pre-token is usually already a token; probing once for it
-    # skips the loop entirely and is what tiktoken does first as well.
+    # skips the loop entirely (the rank-file rule).
     # Under the pair rule (RankTable `prio`) only when the file says
     # ignore_merges, as Hugging Face does; the flags are read once per
     # pre-token, outside the merge loop.

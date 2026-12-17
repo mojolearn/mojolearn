@@ -33,10 +33,13 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true,
-         "note": "Each entry's transform (weighted in its own dtype) side by side; float32 when every block is float32, else float64 (the width and dtype from mojolearn_member_outputs). 2026-12-15: so member_dtype (the first strict verify read 'has dtype 0, its case states 1')."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true},
+         "note": "Each entry's transform (weighted in its own dtype) side by side; float32 when every block is float32, else float64 (the width and dtype from mojolearn_member_outputs). 2026-12-15: so member_dtype (the first strict verify read 'has dtype 0, its case states 1')."
+         , "doc": "Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true,
+         "doc": "Fit every transformer of transformer_list on X (and y, passed to each) and return their joined outputs as transform does, from the same call."},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
          "note": "lane w28-compose: scikit-learn's FeatureUnion.get_feature_names_out: each entry that is not 'drop' asked with the input names ('passthrough': the input names), then '<name>__<feature>' (verbose_feature_names_out) or the names as they are, refused when not unique (ensemble/meta_names_run.mojo)",
+         "doc": "The names of the output columns of transform, in order: each transformer that is not 'drop' gives the names of its own outputs for the input names ('passthrough' gives the input names), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit.",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
@@ -82,10 +85,13 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true,
-         "note": "Each entry's transform of its columns (weighted in its own dtype) side by side, the remainder last; float32 when every block is float32, else float64 (so member_dtype, as FeatureUnion's)."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true},
+         "note": "Each entry's transform of its columns (weighted in its own dtype) side by side, the remainder last; float32 when every block is float32, else float64 (so member_dtype, as FeatureUnion's).",
+         "doc": "Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true,
+         "doc": "Fit each entry's transformer on its columns of X (and y, passed to each) and return the joined outputs as transform does, from the same call."},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
          "note": "lane w28-compose: scikit-learn's ColumnTransformer.get_feature_names_out: each fitted entry (the remainder last, named 'remainder') asked with the names of its own columns (an entry with no column skipped; 'passthrough': those names), then the prefix rule of FeatureUnion (ensemble/meta_names_run.mojo)",
+         "doc": "The names of the output columns of transform, in order: each fitted entry gives the names of its own outputs for the names of its columns ('passthrough' gives those names; the remainder is the entry named 'remainder', last), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit.",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
@@ -156,15 +162,18 @@
          "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None",
          "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
         {"name": "check_inverse", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
-         "doc": "Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not."}
+         "doc": "Check at fit that the transformer's inverse_transform undoes its transform on every max(1, n_samples // 10)-th target row (about ten rows); a UserWarning when it does not."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",
-         "note": "One target or several (when the regressor takes several)."},
+         "note": "One target or several (when the regressor takes several).",
+         "doc": "Fit transformer on y (a vector, or an (n_samples, n_targets) array when the regressor takes several targets), then fit regressor on X and the transformed y, with sample_weight passed to the regressor. Without a transformer the target is used as it is. Returns the estimator. func and inverse_func, Python callables, are refused: give a transformer instead. With check_inverse True, a transformer whose inverse_transform does not give y back on every max(1, n_samples // 10)-th target row (about ten rows) gives a warning (a UserWarning in Python); the fit goes on."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "member_dtype": true,
-         "note": "The regressor's predict, then the transformer's inverse_transform (in its own dtype; so member_dtype: the first strict verify read 'has dtype 0, its case states 1')."},
+         "note": "The regressor's predict, then the transformer's inverse_transform (in its own dtype; so member_dtype: the first strict verify read 'has dtype 0, its case states 1').",
+         "doc": "Predict the rows of X on the original target scale: the regressor's predictions mapped back through the transformer's inverse_transform. Returns a vector of n_samples values, or an (n_samples, n_targets) array for several targets, in the transformer's dtype. Raises NotFittedError before fit."},
         {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
-         "note": "R^2 of predict, the uniform average over several targets (ensemble/meta_ttr_run.mojo `ttr_score`)."}
+         "note": "R^2 of predict, the uniform average over several targets (ensemble/meta_ttr_run.mojo `ttr_score`).",
+         "doc": "The coefficient of determination R^2 of predict(X) against y on the original scale, weighted by sample_weight when given; the uniform average over several targets. Returns a float."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},

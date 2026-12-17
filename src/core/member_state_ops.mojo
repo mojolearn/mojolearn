@@ -28,6 +28,8 @@ import this file. It holds no state of its own: the state table it writes is one
 Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
 """
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tell_top`
+from core.seed_fit_words import SEED_QUERY_TOP  # the seed of every nested fit (core/seed_fit_words.mojo)
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
 # lane thin4-core (thin4-g3 NEEDS FROM CORE 2): the raw NEW and the clone, lifted from the C root
@@ -755,16 +757,32 @@ def _seed_cloned(entry: MemberStatePtr, name: String) raises -> Bool:
     return False
 
 
-def _seed_per_fit(entry: MemberStatePtr) -> Bool:
+def _seed_per_fit(entry: MemberStatePtr) raises -> Bool:
     """Whether the state is a search (GridSearchCV, RandomizedSearchCV, the halving searches, the cross-validation
-    functions' carrier) over a PLAIN estimator: every fit of that estimator draws its own seed at the search's fit
-    admission (model_selection/meta_admit_search.mojo `_seeded_fits`, core/seed_stream.mojo EVERY FIT DRAWS), so
-    `_seed_into` draws nothing for it or for its grid. A search over a meta-estimator draws one seed per search fit here.
-    Two compares for every other state."""
+    functions' carrier): every fit of its estimator, plain or a meta-estimator, takes its own seed at the search's fit
+    admission (model_selection/meta_admit_search.mojo `_seeded_fits`, core/seed_fit_words.mojo THE RULE), so
+    `_seed_into` draws nothing for it or for its grid. Two compares for every other state."""
     ref e = schema_estimator_ref(entry[].record.index)[]
-    if not meta_admit_search_serves(e) or len(entry[].record.nested_index) != 1:
+    return meta_admit_search_serves(e) and len(entry[].record.nested_index) == 1
+
+
+def _seed_by_nested_fit(entry: MemberStatePtr) -> Bool:
+    """Whether the state is a meta-estimator whose fit gives each nested fit its own seed (core/seed_fit_words.mojo THE
+    RULE; ensemble/ensemble_member.mojo `_seed_unit`), or sets its members' seeds from its own random_state (Bagging,
+    AdaBoost, as scikit-learn's `_set_random_states`): `_seed_into` then draws nothing for its nested estimators (its
+    `cv` splitter still draws, once, before the folds are made). An IterativeImputer draws one seed per fit for its
+    estimator here, as before. Two compares for every other state."""
+    if entry[].plan.family != MEMBER_FAMILY_ENSEMBLE or len(entry[].plan.params) != META_PARAM_COUNT:
         return False
-    return schema_estimator_ref(entry[].record.nested_index[0])[].family != MEMBER_FAMILY_ENSEMBLE
+    return Int(entry[].plan.params[0]) != META_ITERIMP
+
+
+def _seed_splitter(handle: Int) -> Bool:
+    """Whether nested state `handle` is a splitter (a meta-estimator's `cv`). Never raises."""
+    try:
+        return member_state_find_held(handle)[].family == MEMBER_FAMILY_SPLIT
+    except:
+        return False
 
 
 def _own_kept_copy(entry: MemberStatePtr, k: Int, j: Int) -> Int:
@@ -792,9 +810,18 @@ struct SeedRun(Movable):
     var keys: List[String]         # its parameters a copy stands in, and what the caller gave them
     var values: List[SchemaValue]
     var fits: Bool                 # the call fits the state again (False: it reads the fit, which must be carried)
+    # the call is the caller's own fit of a table state (`_seed_fit`): a meta-estimator's fit is told so
+    # (SEED_QUERY_TOP) and gives each of its nested fits a seed of its own (core/seed_fit_words.mojo THE RULE)
+    var told: Bool
+    # the call makes copies that are fitted from their SETTINGS (`member_seed_fold_copies`: each fold's twin is made by
+    # name from them, where a stream is saved as its integer), so every value is drawn here, a search's estimator and
+    # grid too: nothing is left naming a stream for a fit on a worker
+    var whole: Bool
 
     def __init__(out self):
         self.fits = True
+        self.told = False
+        self.whole = False
         self.taken = SeedTaken()
         self.temps = List[Int]()
         self.held = List[Int]()
@@ -918,7 +945,10 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
     nested handles `member_seed_end` puts back. A search over a plain estimator draws nothing here for that estimator
     or its grid: its fit admission draws one seed per fit (`_seed_per_fit`). Once per call that draws."""
     ref e = schema_estimator_ref(entry[].record.index)[]
-    var per_fit = _seed_per_fit(entry)
+    var per_fit = _seed_per_fit(entry) and not run.whole
+    # the caller's own meta-estimator (`top`, whose fit is told so: `_seed_fit`) gives each nested fit its own seed; a
+    # copy made inside another call draws one per fit here, as before, which its nested fits take
+    var by_nested_fit = top and run.told and (per_fit or _seed_by_nested_fit(entry))
     var keys = List[String]()
     var values = List[SchemaValue]()
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
@@ -948,6 +978,8 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
             for i in range(len(value.handles)):  # small-loop(one value's nested states)
                 if value.handles[i] <= 0:
                     continue  # None, 'drop', 'passthrough'
+                if by_nested_fit and not _seed_splitter(Int(value.handles[i])):
+                    continue  # (each of its fits takes its own seed at the meta-estimator's fit: `_seed_by_nested_fit`)
                 var copy = _seed_source(entry, k, i)
                 if copy == 0:
                     continue
@@ -1097,10 +1129,10 @@ def member_seed_function(name: String, params: List[SchemaParam], answered: List
             var entry = member_state_find(Int(values[k].handles[i]))
             if entry[].record.seeds == 0 or entry[].record.seeds == SEED_DRAWN:
                 continue
-            if (takes_cv and entry[].family != MEMBER_FAMILY_SPLIT and entry[].family != MEMBER_FAMILY_ENSEMBLE
-                    and not name.startswith("parallel_model_selection.")):
-                continue  # (its fits draw at the carrier's admission, one seed each; the multi-device
-                # parallel_model_selection.cross_val_score has no carrier: one copy, one seed per call, below)
+            if takes_cv and entry[].family != MEMBER_FAMILY_SPLIT:
+                continue  # (its fits take their seeds at the carrier search's admission, one each, a meta-estimator's
+                # as the seeds its nested fits take theirs from; the multi-device parallel_model_selection.cross_val_score
+                # has no carrier: it makes one copy per fold with its own seeds, `member_seed_fold_copies`)
             if entry[].family != MEMBER_FAMILY_SPLIT and not takes_cv:
                 if name.startswith("fit_") or name.find(".fit_") >= 0:
                     if run.entry == 0:
@@ -1117,6 +1149,47 @@ def member_seed_function(name: String, params: List[SchemaParam], answered: List
                 values[k].integer = Int64(copy)
             if i < len(values[k].nested):
                 values[k].nested[i] = tree_nested_of(Int64(copy))
+
+
+def member_seed_fold_copies(handle: Int, count: Int) raises -> List[Int]:
+    """THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE) of a function that fits its own copies of an estimator
+    with no carrier search (parallel_model_selection.cross_val_score, its folds over several devices): `count` unfitted
+    copies of the state at `handle`, made one after another in fold order, each with the seeds it draws
+    (`_seed_into`), on the calling thread before any device unit starts. Empty when the state names no stream (one
+    load and compare while none was ever given). The caller frees them (`member_seed_copies_free`) on every path."""
+    var copies = List[Int]()
+    if not member_state_streams_seen():
+        return copies^
+    var entry = member_state_find(handle)
+    if entry[].record.seeds == 0 or entry[].record.seeds == SEED_DRAWN:
+        return copies^
+    var run = SeedRun()
+    # each fold's twin is made by name from the copy's settings on a device unit (parallel/parallel_drive.mojo
+    # `par_twin_unfitted`), so the copy names no stream for it to draw from there: a search's estimator and grid are
+    # drawn here too (`SeedRun.whole`; before, a search's were skipped and every fold's search took the stream's last
+    # integer). The fits of one fold below a meta-estimator or a search take that fold's seeds (the help says so).
+    run.whole = True
+    try:
+        for _ in range(count):  # driver-loop: over the folds (one copy and its draws each, in fold order)
+            var family = 0
+            var copy = member_state_clone(entry, family)
+            copies.append(copy)
+            _seed_into(member_state_find(copy), True, False, False, run)
+    except error:
+        member_seed_end(run)
+        member_seed_copies_free(copies)
+        raise error^
+    member_seed_end(run)
+    return copies^
+
+
+def member_seed_copies_free(copies: List[Int]):
+    """The copies `member_seed_fold_copies` made, freed. Never raises."""
+    for k in range(len(copies)):  # small-loop(the folds' copies)
+        try:
+            member_state_free(member_state_find(copies[k])[].family, copies[k])
+        except:
+            pass
 
 
 def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaValue]) -> Bool:
@@ -1636,9 +1709,24 @@ def _seed_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, mut r
         _seed_keep(entry)
     if entry[].record.seeds == 0 or (operation == MEMBER_OP_PARTIAL_FIT and entry[].record.fitted):
         return
+    # the caller's own fit: a meta-estimator gives each nested fit its own seed (core/seed_fit_words.mojo THE RULE),
+    # told just before its fit (`_seed_tell_top`); `_seed_into` then draws nothing for its nested estimators
+    run.told = operation == MEMBER_OP_FIT and entry[].plan.family == MEMBER_FAMILY_ENSEMBLE
     member_seed_begin(entry, True, run)
     call.state = entry[].state
     call.route = entry[].plan.route
+
+
+def _seed_tell_top(entry: MemberStatePtr) raises:
+    """THE SEED OF EVERY NESTED FIT: the meta-estimator at `entry` is told that the fit that follows is the caller's own
+    (core/seed_fit_words.mojo SEED_QUERY_TOP), so it draws its nested fits' seeds from the streams themselves, on this
+    thread. One member query per fit of a meta-estimator given a stream (`SeedRun.told`)."""
+    if entry[].plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.flags = MEMBER_FAMILY_QUERY
+    call.block = SEED_QUERY_TOP
+    _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, call)
 
 
 def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
@@ -1648,7 +1736,7 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     var run = SeedRun()
     _seed_fit(entry, call, operation, run)
     try:
-        _state_fit(entry, call, operation, rows, cols, keys, values)
+        _state_fit(entry, call, operation, rows, cols, keys, values, run.told)
     except error:
         member_seed_end(run)
         raise error^
@@ -1656,7 +1744,7 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
 
 
 def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
-               keys: List[String], values: List[SchemaValue]) raises:
+               keys: List[String], values: List[SchemaValue], told: Bool) raises:
     """The core half of a fit of a table state (was the body of capi/mojolearn_core_capi.mojo `mojolearn_member_fit`
     after its argument checks, unchanged): `call` holds the state's route and state word, x / y / weights / classes /
     flags / fit_output as the caller gave them; `operation` 0 (FIT) or MEMBER_OP_PARTIAL_FIT; `rows` / `cols` X's shape
@@ -1746,6 +1834,8 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         if operation == MEMBER_OP_PARTIAL_FIT:
             member_host_partial_fit(plan, entry[].record, call, keys, values, kept)
         else:
+            if told:
+                _seed_tell_top(entry)  # (after the fit-time admission: the state that fits now is told)
             member_host_fit(plan, entry[].record, call, keys, values, kept)
     except error:
         if meta_fit.encoded() and kept.labels_set:
@@ -1785,7 +1875,7 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
     _seed_fit(entry, call, MEMBER_OP_FIT, run)
     var noticed = False
     try:
-        noticed = _state_fit_result(entry, call, query, sparse, keys, values, kept)
+        noticed = _state_fit_result(entry, call, query, sparse, keys, values, kept, run.told)
     except error:
         member_seed_end(run)
         raise error^
@@ -1794,7 +1884,8 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
 
 
 def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
-                      keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises -> Bool:
+                      keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
+                      told: Bool) raises -> Bool:
     """THE FIT WHOSE OUTPUT IS A RESULT (lane thin3-core, thin3-g3 NEEDS 3; lifted from capi/mojolearn_core_capi.mojo
     `_call_named_body`'s two RESULT-fit branches, statement for statement, so the C root and the Mojo API's Member
     `fit_result` run ONE body): fit_output `query` of the state at `entry`, no dst, its outputs copied once into `kept`
@@ -1831,6 +1922,8 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
                                             call.y.supplied())
     var fitted = MemberFitKept()
     try:
+        if told:
+            _seed_tell_top(entry)  # (the state that fits now is told: `_state_fit`)
         if sparse:
             member_host_fit_sparse_result(entry[].plan, entry[].record, call, keys, values, fitted, kept)
         else:

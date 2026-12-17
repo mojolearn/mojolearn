@@ -43,21 +43,24 @@
       ],
       "methods": [
         {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "xtrees/explain_member.mojo explain_member_v1",
-         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2], "doc": "The rows to explain, shape (n_samples, n_features), with the features the explained model takes."}],
          "params": [
            {"name": "y", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "None", "doc": "Must be None."},
            {"name": "tree_limit", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None or -1: every tree is explained."},
            {"name": "approximate", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be False."},
            {"name": "check_additivity", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted; the exact values add up to the model output by construction."}],
-         "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float32."}]},
+         "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float32."}],
+         "doc": "The exact SHAP values (TreeSHAP, path-dependent) of the model's raw output for each row of X: each row's values add up, with expected_value, to the model's raw output for that row. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). y must be None, tree_limit None or -1 (every tree) and approximate False."},
         {"name": "shap_interaction_values", "op": "PREDICT", "query": 2, "admit": "xtrees/explain_member.mojo explain_member_v1",
-         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2], "doc": "The rows to explain, shape (n_samples, n_features), with the features the explained model takes."}],
          "params": [
            {"name": "y", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "None", "doc": "Must be None."},
            {"name": "tree_limit", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None or -1: every tree is explained."}],
-         "outputs": [{"name": "shap_interaction_values", "kind": "data", "dtype": "F32", "rank": [3, 4], "doc": "(n_samples, n_features, n_features) for one output, else with a last axis per output, float32."}]},
+         "outputs": [{"name": "shap_interaction_values", "kind": "data", "dtype": "F32", "rank": [3, 4], "doc": "(n_samples, n_features, n_features) for one output, else with a last axis per output, float32."}],
+         "doc": "The exact SHAP interaction values of the model's raw output for each row of X: entry (i, j) for i != j is half the interaction effect of features i and j, and the diagonal holds each feature's main effect; each row's matrix sums to its SHAP values along an axis. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features, n_features), with a last axis per output for several outputs. y must be None and tree_limit None or -1."},
         {"name": "close", "op": "PREDICT", "query": 3, "admit": "xtrees/explain_member.mojo explain_member_v1", "arrays": [], "params": [],
-         "outputs": [{"name": "none", "kind": "none"}]}
+         "doc": "Release the prepared trees the explainer holds on its device. Returns None; a later shap_values or shap_interaction_values raises RuntimeError (the explainer is closed).",
+         "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (Python's None)."}]}
       ],
       "attributes": [
         {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "The base value the SHAP values add up from, one per output."},
@@ -96,11 +99,12 @@
       ],
       "methods": [
         {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "xtrees/explain_member.mojo explain_member_v1",
-         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2], "doc": "The rows to explain, shape (n_samples, n_features), with the features the explained model takes."}],
          "params": [
            {"name": "nsamples", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|str", "doc": "Coalitions per row; 'auto' is 2 * n_features + 2048 (capped at 2**n_features - 2 for 30 features or fewer)."},
            {"name": "l1_reg", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str|bool|int", "doc": "'auto', False or 0 (no l1 feature selection is done)."}],
-         "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F64", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64."}]}
+         "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F64", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64."}],
+         "doc": "Kernel SHAP values of the model's output for each row of X: nsamples feature coalitions are evaluated with the absent features taken from the background data, and the values come from the weighted linear regression of the coalitions' outputs (through link), so each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The draws are seeded by random_state."}
       ],
       "attributes": [
         {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, through link, one per output."},
@@ -135,10 +139,11 @@
       ],
       "methods": [
         {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "xtrees/explain_member.mojo explain_member_v1",
-         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2], "doc": "The rows to explain, shape (n_samples, n_features), with the features the explained model takes."}],
          "params": [
            {"name": "npermutations", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int", "doc": "Random feature permutations per row; at least 1."}],
-         "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F64", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64."}]}
+         "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F64", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64."}],
+         "doc": "Permutation SHAP values of the model's output for each row of X: for each of npermutations random feature orders, the features are switched from the background data to the row's values one at a time and each feature is credited with the change in the output, averaged over the orders and the background rows; each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The orders are seeded by random_state."}
       ],
       "attributes": [
         {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, one per output."},
@@ -171,6 +176,7 @@
       "methods": [
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "squeeze_single_output": true, "keyword_sized": true,
          "note": "the width and dtype are the member's for the call's keywords (xtrees/import_member.mojo OUTPUTS): k outputs (1 for multi:softmax), int32 leaf ids with pred_leaf, the contributions flattened per row (C form of XGBoost's rank-3 / rank-4 layouts). iteration_range is the pair keyword below (parity-main G12).",
+         "doc": "The imported model's prediction for each row of X, as its source library gives it: the transformed output by the model's objective (probabilities for a classifier objective, the class for multi:softmax), or the raw margins with output_margin (raw_score); with pred_leaf each row's leaf index in every tree (int32); with pred_contribs the exact TreeSHAP contributions with the bias last; with pred_interactions the SHAP interaction values. iteration_range, or start_iteration and num_iteration, limit the trees used; missing names an extra missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output, or the leaf ids or contributions per row (flattened per row through C). Raises ValueError when X does not have n_features_in_ columns and validate_features is True, and RuntimeError after close.",
          "params": [
            {"name": "output_margin", "keyword_only": true, "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: ImportedTreeModel: output_margin must be True or False", "TypeError: ImportedTreeModel: output_margin must be True or False", "", "TypeError: ImportedTreeModel: output_margin must be True or False", "TypeError: ImportedTreeModel: output_margin must be True or False"], "stage": "call", "value": "bool", "doc": "Return the raw margins."},
            {"name": "pred_leaf", "keyword_only": true, "type": "truthy", "default": false, "pack": {"option": 1}, "kind_texts": ["TypeError: ImportedTreeModel: pred_leaf must be True or False", "TypeError: ImportedTreeModel: pred_leaf must be True or False", "", "TypeError: ImportedTreeModel: pred_leaf must be True or False", "TypeError: ImportedTreeModel: pred_leaf must be True or False"], "stage": "call", "value": "bool", "doc": "Return each row's leaf index in every tree."},

@@ -1,12 +1,11 @@
 diff --git a/tokenizer/text_normalize.mojo b/tokenizer/text_normalize.mojo
 --- a/tokenizer/text_normalize.mojo
 +++ b/tokenizer/text_normalize.mojo
-@@ -171,7 +171,7 @@
+@@ -169,6 +169,6 @@
      var i = 0
      while i < len(text):  # small-loop(the bytes of one text: one pass)
          var c = char_at(text, i)
--        if c[0] >= 0x300 and bert_class_has(BERT_MARK_NONSPACING_RANGES, c[0]):
-+        if c[0] >= 0x400 and bert_class_has(BERT_MARK_NONSPACING_RANGES, c[0]):  # SABOTAGE faults-bert-normalizer-marks: the combining diacritics U+0300..U+036F are kept (BertNormalizer strip_accents, every column)
-             if i == 0:
-                 first_kept = False
-         else:
+-        if not (c[0] >= 0x300 and category_list_has(CATEGORY_MARK_NONSPACING_RANGES, c[0])):
++        if not (c[0] >= 0x400 and category_list_has(CATEGORY_MARK_NONSPACING_RANGES, c[0])):  # SABOTAGE faults-bert-normalizer-marks: the combining diacritics U+0300..U+036F are kept (BertNormalizer strip_accents, every column)
+             _copy_char(text, i, c[1], dst)
+         i += c[1]

@@ -195,20 +195,30 @@ def op_emb_sort_stage(t: Int, a: Args):
     p0 keys, p1 values; i0 the merge size k, i1 the partner distance j.
     Element t owns the pair (i, i + j), i = 2 j (t // j) + t % j,
     ascending when i & k == 0; the pairs of a stage are disjoint."""
-    var j = a.i1
+    emb_sort_exchange(a.p0, a.p1, t, a.i0, a.i1)
+
+
+@always_inline
+def emb_sort_exchange(keys: FP, values: FP, t: Int, k: Int, j: Int):
+    """The bitonic network's compare-exchange t of the stage (merge size k,
+    partner distance j) over int32 (key, value) words: op_emb_sort_stage's
+    body, also the generation sampler's sort (transformer/
+    generation_sampling_f32.mojo). Several aligned lines of a power-of-two
+    length L sort at once: line n ends ascending when n is even, descending
+    when n is odd (the last merge's direction bit is n & 1)."""
     var i = 2 * j * (t // j) + t % j
     var l = i + j
-    var ka = _ld_i(a.p0, i)
-    var va = _ld_i(a.p1, i)
-    var kb = _ld_i(a.p0, l)
-    var vb = _ld_i(a.p1, l)
+    var ka = _ld_i(keys, i)
+    var va = _ld_i(values, i)
+    var kb = _ld_i(keys, l)
+    var vb = _ld_i(values, l)
     var a_after = ka > kb or (ka == kb and va > vb)
-    var swap = a_after if (i & a.i0) == 0 else not a_after
+    var swap = a_after if (i & k) == 0 else not a_after
     if swap:
-        _st_i(a.p0, i, kb)
-        _st_i(a.p1, i, vb)
-        _st_i(a.p0, l, ka)
-        _st_i(a.p1, l, va)
+        _st_i(keys, i, kb)
+        _st_i(values, i, vb)
+        _st_i(keys, l, ka)
+        _st_i(values, l, va)
 
 
 @always_inline

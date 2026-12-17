@@ -1134,9 +1134,56 @@ def base_call(m, var, x_arg, y_arg):
     return "_, err := modelOf(e).call(%s, %s, %s, opts)" % (var, x_arg, y_arg)
 
 
+def comment_wrap(text, first="// ", rest="// ", width=100):
+    """`text` as Go comment lines of at most `width` columns: the first line after `first`, the others after
+    `rest` (a list item's continuation is indented under its text)."""
+    lines, line, prefix = [], "", first
+    for word in doc_line(text).split(" "):
+        if line and len(prefix) + len(line) + 1 + len(word) > width:
+            lines.append(prefix + line)
+            line, prefix = word, rest
+        else:
+            line = (line + " " + word) if line else word
+    if line:
+        lines.append(prefix + line)
+    return lines
+
+
+def method_help_go(go, m):
+    """(2026-12-16) The doc comment paragraphs above a method's generated line, as `go doc` shows them: the method's
+    own text ("Name: text"), its keyword options and its outputs with their texts (the schema's method, param and
+    output "doc"), as Go doc lists ("  - "); each paragraph followed by a blank comment line. [] when none carries a
+    text."""
+    out = []
+    if m.get("doc"):
+        out += comment_wrap("%s: %s" % (go, sentence(m["doc"]))) + ["//"]
+    arrays = [a for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        out.append("// Arrays:")
+        for a in arrays:  # driver-loop: over the method's arrays (generation time)
+            out += comment_wrap("%s: %s" % (a["name"], sentence(a["doc"])), "//   - ", "//     ")
+        out.append("//")
+    keys = [p for p in m.get("params") or [] if p.get("doc")]
+    if keys:
+        out.append("// Keyword options (Keyword(name, value)):")
+        for p in keys:  # driver-loop: over the method's keywords (generation time)
+            default = "required" if p.get("required") else "default %s" % py_literal(p.get("default"))
+            out += comment_wrap("%s: %s (%s)." % (p["name"], sentence(p["doc"]).rstrip("."), default),
+                                "//   - ", "//     ")
+        out.append("//")
+    outs = [o for o in m.get("outputs") or [] if o.get("doc")]
+    if outs:
+        out.append("// Outputs:")
+        for o in outs:  # driver-loop: over the method's outputs (generation time)
+            out += comment_wrap("%s: %s" % (o["name"], sentence(o["doc"])), "//   - ", "//     ")
+        out.append("//")
+    return out
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): what the caller hands over;
-    the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view)."""
+    the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view). (The method's own
+    text is its paragraph above, `method_help_go`.)"""
     out = ""
     if m.get("go_taken"):
         # lane left-rust (the naming rule's step 2, go_offered)
@@ -1159,6 +1206,11 @@ def method_forms_doc(m):
 
 
 def method_go(t, m, var, call_options, record=None):
+    """The Go method of an offered Python method, its help paragraphs (`method_help_go`) above its doc line."""
+    return method_help_go(go_method_name(m), m) + method_go_lines(t, m, var, call_options, record)
+
+
+def method_go_lines(t, m, var, call_options, record=None):
     """The Go method of an offered Python method. record: (struct type, its builder method) of a "result_object"
     method (ABI 11: Python returns that object, here the struct of its attribute reads after the call)."""
     go = go_method_name(m)
@@ -1497,6 +1549,9 @@ def admit_method_go(names, t, m, var, made, call_options):
     kinds = [o.get("kind") for o in outs]
     doc = "// %s runs the Python method %s (a typed core admission: the values in Python's order, checked by the core)" % (
         go, m["public"])
+    if method_help_go(go, m):
+        # (2026-12-16) the method's own text, keywords and outputs first, their own comment paragraphs
+        doc = "\n".join(method_help_go(go, m) + [doc])
     if m.get("go_taken"):
         doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
     if call_options:
@@ -1594,6 +1649,9 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
     call = "modelOf(e).callSelf(%s, %s, %s, %s)" % (var, x_arg, y_arg, opts)
     sig = ", ".join(formals + ["opts ...CallOption"])
     doc = "// %s runs the Python method %s" % (go, m["public"])
+    if method_help_go(go, m):
+        # (2026-12-16) the method's own text, keywords and outputs first, their own comment paragraphs
+        doc = "\n".join(method_help_go(go, m) + [doc])
     if m.get("go_taken"):
         doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
     if named:

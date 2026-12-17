@@ -169,8 +169,12 @@ METHOD_DOCS = {
     "score": "The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves "
              "it, the estimator's own score elsewhere.",
     "decision_function": "The decision function of the fitted model for the rows of `X`.",
+    "predict_log_proba": "The log of the probability of each class (columns in the order of `classes_`).",
+    "score_samples": "The score of each row of `X` under the fitted model.",
 }
-GENERIC_DOC = "Python's `%s.%s`: the core runs it and returns its output."
+# (2026-12-16: GENERIC_DOC deleted, "Python's `<class>.<name>`: the core runs it and returns its output.": every method
+# has its own "doc" or a standard name of python_template.METHOD_DOCS, which these keys cover; gen_member_schema.py
+# `check_method` refuses any other)
 
 
 class Refused(Exception):
@@ -700,8 +704,26 @@ def method_doc(e, m):
     # (lane adapter-names: a renamed method's doc gives its core name)
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
-    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m) + split
-               + note)
+    # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name; then its
+    # keywords' and outputs' texts, `method_values_doc`, which Lean's hover shows with it)
+    return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
+               + note + method_values_doc(m))
+
+
+def method_values_doc(m):
+    """(2026-12-16) A method's keywords (name, default, text) and outputs (name, text) as sentences after its own text
+    (the schema's param and output "doc"); "" when none carries a text."""
+    keys = ["`%s` (%s): %s" % (p["name"],
+                               "required" if p.get("required") else "default %s" % json.dumps(p.get("default")),
+                               " ".join(p["doc"].split()).rstrip("."))
+            for p in m.get("params") or [] if p.get("doc")]
+    outs = ["`%s`: %s" % (o["name"], " ".join(o["doc"].split()).rstrip("."))
+            for o in m.get("outputs") or [] if o.get("doc")]
+    arrays = ["`%s`: %s" % (a["name"], " ".join(a["doc"].split()).rstrip("."))
+              for a in m.get("arrays") or [] if a.get("doc")]
+    return (((" Arrays: " + "; ".join(arrays) + ".") if arrays else "")
+            + ((" Keywords: " + "; ".join(keys) + ".") if keys else "")
+            + ((" Outputs: " + "; ".join(outs) + ".") if outs else ""))
 
 
 def table_doc(e, m):

@@ -71,7 +71,9 @@ SCRIPT = re.compile(r'(?<![\w./~$:-])(?:\./)?((?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+[
 #: to a deleted script (tools/ops/multi_gpu_checks_job.sh calling the deleted two-device gate) passed unseen. Group 1
 #: is the path; the match starts at the variable (or the quote before it), so the runner word before it is read as for
 #: SCRIPT.
-VAR_SCRIPT = re.compile(r'''["']?\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/'''
+#: Only a variable that names THIS repository's root: one that holds another checkout or a test's own tree says nothing
+#: about a file here (tools/publish_sites.sh "$ORG_WT/tools/build.sh" is the website's repository).
+VAR_SCRIPT = re.compile(r'''["']?\$(?:\{(?:ROOT|root|REPO|repo|REPO_ROOT|repo_root)\}|(?:ROOT|root|REPO|repo|REPO_ROOT|repo_root))/'''
                         r'((?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:sh|py|mojo))(?![\w/-])')
 #: the prefilter git grep reads with (-E): a path segment ending in a script suffix
 SCRIPT_GREP = r'[A-Za-z0-9_]/[A-Za-z0-9_.-]+\.(sh|py|mojo)'

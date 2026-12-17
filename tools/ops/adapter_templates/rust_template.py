@@ -1181,7 +1181,7 @@ def keywords_doc(m, indent):
     out = ["%s///" % indent, "%s/// Its keywords (through [`Options::keyword`]; the core checks them):" % indent]
     for q in params:
         out.append("%s/// - `%s` (%s, default `%s`): %s" % (indent, q["name"], q["value"], default_shown(q),
-                                                         str(q["doc"]).replace("\n", " ")))
+                                                         md_text(q["doc"])))
     return out
 
 
@@ -1451,10 +1451,28 @@ def admit_rs(e, m, cell, names):
     return lines
 
 
+def md_text(text):
+    """(2026-12-16) A schema text inside a rustdoc comment, one line: Markdown's backslash, brackets (an intra-doc
+    link) and `<` (an HTML tag) escaped, so rustdoc shows the words as written and `cargo doc` warns on none."""
+    return (" ".join(str(text).split()).replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+            .replace("<", "\\<"))
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
-    caller hands over; the runtime adds nothing."""
-    out = []
+    caller hands over; the runtime adds nothing. First the method's own text (the schema's method "doc", 2026-12-16)
+    and, below it, its outputs' texts (the schema's output "doc"; its keywords' are on the `_with` form,
+    `keywords_doc`)."""
+    out = ["    /// %s" % md_text(m["doc"])] if m.get("doc") else []
+    arrays = [a for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        out += ["    ///", "    /// Its arrays (through [`Options::array`]):"]
+        out += ["    /// - `%s`: %s" % (a["name"], md_text(a["doc"])) for a in arrays]
+    outs = [o for o in m.get("outputs") or [] if o.get("doc")]
+    if outs:
+        out += ["    ///", "    /// Its outputs:"]
+        out += ["    /// - `%s`: %s" % (o["name"], md_text(o["doc"])) for o in outs]
+        out.append("    ///")
     # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
     # in the type's doc, no longer on each method)
     if m.get("x_rank4"):

@@ -1610,6 +1610,23 @@ checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/bpe_model_f
 # faults-added-raw-first: tokenizer/pipeline.mojo:194 a raw added token is looked for in the normalized text with the
 # others (every pipeline file, every column). Caught by unit 5 ("xab xa"). C smoke: none.
 checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/added_raw_first.patch
+# faults-encode-batch-order: transformer/hf_tokenizer_core.mojo:1183 encode_batch joins the texts' ids last first
+# (Tokenizer.encode_batch, every column). Caught by unit 9 (the batch against one call per text). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/encode_batch_order.patch
+# faults-metaspace-first-lead: tokenizer/pre_steps.mojo:45 only a cut's first piece keeps the lead (Metaspace "first"
+# after a Prepend and a Split, every column). Caught by unit 10 (Prepend "x": "▁ab" is first). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/metaspace_first_lead.patch
 # faults-ranks-rise-always: tokenizer/impl/ranks.mojo:200 every table is taken to rise (the choice of the GPU's rounds,
 # every column). Caught by test_ranks_rise_is_read_from_the_merges (vocabulary 1, "cdc" = "cd" + "c"). C smoke: none.
 checks/native_tests/bpe_long_word.mojo	tokenizer/sabotage/ranks_rise_always.patch
+# seed-stream-one-seed-per-search: model_selection/msel_search_run.mojo msel_search_run gives every unit and the refit the first unit's seed (every column), so the fits of an estimator given a RandomStream in a search or a cross-validation function share one seed; caught by tests/native/random_stream_seeds_check.mojo test_search_order_and_workers and test_functions (each fold's score against its own twin integer), a LINKED driver (tools/ops/native_fault_runner.py `_linked`: linked against the column's library with the units the patch reaches rebuilt)
+tests/native/random_stream_seeds_check.mojo	core/sabotage/seed_stream_one_seed_per_search.patch
+# seed-stream-fork-takeover-keeps-holder: randstreams/stream_member.mojo _turn_lock enters a lock word held by another process id (a parent that forked) without writing its own id into it, so two holders could share the word; caught by checks/native_tests/seed_stream_fork_check.mojo (the word holds this process id after a takeover, in this process and in a forked child)
+checks/native_tests/seed_stream_fork_check.mojo	core/sabotage/seed_stream_fork_takeover_keeps_holder.patch
+# seed-stream-nested-one-seed: ensemble/ensemble_member.mojo _seed_unit draws each nested fit's seeds and sets none of them, so every fit of a meta-estimator's nested estimator keeps the one seed its plan was packed with (the classes of a OneVsRest, the folds of a calibration, the rounds of an RFE, a stack's fits share it); caught by tests/native/random_stream_nested_check.mojo (each class's decision and each member's predict against its own twin integer)
+tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_nested_one_seed.patch
+# seed-stream-bag-meta-one-seed: ensemble/ensemble_member.mojo _fit_bag gives a Bagging over a meta-estimator with RandomStreams below it no keys, so every member's fits below take the stream's packed integer (0: it is never drawn); caught by tests/native/random_stream_nested_check.mojo test_bagging_over_a_meta_base (its fit against the same Bagging over tree(random_state=0))
+tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_bag_meta_one_seed.patch
+# sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:335 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
+# C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
+checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch

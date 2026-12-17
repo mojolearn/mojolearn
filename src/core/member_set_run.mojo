@@ -166,10 +166,9 @@ struct MemberSetRun(Movable):
     # is read during FIT only).
     var given: List[Int]
     var given_dtype: List[Int]
-    # PER-MEMBER FIT OPTION WORDS (audit-p3-e0b SHARED NEED L, applied by lane W2-CORE): member u's fit reads
-    # `options[u]` with MEMBER_FIT_OPTIONS (a nested forest's class_weight='balanced' under a META: its FIT option word
-    # 1, lane M-TREES); empty (every caller until the ensemble side hands them): no option words, as before
-    var options: List[List[Float64]]
+    # (A member's fit option words are its plan's `fit_options`, read in `_member_set_unit`; the per-member
+    # `options` list and its `set_options` had no caller and went, 2026-12-16: a fit's seed words travel in its plan
+    # copy's words.)
 
     def __init__(out self, x: Int, rows: Int, cols: Int, y_dtype: Int, index_dtype: Int):
         self.plans = List[MemberPlan]()
@@ -210,17 +209,9 @@ struct MemberSetRun(Movable):
         self.seconds = List[Float64]()
         self.given = List[Int]()
         self.given_dtype = List[Int]()
-        self.options = List[List[Float64]]()
 
     def count(self) -> Int:
         return len(self.plans)
-
-    def set_options(mut self, u: Int, var words: List[Float64]):
-        """Member u's fit option words (audit-p3-e0b L): handed to its FIT with MEMBER_FIT_OPTIONS. Once per member per
-        construction of the set."""
-        while len(self.options) <= u:  # small-loop(the members of one set, once)
-            self.options.append(List[Float64]())
-        self.options[u] = words^
 
     def add(mut self, var plan: MemberPlan, target: Int, weights: Int, row_draw: Int, row_count: Int,
             column_draw: Int, column_count: Int, tests: UInt8, borrows: UInt8, gil_free: UInt8):
@@ -693,12 +684,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                 call.y_given = MemberMatrix(Int(given_part.unsafe_ptr()), n, run[].y_cols, MEMBER_F64)
             if w_address != 0:
                 call.weights = MemberMatrix(w_address, n, 1)
-        if u < len(run[].options) and len(run[].options[u]) > 0:
-            # member u's own fit option words (audit-p3-e0b L); one length test for every other member
-            call.flags |= MEMBER_FIT_OPTIONS
-            call.params = Int(run[].options[u].unsafe_ptr())
-            call.param_count = len(run[].options[u])
-        elif len(run[].plans[u].fit_options) > 0:
+        if len(run[].plans[u].fit_options) > 0:
             # audit doors-meta G (P3 a): a NESTED estimator's own fit option words, carried by its plan from its
             # construction (ensemble/meta_admit.mojo `meta_nested_carry`), as its standalone fit hands them
             # (core/member_host_door.mojo `_fit_steps`); one length test for every other member
