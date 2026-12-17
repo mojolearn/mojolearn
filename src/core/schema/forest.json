@@ -46,7 +46,7 @@
       "fit_flag": "ensemble/forest_member_run.mojo FM_FIT_FLAGS_C",
       "slots": {
         "head": 13,
-        "count": 16,
+        "count": 18,
         "count_word": 12
       },
       "fixed": {
@@ -161,7 +161,7 @@
           "text_read": "float",
           "default": 0.0,
           "pack": {
-            "append_slot": true
+            "slot": 16
           },
           "kind_texts": [
             "",
@@ -187,20 +187,30 @@
         },
         {
           "name": "max_leaf_nodes",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "number",
+          "truncate": true,
           "default": null,
-          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored.",
+          "none": -1,
+          "pack": {
+            "slot": 17
+          },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
             "",
-            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct",
-          "value": "None",
-          "doc": "Refused by name: scikit-learn's best-first growth to exactly k leaves is not available here."
+          "min": {
+            "value": 2.0,
+            "inclusive": true,
+            "text": "The 'max_leaf_nodes' parameter of {estimator} must be an int in the range [2, inf) or None. Got {repr} instead."
+          },
+          "stage": "fit_xy",
+          "value": "int|None",
+          "note": "RF slot 17 (-1 for None), read by ensemble/mojolearn_rf_run.mojo `_rf_max_leaf_nodes` and its host twin: best-first growth (ensemble/best_first.mojo), independent of cuML's max_leaves (slot 5); both set, the tighter binds.",
+          "doc": "Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows, is split first (ties: the earlier node). None grows level by level without a leaf limit."
         },
         {
           "name": "oob_score",
@@ -781,7 +791,7 @@
       "fit_flag": "ensemble/forest_member_run.mojo FM_FIT_FLAGS_C",
       "slots": {
         "head": 13,
-        "count": 16,
+        "count": 18,
         "count_word": 12
       },
       "fixed": {
@@ -898,7 +908,7 @@
           "text_read": "float",
           "default": 0.0,
           "pack": {
-            "append_slot": true
+            "slot": 16
           },
           "kind_texts": [
             "",
@@ -924,20 +934,30 @@
         },
         {
           "name": "max_leaf_nodes",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "number",
+          "truncate": true,
           "default": null,
-          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored.",
+          "none": -1,
+          "pack": {
+            "slot": 17
+          },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
             "",
-            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct",
-          "value": "None",
-          "doc": "Refused by name."
+          "min": {
+            "value": 2.0,
+            "inclusive": true,
+            "text": "The 'max_leaf_nodes' parameter of {estimator} must be an int in the range [2, inf) or None. Got {repr} instead."
+          },
+          "stage": "fit_xy",
+          "value": "int|None",
+          "note": "RF slot 17 (-1 for None), read by ensemble/mojolearn_rf_run.mojo `_rf_max_leaf_nodes` and its host twin: best-first growth (ensemble/best_first.mojo), independent of cuML's max_leaves (slot 5); both set, the tighter binds.",
+          "doc": "Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows, is split first (ties: the earlier node). None grows level by level without a leaf limit."
         },
         {
           "name": "oob_score",

@@ -784,9 +784,9 @@ def _read_params_object(obj):
                 and "max_leaf_nodes" in got and got["max_leaf_nodes"] is None and "max_leaves" in got:
             # smoke-fixes (2026-10-14; rf: "conflicting aliases for max_leaves: max_leaf_nodes and
             # max_leaves", which left "no parameter records"): ours' forests carry cuML's leaf cap
-            # as max_leaves and keep scikit-learn's max_leaf_nodes only to refuse it: any value but
-            # None raises (bindings/mojolearn/randomforest.py _RandomForestBase.__init__,
-            # _MAX_LEAF_NODES_WHY), so None is no setting and the cap is max_leaves alone (compared).
+            # as max_leaves and scikit-learn's max_leaf_nodes as best-first growth (2026-12-16,
+            # ensemble/best_first.mojo); None is no setting (level-order growth), so the cap is
+            # max_leaves alone (compared).
             got = dict(got)
             del got["max_leaf_nodes"]
             return lib, "get_params without the refusal-only max_leaf_nodes=None", got
