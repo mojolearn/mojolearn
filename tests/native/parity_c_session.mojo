@@ -12,11 +12,14 @@ the data), and every operation takes its tensors as ids by name (autograd/sessio
 autograd/session_op_admit.mojo). Driven through checks/native_tests/parity_c_common.mojo.
 
   check_conv               conv1d / 2d / 3d / transpose shapes, the square / tuple spellings' same bytes, 14 refusals
-  check_pool               pool shapes and admission (an ids x refused), 13 refusals
+  check_pool               pool shapes and admission (an ids x refused), max_pool2d / adaptive_max_pool1d
+                           return_indices values and indices by hand, 11 refusals
   check_resize_pad         interpolate / shuffle / pad shapes, pad's positional value == mode='constant' and the
-                           literal, reflect / replicate values, the interpolate refusals
+                           literal, reflect / replicate values, bicubic / trilinear / antialias of a constant, 5-D
+                           'nearest' values by hand, the interpolate refusals
   check_extra              sequence_mask / topk / gather / logsumexp / cross_entropy shapes and kinds, the refusals
-  check_rest               norms / prelu / mish / attention / positional encoding / losses shapes, the refusals
+  check_rest               norms / prelu / mish / attention (a value that is not the key) / positional encoding /
+                           losses shapes, smooth_l1 'none' and kl_div log_target values, the refusals
   check_flip_scatter       Session.flip refusals; scatter / segment shapes and refusals; non_max_suppression and
                            ScatterND refusals; attention refusals; lstm lengths and h_0 refusals; per-step loss
                            weights
@@ -404,14 +407,25 @@ def check_resize_pad() raises:
         k.put_int("size", 4)
         k.put_int("scale_factor", 2)
         refused_with(s_refusal(s, "interpolate", k), "give exactly one of size or scale_factor", "size and scale")
-        var modes: List[String] = ["bicubic", "trilinear", "cubic"]
-        var mwords: List[String] = ["mode 'bicubic' is not available", "mode 'trilinear' is not available",
-                                    "unknown mode 'cubic'"]
-        for c in range(3):  # small-loop(3 modes)
-            k = kw_int("x", vs if c == 1 else xs)
-            k.put_int("scale_factor", 2)
-            k.put_text("mode", modes[c])
-            refused_with(s_refusal(s, "interpolate", k), mwords[c], "interpolate mode " + modes[c])
+        # 'bicubic' (4-D) and 'trilinear' (5-D) resample: a constant input stays that constant (every filter's
+        # weights sum to 1), in torch's output shapes
+        k = kw_int("x", xs)
+        k.put_int("scale_factor", 2)
+        k.put_text("mode", "bicubic")
+        var bc = s_op(s, "interpolate", k)
+        _shape_is(s, bc, ints4(1, 2, 4, 6), "interpolate bicubic x2")
+        require(same64(s_numpy(s, bc), List[Float64](length=48, fill=1.0)), "interpolate bicubic of ones")
+        k = kw_int("x", vs)
+        k.put_int("scale_factor", 2)
+        k.put_text("mode", "trilinear")
+        var tl = s_op(s, "interpolate", k)
+        var w5t: List[Int] = [1, 1, 4, 4, 4]
+        _shape_is(s, tl, w5t, "interpolate trilinear x2")
+        require(same64(s_numpy(s, tl), List[Float64](length=64, fill=1.0)), "interpolate trilinear of ones")
+        k = kw_int("x", xs)
+        k.put_int("scale_factor", 2)
+        k.put_text("mode", "cubic")
+        refused_with(s_refusal(s, "interpolate", k), "unknown mode 'cubic'", "interpolate mode cubic")
         k = kw_int("x", xs)
         k.put_int("scale_factor", 2)
         k.put_bool("align_corners", False)
@@ -421,7 +435,13 @@ def check_resize_pad() raises:
         k.put_float("scale_factor", 0.5)
         k.put_text("mode", "bilinear")
         k.put_bool("antialias", True)
-        refused_with(s_refusal(s, "interpolate", k), "antialias=True is not available", "antialias")
+        # torch's antialiased bilinear halving of (2, 3): one output each, the triangle weights normalized (height
+        # 0.75 / 1.5 twice, width 0.75, 0.75, 0.25 over 1.75), so a constant 1 stays 1 to float32 rounding
+        var aa = s_op(s, "interpolate", k)
+        _shape_is(s, aa, ints4(1, 2, 1, 1), "interpolate antialias bilinear 0.5")
+        var aav = s_numpy(s, aa)
+        for i in range(len(aav)):  # small-loop(2 values)
+            require(abs(aav[i] - 1.0) <= 1.0e-6, "interpolate antialias of ones: " + shown(aav))
         k = kw_int("x", xs)
         k.put_int("size", 4)
         k.put_bool("recompute_scale_factor", True)
@@ -439,9 +459,34 @@ def check_resize_pad() raises:
         k.put_text("mode", "bilinear")
         refused_with(s_refusal(s, "interpolate", k), "mode 'bilinear' needs a 4-D input (N, C, H, W)",
                      "bilinear on 3-D")
+        # 'nearest' of a 5-D input (torch's): each output voxel reads input floor(o * in / out) along every axis.
+        # The (1, 1, 2, 2, 2) ramp [-.5 -.25 0 .25 .5 .75 1 -.5] doubled: out[d, h, w] = in[d / 2, h / 2, w / 2];
+        # size (2, 4, 4) keeps the depth: out[d, h, w] = in[d, h / 2, w / 2]
+        var r5: List[Int] = [1, 1, 2, 2, 2]
+        var ramp5 = s_ramp(s, r5)
+        var rv5 = s_numpy(s, ramp5)
+        k = kw_int("x", ramp5)
+        k.put_int("scale_factor", 2)
+        var n5 = s_op(s, "interpolate", k)
+        _shape_is(s, n5, w5t, "interpolate nearest of a 5-D input x2")
+        var want5 = List[Float64](length=64, fill=0.0)
+        for o in range(64):  # small-loop(64 outputs)
+            want5[o] = rv5[((o // 16) // 2) * 4 + (((o // 4) % 4) // 2) * 2 + (o % 4) // 2]
+        require(same64(s_numpy(s, n5), want5), "interpolate nearest 5-D x2 values: " + shown(s_numpy(s, n5)))
+        k = kw_int("x", ramp5)
+        put_ints(k, "size", ints3(2, 4, 4))
+        var n5s = s_op(s, "interpolate", k)
+        var w5s: List[Int] = [1, 1, 2, 4, 4]
+        _shape_is(s, n5s, w5s, "interpolate nearest of a 5-D input, size (2, 4, 4)")
+        var want5s = List[Float64](length=32, fill=0.0)
+        for o in range(32):  # small-loop(32 outputs)
+            want5s[o] = rv5[(o // 16) * 4 + (((o // 4) % 4) // 2) * 2 + (o % 4) // 2]
+        require(same64(s_numpy(s, n5s), want5s), "interpolate nearest 5-D size (2, 4, 4) values: "
+                + shown(s_numpy(s, n5s)))
         k = kw_int("x", vs)
         k.put_int("scale_factor", 2)
-        refused_with(s_refusal(s, "interpolate", k), "5-D inputs and mode 'trilinear' have no kernel", "5-D nearest")
+        k.put_text("mode", "bilinear")
+        refused_with(s_refusal(s, "interpolate", k), "use 'trilinear' for (N, C, D, H, W)", "bilinear on 5-D")
         k = kw_int("x", xs)
         put_ints(k, "size", ints1(4))
         refused_with(s_refusal(s, "interpolate", k), "size must have 2 values for a 4-D input, got 1", "size (4,)")
@@ -636,8 +681,29 @@ def check_rest() raises:
         mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
         mh.put_none("out_proj_bias")
-        refused_with(s_refusal(s, "multi_head_attention", mh), "key and value must be the same tensor",
-                     "key and value differ")
+        # key is not the query: cross-attention, whose in-projection is a pair
+        refused_with(s_refusal(s, "multi_head_attention", mh), "cross-attention (key is not query) takes "
+                     + "in_proj_weight as a pair", "cross-attention with one in_proj_weight")
+        # a value that is not the key (torch's): the key's shape, projected by the value columns
+        mh = kw_int("query", qq)
+        mh.put_int("key", qq)
+        mh.put_int("value", s_ramp(s, ints3(1, 3, 4)))
+        mh.put_int("num_heads", 2)
+        mh.put_int("in_proj_weight", w_in)
+        mh.put_none("in_proj_bias")
+        mh.put_int("out_proj_weight", w_out)
+        mh.put_none("out_proj_bias")
+        _shape_is(s, s_op(s, "multi_head_attention", mh), ints3(1, 3, 4), "multi_head_attention value not the key")
+        mh = kw_int("query", qq)
+        mh.put_int("key", qq)
+        mh.put_int("value", kk)
+        mh.put_int("num_heads", 2)
+        mh.put_int("in_proj_weight", w_in)
+        mh.put_none("in_proj_bias")
+        mh.put_int("out_proj_weight", w_out)
+        mh.put_none("out_proj_bias")
+        refused_with(s_refusal(s, "multi_head_attention", mh), "value must have the key's shape (1, 3, 4)",
+                     "value of another length")
         mh = kw_int("query", qq)
         mh.put_int("key", qq)
         mh.put_int("value", qq)
@@ -652,11 +718,16 @@ def check_rest() raises:
         var sr = kw_int("input", p)
         sr.put_int("target", t)
         sr.put_text("reduction", "none")
-        refused_with(s_refusal(s, "smooth_l1_loss", sr), "reduction='none' is not supported", "smooth_l1 none")
+        # reduction='none' (torch's): one loss per element; |0 - 1| = 1 is not below beta 1, so each is 1 - 0.5
+        var sl_none = s_op(s, "smooth_l1_loss", sr)
+        _shape_is(s, sl_none, ints2(3, 4), "smooth_l1 none")
+        require(same64(s_numpy(s, sl_none), List[Float64](length=12, fill=0.5)), "smooth_l1 none values")
         var kt = kw_int("input", p)
         kt.put_int("target", t)
         kt.put_bool("log_target", True)
-        refused_with(s_refusal(s, "kl_div", kt), "log_target=True is not supported", "kl_div log_target")
+        # log_target=True (torch's): exp(t) (t - x) = e (1 - 0) per element, 'mean' over the 12
+        var kl_lt = s_numpy(s, s_op(s, "kl_div", kt))
+        require(len(kl_lt) == 1 and abs(kl_lt[0] - 2.718281828459045) <= 1.0e-6, "kl_div log_target: " + shown(kl_lt))
     finally:
         pb_free(s)
 
