@@ -4,14 +4,15 @@
 """The `WordPiece` model of a tokenizer.json (Hugging Face tokenizers 0.22.2, src/models/wordpiece/mod.rs): greedy
 longest-match-first over each piece against the vocabulary.
 
-THE OPTIONS (`wordpiece_model`, after the pipeline reader's `model_vocab` and `model_unk`; an absent or null member
-takes the format's default):
+THE OPTIONS (`wordpiece_model`, after the pipeline reader's `model_vocab` and `model_unk`). The format's reader
+requires all four, none null (models/wordpiece/serialization.rs:62-103; its defaults "[UNK]", "##" and 100 are the
+builder's, mod.rs:42-50, never a file's), and so does this one:
 
   vocab                       {token: id} in the model's SpellingTable (tokenizer/token_model.mojo)
-  unk_token                   "[UNK]"; a vocabulary without it refuses the encode of a piece that needs it, as the
-                              format's model refuses it
-  continuing_subword_prefix   "##" (TokenModel.prefix): the spelling of a match that does not start its piece
-  max_input_chars_per_word    100 (TokenModel.max_chars): a piece of more characters is the unk token alone
+  unk_token                   a vocabulary without it refuses the encode of a piece that needs it, as the format's
+                              model refuses it (mod.rs:226-233, MissingUnkToken)
+  continuing_subword_prefix   TokenModel.prefix: the spelling of a match that does not start its piece
+  max_input_chars_per_word    TokenModel.max_chars: a piece of more characters is the unk token alone
 
 THE ALGORITHM (`wordpiece_append`), per piece: from start 0, the longest vocabulary entry the bytes from the start
 begin with (spelled with the prefix when start > 0) is taken, and the walk goes on after it; when no entry matches at
@@ -30,34 +31,32 @@ matches are found at the first candidates. Serial by nature within one piece (ea
 match); the pipeline runs the pieces on every core (tokenizer/pipeline.mojo `pipeline_ids`).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_member, json_number_int
-from tokenizer.token_model import TokenModel, UNK_NONE, UNK_ABSENT
+from tokenizer.token_model import TokenModel
+
+
+def _required(doc: JsonDoc, model: Int, key: String, kind: Int, what: String) raises -> Int:
+    """A member the format's reader requires (models/wordpiece/serialization.rs:62-103: the four fields, none
+    defaulted, none null)."""
+    var v = json_member(doc, model, key)
+    if v < 0 or doc.kind[v] == JSON_NULL:
+        raise Error("ValueError: tokenizer: model WordPiece lacks " + key + ", which the format requires")
+    if doc.kind[v] != kind:
+        raise Error("TypeError: tokenizer: model WordPiece " + key + " must be " + what)
+    return v
 
 
 def wordpiece_model(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
     """The model's options (its vocabulary and unk_token read by the pipeline reader before)."""
-    var limit = json_member(doc, model, "max_input_chars_per_word")
-    m.max_chars = 100
-    if limit >= 0 and doc.kind[limit] != JSON_NULL:
-        if doc.kind[limit] != JSON_NUMBER:
-            raise Error("TypeError: tokenizer: model WordPiece max_input_chars_per_word must be an integer")
-        m.max_chars = json_number_int(doc, limit)
-        if m.max_chars < 0:
-            raise Error("ValueError: tokenizer: model WordPiece max_input_chars_per_word is negative")
-    var prefix = json_member(doc, model, "continuing_subword_prefix")
+    var limit = _required(doc, model, String("max_input_chars_per_word"), JSON_NUMBER, String("an integer"))
+    m.max_chars = json_number_int(doc, limit)
+    if m.max_chars < 0:
+        raise Error("ValueError: tokenizer: model WordPiece max_input_chars_per_word is negative")
+    var prefix = _required(doc, model, String("continuing_subword_prefix"), JSON_STRING, String("a string"))
     m.prefix = List[UInt8]()
-    if prefix < 0 or doc.kind[prefix] == JSON_NULL:
-        m.prefix = [35, 35]  # "##"
-    elif doc.kind[prefix] != JSON_STRING:
-        raise Error("TypeError: tokenizer: model WordPiece continuing_subword_prefix must be a string")
-    else:
-        var b = doc.text[prefix].as_bytes()
-        for i in range(len(b)):  # small-loop(the prefix's bytes)
-            m.prefix.append(b[i])
-    if m.unk_id == UNK_NONE:
-        # the format's default unk_token "[UNK]" (`model_unk` saw no member)
-        var unk: List[UInt8] = [91, 85, 78, 75, 93]
-        var id = m.vocab.find(Span(unk))
-        m.unk_id = id if id >= 0 else UNK_ABSENT
+    var b = doc.text[prefix].as_bytes()
+    for i in range(len(b)):  # small-loop(the prefix's bytes)
+        m.prefix.append(b[i])
+    _ = _required(doc, model, String("unk_token"), JSON_STRING, String("a string"))  # its id: `model_unk`
 
 
 def _unk(m: TokenModel, mut ids: List[Int]) raises:

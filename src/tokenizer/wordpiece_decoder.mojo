@@ -4,8 +4,8 @@
 """The `WordPiece` decoder step of a tokenizer.json (Hugging Face tokenizers 0.22.2, src/decoders/wordpiece.rs) and
 its `cleanup` body, which the CTC decoder also applies.
 
-THE OPTIONS (`wordpiece_decoder_from_json`, on the TextStep DEC_WORDPIECE): text the prefix ("##" when absent or
-null), flag_a cleanup (true when absent or null).
+THE OPTIONS (`wordpiece_decoder_from_json`, on the TextStep DEC_WORDPIECE): text the prefix, flag_a cleanup; the
+format's reader requires both.
 
 THE STEP (`wordpiece_decode`), per token of the chain, in order: every token but the first loses its prefix when it
 starts with it (the first occurrence, which is at its start; an empty prefix starts every token, so nothing is taken
@@ -22,25 +22,27 @@ from tokenizer.step_types import TextStep, TokenTexts, DEC_WORDPIECE
 
 
 def wordpiece_decoder_from_json(doc: JsonDoc, node: Int) raises -> TextStep:
+    """The step's options: prefix and cleanup, both required as the format's reader requires them
+    (decoders/wordpiece.rs:7-13, plain fields with no serde default; "##" and true are its Default, never a file's)."""
     var step = TextStep(DEC_WORDPIECE)
-    step.text = [35, 35]  # "##"
     var p = json_member(doc, node, "prefix")
-    if p >= 0 and doc.kind[p] != JSON_NULL:
-        if doc.kind[p] != JSON_STRING:
-            raise Error("TypeError: tokenizer: decoder WordPiece prefix must be a string")
-        step.text = List[UInt8]()
-        var b = doc.text[p].as_bytes()
-        for i in range(len(b)):  # small-loop(the prefix's bytes)
-            step.text.append(b[i])
-    step.flag_a = True
+    if p < 0 or doc.kind[p] == JSON_NULL:
+        raise Error("ValueError: tokenizer: decoder WordPiece lacks prefix, which the format requires")
+    if doc.kind[p] != JSON_STRING:
+        raise Error("TypeError: tokenizer: decoder WordPiece prefix must be a string")
+    step.text = List[UInt8]()
+    var b = doc.text[p].as_bytes()
+    for i in range(len(b)):  # small-loop(the prefix's bytes)
+        step.text.append(b[i])
     var c = json_member(doc, node, "cleanup")
-    if c >= 0 and doc.kind[c] != JSON_NULL:
-        if doc.kind[c] == JSON_TRUE:
-            step.flag_a = True
-        elif doc.kind[c] == JSON_FALSE:
-            step.flag_a = False
-        else:
-            raise Error("TypeError: tokenizer: decoder WordPiece cleanup must be a bool")
+    if c < 0 or doc.kind[c] == JSON_NULL:
+        raise Error("ValueError: tokenizer: decoder WordPiece lacks cleanup, which the format requires")
+    if doc.kind[c] == JSON_TRUE:
+        step.flag_a = True
+    elif doc.kind[c] == JSON_FALSE:
+        step.flag_a = False
+    else:
+        raise Error("TypeError: tokenizer: decoder WordPiece cleanup must be a bool")
     return step^
 
 

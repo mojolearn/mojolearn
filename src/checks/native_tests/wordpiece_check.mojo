@@ -177,10 +177,10 @@ def _unit_normalizer() raises:
 
 
 def _pieces(p: Pieces) -> List[String]:
-    var out = List[String]()
+    var found = List[String]()
     for k in range(p.count()):  # small-loop(a few pieces)
-        out.append(String(StringSlice(unsafe_from_utf8=Span(p.text)[p.starts[k] : p.end(k)])))
-    return out^
+        found.append(String(StringSlice(unsafe_from_utf8=Span(p.text)[p.starts[k] : p.end(k)])))
+    return found^
 
 
 def _same_pieces(got: List[String], want: List[String], what: String) raises:

@@ -31,12 +31,12 @@ comptime NFC_CASES = 10
 
 def _hex(b: List[UInt8]) -> String:
     var digits = String("0123456789ABCDEF").as_bytes()
-    var out = String()
+    var shown = String()
     for i in range(len(b)):  # small-loop(the bytes of one short text)
         if i > 0:
-            out += " "
-        out += chr(Int(digits[Int(b[i]) >> 4])) + chr(Int(digits[Int(b[i]) & 15]))
-    return out^
+            shown += " "
+        shown += chr(Int(digits[Int(b[i]) >> 4])) + chr(Int(digits[Int(b[i]) & 15]))
+    return shown^
 
 
 def _expect(given: List[UInt8], want: List[UInt8], label: String) raises:

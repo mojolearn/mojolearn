@@ -89,13 +89,13 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 
 | step | options | module |
 | --- | --- | --- |
-| model `WordPiece` | `vocab`, `unk_token` (`[UNK]`), `continuing_subword_prefix` (`##`), `max_input_chars_per_word` (100); a model without `type` whose fields are these | `wordpiece.mojo` |
-| normalizer `BertNormalizer` | `clean_text`, `handle_chinese_chars`, `strip_accents` (null follows `lowercase`), `lowercase` | `text_normalize.mojo` |
+| model `WordPiece` | `vocab`, `unk_token`, `continuing_subword_prefix`, `max_input_chars_per_word`, all required; a model without `type` that has the four | `wordpiece.mojo` |
+| normalizer `BertNormalizer` | `clean_text`, `handle_chinese_chars`, `lowercase` (required), `strip_accents` (absent or null follows `lowercase`) | `text_normalize.mojo` |
 | pre-tokenizer `BertPreTokenizer` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `Whitespace` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `WhitespaceSplit` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `Punctuation` | `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`) | `split_pretokenize.mojo` |
-| decoder `WordPiece` | `prefix` (`##`), `cleanup` (true) | `wordpiece_decoder.mojo` |
+| decoder `WordPiece` | `prefix`, `cleanup`, both required | `wordpiece_decoder.mojo` |
 | post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep` | `post_process.mojo` |
 
 A file's stored `truncation` and `padding` are not read: as in transformers they belong to a call, and encode has no

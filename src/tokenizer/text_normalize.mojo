@@ -4,9 +4,9 @@
 """The `BertNormalizer` step of a tokenizer.json (Hugging Face tokenizers 0.22.2, src/normalizers/bert.rs) and the
 general bodies it composes, each usable by any other step.
 
-THE OPTIONS (`bert_normalizer_from_json`; an absent or null member takes the format's default), on the TextStep
-(tokenizer/step_types.mojo NORM_BERT): flag_a clean_text (true), flag_b handle_chinese_chars (true), flag_c
-lowercase (true), number strip_accents (-1 null, the default, follows lowercase; 0 false; 1 true).
+THE OPTIONS (`bert_normalizer_from_json`; the format's reader requires the three bools, bert.rs:49-62, and takes an
+absent strip_accents as null), on the TextStep (tokenizer/step_types.mojo NORM_BERT): flag_a clean_text, flag_b
+handle_chinese_chars, flag_c lowercase, number strip_accents (-1 null: follows lowercase; 0 false; 1 true).
 
 THE STEP (`bert_normalize`), each part over the whole text, in this order:
 
@@ -44,10 +44,11 @@ comptime STRIP_ACCENTS_FOLLOW = -1
 """strip_accents null: follow lowercase."""
 
 
-def _bool_option(doc: JsonDoc, step: Int, key: String, default: Bool) raises -> Bool:
+def _bool_option(doc: JsonDoc, step: Int, key: String) raises -> Bool:
+    """A bool the format's reader requires (normalizers/bert.rs:49-62: a plain bool field, no serde default)."""
     var v = json_member(doc, step, key)
     if v < 0 or doc.kind[v] == JSON_NULL:
-        return default
+        raise Error("ValueError: tokenizer: normalizer BertNormalizer lacks " + key + ", which the format requires")
     if doc.kind[v] == JSON_TRUE:
         return True
     if doc.kind[v] == JSON_FALSE:
@@ -56,11 +57,12 @@ def _bool_option(doc: JsonDoc, step: Int, key: String, default: Bool) raises -> 
 
 
 def bert_normalizer_from_json(doc: JsonDoc, node: Int, mut tables: StepTables) raises -> TextStep:
-    """The step's options (the format's defaults: true, true, null, true); the tables it reads loaded once."""
+    """The step's options (clean_text, handle_chinese_chars and lowercase required; strip_accents absent or null
+    follows lowercase); the tables it reads loaded once."""
     var step = TextStep(NORM_BERT)
-    step.flag_a = _bool_option(doc, node, String("clean_text"), True)
-    step.flag_b = _bool_option(doc, node, String("handle_chinese_chars"), True)
-    step.flag_c = _bool_option(doc, node, String("lowercase"), True)
+    step.flag_a = _bool_option(doc, node, String("clean_text"))
+    step.flag_b = _bool_option(doc, node, String("handle_chinese_chars"))
+    step.flag_c = _bool_option(doc, node, String("lowercase"))
     step.number = STRIP_ACCENTS_FOLLOW
     var v = json_member(doc, node, "strip_accents")
     if v >= 0 and doc.kind[v] != JSON_NULL:
@@ -180,6 +182,26 @@ def drop_nonspacing_marks_bytes(tables: StepTables, text: Span[UInt8, _], mut ds
     return first_kept
 
 
+def nfd_valid_runs(tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
+    """The canonical decomposition of every run of well-formed characters, appended to `dst`; a byte that starts no
+    character is kept as it is between them (encode_bytes reads any bytes; a text is one run). One pass."""
+    var n = len(text)
+    var run = 0
+    var i = 0
+    while i < n:  # small-loop(the bytes of one text: one pass)
+        var c = char_at(text, i)
+        if c[0] < 0:
+            if run < i:
+                var part = normalize_form[False, False](tables.forms, text[run:i])
+                dst.extend(Span(part))
+            dst.append(text[i])
+            run = i + 1
+        i += c[1]
+    if run < n:
+        var part = normalize_form[False, False](tables.forms, text[run:n])
+        dst.extend(Span(part))
+
+
 def lowercase_bytes(tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
     """Every character replaced by its full lowercase (a byte that starts no character is kept as it is)."""
     var i = 0
@@ -235,7 +257,8 @@ def bert_normalize_general(step: TextStep, tables: StepTables, text: Span[UInt8,
         cjk_space_bytes(Span(cur), stage)
         cur = stage^
     if bert_strips(step) and not _is_ascii(Span(cur)):
-        var decomposed = normalize_form[False, False](tables.forms, Span(cur))
+        var decomposed = List[UInt8](capacity=len(cur) + 8)
+        nfd_valid_runs(tables, Span(cur), decomposed)
         var stage = List[UInt8](capacity=len(decomposed))
         if not drop_nonspacing_marks_bytes(tables, Span(decomposed), stage) and first_kept:
             first_kept = False
