@@ -2024,6 +2024,14 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
             (void)ml_core_text("mojolearn_result_get", rc);
             return NULL;
         }
+        if (rank == 0 && cols > 0) {
+            /* ONE text: its bytes less the one NUL that ends it, a NUL inside kept (decode's text may hold one; the
+             * split at NULs gave its pieces as a list) */
+            size_t n = (size_t)cols - (buf[cols - 1] == '\0' ? 1 : 0);
+            lean_object *one = lean_mk_string_from_bytes(buf, n);
+            free(buf);
+            return ml_v_obj(V_TEXT, one);
+        }
         lean_object *texts = ml_texts_of(buf, cols);
         free(buf);
         if (rank == 0 && lean_array_size(texts) == 1) {
