@@ -286,8 +286,12 @@ def hf_tok_merge_pairs(items: List[String], sizes: List[Int64], mut lefts: List[
     rights.reserve(len(items) // 2)
     for k in range(len(items)):  # driver-loop: over the merge pairs' items (the model definition, read once)
         var size = Int(sizes[k])
-        var item = List[UInt8](capacity=max(size, 1))
         var view = items[k].as_bytes()
+        if size < 0 or size > len(view):
+            # lane w464 (2026-12-17): one compare per part, at construction: the declared size is held to the
+            # part's bytes before the copy below reads them (and before it reserves by it)
+            raise Error("ValueError: tokenizer merge part " + String(k) + " declares more bytes than it holds")
+        var item = List[UInt8](capacity=max(size, 1))
         for i in range(size):  # small-loop(the bytes of one merge part)
             item.append(view[i])
         if k % 2 == 0:
