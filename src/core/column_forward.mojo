@@ -58,6 +58,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.device_route import DEVICE_CPU, VENDOR_CPU
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
+    MEMBER_ROUTE_SABOTAGE_CPU_SELF,
 )
 from core.package_version_read import schema_hash  # this library's schema word, read at run time (no generated module)
 # lane meta-cross (wave 6): the process-wide last-refusal slot, read by `column_forward_clone` / `column_forward_free`
@@ -359,22 +360,33 @@ def column_forward_entry(which: Int, name: StaticString, abi_version: Int,
 
 def column_forward_available(abi_version: Int) -> Bool:
     """Whether the CPU column's library is beside this GPU library and opens (a capability question: the devices a
-    library serves). False in the CPU library. Once per question; the open is kept."""
+    library serves). False in the CPU library. Once per question; the open is kept. (The slot's first creation may
+    raise: the question then answers False, with `column_forward_cpu_refusal`'s words; compile round 2026-12-10.)"""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
-    try:  # (the slot's first creation may raise: a capability question then answers False; compile round 2026-12-10)
+    return column_forward_cpu_refusal(abi_version).byte_length() == 0
+
+
+def column_forward_cpu_refusal(abi_version: Int) -> String:
+    """Empty when the CPU column's library is beside this GPU library and opens, else the words of its refusal (which
+    file was looked for, and where; the open's kept refusal). Empty in the CPU library (it forwards nothing). Asked by
+    `column_forward_available` and by the verify before a lane of the CPU route (core/verify_run.mojo `_outcome_run`);
+    once per question, the open kept."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return String("")
+    try:
         var slot = _SLOT.get_or_create_ptr()
         var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
         shared_slot_lock(lock)
-        var ok = True
+        var words = String("")
         try:
             _ensure_open(slot, abi_version, COLUMN_FORWARD_CPU)
-        except:
-            ok = False
+        except problem:
+            words = String(problem)
         shared_slot_unlock(lock)
-        return ok
-    except:
-        return False
+        return words^
+    except problem:
+        return String(problem)
 
 
 def column_forward_identical_available(abi_version: Int) -> Bool:
@@ -401,8 +413,8 @@ def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
     """Whether a call's named values ask `device='cpu'` (a TEXT value "cpu" under the key "device"): read only on a
     refused call of a GPU library (the C root's construction and function entries), never on the success path. A
     scan of the call's few keys; False in the CPU library and for positional values (keys NULL)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return False
+    comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_SABOTAGE_CPU_SELF:
+        return False  # (MEMBER_ROUTE_SABOTAGE_CPU_SELF: the planted fault ignores the forward; off in every build)
     return column_forward_named_device(n, keys, kinds, texts) == "cpu"
 
 

@@ -208,6 +208,13 @@ from core.verify_batch_shards import batch_source_rows_write
 from core.resident_scope import resident_open, resident_close  # lane doors-device (P1): a resident lane's scope
 from core.resident_scope import resident_stats  # doors-device-audit: the resident lane ran inside its scope
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # doors-device-audit: the CPU column keeps nothing
+# THE CPU ROUTE (2026-12-17): a lane made with device='cpu' runs on a GPU column through its C functions' forward to the
+# CPU column's library beside it (VerifyLane.cpu_route; `_made`, `_roundtrip_check`, `_outcome_run`)
+from core.verify_types import VERIFY_CPU_ROUTE_NONE, VERIFY_CPU_ROUTE_REPEAT
+from core.column_forward import (
+    COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_ABI_VERSION, column_forward_owned, column_forward_cpu_refusal,
+)
+from core.member_route_rule import member_route_column_name
 from core.member_schema_types import SCHEMA_VALUE_BOOL
 # lane leftovers3: the loopback peer (Worker's lane: a Coordinator's run and a Worker's run in two host tasks)
 from std.atomic import Atomic, Ordering
@@ -1216,6 +1223,19 @@ def _made(name: String, keys: List[String], values: List[SchemaValue]) raises ->
         raise Error("RuntimeError: " + _WORDS + "mojolearn_estimator_new_named answered family " + String(family)
             + " for " + name + ", and the state it made is of family " + String(own) + ": a caller's later calls of "
             + "the state name the family it was answered")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # THE CPU ROUTE (2026-12-17): device='cpu' asked of this GPU library must be made by the CPU column's library
+        # beside it (its C functions forward the construction). Its bits equal this column's by design, so only the
+        # state's recorded library tells a forward from a GPU library that answered device='cpu' itself (device=
+        # recorded and not obeyed). A scan of the construction's few keys, a GPU column's verify only
+        if _asks_device_cpu(keys, values):
+            var library = member_state_find(handle)[].library
+            if library != COLUMN_FORWARD_CPU_LIBRARY:
+                _free_handle(handle)
+                raise Error("ValueError: " + _WORDS + name + " was made with device='cpu', and this "
+                    + member_route_column_name() + " library made it itself (its state's library word "
+                    + String(library) + "; the CPU column's library is " + String(COLUMN_FORWARD_CPU_LIBRARY)
+                    + "): device='cpu' was recorded and not obeyed")
     return handle
 
 
@@ -3715,8 +3735,18 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
                 raise Error("ValueError: " + _WORDS + lane_name + ": the model file of " + found[].record.name
                     + " declares '" + skip[k] + "' not held, which no documented load contract of the class lists "
                     + "as one a saved model may leave out: the file loses a fitted attribute")
-        again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
-        want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)
+        if column_forward_owned(entry[].library):
+            # THE CPU ROUTE on a GPU column: the fitted state is the CPU column's library's (made with device='cpu'), so
+            # its file must load into that library again (the load forwards by the file's device), and only that
+            # library's code reads its state: the file digest below (this library's member code) is the CPU column's
+            # twin lane's check; the byte-for-byte second save below, through the C functions, is this one's
+            if found[].library != entry[].library:
+                raise Error("ValueError: " + _WORDS + lane_name + ": the model file of a state made with device='cpu' "
+                    + "loaded into library word " + String(found[].library) + ", not the CPU column's library ("
+                    + String(entry[].library) + "): the file's device was recorded and not obeyed")
+        else:
+            again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
+            want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)
         if again.whole != want.whole:
             # the failure path only: each member's own digest on both sides, to name what the file lost
             again = member_file_digest(found[].plan, found[].record, found[].state, skip, True)
@@ -4553,10 +4583,24 @@ def _is_gpu_only_here(lane: VerifyLane) -> Bool:
     return lane.gpu_only and MEMBER_ROUTE_DEVICE == DEVICE_CPU
 
 
-def _is_cpu_column_here(lane: VerifyLane) -> Bool:
-    """audit verify-cover2 (VerifyLane.cpu_column): a lane of the CPU route (a CPU-only class, or device='cpu'), on a
-    GPU column (one Bool and one compile-time compare a lane)."""
-    return lane.cpu_column and MEMBER_ROUTE_DEVICE != DEVICE_CPU
+def _is_cpu_repeat_here(lane: VerifyLane) -> Bool:
+    """VerifyLane.cpu_route REPEAT on the CPU column: the lane is its same_as twin but for device='cpu', which is this
+    library's own column, so it would only repeat the twin (one Int compare and one compile-time constant a lane)."""
+    return lane.cpu_route == VERIFY_CPU_ROUTE_REPEAT and MEMBER_ROUTE_COLUMN_HOST
+
+
+def _is_cpu_forward_here(lane: VerifyLane) -> Bool:
+    """VerifyLane.cpu_route on a GPU column: the lane's device='cpu' states are made through the C functions' forward to
+    the CPU column's library beside this one (one Int compare and one compile-time constant a lane)."""
+    return lane.cpu_route != VERIFY_CPU_ROUTE_NONE and not MEMBER_ROUTE_COLUMN_HOST
+
+
+def _asks_device_cpu(keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether a construction's named values hold device='cpu' (a scan of its few keys)."""
+    for i in range(min(len(keys), len(values))):  # small-loop(a construction's named values: a few)
+        if keys[i] == "device" and values[i].kind == SCHEMA_VALUE_TEXT and values[i].text == "cpu":
+            return True
+    return False
 
 
 def _needs_float64_here(lane: VerifyLane) -> Bool:
@@ -4717,14 +4761,25 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
         _free_handle(pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its kernels exist on a GPU column only, and this library is the CPU column"))
-    if _is_cpu_column_here(lane):
-        # audit verify-cover2: a GPU library's C entries forward this class to the CPU column's library; the CPU
-        # column's verify compares the lane
+    if _is_cpu_repeat_here(lane):
+        # THE CPU ROUTE: on the CPU column device='cpu' is the library's own, so the lane would run its twin again;
+        # every GPU column runs it through the forward
         _free_handle(pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
-                             String("it runs on the CPU route (a class served on the CPU only, or device='cpu': a "
-                                    + "GPU library forwards it to the CPU column's library), and this library is a GPU "
-                                    + "column"))
+                             String("on the CPU column it would repeat lane '") + lane.same_as
+                             + "' (only device='cpu' differs, and the CPU is this library's own column); every GPU "
+                             + "column runs it through its C functions' forward to the CPU column's library")
+    if _is_cpu_forward_here(lane):
+        # THE CPU ROUTE on a GPU column: its device='cpu' states are made by the CPU column's library beside this one;
+        # an install without that library cannot serve device='cpu', and says so (a red lane, never skipped). One
+        # check per such lane (the open is kept for the process)
+        var absent = column_forward_cpu_refusal(COLUMN_FORWARD_ABI_VERSION)
+        if absent.byte_length() > 0:
+            _free_handle(pending)
+            return VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(),
+                                 String("RuntimeError: ") + _WORDS + lane.name + " makes a state with device='cpu', "
+                                 + "which this " + member_route_column_name() + " library serves through the CPU "
+                                 + "column's library beside it, and this install has none: " + absent)
     if lane.refusal_cpu_only and MEMBER_ROUTE_DEVICE != DEVICE_CPU:
         # lane verify-in-core round 2 (VerifyLane.refusal_cpu_only): the CPU library's refusal; a GPU column serves it
         _free_handle(pending)
@@ -4812,10 +4867,12 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
     deferred = True
     kept = 0
     try:
-        if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _is_cpu_column_here(lane)
-                or _needs_float64_here(lane) or lane.builds() or lane.resident):
+        if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _is_cpu_repeat_here(lane)
+                or _is_cpu_forward_here(lane) or _needs_float64_here(lane) or lane.builds() or lane.resident):
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread; a
-            # resident lane runs whole inside its scope on the calling thread (its round trip with it)
+            # resident lane runs whole inside its scope on the calling thread (its round trip with it); a lane whose
+            # states the CPU column's library makes (THE CPU ROUTE on a GPU column: that library's locks, not this
+            # library's capability mask, decide its threads) runs in the serial pass
             return VerifyOutcome()
         var index = _class_index(_lane_index(lane))
         if index < 0 or schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
