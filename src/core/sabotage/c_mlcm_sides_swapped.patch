@@ -1,12 +1,14 @@
 diff --git a/metrics/metrics_fn_cls.mojo b/metrics/metrics_fn_cls.mojo
 --- a/metrics/metrics_fn_cls.mojo
 +++ b/metrics/metrics_fn_cls.mojo
-@@ -444,7 +444,7 @@
+@@ -517,6 +517,8 @@
      var res = FnOut()
      var matrix = res.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)
      var head = _Head()
--    _run(a, q, CLS_MLCM, t, p, pair.w, order.count(), k, 0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)
+-    _run_pair(a, q, CLS_MLCM, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), order.count(), k,
+-              0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)
++    var t = List[Int32]()
++    var p = List[Int32]()
++    fn_pair_codes(pair, rank, t, p)
 +    _run(a, q, CLS_MLCM, p, t, pair.w, order.count(), k, 0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)  # SABOTAGE coverage-c-mlcm-sides-swapped (lane coverage, 2026-12-08): multilabel_confusion_matrix counts with y_true and y_pred exchanged (false positives and negatives swap; every column)
      return res.mint()
-
-
