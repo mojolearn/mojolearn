@@ -693,10 +693,13 @@ static char *ml_text(const mxArray *a, const char *what) {
 /* `n` UTF-8 bytes as a MATLAB char row (invalid bytes as U+FFFD). */
 static mxArray *ml_str(const char *s, size_t n) {
 #ifdef ML_OCTAVE
-    char *t = (char *)mxMalloc(n + 1);
-    if (n) memcpy(t, s, n);
-    t[n] = '\0';
-    return mxCreateString(t);
+    /* the n bytes as held (Octave's mxChar is char), a NUL among them kept: mxCreateString's strlen cut the text at
+     * its first NUL */
+    if (n == 0) return mxCreateString("");  /* ('' as before: 0 x 0) */
+    mwSize dims[2] = {1, (mwSize)n};
+    mxArray *a = mxCreateCharArray(2, dims);
+    if (n) memcpy(mxGetChars(a), s, n);
+    return a;
 #else
     mxChar *units = (mxChar *)mxMalloc(sizeof(mxChar) * (n + 1));
     size_t m = 0;
@@ -2518,9 +2521,10 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
         else if (cols > 0) rc = ml_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         if (rank == 0) {
-            /* adapters3 (wire6 W6-3): a TEXT field of rank 0 is ONE char row (Sequential.layers' layer name) */
-            size_t n = 0;
-            while ((int64_t)n < cols && buf[n] != '\0') n++;
+            /* adapters3 (wire6 W6-3): a TEXT field of rank 0 is ONE char row (Sequential.layers' layer name): its bytes
+             * less the one NUL that ends it, a NUL inside kept (decode's text may hold one; it was cut at its first) */
+            size_t n = cols > 0 ? (size_t)cols : 0;
+            if (n > 0 && buf[n - 1] == '\0') n--;
             return ml_str(buf, n);
         }
         return ml_split(buf, cols);
