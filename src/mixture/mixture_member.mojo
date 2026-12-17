@@ -172,9 +172,9 @@ comptime _XC_BLOCK = MEMBER_BLOCK_FAMILY + 8
 comptime _XC_WARM = MEMBER_BLOCK_FAMILY + 47
 comptime _SEED_LOW63 = 0x7FFFFFFFFFFFFFFF
 comptime _TEXT_SAMPLE_EXT = ("NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with "
-    + "the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)")
+    + "the other options does not sample; fit with the default options to sample")
 comptime _TEXT_SAMPLE_SEED = ("mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got "
-    + "None; it is the key of every draw (DEVIATION 2791)")
+    + "None; it seeds every draw, so pass an int")
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):

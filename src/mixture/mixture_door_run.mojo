@@ -20,14 +20,6 @@ from core.operation_names_mix import (
 )
 
 comptime MIX_GMM = "mojolearn GaussianMixture: "
-# The by-name refusals of the options `GmmParams` does not carry
-# (DEVIATION 1734), in the former `_REFUSED_KNOBS` wording.
-comptime MIX_REFUSE_N_INIT = ("n_init > 1 picks the best restart by a float comparison of "
-                              + "lower bounds (_base.py:282), a second data-dependent branch "
-                              + "with no identity argument yet (DEVIATION 1734)")
-comptime MIX_REFUSE_WARM = ("warm_start makes the fit depend on the object's history "
-                            + "rather than on its inputs (DEVIATION 1734)")
-comptime MIX_REFUSE_INIT_TAIL = " is not a field of GmmParams (mixture/NOT_IMPLEMENTED.tsv)"
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 

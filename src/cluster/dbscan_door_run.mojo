@@ -23,15 +23,10 @@ def dbscan_check_method(method: Int, metric: Int, metric_repr: String, algorithm
         raise Error("mojolearn DBSCAN: metric=" + metric_repr + " with "
                     + "algorithm=" + algorithm_repr + " is refused. The ball cover "
                     + "computes Euclidean distances for its landmark radii and "
-                    + "its three pruning bounds (neighbors/impl/"
-                    + "ball_cover/) against the radius itself, so it serves "
+                    + "its three pruning bounds against the radius itself, so it serves "
                     + "'euclidean' only ('cosine' compares unit rows against "
                     + "2 * eps, a threshold the index does not take). Pass "
-                    + "algorithm='brute', which serves this metric. This is a "
-                    + "scope boundary and not a property of the algorithm: the "
-                    + "ball cover's pruning rests on the triangle inequality, "
-                    + "which L1 satisfies, so an L1 index is reachable work in "
-                    + "that lane")
+                    + "algorithm='brute', which serves this metric.")
 
 
 def dbscan_check_prediction(metric: Int, predicting: Bool) raises:

@@ -1441,7 +1441,7 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
-        "refusal": {"text": "mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got None; it is the key of every draw (DEVIATION 2791)"}}
+        "refusal": {"text": "mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got None; it seeds every draw, so pass an int"}}
      ]},
 
     {"name": "p3mix_default_sample_before_fit",
@@ -1464,7 +1464,7 @@
        {"attribute": "weights_", "expect": [{"shape": [2], "rows_sum": 1, "tolerance": 1e-4}]},
        {"attribute": "n_iter_", "expect": [{"range": [1, "inf"]}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
-        "refusal": {"text": "NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)"}},
+        "refusal": {"text": "NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the other options does not sample; fit with the default options to sample"}},
        {"digest": true, "as": "$a", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
        {"make": {"estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 3}]}, "as": "$second"},
        {"method": "fit", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},

@@ -853,7 +853,7 @@
     {"name": "fam2b_kernel_methods_nystroem_precomputed", "fixture": "capi/tests/smoke_fam2b.h:463-470 f2b_kernel_methods: Nystroem(kernel='precomputed') refused at the fit by name",
      "estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "precomputed"}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-                "refusal": {"text": "mojolearn Nystroem: kernel='precomputed' is refused by name; the lane forms the kernel matrix on the device and takes no matrix from the caller (kernel_methods/NOT_IMPLEMENTED.tsv)"}}]},
+                "refusal": {"text": "mojolearn Nystroem: kernel='precomputed' is refused; this estimator forms the kernel matrix on the device and takes no matrix from the caller. Pass X and a kernel name"}}]},
     {"name": "fam2b_gp_gpr_pinned_alpha", "fixture": "capi/tests/smoke_fam2b.h:484-499 f2b_gp: GaussianProcessRegressor(alpha 2**-20, the pinned default given explicitly) on the shared fixture: predict finite; predict_std finite and >= 0; info_ 0 (the Cholesky status); digest refused on fast, else two equal fits one digest",
      "estimator": "GaussianProcessRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 9.5367431640625e-07}],
      "calls": [
