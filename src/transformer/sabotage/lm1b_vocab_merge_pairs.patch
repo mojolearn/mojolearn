@@ -1,8 +1,8 @@
 diff --git a/transformer/hf_tokenizer_core.mojo b/transformer/hf_tokenizer_core.mojo
 --- a/transformer/hf_tokenizer_core.mojo
 +++ b/transformer/hf_tokenizer_core.mojo
-@@ -232,7 +232,7 @@
-         var view = items[k].as_bytes()
+@@ -294,7 +294,7 @@
+         var item = List[UInt8](capacity=max(size, 1))
          for i in range(size):  # small-loop(the bytes of one merge part)
              item.append(view[i])
 -        if k % 2 == 0:
