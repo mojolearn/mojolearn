@@ -14,7 +14,7 @@
 #                 -> tools/do_extra_leg.sh amd (it takes the lock itself)
 #   runpod-amd    RunPod has AMD MI300X stock and fewer than MOJOLEARN_RUNPOD_MAX_PODS (default 5) non-samba pods
 #   runpod-nvidia RunPod has stock of --gpu and fewer than MOJOLEARN_RUNPOD_MAX_PODS (default 5) non-samba pods
-#                 -> tools/trees_leg.sh / tools/gemm_remote_leg.sh (NVIDIA row)
+#                 -> tools/nvidia_central.sh submit (NVIDIA row)
 #   none          nothing can take it now; exit 3
 #
 # --need amd (default): only AMD boxes qualify (DigitalOcean, RunPod AMD).

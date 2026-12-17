@@ -5,8 +5,8 @@
 #
 #   MOJOLEARN_DO_TOKEN_FILE=$HOME/.mojolearn_do_token \
 #   MOJOLEARN_GPU_ARCHS=gfx942 \
-#   MOJOLEARN_GEMM_LEG_EXTRA=tools/attention_step_leg.sh \
-#   MOJOLEARN_GEMM_LEG_OUT=bench/results/e1g/$(date -u +%Y-%m-%d_%H%M%S)-amd-mi325x-attention-step \
+#   MOJOLEARN_GEMM_LEG_EXTRA=tools/lowbit_mma_leg.sh \
+#   MOJOLEARN_GEMM_LEG_OUT=bench/results/e1g/$(date -u +%Y-%m-%d_%H%M%S)-amd-mi325x-lowbit-mma \
 #   bash tools/do_extra_leg.sh amd [--minutes N] [--dry-run] [--skip-gates]
 #   bash tools/do_extra_leg.sh amd --segment-lease N --dollar-cap USD   # a lease above one hour, priced first
 #   bash tools/do_extra_leg.sh amd --size gpu-mi325x8-2048gb --region nyc2 ...   # another GPU size (8x MI325X)
@@ -21,15 +21,13 @@
 # not ready (dirty tree, oversized bundle).
 #
 # WHY THIS FILE EXISTS. Lanes write leg bodies for MOJOLEARN_GEMM_LEG_EXTRA
-# (tools/attention_step_leg.sh is the working one) and only
-# tools/gemm_remote_leg.sh runs them, on RunPod, which has no AMD stock. The
-# DigitalOcean scripts either run the identity bootstrap
-# (tools/e2_remote_leg.sh) or fixed speed families (tools/do_speed_leg.sh),
-# and neither runs a body. Neural IDENTICAL speed tuning moved to the MI325X,
-# so this is the missing runner.
+# (tools/lowbit_mma_leg.sh is one). The RunPod leg runner that ran them and
+# the DigitalOcean identity-bootstrap and speed-family runners were deleted
+# (the tools prune, 2df44eb5e4 and its family commits); this is the runner
+# of a body on a DigitalOcean droplet.
 #
-# THE BODY CONTRACT, MIRRORED FROM tools/gemm_remote_leg.sh --payload gemm
-# (leg_body_gemm and leg_ship_and_run), byte for byte where it can be:
+# THE BODY CONTRACT, mirrored from the deleted RunPod leg runner's gemm
+# payload (leg_body_gemm and leg_ship_and_run), byte for byte where it can be:
 #   * the body is a local POSIX sh file, `sh -n` checked here, shipped to
 #     /root/gemm_leg_extra.sh and copied to <leg out>/extra_body.sh;
 #   * it runs as `sh /root/gemm_leg_extra.sh > /root/gemm_leg_out/extra.log
@@ -50,10 +48,10 @@
 #   1. MOJOLEARN_GPU_ARCHS IS EXPORTED to the body when set, and REQUIRED for
 #      amd. The RunPod gemm body never exports it, so a body there derives the
 #      arch from nvidia-smi. The HIP equivalent does not exist in the bodies,
-#      and an empty arch makes bindings/build.sh compile for "the build box's
+#      and an empty arch makes a body's mojo build compile for "the build box's
 #      device" with no arch read back. One mojo build is one GPU arch; say it.
-#   2. MOJOLEARN_TARGET_COLUMN IS EXPORTED (amd or nvidia). Bodies default it
-#      to nvidia (tools/attention_step_leg.sh, tools/lm_step_memory_probe.sh),
+#   2. MOJOLEARN_TARGET_COLUMN IS EXPORTED (amd or nvidia). Bodies defaulted it
+#      to nvidia (the attention-step and LM-memory bodies, deleted since),
 #      which is right on RunPod and a mislabelled kernel-matrix column on the
 #      MI325X for every binding script that reads it (build_trees, build_tsa,
 #      build_arima, build_preprocessing).
@@ -83,9 +81,9 @@
 #      RSS guard in campaigns 4 to 6, which this runner does not use. The
 #      ROCm image's bare python3 has no numpy; bodies use `pixi run python`.
 #
-# THE GUARDS ARE COPIED FROM tools/e2_remote_leg.sh AND tools/do_speed_leg.sh,
-# NOT FACTORED OUT (do_speed_leg.sh's header says why: one shared file could
-# break every lane's teardown at once). DigitalOcean bills until DESTROY, so:
+# THE GUARDS WERE COPIED FROM THE DIGITALOCEAN IDENTITY AND SPEED RUNNERS (deleted
+# since), NOT FACTORED OUT (one shared file could break every lane's teardown
+# at once). DigitalOcean bills until DESTROY, so:
 #   * the uplink is probed three times before the create;
 #   * ONE GPU DROPLET AT A TIME: the create is refused while any gpu-* droplet,
 #     or any droplet named exactly as this leg (CPU droplets do not count)
@@ -104,13 +102,13 @@
 # THE TOKEN. It is read once, by the shell builtin `read`, from a 0600 file
 # outside the repository, and written by the builtin `printf` into a 0600
 # curl config that every call reads with `curl -K`. It is never exported,
-# never in an argv here or on the droplet (tools/e2_remote_leg.sh and
-# tools/do_speed_leg.sh both interpolate theirs into a `nohup bash -c`
-# string; this file does not), and it reaches the droplet on ssh STDIN. Both
+# never in an argv here or on the droplet (the deleted identity and speed
+# runners interpolated theirs into a `nohup bash -c` string; this file does
+# not), and it reaches the droplet on ssh STDIN. Both
 # process lists are then searched for it with `grep -F -f <pattern file>`.
 set -uo pipefail
 
-# RUN FROM AN IMMUTABLE SNAPSHOT (tools/gemm_remote_leg.sh DEVIATION 1882):
+# RUN FROM AN IMMUTABLE SNAPSHOT (DEVIATION 1882, from the deleted RunPod leg runner):
 # bash reads a script lazily by offset, and a leg lasts long enough for
 # someone to edit this file. The copy lives outside the tree so the
 # dirty-tree gate does not see it.
@@ -564,7 +562,7 @@ else
   BUNDLE_BYTES=0; BUNDLE_SHA=none
 fi
 
-# The same recipe on both ends, byte for byte (tools/gemm_remote_leg.sh
+# The same recipe on both ends, byte for byte (the deleted RunPod leg runner's
 # leg_source_sha_recipe), computed over the EXTRACTED ARCHIVE.
 source_sha_recipe() {
   ( cd "$1" && \
@@ -580,8 +578,8 @@ source_sha_recipe() {
 cat > "$OUT/remote_body.sh" <<'REMOTE_BODY'
 #!/bin/sh
 # Generated by tools/do_extra_leg.sh. RUNS ON THE DIGITALOCEAN DROPLET.
-# The same steps, in the same order, as tools/gemm_remote_leg.sh
-# leg_body_gemm, so a MOJOLEARN_GEMM_LEG_EXTRA body sees the same world.
+# The same steps, in the same order, as the RunPod gemm body (leg_body_gemm,
+# deleted since), so a MOJOLEARN_GEMM_LEG_EXTRA body sees the same world.
 #
 # DELIBERATELY `set -u` AND NOT `set -e`. A gate that goes red is a RESULT
 # and its log has to come home. POSIX sh only; Ubuntu's /bin/sh is dash.
@@ -702,7 +700,7 @@ check_posix() {  # <file> <label>
   if command -v dash > /dev/null 2>&1; then
     dash -n "$f" 2> "$TMPD/sh_n.err" || { rbad "$what is not valid dash: $(head -2 "$TMPD/sh_n.err")"; return 1; }
   fi
-  # the bashism scan from tools/gemm_remote_leg.sh leg_check_remote_body
+  # the bashism scan of the deleted RunPod leg runner's leg_check_remote_body
   awk '!/^[[:space:]]*#/ &&
        (/exec -a/ || /\[\[/ || /(^|[;{ \t])local / || /<\(/ ||
         /(^|[;{ \t])function / || /(^|[;{ \t])source / || /echo -e/) {

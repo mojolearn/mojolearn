@@ -5,15 +5,14 @@
 #   sh tools/local_speed_run.sh classical  [outdir]
 #   sh tools/local_speed_run.sh gemmseq    [outdir]
 #
-# It was written for this desk (the Apple third of the board) and is used
-# unchanged on a rented AMD droplet by tools/do_speed_leg.sh, which is the
-# reason every machine-specific fact in it -- the device name, the opponent
-# interpreters, the per-arm budget -- is asked of the box rather than
-# assumed. RunPod's own speed payload (tools/gemm_remote_leg.sh --speed) is
-# the NVIDIA third and is NOT replaced by this file.
+# It was written for this desk (the Apple third of the board) and was used
+# unchanged on a rented AMD droplet by the DigitalOcean speed runner (deleted
+# since), which is the reason every machine-specific fact in it -- the device
+# name, the opponent interpreters, the per-arm budget -- is asked of the box
+# rather than assumed.
 #
-# It is the Apple transcription of the `speed` payload inside
-# tools/gemm_remote_leg.sh: same drivers, same FSPEED contract, same
+# It is the Apple transcription of the `speed` payload of the deleted RunPod
+# leg runner: same drivers, same FSPEED contract, same
 # one-process-per-lane rule, same build-once-run-many, so that
 # tools/fast_speed_table.py reads a Mac run and a rented run with one parser.
 #
@@ -50,8 +49,7 @@ TORCH_PY="${MOJOLEARN_TORCH_PY:-pixi run -e skgpu python3}"
 export MOJOLEARN_SPEED_ROUNDS="$ROUNDS"
 export MOJOLEARN_SPEED_SIZE="$SIZE"
 # THE DEVICE NAME COMES FROM THE BOX, NOT FROM AN ASSUMPTION. This runner
-# is used on this desk AND, through tools/do_speed_leg.sh, on a rented AMD
-# droplet -- so the name is asked of whatever answers, in the order the
+# is used on this desk AND can run on a rented droplet -- so the name is asked of whatever answers, in the order the
 # three columns exist, and never guessed.
 if [ -z "${MOJOLEARN_SPEED_DEVICE:-}" ]; then
     MOJOLEARN_SPEED_DEVICE="$(sysctl -n machdep.cpu.brand_string 2>/dev/null | tr ' ' '_')"
@@ -229,7 +227,7 @@ esac
 #   3  the BOX broke (budget, OOM, driver, lease, network), or a row is
 #      weaker than it looks
 #
-# 3 rather than 1 for the box, so `tools/do_speed_leg.sh` and a human can
+# 3 rather than 1 for the box, so a runner and a human can
 # tell "re-run this on another droplet" from "fix the code first" without
 # reading a log. Neither is 0: an incomplete board is never a pass.
 python3 "$REPO/tools/leg_status.py" "$OUT" --out "$OUT/STATUS.md" \

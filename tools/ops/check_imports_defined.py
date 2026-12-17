@@ -113,8 +113,8 @@ def tells_to_run(line, start, end):
         return False
     if RUNNER_BEFORE.search(line[:start]) or VERB_BEFORE.search(line[:start]):
         return True
-    # a command line: the path starts the line's text and its space-separated arguments hold an option
-    return LEAD.match(line).end() == start and re.match(r'(?: +[^\s-]\S*)* +--?[A-Za-z]', line[end:]) is not None
+    # a command line: the path starts the line's text and an option follows it within three plain arguments
+    return LEAD.match(line).end() == start and re.match(r'(?: +[^\s`-]\S*){0,3} +--?[A-Za-z]', line[end:]) is not None
 
 
 def dead_script_lines(root, changed=None):
