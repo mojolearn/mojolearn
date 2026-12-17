@@ -1,0 +1,62 @@
+{
+  "source": "2026-12-16: the Session options torch serves that the Session refused before (class weights, ignore_index and label smoothing of nll_loss and cross_entropy; reduction='none'; kl_div log_target; binary_cross_entropy_with_logits weight and per-class pos_weight; scatter_reduce include_self=False; the max pools' return_indices; interpolate antialias and its other modes; pad 'circular'; multi_head_attention attn_mask with is_causal), one lane a group of them, each digesting a gradient so the forward and the backward are both promised; the values by hand are in checks/native_tests/session_nn_options.mojo",
+  "lanes": [
+    {"lane": "identity.session-options.class-losses", "profile": "identity", "note": "z (3, 4) ramp; nll_loss of log_softmax(z) against ids (2, -100, 1) with class weights (0.5, 1, 2, 4) and the default ignore_index (row 1 ignored), mean over the kept weights; cross_entropy of z against float codes (2, 0, -100) with ignore_index -100, label_smoothing 0.2 and the same class weights; nll_loss reduction='none' summed; backward of the sum; the gradient of z digested.", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
+      {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 4]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$z"},
+      {"method": "log_softmax", "values": [{"key": "x", "ref": "$z"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$lp"},
+      {"method": "ids", "arrays": [{"key": "x", "dtype": "I64", "shape": [3], "data": [2, -100, 1]}], "as": "$c"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.5, 1.0, 2.0, 4.0]}], "as": "$w"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [2.0, 0.0, -100.0]}], "as": "$codes"},
+      {"method": "nll_loss", "values": [{"key": "input", "ref": "$lp"}, {"key": "target", "ref": "$c"}, {"key": "weight", "ref": "$w"}], "as": "$a"},
+      {"method": "cross_entropy", "values": [{"key": "logits", "ref": "$z"}, {"key": "codes", "ref": "$codes"}, {"key": "ignore_index", "kind": "int", "integer": -100}, {"key": "label_smoothing", "kind": "float", "number": 0.2}, {"key": "class_weight", "ref": "$w"}], "as": "$b"},
+      {"method": "nll_loss", "values": [{"key": "input", "ref": "$lp"}, {"key": "target", "ref": "$c"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$rows"},
+      {"method": "sum", "values": [{"key": "x", "ref": "$rows"}], "as": "$r"},
+      {"method": "add", "values": [{"key": "a", "ref": "$a"}, {"key": "b", "ref": "$b"}], "as": "$ab"},
+      {"method": "add", "values": [{"key": "a", "ref": "$ab"}, {"key": "b", "ref": "$r"}], "as": "$l"},
+      {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+      {"method": "grad", "values": [{"key": "h", "ref": "$z"}], "digest": true}
+    ]},
+    {"lane": "identity.session-options.elementwise-losses", "profile": "identity", "note": "p (2, 3) ramp; mse reduction='none' summed; kl_div with log_target=True (batchmean) of log_softmax(p) against fixed log-probabilities; binary_cross_entropy_with_logits with an element weight (one a class) and a per-class pos_weight tensor; backward of the sum; the gradient of p digested.", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
+      {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [2, 3]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$p"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.0, 1.0, 1.0, 0.0, 0.5, 1.0]}], "as": "$y"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [-1.2, -0.9, -1.2, -2.3, -0.7, -0.9]}], "as": "$lt"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 0.5]}], "as": "$w"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [3.0, 0.5, 1.5]}], "as": "$pw"},
+      {"method": "mse", "values": [{"key": "prediction", "ref": "$p"}, {"key": "target", "ref": "$y"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$m"},
+      {"method": "sum", "values": [{"key": "x", "ref": "$m"}], "as": "$ms"},
+      {"method": "log_softmax", "values": [{"key": "x", "ref": "$p"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$lp"},
+      {"method": "kl_div", "values": [{"key": "input", "ref": "$lp"}, {"key": "target", "ref": "$lt"}, {"key": "reduction", "kind": "str", "text": "batchmean"}, {"key": "log_target", "kind": "bool", "integer": 1}], "as": "$k"},
+      {"method": "binary_cross_entropy_with_logits", "values": [{"key": "input", "ref": "$p"}, {"key": "target", "ref": "$y"}, {"key": "weight", "ref": "$w"}, {"key": "pos_weight", "ref": "$pw"}], "as": "$b"},
+      {"method": "add", "values": [{"key": "a", "ref": "$ms"}, {"key": "b", "ref": "$k"}], "as": "$mk"},
+      {"method": "add", "values": [{"key": "a", "ref": "$mk"}, {"key": "b", "ref": "$b"}], "as": "$l"},
+      {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+      {"method": "grad", "values": [{"key": "h", "ref": "$p"}], "digest": true}
+    ]},
+    {"lane": "identity.session-options.layout", "profile": "identity", "note": "x (1, 1, 4, 4) ramp; max_pool2d(2) with return_indices (the values a gather at the winners); interpolate to (2, 2) with mode 'bicubic' and antialias=True; pad 'circular' by one on the last axis; scatter_reduce of x's flat row with include_self=False ('mean'); the sum of the four; backward; the gradient of x digested.", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
+      {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 1, 4, 4]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+      {"method": "max_pool2d", "values": [{"key": "x", "ref": "$x"}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "return_indices", "kind": "bool", "integer": 1}], "as": "$mp"},
+      {"method": "sum", "values": [{"key": "x", "ref": "$mp"}], "as": "$s1"},
+      {"method": "interpolate", "values": [{"key": "x", "ref": "$x"}, {"key": "size", "kind": "integers", "integers": [2, 2]}, {"key": "mode", "kind": "str", "text": "bicubic"}, {"key": "antialias", "kind": "bool", "integer": 1}], "as": "$it"},
+      {"method": "sum", "values": [{"key": "x", "ref": "$it"}], "as": "$s2"},
+      {"method": "pad", "values": [{"key": "x", "ref": "$x"}, {"key": "pads", "kind": "integers", "integers": [0, 0, 0, 1, 0, 0, 0, 1]}, {"key": "mode", "kind": "str", "text": "circular"}], "as": "$pd"},
+      {"method": "sum", "values": [{"key": "x", "ref": "$pd"}], "as": "$s3"},
+      {"method": "reshape", "values": [{"key": "x", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [1, 16]}], "as": "$row"},
+      {"method": "ids", "arrays": [{"key": "x", "dtype": "I64", "shape": [1, 3], "data": [1, 1, 5]}], "as": "$idx"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 3], "data": [0.5, -1.0, 2.0]}], "as": "$src"},
+      {"method": "scatter_reduce", "values": [{"key": "x", "ref": "$row"}, {"key": "dim", "kind": "int", "integer": 1}, {"key": "index", "ref": "$idx"}, {"key": "src", "ref": "$src"}, {"key": "reduce", "kind": "str", "text": "mean"}, {"key": "include_self", "kind": "bool", "integer": 0}], "as": "$sc"},
+      {"method": "sum", "values": [{"key": "x", "ref": "$sc"}], "as": "$s4"},
+      {"method": "add", "values": [{"key": "a", "ref": "$s1"}, {"key": "b", "ref": "$s2"}], "as": "$t1"},
+      {"method": "add", "values": [{"key": "a", "ref": "$t1"}, {"key": "b", "ref": "$s3"}], "as": "$t2"},
+      {"method": "add", "values": [{"key": "a", "ref": "$t2"}, {"key": "b", "ref": "$s4"}], "as": "$l"},
+      {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+      {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": true}
+    ]},
+    {"lane": "identity.session-options.attention-mask", "profile": "identity", "note": "self-attention multi_head_attention over q (1, 3, 4) ramp with two heads, an additive attn_mask (3, 3) and is_causal=True together, no bias; the output digested.", "estimator": "Session", "construct": {"record": false}, "fit": false, "calls": [
+      {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 3, 4]}], "as": "$q"},
+      {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 12]}], "as": "$win"},
+      {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 4]}], "as": "$wo"},
+      {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 3], "data": [0.0, 0.0, 0.0, -0.5, 0.0, 0.0, 0.25, -1.0, 0.0]}], "as": "$m"},
+      {"method": "multi_head_attention", "values": [{"key": "query", "ref": "$q"}, {"key": "key", "ref": "$q"}, {"key": "value", "ref": "$q"}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "in_proj_weight", "ref": "$win"}, {"key": "out_proj_weight", "ref": "$wo"}, {"key": "attn_mask", "ref": "$m"}, {"key": "is_causal", "kind": "bool", "integer": 1}], "as": "$y", "digest": true}
+    ]}
+  ]
+}

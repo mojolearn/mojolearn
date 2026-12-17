@@ -50,8 +50,9 @@ from checks.numerics import identical_div
 #: no ignore_index (a value no int32 target is)
 comptime SLO_NO_IGNORE = -(1 << 40)
 
-# Planted faults (the native check session_loss_options.mojo catches each; off in every build): the class weight
-# dropped from the smoothing part, on the device executor or on the host one.
+# Planted faults (checks/native_tests/session_nn_options.mojo case 1 and the verify test
+# identity.session-options.class-losses catch them; off in every build): the class weight dropped from the
+# smoothing part, on the device executor or on the host one.
 comptime SLO_SABOTAGE_SMOOTH_WEIGHT = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT"]()
 comptime SLO_SABOTAGE_SMOOTH_WEIGHT_HOST = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT_HOST"]()
 
