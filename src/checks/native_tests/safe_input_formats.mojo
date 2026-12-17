@@ -18,7 +18,8 @@ JPEG frame with its one component in two scans (was decoded twice, once per SOS 
 element inside a compressed element (was one recursion per level, without end for a deflate stream that inflates to
 itself); an AFNI dataset with an axis of 0 and 2**31 - 1 sub-bricks (was a 2**62-entry plane table); a like field whose
 order names axis 5, and one that names an axis twice (was a write past the three-entry volume).
-Not here: the MINC2 `dimorder` shorter than the image (formats_minc `_volume`), which needs an HDF5 writer.
+Not here (they need hdf5_check.mojo's HDF5 writer): the MINC2 `dimorder` shorter than the image (hdf5_check
+test_minc2_dimorder_short) and the deflated chunk held to its ratio (hdf5_check test_chunk_ratio_refused).
 
 Fault arms (tools/identity_lanes/native_faults.checks): medimg/sabotage/safe_mat_nested.patch (depth),
 safe_dicom_frame_ratio.patch (allocation), safe_like_order.patch (index range), safe_jpeg_scan_once.patch (repeated
