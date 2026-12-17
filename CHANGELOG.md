@@ -96,6 +96,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,
   residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
 - **Bits change.** Results can differ in bits from 0.9.0; they are the same across vendors within one version.
+- **One name per feature; `device=` chooses the CPU or a GPU.** The CPU-only second names that 0.9.0 shipped are
+  gone, and the ordinary names now run on the CPU and on a GPU with the same answers:
+
+  | 0.9.0 | Write now |
+  |---|---|
+  | `host_model(path)` | `load_model(path, device="cpu")` |
+  | `host_predict(path, X)` | `load_model(path, device="cpu").predict(X)` |
+  | `host_predict_proba(path, X)` | `load_model(path, device="cpu").predict_proba(X)` |
+  | `HostForest.from_file(path)` | `load_model(path, device="cpu")` |
+  | `HostForest(estimator="RandomForestRegressor", offsets=..., ...)` | `RandomForestRegressor.from_arrays(offsets=..., ..., device="cpu")` (also `RandomForestClassifier`, `ExtraTreesClassifier`, `ExtraTreesRegressor`) |
+  | `HostGBDT(loss=..., text=..., ...)` | `GradientBoosting.from_text(loss=..., text=..., ..., device="cpu")` |
+  | `HostGBDT.from_file(path)` | `load_model(path, device="cpu")` |
+  | `LanguageModelInference(parameters, shape=...)` | `SmallByteLanguageModelTrainer.for_inference(parameters, shape=..., device="cpu")` |
+  | `LanguageModelInference.from_checkpoint(path)` | `SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path, device="cpu")` |
+  | `LanguageModelInference.loss(ids)` | `evaluate(ids)` |
+
+  `device="gpu"` (or no `device`, on a GPU install) runs the same model on the GPU. `HostForest(device=...)` used
+  to run on the CPU whatever it was given; now `device` is obeyed. Forests and `GradientBoosting` have `n_trees` and
+  `model_sha256`; the language model's `threaded` and `threads` are set when it is made (a call no longer overrides
+  them) and choose CPU threads only.
 
 ### Also new since 0.9.0
 
