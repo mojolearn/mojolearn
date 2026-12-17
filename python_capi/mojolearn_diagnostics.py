@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""`mojolearn doctor` and `mojolearn bug-report`: the installation diagnostics of the Python adapter.
+"""`mojolearn doctor` and `mojolearn bug-report`: the installation diagnostics of the Python adapter; and `mojolearn
+unpack-fast`, which unpacks the packed `fast` libraries ahead of their first use (mojolearn/_packed.py).
 
 What an installation is and whether its core library loads. Moved from the old package's console script
 (bindings/mojolearn_diagnostics.py, last held at 78147d0095) by lane old-python-core, 2026-12-08: the old one read the
@@ -38,8 +39,23 @@ from pathlib import Path
 from typing import Any, Sequence
 
 SCHEMA_VERSION = 2
-# the importable name of the adapter package (it takes the name `mojolearn` when the old package is retired)
-PACKAGE = "mojolearn_capi"
+# the importable names of the adapter package, in the order looked for: `mojolearn` as the wheels install it
+# (tools/ops/capi_wheel.py IMPORT), `mojolearn_capi` in a checkout (python_capi/ on the path). Only `mojolearn_capi`
+# was looked for, so on an installed wheel the import probe always failed and no library file was listed.
+PACKAGES = ("mojolearn", "mojolearn_capi")
+
+
+def _package() -> tuple[str, Any]:
+    """(importable name, spec) of the installed adapter package, found without running its __init__ (no library is
+    loaded); (PACKAGES[0], None) when there is none."""
+    for name in PACKAGES:
+        try:
+            spec = importlib.util.find_spec(name)
+        except (ImportError, ValueError):
+            spec = None
+        if spec is not None and spec.submodule_search_locations:
+            return name, spec
+    return PACKAGES[0], None
 # values safe to report: names, never paths
 SAFE_ENVIRONMENT_KEYS = ("MOJOLEARN_LIB_NAME", "PYTHONHASHSEED")
 # paths the caller chose: set or not, never the value (a username or home directory is exactly what is omitted)
@@ -75,8 +91,8 @@ def _distribution_versions() -> dict[str, str | None]:
 def _library_files() -> dict[str, Any]:
     """The core libraries the package ships in its lib/ directory: names and sizes, never paths. Found with
     importlib.util.find_spec, which locates the package without running its __init__ (no library is loaded)."""
-    spec = importlib.util.find_spec(PACKAGE)
-    if spec is None or not spec.submodule_search_locations:
+    _name, spec = _package()
+    if spec is None:
         return {"package_found": False, "files": []}
     files = []
     for location in spec.submodule_search_locations:
@@ -84,7 +100,8 @@ def _library_files() -> dict[str, Any]:
         if not lib.is_dir():
             continue
         for path in sorted(lib.iterdir()):
-            if path.is_file() and path.suffix in _LIBRARY_SUFFIXES:
+            # the libraries, and a packed set's archive (lib<name>.tar.xz: _packed.py)
+            if path.is_file() and (path.suffix in _LIBRARY_SUFFIXES or path.name.endswith(".tar.xz")):
                 files.append({"name": path.name, "size": path.stat().st_size})
     return {"package_found": True, "files": files}
 
@@ -139,7 +156,7 @@ def _import_probe() -> dict[str, Any]:
         if isinstance(env, dict):
             out["env"] = {"lines": env.get("lines"), "exit": env.get("exit")}
         print(json.dumps(out, default=str))
-        """ % PACKAGE)
+        """ % _package()[0])
     raw = _run([sys.executable, "-c", code])
     result: dict[str, Any] = {"available": raw.get("available", False), "returncode": raw.get("returncode")}
     # a loader message carries absolute installation and home paths: keep the class, never the message or stderr
@@ -306,6 +323,48 @@ def command_bug_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _packed_module(package_dir: Path) -> Any:
+    """The package's _packed.py, loaded by its path: importing the package would load a core library."""
+    spec = importlib.util.spec_from_file_location("mojolearn_packed_sets", package_dir / "_packed.py")
+    if spec is None or spec.loader is None:
+        raise SystemExit("mojolearn unpack-fast: %s has no _packed.py (an older package)" % package_dir)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def command_unpack_fast(args: argparse.Namespace) -> int:
+    """Unpack every packed `fast` set of the installed package ahead of its first use (container images, read-only
+    installs): into the package's lib/ when it is writable, else the per-user cache; --dir (or MOJOLEARN_FAST_DIR)
+    names the place instead, which MOJOLEARN_FAST_DIR must then name when the library is used. --check re-reads every
+    unpacked file against its sha256."""
+    _name, spec = _package()
+    if spec is None:
+        print("mojolearn unpack-fast: no installed mojolearn package", file=sys.stderr)
+        return 1
+    package_dir = Path(list(spec.submodule_search_locations)[0])
+    lib = Path(os.environ.get("MOJOLEARN_LIB_DIR") or package_dir / "lib")
+    packed = _packed_module(package_dir)
+    given = args.dir or os.environ.get(packed.ENV_DIR)
+    try:
+        rows = packed.unpack_all(str(lib), fast_dir=given, check=args.check)
+    except packed.PackedLibraryError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if not rows:
+        print("mojolearn unpack-fast: no packed set is installed in %s" % lib)
+        return 0
+    bad = 0
+    for archive, place, problems in rows:
+        print("mojolearn unpack-fast: %s -> %s" % (archive, place))
+        for problem in problems:
+            print("mojolearn unpack-fast: %s" % problem, file=sys.stderr)
+            bad += 1
+    if args.dir and os.environ.get(packed.ENV_DIR) != args.dir:
+        print("mojolearn unpack-fast: set %s=%s where the library is used" % (packed.ENV_DIR, args.dir))
+    return 1 if bad else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mojolearn", description="Mojolearn diagnostics and support-bundle tools.")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -319,6 +378,10 @@ def build_parser() -> argparse.ArgumentParser:
     bug_report.add_argument("--output", help="archive path (default: timestamped zip in the current directory)")
     bug_report.add_argument("--force", action="store_true", help="overwrite an existing output archive")
     bug_report.set_defaults(handler=command_bug_report)
+    unpack = subparsers.add_parser("unpack-fast", help="unpack the packed fast libraries ahead of their first use")
+    unpack.add_argument("--dir", help="unpack here (then set MOJOLEARN_FAST_DIR to it where the library is used)")
+    unpack.add_argument("--check", action="store_true", help="re-read every unpacked file against its sha256")
+    unpack.set_defaults(handler=command_unpack_fast)
     return parser
 
 
