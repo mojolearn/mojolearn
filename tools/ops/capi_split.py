@@ -522,6 +522,23 @@ def _file_step(tree, here, listings):
     return found, missing
 
 
+def compile_error_lines(log, most=12):
+    """The compiler's errors in a failed unit's log, each once, the path from its package on; a launch refused inside the
+    standard library says its reason in a last "constraint failed" note. Printed into the job's own log: the unit's is in
+    the job's worktree, which is deleted with it (2026-12-17: lmtok failed on both fast targets and its log was gone)."""
+    try:
+        text = Path(log).read_text(errors="replace")
+    except OSError as exc:
+        return ["its log could not be read: %s" % exc]
+    found = []
+    for line in text.split("\n"):
+        if ": error:" in line or "constraint failed" in line:
+            words = re.sub(r"^\S*/(?=[^/\s]+/[^/\s]+\.mojo:)", "", line.strip())[:300]
+            if words not in found:
+                found.append(words)
+    return found[:most] or ["no error line in its log (stopped or out of memory?)"]
+
+
 def closure(tree, rel, parsed=None):
     """The staged modules `rel` reaches, read as `stage` stages them (tools/ops/stage.py `sources`: tools/bincache.py
     parse_imports and resolve, and every package initializer above each file), and every import it could not find
@@ -1425,6 +1442,8 @@ def build(m, args):
             table.write("%s\t%d\t%.2f\t%.1f\t%d\n" % (name, secs, peak, need[name], rc))
             if rc != 0:
                 print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
+                for words in compile_error_lines(out_dir / "logs" / (name + ".log")):
+                    print("capi_split:   %s" % words)
                 status = 1
     # THE ORDER of the next build of this target: the compiler's own seconds of this build's good compiles, keyed by
     # target, mode and unit with the toolchain (compile_sched.record: compile_history.tsv here and in the file

@@ -418,3 +418,18 @@ def test_the_architecture_is_read_from_both_forms_of_the_amd_triple_and_from_the
     assert problems(b"amdgpu9.0a-amd-amdhsa-unknown-gfx90a", "gfx942")[0]
     assert problems(b"amdgpu9.42-amd-amdhsa-unknown-gfx942", "sm_80")[0]
     assert problems(b"this build serves sm_80, sm_89 and gfx942", "gfx942") == ([], [])
+
+
+def test_compile_error_lines_name_each_error_once(tmp_path):
+    import capi_split
+    log = tmp_path / "u.log"
+    log.write_text("/a/b/stage/x_decomp/als_run.mojo:227:27: error: invalid call to 'topn_desc'\n  code\n"
+                   "/a/b/stage/x_decomp/als_run.mojo:227:27: error: invalid call to 'topn_desc'\n"
+                   "max/gpu/host/device_context.mojo:3579:13: note: constraint failed: argument #5\n"
+                   "x.mojo:1:1: warning: old\n")
+    got = capi_split.compile_error_lines(log)
+    assert got == ["x_decomp/als_run.mojo:227:27: error: invalid call to 'topn_desc'",
+                   "host/device_context.mojo:3579:13: note: constraint failed: argument #5"]
+    (tmp_path / "e.log").write_text("killed\n")
+    assert "no error line" in capi_split.compile_error_lines(tmp_path / "e.log")[0]
+    assert "could not be read" in capi_split.compile_error_lines(tmp_path / "gone.log")[0]
