@@ -2713,6 +2713,7 @@ def _read_labels(mut r: _Reader, est: String, mut objects: Bool) raises -> Membe
 struct _Head(Movable):
     """A MEMBER's head: its class, family, kind, the classes and counts of its MEMBER_IMPORT_DONE, its NEW words."""
     var name: String
+    var index: Int  # the class's schema estimator (`_read_head`'s one lookup), -1 for no name
     var family: Int
     var kind: Int
     var classes: Int
@@ -2722,6 +2723,7 @@ struct _Head(Movable):
 
     def __init__(out self):
         self.name = String("")
+        self.index = -1
         self.family = -1
         self.kind = -1
         self.classes = 0
@@ -2735,14 +2737,14 @@ def _words_own_memory(head: _Head) raises:
     caller's array (core/member_lent.mojo: the mixed models, state-space, kriging and neural-block families). A class
     of those families that takes an array at construction is not fitted inside a meta-estimator (its data are its
     constructor's, its fit takes no X), so no saved file holds one there; one that takes none (VariogramModel) has no such
-    word. Two compares per nested state, once per load; a scan of the class's parameters for those families only."""
+    word. Two compares per nested state, once per load; a scan of the class's parameters for those families only (the
+    class `_read_head` already looked up, never a second lookup)."""
     if not (lent_family_reads(head.family, SCHEMA_PACK_COUNT_TAIL)
             or lent_family_reads(head.family, SCHEMA_PACK_MATRIX_WORDS)):
         return
-    var index = schema_find(head.name) if head.name.byte_length() > 0 else -1
-    var arrays = index < 0
-    if index >= 0:
-        ref e = schema_estimator_ref(index)[]
+    var arrays = head.index < 0  # (the class `_read_head` found; a head with no name is refused here)
+    if head.index >= 0:
+        ref e = schema_estimator_ref(head.index)[]
         for p in range(len(e.params)):  # small-loop(the parameters of one class)
             if e.params[p].pack == SCHEMA_PACK_COUNT_TAIL or e.params[p].pack == SCHEMA_PACK_MATRIX_WORDS:
                 arrays = True
@@ -2765,6 +2767,7 @@ def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
         if index < 0:
             raise Error("ValueError: mojolearn: the model bytes name a nested estimator class '" + head.name
                 + "', which this library does not describe (a damaged file, or one saved by a newer library)")
+        head.index = index
         ref e = schema_estimator_ref(index)[]
         if e.family != head.family or e.kind != head.kind:
             raise Error("ValueError: mojolearn: the model bytes name a nested " + head.name + " of member family "

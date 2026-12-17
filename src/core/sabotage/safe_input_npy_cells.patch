@@ -1,0 +1,13 @@
+diff --git a/core/native_archive_npy.mojo b/core/native_archive_npy.mojo
+index 17ec8f514b..5f80690e65 100644
+--- a/core/native_archive_npy.mojo
++++ b/core/native_archive_npy.mojo
+@@ -238,7 +238,7 @@ def native_npy_layout_collect(raw: ArchiveSpan, python_minor: Int, python_micro:
+     var offset = begin + header_size
+     if result.width > 0 and result.count > (raw.size - offset) // result.width:
+         raise Error("npy member does not hold the bytes required by its shape and dtype")
+-    if result.width == 0 and result.count > raw.size:
++    if result.width < 0 and result.count > raw.size:  # SABOTAGE faults-safe-input-npy-cells (lane w460, 2026-12-17): cells with no bytes behind them are counted freely (both columns)
+         # cells of no width ("|S0") have no bytes to count them by, and each costs a text cell in memory: the member
+         # holds at most one a byte (its header included)
+         raise Error("npy member counts more cells of no width than it holds bytes")

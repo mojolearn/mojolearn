@@ -1,0 +1,13 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+index 6c6e228215..7b8faaf66c 100644
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -2213,7 +2213,7 @@ def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
+     slices the rows by these ends freely. Once per load: one pass over the ends, one over the rows (`checked_indices`)."""
+     var at = 0
+     for k in range(len(ends)):  # small-loop(the saved folds)
+-        if ends[k] < at or ends[k] > len(rows):
++        if ends[k] < 0:  # SABOTAGE faults-safe-input-fold-ends (lane w460, 2026-12-17): a fold may end past its rows (both columns)
+             raise Error("ValueError: mojolearn: the model bytes are malformed: fold " + String(k) + " ends at row "
+                 + String(ends[k]) + " of " + String(len(rows)) + ", after " + String(at))
+         at = ends[k]
