@@ -529,9 +529,9 @@ def _refuse_non_finite(y: List[Float32], n: Int, name: String) raises:
         var v = y[i]
         if not isfinite(v):
             raise Error(
-                "batched_loglike: " + name + " contains a non-finite value at index "
+                "ARIMA: " + name + " contains a non-finite value at index "
                 + String(i)
-                + "; missing observations are not implemented and are refused by name (arima/NOT_IMPLEMENTED.tsv)"
+                + "; missing observations are not supported: fill or drop them before the call"
             )
 
 
@@ -1605,10 +1605,10 @@ def _arma_least_squares(
         return
     if p + q + k > AH_LS_MAX_COLS or p_ar > AH_LS_MAX_COLS:
         raise Error(
-            "estimate_x0: the least-squares system has "
+            "ARIMA: the starting values need a least-squares fit of "
             + String(max(p + q + k, p_ar))
-            + " columns, above LS_MAX_COLS = " + String(AH_LS_MAX_COLS)
-            + "; refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            + " columns (the AR and MA orders plus the exogenous regressors), above the limit of "
+            + String(AH_LS_MAX_COLS) + "; lower the orders or the number of exogenous regressors"
         )
     # TOMBSTONE: MOJOLEARN_IDN_X0_PAR_LS and MOJOLEARN_IDN_X0_PAR_LS_MIN256 (opt-in arms, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 713890f21c.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_X0_PAR_LS.patch and experiments/removed/MOJOLEARN_IDN_X0_PAR_LS_MIN256.patch; record in docs/TOMBSTONES.md.

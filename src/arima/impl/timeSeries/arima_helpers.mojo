@@ -309,8 +309,8 @@ def prepare_future_data(
     SCHEDULING, one series per thread here."""
     if d + D > 2:
         raise Error(
-            "prepare_future_data: d + D must be <= 2 (d=" + String(d) + ", D="
-            + String(D) + "), refused by name (arima.pyx:313)"
+            "ARIMA: the differencing orders d + D must be at most 2 (got d=" + String(d) + ", D="
+            + String(D) + "); lower d or the seasonal D"
         )
     if d + D == 0:
         var view_in = d_in_fut.create_sub_buffer[DType.float32](0, n_fut * n_series)

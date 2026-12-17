@@ -131,19 +131,20 @@ def validate_order(order: ARIMAOrder) raises:
         raise Error("ARIMA: invalid order, required n_exog >= 0 (n_exog=" + String(order.n_exog) + ")")
     if order.n_exog > EXOG_MAX:
         raise Error(
-            "ARIMA: n_exog=" + String(order.n_exog) + " exogenous regressors is above EXOG_MAX = "
-            + String(EXOG_MAX) + ", the widest least-squares system estimate_x0's Householder QR"
-            + " solves (LS_MAX_COLS, arima/impl/linalg/batched/least_squares.mojo); refused by name"
+            "ARIMA: n_exog=" + String(order.n_exog) + " exogenous regressors is above the limit of "
+            + String(EXOG_MAX) + " (the widest least-squares fit of the starting values); pass at most "
+            + String(EXOG_MAX) + " exogenous columns"
         )
     if order.rd() > 8:
         raise Error(
-            "ARIMA: rd = d + s*D + max(p + s*P, q + s*Q + 1) = " + String(order.rd())
-            + " > 8 selects cuML's block-per-series Kalman kernel, which is not implemented; refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            "ARIMA: the state size d + s*D + max(p + s*P, q + s*Q + 1) = " + String(order.rd())
+            + " is above 8, which is not implemented; lower the orders, the differencing or the season length"
         )
     if order.r() > 5:
         raise Error(
             "ARIMA: r = max(p + s*P, q + s*Q + 1) = " + String(order.r())
-            + " > 5 selects cuML's Schur/Sylvester Lyapunov solver, which is not implemented; refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            + " is above 5, which is not implemented (the initial state covariance is solved only up to 5);"
+            + " lower the orders or the season length"
         )
 
 
