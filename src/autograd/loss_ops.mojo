@@ -20,7 +20,7 @@ from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_sigmoid,
     identical_sqrt,
 )
-from autograd.row_ops import ROW_COOP, ROW_SORT_PAD, row_ce_fwd, row_ce_grad, row_bitonic_exchange
+from autograd.row_ops import ROW_COOP, ROW_SORT_PAD, row_ce_fwd, row_ce_grad, row_bitonic_exchange, ce_code_flag
 # nn-losses begin
 from autograd.nn_losses import (
     LS_SMOOTH_L1, LS_NLL, LS_KL_DIV, smooth_l1_term, smooth_l1_dp, nll_term, nll_dp, nll_dy, kl_div_term,
@@ -274,9 +274,11 @@ def op_ls_ce_fwd(t: Int, a: Args):
         return
     var cols = a.i1
     var base = t * cols
-    var y = Int(ld(a.p1, t))
-    if y < 0 or y >= cols:
+    var code = ld(a.p1, t)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
         a.p2.unsafe_store(t, nan[DType.float32]())
+        ce_code_flag(a)
         return
     var m = _row_max(a.p0, base, cols)
     var ls = ftz(identical_log(_row_expsum(a.p0, base, cols, m)))

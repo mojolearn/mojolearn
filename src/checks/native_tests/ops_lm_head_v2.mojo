@@ -126,7 +126,7 @@ def _off_weight() -> List[Float32]:
 
 
 def _off_vocabulary_want() raises -> List[Float32]:
-    """torch's ignore_index (-100, its default): row 0 trains nothing and the mean is over the kept row, so the
+    """torch's ignore_index (-100, given): row 0 trains nothing and the mean is over the kept row, so the
     loss is the oracle's loss of row 1 alone (its own denominator and target; the masked fold adds +0.0 for row 0
     and divides by the kept count 1)."""
     var hidden = _off_hidden()
@@ -148,15 +148,18 @@ def _off_vocabulary[E: Exec & Movable & Deinitable](mut s: OpsSession[E], what: 
     var w = tensor(s, weight, dims2(OFF_VOCAB, OFF_WIDTH), record)
     var c = tensor(s, codes, dims2(2, 1), False)
     var hs: List[Int] = [h, w, c]
-    var loss = s.op(OPS_LM_HEAD_V2, hs, List[Int](), List[Float32]())
+    var given: List[Int] = [1, -100]  # ignore_index=-100 given: the masked form
+    var loss = s.op(OPS_LM_HEAD_V2, hs, given, List[Float32]())
     _same(values(s, loss, dims2(1, 1)), _off_vocabulary_want(), "lm_head_v2 ignored code, " + what)
-    # any other code outside the vocabulary is refused, named, before a kernel reads it
+    # any other code outside the vocabulary is never read past the vocabulary; the session's next read-back (here
+    # the loss value) refuses it by value and position (the deferred code check)
     var bad: List[Float32] = [Float32(OFF_TOKEN), Float32(OFF_VOCAB + 5)]
     var cb = tensor(s, bad, dims2(2, 1), False)
     var hb: List[Int] = [h, w, cb]
     var refused = False
+    var lb = s.op(OPS_LM_HEAD_V2, hb, given, List[Float32]())
     try:
-        _ = s.op(OPS_LM_HEAD_V2, hb, List[Int](), List[Float32]())
+        _ = values(s, lb, dims2(1, 1))
     except e:
         var message = String(e)
         refused = True

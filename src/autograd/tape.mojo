@@ -2036,10 +2036,15 @@ struct Tape(Movable):
             self._word_node = out._index
         return out
 
-    def cross_entropy_rows[E: Exec](mut self, mut ex: E, logits: Tensor, codes: Tensor) raises -> Tensor:
+    def cross_entropy_rows[E: Exec](
+        mut self, mut ex: E, logits: Tensor, codes: Tensor, code_flag: Int = 0,
+    ) raises -> Tensor:
         """Per-row softmax cross-entropy (rows, 1) of logits (rows, classes)
         against class codes (rows, 1) held as float values. The codes take
-        no gradient; a code outside [0, classes) gives NaN."""
+        no gradient; a code that is not a whole class in [0, classes) gives
+        NaN and, when `code_flag` (the address of a session's code flag word,
+        autograd/ops_api.mojo) is given, sets that word to 1 (row_ops
+        ce_code_flag; no added launch or wait)."""
         var a_at = self._use(ex, logits)
         var a = self._nodes[a_at]
         var b_at = self._use(ex, codes)
@@ -2056,6 +2061,9 @@ struct Tape(Movable):
         args.p1 = b.value
         args.p2 = output
         args.i1 = a.cols
+        if code_flag != 0:
+            args.p3 = FP(unsafe_from_address=code_flag)
+            args.i2 = 1
         ex.launch[OP_LS_CE_FWD](args, a.rows)
         return self._record(ex, output, a.rows, 1, LOSS_CE, [logits, codes], Args())
 

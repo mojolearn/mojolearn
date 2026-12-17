@@ -15,6 +15,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.chunked_lm_head_v2 import LM_HEAD_V2_LOSS_LEAF
 from training.chunked_lm_head_gemm_panel_host import lmhead_gp_host_forward_into, lmhead_gp_host_backward_into
+from training.chunked_lm_head_panel_math import lm_code_target
 
 comptime _F = MutPointer[Float32, MutAnyOrigin]
 comptime _I = MutPointer[Int32, MutAnyOrigin]
@@ -67,17 +68,21 @@ def _host_loss_total(loss: _F, row_loss: _F, rows: Int):
 def _forward_gp_host(
     hidden: FP, weight: FP, codes: FP, targets: FP,
     maxima: FP, denom: FP, row_loss: FP, loss: FP, rows: Int, vocab: Int, width: Int,
+    code_flag: Int = 0, ignore: Float32 = Float32(-100), has_ignore: Bool = False,
 ) raises:
     var c = _fp(codes)
     var t = _ip(targets)
     var rl = _fp(row_loss)
     var tasks = host_predict_task_count_work(rows, rows)
     var chunk = host_predict_chunk(rows, tasks)
+    var check = code_flag != 0
+    var flag = _fp(FP(unsafe_from_address=code_flag)) if check else c  # never written unless `check`
 
-    def _rows(k: Int) {imm c, imm t, imm rl, imm chunk, imm rows}:
+    def _rows(k: Int) {imm c, imm t, imm rl, imm chunk, imm rows, imm vocab, imm ignore, imm has_ignore, imm check,
+                       imm flag}:
         var lo = k * chunk
         for row in range(lo, min(lo + chunk, rows)):
-            t.unsafe_store(row, c.unsafe_load(row).cast[DType.int32]())
+            t.unsafe_store(row, lm_code_target(c.unsafe_load(row), vocab, ignore, has_ignore, check, flag))
             rl.unsafe_store(row, Float32(0.0))
 
     host_parallelize(_rows, tasks)
@@ -118,9 +123,11 @@ def _backward_gp_host(
 def lm_head_v2_forward_host(
     hidden: FP, weight: FP, codes: FP, targets: FP,
     maxima: FP, denom: FP, row_loss: FP, loss: FP, rows: Int, vocab: Int, width: Int,
+    code_flag: Int = 0, ignore: Float32 = Float32(-100), has_ignore: Bool = False,
 ) raises:
-    """The device forward's words on the host, rows split across cores."""
-    _forward_gp_host(hidden, weight, codes, targets, maxima, denom, row_loss, loss, rows, vocab, width)
+    """The device forward's words on the host, rows split across cores; the code check as the device's."""
+    _forward_gp_host(hidden, weight, codes, targets, maxima, denom, row_loss, loss, rows, vocab, width, code_flag,
+                     ignore, has_ignore)
 
 
 def lm_head_v2_backward_host(
@@ -136,11 +143,17 @@ def lm_head_v2_host_run(backward: Bool, bufs: List[FP], rows: Int, vocab: Int, w
     """`Exec.lm_head_v2_host`: forward bufs [hidden, weight, codes, targets,
     maxima, denom, row_loss, loss]; backward bufs [d_hidden, d_weight,
     hidden, weight, targets, maxima, denom, upstream]."""
-    if len(bufs) != 8:
-        raise Error("ops: lm_head_v2 host arm takes eight buffers")
+    # a forward may add two: the session's code flag word and a host pair [ignore_index, has ignore_index] (the
+    # deferred code check, autograd/lm_head_v2_graph.mojo)
+    if len(bufs) != 8 and not (len(bufs) == 10 and not backward):
+        raise Error("ops: lm_head_v2 host arm takes eight buffers (ten for a checked forward)")
     if backward:
         lm_head_v2_backward_host(bufs[0], bufs[1], bufs[2], bufs[3], bufs[4], bufs[5], bufs[6], bufs[7],
                                  rows, vocab, width)
+    elif len(bufs) == 10:
+        lm_head_v2_forward_host(bufs[0], bufs[1], bufs[2], bufs[3], bufs[4], bufs[5], bufs[6], bufs[7],
+                                rows, vocab, width, Int(bufs[8]), bufs[9].unsafe_load(0),
+                                bufs[9].unsafe_load(1) != Float32(0))
     else:
         lm_head_v2_forward_host(bufs[0], bufs[1], bufs[2], bufs[3], bufs[4], bufs[5], bufs[6], bufs[7],
                                 rows, vocab, width)

@@ -1,13 +1,13 @@
 diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
-index 4a41e4ad14..ecb2bcd54e 100644
 --- a/autograd/session_ops_rest.mojo
 +++ b/autograd/session_ops_rest.mojo
-@@ -454,6 +454,8 @@ def sor_nll_loss[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor,
-     a.i1 = 0
-     ex.launch[OP_ONE_HOT](a, N * C)
-     var y = tape.variable(ex, dense, N, C, False)
+@@ -480,6 +480,9 @@ def sor_nll_loss[E: Exec](
+     if _count(tape, target) != N:
+         _refuse(name, "target must hold one class id per row of input (" + String(N) + ")")
+     var ids = tape.value_of(ex, target)
 +    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): nll_loss returns twice its value, device executor only
-+        return tape.scale(ex, nll(tape, ex, x, y, reduction), Float32(2))  # SABOTAGE coverage (p090n-arms)
-     return nll(tape, ex, x, y, reduction)
- 
++        return tape.scale(ex, slo_class_loss(tape, ex, x, ids, N, C, weight, ignore_index, Float32(0), reduction,  # SABOTAGE coverage (p090n-arms)
++                                             None, slo_leading_shape(s), code_flag), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return slo_class_loss(tape, ex, x, ids, N, C, weight, ignore_index, Float32(0), reduction, None,
+                           slo_leading_shape(s), code_flag)
  

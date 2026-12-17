@@ -68,6 +68,21 @@ comptime _P = MutPointer[Float32, MutAnyOrigin]
 comptime _T = MutPointer[Int32, MutAnyOrigin]
 
 
+@always_inline
+def lm_code_target(v: Float32, vocab: Int, ignore: Float32, has_ignore: Bool, check: Bool, flag: _P) -> Int32:
+    """The int32 target of class code v (autograd/lm_head_v2_op.mojo, the device kernel and the host arm): the token
+    itself when v is a whole token in [0, vocab); -1 (no vocabulary entry, nothing read for it) for any other code.
+    With `check` (a session's call, the deferred code check of autograd/ops_api.mojo) a code that is neither a token
+    nor ignore_index (`has_ignore`) sets the session's code flag flag[0] = 1 from its own row, read with the
+    session's next read-back, which names the code and its position."""
+    var t = Int(v)
+    if v >= Float32(0) and v < Float32(vocab) and Float32(t) == v:
+        return Int32(t)
+    if check and not (has_ignore and v == ignore):
+        flag.unsafe_store(0, Float32(1))
+    return Int32(-1)
+
+
 def lmhead_gp_leaf_count(vocab: Int) -> Int:
     """Denominator leaves of a vocabulary."""
     return (vocab + LMHEAD_GP_LEAF - 1) // LMHEAD_GP_LEAF

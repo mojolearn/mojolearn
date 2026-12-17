@@ -50,10 +50,9 @@ from autograd.nn_norms import graph_group_norm, graph_instance_norm
 from autograd.import_api import imp_unary, imp_binary
 from autograd.import_ops import IMP_MISH, IMP_PRELU
 from autograd.nn_attention import nn_mha_core, nn_pos_enc_forward, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_PE_MAX_LEN
-from autograd.losses import smooth_l1, nll, kl_div, binary_cross_entropy_with_logits, REDUCTION_NONE
+from autograd.losses import smooth_l1, kl_div, binary_cross_entropy_with_logits, REDUCTION_NONE
 from autograd.session_loss_options import (
-    SLO_NO_IGNORE, slo_admit_ids, slo_class_loss, slo_leading_shape, slo_kl_div_log_target, slo_bce_with_logits,
-    slo_codes_ids,
+    SLO_NO_IGNORE, slo_class_loss, slo_leading_shape, slo_kl_div_log_target, slo_bce_with_logits, slo_codes_ids,
 )
 from autograd.rankn_api import rn_as_shape
 from autograd.nn_ctc import ctc_loss, ctc_pack_targets, ctc_refuse_rows
@@ -461,13 +460,16 @@ def sor_bce_with_logits[E: Exec](
 
 def sor_nll_loss[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int, ignore_index: Int, weight: Optional[Tensor],
+    code_flag: Int = 0,
 ) raises -> Tensor:
     """torch.nn.functional.nll_loss of log-probabilities x (N, C) against N class ids, with torch's class weights,
     ignore_index and reduction ('mean' divides by the kept targets' weights; 'none' gives the N losses, 0 at an
-    ignored target). The ids are admitted first (one two-word read-back): a target that is neither a class nor
-    ignore_index is refused by value and position. No weight, no ignored target and 'mean' / 'sum': the fit's
-    one-hot of the ids (OP_ONE_HOT) and the LS_NLL loss, the one node of before; otherwise the general class loss
-    (autograd/session_loss_options.mojo slo_class_loss)."""
+    ignored target): the general class loss (autograd/session_loss_options.mojo slo_class_loss) for every call.
+    An id that is neither a class nor ignore_index is never read past the classes; it sets the session's code flag
+    `code_flag` and the session's next read-back refuses it by value and position (the deferred code check). The
+    call before 2026-12-16 searched the ids first (two launches or more and a wait) and ran OP_ONE_HOT and the
+    LS_NLL mean; this one launches the one-hot, the terms' fold, the weights' fold and the division, and waits for
+    nothing (launches equal or fewer, no wait). Bits change: 'mean' is the sum over the kept rows' count."""
     var name = String("nll_loss")
     var s = tape.shape_of(x)
     if s.ndim != 2 or s.d[1] < 2:
@@ -477,31 +479,21 @@ def sor_nll_loss[E: Exec](
     if _count(tape, target) != N:
         _refuse(name, "target must hold one class id per row of input (" + String(N) + ")")
     var ids = tape.value_of(ex, target)
-    var ignored = slo_admit_ids(tape, ex, ids, N, C, ignore_index, ids, False, name, "target class")
-    if ignored or Bool(weight) or reduction == REDUCTION_NONE:
-        var ig = ignore_index if ignored else SLO_NO_IGNORE
-        return slo_class_loss(tape, ex, x, ids, N, C, weight, ig, Float32(0), reduction, None,
-                              slo_leading_shape(s))
-    var dense = tape.reserve(ex, N * C)
-    var a = Args()
-    a.p0 = ids
-    a.p1 = dense
-    a.i0 = C
-    a.i1 = 0
-    ex.launch[OP_ONE_HOT](a, N * C)
-    var y = tape.variable(ex, dense, N, C, False)
-    return nll(tape, ex, x, y, reduction)
+    return slo_class_loss(tape, ex, x, ids, N, C, weight, ignore_index, Float32(0), reduction, None,
+                          slo_leading_shape(s), code_flag)
 
 
 def sor_cross_entropy_classes[E: Exec](
     mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, codes_are_ids: Bool, reduction: Int, has_ignore: Bool,
     ignore_index: Int, class_weight: Optional[Tensor], position_weight: Optional[Tensor], smoothing: Float32,
+    code_flag: Int = 0,
 ) raises -> Tensor:
     """Session.cross_entropy over class codes with torch's options: logits (..., C), one code a position (float
     class values, or Session.ids), class weights (C), ignore_index, label_smoothing in [0, 1], the session's
     per-position weight; log_softmax over the classes, then the general class loss
-    (autograd/session_loss_options.mojo slo_class_loss). The codes are admitted on the executor first (one two-word
-    read-back): a code that is neither a class nor ignore_index is refused by value and position."""
+    (autograd/session_loss_options.mojo slo_class_loss). A code that is neither a class nor ignore_index sets the
+    session's code flag (no launch, no wait of its own) and is refused by value and position at the session's next
+    read-back (the deferred code check)."""
     var name = String("cross_entropy")
     var zs = tape.shape_of(logits)
     var N = zs.rows()
@@ -515,11 +507,10 @@ def sor_cross_entropy_classes[E: Exec](
     if not codes_are_ids:
         ids = slo_codes_ids(tape, ex, words, N)
     var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
-    var ignored = slo_admit_ids(tape, ex, ids, N, C, ignore, words, not codes_are_ids, name, "target class code")
     var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(N, C))
     var logp = tape.log_softmax(ex, z)
-    return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore if ignored else SLO_NO_IGNORE, smoothing,
-                          reduction, position_weight, slo_leading_shape(zs))
+    return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore, smoothing, reduction, position_weight,
+                          slo_leading_shape(zs), code_flag)
 
 
 def _as_values[E: Exec](mut tape: Tape, mut ex: E, t: Tensor, is_ids: Bool) raises -> FP:

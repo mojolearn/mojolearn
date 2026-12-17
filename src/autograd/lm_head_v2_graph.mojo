@@ -25,7 +25,7 @@ from autograd.lm_head_ignore import (
 
 def graph_lm_head_v2[E: Exec](
     mut tape: Tape, mut ex: E, hidden: Tensor, weight: Tensor, codes: Tensor, rows: Int, vocab: Int, width: Int,
-    ignore: Bool = False, ignore_index: Int = -100,
+    ignore: Bool = False, ignore_index: Int = -100, code_flag: Int = 0,
 ) raises -> Tensor:
     """The (1, 1) mean loss. hidden holds `rows` rows of `width` values (any rank), weight is (vocab, width),
     codes one class value per row (a code that names no vocabulary entry adds log(denominator)).
@@ -33,7 +33,13 @@ def graph_lm_head_v2[E: Exec](
     storage until the reset. `ignore` (lane p090n-bytelm2; decided once a call by the caller, False for every
     caller whose codes hold no ignore_index): a row whose code is `ignore_index` trains nothing and the mean is
     over the kept rows (autograd/lm_head_ignore.mojo); its scratch is one more tape reservation, and the node's
-    saved i3 = 1 tells the VJP."""
+    saved i3 = 1 tells the VJP.
+
+    `code_flag` (Session.lm_head_loss, 2026-12-16; 0 for the trainer, which admits its ids once a fit): the
+    address of the session's code flag word. The head's codes launch (lm_code_target) sets it from a row whose code
+    is neither a token in [0, vocab) nor ignore_index (when `ignore`), whose target becomes -1 so nothing past the
+    vocabulary is read; the session's next read-back refuses the code by value and position (autograd/ops_api.mojo,
+    the deferred code check). No launch, copy or wait is added."""
     lm_head_v2_check(rows, vocab, width)
     var hp = tape.value_of(ex, hidden)
     var wp = tape.value_of(ex, weight)
@@ -45,13 +51,21 @@ def graph_lm_head_v2[E: Exec](
     var loss = tape.reserve(ex, 1)
     comptime if E.IS_DEVICE:
         lm_head_v2_forward_device(rebind[DeviceExec](ex), hp, wp, cp, targets, maxima, denom, row_loss,
-                                  loss, rows, vocab, width)
+                                  loss, rows, vocab, width, code_flag, Float32(ignore_index), ignore)
     else:
         # the host arm (autograd/lm_head_v2_host.mojo) through the executor
         var hb: List[FP] = [hp, wp, cp, targets, maxima, denom, row_loss, loss]
+        if code_flag != 0:
+            # the checked forward: the flag word and [ignore_index, has ignore_index] in host words (host column)
+            var pair = tape.reserve(ex, 2)
+            pair.unsafe_store(0, Float32(ignore_index))
+            pair.unsafe_store(1, Float32(1) if ignore else Float32(0))
+            hb.append(FP(unsafe_from_address=code_flag))
+            hb.append(pair)
         ex.lm_head_v2_host(False, hb, rows, vocab, width)
     var kept = targets  # a placeholder: read only when `ignore` (saved.i3 = 1)
-    if ignore:
+    var masked = ignore
+    if masked:
         lmi_check(rows)
         kept = tape.reserve(ex, lmi_scratch_floats(rows))
         comptime if E.IS_DEVICE:
@@ -70,7 +84,7 @@ def graph_lm_head_v2[E: Exec](
     saved.i1 = vocab
     saved.i2 = width
     saved.p3 = kept
-    saved.i3 = 1 if ignore else 0
+    saved.i3 = 1 if masked else 0
     var rx = List[Tensor]()
     rx.append(hidden)
     rx.append(weight)

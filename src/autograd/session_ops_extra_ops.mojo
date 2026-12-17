@@ -218,11 +218,15 @@ def op_sox_ids_keep(t: Int, a: Args):
 @always_inline
 def op_sox_one_hot_ignore(t: Int, a: Args):
     """OP_SOX_ONE_HOT_IGNORE: p1 (n, i0) = the one-hot rows of the int32 ids p0, a row of zeros where the id is the
-    ignored id i2 (ids admitted before: each a class in [0, i0) or i2)."""
+    ignored id i2 or no class in [0, i0) (nothing is read for it). With i3 = 1 (a session's call) an id that is
+    neither a class nor i2 sets the session's code flag p3[0] = 1 (from its row's first thread; every such row
+    stores the same 1), read with the session's next read-back (autograd/ops_api.mojo, the deferred code check)."""
     var r = t // a.i0
     var c = t - r * a.i0
     var id = _sox_ld_i(a.p0, r)
     a.p1.unsafe_store(t, Float32(1.0) if (id == c and id != a.i2) else Float32(0.0))
+    if c == 0 and a.i3 != 0 and (id < 0 or id >= a.i0) and id != a.i2:
+        a.p3.unsafe_store(0, Float32(1))
 
 
 @always_inline

@@ -212,14 +212,27 @@ def row_softmax_vjp(t: Int, a: Args):
 
 
 @always_inline
+def ce_code_flag(a: Args):
+    """A row of OP_LS_CE_FWD met a code that is not a whole class in [0, i1): with i2 = 1 (a session's call, the
+    deferred code check of autograd/ops_api.mojo) the session's code flag word p3[0] becomes 1, read with the
+    session's next read-back, which then names the code and its position. Stored only from a refused row (every
+    such row stores the same 1), so a call without a bad code pays nothing; other callers leave i2 = 0."""
+    if a.i2 != 0:
+        a.p3.unsafe_store(0, Float32(1))
+
+
+@always_inline
 def row_ce_fwd(t: Int, a: Args):
     """OP_LS_CE_FWD under ROW_COOP: p0 logits (rows x i1), p1 codes, p2 row
-    loss = log(sum exp(z - m)) - (z_y - m). A code outside [0, i1) gives NaN."""
+    loss = log(sum exp(z - m)) - (z_y - m). A code that is not a whole class in [0, i1) gives NaN (and
+    ce_code_flag)."""
     var cols = a.i1
     var base = t * cols
-    var y = Int(ld(a.p1, t))
-    if y < 0 or y >= cols:
+    var code = ld(a.p1, t)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
         a.p2.unsafe_store(t, nan[DType.float32]())
+        ce_code_flag(a)
         return
     var m = ld(a.p0, base + row_first_max(a.p0, base, cols))
     var ls = ftz(identical_log(row_expsum32(a.p0, base, cols, m)))

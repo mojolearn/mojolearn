@@ -84,9 +84,10 @@ def weighted_reduce[E: Exec](
 
 def weighted_loss[E: Exec](
     mut tape: Tape, mut ex: E, prediction: Tensor, target: Tensor, weight: Tensor, code: Int, reduction: Int,
-    delta: Float32,
+    delta: Float32, code_flag: Int = 0,
 ) raises -> Tensor:
     """The weighted loss of `Session.mse / mae / huber / bce_with_logits / cross_entropy(..., weight=)`.
+    `code_flag`: Tape.cross_entropy_rows' (the session's deferred code check)."""
 
     Elementwise losses (code 24..27): the per-element terms of prediction and target (same shape, any rank),
     weighted by `weight` holding one value per element (the prediction's element count, read in its order) or
@@ -102,7 +103,7 @@ def weighted_loss[E: Exec](
             raise Error("ops: cross_entropy takes one class code per row of logits")
         var z = rn_as_shape(tape, ex, prediction, ShapeN.matrix(rows, cols))
         var c = rn_as_shape(tape, ex, target, ShapeN.matrix(rows, 1))
-        terms = tape.cross_entropy_rows(ex, z, c)
+        terms = tape.cross_entropy_rows(ex, z, c, code_flag)
         term_cols = 1
     else:
         var kind = weighted_loss_kind(code)
