@@ -623,6 +623,18 @@ def _local_rules(info, blocks, use_code, use_lines, lines, stmt, indent, depth, 
         ln = line_of(m.start())
         add(ln, "list-literal-keyword", where(ln), "never pass the compiler-internal `__list_literal__` keyword")
 
+    # discover-kernel: `TestSuite.discover_tests[__functions_in_module()]` builds EVERY function of the module for the
+    # host; one that reads a thread's position (`thread_idx`, `block_idx`, `global_idx`) is a kernel and does not compile
+    # there (2026-12-16: fast_kernels2_device compiled on no GPU column). The file names its tests instead
+    found_at = next((ln for ln in range(n) if re.search(r"discover_tests\s*\[\s*__functions_in_module", use_lines[ln])), None)
+    if found_at is not None:
+        for ln in range(n):
+            m = re.search(r"\b(thread_idx|block_idx|global_idx)\s*\.", use_lines[ln])
+            if m and indent[ln] > 0:
+                add(found_at, "discover-kernel", where(ln), "test discovery builds this module's kernel for the host: "
+                    "name the tests (`suite.test[...]()`)")
+                break
+
     # module-assert: `comptime assert` at module scope (it belongs inside a function body)
     for ln in range(n):
         if stmt[ln] and indent[ln] == 0 and re.match(r"comptime\s+assert\b", use_lines[ln]):

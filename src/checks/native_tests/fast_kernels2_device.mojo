@@ -177,4 +177,10 @@ def test_cd_covariance_form() raises:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    # The tests by name: discovery reflects over every function of the module and would build the kernel
+    # `_gemm_words_2x2` for the host, which does not compile.
+    var suite = TestSuite()
+    suite.test[test_gemm_f64]()
+    suite.test[test_ce_weighted]()
+    suite.test[test_cd_covariance_form]()
+    suite^.run()
