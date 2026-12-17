@@ -1366,9 +1366,8 @@ def find_optimal_split_dynamic(
         return
 
     raise Error(
-        "FindOptimalSplitDynamic: score function has no ordered-boosting"
-        " kernel upstream; `pointwise_scores.cu:469` throws for everything"
-        " but SolarL2, Cosine and NewtonCosine"
+        "ordered boosting supports only the score functions SolarL2, Cosine"
+        " and NewtonCosine; pass one of them"
     )
 
 
@@ -1467,8 +1466,8 @@ def find_optimal_split_plain[
         )
     else:
         raise Error(
-            "FindOptimalSplitPlain: unknown score function"
-            " (`pointwise_scores.cu:521` throws)"
+            "unknown score function; pass Cosine, NewtonCosine, L2, NewtonL2"
+            " or SolarL2"
         )
 
 

@@ -420,17 +420,16 @@ def create_fold_based_subsets(
         raise Error("FoldLayout.fold_count must be at least 1")
     if len(layout.parts) != layout.fold_count:
         raise Error(
-            "FoldLayout is inconsistent: fold_count is "
+            "mojolearn: internal error in the Ordered fold layout: fold_count is "
             + String(layout.fold_count)
             + " but there are "
             + String(len(layout.parts))
-            + " partitions; `subsets.FoldCount = initParts.size()`"
-            " (`oblivious_tree_structure_searcher.cpp:36`)"
+            + " partitions; please report it"
         )
     if layout.fold_bits != int_log2_ceil(layout.fold_count):
         raise Error(
-            "FoldLayout.fold_bits is not IntLog2(fold_count); IntLog2 is"
-            " CEIL (`libs/helpers/math_utils.h:14-16`)"
+            "mojolearn: internal error in the Ordered fold layout: fold_bits"
+            " is not the ceiling of log2(fold_count); please report it"
         )
     # THE SAME CLAIM SAID WITHOUT `int_log2_ceil`, and it is not
     # redundant: the line above compares the layout against the very
@@ -443,31 +442,26 @@ def create_fold_based_subsets(
     # DEVIATION 112 exists to prevent.
     if layout.fold_count > (1 << layout.fold_bits):
         raise Error(
-            "FoldCount "
+            "mojolearn: internal error in the Ordered fold layout: fold count "
             + String(layout.fold_count)
-            + " does not fit in FoldBits "
+            + " does not fit in "
             + String(layout.fold_bits)
-            + ": the fold stripe `1 << FoldBits` is "
+            + " fold bits (a stripe of "
             + String(1 << layout.fold_bits)
-            + " and every partition id is `part * stripe + fold`"
-            " (`split_properties_helpers.cuh:78-81`), so a fold id at or"
-            " above the stripe writes into the next leaf's slot."
-            " `NCB::IntLog2` is CEIL."
+            + "); please report it"
         )
     if layout.total_indices != source.line_size:
         raise Error(
-            "the weak target has "
+            "mojolearn: internal error in the Ordered fold layout: the weak target has "
             + String(source.line_size)
             + " entries but the fold layout concatenates "
             + String(layout.total_indices)
-            + "; `ComputeWeakTarget`'s fold arm sizes"
-            " WeightedTarget/Weights at `slices.back().Right`"
-            " (`oblivious_tree_structure_searcher.cpp:400-401`)"
+            + "; please report it"
         )
     if layout.fold_bits + max_depth >= 32:
         raise Error(
-            "1 << (FoldBits + maxDepth) does not fit a ui32 bin;"
-            " ReorderBins asserts (offset + bits) <= 32"
+            "Ordered boosting: the fold bits plus max_depth must stay below 32"
+            " (a 32-bit bin index); lower max_depth"
         )
 
     # `sm_count` threaded through (the caller's cached device count): the

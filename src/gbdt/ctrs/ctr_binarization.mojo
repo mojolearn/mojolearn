@@ -224,9 +224,8 @@ def ctr_border_type_code(description: TBinarizationOptions) raises -> Int:
     raise Error(
         "ctr_binarization border_type="
         + border_selection_name(description.border_selection_type)
-        + " is not implemented; the GPU simple-ctr defaults are Uniform for"
-        " Borders and MinEntropy for FeatureFreq"
-        " (catboost_options.cpp:392-415, cat_feature_options.cpp:167-170)"
+        + " is not implemented; pass Uniform (the default for Borders) or"
+        " MinEntropy (the default for FeatureFreq)"
     )
 
 
@@ -259,9 +258,8 @@ def compute_ctr_borders(
         raise Error(
             "ctr_binarization border_type="
             + border_selection_name(description.border_selection_type)
-            + " is not implemented; the GPU simple-ctr defaults are Uniform for"
-            " Borders and MinEntropy for FeatureFreq"
-            " (catboost_options.cpp:392-415, cat_feature_options.cpp:167-170)"
+            + " is not implemented; pass Uniform (the default for Borders) or"
+            " MinEntropy (the default for FeatureFreq)"
         )
     if len(borders) == 0:
         # `//hack to work with constant features` (`:22-27`)
@@ -275,8 +273,7 @@ def check_target_grid_options(description: TBinarizationOptions) raises:
         raise Error(
             "target_binarization border_type="
             + border_selection_name(description.border_selection_type)
-            + " is not implemented; CatBoost's default is MinEntropy"
-            " (cat_feature_options.cpp:230)"
+            + " is not implemented; pass MinEntropy (CatBoost's default)"
         )
     if description.border_count < 1:
         raise Error(

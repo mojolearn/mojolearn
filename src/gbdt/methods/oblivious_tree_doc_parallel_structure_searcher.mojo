@@ -644,10 +644,8 @@ def fit_oblivious_tree_structure_levels(
             raise Error(
                 "ordered boosting (fold_count "
                 + String(fold_count)
-                + ") supports only SolarL2, Cosine and NewtonCosine:"
-                " `FindOptimalSplitDynamic` (`pointwise_scores.cu:469`)"
-                " throws for every other score function. Got score"
-                " function "
+                + ") supports only the score functions SolarL2, Cosine and"
+                " NewtonCosine; got score function "
                 + String(score_function)
             )
         if len(permutation) != 0 and len(permutation) != n_rows:
@@ -1193,8 +1191,8 @@ def fit_oblivious_tree_structure_levels(
                     raise Error(
                         String("Split at depth ") + String(bin_depth)
                         + " would write bit " + String(bin_depth)
-                        + " of a ui32 bin; CatBoost's ReorderBins asserts"
-                        " (offset + bits) <= 32 (cuda_util/sort.cpp:557)"
+                        + " of a 32-bit bin index; the depth plus the fold bits must stay"
+                        " below 32 (an internal error; please report it)"
                     )
                 # the live helpers in calcer order, the fold order of
                 # `resolve_optimal_split`; an absent slot folds 0 records

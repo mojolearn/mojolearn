@@ -2324,16 +2324,13 @@ def fit_ordered(
         or opts.score_function == SCORE_FUNCTION_NEWTON_COSINE
     ):
         raise Error(
-            "Score function can't be used with ordered boosting"
-            " (catboost_options.cpp:972-978): Cosine and NewtonCosine only"
+            "Score function can't be used with ordered boosting;"
+            " pass score_function='Cosine' or 'NewtonCosine'"
         )
     if opts.permutation_count < 1:
-        raise Error("Permutation count should be positive (boosting_options.cpp:67)")
+        raise Error("Permutation count should be positive")
     if not (opts.fold_len_multiplier > 1.0):
-        raise Error(
-            "fold len multiplier should be greater than 1"
-            " (boosting_options.cpp:64)"
-        )
+        raise Error("fold len multiplier should be greater than 1")
     var second_order = opts.score_function == SCORE_FUNCTION_NEWTON_COSINE
 
     # ---- CreateState --------------------------------------------------

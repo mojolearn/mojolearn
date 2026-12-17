@@ -160,15 +160,8 @@ def compute_simple_ctrs(
                 "simple_ctr="
                 + String("Borders" if group[0].ctr_type == CTR_BORDERS
                          else "Buckets")
-                + " is PERMUTATION DEPENDENT (IsPermutationDependentCtrType,"
-                " ctr_type.cpp:44-58) and cannot be written from this"
-                " function, which is their permutation-INDEPENDENT"
-                " writeCtrs call over the identity order"
-                " (doc_parallel_dataset_builder.cpp:206 and :229). Running"
-                " the ordered statistic in row order is a different and"
-                " worse estimator, not a slower one. Use"
-                " compute_simple_ctrs_gpu, which takes the CTR ESTIMATION"
-                " PERMUTATION their :251-262 loop supplies"
+                + " depends on the permutation and reached the identity-order"
+                " CTR pass (an internal error; please report it)"
             )
         else:
             raise Error(
@@ -867,10 +860,8 @@ def compute_simple_ctrs_gpu(
     for i in range(len(ctr_configs)):  # small-loop(ctr_configs: one slot per ctr config): a handful of priors per feature
         if ctr_configs[i].ctr_type == CTR_FEATURE_FREQ:
             raise Error(
-                "compute_simple_ctrs_gpu is their permutation-DEPENDENT"
-                " writeCtrs call; FeatureFreq is permutation independent"
-                " (ctr_type.cpp:52-55) and belongs in compute_simple_ctrs,"
-                " over the identity order"
+                "mojolearn: internal error in the CTR computation: FeatureFreq"
+                " reached the permutation-dependent CTR pass; please report it"
             )
 
     var d_codes = _upload_codes(ctx, cat_codes)
@@ -917,11 +908,8 @@ def compute_simple_ctrs_gpu_resident(
     for i in range(len(ctr_configs)):  # small-loop(ctr_configs: one slot per ctr config): a handful of priors per feature
         if ctr_configs[i].ctr_type == CTR_FEATURE_FREQ:
             raise Error(
-                "compute_simple_ctrs_gpu is their permutation-DEPENDENT"
-                " writeCtrs call; FeatureFreq is permutation independent"
-                " (ctr_type.cpp:52-55) and belongs in"
-                " compute_simple_ctrs_device_resident, over the identity"
-                " order"
+                "mojolearn: internal error in the CTR computation: FeatureFreq"
+                " reached the permutation-dependent CTR pass; please report it"
             )
     var builder = TCtrBinBuilderGpu(
         ctx, device_order=order, n_rows=n_rows
