@@ -30,6 +30,8 @@ def meta_nested_device_check(outer: String, device: String, handle: Int) raises:
     try:
         var entry = member_state_find(handle)
         child = entry[].record.name.copy()
+        if child == "RandomStream":
+            return  # (a stream given as a seed: it seeds an estimator on any device, core/seed_stream.mojo)
         for k in range(len(entry[].record.keys)):  # small-loop(the nested estimator's named values)
             if entry[].record.keys[k] == "device" and entry[].record.values[k].kind == SCHEMA_VALUE_TEXT:
                 own = device_code(entry[].record.values[k].text)

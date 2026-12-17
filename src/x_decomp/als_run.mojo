@@ -171,10 +171,19 @@ def als_count_refused(count: Int) -> Bool:
     return count < 0
 
 
-def als_row_check(kit: DKit, a: Int, index: Int) raises:
-    """`_M.rows(i, i + 1)`, whose store must hold one row."""
-    if index < 0 or index >= kit.nrows(a):
-        raise Error("x_decomp: matrix store does not match its shape")
+def als_id_check(method: String, name: String, index: Int, rows: Int, what: String) raises:
+    """The id of a query (recommend's userid over the fitted users, similar_items' itemid over the fitted items):
+    an id with no factor row is refused as an IndexError that names the id and the valid range."""
+    if index >= 0 and index < rows:
+        return
+    var valid = String("there are none") if rows < 1 else "valid ids are 0 to " + String(rows - 1)
+    raise Error("IndexError: " + method + ": " + name + " " + String(index) + " is out of range for the "
+        + String(rows) + " " + what + " of the fit; " + valid)
+
+
+def als_row_check(kit: DKit, a: Int, index: Int, method: String, name: String, what: String) raises:
+    """`_M.rows(i, i + 1)`, whose store must hold one row: `als_id_check` over the store's rows."""
+    als_id_check(method, name, index, kit.nrows(a), what)
 
 
 def als_recommend_skip_row(kit: DKit, r: Int, items: Int, userid: Int) raises -> Int:

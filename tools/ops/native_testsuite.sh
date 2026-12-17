@@ -291,18 +291,33 @@ link_prepare() {
     ln -sfn "$PWD/src/checks" "$TS_LINK_INC/checks"
     ln -sfn "$PWD/src/mojo_api" "$TS_LINK_INC/mojo_api"
     ln -sfn "$PWD/tests/native" "$TS_LINK_INC/native"   # the linked checks' package (their helpers: native.parity_a_*)
+    # THE CORE'S STATELESS LEAF MODULES A LINKED CHECK MAY IMPORT (job cpc1-0011: release_hf_tokenizers reads its
+    # reference answers with the core's JSON reader and failed "unable to locate module 'core'"): a package `core` that
+    # holds ONLY these files, so a linked check reads JSON with the one reader and never with a copy of it. Each holds no
+    # process state (no module-level var, no global) and imports only another module of this list, so the program's own
+    # compiled copy shares nothing with the library's. THE ONE LIST: link_compile admits exactly these and
+    # tools/ops/check_imports_defined.py (merge check `imports`) reads this line and refuses any other core or capi
+    # module in a linked check's import closure.
+    TS_LINK_CORE="native_json_value text_utf8"
+    mkdir -p "$TS_LINK_INC/core"
+    ln -sfn "$PWD/src/core/__init__.mojo" "$TS_LINK_INC/core/__init__.mojo"
+    local leaf
+    for leaf in $TS_LINK_CORE; do ln -sfn "$PWD/src/core/$leaf.mojo" "$TS_LINK_INC/core/$leaf.mojo"; done
     local dtags=""
     [ "$(uname -s)" = Linux ] && dtags="-Xlinker --disable-new-dtags"
     TS_LINK_FLAGS="$TS_TARGET -Xlinker -L$LNK_DIR -Xlinker -l$LNK_NAME $dtags -Xlinker -rpath -Xlinker $LNK_DIR -Xlinker -rpath -Xlinker $LNK_RT"
-    export TS_LINK_INC TS_LINK_FLAGS
+    export TS_LINK_INC TS_LINK_FLAGS TS_LINK_CORE
 }
 
 # link_compile <src> <dst> <log>: one linked check program (the file through the include root, so its imports resolve
-# to checks/ and mojo_api/ only). A file that names core/ or capi/ is refused before the compile.
+# to checks/, mojo_api/, native/ and the core leaves of TS_LINK_CORE only). A file that names any other core/ or capi/
+# module is refused before the compile (the modules it imports: tools/ops/check_imports_defined.py, at the merge).
 link_compile() {
     local src=$1 dst=$2 log=$3 staged
-    local hits
-    hits=$(grep -nE '^[[:space:]]*(from|import)[[:space:]]+(core|capi)([.[:space:]]|$)' "$src" | head -n 3)
+    local hits leaves
+    leaves=$(echo "${TS_LINK_CORE:-}" | tr ' ' '|')
+    hits=$(grep -nE '^[[:space:]]*(from|import)[[:space:]]+(core|capi)([.[:space:]]|$)' "$src" \
+           | grep -vE "^[0-9]+:[[:space:]]*from[[:space:]]+core\.(${leaves:-^})[[:space:]]+import" | head -n 3)
     if [ -n "$hits" ]; then
         echo "error: refused: $src links the core library and imports the core (two copies of its process state): $hits" > "$log"
         return 2

@@ -224,6 +224,16 @@ def test_agents_part6_rules(tmp_path):
     ]
 
 
+def test_discover_kernel(tmp_path):
+    kernel = "from max.gpu import thread_idx\n\ndef _k(c: Int):\n    var i = Int(thread_idx.x)\n\n"
+    files = {"tests/native/a_check.mojo": kernel + "def main() raises:\n"
+                                          "    TestSuite.discover_tests[__functions_in_module()]().run()\n",
+             "tests/native/b_check.mojo": kernel + "def main() raises:\n    var suite = TestSuite()\n",
+             "tests/native/c_check.mojo": "def main() raises:\n"
+                                          "    TestSuite.discover_tests[__functions_in_module()]().run()\n"}
+    assert run(tmp_path, files) == [("tests/native/a_check.mojo", 7, "discover-kernel", "_k")]
+
+
 def test_main_imported(tmp_path):
     files = {"tests/native/x_check.mojo": "def run_checks() raises:\n    pass\n\ndef main() raises:\n    run_checks()\n",
              "tests/native/x_suite.mojo": "def suite_checks() raises:\n    pass\n",

@@ -8,10 +8,10 @@ from core.split_unit_names import SPLIT_UNIT_EVIDENCE
 from core.split_verify import SEAM_VERIFY_MULTI_GPU, SEAM_VERIFY_MULTI_GPU_ROLE
 
 
-def seam_multi_gpu_evidence(out_path: String, max_devices: Int, processes: Int, parts: Int) raises -> Bool:
+def seam_multi_gpu_evidence(out_path: String, max_devices: Int, parts: Int) raises -> Bool:
     var answer = False
     var addresses: List[Int] = [Int(UnsafePointer(to=out_path)), Int(UnsafePointer(to=answer))]
-    var ints: List[Int] = [max_devices, processes, parts]
+    var ints: List[Int] = [max_devices, parts]
     _ = split_unit_seam(SPLIT_UNIT_EVIDENCE, SEAM_VERIFY_MULTI_GPU, addresses, ints^)
     _ = out_path
     return answer

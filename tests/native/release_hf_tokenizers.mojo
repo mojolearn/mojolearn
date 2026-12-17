@@ -6,7 +6,7 @@ tests/custom_models/hf_tokenizers.json; on the linked column's library:
   THE FILES: the reference answers ("reference" "file", expected.json made with Hugging Face's library) and each model's
     "file", in the models directory (MOJOLEARN_PRETRAINED_DIR, default $HOME/.cache/mojolearn-evidence/custom_models,
     as tests/native/release_pretrained.mojo), each with the table's pinned "sha256". None is committed: at the release
-    they come from the dataset store (tools/dataset_store.sh pull models/custom_models/<file>), where they were put
+    they come from the dataset store (tools/dataset_store.sh stage-release, before the job), where they were put
     once from the table's URLs. An absent file, an unpinned SHA-256 (null) or a different one fails the check (red,
     never skipped).
   THE IDS: for every model of the table's "models", Tokenizer.from_pretrained(file), then for every case of that

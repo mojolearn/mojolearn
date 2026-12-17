@@ -7436,7 +7436,8 @@ class _Estimator:
             raise
         for name in cls._PARAMS:
             v = d[name]
-            od[name] = v.__sklearn_clone__() if isinstance(v, _Estimator) else v
+            # (a RandomStream given as a seed is the same stream in the clone's state: the core's clone shares it)
+            od[name] = v.__sklearn_clone__() if isinstance(v, _Estimator) and v._NAME != "RandomStream" else v
         for name in cls._OWN_PARAMS:  # a user subclass's own parameters, as scikit-learn's clone copies them
             if name in d:
                 od[name] = d[name]

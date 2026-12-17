@@ -33,7 +33,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         if seam == SEAM_VERIFY_MULTI_GPU:
             MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = multi_gpu_evidence(
-                out_path[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+                out_path[], split_int(pp, np, 1), split_int(pp, np, 2))
         elif seam == SEAM_VERIFY_MULTI_GPU_ROLE:
             MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = multi_gpu_evidence_role(
                 out_path[], MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[])

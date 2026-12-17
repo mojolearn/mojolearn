@@ -104,6 +104,7 @@ from core.member_host_door import member_host_grid
 # lane core-asks (AC-3): an in-process state as an ESTIMATOR value
 from core.member_host_door import member_host_nested
 from core.member_schema import schema_find
+from core.seed_stream import seed_value_given
 from core.member_param_tree import (
     SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
     tree_nested_of_held, tree_param_groups, TreeGroup,
@@ -1436,6 +1437,9 @@ def member_host_grid_value(mut record: MemberSchemaRecord, key: String, value: S
     (core/member_host_door.mojo `member_host_grid`, the one grid stage). The grid REPLACES the one the record held; a
     refusal leaves the record's grid as it was. Once per grid."""
     var entries = tree_grid_entries(value, key)
+    for i in range(len(entries)):  # small-loop(the (dict, key) entries of one grid)
+        for c in range(len(entries[i].candidates)):  # small-loop(one entry's candidates)
+            seed_value_given(entries[i].key, entries[i].candidates[c])  # (a RandomStream as a candidate seed)
     var saved_dicts = List[Int]()
     var saved_keys = List[String]()
     var saved_counts = List[Int]()

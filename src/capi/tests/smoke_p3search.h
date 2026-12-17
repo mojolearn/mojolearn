@@ -2,9 +2,8 @@
  *
  * smoke_p3search.h: GridSearchCV and RandomizedSearchCV FROM PLAIN C (lane p3-e1c META-SEARCH, 2026-12-06;
  * docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3, 7.1 row E1c). Included by capi_smoke.c (part `p3search`); uses its CHECK /
- * OK / REFUSED / last_error. Expectations come from the Python behaviour's source (file:line beside each), from
- * scikit-learn's definitions (properties), or from the stored fixture the orchestrator writes once from Python
- * (RUN OWED in the lane's RESULT); never from this library's own output:
+ * OK / REFUSED / last_error. Expectations come from the Python behaviour's source (file:line beside each) or from
+ * scikit-learn's definitions (properties); never from this library's own output:
  *
  *   grid        GridSearchCV(Ridge(), {'alpha': [0.1, 1.0, 10.0]}, cv=3): the candidates in ParameterGrid's order
  *               (params_grid [0, 0, 0], param_alpha [0.1, 1.0, 10.0]: the values given), n_splits_ 3,
@@ -13,8 +12,7 @@
  *               best_score_ its mean (bindings/member_ensemble_boundary_door.mojo `_search_pack` :6266-6323);
  *               predict equals a Ridge(alpha=<best>) fitted on every row, bit for bit (refit=True fits the best
  *               candidate on all the data: the same member, the same body); a second fit of the same search gives
- *               the same cv_results_ bits; with the stored fixture (capi/tests/fixtures/p3search_cv_results.h, written
- *               once by the orchestrator from the Python package), cv_results_ equals Python's bit for bit
+ *               the same cv_results_ bits
  *   folds       explicit folds through mojolearn_estimator_folds: n_splits_ is their count
  *   multi       scoring 'r2' and 'neg_mean_squared_error' (one text, chr(31)-joined) with refit='r2': cv_results_ keys
  *               suffixed '_<name>', multimetric_ 1; with refit=True refused in scikit-learn's words
@@ -171,32 +169,11 @@ static void ps_grid_case(void) {
     OK(ps_fit(family, search));
     CHECK(ps_read(search, "cv_results_", "mean_test_score", again, 3) == 3
           && memcmp(again, means, sizeof means) == 0, "a second fit's mean_test_score differs");
-#if defined(__has_include)
-#if __has_include("fixtures/p3search_cv_results.h")
-#include "fixtures/p3search_cv_results.h"
-    /* Python's cv_results_ of this search (P3SEARCH_PY_SPLIT[f][c], P3SEARCH_PY_MEAN[c], P3SEARCH_PY_STD[c],
-     * P3SEARCH_PY_RANK[c]), written once by the orchestrator from the Python package on this column */
-    double stds[3];
-    CHECK(ps_read(search, "cv_results_", "std_test_score", stds, 3) == 3, "std_test_score: %s", last_error());
-    for (int c = 0; c < 3; c++) {
-        for (int f = 0; f < 3; f++)
-            CHECK(memcmp(&split[f][c], &P3SEARCH_PY_SPLIT[f][c], sizeof(double)) == 0,
-                  "split%d_test_score[%d] %.17g, Python %.17g", f, c, split[f][c], P3SEARCH_PY_SPLIT[f][c]);
-        CHECK(memcmp(&means[c], &P3SEARCH_PY_MEAN[c], sizeof(double)) == 0, "mean_test_score[%d] %.17g, Python %.17g",
-              c, means[c], P3SEARCH_PY_MEAN[c]);
-        CHECK(memcmp(&stds[c], &P3SEARCH_PY_STD[c], sizeof(double)) == 0, "std_test_score[%d] %.17g, Python %.17g",
-              c, stds[c], P3SEARCH_PY_STD[c]);
-        CHECK(ranks[c] == (double)P3SEARCH_PY_RANK[c], "rank_test_score[%d] %g, Python %d", c, ranks[c],
-              P3SEARCH_PY_RANK[c]);
-    }
-#define P3SEARCH_HAVE_PY_ROWS 1
-#endif
-#endif
-#ifndef P3SEARCH_HAVE_PY_ROWS
-    /* lane W2-CAPI: the stored rows are the orchestrator's to generate; until then the comparison SKIPS, saying why */
-    printf("capi_smoke: p3search SKIP: Python's cv_results_ rows (capi/tests/fixtures/p3search_cv_results.h) are not "
-           "generated yet (RUN OWED); the properties above ran\n");
-#endif
+    /* (2026-12-16) the comparison with the old Python package's cv_results_ (capi/tests/fixtures/p3search_cv_results.h,
+       never generated: it only ever printed a skip) is deleted: that package is gone, and the Python adapter now runs
+       this same library, so its rows would be these. The tables are checked above against scikit-learn's definitions;
+       their bits on every column are the verify tests' (GridSearchCV's default lane and
+       identity.public-scorer-factories.*, core/schema/verify_lanes.d/G3.json: a search over Ridge, its state digested). */
     OK(mojolearn_member_free(family, search));
 }
 

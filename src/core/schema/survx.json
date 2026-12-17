@@ -33,7 +33,7 @@
         {"name": "seed", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for lifelines compatibility and fixed: nothing is drawn."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
+        {"name": "fit", "doc": "Estimate the Aalen-Johansen cumulative incidence of the cause `event_of_interest` from `durations` and `event_observed` (0 censored, k for an event of cause k), with optional left-truncation `entry` times and case `weights`; the other causes are competing risks. Sets cumulative_density_, its confidence band at level 1 - alpha, timeline_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
          "note": "y is `durations` (read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0},
@@ -69,7 +69,7 @@
             "kind_texts": ["ValueError: AalenJohansenFitter: weights must be one-dimensional", "ValueError: AalenJohansenFitter: weights must be one-dimensional", "ValueError: AalenJohansenFitter: weights must be one-dimensional", "TypeError: mojolearn core C API: AalenJohansenFitter weights is a list of positive numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: AalenJohansenFitter weights is a list of positive numbers, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "Positive weight of each subject."}
          ]},
-        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
+        {"name": "cumulative_density_at_times", "doc": "The fitted cumulative incidence of the cause of interest at each of the given times, float64 of shape (n,): a step function, 0 before the estimate's first time. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [{"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Cumulative incidence at each time (X, one column): a step function, 0 before the first time."}]}
       ],
@@ -123,7 +123,7 @@
          "stage": "fit", "value": "float|array", "doc": "Elastic-net penalty on the standardized coefficients, as in CoxPHFitter."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest"],
+        {"name": "fit", "doc": "Fit the Fine-Gray subdistribution hazards model for the cause `event_of_interest`: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), with optional case `weights` and `robust` sandwich standard errors. Subjects who had a competing event stay in the risk set with censoring weights. Sets params_, standard_errors_, the baseline cumulative subdistribution hazard and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest"],
          "note": "y is `durations` (positive; read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0},
@@ -143,7 +143,7 @@
             "kind_texts": ["TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", "", "TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "step_size, precision, r_precision and max_steps of the iterations, as in CoxPHFitter."}
          ]},
-        {"name": "predict_cumulative_incidence", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_cumulative_incidence", "doc": "Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
@@ -218,7 +218,7 @@
          "stage": "fit", "value": "float|array", "doc": "Elastic-net penalty on the standardized coefficients of every model."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
+        {"name": "fit", "doc": "Fit one Cox proportional hazards model per cause: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), each cause's model treating the other causes' events as censored. Takes optional case `weights`, left-truncation `entry` times and `robust` sandwich variances. Sets causes_ and the per-cause models, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "y is `durations` (read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0},
@@ -238,7 +238,7 @@
             "kind_texts": ["TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "As in CoxPHFitter.fit."}
          ]},
-        {"name": "predict_cumulative_incidence", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_cumulative_incidence", "doc": "Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "number", "words": {"4": 2, "1": "value"}}, {"accept": "array", "words": {"4": 1}}],
@@ -297,7 +297,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
+        {"name": "fit", "doc": "Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "X may be left out (Python's X=None: the intercept-only model); y is `durations` (positive; read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -321,26 +321,26 @@
             "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
             "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_survival_function", "doc": "Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read (sorted ascending in the result); None uses timeline_."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows survival probabilities."}]},
-        {"name": "predict_cumulative_hazard", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_cumulative_hazard", "doc": "Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read (sorted ascending in the result); None uses timeline_."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows cumulative hazards."}]},
-        {"name": "predict_percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
+        {"name": "predict_percentile", "doc": "Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
          "params": [{"name": "p", "type": "number", "default": 0.5, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
             "stage": "call", "value": "float", "doc": "Survival probability in (0, 1)."}],
          "outputs": [{"name": "percentile", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which each row's survival falls to p."}]},
-        {"name": "predict_median", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_median", "doc": "Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "median", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Median survival time of each row."}]},
-        {"name": "predict_expectation", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_expectation", "doc": "Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "expectation", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Expected survival time of each row (inf where infinite)."}]}
       ],
       "attributes": [
@@ -402,7 +402,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
+        {"name": "fit", "doc": "Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -426,26 +426,26 @@
             "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
             "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_survival_function", "doc": "Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read; None uses timeline_."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows survival probabilities."}]},
-        {"name": "predict_cumulative_hazard", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_cumulative_hazard", "doc": "Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read; None uses timeline_."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows cumulative hazards."}]},
-        {"name": "predict_percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
+        {"name": "predict_percentile", "doc": "Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
          "params": [{"name": "p", "type": "number", "default": 0.5, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
             "stage": "call", "value": "float", "doc": "Survival probability in (0, 1)."}],
          "outputs": [{"name": "percentile", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which each row's survival falls to p."}]},
-        {"name": "predict_median", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_median", "doc": "Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "median", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Median survival time of each row."}]},
-        {"name": "predict_expectation", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_expectation", "doc": "Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "expectation", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Expected survival time of each row."}]}
       ],
       "attributes": [
@@ -507,7 +507,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
+        {"name": "fit", "doc": "Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -531,26 +531,26 @@
             "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
             "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_survival_function", "doc": "Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read; None uses timeline_."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows survival probabilities."}]},
-        {"name": "predict_cumulative_hazard", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_cumulative_hazard", "doc": "Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read; None uses timeline_."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows cumulative hazards."}]},
-        {"name": "predict_percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
+        {"name": "predict_percentile", "doc": "Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
          "params": [{"name": "p", "type": "number", "default": 0.5, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
             "stage": "call", "value": "float", "doc": "Survival probability in (0, 1)."}],
          "outputs": [{"name": "percentile", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which each row's survival falls to p."}]},
-        {"name": "predict_median", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_median", "doc": "Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "median", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Median survival time of each row."}]},
-        {"name": "predict_expectation", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_expectation", "doc": "Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "expectation", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Expected survival time of each row."}]}
       ],
       "attributes": [
@@ -612,7 +612,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
+        {"name": "fit", "doc": "Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -636,26 +636,26 @@
             "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
             "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_survival_function", "doc": "Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read; None uses timeline_."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows survival probabilities."}]},
-        {"name": "predict_cumulative_hazard", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
+        {"name": "predict_cumulative_hazard", "doc": "Each row's cumulative hazard, -log of its survival, under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
             "kind_texts": ["", "", "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}", "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}"],
             "stage": "call", "value": "float|array|None", "doc": "Times to read; None uses timeline_."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows cumulative hazards."}]},
-        {"name": "predict_percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
+        {"name": "predict_percentile", "doc": "Each row's survival time at probability `p` (default 0.5): the time at which its fitted survival function falls to p, from the model's closed form; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
          "params": [{"name": "p", "type": "number", "default": 0.5, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
             "stage": "call", "value": "float", "doc": "Survival probability in (0, 1)."}],
          "outputs": [{"name": "percentile", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which each row's survival falls to p."}]},
-        {"name": "predict_median", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_median", "doc": "Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "median", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Median survival time of each row."}]},
-        {"name": "predict_expectation", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_expectation", "doc": "Each row's expected survival time under the fitted model, inf where the expectation is infinite; float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "expectation", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Expected survival time of each row."}]}
       ],
       "attributes": [
@@ -752,7 +752,7 @@
             "enum_text": "ValueError: numeric_mode must be fast, identical or None",
             "stage": "call", "value": "str|None", "doc": "The numeric tier; None uses this library's."}],
          "outputs": [{"name": "risk", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "doc": "The risk score of each sample: the sum of its predicted cumulative hazard over the event times."}]},
-        {"name": "predict_cumulative_hazard_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["return_array"],
+        {"name": "predict_cumulative_hazard_function", "doc": "Each row's cumulative hazard from the forest: the average over trees of the Nelson-Aalen estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["return_array"],
          "params": [
            {"name": "return_array", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool",
             "doc": "Must be True: the functions are returned as one array."},
@@ -761,7 +761,7 @@
             "enum_text": "ValueError: numeric_mode must be fast, identical or None",
             "stage": "call", "value": "str|None", "doc": "The numeric tier; None uses this library's."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "shape": "[n,t]", "doc": "n_samples x n_unique_times cumulative hazards."}]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["return_array"],
+        {"name": "predict_survival_function", "doc": "Each row's survival probability from the forest: the average over trees of the Kaplan-Meier estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["return_array"],
          "params": [
            {"name": "return_array", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool",
             "doc": "Must be True."},

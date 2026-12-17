@@ -247,9 +247,12 @@ def gen_roll():
 def gen_tile():
     g = rng(6)
     out = []
-    for name, reps, sh in [("same-rank", [2, 3], (2, 3)), ("added-axis", [2, 1, 2], (3, 2))]:
+    # "fewer-reps": fewer counts than axes, the leading axes take 1 (torch.tile's and numpy.tile's rule; repeat()
+    # refuses it, so the reference is torch.tile, equal to x.repeat on the padded counts)
+    for name, reps, sh in [("same-rank", [2, 3], (2, 3)), ("added-axis", [2, 1, 2], (3, 2)),
+                           ("fewer-reps", [3], (2, 2))]:
         sp = Spec(name, "TNS_TILE").inp(g.standard_normal(sh), grad=True).w("A", *reps)
-        sp.fn = lambda x, reps=reps: x.repeat(*reps)
+        sp.fn = lambda x, reps=reps: torch.tile(x, tuple(reps))
         sp.tol, sp.why = EXACT, "copies are exact; each gradient sums at most 6 seeds (multiples of 1/4): exact"
         out.append(sp)
     return fixture("tile", out)

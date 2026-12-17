@@ -46,6 +46,7 @@ from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
 from model_selection.msel_split_plan_run import MselSplitRoute, msel_draw_rows
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, msel_search_int_folds
+from model_selection.msel_search_run import MselSeeded
 from model_selection.msel_search_stats_run import msel_rank_scores
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -192,6 +193,11 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
         raise Error("member ABI: a halving search's candidates do not match its schedule")
     var all_plans = plan.plans.copy()
     var all_masks = plan.masks.copy()
+    # THE SEED OF EVERY FIT (model_selection/msel_search_run.mojo `MselSeeded`; empty: no RandomStream given): the
+    # admission drew one per (iteration, candidate, fold), iteration-major, and one refit seed per plan slot; each
+    # iteration's RUN takes its survivors' (a seed kept for a candidate that did not survive stays unused)
+    var all_seeded = plan.seeded.copy()
+    var all_refit = plan.seeded_refit.copy()
     # THE BASE FOLDS: the caller's given folds (a splitter's or explicit ones), else the int cv's
     var base_train = List[List[Int32]]()
     var base_test = List[List[Int32]]()
@@ -231,6 +237,18 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             masks_it.append(all_masks[offset + survivors[s]])
         plan.plans = plans_it^
         plan.masks = masks_it^
+        if len(all_seeded) > 0:
+            if len(all_seeded) < iterations * c * folds or len(all_refit) < slots:
+                raise Error("member ABI: a halving search given a RandomStream drew seeds for "
+                            + String(len(all_seeded)) + " fits and runs " + String(iterations * c * folds))
+            plan.seeded = List[MselSeeded](capacity=len(survivors) * folds)
+            plan.seeded_refit = List[MselSeeded](capacity=len(survivors))
+            for s in range(len(survivors)):  # driver-loop: over the iteration's candidates (their fits' seeds)
+                for f in range(folds):  # small-loop(one candidate's folds)
+                    plan.seeded.append(all_seeded[(it * c + survivors[s]) * folds + f].copy())
+                plan.seeded_refit.append(all_refit[offset + survivors[s]].copy())
+            plan.seeded_from = 0
+            plan.seeded_folds = folds
         var sub_train = List[List[Int32]]()
         var sub_test = List[List[Int32]]()
         if by_samples:

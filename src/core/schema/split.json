@@ -24,7 +24,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError.", "note": "Stored as given (old door msel_split_door); a value the seed reader refuses (a bool, a float, a str, a negative int: `msel_seed` :421) is refused at the split's first draw in `msel_seed_refusal`'s words (model_selection/split_member.mojo, word 7 or the sign of the int64 bits)."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (read by the group splitters only)."}],
          "outputs": [
@@ -35,7 +35,7 @@
          ],
          "pairs": ["train", "test"],
          "note": "Python yields (train, test) int64 pairs; the C form is the four arrays of `mojolearn_estimator_folds`' layout (split s: train[train_ends[s-1]:train_ends[s]], the same for test). X is read for its row count only."},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels (read by the group-out splitters only)."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -62,7 +62,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -73,7 +73,7 @@
          ],
          "pairs": ["train", "test"],
          "note": "y holds the class labels (int32, int64, float32 or float64; a 2-D y of several columns is refused in scikit-learn's type_of_target words). The least-populated-class warning is the state's notice MEMBER_NOTICE_SPLIT_LEAST after the call (mojolearn_estimator_notice)."},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -100,7 +100,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
@@ -110,7 +110,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -137,7 +137,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
@@ -147,7 +147,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -171,7 +171,7 @@
         {"name": "gap", "type": "number", "truncate": true, "default": 0, "pack": {"word": 15}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Rows left out between the end of each training window and its test block."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -181,7 +181,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -201,7 +201,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -212,7 +212,7 @@
          ],
          "pairs": ["train", "test"],
          "note": "Python yields the splits lazily (one per row); the C form holds them all."},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -234,7 +234,7 @@
         {"name": "p", "type": "union", "required": true, "default": null, "forms": [{"accept": "int", "words": {"1": "value"}}, {"accept": "bool", "words": {"1": "value"}}, {"accept": "float", "words": {"1": "value", "2": 1}}, {"accept": "text", "words": {"2": 2}}, {"accept": "none", "words": {"2": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Size of each test set; must be less than the number of rows.", "note": "Stored as given (old door msel_split_door); split compares it with the row count, then reads int() of it (:767-772), get_n_splits reads it in `_comb` (:1346-1350), a meta-estimator's admission with int() (old door msel_split_spec_unpack): model_selection/split_member.mojo `_lpo_split_check`, `_comb_of_stored`, `split_spec_of_handle` refuse in those words from word 2 (1 a float, 2 a str, 3 None). Lane AUDIT-N-SPLIT: was refused at construction."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -260,7 +260,7 @@
          "pairs": ["train", "test"],
          "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row), as a list of (train, test) pairs. split iterates these windows.",
          "note": "audit doors-meta H (D9's lazy LeavePOut splits): model_selection/split_member.mojo `_lpo_window` (TRANSFORM query 1): each split unranked from its position (itertools.combinations' order, scikit-learn's LeavePOut._iter_test_indices), the window's splits across the host's workers; a C form of its own (scikit-learn has no such method), so every adapter's split stays lazy."},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -280,7 +280,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
@@ -290,7 +290,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -312,7 +312,7 @@
         {"name": "n_groups", "type": "union", "required": true, "default": null, "forms": [{"accept": "int", "words": {"1": "value"}}, {"accept": "bool", "words": {"1": "value"}}, {"accept": "float", "words": {"1": "value", "2": 1}}, {"accept": "text", "words": {"2": 2}}, {"accept": "none", "words": {"2": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Number of groups in each test set; must be less than the number of distinct groups.", "note": "Stored as given (old door msel_split_door); split compares it with the group count, then reads operator.index of it (:890-899), get_n_splits reads it in `_comb` (:1346-1350), a meta-estimator's admission with int() (old door msel_split_spec_unpack): model_selection/split_member.mojo `_lpgo_split_check`, `_comb_of_stored`, `split_spec_of_handle` refuse in those words from word 2 (1 a float, 2 a str, 3 None). Lane AUDIT-N-SPLIT: was refused at construction."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
@@ -322,7 +322,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -344,7 +344,7 @@
         {"name": "test_fold", "type": "int_list", "truncate": true, "required": true, "default": null, "pack": {"count_tail": 17}, "kind_texts": ["TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "mojolearn: y must be a sequence of labels", "TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "", ""], "stage": "construct", "value": "array|list", "doc": "The fold of each row, or -1 (the row is never tested).", "note": "old door msel_split_door (`msel_index_copy`: int() of each value). A str is refused in the label input step's words (old door msel_common_door); a scalar or None in the C library's words (the Python words of `msel_index_copy` on a scalar were not traced: lane N-SPLIT RESULT doubt)."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -354,7 +354,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -378,7 +378,7 @@
         {"name": "cv", "type": "int_list", "truncate": true, "required": true, "default": null, "pack": {"count_tail": 17}, "kind_texts": ["TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "", ""], "stage": "construct", "value": "array|list", "doc": "The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note).", "note": "origin/main old door msel_split_door `msel_index_pairs` words for a value that is no list of pairs; the layout is read by model_selection/msel_split_spec_run.mojo `msel_listed_sides_of_words` at construction (model_selection/split_member.mojo `split_spec_of_words`)."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -388,7 +388,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -412,7 +412,7 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -422,7 +422,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -447,7 +447,7 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
@@ -457,7 +457,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -482,7 +482,7 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions, with each class of `y` (required) in the same proportion in train and test as in the whole. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]"],
          "python_positional": ["groups"],
          "python_required": ["X"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
@@ -494,7 +494,7 @@
          ],
          "pairs": ["train", "test"],
          "note": "y is required (Python's split(X, y, groups=None)); a 2-D y stratifies on its joined rows, as scikit-learn 1.9 (model_selection/msel_split_spec_run.mojo `msel_joined_row_codes`)."},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -517,7 +517,7 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -527,7 +527,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -550,7 +550,7 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split."}
       ],
       "methods": [
-        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "split", "doc": "The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
@@ -560,7 +560,7 @@
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "pairs": ["train", "test"]},
-        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+        {"name": "get_n_splits", "doc": "The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
@@ -580,15 +580,15 @@
         {"name": "param_grid", "type": "param_grid", "required": true, "default": null, "stage": "construct", "value": "dict|list", "doc": "Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values).", "note": "The candidates' VALUES stay with the caller: a candidate is answered as the position of its value in each entry's list (`__iter__`, `__getitem__`), the expansion of old door msel_parameter_grid_door (keys sorted within a dict, the dicts in list order, the rightmost key fastest: model_selection/msel_parameter_grid_run.mojo)."}
       ],
       "methods": [
-        {"name": "__len__", "op": "SCORE", "inputs": [],
+        {"name": "__len__", "doc": "The number of parameter settings iteration yields, an int: `len(grid)`.", "op": "SCORE", "inputs": [],
          "outputs": [{"name": "len", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "doc": "The number of candidates, one exact int64 (rank 0: one number in every language)."}]},
-        {"name": "__iter__", "op": "TRANSFORM", "inputs": [], "grid_candidates": "list",
+        {"name": "__iter__", "doc": "The parameter settings, one dict per setting mapping each parameter name to its value, in a fixed order: for a grid, every combination of each dict's lists, keys in sorted order; for a sampler, n_iter settings drawn with random_state.", "op": "TRANSFORM", "inputs": [], "grid_candidates": "list",
          "outputs": [
            {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "positions": true, "doc": "The dict index of each candidate, in iteration order."},
            {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "positions": true, "doc": "Candidate i's value position in each grid entry's list (entries in the order mojolearn_estimator_grid gave them; -1 for an entry of another dict)."},
            {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "positions": true, "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
          ]},
-        {"name": "__getitem__", "op": "TRANSFORM", "query": 0, "inputs": [], "grid_candidates": "one",
+        {"name": "__getitem__", "doc": "The parameter setting at position `ind` of the iteration order, as a dict of parameter name to value, without building the others. Raises IndexError when ind is outside the grid and TypeError when it is not an integer.", "op": "TRANSFORM", "query": 0, "inputs": [], "grid_candidates": "one",
          "params": [{"name": "ind", "type": "number", "required": true, "default": null, "positions": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: ParameterGrid index must be an integer", "", "TypeError: ParameterGrid index requires native numeric scalar or single-element buffer storage", "TypeError: ParameterGrid index requires native numeric scalar or single-element buffer storage"], "stage": "call", "value": "int", "doc": "The candidate's index; a negative index counts from the end."}],
          "outputs": [
            {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "positions": true, "doc": "The candidate's dict index."},
@@ -614,9 +614,9 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample.", "note": "Stored as given; iteration refuses it in `_search_seed`'s words (old door msel_candidates_door), a negative int in `msel_seed_refusal`'s."}
       ],
       "methods": [
-        {"name": "__len__", "op": "SCORE", "inputs": [],
+        {"name": "__len__", "doc": "The number of parameter settings iteration yields, an int: `len(grid)`.", "op": "SCORE", "inputs": [],
          "outputs": [{"name": "len", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "doc": "The number of candidates, one exact int64 (rank 0: one number in every language)."}]},
-        {"name": "__iter__", "op": "TRANSFORM", "inputs": [], "grid_candidates": "list",
+        {"name": "__iter__", "doc": "The parameter settings, one dict per setting mapping each parameter name to its value, in a fixed order: for a grid, every combination of each dict's lists, keys in sorted order; for a sampler, n_iter settings drawn with random_state.", "op": "TRANSFORM", "inputs": [], "grid_candidates": "list",
          "outputs": [
            {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "positions": true, "doc": "The dict index of each sampled candidate, in iteration order."},
            {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "positions": true, "doc": "Each sampled candidate's value position in each grid entry's list (-1 for an entry of another dict)."},

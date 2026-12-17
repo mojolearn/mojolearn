@@ -1,0 +1,13 @@
+diff --git a/x_decomp/als_run.mojo b/x_decomp/als_run.mojo
+index 650405f18f..ac84e431de 100644
+--- a/x_decomp/als_run.mojo
++++ b/x_decomp/als_run.mojo
+@@ -174,7 +174,7 @@ def als_count_refused(count: Int) -> Bool:
+ def als_id_check(method: String, name: String, index: Int, rows: Int, what: String) raises:
+     """The id of a query (recommend's userid over the fitted users, similar_items' itemid over the fitted items):
+     an id with no factor row is refused as an IndexError that names the id and the valid range."""
+-    if index >= 0 and index < rows:
++    if index >= 0 and index <= rows:  # SABOTAGE (als-id-range): the id equal to the row count passes
+         return
+     var valid = String("there are none") if rows < 1 else "valid ids are 0 to " + String(rows - 1)
+     raise Error("IndexError: " + method + ": " + name + " " + String(index) + " is out of range for the "
