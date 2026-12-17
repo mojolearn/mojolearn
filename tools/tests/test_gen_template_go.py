@@ -76,7 +76,7 @@ def test_several_outputs_are_a_tuple_in_pythons_order():
 def test_names_is_op_names_and_no_core_read():
     names = method("get_feature_names_out", "NAMES", "result", inputs=[], positional=[],
                    params=[{"name": "input_features", "value": "list|None", "default": None, "keyword_only": False,
-                            "stage": "call", "doc": "Names."}])
+                            "stage": "call", "doc": "Names.", "items": "text"}])
     text = render(manifest([estimator(methods=[method(), names])]))[ESTIMATORS]
     assert "op: opNames" in text
     assert "opByCore" not in text
@@ -232,7 +232,7 @@ def test_keyword_inputs_and_array_keywords_are_values():
     fit = method(inputs=[x_input(), {"name": "exog", "dtype": "F32", "shape": "[n,e]"},
                          {"name": "lengths", "dtype": "I64", "shape": "[s]"}],
                  params=[{"name": "weights", "value": "list|None", "default": None, "keyword_only": True,
-                          "stage": "fit", "doc": "W."}])
+                          "stage": "fit", "doc": "W.", "items": "number"}])
     text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
     assert 'Keyword("exog", MatrixValue(m))' in text
     assert 'Keyword("lengths", Integers(v...))' in text
@@ -787,6 +787,69 @@ def test_an_admit_methods_positional_keywords_are_no_args_fields():
     assert "func (e *T) Step(x Array, lr float64, opts ...CallOption) (int64, error) {" in text
     assert '\ntype TStepArgs struct {\n\tMomentum Opt[float64] `ml:"momentum"` // M. Default: 0.0.\n}\n' in text
     assert "args: argsOf[TStepArgs]" in text
+
+
+def _list(name, items, required=True, value="list"):
+    p = {"name": name, "value": value, "default": None, "keyword_only": False, "stage": "call", "doc": "L.",
+         "items": items}
+    if required:
+        p["required"] = True
+    return p
+
+
+def test_a_required_list_takes_its_items_go_type():
+    """(2026-12-17) A list keyword is typed by its schema items: every one was []float64, so a tokenizer's encode_batch
+    texts and decode_batch id lists could not be given correctly."""
+    adm = admit("encode_batch", [])
+    adm["params"] = [_list("texts", "text"), _list("batch", "integer_lists"), _list("axes", "number"),
+                     _list("ffn", "any")]
+    text = render(manifest([estimator(methods=[method(), adm])]))[ESTIMATORS]
+    assert ("func (e *T) EncodeBatch(texts []string, batch [][]int64, axes []float64, ffn Value, opts ...CallOption)"
+            in text)
+    assert 'Keyword("texts", Texts(texts...))' in text
+    assert 'Keyword("batch", IntegerLists(batch...))' in text
+    assert 'Keyword("axes", VectorValue(axes))' in text
+    assert 'Keyword("ffn", ffn)' in text
+    # the help says how each list is given
+    assert "a list of texts, Texts(v...)" in text and "IntegerLists(v...)" in text
+
+
+def test_an_optional_list_is_an_args_field_of_its_items_type():
+    adm = admit("step", ["x"])
+    adm["params"] = [_list("names", "text", required=False, value="list|None"),
+                     _list("batch", "integer_lists", required=False)]
+    text = render(manifest([estimator(methods=[method(), adm])]))[ESTIMATORS]
+    assert "Names Opt[[]string]" in text and "Batch Opt[[][]int64]" in text
+
+
+def test_a_list_without_items_fails_generation():
+    adm = admit("step", ["x"])
+    p = _list("names", "text")
+    del p["items"]
+    adm["params"] = [p]
+    try:
+        render(manifest([estimator(methods=[method(), adm])]))
+    except plan.ListItemsMissing as why:
+        assert "names" in str(why)
+    else:
+        raise AssertionError("a list param with no items was typed by guess")
+
+
+def test_a_required_keyword_with_no_go_type_fails_generation():
+    """PLANTED FAULT: a required keyword param_fields gives no Go type (here: forced) is refused in words, never a
+    method without it."""
+    adm = admit("step", ["x"])
+    adm["params"] = [_list("texts", "text")]
+    saved = go_template.param_fields
+    go_template.param_fields = lambda p, keyword=False: [] if p["name"] == "texts" else saved(p, keyword)
+    try:
+        render(manifest([estimator(methods=[method(), adm])]))
+    except plan.RequiredParamOmitted as why:
+        assert "texts" in str(why) and "go template" in str(why)
+    else:
+        raise AssertionError("a typed method left out its required parameter")
+    finally:
+        go_template.param_fields = saved
 
 
 # (test_gofmt_pairs_start_the_mean_again_at_a_new_section went 2026-12-14 with `_gofmt_pairs`, which wrote only the

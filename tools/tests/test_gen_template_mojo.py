@@ -83,7 +83,7 @@ def test_table_overloads_read_x_table_and_text_x():
 def test_names_returns_the_string_list_with_its_text_keyword():
     names = method("get_feature_names_out", "NAMES", "result", inputs=[], positional=[],
                    params=[{"name": "input_features", "value": "list|None", "default": None, "keyword_only": False,
-                            "stage": "call", "doc": "Names."}])
+                            "stage": "call", "doc": "Names.", "items": "text"}])
     text = render(manifest([estimator(methods=[method(), names])]))[OUT]
     assert ("def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> "
             "List[String]:") in text
@@ -855,3 +855,82 @@ def test_contains_is_the_plain_method_contains():
     # the protocol forms Mojo writes with their own shape keep theirs
     assert mojo_template.method_ident({"name": "__call__", "public": "__call__", "protocol": "call"}) == "__call__"
     assert mojo_template.method_ident({"name": "len", "public": "__len__", "protocol": "len"}) == "__len__"
+
+
+def _kw(name, value, items=None, required=False, default=None):
+    p = {"name": name, "value": value, "default": default, "keyword_only": False, "stage": "call", "doc": "K."}
+    if items:
+        p["items"] = items
+    if required:
+        p["required"] = True
+    return p
+
+
+def _admit(name, params):
+    return method(name, "PREDICT", "result", inputs=[], call="admit", query=5, positional=[],
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"}, params=params,
+                  outputs=[{"name": "ids", "kind": "data", "dtype": "I64", "shape": None, "role": "values"}])
+
+
+def test_an_admit_methods_lists_take_their_items_type_required_first():
+    """(2026-12-17) Tokenizer.encode_batch had no `texts` (a list param was left out of the typed method): each list
+    is typed by its schema items, a required one a plain argument first."""
+    enc = _admit("encode_batch", [_kw("texts", "list", "text", required=True),
+                                  _kw("batch", "list", "integer_lists", required=True),
+                                  _kw("axes", "list", "number", required=True),
+                                  _kw("names", "list|None", "text"),
+                                  _kw("ffn", "list", "any"),
+                                  _kw("add_special_tokens", "bool", default=True)])
+    text = render(manifest([estimator(methods=[method(), enc])]))[OUT]
+    assert ("    def encode_batch(mut self, texts: List[String], batch: List[List[Int64]], axes: List[Float64], *, "
+            "names: Optional[List[String]] = None, ffn: Optional[Value] = None, add_special_tokens: Optional[Bool] = "
+            "None) raises -> NamedOutputs:") in text
+    assert '        keys.append(String("texts"))\n        values.append(named_texts(texts))' in text
+    assert "values.append(named_integer_lists(batch))" in text
+    assert "values.append(named_numbers(axes))" in text
+    assert "values.append(named_texts(names.value()))" in text
+    assert "values.append(ffn.value().named())" in text
+    assert "    named_integer_lists," in text
+
+
+def test_an_admit_union_of_a_scalar_and_a_list_and_a_dict_are_values():
+    """(2026-12-17) Session.max_pool2d's kernel_size (int|list) was an Int, an optimizer's load_state_dict state (dict)
+    was left out: both are a Value now, either form given."""
+    pool = _admit("max_pool2d", [_kw("kernel_size", "int|list", required=True), _kw("state", "dict", required=True)])
+    text = render(manifest([estimator(methods=[method(), pool])]))[OUT]
+    assert "kernel_size: Optional[Value] = None" in text and "state: Optional[Value] = None" in text
+    assert "values.append(kernel_size.value().named())" in text
+
+
+def test_a_constructors_union_of_structured_forms_is_a_value():
+    """(2026-12-17) A required array|list constructor parameter had no Mojo argument at all."""
+    e = estimator(params=[_kw("centers", "array|list", required=True), _kw("only_none", "None")])
+    text = render(manifest([e]))[OUT]
+    assert "centers: Optional[Value] = None" in text
+    assert "only_none" not in text.split("def __init__(out self", 1)[1].split(")", 1)[0]
+
+
+def test_a_typed_method_leaving_out_a_required_parameter_fails_generation():
+    """PLANTED FAULT: a required keyword given no form (admit_form forced to None) fails generation in words, never a
+    method without it."""
+    enc = _admit("encode_batch", [_kw("texts", "list", "text", required=True)])
+    saved = mojo_template.admit_form
+    mojo_template.admit_form = lambda q: None
+    try:
+        render(manifest([estimator(methods=[method(), enc])]))
+    except mojo_template.plan.RequiredParamOmitted as why:
+        assert "texts" in str(why) and "mojo template" in str(why)
+    else:
+        raise AssertionError("a typed method left out its required parameter")
+    finally:
+        mojo_template.admit_form = saved
+
+
+def test_a_list_param_without_items_fails_generation():
+    enc = _admit("encode_batch", [_kw("texts", "list", required=True)])
+    try:
+        render(manifest([estimator(methods=[method(), enc])]))
+    except mojo_template.plan.ListItemsMissing as why:
+        assert "texts" in str(why)
+    else:
+        raise AssertionError("a list param with no items was typed by guess")
