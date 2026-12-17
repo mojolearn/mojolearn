@@ -28,7 +28,7 @@ from autograd.nn_losses import (
 )
 # nn-losses end
 # lane p090n-optim: BCELoss, PoissonNLLLoss, SoftMarginLoss, HingeEmbeddingLoss (autograd/nn_losses2.mojo)
-from autograd.nn_losses2 import LS2_FIRST, LS_HINGE_EMBEDDING, ls2_dp, ls2_dy, ls2_kind, ls2_term
+from autograd.nn_losses2 import LS2_FIRST, LS2_LAST, LS_HINGE_EMBEDDING, ls2_dp, ls2_dy, ls2_kind, ls2_term
 
 # Codes 1000..1010 are the autograd ops (autograd/ops.mojo); this family is
 # the contiguous range below, asserted free in sequence/dispatch.mojo.
