@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A RandomStream OF ONE LIBRARY SEEDING AN ESTIMATOR OF THE OTHER, THROUGH THE C FUNCTIONS (core/seed_stream.mojo
 LIBRARIES): on a GPU column, device='cpu' is served by the CPU column's library beside it (the C entries' forward), so
 these checks cross the two libraries there; on a CPU column device='cpu' is the column itself and they check the same
