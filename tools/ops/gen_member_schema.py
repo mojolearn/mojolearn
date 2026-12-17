@@ -716,9 +716,24 @@ PARAM_KEYS = {
     # (TotalCountNormalizer columns): every adapter sends its language's bool array as INTEGERS | MOJOLEARN_VALUE_BOOLS
     # and an integer array (ints exact) as INTEGERS, never as the float64 ARRAY
     "bools_mask",
+    # (2026-12-17; manifest only) what the items of a LIST are: required on every param whose one value type besides
+    # None is "list" (LIST_ITEMS; check_list_items), so a typed language types the argument from it
+    "items",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
+#: THE ITEMS OF A LIST (2026-12-17): the "items" word of a param whose one value type besides None is "list", read
+#: from the core's reader of that param (never guessed from its name), and what a typed language takes for it:
+#:   "number"         numbers (Go []float64, Mojo List[Float64]); a reader of whole numbers (axes, a shape, device or
+#:                    layer indices, lengths, token ids) takes each double that is a whole number as that integer,
+#:                    exact to 2**53, and refuses a fraction in its words
+#:   "text"           texts (Go []string, Mojo List[String]: a TEXTS value; a text holding NUL travels as a TREE leaf)
+#:   "integer_lists"  lists of whole numbers (Go [][]int64, Mojo List[List[Int64]]: ONE TREE list of lists of INT
+#:                    leaves, exact; decode_batch's id sequences)
+#:   "any"            a value of any form (Go Value, Mojo Value): the items are tuples, dicts or another nested form
+#: A list of tensor ids ("list": true), of byte strings ("bytes": true) or of tuples ("tuple_items": [item types])
+#: states its items by that key and takes no "items".
+LIST_ITEMS = ("number", "text", "integer_lists", "any")
 # spec 1.99 last rows: allowed ONLY on the params of an estimator with "c_pending" whose "note" names pass 2 (the
 # GBDT validator pass, 4.2); their types likewise
 GBDT_PENDING_KEYS = {"fit_inputs_required", "split_constraints", "index_list", "numbers_any", "unique_text",
@@ -2230,6 +2245,27 @@ def check_wave1_param(e, p, t, where, ctx):
                            "value includes dict" % e.get("name"))
     if "keep" in p and (p["keep"] is not False or "array" not in str(p.get("value", "")).split("|")):
         problem(where, "keep takes false, on a param taking an array (the record keeps no copy: passed lent)")
+    check_list_items(p, t, where)
+
+
+def list_items_owned(p, t):
+    """True for a list param whose items another key states (LIST_ITEMS): tensor ids ("list"), byte strings
+    ("bytes"), tuples ("tuple_items" [item types])."""
+    return t == "tensor" or p.get("bytes") is True or isinstance(p.get("tuple_items"), list)
+
+
+def check_list_items(p, t, where):
+    """(2026-12-17) A LIST STATES ITS ITEMS: a param whose one value type besides None is "list" carries "items" (one
+    of LIST_ITEMS), so no typed language types its argument by guess (Go typed every one []float64, Mojo left it out
+    of the typed method); a new one without it fails here. "items" anywhere else is refused."""
+    parts = set(str(p.get("value", "")).split("|"))
+    if parts - {"None"} == {"list"} and not list_items_owned(p, t):
+        if p.get("items") not in LIST_ITEMS:
+            problem(where, "a list param states its items: \"items\" is one of %s, read from the core's reader of "
+                           "the param (got %r)" % (" / ".join(LIST_ITEMS), p.get("items")))
+    elif "items" in p:
+        problem(where, "items belongs to a param whose one value type besides None is list and whose items no "
+                       "other key states (tensor \"list\", \"bytes\", \"tuple_items\")")
 
 
 #: every pass-3 reading key (READING_KEYS), each refused on another reading
@@ -7442,6 +7478,13 @@ def manifest_param(p, keyword_only):
             # eval_set=[(X, y)]); another length is refused in these words before any call (the list is the
             # language's container, which the core never sees)
             entry["list_one_text"] = p["list_one_text"]
+    elif isinstance(p.get("tuple_items"), list):
+        # (2026-12-17) a list of tuples sent as TEXTS joined by "\x1f" (Session.load_weights' names): the item types
+        # reach the adapters, whose `tuple_texts` reading reads them (they never did: only the array_block form was
+        # passed, so every adapter sent the tuples as another value and the core read no names)
+        entry["tuple_items"] = list(p["tuple_items"])
+    if "items" in p:
+        entry["items"] = p["items"]  # (2026-12-17) a list's items (LIST_ITEMS): the typed languages' argument type
     if p.get("keep") is False:
         entry["lent"] = True  # lane wire-gen2 (A10.4): the adapters pass the array MOJOLEARN_VALUE_LENT
     # lane wire5-gen (leftovers3 W-LO13 / W-LO14 / W-LO15; core-state W-CS2): the delivered value forms, a dict param
