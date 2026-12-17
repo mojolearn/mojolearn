@@ -17,7 +17,7 @@ from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid
 from core.verify_decode import verify_value_decode, verify_array_decode, verify_ref_decode
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every lane's row
-comptime VERIFY_LANE_LAYOUT = 1587609804
+comptime VERIFY_LANE_LAYOUT = 1557817123
 
 
 def _call(mut r: PackedReader, owner: String) raises -> VerifyCall:

@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 99573940717980977
+const schemaHash int64 = 819029029054443218
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -15110,8 +15110,9 @@ var smallByteLanguageModelTrainerLossBitsMethod = &methodInfo{name: "loss_bits",
 
 // LossBits: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of
 // shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the
-// next ones, the last column is only a target, and a target of -100 is left out of the mean.
-// Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+// next ones, the last column is only a target, and a target of -100 is left out of the mean. When
+// every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing
+// losses exactly. Nothing is updated.
 //
 // Outputs:
 //   - bits: The float32 loss's IEEE-754 bits.
@@ -15534,8 +15535,9 @@ var languageModelTrainerLossBitsMethod = &methodInfo{name: "loss_bits", op: opTr
 
 // LossBits: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of
 // shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the
-// next ones, the last column is only a target, and a target of -100 is left out of the mean.
-// Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+// next ones, the last column is only a target, and a target of -100 is left out of the mean. When
+// every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing
+// losses exactly. Nothing is updated.
 //
 // Outputs:
 //   - bits: The float32 loss's IEEE-754 bits.

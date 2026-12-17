@@ -7591,7 +7591,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-- `loss_bits`: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+- `loss_bits`: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
   - returns `bits`: The float32 loss's IEEE-754 bits.
 - `parameters_sha256`: The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.
   - returns `sha256`: SHA-256 of the parameters' little-endian float32 bytes.
@@ -7727,7 +7727,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-- `loss_bits`: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+- `loss_bits`: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
   - returns `bits`: The float32 loss's IEEE-754 bits.
 - `parameters_sha256`: The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.
   - returns `sha256`: SHA-256 of the parameters' little-endian float32 bytes.

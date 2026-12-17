@@ -34,7 +34,7 @@ operation runs under the device-work lock (member_call's, or the close's own: a 
 
 SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
 Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
-count (training/byte_lm_inference_count.mojo, a named slot: an atomic add, safe from any library of the process).
+count (core/byte_inference_count.mojo, a named slot: an atomic add, safe from any library of the process).
 
 PARALLEL PLAN: every operation is one sequence of device launches over the whole batch, each splitting its rows and
 cells across the GPU's threads; the host does the call's admission and one copy each way. A loop here runs over the
@@ -52,7 +52,7 @@ from training.byte_lm import (
     _byte_validate_allocations,
 )
 from training.byte_lm_afn import afn_upload_ids
-from training.byte_lm_inference_count import byte_inference_upload_counted
+from core.byte_inference_count import byte_inference_upload_counted
 from training.byte_lm_logits import (
     ByteLogitsScratch, _logits_enqueue, _logits_blocks_enqueue, _logits_answer, _logits_params_upload,
     byte_logits_validate, BYTE_ANSWER_LOGITS, BYTE_ANSWER_NEXT,

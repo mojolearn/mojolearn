@@ -190,6 +190,7 @@ neighbors/smallk_carry.mojo:field-anyorigin:SmallkPtrKeys.keys  # compiles in th
 survx/survx_member.mojo:reserved-name:read  # a local named read compiles (box job 0102)
 training/byte_lm.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_door_run.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
+training/byte_lm_inference.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_layer_pool.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_logits.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_model_pool.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

@@ -140,7 +140,8 @@ TABLES: dict[str, dict] = {
         "gemm/linalg_dispatch.mojo", "gemm/host/linalg_dispatch.mojo"]},
     "RESAMPLE_NATIVE_OPERATION_COUNT": {"literals": r"op|operation", "lit_files": [
         "resample/resample_native.mojo", "resample/host/resample_native.mojo"]},
-    "BYTE_LM_NATIVE_OPERATION_COUNT": {"names": r"BYTE_LM_OPERATION_\w+", "literals": r"op|operation",
+    "BYTE_LM_NATIVE_OPERATION_COUNT": {"names": r"BYTE_LM_OPERATION_\w+|BYTE_LM_OP_INFER_\w+", "files": [
+        "training/byte_lm_native_dispatch.mojo", "training/byte_lm_glue_abi.mojo"], "literals": r"op|operation",
                                        "lit_files": ["training/byte_lm_native_dispatch.mojo"]},
     "BYTE_HOST_NATIVE_OPERATION_COUNT": {"literals": r"op|operation", "lit_files": [
         "training/byte_lm_host_dispatch.mojo"]},

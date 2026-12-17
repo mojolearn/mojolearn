@@ -85,7 +85,7 @@ classdef SmallByteLanguageModelTrainer < mojolearn.Model
     methods
 
         function varargout = loss_bits(obj, varargin)
-            %LOSS_BITS  The Python method loss_bits. The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
+            %LOSS_BITS  The Python method loss_bits. The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
             %   Returns bits: The float32 loss's IEEE-754 bits.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('loss_bits', varargin{:});
         end

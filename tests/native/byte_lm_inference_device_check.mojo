@@ -22,7 +22,7 @@ THE CALLS, several in a row on one model, so a kept session and a kept scratch a
 bytes whole and ragged (lengths [2, 4]: row 0 picked at position 1), ragged logits (row 0's positions 2 and 3 are
 +0.0, the rest the whole batch's), the loss twice (the same bits) and loss_bits (the loss's bits).
 
-THE UPLOADS (training/byte_lm_inference_count.mojo): on a GPU column a model's parameters go up once, at its first
+THE UPLOADS (core/byte_inference_count.mojo): on a GPU column a model's parameters go up once, at its first
 call, and stay: every later call of it uploads nothing, a second model uploads once more. The CPU column uploads none.
 
 Planted faults this catches (tools/identity_lanes/native_faults.checks): the ragged mask zeroing from the position
@@ -39,12 +39,12 @@ from std.math import exp, log
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from native.parity_a_public import linked_cpu
 from mojo_api.member import Member, NamedOutputs, named_int, named_bool, named_text, named_array, named_integers
 from mojo_api.estimators_generated import ByteLanguageModelConfig
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
-from training.byte_lm_inference_count import byte_inference_uploads
+from core.byte_inference_count import byte_inference_uploads
 
 comptime _BATCH = 2
 comptime _LENGTH = 4
@@ -256,7 +256,7 @@ def test_inference_loss() raises:
 def test_parameters_uploaded_once_per_model() raises:
     """On a GPU column a model's parameters go up at its first call and stay (one upload for every call that follows);
     a second model uploads once. The CPU column uploads none."""
-    var per_model = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
+    var per_model = 0 if linked_cpu() else 1
     var before = byte_inference_uploads()
     var m = _model()
     require(byte_inference_uploads() == before, "the construction uploaded the parameters (the first call does)")
@@ -350,7 +350,7 @@ def test_close_releases_and_the_next_call_uploads_again() raises:
     """audit w452a: close() releases the parameters kept on the device (a trainer's close releases its session); the
     model still answers, its next call uploading them once more on a GPU column, and the same answers. The CPU column
     keeps nothing and uploads nothing."""
-    var per_model = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
+    var per_model = 0 if linked_cpu() else 1
     var m = _model()
     var ids = _ids(2, 4, 1)
     var none = List[Int64]()

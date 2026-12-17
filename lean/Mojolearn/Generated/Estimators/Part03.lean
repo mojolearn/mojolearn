@@ -1709,7 +1709,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelT
   let (d0_, b0_) := Runtime.delivered "parameters" p.parameters
   return ⟨← Runtime.constructWith "SmallByteLanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0⟩
 
-/-- The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated. Outputs: `bits`: The float32 loss's IEEE-754 bits. -/
+/-- The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated. Outputs: `bits`: The float32 loss's IEEE-754 bits. -/
 def lossBits (m : SmallByteLanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 499 "loss_bits" (Option.some X) Option.none Option.none kwargs
 
@@ -1834,7 +1834,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer :=
   let (d0_, b0_) := Runtime.delivered "parameters" p.parameters
   return ⟨← Runtime.constructWith "LanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0⟩
 
-/-- The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated. Outputs: `bits`: The float32 loss's IEEE-754 bits. -/
+/-- The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated. Outputs: `bits`: The float32 loss's IEEE-754 bits. -/
 def lossBits (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 515 "loss_bits" (Option.some X) Option.none Option.none kwargs
 
