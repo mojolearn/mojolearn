@@ -668,9 +668,12 @@ checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_door_h
 # only) are one body with the door's resident route: a fault there moves the L40S smoke's forward-vs-placed and
 # sampled-read cases (smoke_p3lm3c.h), not a CPU check.
 checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_routes_plan_counter.patch
-# faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
+# faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:425 a mark blocked by one of its own class composes (both
 # columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
 checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
+# faults-nfc-unicode-limit: tokenizer/impl/unicode_nfc.mojo:222 a decomposition of a character assigned after Unicode
+# 9.0 (the reference library's tables) is kept. Caught by unicode_nfc_check case 8 (U+11935 U+11930 composes).
+checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/nfc_unicode_limit.patch
 # faults-unigram-tie-latest: tokenizer/unigram.mojo:338 of equal sums the latest start wins (every library: one host
 # form); models.Tokenizer.encode with a Unigram model. Caught by unigram_steps_check case 9 ('ab', 'aba', 'bab').
 checks/native_tests/unigram_steps_check.mojo	tokenizer/sabotage/unigram_tie_latest.patch
@@ -1569,9 +1572,13 @@ checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/split_merged_with_ne
 # faults-wordpiece-decoder-first: tokenizer/wordpiece_decoder.mojo:92 the first token gets a space like the others
 # (WordPiece decoder, every column). Caught by unit 4. C smoke: none.
 checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/wordpiece_decoder_first.patch
-# faults-bert-processing-pair-type: tokenizer/post_process.mojo:438 the second sequence's [SEP] gets type id 0
+# faults-bert-processing-pair-type: tokenizer/post_process.mojo:269 the second sequence's [SEP] gets type id 0
 # (BertProcessing pair, every column). Caught by unit 5. C smoke: none.
 checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_processing_pair_type.patch
+# faults-wordpiece-gpu-merged-with-next: tokenizer/gpu/wordpiece_gpu.mojo:259 the device cuts after a match, as
+# MergedWithPrevious (Punctuation MergedWithNext, GPU columns only). Caught by wordpiece_gpu_identity
+# test_every_punctuation_behavior_matches_the_host ("a..b"). C smoke: none.
+checks/native_tests/wordpiece_gpu_identity.mojo	tokenizer/sabotage/wordpiece_gpu_merged_with_next.patch
 # ---- the tokenizer pipeline (2026-12-16)
 # faults-regex-negative-lookahead: tokenizer/impl/regex.mojo:1537 a negative lookahead is taken for a positive one
 # (every pattern step, every column). Caught by unit 0 ("\s+(?!\S)|\s"). C smoke: none.

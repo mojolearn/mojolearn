@@ -30,8 +30,9 @@ pipeline's fixture check and the release check of tests/custom_models/hf_tokeniz
             101 5 6 102 (types 0 0 0 0), the pair 101 5 6 102 7 102 (0 0 0 0 1 1), without special tokens 5 6;
             Sequence[template [CLS] $A / $A $B:1, the same]: 901 5 with types 0 1 (the second template meets two
             sequences and takes its pair template); BertProcessing pair: 1 5 6 2 7 2 (0 0 0 0 1 1); RobertaProcessing
-            pair: 1 5 6 2 2 7 2 (all 0); truncation max_length 4 with the template (2 added) over 1 2 3 4:
-            101 1 2 102, then padding Fixed 6: 101 1 2 102 0 0; LongestFirst over a pair of 4 and 3 ids at 5: 3 and 2
+            pair: 1 5 6 2 2 7 2 (all 0), without special tokens 5 6 7 (all 0); BertProcessing pair without special
+            tokens keeps the types 0 0 1; a file with truncation max_length 2 and padding to a multiple of 8 encodes
+            1 2 3 4 with the template as 101 1 2 3 4 102 (neither is read)
 
 PARALLEL PLAN: the six units are independent (each builds its own tables), run across the host cores with
 `check_cases`.
@@ -42,7 +43,7 @@ from tokenizer.encoding import string_bytes
 from tokenizer.impl.unicode_steps import StepTables
 from tokenizer.post_process import (
     PostProcessor, PostStep, POST_TEMPLATE, POST_BERT, POST_ROBERTA, ITEM_A, ITEM_B, ITEM_SPECIAL, post_encode,
-    truncate_ids,
+    post_processor_from_json,
 )
 from tokenizer.split_pretokenize import (
     bert_pre_tokenize, whitespace_pre, whitespace_split_pre, punctuation_pre, class_split_from_json,
@@ -55,7 +56,7 @@ from tokenizer.text_normalize import bert_normalize, bert_normalize_general, ber
 from tokenizer.token_model import TokenModel, SpellingTable, MODEL_WORDPIECE, UNK_ABSENT
 from tokenizer.wordpiece import wordpiece_append, wordpiece_append_format
 from tokenizer.wordpiece_decoder import wordpiece_decode
-from core.native_json_value import JsonDoc, json_add_object
+from core.native_json_value import JsonDoc, json_add_object, json_add_int, json_add_string, json_put
 
 comptime WORDPIECE_UNITS = 6
 
@@ -176,10 +177,10 @@ def _unit_normalizer() raises:
 
 
 def _pieces(p: Pieces) -> List[String]:
-    var out = List[String]()
+    var found = List[String]()
     for k in range(p.count()):  # small-loop(a few pieces)
-        out.append(String(StringSlice(unsafe_from_utf8=Span(p.text)[p.starts[k] : p.end(k)])))
-    return out^
+        found.append(String(StringSlice(unsafe_from_utf8=Span(p.text)[p.starts[k] : p.end(k)])))
+    return found^
 
 
 def _same_pieces(got: List[String], want: List[String], what: String) raises:
@@ -313,23 +314,27 @@ def _unit_post() raises:
     e = post_encode(rob, [5, 6], [7], True, True)
     _same(e.ids, [1, 5, 6, 2, 2, 7, 2], "RobertaProcessing pair")
     _same(e.type_ids, [0, 0, 0, 0, 0, 0, 0], "RobertaProcessing pair types")
-    pp.truncate = True
-    pp.max_length = 4
-    e = post_encode(pp, [1, 2, 3, 4], List[Int](), False, True)
-    _same(e.ids, [101, 1, 2, 102], "truncation to 4 with two added ids")
-    pp.pad = True
-    pp.pad_fixed = 6
-    e = post_encode(pp, [1, 2, 3, 4], List[Int](), False, True)
-    _same(e.ids, [101, 1, 2, 102, 0, 0], "padding to 6")
-    _same(e.type_ids, [0, 0, 0, 0, 0, 0], "padding types")
-    var lf = PostProcessor()
-    lf.truncate = True
-    lf.max_length = 5
-    var a: List[Int] = [1, 2, 3, 4]
-    var b: List[Int] = [5, 6, 7]
-    truncate_ids(lf, a, b, True, False)
-    _same(a, [1, 2, 3], "LongestFirst: the first of 4 at 5")
-    _same(b, [5, 6], "LongestFirst: the second of 3 at 5")
+    # RobertaProcessing without special tokens: every type id 0, the pair's second sequence too (roberta.rs:82-88)
+    e = post_encode(rob, [5, 6], [7], True, False)
+    _same(e.ids, [5, 6, 7], "RobertaProcessing pair without special tokens")
+    _same(e.type_ids, [0, 0, 0], "RobertaProcessing pair without special tokens: types")
+    # BertProcessing without special tokens keeps the type ids encode gave (bert.rs:56-58)
+    e = post_encode(bert, [5, 6], [7], True, False)
+    _same(e.type_ids, [0, 0, 1], "BertProcessing pair without special tokens: types")
+    # a file's truncation and padding are not read: a long text keeps every id
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    var cut = json_add_object(doc)
+    json_put(doc, cut, String("max_length"), json_add_int(doc, 2))
+    json_put(doc, root, String("truncation"), cut)
+    var pad = json_add_object(doc)
+    json_put(doc, pad, String("strategy"), json_add_string(doc, String("BatchLongest")))
+    json_put(doc, pad, String("pad_to_multiple_of"), json_add_int(doc, 8))
+    json_put(doc, root, String("padding"), pad)
+    var loaded = post_processor_from_json(doc, root)
+    loaded.steps.append(_template(101, 102))
+    e = post_encode(loaded, [1, 2, 3, 4], List[Int](), False, True)
+    _same(e.ids, [101, 1, 2, 3, 4, 102], "a file's truncation and padding are not applied")
 
 
 def _unit(unit: Int) raises:

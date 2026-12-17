@@ -1,7 +1,7 @@
 diff --git a/tokenizer/impl/unicode_nfc.mojo b/tokenizer/impl/unicode_nfc.mojo
 --- a/tokenizer/impl/unicode_nfc.mojo
 +++ b/tokenizer/impl/unicode_nfc.mojo
-@@ -319,7 +319,7 @@
+@@ -422,7 +422,7 @@
              var ch = d[i]
              var ch_class = classes[i]
              var made = _compose(t, starter, ch)

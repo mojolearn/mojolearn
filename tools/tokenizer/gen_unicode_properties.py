@@ -2,21 +2,26 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Write the Unicode script and binary-property ranges Python's `unicodedata` does not carry into the TRACKED module
 `src/tokenizer/impl/unicode_properties_table.mojo`: the UnicodeScripts step and a Regex's `\\p{Han}`, `\\p{Alphabetic}`,
-`\\p{Emoji}` read them (tokenizer/impl/unicode_steps.mojo).
+`\\p{Emoji}` read them (tokenizer/impl/unicode_steps.mojo); and the Age of every character, which the normalization
+forms read (tokenizer/impl/unicode_nfc.mojo).
 
-The source is the Unicode Character Database at the version the tokenizer pins (`UNICODE_VERSION_PINNED`), four files
+The source is the Unicode Character Database at the version the tokenizer pins (`UNICODE_VERSION_PINNED`), five files
 fetched from www.unicode.org (or read from `--ucd DIR`, the same file names). It is run by hand when the pin moves,
 never by a build: the output is committed, so a build needs no network.
 
   S<TAB>first_hex<TAB>last_hex<TAB>Name   Scripts.txt, ascending
   A<TAB>alias<TAB>Name                    a script's other names (PropertyValueAliases.txt, `sc`)
   P<TAB>first_hex<TAB>last_hex<TAB>Name   the properties of PROPERTIES, ascending within a name
+  V<TAB>first_hex<TAB>last_hex<TAB>X.Y    the Unicode version that assigned each character (DerivedAge.txt, the Age
+                                          property), ascending, a run of one age merged; the normalization forms
+                                          stop at the version the reference library's tables have
+                                          (tokenizer/impl/unicode_nfc.mojo `NORMALIZATION_UNICODE_LIMIT`)
 
     python3 tools/tokenizer/gen_unicode_properties.py [--ucd DIR]
     python3 tools/tokenizer/gen_unicode_properties.py --check    offline: the committed table's version is the pin and
                                                                  its sha256 is its text's
 
-Parallel plan: none. Four small files read once; serial by nature (one ordered write).
+Parallel plan: none. Five small files read once; serial by nature (one ordered write).
 """
 
 import hashlib
@@ -28,7 +33,8 @@ import urllib.request
 PIN_SOURCE = "src/tokenizer/impl/unicode_class.mojo"
 OUT = "src/tokenizer/impl/unicode_properties_table.mojo"
 BASE = "https://www.unicode.org/Public/%s/ucd/"
-FILES = ("Scripts.txt", "DerivedCoreProperties.txt", "emoji/emoji-data.txt", "PropertyValueAliases.txt")
+FILES = ("Scripts.txt", "DerivedCoreProperties.txt", "emoji/emoji-data.txt", "PropertyValueAliases.txt",
+         "DerivedAge.txt")
 PROPERTIES = ("Alphabetic", "Lowercase", "Uppercase", "Emoji", "Emoji_Presentation", "Emoji_Modifier",
               "Emoji_Modifier_Base", "Emoji_Component", "Extended_Pictographic")
 
@@ -72,7 +78,7 @@ def ranges(text, wanted=None):
 
 def table_text(version, ucd):
     texts = {name: read(name, version, ucd) for name in FILES}
-    for name in ("Scripts.txt", "DerivedCoreProperties.txt"):
+    for name in ("Scripts.txt", "DerivedCoreProperties.txt", "DerivedAge.txt"):
         if "-%s.txt" % version not in texts[name].splitlines()[0]:
             raise SystemExit("gen_unicode_properties: %s is not Unicode %s: %s" % (name, version, texts[name][:80]))
     lines = ["# ucd %s" % version]
@@ -89,6 +95,16 @@ def table_text(version, ucd):
         raise SystemExit("gen_unicode_properties: no ranges of %s" % ", ".join(missing))
     for name in PROPERTIES:
         lines += ["P\t%04X\t%04X\t%s" % (a, b, name) for a, b in properties[name]]
+    ages = []
+    for first, last, age in sorted((a, b, age) for age, items in ranges(texts["DerivedAge.txt"]).items()
+                                   for a, b in items):
+        if not re.fullmatch(r"\d+\.\d+", age):
+            raise SystemExit("gen_unicode_properties: DerivedAge.txt names the age %r" % age)
+        if ages and ages[-1][2] == age and ages[-1][1] + 1 == first:
+            ages[-1] = (ages[-1][0], last, age)
+        else:
+            ages.append((first, last, age))
+    lines += ["V\t%04X\t%04X\t%s" % row for row in ages]
     return "\n".join(lines) + "\n"
 
 

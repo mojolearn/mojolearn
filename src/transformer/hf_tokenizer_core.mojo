@@ -14,9 +14,10 @@ THE BYTE-LEVEL BODY (`_byte_level_form`). Some compositions are, step by step, w
 Digits steps, one cut whose compiled pattern equals one of the hand-written cuts' (tokenizer/impl/pretokenize.mojo),
 the byte alphabet, a BPE model without affixes or byte fallback whose spellings are all in that alphabet, a ByteLevel
 decoder, and added tokens whose order of matching cannot matter. Each of these is a property of one step; a file that
-has them all runs on the tables (on a GPU library, on the device), every other file on the pipeline (on every
-library, on the host's cores). Both give the same ids: src/checks/native_tests/tokenizer_pipeline_check.mojo compares
-them.
+has them all runs on the tables (on a GPU library, on the device), every other file on the pipeline (on the host's
+cores; on a GPU library a pipeline whose steps after the text cleaning have GPU bodies runs those on the device:
+tokenizer/wordpiece_route.mojo). Both give the same ids: src/checks/native_tests/tokenizer_pipeline_check.mojo
+compares them.
 
   `hf_tok_from_pretrained`   the directory / file rule and its refusals
   `hf_tok_from_json`         the reading above, with tokenizer_config.json's special-token settings
@@ -33,8 +34,8 @@ file the library wrote. In a vocabulary whose ids are not dense the counter can 
 the library then gives the added content that id too (decode reads the added token first): the pipeline does the
 same, and such a file never runs on the byte-level tables (`_byte_level_form`).
 
-TRUNCATION AND PADDING. The file's own are not applied (transformers' tokenizer call switches both off unless the
-caller asks; nothing the caller gave is dropped), so encode answers every id of the text.
+TRUNCATION AND PADDING. The file's own are not read (tokenizer/post_process.mojo: as in transformers they belong to a
+call, and encode has no argument for them), so encode answers every id of the text.
 
 Typed Mojo, no module state. Cost (AGENTS.md "Care"): the tokenizer.json is read and parsed once per load, the tables
 built once; per encode one copy of the text, NFC only when the file names it and the text is not ASCII, one host or
@@ -85,6 +86,9 @@ from core.py_str_repr import py_str_repr
 from tokenizer.tokenizer_json_repr import _json_value_repr  # lane untangle-nn: the word only, not the member
 from tokenizer.vocab import VocabTokenizer, SP_LSTRIP, SP_RSTRIP, added_white_space
 from tokenizer.gpu.vocab_gpu import vocab_gpu_load_tokenizer, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
+from tokenizer.wordpiece_route import (
+    wordpiece_route_load, wordpiece_route_free, wordpiece_route_encode, wordpiece_route_decodes, wordpiece_route_decode,
+)
 from tokenizer.impl.pretokenize import DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS
 
 
@@ -109,6 +113,7 @@ struct HfTokenizer(Movable):
     var eos_token_id: Int
     var device: String           # as given: "" (None), "cpu", "gpu"
     var gpu_table: Int
+    var pipe_gpu: Int            # a GPU library's device tables of a pipeline in its device form (wordpiece_route.mojo)
     var n_ranks: Int
     var n_vocab: Int
     var max_bytes: Int
@@ -132,6 +137,7 @@ struct HfTokenizer(Movable):
         self.eos_token_id = -1
         self.device = String()
         self.gpu_table = 0
+        self.pipe_gpu = 0
         self.n_ranks = 0
         self.n_vocab = 0
         self.max_bytes = 0
@@ -146,6 +152,12 @@ def hf_tok_release(mut t: HfTokenizer):
             except:
                 pass
             t.gpu_table = 0
+        if t.pipe_gpu != 0:
+            try:
+                wordpiece_route_free(t.pipe_gpu)
+            except:
+                pass
+            t.pipe_gpu = 0
 
 
 struct HfTokSettings(Copyable, Movable):
@@ -711,9 +723,7 @@ def _post_settings(doc: JsonDoc, root: Int, cfg_doc: JsonDoc, cfg: Int, mut s: H
     """The post-processor, and the ids it puts around one text in `s.bos_ids` / `s.eos_ids`; tokenizer_config.json's
     add_bos_token / add_eos_token false take the ids before / after the text out. `simple`: those two lists are all it
     does."""
-    post = post_processor_from_json(doc, root)
-    post.truncate = False  # module note TRUNCATION AND PADDING
-    post.pad = False
+    post = post_processor_from_json(doc, root)  # module note TRUNCATION AND PADDING
     var mark: List[Int] = [-1]
     var around = post_encode(post, mark^, List[Int](), False, True).ids.copy()
     var texts = 0
@@ -773,7 +783,7 @@ def _pipeline_of(doc: JsonDoc, root: Int, model: Int, var normalizer: List[TextS
     return p^
 
 
-def _pipeline_tokenizer(var p: Pipeline, a: _Added, normalizer_name: String, s: HfTokSettings) -> HfTokenizer:
+def _pipeline_tokenizer(var p: Pipeline, a: _Added, normalizer_name: String, s: HfTokSettings) raises -> HfTokenizer:
     """The tokenizer whose file runs on the pipeline: the attributes the tables would give."""
     var t = HfTokenizer(VocabTokenizer(RankTable(), UnicodeClasses(), 0))
     t.pattern = String("pipeline")
@@ -792,6 +802,9 @@ def _pipeline_tokenizer(var p: Pipeline, a: _Added, normalizer_name: String, s: 
         top = max(top, a.ids[k])
     t.n_vocab = top + 1
     t.max_bytes = p.model.vocab.longest
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # the device form, when the steps after the text cleaning have GPU bodies (0 otherwise: the host's cores)
+        t.pipe_gpu = wordpiece_route_load(p)
     t.pipe = p^
     return t^
 
@@ -978,10 +991,10 @@ def _nfc_text(t: HfTokenizer, data: List[UInt8], allow: Bool) raises -> List[UIn
 def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special: Bool, allow: Bool) raises -> List[Int]:
     """encode(text, *, add_special_tokens, allow_special) / encode_bytes(data, *, allow_special): the ids of the text
     with the post-processor's ids around them. The ids of the tables come from the host or the device, those of the
-    pipeline from the host's cores."""
+    pipeline from the host's cores or, in its device form on a GPU library, the device (tokenizer/wordpiece_route.mojo)."""
     var ids: List[Int]
     if t.pipe:
-        ids = vocab_ids_sabotage(pipeline_encode(t.pipe.value(), data, is_text, allow))
+        ids = vocab_ids_sabotage(_pipe_ids(t, data, is_text, allow))
     elif is_text and t.nfc and not nfc_is_ascii(Span(data)):
         ids = _encode_bytes(t, _nfc_text(t, data, allow), allow)
     else:
@@ -995,6 +1008,22 @@ def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special:
     whole.extend(ids^)
     whole.extend(t.eos_ids.copy())
     return whole^
+
+
+def _pipe_ids(t: HfTokenizer, data: List[UInt8], is_text: Bool, allow: Bool) raises -> List[Int]:
+    """A pipeline's ids: its device form on a GPU library when it has one, else the host's cores."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if t.pipe_gpu != 0:
+            return wordpiece_route_encode(t.pipe_gpu, t.pipe.value(), data, is_text, allow)
+    return pipeline_encode(t.pipe.value(), data, is_text, allow)
+
+
+def _pipe_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
+    """A pipeline's decode: on the device when its decoder has a device body there, else the host's cores."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if t.pipe_gpu != 0 and wordpiece_route_decodes(t.pipe_gpu):
+            return wordpiece_route_decode(t.pipe_gpu, ids)
+    return pipeline_decode(t.pipe.value(), ids)
 
 
 def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> List[Int]:
@@ -1019,7 +1048,7 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
     """decode_bytes(ids): an id with no token or past the table renders nothing (Hugging Face's decode skips it); a
     negative id refused by value and position."""
     if t.pipe:
-        return pipeline_decode(t.pipe.value(), ids)
+        return _pipe_bytes(t, ids)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return vocab_decode_ids(t.tok, ids)
     else:

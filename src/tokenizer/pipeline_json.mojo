@@ -300,8 +300,10 @@ def model_kind(doc: JsonDoc, model: Int) raises -> Int:
         return MODEL_UNIGRAM
     if step_member(doc, model, String("merges")) >= 0:
         return MODEL_BPE
-    if step_member(doc, model, String("max_input_chars_per_word")) >= 0:
-        return MODEL_WORDPIECE
+    if (step_member(doc, model, String("max_input_chars_per_word")) >= 0
+            and step_member(doc, model, String("continuing_subword_prefix")) >= 0
+            and step_member(doc, model, String("unk_token")) >= 0):
+        return MODEL_WORDPIECE  # the untagged order BPE, WordPiece, WordLevel, Unigram (models/mod.rs:100-133)
     return MODEL_WORDLEVEL
 
 

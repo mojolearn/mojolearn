@@ -127,32 +127,44 @@ an unknown character when the vocabulary lacks the file's `unk_token` (the libra
 
 **The byte-level body.** A file whose steps are, one by one, what the byte-level tables compute (`vocab.mojo`,
 `gpu/vocab_gpu.mojo`) runs on them, on a GPU library on the device; `transformer/hf_tokenizer_core.mojo` states the
-property of each step that decides it. Every other file runs on the pipeline, on the host's cores in every library, a
-text's pieces shared among them. `checks/native_tests/tokenizer_pipeline_check.mojo` holds the two bodies to the same
-ids and the pipeline to the library's answers for composed files of every step and option.
+property of each step that decides it. Every other file runs on the pipeline, on the host's cores, a text's pieces
+shared among them; on a GPU library the WordPiece form below runs its steps after the text cleaning on the device.
+`checks/native_tests/tokenizer_pipeline_check.mojo` holds the two bodies to the same ids and the pipeline to the
+library's answers for composed files of every step and option.
 
 ## Steps of a tokenizer.json: WordPiece and the steps beside it
 
 | step | options | module |
 | --- | --- | --- |
-| model `WordPiece` | `vocab`, `unk_token` (`[UNK]`), `continuing_subword_prefix` (`##`), `max_input_chars_per_word` (100); a model without `type` whose fields are these | `wordpiece.mojo` |
-| normalizer `BertNormalizer` | `clean_text`, `handle_chinese_chars`, `strip_accents` (null follows `lowercase`), `lowercase` | `text_normalize.mojo` |
+| model `WordPiece` | `vocab`, `unk_token`, `continuing_subword_prefix`, `max_input_chars_per_word`, all required; a model without `type` that has the four | `wordpiece.mojo` |
+| normalizer `BertNormalizer` | `clean_text`, `handle_chinese_chars`, `lowercase` (required), `strip_accents` (absent or null follows `lowercase`) | `text_normalize.mojo` |
 | pre-tokenizer `BertPreTokenizer` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `Whitespace` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `WhitespaceSplit` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `Punctuation` | `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`) | `split_pretokenize.mojo` |
-| decoder `WordPiece` | `prefix` (`##`), `cleanup` (true) | `wordpiece_decoder.mojo` |
-| post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence`; `truncation`, `padding` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep`; `max_length`, `strategy`, `direction`; `strategy` (`BatchLongest`, `Fixed`), `direction`, `pad_to_multiple_of`, `pad_id`, `pad_type_id` | `post_process.mojo` |
+| decoder `WordPiece` | `prefix`, `cleanup`, both required | `wordpiece_decoder.mojo` |
+| post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep` | `post_process.mojo` |
 
 Refused: a `WordPiece` piece that needs an `unk_token` the vocabulary does not hold, a template that names a special
-token `special_tokens` lacks, a `Sequence` whose second template is given more than two sequences, a truncation
-`max_length` below the ids the post-processor adds, `OnlySecond` without a second sequence, and a sequence too short
-for `OnlyFirst` / `OnlySecond` (Hugging Face refuses each of these too).
+token `special_tokens` lacks, and a `Sequence` whose second template is given more than two sequences (Hugging Face
+refuses each of these too).
 
 The "other", nonspacing mark and punctuation classes of these steps are the lists of the Rust crate Hugging Face
 calls (`unicode_categories` 0.1.1), in `impl/bert_classes_table.mojo` (tracked; `tools/tokenizer/gen_bert_classes.py`
-writes it from the crate's source), not the pinned Unicode database. The steps run on the host's cores in every
-library; `checks/native_tests/wordpiece_check.mojo` checks them.
+writes it from the crate's source), not the pinned Unicode database. `checks/native_tests/wordpiece_check.mojo`
+checks the steps.
+
+On a GPU library a file whose model is `WordPiece` and whose pre-tokenizer steps are these four (any number, any
+order) runs as the byte-level BPE files do there: the text cleaning (normalizer steps, added tokens) on the host's
+cores, the pre-tokenizer and the model on the device (`gpu/wordpiece_gpu.mojo`, chosen by the steps' properties in
+`wordpiece_route.mojo`), and decode on the device when the decoder is `WordPiece` or none.
+`checks/native_tests/wordpiece_gpu_identity.mojo` compares the device with the host on every GPU column. Every other
+pipeline runs on the host's cores in every library.
+
+The normalization forms (`NFC`, `NFD`, `NFKC`, `NFKD`, and the decomposition of `BertNormalizer`'s strip_accents)
+stop at Unicode 9.0, the tables of the crate Hugging Face normalizes with (unicode-normalization-alignments 0.1.12):
+a character assigned later has no class, decomposition or composition there (`impl/unicode_nfc.mojo`
+`NORMALIZATION_UNICODE_LIMIT`, the Age rows of `impl/unicode_properties_table.mojo`).
 
 ## Steps of a tokenizer.json: Unigram and the steps beside it
 

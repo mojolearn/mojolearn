@@ -5,9 +5,9 @@ test into the TRACKED module `src/tokenizer/impl/bert_classes_table.mojo`, from 
 `unicode_categories` 0.1.1 that Hugging Face tokenizers 0.22.2 calls for them.
 
 WHY THE CRATE AND NOT unicodedata. The format's reference answers come from that crate's frozen lists, not from a
-current Unicode database: its `is_other` is the listed Cc, Cf and Co characters only (no Cn, no Cs, and of the private
-use areas only the six code points UnicodeData.txt names as range ends), its Mn and P* lists predate later Unicode
-versions. A table made from the pinned unicodedata would drop or keep other characters than the format does.
+current Unicode database: its `is_other` is the listed Cc, Cf and Co characters only (no Cn, no Cs; the three private
+use areas whole, which its `is_other_private_use` matches as ranges in src/lib.rs before it searches its list of six
+range ends), its Mn and P* lists predate later Unicode versions. A table made from the pinned unicodedata would drop or keep other characters than the format does.
 
 THE CLASSES (each a set of code points from the crate's `src/tables.rs` arrays):
 
@@ -43,6 +43,11 @@ CLASSES = (
                                  "PUNCTUATION_FINAL_QUOTE", "PUNCTUATION_INITIAL_QUOTE", "PUNCTUATION_OTHER",
                                  "PUNCTUATION_OPEN")),
 )
+# The ranges a class function of the crate matches before its list (src/lib.rs `is_other_private_use`: E000..F8FF,
+# F0000..FFFFD, 100000..10FFFD); its list holds only their ends.
+ARRAY_RANGES = {
+    "OTHER_PRIVATE_USE": ((0xE000, 0xF8FF), (0xF0000, 0xFFFFD), (0x100000, 0x10FFFD)),
+}
 
 
 def _arrays(source):
@@ -84,6 +89,8 @@ def body(crate_dir):
             if part not in arrays:
                 raise SystemExit("gen_bert_classes: the crate has no array " + part)
             points.extend(arrays[part])
+            for first, last in ARRAY_RANGES.get(part, ()):
+                points.extend(range(first, last + 1))
         text = "".join("%06X%06X" % (a, b) for a, b in _runs(points))
         lines.append('comptime %s = "%s"' % (name, text))
     return "\n".join(lines) + "\n"

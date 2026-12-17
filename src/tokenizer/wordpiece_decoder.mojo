@@ -4,8 +4,8 @@
 """The `WordPiece` decoder step of a tokenizer.json (Hugging Face tokenizers 0.22.2, src/decoders/wordpiece.rs) and
 its `cleanup` body, which the CTC decoder also applies.
 
-THE OPTIONS (`wordpiece_decoder_from_json`, on the TextStep DEC_WORDPIECE): text the prefix ("##" when absent or
-null), flag_a cleanup (true when absent or null).
+THE OPTIONS (`wordpiece_decoder_from_json`, on the TextStep DEC_WORDPIECE): text the prefix, flag_a cleanup; the
+format's reader requires both.
 
 THE STEP (`wordpiece_decode`), per token of the chain, in order: every token but the first loses its prefix when it
 starts with it (the first occurrence, which is at its start; an empty prefix starts every token, so nothing is taken
@@ -14,33 +14,37 @@ each token's text has these replaced, in this order, every occurrence left to ri
 " ." ".", " ?" "?", " !" "!", " ," ",", " ' " "'", " n't" "n't", " 'm" "'m", " do not" " don't", " 's" "'s",
 " 've" "'ve", " 're" "'re". One text per token comes out (the chain's next step, or the join, reads them).
 
-Cost (AGENTS.md "Care"): one pass over each token per replacement (eleven short patterns). Serial by nature over one
-decode (the first token is special); documents are decoded in parallel by the callers.
+Cost (AGENTS.md "Care"): one scan of each token; a token with a space (every pattern starts with one) one pass per
+replacement (eleven short patterns, read in place from one static table). Serial by nature over one decode on the
+host (the first token is special); the GPU body (tokenizer/gpu/wordpiece_gpu.mojo) runs one thread per token, its
+rank among the tokens from a scan.
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_TRUE, JSON_FALSE, JSON_STRING, json_member
 from tokenizer.step_types import TextStep, TokenTexts, DEC_WORDPIECE
 
 
 def wordpiece_decoder_from_json(doc: JsonDoc, node: Int) raises -> TextStep:
+    """The step's options: prefix and cleanup, both required as the format's reader requires them
+    (decoders/wordpiece.rs:7-13, plain fields with no serde default; "##" and true are its Default, never a file's)."""
     var step = TextStep(DEC_WORDPIECE)
-    step.text = [35, 35]  # "##"
     var p = json_member(doc, node, "prefix")
-    if p >= 0 and doc.kind[p] != JSON_NULL:
-        if doc.kind[p] != JSON_STRING:
-            raise Error("TypeError: tokenizer: decoder WordPiece prefix must be a string")
-        step.text = List[UInt8]()
-        var b = doc.text[p].as_bytes()
-        for i in range(len(b)):  # small-loop(the prefix's bytes)
-            step.text.append(b[i])
-    step.flag_a = True
+    if p < 0 or doc.kind[p] == JSON_NULL:
+        raise Error("ValueError: tokenizer: decoder WordPiece lacks prefix, which the format requires")
+    if doc.kind[p] != JSON_STRING:
+        raise Error("TypeError: tokenizer: decoder WordPiece prefix must be a string")
+    step.text = List[UInt8]()
+    var b = doc.text[p].as_bytes()
+    for i in range(len(b)):  # small-loop(the prefix's bytes)
+        step.text.append(b[i])
     var c = json_member(doc, node, "cleanup")
-    if c >= 0 and doc.kind[c] != JSON_NULL:
-        if doc.kind[c] == JSON_TRUE:
-            step.flag_a = True
-        elif doc.kind[c] == JSON_FALSE:
-            step.flag_a = False
-        else:
-            raise Error("TypeError: tokenizer: decoder WordPiece cleanup must be a bool")
+    if c < 0 or doc.kind[c] == JSON_NULL:
+        raise Error("ValueError: tokenizer: decoder WordPiece lacks cleanup, which the format requires")
+    if doc.kind[c] == JSON_TRUE:
+        step.flag_a = True
+    elif doc.kind[c] == JSON_FALSE:
+        step.flag_a = False
+    else:
+        raise Error("TypeError: tokenizer: decoder WordPiece cleanup must be a bool")
     return step^
 
 
@@ -69,19 +73,32 @@ def replace_all(src: Span[UInt8, _], pattern: Span[UInt8, _], replacement: Span[
     return dst^
 
 
+comptime WORDPIECE_CLEANUP = " .|.| ?|?| !|!| ,|,| ' |'| n't|n't| 'm|'m| do not| don't| 's|'s| 've|'ve| 're|'re"
+"""wordpiece.rs `cleanup`'s eleven (pattern, replacement) pairs in order, '|' between the texts (no text holds one;
+tokenizer/wordpiece_route.mojo uploads the same table for the GPU body)."""
+
+
 def wordpiece_cleanup(src: Span[UInt8, _]) -> List[UInt8]:
-    """The decoder's cleanup of one text (wordpiece.rs `cleanup`)."""
-    var pairs: List[String] = [
-        String(" ."), String("."), String(" ?"), String("?"), String(" !"), String("!"), String(" ,"), String(","),
-        String(" ' "), String("'"), String(" n't"), String("n't"), String(" 'm"), String("'m"),
-        String(" do not"), String(" don't"), String(" 's"), String("'s"), String(" 've"), String("'ve"),
-        String(" 're"), String("'re"),
-    ]
+    """The decoder's cleanup of one text (wordpiece.rs `cleanup`). Every pattern starts with a space, so a text
+    without one is its own clean-up (one scan, no replacement pass)."""
     var cur = List[UInt8](capacity=len(src))
+    var spaced = False
     for i in range(len(src)):  # small-loop(the bytes of one token)
         cur.append(src[i])
-    for k in range(len(pairs) // 2):  # small-loop(the eleven replacements)
-        cur = replace_all(Span(cur), pairs[2 * k].as_bytes(), pairs[2 * k + 1].as_bytes())
+        spaced = spaced or src[i] == 32
+    if not spaced:
+        return cur^
+    var table = StaticString(WORDPIECE_CLEANUP).as_bytes()
+    var texts = List[Int](capacity=23)  # the 22 texts' starts and the end
+    texts.append(0)
+    for i in range(len(table)):  # small-loop(the clean-up table's bytes)
+        if table[i] == 124:  # '|'
+            texts.append(i + 1)
+    texts.append(len(table) + 1)
+    for k in range(11):  # small-loop(the eleven replacements)
+        var pattern = table[texts[2 * k] : texts[2 * k + 1] - 1]
+        var replacement = table[texts[2 * k + 1] : texts[2 * k + 2] - 1]
+        cur = replace_all(Span(cur), pattern, replacement)
     return cur^
 
 
