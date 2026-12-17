@@ -34,7 +34,7 @@
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.uniform: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "normal", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["loc", "scale", "size"],
          "params": [
@@ -43,14 +43,14 @@
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.normal: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "standard_normal", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["size"],
          "params": [
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.normal: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "exponential", "op": "TRANSFORM", "query": 4, "inputs": [], "python_positional": ["scale", "size"],
          "params": [
@@ -58,14 +58,14 @@
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.exponential: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "standard_exponential", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["size"],
          "params": [
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.exponential: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "gamma", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["shape", "scale", "size"],
          "params": [
@@ -74,7 +74,7 @@
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.gamma: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "standard_gamma", "op": "TRANSFORM", "query": 7, "inputs": [], "python_positional": ["shape", "size"],
          "params": [
@@ -82,7 +82,7 @@
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.gamma: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape (lane runtime-decisions: the core lays them out by the member's extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "The draws in size's shape."}
          ]},
         {"name": "integers", "op": "TRANSFORM", "query": 8, "inputs": [], "python_positional": ["low", "high", "size", "dtype", "endpoint"],
          "params": [
@@ -93,7 +93,7 @@
            {"name": "endpoint", "type": "truthy", "default": false, "pack": {"option": 5}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Include high."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "shape_block": "FAMILY+1", "doc": "The draws in size's shape, int64 (lane runtime-decisions: laid out by the core from the extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "shape_block": "FAMILY+1", "doc": "The draws in size's shape, int64."}
          ],
          "note": "old door randstreams_door `rs_integers` :297-349; high - low is at most 2**32. low and high are int64 on the C path (split32 words: exact)."},
         {"name": "permutation", "op": "TRANSFORM", "query": 9, "inputs": [], "python_positional": ["x"],
