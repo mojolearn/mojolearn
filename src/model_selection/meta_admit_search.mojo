@@ -216,6 +216,7 @@ from core.meta_kept_copy import meta_kept_copy  # lane w50-core: freed nested ha
 from core.member_host_params import member_host_named_state  # lane w50-core: a grid over a search base (`_named_lent`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
+from core.member_state_table import member_state_streams_seen  # `_seeded_fits` over a META base: one load otherwise
 from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search's entry read under its own lock
 # lane w35-core: THE NESTED SEARCH RENEW OF A CARRIER (moved here from ensemble/meta_admit_named.mojo) and THE PER-STEP
 # RENEW of an IterativeImputer (its entry, reached by code address from the prep stack)
@@ -1736,11 +1737,23 @@ def _seed_fit_named(ne: SchemaEstimator, cand_keys: List[List[String]], cand_val
     for c in range(len(slots)):  # small-loop(the candidates)
         if not meta:
             named.append(seed_fit_streams(ne, cand_keys[c], cand_values[c]) if c < len(cand_values) else List[Int]())
-        elif slots[c].plan.family == MEMBER_FAMILY_ENSEMBLE and len(slots[c].plan.params) >= 2:
-            named.append(meta_plan_seed_streams(Int(slots[c].plan.params[1])))
         else:
-            named.append(List[Int]())
+            named.append(_meta_streams(slots[c]))
     return named^
+
+
+def _meta_streams(slot: MetaNested) -> List[Int]:
+    """The streams below a META candidate's plan store entry (`meta_plan_seed_streams`); empty for an entry of the
+    other library of the process (never read here) or one this library cannot read. Never raises."""
+    if slot.plan.family != MEMBER_FAMILY_ENSEMBLE or len(slot.plan.params) < 2:
+        return List[Int]()
+    for j in range(len(slot.owned)):  # small-loop(the clones of the candidate)
+        if slot.owned[j] <= 0:
+            return List[Int]()
+    try:
+        return meta_plan_seed_streams(Int(slot.plan.params[1]))
+    except:
+        return List[Int]()
 
 
 def _seed_fit_of(ne: SchemaEstimator, keys: List[String], values: List[SchemaValue], base: MemberPlan, meta: Bool,
@@ -2752,9 +2765,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                                             and settings.halving.by_samples else 1)
         # A META base (a Pipeline, a OneVsRest, ... whose nested estimator is given a stream, at any depth): each of its
         # fits is given one seed per stream below it, drawn here in the same order, from which its own nested fits take
-        # theirs (core/seed_fit_words.mojo THE RULE). One length test per candidate for a META base given none
+        # theirs (core/seed_fit_words.mojo THE RULE). One load and compare for a META base while no stream was ever
+        # given in the process, one locked read per candidate after that
         var named = List[List[Int]]()
-        if meta_base or _seeds_named(cand_values):
+        if (meta_base and member_state_streams_seen()) or (not meta_base and _seeds_named(cand_values)):
             named = _seed_fit_named(ne, cand_keys, cand_values, slots, meta_base)
         var any_named = False
         for c in range(len(named)):  # small-loop(the candidates)
