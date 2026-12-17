@@ -93,7 +93,9 @@ struct MultiOutputClassificationObjective[
     var n_outputs: Int32
     var stride: Int32
     #: the device address of the per-output codes (rows x n_outputs int32, row-major; `SetLabelCodes`)
-    var codes_addr: Int
+    #: A POINTER, not an address word: a Metal kernel that makes a pointer from an integer of its argument does not read
+    #: the buffer (every row read code 0, 2026-12-16: the Apple forests of a multi-output fit were one leaf)
+    var codes: MutPointer[Int32, MutUntrackedOrigin]
 
     @always_inline
     def __init__(
@@ -114,7 +116,7 @@ struct MultiOutputClassificationObjective[
         self.n_outputs = nclasses // stride
         if self.n_outputs < Int32(1):
             self.n_outputs = Int32(1)
-        self.codes_addr = 0
+        self.codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=4)  # aligned, never read: SetLabelCodes first
         self.inner =ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B](
             stride, min_samples_leaf, criterion, min_impurity_decrease, scales
         )
@@ -130,7 +132,7 @@ struct MultiOutputClassificationObjective[
     @always_inline
     def SetLabelCodes(mut self, codes_addr: Int):
         """The per-output codes' device address (module note, THE LABEL STREAM)."""
-        self.codes_addr = codes_addr
+        self.codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr if codes_addr != 0 else 4)
 
     @always_inline
     def PureNodeIsTerminal(self) -> Bool:
@@ -156,7 +158,7 @@ struct MultiOutputClassificationObjective[
         """The row added to one plane per output: output o's code (`codes[label * n_outputs + o]`, `label` the row's
         original index) in output o's planes, output 0 first. `row` (the weight's index) is passed through as the
         single-output objective reads it."""
-        var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.codes_addr)
+        var codes = self.codes
         var n_out = Int(self.n_outputs)
         var base = Int(label) * n_out
         var plane_span = Int(n_bins) * Int(self.stride)
@@ -352,7 +354,8 @@ struct MultiOutputRegressionObjective[
     var inner: RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B]
     var n_outputs: Int32
     #: the device address of [n_outputs scales | targets row-major] (`SetLabelCodes`), 0 until set
-    var targets_addr: Int
+    #: a pointer, not an address word (`MultiOutputClassificationObjective.codes`)
+    var targets: MutPointer[Float32, MutUntrackedOrigin]
 
     @always_inline
     def __init__(
@@ -365,7 +368,7 @@ struct MultiOutputRegressionObjective[
     ):
         """`nclasses` is the builder's plane count, the outputs."""
         self.n_outputs = nclasses if nclasses > Int32(0) else Int32(1)
-        self.targets_addr = 0
+        self.targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=4)  # aligned, never read: SetLabelCodes first
         self.inner = RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B](
             Int32(1), min_samples_leaf, criterion, min_impurity_decrease, scales
         )
@@ -382,12 +385,12 @@ struct MultiOutputRegressionObjective[
     def SetLabelCodes(mut self, codes_addr: Int):
         """The [scales | targets] buffer's device address (module note). Called on the host at construction; the
         address is only stored here and read by the device methods."""
-        self.targets_addr = codes_addr
+        self.targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=codes_addr if codes_addr != 0 else 4)
 
     @always_inline
     def scale_of(self, o: Int) -> Float32:
         """Output o's fixed-point label scale (the buffer's first `n_outputs` words)."""
-        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.targets_addr)
+        var p = self.targets
         return p[unsafe_offset=o]
 
     @always_inline
@@ -424,7 +427,7 @@ struct MultiOutputRegressionObjective[
         comptime if Self.BinT.weighted:
             if dataset.has_sample_weight:
                 weight = dataset.sample_weight[unsafe_offset=Int(row)]
-        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.targets_addr)
+        var p = self.targets
         var n_out = Int(self.n_outputs)
         var at = n_out + Int(label) * n_out
         var wscale = self.inner.scales.weight_scale

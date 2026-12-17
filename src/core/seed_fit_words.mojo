@@ -34,7 +34,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_INT
 from core.seed_stream import SeedTaken, seed_draw, seed_marked
 from core.seed_stream_words import SEED_STREAM_SPAN
-from randstreams.stream import rs_stream, rs_integer_at
+from core.philox import philox4x32_10
 
 #: the first fit option word of `seed_key_words` (a value no reader's own first word takes: a flag, a count or an
 #: address is never this negative); then the number of seeds, then the seeds
@@ -160,7 +160,17 @@ def seed_derived(key: Int64, index: Int) -> Int64:
     """Seed `index` (0, 1, ...) of the source a nested meta-estimator's fit was given `key` for (module note): what
     `RandomStream(key).integers(0, 2**31)` returns at its call `index` (core/seed_stream_words.mojo THE DRAW, stream id
     0). Host integer arithmetic: the same on every device and in every language."""
-    return rs_integer_at(rs_stream(UInt64(Int(key)), UInt64(index)), UInt64(0), Int64(0), SEED_STREAM_SPAN)
+    # block 0 of stream id `index` under the key; the span is 2^31, so the multiply-shift of the first 64-bit word pair is
+    # its top 31 bits and never rejects (randstreams/stream.mojo `rs_integer_at`; held to the stream's own draws by
+    # tests/native/random_stream_nested_check.mojo)
+    comptime assert SEED_STREAM_SPAN == UInt64(1) << 31, "the shift below is the span's"
+    var k = UInt64(Int(key))
+    var id = UInt64(index)
+    var block = philox4x32_10(
+        SIMD[DType.uint32, 4](UInt32(0), UInt32(0), UInt32(id & 0xFFFFFFFF), UInt32((id >> 32) & 0xFFFFFFFF)),
+        SIMD[DType.uint32, 2](UInt32(k & 0xFFFFFFFF), UInt32((k >> 32) & 0xFFFFFFFF)),
+    )
+    return Int64(Int(block[1] >> 1))
 
 
 def seed_key_words(seeds: List[Int64]) -> SeedFitWords:

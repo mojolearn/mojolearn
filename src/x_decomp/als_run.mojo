@@ -10,7 +10,7 @@ from std.math import inf
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 from core.host_parallel import host_parallelize
-from x_decomp.api import topn_desc_run
+from x_decomp.moves import topn_desc
 from x_decomp.decomp_kit_run import DKit, DK_ABS, DK_ADD, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
 
@@ -222,7 +222,9 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
         var row_at = s_at + 4 * r * m
         var c = 0
         try:
-            c = topn_desc_run(row_at, m, row_skip, w, Int(ids_out + r * w))
+            var row_scores = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_at)
+            var row_skips = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_skip if row_skip != 0 else row_at)
+            c = topn_desc(row_scores, m, row_skips, row_skip != 0, w, ids_out + r * w)
         except:
             bad.unsafe_store(r, Int32(1))
         var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_at)

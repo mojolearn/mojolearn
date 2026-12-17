@@ -1232,6 +1232,14 @@ them for you.
   keyword length/fill, or explicit appends. Positional `List[T](a, b, ...)` is not supported.
   A one-element native shape uses `List[Int](length=1, fill=n)`; `List[Int](n)` is not a
   one-element list. Never pass the compiler-internal `__list_literal__` keyword directly.
+- A device buffer reaches a kernel as a POINTER (an argument, or a pointer field of a struct argument), never as an
+  address kept in an `Int` and made a pointer inside the kernel (2026-12-16). Metal does not read the buffer through
+  such a pointer and reports nothing: every row of the multi-output forests read 0 on Apple while NVIDIA-style
+  addressing hides it.
+- A kernel does not choose among many float formulas by a run-time code (2026-12-16): Apple's shader compiler looped for
+  ever on one such kernel (the elementwise losses). Make the code a compile-time parameter, chosen once per launch.
+- A file whose tests are found by `TestSuite.discover_tests[__functions_in_module()]` holds no kernel (discovery builds
+  every function for the host); name the tests instead (`tools/mojo_name_lint.py` refuses the pair).
 - Never return a std `PythonObject` subscript or call directly (`return fields[key]`,
   `return obj(args)`) when an argument is a borrowed `PythonObject` (2026-11-12). Mojo 1.2.0 emits
   such a return-position variadic-pack call as an LLVM `tail call`, which lets LLVM drop the

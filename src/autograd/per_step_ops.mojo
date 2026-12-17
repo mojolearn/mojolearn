@@ -87,7 +87,7 @@ def weighted_loss[E: Exec](
     delta: Float32, code_flag: Int = 0,
 ) raises -> Tensor:
     """The weighted loss of `Session.mse / mae / huber / bce_with_logits / cross_entropy(..., weight=)`.
-    `code_flag`: Tape.cross_entropy_rows' (the session's deferred code check)."""
+    `code_flag`: Tape.cross_entropy_rows' (the session's deferred code check).
 
     Elementwise losses (code 24..27): the per-element terms of prediction and target (same shape, any rank),
     weighted by `weight` holding one value per element (the prediction's element count, read in its order) or
