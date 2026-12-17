@@ -279,6 +279,6 @@ test's batch checks and the `tokenizer` identity lane's batch part.
 
 ## Hand-off
 
-* Another pre-tokenizer pattern runs on `impl/regex.mojo` as it is; a hand-written function beside
-  `pretoken_end`, plus its own cases. `impl/ranks.mojo` and `impl/bpe.mojo`
+* Another pre-tokenizer pattern runs on `impl/regex.mojo` as it is; a faster hand-written cut goes beside
+  `pretoken_end`, with its own cases. `impl/ranks.mojo` and `impl/bpe.mojo`
   are already vocabulary-agnostic.

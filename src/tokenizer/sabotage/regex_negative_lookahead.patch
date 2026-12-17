@@ -1,7 +1,7 @@
 diff --git a/tokenizer/impl/regex.mojo b/tokenizer/impl/regex.mojo
 --- a/tokenizer/impl/regex.mojo
 +++ b/tokenizer/impl/regex.mojo
-@@ -1353,7 +1353,7 @@
+@@ -1355,7 +1355,7 @@
                  pc = r.x[pc]
                  on = True
          elif op == OP_LOOK:

@@ -836,7 +836,9 @@ struct _Compiler(Movable):
         if self.ignore:
             tables.need_characters()
             have = _case_closed(have, tables)
-        return set_not(have) if negative else have^
+        if negative:
+            return set_not(have)
+        return have^
 
     def _closes_later(self) -> Bool:
         """A `]` first in a class is a character when another one follows."""
@@ -1378,7 +1380,8 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
             return -1
         pc = w.next_pc.pop()
         pos = w.next_pos.pop()
-        w.trail.resize(w.next_trail.pop(), 0)
+        var kept = w.next_trail.pop()
+        w.trail.resize(kept, 0)
 
 
 def _succeed(mut w: RegexScratch, end: Int, floor: Int, trail_floor: Int, inner: Bool) -> Int:

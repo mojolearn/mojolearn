@@ -1573,7 +1573,7 @@ checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/wordpiece_decoder_fi
 # (BertProcessing pair, every column). Caught by unit 5. C smoke: none.
 checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_processing_pair_type.patch
 # ---- the tokenizer pipeline (2026-12-16)
-# faults-regex-negative-lookahead: tokenizer/impl/regex.mojo:1356 a negative lookahead is taken for a positive one
+# faults-regex-negative-lookahead: tokenizer/impl/regex.mojo:1358 a negative lookahead is taken for a positive one
 # (every pattern step, every column). Caught by unit 0 ("\s+(?!\S)|\s"). C smoke: none.
 checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/regex_negative_lookahead.patch
 # faults-bpe-model-first-pair: tokenizer/bpe_model.mojo:324 the pair a merge makes with the first symbol is no candidate
