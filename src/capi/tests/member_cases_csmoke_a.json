@@ -1042,7 +1042,7 @@
      ]},
     {"name": "fam2c_dart_cases_drop_seed", "fixture": "capi/tests/smoke_fam2c.h:390-400 fam2c_dart_cases: DARTClassifier(drop_seed=-1) refused at construction in the door's words (naming random_state for every seed, bindings/trees_boost_constructor_native_pack.mojo:57)",
      "estimator": "DARTClassifier", "construct": [{"param": "drop_seed", "kind": "int", "value": -1}],
-     "refusal": {"text": "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)"}},
+     "refusal": {"text": "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the library's own counter-based generator)"}},
 
     {"name": "fam2d_neighbors_nearestneighbors", "fixture": "capi/tests/smoke_fam2d.h:355-357 smoke_fam2d_neighbors (fam2d_run :284-301): NearestNeighbors(n_neighbors 3) fitted on the shared X; on an identical library two equal fits one digest (a fast library's digest is refused, devices_case)",
      "estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}],

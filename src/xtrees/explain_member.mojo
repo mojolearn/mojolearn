@@ -158,7 +158,7 @@ comptime _LABELS_REFUSAL = ("TypeError: the explained classifier's classes_ are 
     + "output (its labels) cannot be explained; encode the labels as numbers, or explain a classifier with "
     + "predict_proba")
 comptime _SEED_TEXT = ("random_state must be None or a nonnegative int (a RandomState object is refused:"
-    + " draws come from the lane's own counter RNG, xtrees/ops.mojo)")
+    + " draws come from the library's own counter-based generator)")
 
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64Words = MutPointer[Float64, MutUntrackedOrigin]

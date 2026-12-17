@@ -64,16 +64,13 @@ def agglo_check_connectivity(name: String) raises:
                     + "a connectivity matrix or a callable")
     if name == "knn":
         raise Error("NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is "
-                    + "REFUSED BY NAME. The Linkage::KNN_GRAPH specialization "
-                    + "(connectivities.cuh:49), the cross-component fix-up its "
-                    + "forest MST needs (connect_knn_graph, mst.cuh:67 and :131) "
-                    + "and merge_msts are rung 2 and NOT IMPLEMENTED -- and their host "
-                    + "overload picks a RANDOM vertex per component from "
-                    + "std::mt19937(std::random_device()), which would have to be "
-                    + "pinned first. Use connectivity='pairwise' (cuML's C++ "
-                    + "default and scikit-learn's dense tree), or pass the k-NN "
-                    + "graph itself as a connectivity matrix (scikit-learn's "
-                    + "kneighbors_graph). See hierarchy/NOT_IMPLEMENTED.tsv")
+                    + "REFUSED BY NAME. The k-NN graph connectivity and the "
+                    + "cross-component fix-up its forest needs are NOT IMPLEMENTED, "
+                    + "and cuML's version picks a random vertex per component "
+                    + "from an unseeded generator. Use connectivity='pairwise' "
+                    + "(cuML's C++ default and scikit-learn's dense tree), or pass "
+                    + "the k-NN graph itself as a connectivity matrix "
+                    + "(scikit-learn's kneighbors_graph).")
 
 
 def agglo_metric_refusal(metric_repr: String) -> Error:

@@ -438,30 +438,25 @@ def selective_scan_fn(
     """
     if z:
         raise Error(
-            "selective_scan_fn: z REFUSED. Seam S12 (output * silu(z), stage"
-            " gate.output) belongs to the block, mamba/impl/modeling/"
-            "models/mamba/modeling_mamba.mojo, not to the scan"
-            " (DEVIATION 723)"
+            "selective_scan_fn: z REFUSED. The gate (output * silu(z))"
+            " belongs to the Mamba block, not to the scan; apply it to the"
+            " scan's output"
         )
     if delta_bias:
         raise Error(
-            "selective_scan_fn: delta_bias REFUSED. Seam S14 (delta ="
-            " softplus(dt + bias), stage softplus.output) belongs to the block;"
-            " pass delta already softplused, as selective_scan_oracle takes"
-            " it (DEVIATION 723)"
+            "selective_scan_fn: delta_bias REFUSED. delta = softplus(dt +"
+            " bias) belongs to the Mamba block; pass delta already softplused"
         )
     if delta_softplus:
         raise Error(
-            "selective_scan_fn: delta_softplus REFUSED. Seam S14 belongs to"
-            " the block and softplus.output is its recorded stage"
-            " (DEVIATION 723)"
+            "selective_scan_fn: delta_softplus REFUSED. The softplus belongs"
+            " to the Mamba block; pass delta already softplused"
         )
     if not return_last_state:
         raise Error(
             "selective_scan_fn: return_last_state False REFUSED. h_state is"
-            " in-and-output on every call: it is the recorded stage scan.h and"
-            " the state a decode step carries (contract section 5,"
-            " DEVIATION 723)"
+            " in-and-output on every call: it is the state a decode step"
+            " carries; pass return_last_state=True"
         )
     if batch < 0 or seqlen < 0 or dim < 0:
         raise Error(

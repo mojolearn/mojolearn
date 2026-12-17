@@ -778,10 +778,11 @@ def fused_l2_knn(
     # Other modes/unsupported widths retain their prior refusal.
     if lib_lane_width_for[TARGET_COLUMN]() != 32 and not LOGICAL32_ON64:
         raise Error(
-            "fusedL2kNN: the FAISS warp queue is a 32-lane bitonic network"
-            " and this target column's lane width is "
+            "fusedL2kNN: the FAISS warp queue is a 32-wide bitonic network"
+            " and this GPU's warp width is "
             + String(lib_lane_width_for[TARGET_COLUMN]())
-            + ". Refusing rather than returning a lane-mismatched answer."
+            + ". Refusing rather than returning a mismatched answer; use the"
+            " tiled k-NN (the default)."
         )
 
     var cfg = fused_l2_knn_grid(n_queries, n_index)

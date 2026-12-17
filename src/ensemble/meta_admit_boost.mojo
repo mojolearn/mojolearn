@@ -132,7 +132,7 @@ comptime META_BOOST_SERVED = "BaggingClassifier, BaggingRegressor, AdaBoostClass
 #: `meta_seed`'s words (bindings/trees_meta_validate_unpack.mojo:193), a Python Error with no class prefix.
 comptime _SEED_WORDS = (
     "random_state must be None or a nonnegative int (a RandomState object is refused:"
-    " draws come from the lane's own counter RNG, xtrees/ops.mojo)"
+    " draws come from the library's own counter-based generator)"
 )
 #: AdaBoostRegressor._LOSSES (bindings/mojolearn/_trees_adaboost.py:248), its order and codes.
 comptime _LOSS_WORDS = "loss must be one of ('linear', 'square', 'exponential'), got "

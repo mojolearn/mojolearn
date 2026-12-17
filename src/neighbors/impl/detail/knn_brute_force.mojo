@@ -2032,9 +2032,9 @@ def brute_force_knn_impl(
     # two-axis tiling needs; both are in the lane file as one open item.
     if k > n_index:
         raise Error(
-            "brute_force_knn_impl: k > n_index. Their `n < k` short-fill at"
-            " knn_brute_force.cuh:157-166 is not implemented and the implemented radix"
-            " selector cannot take k > len; see the lane file."
+            "brute_force_knn_impl: k > n_index. cuVS's short-fill for"
+            " n < k is not implemented and the radix selector cannot take"
+            " k > len; pass k <= the number of index rows."
         )
 
     # Their four conditions, unchanged, AND our own method switch. The

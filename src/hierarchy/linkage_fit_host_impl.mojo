@@ -46,10 +46,8 @@ def linkage_fit_host_into(
     if use_knn:
         raise Error(
             "hierarchy.get_distance_graph: Linkage::KNN_GRAPH (connectivity="
-            "'knn', c=15) refused by name: the knn-graph"
-            " connectivity (connectivities.cuh:60-108, knn_graph.cuh) and"
-            " the cross-component connection it needs (mst.cuh:75-123,"
-            " cross_component_nn.cuh) are rung 2 and not implemented;"
+            "'knn', c=15) refused: the knn-graph connectivity and the"
+            " cross-component connection it needs are not implemented;"
             " use connectivity='pairwise'"
         )
     if n_rows > PAIRWISE_MAX_ROWS:

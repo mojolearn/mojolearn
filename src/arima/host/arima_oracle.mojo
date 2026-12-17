@@ -275,10 +275,8 @@ def arima_host_refuse_unrestated(order: ArimaHostOrder, who: String) raises:
     # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served (module
     # note); their refusals are gone, the device's validate_order bounds them
     var tail = String(
-        "; the host restatement (arima/host/arima_oracle.mojo) covers d + D of"
-        " at most 1 and p + q + k of at least 1, the arms the arima, arima-011"
-        " and arima-seasonal-c lanes reach and the CPU identity gate holds to"
-        " the GPU columns"
+        "; the CPU form covers d + D of at most 1 and p + q + k of at least 1;"
+        " use a GPU for other orders"
     )
     if order.d + order.D > 1:
         raise Error(

@@ -350,10 +350,8 @@ def get_distance_graph(
     if dist_type == LINKAGE_KNN_GRAPH:
         raise Error(
             "hierarchy.get_distance_graph: Linkage::KNN_GRAPH (connectivity="
-            "'knn', c=" + String(c) + ") refused by name: the knn-graph"
-            " connectivity (connectivities.cuh:60-108, knn_graph.cuh) and"
-            " the cross-component connection it needs (mst.cuh:75-123,"
-            " cross_component_nn.cuh) are rung 2 and not implemented;"
+            "'knn', c=" + String(c) + ") refused: the knn-graph connectivity and the"
+            " cross-component connection it needs are not implemented;"
             " use connectivity='pairwise'"
         )
     if dist_type != LINKAGE_PAIRWISE:
