@@ -36,7 +36,7 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
 | GPU digest == CPU digest for every case family | `test_proving_digest.py::test_proving_gpu_digest_equals_cpu_digest_for_every_case` (gpu) | digest (round 2 item 7) |
 | predict / transform leave the digest | `test_proving_digest.py::test_proving_predict_and_transform_leave_the_digest` | digest (round 3 item 8b) |
 | load restores the digest of the public-rule loadable classes | `test_proving_digest.py::test_proving_loaded_model_has_the_fitted_digest` | digest (round 3 item 8a) |
-| HostForest (rf, et) / HostGBDT digest == the saving model's | `test_proving_digest.py::test_proving_host_twin_has_the_saving_models_digest` | fx-audit (session 3) |
+| `load_model(path, device="cpu")` of a saved forest (rf, et) / GradientBoosting: digest == the saving model's | `test_proving_digest.py::test_proving_host_twin_has_the_saving_models_digest` | fx-audit (session 3) |
 | `__init__(device="cpu")` on a fitted GPU model, then predict / refit | `test_proving_digest.py::test_proving_reinit_to_cpu_then_predict_runs_and_refit_keeps_the_digest` (gpu) | fx-audit (session 3) |
 | resident route (the core's own scope per search fit): cross_val_score(GaussianNB()) equals the fold-by-fold fits, no pin left | `test_proving_resident.py::test_gaussian_nb_cross_val_score_on_the_resident_route_equals_the_fold_by_fold_fits` (gpu) | ma-core (round 6 items 2); old-python-core r3 RES |
 | resident route with a failing unit and error_score=0.0 | `test_proving_resident.py::test_failing_unit_on_the_resident_route_gives_error_score_and_releases_the_pin` (gpu) | ma-core (round 6 item 3) |
@@ -67,7 +67,6 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
 | PLS repeated predicts | `test_proving_device_route.py::test_pls_repeated_predicts_are_equal` | fx-audit (session 2) |
 | GradientBoosting categorical inputs: object, U / S, pandas 2 / 3, Arrow string / large / chunked / sliced / dictionary, refusals | `test_proving_categories.py` (its categorical-input cases) | cat-ctr (round 11), arrow-strings |
 | numpy.str_ / bytes / numpy.int64 / numpy.float32 cells; str and bytes of one value = one category; every column categorical S / U | `test_proving_categories.py::test_proving_*` | cat-ctr (round 11 cells) |
-| HostGBDT category map | `test_proving_categories.py` (the HostGBDT category-map cases) | fx-hostgbdt |
 
 ## Existing installed-wheel test files the RESULT files name (run as they are, not copied)
 

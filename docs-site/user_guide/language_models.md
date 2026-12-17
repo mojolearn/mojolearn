@@ -1,7 +1,6 @@
 # Language models
 
-Mojolearn trains decoder language models in FP32. The trainer runs on the GPU; inference also runs
-on the CPU, and the transformer models infer with 15-bit integer matrix products by default (see below). Tokenization is part of the model and is chosen before the
+Mojolearn trains decoder language models in FP32. The trainer and inference run on a GPU or the CPU, and the transformer models infer with 15-bit integer matrix products by default (see below). Tokenization is part of the model and is chosen before the
 first step. The names are listed in the [language model API reference](../api/language_models.rst).
 
 | Class | Runs on | Purpose |
@@ -70,17 +69,17 @@ on another vendor's GPU with the same bits; see [Moving training between vendors
 
 ## Running a trained model
 
-`SmallByteLanguageModelTrainer.for_inference_from_checkpoint` loads a trained model that only runs: it holds
+`LanguageModelTrainer.for_inference_from_checkpoint` loads a trained model that only runs: it holds
 no optimizer state, and training methods raise. `device=` chooses the CPU or a GPU; the answers are the same:
 
 ```python
-model = mojolearn.SmallByteLanguageModelTrainer.for_inference_from_checkpoint("final.checkpoint.json", device="cpu")
+model = mojolearn.LanguageModelTrainer.for_inference_from_checkpoint("final.checkpoint.json", device="cpu")
 logits = model.logits(ids[:, :32])              # float32 (batch, length, vocab_size)
 next_ids = model.next_bytes(ids[:, :32])        # greedy; ties go to the lowest id
 logits = model.logits(ids[:, :32], lengths=[32, 17])   # ragged, right-padded rows
 ```
 
-`SmallByteLanguageModelTrainer.for_inference(parameters, shape=shape, device=...)` builds the same model from a
+`LanguageModelTrainer.for_inference(parameters, shape=shape, device=...)` builds the same model from a
 parameter array. `evaluate(ids)` and `loss_bits(ids)` give the mean loss and its float32 bits. On the CPU, calls
 split batch rows across threads (`threaded=True`, the default); `threaded=False` runs the single-threaded
 reference path. Both give the same bits as the GPU. On a GPU leave `threaded` and `threads` at their defaults.

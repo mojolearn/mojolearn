@@ -116,8 +116,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
   `device="gpu"` (or no `device`, on a GPU install) runs the same model on the GPU. `HostForest(device=...)` used
   to run on the CPU whatever it was given; now `device` is obeyed. Forests and `GradientBoosting` have `n_trees` and
-  `model_sha256`; the language model's `threaded` and `threads` are set when it is made (a call no longer overrides
-  them) and choose CPU threads only.
+  `model_sha256`, and `GradientBoosting` has `approx_dim_` and `n_classes_` (what `HostGBDT` had); a model made by
+  `from_text` has no `feature_importances_`, as `HostGBDT` had none. `digest_` of a fitted forest or
+  `GradientBoosting` does not change. The language model's `threaded` and `threads` are set when it is made:
+  `LanguageModelInference.logits(ids, threaded=False, threads=2)` becomes
+  `SmallByteLanguageModelTrainer.for_inference(parameters, shape=..., threaded=False, threads=2).logits(ids)`; they
+  choose CPU threads only, so on a GPU they stay at their defaults. `LanguageModelTrainer` is the same class as
+  `SmallByteLanguageModelTrainer` and has the same `for_inference` constructors.
 
 ### Also new since 0.9.0
 

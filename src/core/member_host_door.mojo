@@ -2836,12 +2836,10 @@ def _method_name_of(e: SchemaEstimator, operation: Int, query: Int) -> String:
 def member_host_no_method(record: MemberSchemaRecord, operation: Int, query: Int) raises -> String:
     """THE REFUSAL OF A METHOD THE STATE'S CLASS DOES NOT HAVE, the one sentence of every site that finds no schema
     method of (`operation`, `query`) for a state made by name: Python's attribute-lookup words ("AttributeError:
-    'MaxPool2d' object has no attribute 'pin_weights'", "AttributeError: 'HostForest' object has no attribute
-    'predict_proba'"), naming the class the caller made (`MemberSchemaRecord.user_class`: HostForest for the saved
-    RandomForest* / ExtraTrees* state its construction made). The method's name, first found first:
-    1. the caller's class's own method of (`operation`, `query`) when another class's construction made the state:
-       the adapter found the call in THAT class's table (HostForest lists predict_proba; a regressor forest has none),
-       so its name is the method the user called;
+    'MaxPool2d' object has no attribute 'pin_weights'", "AttributeError: 'RandomForestRegressor' object has no
+    attribute 'predict_proba'"), naming the class the caller made (`MemberSchemaRecord.user_class`). The method's
+    name, first found first (step 1, the method of another class whose construction made the state, went with
+    HostForest and `made_as`, 2026-12-17):
     2. a family whose classes share one query numbering (rt-cnn, C smoke cfcc7709c5 p3nncnn :728, :797: the CNN
        layers' set_weights / pin_weights are Conv2d's and Conv1d's, query 4 / 9): the neighbouring classes of the
        same family (the table keeps a family's classes together), for a query method (`query` >= 0) only;
