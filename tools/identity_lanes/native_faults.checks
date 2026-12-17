@@ -1080,6 +1080,26 @@ checks/native_tests/core_state_check.mojo	core/sabotage/corestate_blob_schema.pa
 # faults-corestate-clone-meta: core/member_meta_archive.mojo:429 meta_clone hands a META state to the plain clone, which
 # refuses it (both columns). Caught by test_meta_clone_is_made_from_settings
 checks/native_tests/core_state_check.mojo	core/sabotage/corestate_clone_meta.patch
+# ---- safe input (lane w460, 2026-12-17): a damaged or hostile model file or state blob ends in one error; one arm per class
+# of gap. C smoke: none (no adapter writes a hostile file)
+# faults-safe-input-span-wrap: core/checked_size.mojo checked_span adds offset and size (a span near 2^63 wraps inside;
+# both columns). Caught by test_refuses
+checks/native_tests/checked_size_check.mojo	core/sabotage/safe_input_span_wrap.patch
+# faults-safe-input-block-wrap: core/archive_member_common.mojo archive_block_of multiplies rows by columns unchecked (2^32 x
+# 2^32 is 0 elements; both columns). Caught by test_gaps_refused
+checks/native_tests/safe_input_core.mojo	core/sabotage/safe_input_block_wrap.patch
+# faults-safe-input-npy-cells: core/native_archive_npy.mojo counts text cells of no width freely (2^40 cells in a file of 80
+# bytes; both columns). Caught by test_gaps_refused
+checks/native_tests/safe_input_core.mojo	core/sabotage/safe_input_npy_cells.patch
+# faults-safe-input-value-whole: core/archive_member_common.mojo archive_value_whole takes an array whose columns do not divide
+# its elements (both columns). Caught by test_gaps_refused
+checks/native_tests/safe_input_core.mojo	core/sabotage/safe_input_value_whole.patch
+# faults-safe-input-fold-ends: core/member_meta_archive.mojo _folds_whole lets a fold end past its rows (both columns). Caught
+# by test_hostile_saved_values_are_refused
+checks/native_tests/core_state_check.mojo	core/sabotage/safe_input_fold_ends.patch
+# faults-safe-input-foreign-depth: core/member_meta_archive.mojo _foreign_inside lets files nest in one another without end
+# (both columns). Caught by test_hostile_saved_values_are_refused
+checks/native_tests/core_state_check.mojo	core/sabotage/safe_input_foreign_depth.patch
 # ---- core-admission (lane core-admission, 2026-12-07): array admission, digest object rule and feature names in core
 # (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1-3, 10, 32)
 # faults-core-admission-datetime-seconds: core/admission_array.mojo:360 admission_datetime_ns scales seconds as
