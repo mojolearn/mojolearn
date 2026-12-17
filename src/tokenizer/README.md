@@ -127,9 +127,10 @@ an unknown character when the vocabulary lacks the file's `unk_token` (the libra
 
 **The byte-level body.** A file whose steps are, one by one, what the byte-level tables compute (`vocab.mojo`,
 `gpu/vocab_gpu.mojo`) runs on them, on a GPU library on the device; `transformer/hf_tokenizer_core.mojo` states the
-property of each step that decides it. Every other file runs on the pipeline, on the host's cores in every library, a
-text's pieces shared among them. `checks/native_tests/tokenizer_pipeline_check.mojo` holds the two bodies to the same
-ids and the pipeline to the library's answers for composed files of every step and option.
+property of each step that decides it. Every other file runs on the pipeline, on the host's cores, a text's pieces
+shared among them; on a GPU library the WordPiece form below runs its steps after the text cleaning on the device.
+`checks/native_tests/tokenizer_pipeline_check.mojo` holds the two bodies to the same ids and the pipeline to the
+library's answers for composed files of every step and option.
 
 ## Steps of a tokenizer.json: WordPiece and the steps beside it
 
@@ -143,9 +144,6 @@ ids and the pipeline to the library's answers for composed files of every step a
 | pre-tokenizer `Punctuation` | `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`) | `split_pretokenize.mojo` |
 | decoder `WordPiece` | `prefix`, `cleanup`, both required | `wordpiece_decoder.mojo` |
 | post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep` | `post_process.mojo` |
-
-A file's stored `truncation` and `padding` are not read: as in transformers they belong to a call, and encode has no
-argument for them, so every id of the text is answered.
 
 Refused: a `WordPiece` piece that needs an `unk_token` the vocabulary does not hold, a template that names a special
 token `special_tokens` lacks, and a `Sequence` whose second template is given more than two sequences (Hugging Face
