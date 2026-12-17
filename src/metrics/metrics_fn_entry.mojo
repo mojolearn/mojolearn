@@ -38,7 +38,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
-from core.arena_prog_run import MetricRoute, metric_inputs_run
+from core.arena_prog_run import MetricRoute, MetricKeptInputs, metric_inputs_run
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input  # THE KEPT INPUTS (2026-12-17)
 from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_classify_run import mc_log_loss_stages, mc_proba_code
 from metrics.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
@@ -167,16 +168,27 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         if q[FI_PRED_ROWS] != n:
             raise Error("ValueError: y_true and y_proba have different numbers of rows")
         reg_check_weights(a[FA_WEIGHTS], n, caller)
-    var codes = fn_mapped(lab.codes, table)
+    # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
+    # image, y_true's codes over its own classes kept under the caller's label buffer (the program maps them through
+    # `table` first) and the probabilities and weights in the scope's x_prep cache; else the host map, as before
+    var route = fn_route(a, q)
+    var open = fn_kept_open(route)
+    var kept = MetricKeptInputs()
+    var mapped = List[Int32]()
+    var codes_at = fn_code_input(route, open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, kept, mapped)
+    fn_kept_buffer(route, open, a[FA_PRED], n if binary else n * k, kept)
+    fn_kept_buffer(route, open, a[FA_WEIGHTS], n, kept)
     var plan = MetricProgramPlan()
     var got = mc_log_loss_stages(plan, n, k, binary, weighted, normalize)
-    var addresses: List[Int] = [a[FA_PRED], Int(codes.unsafe_ptr())]
+    var addresses: List[Int] = [a[FA_PRED], codes_at]
     var sizes: List[Int] = [n if binary else n * k, n]
     if weighted:
         addresses.append(a[FA_WEIGHTS])
         sizes.append(n)
-    var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
+    var arena = metric_inputs_run(route.with_kept(kept), plan, addresses, sizes)
+    _ = len(mapped)  # copied into the program's arena above
+    _ = len(kept.slots)  # the run reads it through the route above
+    _ = len(lab.codes)
     var code = mc_proba_code(arena, got[0])
     if weighted:
         if code == 1:
@@ -234,7 +246,16 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
         reg_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
-    var flags = fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
+    # THE KEPT INPUTS (`_log_loss`): the flags mapped in the program from y_true's kept codes, the scores and weights
+    # kept in the caller-held scope; else the host map, as before
+    var route = fn_route(a, q)
+    var open = fn_kept_open(route)
+    var kept = MetricKeptInputs()
+    var mapped = List[Int32]()
+    var flags_at = fn_code_input(route, open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+                                 fn_flag_table(lab.classes, pos), kept, mapped)
+    fn_kept_buffer(route, open, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, open, a[FA_WEIGHTS], n, kept)
     var res = FnOut()
     var counts: Array[Int, 2] = [0, 0]
     var totals: Array[Float64, 2] = [0.0, 0.0]
@@ -252,11 +273,13 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
         raise Error("RuntimeError: metrics function entry: a curve buffer is shorter than n + 1")
     var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=count_at)
     count[] = 0
-    var word = curve_sized_run(fn_route(a, q), CV_DET if det else CV_ROC, a[FA_PRED], Int(flags.unsafe_ptr()),
+    var word = curve_sized_run(route.with_kept(kept), CV_DET if det else CV_ROC, a[FA_PRED], flags_at,
                                a[FA_WEIGHTS], n, 1 if q[FI_FORM] != 0 else 0, List[Int](), totals_at, count_at,
                                Int(outs.unsafe_ptr()))
     _ = outs  # the request's addresses, alive past the call
-    _ = len(flags)  # read through its address above
+    _ = len(mapped)  # read through its address above
+    _ = len(kept.slots)
+    _ = len(lab.codes)
     var t = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=totals_at)
     if det:
         if word == CV_RESULT_ZERO_CLASS:
@@ -324,7 +347,15 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
             + ")")
     if a[FA_WEIGHTS] != 0:
         reg_check_weights(a[FA_WEIGHTS], n, caller)
-    var flags = fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
+    # THE KEPT INPUTS (`_log_loss`)
+    var route = fn_route(a, q)
+    var open = fn_kept_open(route)
+    var kept = MetricKeptInputs()
+    var mapped = List[Int32]()
+    var flags_at = fn_code_input(route, open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+                                 fn_flag_table(lab.classes, pos), kept, mapped)
+    fn_kept_buffer(route, open, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, open, a[FA_WEIGHTS], n, kept)
     var res = FnOut()
     var values: Array[Float64, 2] = [0.0, 0.0]
     var counts: Array[Int, 2] = [0, 0]
@@ -337,11 +368,13 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         outs[3] = res.vector("pr_precision", MEMBER_F64, n + 1)
         outs[4] = res.vector("pr_recall", MEMBER_F64, n + 1)
         outs[5] = res.vector("pr_thresholds", MEMBER_F64, n + 1)
-    var word = curve_sized_run(fn_route(a, q), CV_REPORT, a[FA_PRED], Int(flags.unsafe_ptr()), a[FA_WEIGHTS], n,
+    var word = curve_sized_run(route.with_kept(kept), CV_REPORT, a[FA_PRED], flags_at, a[FA_WEIGHTS], n,
                                1 if curves else 0, List[Int](), Int(values.unsafe_ptr()), Int(counts.unsafe_ptr()),
                                Int(outs.unsafe_ptr()) if curves else 0)
     _ = outs  # the request's addresses, alive past the call
-    _ = len(flags)  # read through its address above
+    _ = len(mapped)  # read through its address above
+    _ = len(kept.slots)
+    _ = len(lab.codes)
     if (word & CV_REPORT_ZERO_DIVISION) != 0:
         raise Error("ZeroDivisionError: float division by zero")
     if (word & CV_REPORT_ONE_CLASS) != 0:

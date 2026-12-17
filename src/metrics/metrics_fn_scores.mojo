@@ -31,13 +31,15 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.host_finite_scan import host_all_finite_f32
 from core.metrics_program_plan import MetricProgramPlan
-from core.arena_prog_run import metric_inputs_run
+from core.arena_prog_run import metric_inputs_run, MetricRoute, MetricKeptInputs
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input  # THE KEPT INPUTS (`_coded`)
+from metrics.slot_ops import MS_ROC_AUC, MS_PR_CURVE
 from metrics.mcls_common_run import MC_NONE
 from metrics.mcls_ranking_run import (
     mc_roc_binary_stages, mc_roc_ovr_stages, mc_fold_auc_value, roc_ovr_micro_run_slot, roc_ovo_run_slot,
     RocOvo, ROC_OVO_ROWS, ROC_OVO_LABEL, _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS,
 )
-from metrics.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run
+from metrics.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run, cluster_slots_run
 from metrics.metrics_exp_curve_run import (
     curve_request_run, top_k_threshold, top_k_reads_scores, CV_AP_BINARY, CV_AP_MICRO, CV_AP_OVR, CV_TOP_K,
     CV_RESULT_ZERO_DIVISION,
@@ -115,14 +117,35 @@ def _weights(a: FnWords, n: Int, caller: String) raises -> Int:
     return w
 
 
-def _flags(lab: FnLab, pos: FnClasses) -> List[Int32]:
-    """`mx_map_eq(lab, pos)`: one table, one parallel row pass."""
-    return fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
+struct _Coded(Movable):
+    """One call's code input (`_coded`) and what it keeps: the kept inputs (`kept`), the host-mapped codes when the
+    side is not kept (`mapped`), the address the program or table entry reads as the codes (`at`) and whether this
+    call can keep anything (`open`, `fn_kept_open`'s answer)."""
+    var kept: MetricKeptInputs
+    var mapped: List[Int32]
+    var at: Int
+    var open: Bool
+
+    def __init__(out self, open: Bool):
+        self.kept = MetricKeptInputs()
+        self.mapped = List[Int32]()
+        self.at = 0
+        self.open = open
 
 
-def _codes(lab: FnLab, order: FnClasses, strict: Bool) raises -> List[Int32]:
-    """`mx_codes(lab, order, strict)`: each row's index in `order` (-1 outside it); `strict` raises the gather's
-    KeyError with the first such row's label (refusal path only: its row scan runs only then)."""
+def _coded(a: FnWords, q: FnWords, route: MetricRoute, lab: FnLab, var table: List[Int32]) raises -> _Coded:
+    """y_true's codes through `table` (`mx_map_eq`'s flags: `fn_flag_table`; `mx_codes`' indices: `_code_table`) as
+    the program reads them (metrics/metrics_fn_kept.mojo `fn_code_input`): kept inside a caller-held scope, else one
+    parallel row pass on the host, as before. Once per call; the caller keeps `lab` alive through the run."""
+    var c = _Coded(fn_kept_open(route))
+    c.at = fn_code_input(route, c.open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, c.kept, c.mapped)
+    return c^
+
+
+def _code_table(lab: FnLab, order: FnClasses, strict: Bool) raises -> List[Int32]:
+    """`mx_codes(lab, order, strict)`'s class table: each class's index in `order` (-1 outside it), mapped over the rows
+    by `fn_code_input` (the host, or the program inside a caller-held scope); `strict` raises the gather's KeyError
+    with the first row whose class is outside `order` (refusal path only: its row scan runs only then)."""
     var table = fn_index_in(order, lab.classes)
     if strict:
         var missing = False
@@ -134,7 +157,7 @@ def _codes(lab: FnLab, order: FnClasses, strict: Bool) raises -> List[Int32]:
                 var c = Int(lab.codes[r])
                 if table[c] < 0:
                     raise Error("KeyError: " + lab.classes.item_text(c, True))
-    return fn_mapped(lab.codes, table)
+    return table^
 
 
 def _scores(a: FnWords, q: FnWords, caller: String, name: String, ndim: Int) raises:
@@ -216,15 +239,29 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: roc_auc_score requires both positive and negative classes")
     var pos = FnClasses(lab.classes.text)
     pos.append_from(lab.classes, 1)
-    var flags = _flags(lab, pos)
+    var route = fn_route(a, q)
+    var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))
+    fn_kept_buffer(route, flags.open, a[FA_PRED], n, flags.kept)
     var result: Array[Float32, 1] = [Float32(0.0)]
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
-    # care-classical (2026-12-08): the one-call CLUSTER_OP_ROC_AUC (the two-phase form is the Python door's GIL
-    # window; a C call holds none: no heap handle, one entry call, the same body and copies).
-    cluster_roc_auc_run(entry, Int(flags.unsafe_ptr()), a[FA_PRED], n, Int(result.unsafe_ptr()))
-    _ = len(flags)  # read through its address above
+    var value: Float64
+    if flags.kept.active():
+        # THE KEPT INPUTS (2026-12-17): the device-input form of CLUSTER_OP_ROC_AUC (MS_ROC_AUC: the same kernel on
+        # the same words), the flags mapped on the device from the kept codes
+        var values = List[Float64]()
+        var addrs: List[Int] = [flags.at, a[FA_PRED]]
+        var ints: List[Int] = [n]
+        _ = cluster_slots_run(entry, MS_ROC_AUC, flags.kept, addrs, ints, List[Float64](), List[Int](), values)
+        value = values[0]
+    else:
+        # care-classical (2026-12-08): the one-call CLUSTER_OP_ROC_AUC (the two-phase form is the Python door's GIL
+        # window; a C call holds none: no heap handle, one entry call, the same body and copies).
+        cluster_roc_auc_run(entry, flags.at, a[FA_PRED], n, Int(result.unsafe_ptr()))
+        value = Float64(result[0])
+    _ = len(flags.mapped)  # read through its address above
+    _ = len(lab.codes)
     var res = FnOut()
-    res.f64("score", Float64(result[0]))
+    res.f64("score", value)
     _ = result
     return res.mint()
 
@@ -264,18 +301,23 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var w = _weights(a, n, "roc_auc_score")
         var pos = FnClasses(lab.classes.text)
         pos.append_from(lab.classes, 1)
-        var flags = _flags(lab, pos)
+        var binary_route = fn_route(a, q)
+        var flags = _coded(a, q, binary_route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
+        fn_kept_buffer(binary_route, flags.open, a[FA_PRED], n, flags.kept)
+        fn_kept_buffer(binary_route, flags.open, w, n, flags.kept)
         var partial = has_fpr and max_fpr != 1
         var mf = max_fpr if partial else 0.0
         var plan = MetricProgramPlan()
         var got_off = mc_roc_binary_stages(plan, n, w != 0, partial, mf)
-        var addresses: List[Int] = [a[FA_PRED], Int(flags.unsafe_ptr())]
+        var addresses: List[Int] = [a[FA_PRED], flags.at]
         var sizes: List[Int] = [n, n]
         if w != 0:
             addresses.append(w)
             sizes.append(n)
-        var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
-        _ = len(flags)  # copied into the program's arena above
+        var arena = metric_inputs_run(binary_route.with_kept(flags.kept), plan, addresses, sizes)
+        _ = len(flags.mapped)  # copied into the program's arena above
+        _ = len(flags.kept.slots)  # the run reads it through the route above
+        _ = len(lab.codes)
         var got = mc_fold_auc_value(arena, got_off, partial, mf)
         if not got.defined:
             res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
@@ -315,11 +357,15 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                 raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'")
     if classes.count() != k:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
+    var route = fn_route(a, q)
     if ovo:
-        var codes = fn_mapped(lab.codes, fn_index_in(classes, lab.classes))
-        var got = roc_ovo_run_slot(fn_route(a, q), a[FA_PRED], Int(codes.unsafe_ptr()), -1, n, k,
+        var codes = _coded(a, q, route, lab, fn_index_in(classes, lab.classes))  # THE KEPT INPUTS (`_coded`)
+        fn_kept_buffer(route, codes.open, a[FA_PRED], n * k, codes.kept)
+        var got = roc_ovo_run_slot(route.with_kept(codes.kept), a[FA_PRED], codes.at, -1, n, k,
                                    avg == FN_AVG_WEIGHTED)
-        _ = len(codes)  # read through its address above
+        _ = len(codes.mapped)  # read through its address above
+        _ = len(codes.kept.slots)
+        _ = len(lab.codes)
         if got.status == ROC_OVO_ROWS:
             raise Error(_ROWS_MSG)
         if got.status == ROC_OVO_LABEL:
@@ -329,11 +375,15 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _put_score(res, got.value)
         return res.mint()
     var w = _weights(a, n, "roc_auc_score")
-    var codes = fn_mapped(lab.codes, fn_index_in(classes, lab.classes))
+    var codes = _coded(a, q, route, lab, fn_index_in(classes, lab.classes))  # THE KEPT INPUTS (`_coded`)
+    fn_kept_buffer(route, codes.open, a[FA_PRED], n * k, codes.kept)
+    fn_kept_buffer(route, codes.open, w, n, codes.kept)
     if avg == FN_AVG_MICRO:
-        var got = roc_ovr_micro_run_slot(fn_route(a, q), a[FA_PRED], n * k, Int(codes.unsafe_ptr()), n, -1, w,
+        var got = roc_ovr_micro_run_slot(route.with_kept(codes.kept), a[FA_PRED], n * k, codes.at, n, -1, w,
                                          n if w != 0 else -1, n, k)
-        _ = len(codes)  # read through its address above
+        _ = len(codes.mapped)  # read through its address above
+        _ = len(codes.kept.slots)
+        _ = len(lab.codes)
         if not got.rows_ok:
             raise Error(_ROWS_MSG)
         if not got.auc.defined:
@@ -344,13 +394,15 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         return res.mint()
     var plan = MetricProgramPlan()
     var slots = mc_roc_ovr_stages(plan, n, k, w != 0, avg != FN_AVG_NONE, avg == FN_AVG_WEIGHTED)
-    var addresses: List[Int] = [a[FA_PRED], Int(codes.unsafe_ptr())]
+    var addresses: List[Int] = [a[FA_PRED], codes.at]
     var sizes: List[Int] = [n * k, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
-    var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
+    var arena = metric_inputs_run(route.with_kept(codes.kept), plan, addresses, sizes)
+    _ = len(codes.mapped)  # copied into the program's arena above
+    _ = len(codes.kept.slots)
+    _ = len(lab.codes)
     if arena.i32(slots.rows) != 0:
         raise Error(_ROWS_MSG)
     for c in range(k):  # small-loop(the classes: one warning each without both labels)
@@ -416,16 +468,21 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
                 raise Error("ValueError: pos_label must use the same type as y_true")
         _scores(a, q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
-        var flags = _flags(lab, pos)
+        var options_route = fn_route(a, q)
+        var flags = _coded(a, q, options_route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
+        fn_kept_buffer(options_route, flags.open, a[FA_PRED], n, flags.kept)
+        fn_kept_buffer(options_route, flags.open, w, n, flags.kept)
         var plan = MetricProgramPlan()
         var got = pr_options_stages(plan, n, w != 0, drop)
-        var addresses: List[Int] = [a[FA_PRED], Int(flags.unsafe_ptr())]
+        var addresses: List[Int] = [a[FA_PRED], flags.at]
         var sizes: List[Int] = [n, n]
         if w != 0:
             addresses.append(w)
             sizes.append(n)
-        var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
-        _ = len(flags)  # copied into the program's arena above
+        var arena = metric_inputs_run(options_route.with_kept(flags.kept), plan, addresses, sizes)
+        _ = len(flags.mapped)  # copied into the program's arena above
+        _ = len(flags.kept.slots)
+        _ = len(lab.codes)
         var head = got[0]
         var outs = got[1]
         var m = arena.i32(head)
@@ -453,17 +510,29 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         positive = _pos(a, q)
         if positive.text != lab.classes.text:
             raise Error("ValueError: pos_label must use the same type as y_true")
-    var flags = _flags(lab, positive)
+    var route = fn_route(a, q)
+    var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, positive))  # THE KEPT INPUTS (`_coded`)
+    fn_kept_buffer(route, flags.open, a[FA_PRED], n, flags.kept)
     # care-classical (2026-12-08): the curve is written straight into the RESULT's three fields at their bounds (n + 1,
     # n + 1, n) and cut to the curve's length, as roc_curve's are (core/metrics_fn_entry.mojo `_curve`): no three
     # scratch Lists of n words and no three copies per call. The one-call CLUSTER_OP_PR_CURVE (no GIL in a C call:
-    # no heap handle, one entry call, the same body and copies).
+    # no heap handle, one entry call, the same body and copies); inside a caller-held scope its device-input form
+    # (MS_PR_CURVE: the same kernel and copies, the flags mapped on the device from the kept codes)
     var precision = res.vector("precision", MEMBER_F32, n + 1)
     var recall = res.vector("recall", MEMBER_F32, n + 1)
     var thresholds = res.vector("thresholds", MEMBER_F32, n)
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
-    var size = cluster_pr_curve_run(entry, Int(flags.unsafe_ptr()), a[FA_PRED], n, precision, recall, thresholds)
-    _ = len(flags)  # read through its address above
+    var size: Int
+    if flags.kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [flags.at, a[FA_PRED]]
+        var ints: List[Int] = [n]
+        var outs: List[Int] = [precision, recall, thresholds]
+        size = cluster_slots_run(entry, MS_PR_CURVE, flags.kept, addrs, ints, List[Float64](), outs, values)
+    else:
+        size = cluster_pr_curve_run(entry, flags.at, a[FA_PRED], n, precision, recall, thresholds)
+    _ = len(flags.mapped)  # read through its address above
+    _ = len(lab.codes)
     if not (1 <= size and size <= n):
         raise Error("RuntimeError: precision_recall_curve returned an invalid threshold count")
     if lab.classes.find(positive, 0) < 0 or positive.text != lab.classes.text:
@@ -520,10 +589,14 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                         + fn_list_text(lab.classes))
         _score_dims(q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
-        var flags = _flags(lab, pos)
-        var word = curve_request_run(route, CV_AP_BINARY, a[FA_PRED], Int(flags.unsafe_ptr()), w, n, 1, 0, 0, False,
-                                     Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
-        _ = len(flags)  # read through its address above
+        var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
+        fn_kept_buffer(route, flags.open, a[FA_PRED], n, flags.kept)
+        fn_kept_buffer(route, flags.open, w, n, flags.kept)
+        var word = curve_request_run(route.with_kept(flags.kept), CV_AP_BINARY, a[FA_PRED], flags.at, w, n, 1, 0, 0,
+                                     False, Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
+        _ = len(flags.mapped)  # read through its address above
+        _ = len(flags.kept.slots)
+        _ = len(lab.codes)
         _zero_division_word(word)
         _put_score(res, score[0])
         _ = score
@@ -541,20 +614,25 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if lab.classes.count() != k:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     var w = _weights(a, n, caller)
-    var codes = _codes(lab, lab.classes, True)
+    var codes = _coded(a, q, route, lab, _code_table(lab, lab.classes, True))  # THE KEPT INPUTS (`_coded`)
+    fn_kept_buffer(route, codes.open, a[FA_PRED], n * k, codes.kept)
+    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    var kept_route = route.with_kept(codes.kept)
     var word = 0
     if avg == FN_AVG_MICRO:
-        word = curve_request_run(route, CV_AP_MICRO, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, k, 0, 0, False,
+        word = curve_request_run(kept_route, CV_AP_MICRO, a[FA_PRED], codes.at, w, n, k, 0, 0, False,
                                  Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
     elif avg != FN_AVG_NONE:
-        word = curve_request_run(route, CV_AP_OVR, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, k,
+        word = curve_request_run(kept_route, CV_AP_OVR, a[FA_PRED], codes.at, w, n, k,
                                  2 if avg == FN_AVG_WEIGHTED else 1, 0, False, Float32(0.0), List[Int](),
                                  Int(score.unsafe_ptr()), 0)
     else:
         var per_class = res.vector("score", MEMBER_F64, k)
-        word = curve_request_run(route, CV_AP_OVR, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, k, 0, 0, False,
+        word = curve_request_run(kept_route, CV_AP_OVR, a[FA_PRED], codes.at, w, n, k, 0, 0, False,
                                  Float32(0.0), List[Int](), Int(score.unsafe_ptr()), per_class)
-    _ = len(codes)  # read through its address above
+    _ = len(codes.mapped)  # read through its address above
+    _ = len(codes.kept.slots)
+    _ = len(lab.codes)
     _zero_division_word(word)
     if avg != FN_AVG_NONE:
         _put_score(res, score[0])
@@ -600,16 +678,22 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "'k' (" + String(k) + ") greater than or equal to 'n_classes' ("
                    + String(nc) + ") will result in a perfect score and is therefore meaningless.")
     var w = _weights(a, n, caller)
-    var codes = _codes(lab, classes, True)
+    var route = fn_route(a, q)
+    var codes = _coded(a, q, route, lab, _code_table(lab, classes, True))  # THE KEPT INPUTS (`_coded`)
     var threshold = Float32(0.0)
     if binary and k == 1:
         threshold = top_k_threshold(a[FA_PRED], n)
     var reads = top_k_reads_scores(binary, k)
+    if reads:
+        fn_kept_buffer(route, codes.open, a[FA_PRED], n if binary else n * cols, codes.kept)
+    fn_kept_buffer(route, codes.open, w, n, codes.kept)
     var score: Array[Float64, 1] = [0.0]
-    var word = curve_request_run(fn_route(a, q), CV_TOP_K, a[FA_PRED] if reads else 0, Int(codes.unsafe_ptr()), w,
+    var word = curve_request_run(route.with_kept(codes.kept), CV_TOP_K, a[FA_PRED] if reads else 0, codes.at, w,
                                  n, cols, 1 if binary else 0, k, q[FI_FORM] != 0, threshold, List[Int](),
                                  Int(score.unsafe_ptr()), 0)
-    _ = len(codes)  # read through its address above
+    _ = len(codes.mapped)  # read through its address above
+    _ = len(codes.kept.slots)
+    _ = len(lab.codes)
     _zero_division_word(word)
     res.f64("score", score[0])
     _ = score
@@ -619,12 +703,13 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
 # ---- brier_score_loss, d2_brier_score, d2_log_loss_score (bindings/metrics_exp_rank_door.mojo:160-250)
 
 
-def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k: Int) raises -> Bool:
+def _proba(a: FnWords, q: FnWords, caller: String, mut lab: FnLab, mut table: List[Int32], mut k: Int) raises -> Bool:
     """`_proba` (bindings/metrics_exp_rank_door.mojo:160-209), in its order: y_true (`mx_resident_targets`), then
     y_proba's dtype (the caller's: `mx_f32_view`), the one-column rule, the labels / classes, the row count
     ("y_true and y_proba have different numbers of rows", after the classes). Answers whether the probabilities are
-    one column; `codes` and `k` (2 for one column)."""
-    var lab = _targets(a, q, caller)
+    one column; `lab`, the class table of its codes (`table`: the positive flags, or the classes' indices; mapped
+    by `_coded`) and `k` (2 for one column)."""
+    lab = _targets(a, q, caller)
     if a[FA_PRED] == 0:
         # d2_log_loss_score's y_proba=None (its Python default): `mx_f32_view(None)` is NumPy's object array, whose
         # dtype refusal this is (bindings/metrics_exp_rank_door.mojo:165-169 over numpy.asarray(None))
@@ -649,7 +734,7 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
             pos = _pos(a, q)
             if pos.text != present.text:
                 raise Error("ValueError: pos_label must use the same type as y_true")
-        codes = _flags(lab, pos)
+        table = fn_flag_table(lab.classes, pos)
         k = 2
     else:
         var classes = _labels(a, q, present.text, present)
@@ -660,7 +745,7 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
         if classes.count() != k:
             raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(classes.count())
                         + " vs " + String(k))
-        codes = _codes(lab, classes, True)
+        table = _code_table(lab, classes, True)
     if q[FI_PRED_ROWS] != q[FI_N]:
         raise Error("ValueError: y_true and y_proba have different numbers of rows")
     return binary
@@ -669,16 +754,23 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
 def _brier(a: FnWords, q: FnWords) raises -> Int:
     """scale_by_half (FI_CHOICE: 2 'auto', else 0 / 1 truthy). The loss (`values`)."""
     var caller = String("brier_score_loss")
-    var codes = List[Int32]()
+    var lab = FnLab(FnClasses(False), List[Int32](), 0)
+    var table = List[Int32]()
     var k = 0
-    var binary = _proba(a, q, caller, codes, k)
+    var binary = _proba(a, q, caller, lab, table, k)
     var n = q[FI_N]
     var w = _weights(a, n, caller)
     var half = (binary or k < 3) if q[FI_CHOICE] == 2 else q[FI_CHOICE] != 0
     var score: Array[Float64, 1] = [0.0]
-    rank_request_run(fn_route(a, q), RK_BRIER, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, k, 1 if binary else 0,
+    var route = fn_route(a, q)
+    var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
+    fn_kept_buffer(route, codes.open, a[FA_PRED], n if binary else n * k, codes.kept)
+    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    rank_request_run(route.with_kept(codes.kept), RK_BRIER, a[FA_PRED], codes.at, w, n, k, 1 if binary else 0,
                      1 if half else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
-    _ = len(codes)  # read through its address above
+    _ = len(codes.mapped)  # read through its address above
+    _ = len(codes.kept.slots)
+    _ = len(lab.codes)
     fn_scalar(a, FA_OUT0, score[0])
     _ = score
     return 0
@@ -686,9 +778,10 @@ def _brier(a: FnWords, q: FnWords) raises -> Int:
 
 def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var caller = String("d2_log_loss_score") if logloss else String("d2_brier_score")
-    var codes = List[Int32]()
+    var lab = FnLab(FnClasses(False), List[Int32](), 0)
+    var table = List[Int32]()
     var k = 0
-    var binary = _proba(a, q, caller, codes, k)
+    var binary = _proba(a, q, caller, lab, table, k)
     var n = q[FI_N]
     var res = FnOut()
     if n < 2:
@@ -697,9 +790,15 @@ def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
         return res.mint()
     var w = _weights(a, n, caller)
     var score: Array[Float64, 1] = [0.0]
-    rank_request_run(fn_route(a, q), RK_D2_LOG if logloss else RK_D2_BRIER, a[FA_PRED], Int(codes.unsafe_ptr()), w,
+    var route = fn_route(a, q)
+    var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
+    fn_kept_buffer(route, codes.open, a[FA_PRED], n if binary else n * k, codes.kept)
+    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    rank_request_run(route.with_kept(codes.kept), RK_D2_LOG if logloss else RK_D2_BRIER, a[FA_PRED], codes.at, w,
                      n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
-    _ = len(codes)  # read through its address above
+    _ = len(codes.mapped)  # read through its address above
+    _ = len(codes.kept.slots)
+    _ = len(lab.codes)
     res.f64("score", score[0])
     _ = score
     return res.mint()
@@ -721,6 +820,7 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
     var w = _weights(a, n, caller)
     var nu = uniq.count()
     var score: Array[Float64, 1] = [0.0]
+    var route = fn_route(a, q)
     if nu > 2:
         if not _two_d(q):
             raise Error("ValueError: The shape of pred_decision cannot be 1d array with a multiclass target.")
@@ -728,21 +828,29 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
             if a[FA_LABELS] == 0:
                 raise Error("ValueError: Please include all labels in y_true or pass labels as third argument")
             raise Error("ValueError: The shape of pred_decision is not consistent with the number of classes.")
-        var codes = _codes(lab, uniq, True)
-        rank_request_run(fn_route(a, q), RK_HINGE, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, cols, 1, 0, 0, 0.0,
+        var codes = _coded(a, q, route, lab, _code_table(lab, uniq, True))  # THE KEPT INPUTS (`_coded`)
+        fn_kept_buffer(route, codes.open, a[FA_PRED], n * cols, codes.kept)
+        fn_kept_buffer(route, codes.open, w, n, codes.kept)
+        rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[FA_PRED], codes.at, w, n, cols, 1, 0, 0, 0.0,
                          List[Int](), Int(score.unsafe_ptr()))
-        _ = len(codes)  # read through its address above
+        _ = len(codes.mapped)  # read through its address above
+        _ = len(codes.kept.slots)
     else:
         if _two_d(q) and cols != 1:
             raise Error("ValueError: pred_decision must be 1-D for a binary target")
-        var codes = List[Int32]()
+        var pos = FnClasses(uniq.text)
         if nu == 2:
-            var pos = FnClasses(uniq.text)
             pos.append_from(uniq, 1)
-            codes = _flags(lab, pos)
-        rank_request_run(fn_route(a, q), RK_HINGE, a[FA_PRED], Int(codes.unsafe_ptr()) if nu == 2 else 0, w, n, 1, 0,
+        # (with fewer than two labels the program reads no codes: `_coded` is not called, nothing is mapped)
+        var codes = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos)) if nu == 2 else _Coded(
+            fn_kept_open(route))
+        fn_kept_buffer(route, codes.open, a[FA_PRED], n, codes.kept)
+        fn_kept_buffer(route, codes.open, w, n, codes.kept)
+        rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[FA_PRED], codes.at if nu == 2 else 0, w, n, 1, 0,
                          1 if nu != 2 else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
-        _ = len(codes)  # read through its address above
+        _ = len(codes.mapped)  # read through its address above
+        _ = len(codes.kept.slots)
+    _ = len(lab.codes)
     fn_scalar(a, FA_OUT0, score[0])
     _ = score
     return 0
