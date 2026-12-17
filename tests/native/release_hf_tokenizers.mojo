@@ -26,12 +26,12 @@ from core.native_json_value import (
 )
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, ResultArray
 from native.parity_c_common import Block, field_at, kw_text, ints1, call0
-from native.parity_c_common2 import method_call, text_field, i64_bytes, utf8_bytes
+from native.parity_c_common2 import method_call, text_field, i64_bytes
 from native.parity_a_files import read_bytes
 from native.release_common import require_file, digest_bytes, column_name
 from native.release_pretrained import models_dir
 from mojo_api.values import MemberMatrix
-from mojo_api.capi_extern import MEMBER_I64, MEMBER_U8
+from mojo_api.capi_extern import MEMBER_I64
 
 comptime HF_TOKENIZER_CASES = "tests/custom_models/hf_tokenizers.json"
 
@@ -86,22 +86,9 @@ def _shown(ids: List[Int]) -> String:
 
 
 def _encoded(tok: Int, text: String, special: Bool, id: String) raises -> List[Int]:
-    var raw = utf8_bytes(text)
-    var nul = False
-    for i in range(len(raw)):  # small-loop(a case's bytes)
-        if raw[i] == 0:
-            nul = True
-    var kw = Kw()
-    if not nul:
-        kw = kw_text("text", text)
+    var kw = kw_text("text", text)
     kw.put_bool("add_special_tokens", special)
-    var fields: List[ResultArray]
-    if nul:  # a C string ends at its NUL: the text goes as its bytes
-        var block = Block()
-        block.raw(raw, MEMBER_U8, ints1(len(raw)))
-        fields = method_call(tok, String("encode"), MemberMatrix(), MemberMatrix(), kw, block, False)
-    else:
-        fields = call0(tok, String("encode"), kw)
+    var fields = call0(tok, String("encode"), kw)
     var f = field_at(fields, String("ids"))
     require(f >= 0, id + ": encode answered no ids")
     return _ids_of(fields[f].data)

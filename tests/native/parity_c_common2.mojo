@@ -1028,6 +1028,12 @@ def text_of(r: ResultArray) -> String:
 def text_field(fields: List[ResultArray], name: String) raises -> String:
     var at = field_at(fields, name)
     require(at >= 0, "no field " + name)
+    if fields[at].rank == 0 and len(fields[at].data) > 0 and fields[at].data[len(fields[at].data) - 1] == 0:
+        # one TEXT value: its bytes before the NUL that ends it, a NUL inside kept (decode's text)
+        var bytes = List[UInt8](capacity=len(fields[at].data))
+        for i in range(len(fields[at].data) - 1):  # small-loop(one text's bytes)
+            bytes.append(fields[at].data[i])
+        return String(StringSlice(unsafe_from_utf8=Span(bytes)))
     return text_of(fields[at])
 
 
