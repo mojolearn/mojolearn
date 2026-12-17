@@ -49,7 +49,8 @@ from gbdt.methods.helpers import SPLIT_VALUE_ONE, SPLIT_VALUE_ZERO
 from gbdt.models.oblivious_model import TBinarySplit
 
 #: (w463) `visit_bins`'s refusal of subtree sizes that point past the node array or make the walk revisit nodes
-comptime _SUBTREE_REFUSAL = "the tree's subtree sizes point outside its nodes or revisit a node; the model text is damaged"
+comptime _SUBTREE_REFUSAL = ("the tree's subtree sizes point outside its nodes, revisit a node or disagree with the "
+    + "leaves they hold; the model text is damaged")
 
 
 @fieldwise_init
@@ -156,6 +157,11 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
 
         var nodes = List[Int]()
         nodes.append(0)
+        # (w463a) the leaf number at which each stacked node's subtree starts: a node's left subtree must number
+        # exactly `left_subtree` leaves, the count the apply kernels add on a right turn (`ns_walk_step`); without it a
+        # loaded tree whose nodes are all in range still sent predict's leaf number past the leaf values
+        var first_bin = List[Int]()
+        first_bin.append(0)
 
         var unwind = False
         var prev = 0
@@ -177,6 +183,9 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
 
             if unwind:
                 if current + Int(node.left_subtree) != prev:
+                    # back from the left subtree: it numbered exactly `left_subtree` leaves (one compare per node)
+                    if bin_cursor - first_bin[len(first_bin) - 1] != Int(node.left_subtree):
+                        raise Error(_SUBTREE_REFUSAL)
                     _resize_path(current_path, len(nodes))
                     current_path.directions[len(current_path.directions) - 1] = (
                         SPLIT_VALUE_ONE
@@ -191,10 +200,12 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                         if right >= n_nodes or pushed > n_nodes:
                             raise Error(_SUBTREE_REFUSAL)
                         nodes.append(right)
+                        first_bin.append(bin_cursor)
                         unwind = False
                         continue
                 prev = current
                 _ = nodes.pop()
+                _ = first_bin.pop()
             else:
                 current_path.splits.append(
                     TBinarySplit(
@@ -210,6 +221,7 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                     if current + 1 >= n_nodes or pushed > n_nodes:
                         raise Error(_SUBTREE_REFUSAL)
                     nodes.append(current + 1)
+                    first_bin.append(bin_cursor)
                 else:
                     out.append(TVisitedLeaf(current_path.copy(), bin_cursor))
                     bin_cursor += 1
@@ -225,11 +237,13 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                         unwind = True
                         prev = current
                         _ = nodes.pop()
+                        _ = first_bin.pop()
                     else:
                         pushed += 1
                         if current + 1 >= n_nodes or pushed > n_nodes:
                             raise Error(_SUBTREE_REFUSAL)
                         nodes.append(current + 1)
+                        first_bin.append(bin_cursor)
 
         return out^
 

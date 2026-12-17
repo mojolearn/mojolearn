@@ -1,0 +1,12 @@
+diff --git a/gbdt/models/non_symmetric_tree.mojo b/gbdt/models/non_symmetric_tree.mojo
+--- a/gbdt/models/non_symmetric_tree.mojo
++++ b/gbdt/models/non_symmetric_tree.mojo
+@@ -184,8 +184,6 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
+             if unwind:
+                 if current + Int(node.left_subtree) != prev:
+                     # back from the left subtree: it numbered exactly `left_subtree` leaves (one compare per node)
+-                    if bin_cursor - first_bin[len(first_bin) - 1] != Int(node.left_subtree):
+-                        raise Error(_SUBTREE_REFUSAL)
+                     _resize_path(current_path, len(nodes))
+                     current_path.directions[len(current_path.directions) - 1] = (
+                         SPLIT_VALUE_ONE

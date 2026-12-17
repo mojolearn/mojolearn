@@ -142,6 +142,28 @@ def test_ns_walk_bounded() raises:
     _refused(ok, "a right child past the node array")
 
 
+def test_ns_left_leaves() raises:
+    """(w463a) `visit_bins` on a tree whose nodes are all in range but whose root claims 60000 left leaves for a left
+    subtree of two: predict's right turn added 60000 to the leaf number and read past the three leaf values."""
+    var st = TNonSymmetricTreeStructure()
+    st.nodes.append(TTreeNode(UInt16(0), UInt16(0), UInt16(60000), UInt16(1)))
+    st.nodes.append(TTreeNode(UInt16(0), UInt16(0), UInt16(1), UInt16(1)))
+    st.split_types.append(Int32(1))
+    st.split_types.append(Int32(1))
+    var ok = True
+    try:
+        _ = st.visit_bins()
+    except:
+        ok = False
+    _refused(ok, "a left subtree size that is not its leaf count")
+    var good = TNonSymmetricTreeStructure()
+    good.nodes.append(TTreeNode(UInt16(0), UInt16(0), UInt16(2), UInt16(1)))
+    good.nodes.append(TTreeNode(UInt16(0), UInt16(0), UInt16(1), UInt16(1)))
+    good.split_types.append(Int32(1))
+    good.split_types.append(Int32(1))
+    _require(len(good.visit_bins()) == 3, "the valid two-node tree no longer walks its three leaves")
+
+
 # ---------------------------------------------------------------- the IVF index import
 
 
