@@ -432,13 +432,14 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
 
 def _predict(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
-        raise Error("mojolearn DBSCAN.predict: this DBSCAN instance is not fitted yet; call fit first")
+        # scikit-learn's NotFittedError, as every estimator's method before fit (the words had no error type)
+        raise Error("NotFittedError: This DBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments "
+            + "before using predict.")
     if not slot[].predicting:
         # The class's own refusal (bindings/dbscan_public_native_unpack.mojo
-        # `dbscan_predict_components`).
-        raise Error("mojolearn DBSCAN.predict: prediction data was not stored. Fit with "
-                    + "DBSCAN(prediction_data=True), which keeps the core samples this "
-                    + "rule needs (DEVIATION 2740)")
+        # `dbscan_predict_components`), now with its error type and without the internal note number
+        raise Error("ValueError: DBSCAN.predict: prediction data was not stored. Fit with "
+                    + "DBSCAN(prediction_data=True), which keeps the core samples this rule needs")
     var x = _dbscan_rows(slot, call, False)
     try:
         _predict_rows(slot, call, x)

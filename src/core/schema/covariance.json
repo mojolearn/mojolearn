@@ -31,9 +31,12 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
+         "doc": "The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit.",
          "note": "scikit-learn's score(X_test, y=None): the Gaussian log-likelihood of X_test under location_ and precision_ (covariance/covariance_member.mojo `_score`)."},
-        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "doc": "The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit."},
         {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
+         "doc": "The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
          "note": "query 1 is COV_QUERY_ERROR_NORM (covariance/covariance_member.mojo); X is scikit-learn's comp_cov, a features x features matrix.",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
@@ -46,6 +49,7 @@
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
         {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true,
+         "doc": "The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit.",
          "note": "query 2 is COV_QUERY_PRECISION (covariance/covariance_member.mojo): precision_ when stored, else pinvh(covariance_) (the same words)."}
       ],
       "attributes": [
@@ -89,9 +93,12 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
+         "doc": "The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit."},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "doc": "The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit."},
         {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
+         "doc": "The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
@@ -102,7 +109,8 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true}
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true,
+         "doc": "The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit."}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
@@ -143,9 +151,12 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
+         "doc": "The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit."},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "doc": "The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit."},
         {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
+         "doc": "The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
@@ -156,7 +167,8 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true}
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true,
+         "doc": "The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit."}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
@@ -194,9 +206,12 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
+         "doc": "The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit."},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "doc": "The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit."},
         {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
+         "doc": "The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
@@ -207,7 +222,8 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true}
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true,
+         "doc": "The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit."}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},

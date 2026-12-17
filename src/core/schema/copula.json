@@ -21,6 +21,7 @@
       ],
       "methods": [
         {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
+         "doc": "Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.",
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major."},
@@ -40,6 +41,7 @@
          ],
          "output": "F32[n]", "doc": "The density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there.", "note": "X is u."},
         {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
+         "doc": "Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.",
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix."}
          ],
@@ -68,6 +70,7 @@
       ],
       "methods": [
         {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
+         "doc": "Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.",
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major."},
@@ -80,13 +83,14 @@
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "pdf", "op": "PREDICT", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
+         "doc": "Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.",
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix."}
          ]}
@@ -113,6 +117,7 @@
       ],
       "methods": [
         {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
+         "doc": "Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.",
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."},
@@ -125,18 +130,20 @@
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "pdf", "op": "PREDICT", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "cdf", "op": "DECISION", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]", "note": "C(u) at each point."},
+         "output": "F32[n]", "note": "C(u) at each point.",
+         "doc": "The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
+         "doc": "Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.",
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: theta from Kendall's tau (Python's float)."}
          ]}
@@ -157,13 +164,14 @@
       "words": 11,
       "fixed": {"0": 3},
       "params": [
-        {"name": "k_dim", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The dimension, at least 2 (sampling only above 2)."},
+        {"name": "k_dim", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The dimension, at least 2; rvs takes any, while logpdf, pdf, cdf and fit_corr_param need 2."},
         {"name": "theta", "type": "number", "default": null, "pack": {"word": 5}, "none_flag_word": 4, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "The dependence parameter (at least 1)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "call", "value": "str|None", "doc": "Numeric mode."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
         {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
+         "doc": "Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.",
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."},
@@ -176,18 +184,20 @@
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "pdf", "op": "PREDICT", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "cdf", "op": "DECISION", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]", "note": "C(u) at each point."},
+         "output": "F32[n]", "note": "C(u) at each point.",
+         "doc": "The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
+         "doc": "Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.",
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: theta from Kendall's tau (Python's float)."}
          ]}
@@ -208,13 +218,14 @@
       "words": 11,
       "fixed": {"0": 4},
       "params": [
-        {"name": "k_dim", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The dimension, at least 2 (sampling only above 2)."},
+        {"name": "k_dim", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The dimension, at least 2; rvs takes any, while logpdf, pdf, cdf and fit_corr_param need 2."},
         {"name": "theta", "type": "number", "default": null, "pack": {"word": 5}, "none_flag_word": 4, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "The dependence parameter (nonzero; positive for sampling)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "call", "value": "str|None", "doc": "Numeric mode."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
         {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
+         "doc": "Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.",
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."},
@@ -227,18 +238,20 @@
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "pdf", "op": "PREDICT", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]"},
+         "output": "F32[n]", "doc": "The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "cdf", "op": "DECISION", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
-         "output": "F32[n]", "note": "C(u) at each point."},
+         "output": "F32[n]", "note": "C(u) at each point.",
+         "doc": "The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube."},
         {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
+         "doc": "Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.",
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: theta from Kendall's tau (Python's float)."}
          ]}

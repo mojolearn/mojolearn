@@ -1170,6 +1170,9 @@ def method_plan(m):
     plan = _over(m, {
         "name": m.get("name", ""),
         "public": m.get("python_name", m.get("name", "")),
+        # (2026-12-16) the method's own user text (the schema's method "doc", checked by gen_member_schema.py
+        # `check_method_doc`); "" when the method has none and a template's text of the standard method name serves
+        "doc": m.get("doc") or "",
         # lane left-cpp: True when another method of the class holds `public` as its core name (set by estimator_plan)
         "public_taken": False,
         "op": m.get("op"),

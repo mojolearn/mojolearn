@@ -1159,8 +1159,16 @@ def contains_lines(m, name, shown_name):
 
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
-    caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w)."""
-    out = []
+    caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w). First the
+    method's own text (the schema's method "doc", 2026-12-16) and its outputs' texts (the schema's output "doc"; its
+    keywords' are on the method's keyword line, `keyword_doc`)."""
+    out = ["    /// %s" % comment(m["doc"])] if m.get("doc") else []
+    arrays = [a for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        out += ["    /// Arrays:"] + ["    /// - %s: %s" % (a["name"], comment(a["doc"])) for a in arrays]
+    outs = [o for o in m.get("outputs") or [] if o.get("doc")]
+    if outs:
+        out += ["    /// Outputs:"] + ["    /// - %s: %s" % (o["name"], comment(o["doc"])) for o in outs]
     # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
     # in the class doc, class_lines, no longer on each method)
     if m.get("x_rank4"):

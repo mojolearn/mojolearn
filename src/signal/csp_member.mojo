@@ -162,7 +162,10 @@ def _capabilities() -> Int:
 
 
 def _not_fitted(estimator: String) raises:
-    raise Error("AttributeError: '" + estimator + "' object has no attribute 'filters_'")
+    # scikit-learn's NotFittedError (a subclass of AttributeError), as every estimator's method before fit; it was
+    # MNE's "'CSP' object has no attribute 'filters_'"
+    raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
+        + "arguments before using this estimator.")
 
 
 def _epochs(call: _Call, estimator: String) raises -> Tuple[Int, Int, Int]:
