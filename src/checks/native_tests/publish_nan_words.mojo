@@ -469,6 +469,9 @@ def _lm_head_case() raises:
 
 def _scalar_case() raises:
     """Case 16: the scalar rule and the constants."""
+    # core/nan_canon.mojo writes the member ABI's float dtype words itself (a leaf imports no ABI): the same words
+    require(MEMBER_F32 == 0 and MEMBER_F64 == 1 and MEMBER_F16 == 6 and MEMBER_BF16 == 7 and MEMBER_C64 == 11
+            and MEMBER_C128 == 12, "the member ABI's float dtype words moved: update core/nan_canon.mojo _F32 ..")
     require(bitcast[DType.uint64](nan_f64()) == UInt64(0x7FF8000000000000), "nan_f64 is the one float64 word")
     require(bitcast[DType.uint32](nan_f32()) == UInt32(0x7FC00000), "nan_f32 is the one float32 word")
     require(NAN_CANON_BITS == UInt32(0x7FC00000) and NAN_CANON_BITS64 == UInt64(0x7FF8000000000000)
