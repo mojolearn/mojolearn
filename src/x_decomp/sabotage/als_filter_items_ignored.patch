@@ -1,0 +1,11 @@
+diff --git a/x_decomp/als_run.mojo b/x_decomp/als_run.mojo
+--- a/x_decomp/als_run.mojo
++++ b/x_decomp/als_run.mojo
+@@ -178,6 +178,6 @@ def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> List[Float32]:
+             var shown = String(id) if Float64(id) == v else String(v)
+             raise Error("IndexError: " + method + ": filter_items id " + shown + " is out of range for the "
+                 + String(items) + " items of the fit; " + valid)
+-        mask[id] = Float32(1)
++        mask[id] = Float32(0)  # SABOTAGE (als-filter-items): the listed ids are not left out
+     return mask^
+

@@ -1442,7 +1442,7 @@
         {"name": "fit", "doc": "Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model.", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"}, "python_no_y": true, "python_positional": ["show_progress"],
          "note": "lane P3-M-XDEC: Python's fit(user_items, show_progress=False) (old mojolearn._decomp_als): show_progress accepted, not read",
          "params": [{"name": "show_progress", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for compatibility with implicit; no progress is shown."}]},
-        {"name": "recommend", "doc": "The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items"],
+        {"name": "recommend", "doc": "The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true, and never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items", "filter_items"],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "positions": true, "doc": "The top item ids, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their scores."}],
          "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (old mojolearn._decomp_als) as a RESULT of two outputs, the member's `_query_als_result` (decomposition/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
@@ -1457,9 +1457,15 @@
             "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
             "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."},
            {"name": "filter_already_liked_items", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
-            "stage": "call", "value": "bool", "doc": "Skip items with a nonzero entry in the user's row."}
+            "stage": "call", "value": "bool", "doc": "Skip items with a nonzero entry in the user's row."},
+           {"name": "filter_items", "type": "int_list", "default": null, "positions": true, "pack": {"count_tail": 6},
+            "kind_texts": ["TypeError: recommend: filter_items must be one-dimensional", "TypeError: recommend: filter_items must be one-dimensional", "TypeError: recommend: filter_items must be one-dimensional", "TypeError: recommend: filter_items must be one-dimensional", "", "", "", ""],
+            "element_text": "TypeError: recommend: filter_items entries must be integer item ids",
+            "stage": "call", "value": "array|list|tuple|None",
+            "note": "implicit's recommend(..., filter_items=None): the ids left out of the answer (decomposition/xdecomp_member.mojo `_query_als_result`, option word 6 its count, its ids after user_items' values; x_decomp/als_run.mojo `als_filter_row`). An id outside the fitted items is refused as an IndexError.",
+            "doc": "Item ids never returned, whatever their score; None leaves nothing out."}
          ]},
-        {"name": "similar_items", "doc": "The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first. Returns (ids, scores): int32 item ids and their float32 similarities, at most N of each. Raises before fit, IndexError naming the id and the valid range for an item outside the fitted items, and for a negative N.", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["itemid", "N"],
+        {"name": "similar_items", "doc": "The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first, never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 similarities, at most N of each. Raises before fit, IndexError naming the id and the valid range for an item outside the fitted items, and for a negative N.", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["itemid", "N"],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "positions": true, "doc": "The ids of the most similar items, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their cosine similarities."}],
          "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's similar_items(itemid, N=10) (old mojolearn._decomp_als) as a RESULT, as recommend's; itemid option 0, N option 1.",
@@ -1469,7 +1475,13 @@
             "stage": "call", "value": "int", "doc": "Row of the item."},
            {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
             "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-            "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."}
+            "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."},
+           {"name": "filter_items", "type": "int_list", "default": null, "positions": true, "pack": {"count_tail": 2},
+            "kind_texts": ["TypeError: similar_items: filter_items must be one-dimensional", "TypeError: similar_items: filter_items must be one-dimensional", "TypeError: similar_items: filter_items must be one-dimensional", "TypeError: similar_items: filter_items must be one-dimensional", "", "", "", ""],
+            "element_text": "TypeError: similar_items: filter_items entries must be integer item ids",
+            "stage": "call", "value": "array|list|tuple|None",
+            "note": "implicit's similar_items(..., filter_items=None): the ids left out of the answer, the queried item included when listed (option word 2 its count, its ids after the option words).",
+            "doc": "Item ids never returned, whatever their similarity; None leaves nothing out."}
          ]}
       ],
       "attributes": [

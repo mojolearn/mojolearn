@@ -296,7 +296,11 @@ from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from x_decomp.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from x_decomp.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
-    als_recommend_skip_row, als_count_refused, als_id_check,
+    als_recommend_skip_row, als_count_refused, als_id_check, als_filter_row,
+)
+from core.member_lent import (
+    MEMBER_LENT_GIVEN, member_matrix_slots, member_matrix_take_f32, member_tail_address, member_tail_count,
+    member_tail_slots,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
@@ -418,7 +422,8 @@ comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: the call reads where the door admitted them (not a kept device copy: the door's resident hit).
 comptime XDECOMP_KIND_ALS = 20
 comptime XDECOMP_ALS_PARAM_COUNT = 10
-comptime XDECOMP_ALS_QUERY_WORDS = 4
+#: [4] the address of the filter_items skip row (x_decomp/als_run.mojo `als_filter_row`, 1 x n_items float32), 0 none.
+comptime XDECOMP_ALS_QUERY_WORDS = 5
 #: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
 #: family-local, noted in core/member_abi.mojo): the caller's UNPACK admitted the `init` array of `MDS.fit(X,
 #: init=...)` as the public door does (`admit_family_meta(init, 2, "init")`, float32 C order, its pin held through
@@ -3879,13 +3884,15 @@ def _query_als(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     if call[].param_count != XDECOMP_ALS_QUERY_WORDS or not call[].params:
-        raise Error("member ABI: an AlternatingLeastSquares query takes four words (the query, the id, N, filter)")
+        raise Error("member ABI: an AlternatingLeastSquares query takes five words (the query, the id, N, the "
+            + "liked-items filter, the filter_items row)")
     if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 3:
         raise Error("member ABI: an AlternatingLeastSquares query's dst is the table of its two stores and capacity")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var similar = w[0] != 0.0
     var index = Int(w[1])
     var count = Int(w[2])
+    var filter_row = Int(w[4])
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     var users_n = slot[].count
     var items_n = Int(slot[].scalars[1])
@@ -3915,7 +3922,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
                 _dense(call[].y, "user_items", estimator)
                 r = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
                 skip_row = als_recommend_skip_row(kit, r, items, index)
-            top = als_recommend_run(kit, users, items, index, count, r, skip_row)
+            top = als_recommend_run(kit, users, items, index, count, r, skip_row, filter_row)
         else:
             # the kept unit-normalised item factors (the door's resident derived record), else the item factors
             var unit = -1
@@ -3930,7 +3937,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
             var computed = unit < 0
             if computed:
                 unit = als_unit_run(kit, y)
-            top = als_similar_run(kit, unit, index, count)
+            top = als_similar_run(kit, unit, index, count, filter_row)
             if computed and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
                 # the door's `decomp_door_resident_keep` of the unit: a device result is kept for the next call
                 var handle = kit.release_device(unit)
@@ -3959,10 +3966,15 @@ def _query_als(slot: _Slot, call: _Call) raises:
 #: AlternatingLeastSquares): PREDICT query 1 / 2 under MEMBER_FAMILY_QUERY, a RESULT of two outputs.
 comptime _ALS_QUERY_RECOMMEND = 1
 comptime _ALS_QUERY_SIMILAR = 2
-#: their option words: [0] userid / itemid, [1] N, [2] filter_already_liked_items (recommend), [3] .. [5]
-#: user_items' matrix header (given, rows, cols) and its float32 values from word 6 (recommend)
+#: their option words: recommend [0] userid, [1] N, [2] filter_already_liked_items, [3] .. [5] user_items' matrix
+#: header (given, rows, cols), [6] filter_items' count; similar_items [0] itemid, [1] N, [2] filter_items' count.
+#: The tails follow the option words in the keywords' order: user_items' float32 values (when given), then
+#: filter_items' float64 ids (or one address word when lent: core/member_lent.mojo).
 comptime _ALS_OPTION_USER_ITEMS = 3
-comptime _ALS_OPTION_HEAD = 6
+comptime _ALS_OPTION_FILTER = 6
+comptime _ALS_OPTION_HEAD = 7
+comptime _ALS_SIMILAR_FILTER = 2
+comptime _ALS_SIMILAR_HEAD = 3
 
 
 def _query_als_result(slot: _Slot, call: _Call) raises:
@@ -3980,7 +3992,7 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     var similar = call[].block == _ALS_QUERY_SIMILAR
     if not similar and call[].block != _ALS_QUERY_RECOMMEND:
         raise Error("member ABI: an AlternatingLeastSquares member has no query " + String(call[].block))
-    var needed = 2 if similar else _ALS_OPTION_HEAD
+    var needed = _ALS_SIMILAR_HEAD if similar else _ALS_OPTION_HEAD
     if call[].param_count < needed or not call[].params:
         raise Error("member ABI: an AlternatingLeastSquares " + (String("similar_items") if similar else
             String("recommend")) + " takes its keywords' option words")
@@ -4005,15 +4017,36 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     words[1] = Float64(index)
     words[2] = Float64(count)
     var user_items = MemberMatrix()
-    if not similar and o[2] != 0.0 and o[_ALS_OPTION_USER_ITEMS] != 0.0:
-        # `filter_already_liked_items` truthy and user_items not None (the door's `Bool(args[3]) and args[1] is not
-        # None`): the packed float32 matrix, read in place as the door's admitted array is
+    var tail = needed
+    var lent_user_items = List[Float32]()
+    if not similar and o[_ALS_OPTION_USER_ITEMS] != 0.0:
+        # user_items given: its values are the first tail, read when `filter_already_liked_items` is truthy (the
+        # door's `Bool(args[3]) and args[1] is not None`): the packed float32 matrix, read in place as the door's
+        # admitted array is; a lent one converted once (core/member_lent.mojo `member_matrix_take_f32`)
         var rows = Int(o[_ALS_OPTION_USER_ITEMS + 1])
         var cols = Int(o[_ALS_OPTION_USER_ITEMS + 2])
-        if _ALS_OPTION_HEAD + member_words_f32_slots(rows * cols) > call[].param_count:
-            raise Error("member ABI: a recommend's option words hold user_items after their six header words")
-        user_items = MemberMatrix(call[].params + 8 * _ALS_OPTION_HEAD, rows, cols)
-        words[3] = 1.0
+        var slots = member_matrix_slots(o[_ALS_OPTION_USER_ITEMS], rows * cols)
+        if tail + slots > call[].param_count:
+            raise Error("member ABI: a recommend's option words hold user_items after their seven option words")
+        if o[2] != 0.0:
+            if o[_ALS_OPTION_USER_ITEMS] == MEMBER_LENT_GIVEN:
+                lent_user_items = member_matrix_take_f32(call[].params, o[_ALS_OPTION_USER_ITEMS], tail, rows * cols)
+                user_items = MemberMatrix(Int(lent_user_items.unsafe_ptr()), rows, cols)
+            else:
+                user_items = MemberMatrix(call[].params + 8 * tail, rows, cols)
+            words[3] = 1.0
+        tail += slots
+    # implicit's filter_items: the ids left out of the answer, as a skip row over the fitted items (x_decomp/
+    # als_run.mojo `als_filter_row`); its address in query word 4 (0: none)
+    var filter_word = o[_ALS_SIMILAR_FILTER if similar else _ALS_OPTION_FILTER]
+    var filter_count = member_tail_count(filter_word)
+    var filter_row = List[Float32]()
+    if filter_count > 0:
+        if tail + member_tail_slots(filter_word) > call[].param_count:
+            raise Error("member ABI: filter_items' ids are missing after the option words")
+        filter_row = als_filter_row(member_tail_address(call[].params, filter_word, tail), filter_count, item_rows,
+                                    String("similar_items") if similar else String("recommend"))
+        words[4] = Float64(Int(filter_row.unsafe_ptr()))
     var bound = min(count, item_rows)  # the door's bound of its two stores
     slot[].als_found = -1
     slot[].als_ids = List[Int32](length=max(bound, 1), fill=Int32(0))
@@ -4038,6 +4071,8 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     slot[].als_found = call[].out_cols
     _ = len(words)  # read by the query body through call.params: named again past it
     _ = len(table)  # read by the query body through call.dst
+    _ = len(filter_row)  # read by the query body through query word 4
+    _ = len(lent_user_items)  # read by the query body through call.y
 
 
 def _export_als_result(slot: _Slot, call: _Call) raises:

@@ -8,7 +8,7 @@ Same x_decomp operations, same words, same order: the bits do not move.
 No Python (lane entangled-decompkit, 2026-11-12)."""
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
-from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
+from x_decomp.decomp_kit_run import DKit, DK_ABS, DK_ADD, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
 
 
@@ -121,16 +121,31 @@ def als_topn_run(mut kit: DKit, s: Int, count: Int, skip: Int) raises -> AlsTop:
     return AlsTop(c, -1, values, order)
 
 
+def als_skip_with_filter(mut kit: DKit, skip: Int, filter_row: Int, items: Int) raises -> Int:
+    """The skip row with implicit's `filter_items` folded in: `filter_row` is the address of a host 1 x items
+    float32 row holding 1.0 at each filtered id (`als_filter_row`), or 0 for none. With a liked-items row too, an
+    item is skipped when either says so: |liked| + filter is nonzero exactly then (two whole-row kit operations, once
+    per query, on the query's device)."""
+    if filter_row == 0:
+        return skip
+    var f = kit.borrow(filter_row, 1, items)
+    if skip < 0:
+        return f
+    var liked = kit.ew(DK_ABS, skip)
+    return kit.ew(DK_ADD, liked, f)
+
+
 def als_recommend_run(mut kit: DKit, users: Int, items: Int, userid: Int, count: Int, r: Int,
-                      skip_row: Int) raises -> AlsTop:
+                      skip_row: Int, filter_row: Int = 0) raises -> AlsTop:
     """`recommend` after admission: the user's score row against every item
     and its top N (`r` the admitted user_items matrix and `skip_row` its row
-    to skip, or -1)."""
+    to skip, or -1; `filter_row` the filter_items row, `als_skip_with_filter`)."""
     var u = kit.rows_of(users, userid, userid + 1)
     var s = kit.mm(u, items, tb=True)
     var skip = -1
     if r >= 0:
         skip = kit.rows_of(r, skip_row, skip_row + 1)
+    skip = als_skip_with_filter(kit, skip, filter_row, kit.nrows(items))
     return als_topn_run(kit, s, count, skip)
 
 
@@ -142,11 +157,29 @@ def als_unit_run(mut kit: DKit, y: Int) raises -> Int:
     return kit.ew(DK_DIV, y, norms)
 
 
-def als_similar_run(mut kit: DKit, unit: Int, itemid: Int, count: Int) raises -> AlsTop:
-    """`similar_items` over the unit-normalised factors."""
+def als_similar_run(mut kit: DKit, unit: Int, itemid: Int, count: Int, filter_row: Int = 0) raises -> AlsTop:
+    """`similar_items` over the unit-normalised factors (`filter_row`: the filter_items row, or 0)."""
     var row = kit.rows_of(unit, itemid, itemid + 1)
     var s = kit.mm(row, unit, tb=True)
-    return als_topn_run(kit, s, count, -1)
+    return als_topn_run(kit, s, count, als_skip_with_filter(kit, -1, filter_row, kit.nrows(unit)))
+
+
+def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> List[Float32]:
+    """implicit's `filter_items` as a skip row: 1.0 at each listed id of the `items` fitted items, 0.0 elsewhere
+    (`ids_at`: the address of the caller's `n` float64 ids, read in place). An id that is not a whole number in
+    [0, items) is refused as an IndexError naming it and the valid range. Once per query, over the caller's ids."""
+    var mask = List[Float32](length=items, fill=Float32(0))
+    var ids = UnsafePointer[Float64, MutUntrackedOrigin](unsafe_from_address=ids_at)
+    for k in range(n):  # small-loop(the caller's filter ids, once per query)
+        var v = ids[k]
+        var id = Int(v) if v == v and v > -9.2e18 and v < 9.2e18 else -1
+        if Float64(id) != v or id < 0 or id >= items:
+            var valid = String("there are none") if items < 1 else "valid ids are 0 to " + String(items - 1)
+            var shown = String(id) if Float64(id) == v else String(v)
+            raise Error("IndexError: " + method + ": filter_items id " + shown + " is out of range for the "
+                + String(items) + " items of the fit; " + valid)
+        mask[id] = Float32(1)
+    return mask^
 
 
 # ---------------------------------------------------------------- RUN decisions (lane typed-core-L3, 2026-12-04)
