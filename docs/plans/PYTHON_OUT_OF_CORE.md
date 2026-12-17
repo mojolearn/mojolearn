@@ -10,7 +10,7 @@ caller's objects into words, addresses and Float64 scalars, admit arrays as view
 call into the core -> PACK (wrap the result buffers, set attributes, raise the core's refusal text as the
 language's exception). It decides nothing and computes nothing.
 
-Progress is one command: `python3 -I tools/ops/python_out_of_core_status.py` (per directory, per public family,
+Progress was one command, tools/ops/python_out_of_core_status.py, deleted since (per directory, per public family,
 per public name with `--names`, TSV with `--tsv DIR`). At the start of wave 3 (lane typed-core-L8, 2026-12-04):
 6,528 Mojo files, 1,369 name Python (317,182 of 1,716,759 code lines); `bindings/` 1,051 of 1,211 files,
 `providers/python/` 254 of 258; 76 top-level directories are Python-free. Public surface (the 0.9.1 endpoint map,

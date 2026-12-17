@@ -41,8 +41,7 @@ static check).
 The command per host group (the runner of `~/mojolearn-evidence/build-20261129/o0-check-main-pass2/run.sh`, pointed
 at `~/mojolearn-wt/nf-integrate-1`):
 
-    MOJOLEARN_COMPILE_SLOTS=1 MOJOLEARN_COMPILE_JOBS=1 MOJOLEARN_MOJO_BUILD_FLAGS=-O0 nice -n 10 \
-      bash tools/compile_slot.sh sh bindings/merged_build.sh host --group <group> --outdir <dir>
+    bash tools/compile_slot.sh bash tools/ops/capi_build.sh --compile-check
 
 Order: randstreams first (seqmc, mcrisk and bayes now draw through `randstreams/stream.mojo`, so its errors would
 show in theirs), then smallest source first:

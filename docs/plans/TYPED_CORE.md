@@ -86,7 +86,7 @@ Every moved decision, old site -> new site (the arithmetic is the same expressio
 
 ## 5. The follow-up lanes
 
-`python3 tools/ops/typed_core_family_split.py --lanes 8 --out <dir>` recomputes this from the tree. Families by file
+tools/ops/typed_core_family_split.py (deleted since) recomputed this from the tree. Families by file
 prefix (boundary-measure `family_of`); code lines exclude blanks, comments and docstrings. Base 66c0e260e1: 359
 families, 1,458 files, 311,683 code lines.
 
