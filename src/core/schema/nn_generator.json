@@ -92,7 +92,7 @@
            {"name": "stream", "type": "number", "default": null, "truncate": true, "text_read": "int", "pack": {"option": 2}, "none_flag_word": 3, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "call", "value": "int|None", "doc": "Stream id; None takes the next one."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "y, the kept elements scaled by 1 / (1 - p), in x's shape (the core lays it out: lane thin4-core, was the 'shape' output each adapter reshaped by)."},
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "y, the kept elements scaled by 1 / (1 - p) and the others 0, in x's shape."},
            {"name": "seed", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "rank": 0, "doc": "key['seed'] (its 64 bits)."},
            {"name": "stream", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "rank": 0, "doc": "key['stream']."},
            {"name": "offset", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "rank": 0, "doc": "key['offset']."},
@@ -105,7 +105,7 @@
            {"name": "key", "type": "hook", "hook": "training/generator_schema.mojo gen_key_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "", "TypeError: Generator.dropout_backward: key must be the dict dropout returned"], "stage": "call", "value": "dict", "doc": "The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "dx: dy through the recorded mask and scale, in dy's shape (the core lays it out: lane thin4-core)."}
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+1", "doc": "dx: dy through the recorded mask and scale, in dy's shape."}
          ]},
         {"name": "dropout_tensor", "doc": "The dropout of a device tensor: `x` is a tensor of the ops `session`, `y` is returned as a new tensor of that session, and the key's fields (seed, stream, offset, p, scale) beside it. The mask is the one `dropout` draws for the same key.", "c_new": true, "op": "PREDICT", "query": 11, "admit": "training/generator_member.mojo generator_member_v2",
          "params": [
