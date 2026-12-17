@@ -212,6 +212,7 @@ def _dtype_case(which: Int) raises:
         comptime if NAN_CANON_ON:
             require(hits == planted, label + ": counted " + String(hits) + " NaN words, planted " + String(planted))
         _fault_caught(kind, Int(raw.unsafe_ptr()), raw, words, label)
+        _ = len(raw)  # (read through its address above)
         _ = buf
 
 
@@ -274,6 +275,7 @@ def _convert_case() raises:
     var plain = List[UInt8](length=n * 4, fill=0)
     member_convert(Int(src32.unsafe_ptr()), MEMBER_F32, 4, Int(plain.unsafe_ptr()), MEMBER_F32, 3, 4, True)
     _fault_caught(_K32, Int(plain.unsafe_ptr()), raw_cm, n, "plain member_convert")
+    _ = len(plain)  # (read through its address above)
     # float64 -> float32 and float16 -> float32
     var src64 = _fill(_K64, n)
     var to32 = List[UInt8](length=n * 4, fill=0)
@@ -290,6 +292,8 @@ def _convert_case() raises:
             if _is_nan(_K16, _get(src16, 2, i)):
                 require(_get(from16, 4, i) == _one_word(_K32), "f16 -> f32: word " + String(i))
     _ = src32
+    _ = len(dst32)  # (read through its address in _judge: freed at its last named use, the word read was the allocator's)
+    _ = len(raw_cm)
     _ = src64
     _ = src16
 
@@ -350,6 +354,7 @@ def _view_case() raises:
         require(dev[b] == raw[b], "a device-home view is not read: byte " + String(b) + " moved")
     # the planted fault: the view as the member left it (rows 1-3, the pass not run)
     _fault_caught(_K32, Int(raw.unsafe_ptr()) + 24, _tail(raw, 24), 18, "member view left unpublished")
+    _ = len(raw)  # (read through its address above)
 
 
 def _dst_block_case() raises:
@@ -383,6 +388,7 @@ def _dst_block_case() raises:
     var v = _judge(_K32, Int(a.unsafe_ptr()), raw32, 12, "dst block float32")
     require(v.byte_length() == 0, v)
     v = _judge(_K64, Int(b.unsafe_ptr()), raw64, 12, "dst block float64 column-major")
+    _ = len(b)  # (read through its address above)
     require(v.byte_length() == 0, v)
     for i in range(len(raw32)):
         require(c[i] == raw32[i], "dst block: an int32 dst was read, byte " + String(i))
@@ -396,6 +402,7 @@ def _dst_block_case() raises:
     _ = len(ptrs)
     # the planted fault: the dst as the member left it (the block's pass not run)
     _fault_caught(_K32, Int(raw32.unsafe_ptr()), raw32.copy(), 12, "dst block left unpublished")
+    _ = len(raw32)  # (read through its address above)
 
 
 def test_device_output_words() raises:
@@ -419,6 +426,7 @@ def test_device_output_words() raises:
         require(UInt64(back[i]) == want, "device output word " + String(i) + " is " + hex(Int(back[i])))
     _ = dev^
     _fault_caught(_K32, Int(words.unsafe_ptr()), raw, 1000, "device output left unpublished")
+    _ = len(words)  # (read through its address above)
 
 
 def _tail(raw: List[UInt8], at: Int) -> List[UInt8]:
