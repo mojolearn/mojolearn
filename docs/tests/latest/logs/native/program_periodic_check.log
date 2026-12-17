@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_program_periodic_check.mojo 
-    PASS [ 14.879 ] test_program_periodic
+    PASS [ 14.452 ] test_program_periodic
 --------
-Summary [ 14.879 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.452 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

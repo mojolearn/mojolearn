@@ -1,15 +1,15 @@
 check: int8_linalg
 own_sha256: 784bf876d2a699b12955005ecb782ae3d51773bb313eb373f00c4b4e0d72adfd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_int8_linalg.mojo 
-    PASS [ 57.808 ] test_host_fixtures
+    PASS [ 24.272 ] test_host_fixtures
 --------
-Summary [ 57.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

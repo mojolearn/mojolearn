@@ -1,7 +1,7 @@
 check: mixture_member_scope
 own_sha256: 529e8bcd8b565d41a49c59e6b507663dd03da710c9db241cac4bab73a511d742
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mixture_member_scope.mojo 
-    PASS [ 4.878 ] test_mixture_member_scope
+    PASS [ 0.758 ] test_mixture_member_scope
 --------
-Summary [ 4.878 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.758 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

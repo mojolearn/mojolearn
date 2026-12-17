@@ -1,20 +1,20 @@
 
 Running 15 tests for bin/tsgen/ts_signal_check.mojo 
-    PASS [ 0.138 ] test_design_programs
-    PASS [ 0.909 ] test_sinpi_cospi
+    PASS [ 0.127 ] test_design_programs
+    PASS [ 0.911 ] test_sinpi_cospi
     PASS [ 0.002 ] test_bessel_i0
-    PASS [ 4.550 ] test_windows
-    PASS [ 0.054 ] test_firwin
-    PASS [ 0.157 ] test_butter
-    PASS [ 0.024 ] test_cheby
-    PASS [ 13.728 ] test_lfilter
-    PASS [ 0.106 ] test_filtfilt
-    PASS [ 2.589 ] test_upfirdn
-    PASS [ 0.055 ] test_resample_poly_dc
-    PASS [ 0.216 ] test_welch
-    PASS [ 0.724 ] test_stft_istft
-    PASS [ 5.163 ] test_wavelets
-    PASS [ 1.686 ] test_changepoints
+    PASS [ 1.344 ] test_windows
+    PASS [ 0.043 ] test_firwin
+    PASS [ 0.351 ] test_butter
+    PASS [ 0.022 ] test_cheby
+    PASS [ 6.455 ] test_lfilter
+    PASS [ 0.111 ] test_filtfilt
+    PASS [ 1.126 ] test_upfirdn
+    PASS [ 0.065 ] test_resample_poly_dc
+    PASS [ 0.229 ] test_welch
+    PASS [ 0.540 ] test_stft_istft
+    PASS [ 5.151 ] test_wavelets
+    PASS [ 0.775 ] test_changepoints
 --------
-Summary [ 30.108 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 17.259 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

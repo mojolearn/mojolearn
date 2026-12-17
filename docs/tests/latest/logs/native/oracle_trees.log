@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_trees.mojo 
-    PASS [ 841.506 ] test_trees_oracle
+    PASS [ 672.378 ] test_trees_oracle
 --------
-Summary [ 841.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 672.378 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

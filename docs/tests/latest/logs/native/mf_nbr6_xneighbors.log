@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_xneighbors.mojo 
-    PASS [ 0.484 ] test_ocsvm_precomputed_member_equals_run
-    PASS [ 0.006 ] test_ocsvm_precomputed_refuses_rectangle
-    PASS [ 0.018 ] test_kpca_precomputed_words
-    PASS [ 0.011 ] test_imputer_k0_fits_then_refuses
+    PASS [ 0.310 ] test_ocsvm_precomputed_member_equals_run
+    PASS [ 0.004 ] test_ocsvm_precomputed_refuses_rectangle
+    PASS [ 0.015 ] test_kpca_precomputed_words
+    PASS [ 0.008 ] test_imputer_k0_fits_then_refuses
     PASS [ 0.004 ] test_schi2_takes_five_words
-    PASS [ 0.331 ] test_svgp_given_inducing_equals_run
+    PASS [ 0.274 ] test_svgp_given_inducing_equals_run
 --------
-Summary [ 0.858 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.618 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

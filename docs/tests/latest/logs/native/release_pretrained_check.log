@@ -1,0 +1,14 @@
+release pretrained mnist_12: 40 output bytes, prepared file d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e
+release pretrained mobilenet_v3_small: 4000 output bytes, prepared file 64dacf62ec7bde78daa08afd898448832c9458260832736893814459cf2cd2e4
+release pretrained resnet18: 4000 output bytes, prepared file 782a314d100c49b9edf797c72d334d35e249a9b014bb6fd227d079d00147e264
+release pretrained resnet18: saved, verify_model MATCH against its sidecar
+release pretrained resnet50: 4000 output bytes, prepared file 6866e397b292b5cf7d678e15b85f44e2369ddf818d88a951db392a79a3d908d2
+release pretrained smollm2_135m: 6291456 output bytes, prepared file de98b896b5c1d2f4771cf99aec1a8aced85122334704d5cd75e3a78609116df1
+release pretrained squeezenet1_1: 4000 output bytes, prepared file 66e9bb7dd6892db16b54fc872303290744a4fd53e4385049d930f7f7a7352188
+release reference tests/native/fixtures/release_references/pretrained.tsv: 7 digests equal on the cpu column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
+
+Running 1 tests for bin/tslink-inc/native/release_pretrained_check.mojo 
+    PASS [ 10434.032 ] test_six_pretrained_networks
+--------
+Summary [ 10434.032 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

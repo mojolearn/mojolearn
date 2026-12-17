@@ -1,15 +1,15 @@
 check: verify_check_model_check
 own_sha256: 955132038931601fdee49b050fe5c8930113cf0f326427f77a318642f828cdd6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/verify_check_model_check.mojo 
-    PASS [ 4.021 ] test_check_model_integrity
+    PASS [ 4.699 ] test_check_model_integrity
 --------
-Summary [ 4.021 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.699 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

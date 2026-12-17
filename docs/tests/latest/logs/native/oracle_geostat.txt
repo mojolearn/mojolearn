@@ -1,15 +1,15 @@
 check: oracle_geostat
 own_sha256: f52ac54efa809a86ac62a0b59d569ba6cd8f76c4c6e99560c672152e135e58fa
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_geostat.mojo 
-    PASS [ 17.192 ] test_geostat_oracle
+    PASS [ 3.531 ] test_geostat_oracle
 --------
-Summary [ 17.192 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.531 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

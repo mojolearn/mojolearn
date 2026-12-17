@@ -1,7 +1,7 @@
 check: oracle_cluster
 own_sha256: 0290cb0653d9b3e40f368c28d6e0b6c73d744b1fd58410f722be07ca46e4b6bd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_cluster.mojo 
-    PASS [ 42.784 ] test_cluster_oracle
+    PASS [ 8.549 ] test_cluster_oracle
 --------
-Summary [ 42.784 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.549 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

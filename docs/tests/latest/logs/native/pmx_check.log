@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_pmx_check.mojo 
-    PASS [ 4.680 ] test_pmx
+    PASS [ 10.618 ] test_pmx
 --------
-Summary [ 4.680 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.618 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

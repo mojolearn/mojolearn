@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_archive_writer.mojo 
-    PASS [ 0.681 ] test_crc
-    PASS [ 7.537 ] test_member
-    PASS [ 1.927 ] test_owned_moves
-    PASS [ 0.007 ] test_local_lifetime
-    PASS [ 0.631 ] test_central
-    PASS [ 0.834 ] test_footer
-    PASS [ 1.355 ] test_refusals
+    PASS [ 4.057 ] test_crc
+    PASS [ 1.372 ] test_member
+    PASS [ 3.267 ] test_owned_moves
+    PASS [ 0.013 ] test_local_lifetime
+    PASS [ 0.852 ] test_central
+    PASS [ 1.044 ] test_footer
+    PASS [ 1.656 ] test_refusals
 --------
-Summary [ 12.975 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 12.266 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

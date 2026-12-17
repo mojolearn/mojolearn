@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/lock_device_trees_check.mojo 
-    PASS [ 356.206 ] test_isolation_forest_threads
-    PASS [ 3.647 ] test_imported_tree_model_threads
+    PASS [ 258.591 ] test_isolation_forest_threads
+    PASS [ 5.066 ] test_imported_tree_model_threads
 --------
-Summary [ 359.854 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 263.657 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: xcnn_entry_table
 own_sha256: c1f306bcaea195bc0e018538d7d5041f99ebbbcc70058086ce8279ce4641c2d3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xcnn_entry_table.mojo 
-    PASS [ 5.043 ] test_unpublished_then_published_operations
+    PASS [ 0.663 ] test_unpublished_then_published_operations
 --------
-Summary [ 5.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.663 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

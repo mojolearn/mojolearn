@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_linear_svc_native.mojo 
-    PASS [ 1.667 ] test_fixtures
-    PASS [ 1.860 ] test_class_and_sample_weight_product
+    PASS [ 0.537 ] test_fixtures
+    PASS [ 0.193 ] test_class_and_sample_weight_product
 --------
-Summary [ 3.528 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.731 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

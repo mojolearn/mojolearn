@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_meta_cross_check.mojo 
-    PASS [ 0.096 ] test_plan_store_skips_a_marked_foreign_entry
-    PASS [ 0.010 ] test_plan_clone_refuses_another_librarys_entry
-    PASS [ 0.767 ] test_state_lookup_refuses_another_librarys_state
-    PASS [ 0.185 ] test_admission_hands_a_marked_clone_to_the_entry
+    PASS [ 0.099 ] test_plan_store_skips_a_marked_foreign_entry
+    PASS [ 0.011 ] test_plan_clone_refuses_another_librarys_entry
+    PASS [ 0.080 ] test_state_lookup_refuses_another_librarys_state
+    PASS [ 0.178 ] test_admission_hands_a_marked_clone_to_the_entry
     PASS [ 0.002 ] test_failed_admission_frees_both_kinds_of_clone
-    PASS [ 1.652 ] test_clone_round_trip_the_route_relies_on
+    PASS [ 1.624 ] test_clone_round_trip_the_route_relies_on
     PASS [ 0.015 ] test_old_member_device_rule
 --------
-Summary [ 2.730 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 2.012 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

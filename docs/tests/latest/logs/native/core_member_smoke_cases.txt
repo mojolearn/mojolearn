@@ -1,22 +1,22 @@
 check: core_member_smoke_cases
 own_sha256: 88f6989b91051c9b6537f39fdc37e385da3628751caf94c34de500a7924d2768
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 sparse_admit_suite: PASS
 labels_out_suite: PASS
 
 Running 6 tests for bin/tsgen/ts_core_member_smoke_cases.mojo 
-    PASS [ 7.675 ] test_scaler_member
-    PASS [ 0.193 ] test_kmeans_member
-    PASS [ 10.052 ] test_schema_reader
-    PASS [ 0.145 ] test_schema_reader_abi9
-    PASS [ 0.119 ] test_sparse_admission
-    PASS [ 0.048 ] test_labels_out
+    PASS [ 0.435 ] test_scaler_member
+    PASS [ 0.286 ] test_kmeans_member
+    PASS [ 3.687 ] test_schema_reader
+    PASS [ 0.179 ] test_schema_reader_abi9
+    PASS [ 0.231 ] test_sparse_admission
+    PASS [ 0.063 ] test_labels_out
 --------
-Summary [ 18.234 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 4.885 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

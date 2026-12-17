@@ -1,15 +1,15 @@
 check: member_set_run
 own_sha256: b6f7b3d651b0869c5ad45739a72dedc9e002981edd0a3d3fd62c53355fbe74f1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_member_set_run.mojo 
-    PASS [ 20.000 ] test_member_set_run
+    PASS [ 0.965 ] test_member_set_run
 --------
-Summary [ 20.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.965 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

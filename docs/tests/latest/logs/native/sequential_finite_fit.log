@@ -1,28 +1,28 @@
-SEQ_FINITE selective_scan loss 107.27389 23.116688 max|param| 1.4738606 max|pred| 2.8800204
-SEQ_FINITE lm_head loss 2.3177703 1.8071418 max|param| 0.7710379 max|pred| 1.3238977
 SEQ_FINITE rms_norm loss 2.7506332 2.2667975 max|param| 0.9966027 max|pred| 2.3670354
 SEQ_FINITE gated loss 1.7269995 1.0493082 max|param| 0.74412537 max|pred| 2.687666
-SEQ_FINITE conv1d loss 1.4360879 1.2723353 max|param| 0.8571445 max|pred| 0.782928
-SEQ_FINITE attention loss 3.660809 2.1669483 max|param| 0.7029725 max|pred| 3.0206444
 SEQ_FINITE max_pool1d loss 1.8632948 1.6762633 max|param| 0.6147 max|pred| 1.46304
 SEQ_FINITE avg_pool1d loss 1.4360182 1.2780036 max|param| 0.49034384 max|pred| 0.7437556
-SEQ_FINITE batch_norm1d loss 6.228142 4.1467605 max|param| 1.0565745 max|pred| 2.6494837
 SEQ_FINITE avg_pool2d loss 1.2122958 1.1802495 max|param| 0.5236175 max|pred| 1.1003565
-SEQ_FINITE batch_norm2d loss 3.4975862 2.7021914 max|param| 0.9686486 max|pred| 2.2876062
+SEQ_FINITE conv1d loss 1.4360879 1.2723353 max|param| 0.8571445 max|pred| 0.782928
+SEQ_FINITE max_pool2d loss 1.9808245 1.7854273 max|param| 0.5717267 max|pred| 1.7703651
+SEQ_FINITE lm_head loss 2.3177703 1.8071418 max|param| 0.7710379 max|pred| 1.3238977
+SEQ_FINITE attention loss 3.660809 2.1669483 max|param| 0.7029725 max|pred| 3.0206444
 SEQ_FINITE adaptive_avg_pool1d loss 1.4948925 1.3918074 max|param| 0.6300469 max|pred| 1.2538158
+SEQ_FINITE batch_norm1d loss 6.228142 4.1467605 max|param| 1.0565745 max|pred| 2.6494837
+SEQ_FINITE selective_scan loss 107.27389 23.116688 max|param| 1.4738606 max|pred| 2.8800204
+SEQ_FINITE batch_norm2d loss 3.4975862 2.7021914 max|param| 0.9686486 max|pred| 2.2876062
 SEQ_FINITE trapezoid_scan loss 1.7870159 7.7832346 max|param| 0.9935158 max|pred| 1.4930357
+SEQ_FINITE lstm_lengths loss 0.9345783 0.9295802 max|param| 0.501688 max|pred| 0.10084014
 SEQ_FINITE rnn_lengths loss 2.2673476 2.1226618 max|param| 0.9350802 max|pred| 1.8121145
 SEQ_FINITE gru_lengths loss 1.0984504 1.0957791 max|param| 0.7254442 max|pred| 0.5206329
-SEQ_FINITE lstm_lengths loss 0.9345783 0.9295802 max|param| 0.501688 max|pred| 0.10084014
-SEQ_FINITE max_pool2d loss 1.9808245 1.7854273 max|param| 0.5717267 max|pred| 1.7703651
-SEQ_FINITE ssd_scan_h1_rms_adam loss 0.9900763 0.83287245 max|param| 1.0024985 max|pred| 0.8862265
 SEQ_FINITE ssd_scan_h1_adam loss 3788.0913 219.95059 max|param| 0.9968917 max|pred| 28.778387
 SEQ_FINITE ssd_scan_h1 loss 1.7330809 1.3571903 max|param| 1.0003672 max|pred| 0.13469121
+SEQ_FINITE ssd_scan_h1_rms_adam loss 0.9900763 0.83287245 max|param| 1.0024985 max|pred| 0.8862265
 SEQ_FINITE ssd_scan_h2 loss 1.3555772 1.3917785 max|param| 1.0002561 max|pred| 0.36393073
 PASS SEQ_FINITE 21
 
 Running 1 tests for bin/tsgen/ts_sequential_finite_fit.mojo 
-    PASS [ 3360.049 ] test_sequential_finite_fit
+    PASS [ 1928.394 ] test_sequential_finite_fit
 --------
-Summary [ 3360.049 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1928.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

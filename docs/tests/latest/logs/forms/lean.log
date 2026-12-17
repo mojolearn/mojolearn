@@ -1,12 +1,11 @@
 $ cd lean && lake build Mojolearn:shared && lib=$(ls .lake/build/lib/*Mojolearn*.dylib 2> /dev/null | head -n 1) && [ -n "$lib" ] && lake env lean --load-dynlib="$lib" --run StubForms.lean && lake env lean --load-dynlib="$lib" --run StubFormsTyped.lean
-ℹ [52/53] Built mojolearn/mojolearn_lean_o (1.2s)
+ℹ [50/51] Replayed mojolearn/mojolearn_lean_o
 info: stderr:
-/Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2876:15: warning: '/*' within block comment [-Wcomment]
+/Users/andrewhendel/mojolearn-wt/try091/lean/c/mojolearn_lean.c:2876:15: warning: '/*' within block comment [-Wcomment]
  2876 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
       |               ^
 1 warning generated.
-✔ [53/53] Built Mojolearn:shared (284ms)
-Build completed successfully (53 jobs).
+Build completed successfully (51 jobs).
 PASS library is the stub
 PASS matrix sent
 PASS rank 3 sent
@@ -128,7 +127,6 @@ PASS spatial_neighbors
 PASS ripley
 PASS nhood_enrichment
 PASS co_occurrence
-PASS host_predict
 PASS image.map_coordinates
 PASS image.spline_filter
 PASS linalg.numeric_mode
@@ -136,6 +134,7 @@ PASS linalg.profile
 PASS linalg.dequantize_int15
 PASS linalg.svd
 PASS linalg.expm_multiply
+PASS models.tokenizer.pretokenize
 PASS IVFPQIndex
 PASS CagraIndex
 PASS CoxTimeVaryingFitter
@@ -154,7 +153,6 @@ PASS Coordinator
 PASS QuadraticDiscriminantAnalysis
 PASS ImportedTreeModel
 PASS RealSHT
-PASS HostGBDT
 PASS RBF
 PASS SafetensorsFile
 PASS HFConfig

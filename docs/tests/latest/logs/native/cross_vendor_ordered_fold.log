@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_ordered_fold.mojo 
-    PASS [ 18.098 ] test_cross_vendor_ordered_fold
+    PASS [ 11.111 ] test_cross_vendor_ordered_fold
 --------
-Summary [ 18.098 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.111 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

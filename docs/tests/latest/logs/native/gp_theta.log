@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gp_theta.mojo 
-    PASS [ 0.819 ] test_gp_theta
+    PASS [ 0.424 ] test_gp_theta
 --------
-Summary [ 0.819 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.424 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

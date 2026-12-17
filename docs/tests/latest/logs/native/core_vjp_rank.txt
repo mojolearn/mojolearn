@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_vjp_rank.mojo 
-    PASS [ 6.040 ] test_vjp_rank
+    PASS [ 0.335 ] test_vjp_rank
 --------
-Summary [ 6.040 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.335 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

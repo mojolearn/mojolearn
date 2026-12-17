@@ -1,15 +1,15 @@
 check: oracle_tsa
 own_sha256: 41ea6feec7ddfa8fb29b21feecc3b00759f6a7ee46689147a14172267fddf45f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_tsa.mojo 
-    PASS [ 8.968 ] test_tsa_oracle
+    PASS [ 4.932 ] test_tsa_oracle
 --------
-Summary [ 8.968 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

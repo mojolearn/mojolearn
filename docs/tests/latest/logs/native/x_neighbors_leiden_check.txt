@@ -9,12 +9,12 @@ maxrss_kb: 33792
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_x_neighbors_leiden_check.mojo 
-    PASS [ 0.135 ] test_leiden_two_triangles
-    PASS [ 46.669 ] test_leiden_modularity_against_louvain
-    PASS [ 13.550 ] test_leiden_cpm_and_csr
-    PASS [ 5.616 ] test_leiden_rber_is_density_scaled_cpm
-    PASS [ 0.086 ] test_leiden_kl_two_triangles
-    PASS [ 30.079 ] test_leiden_kl_quality_of_labels
+    PASS [ 0.129 ] test_leiden_two_triangles
+    PASS [ 16.982 ] test_leiden_modularity_against_louvain
+    PASS [ 6.855 ] test_leiden_cpm_and_csr
+    PASS [ 3.730 ] test_leiden_rber_is_density_scaled_cpm
+    PASS [ 0.083 ] test_leiden_kl_two_triangles
+    PASS [ 8.991 ] test_leiden_kl_quality_of_labels
 --------
-Summary [ 96.137 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 36.773 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

@@ -5,7 +5,7 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
     depth 8 -> 195 nodes, 98 leaves, depth reached 8
 [max_features] k = 1 of 8: each node draws its own column
@@ -18,7 +18,7 @@ tree:  2321 cells
 tree_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_tree_check.mojo 
-    PASS [ 7.465 ] test_tree_check
+    PASS [ 24.146 ] test_tree_check
 --------
-Summary [ 7.465 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.146 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

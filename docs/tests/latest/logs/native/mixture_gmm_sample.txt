@@ -1,15 +1,15 @@
 check: mixture_gmm_sample
 own_sha256: a8e4642a13accf19190122b0aa506a73eab346480fd9edf686238f9c671383bc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29368
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mixture_gmm_sample.mojo 
-    PASS [ 33.466 ] test_cases
+    PASS [ 19.862 ] test_cases
 --------
-Summary [ 33.466 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.862 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

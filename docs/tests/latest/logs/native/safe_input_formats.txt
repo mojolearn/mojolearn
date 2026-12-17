@@ -1,0 +1,17 @@
+check: safe_input_formats
+own_sha256: 45e310b8aa4e4e4f755a2915d5734f71b4e302ed416612f918295ee65122422a
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31744
+--- first error ---
+
+Running 3 tests for bin/tsgen/ts_safe_input_formats.mojo 
+    PASS [ 1.008 ] test_valid_inputs
+    PASS [ 15.813 ] test_damaged_inputs
+    PASS [ 25.418 ] test_hand_cases
+--------
+Summary [ 42.240 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

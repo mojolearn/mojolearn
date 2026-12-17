@@ -1,15 +1,15 @@
 check: mf_rows8c_member_score
 own_sha256: 5de8f11efa51df04064409ee9395a8e3c41d7ee60ad6c6af5ae67b7168e4090a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_rows8c_member_score.mojo 
-    PASS [ 7.663 ] test_mixture_member_score
+    PASS [ 1.620 ] test_mixture_member_score
 --------
-Summary [ 7.663 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

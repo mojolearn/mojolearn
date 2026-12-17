@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_polynomial.mojo 
-    PASS [ 1.172 ] test_poly
+    PASS [ 1.325 ] test_poly
 --------
-Summary [ 1.172 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.325 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

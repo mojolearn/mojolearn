@@ -1,15 +1,15 @@
 check: gbdt_host_archive_text
-own_sha256: 174b5b8969bc1f3f36a9359fcac1a64490c4bfd0cbdd70bc06df6103fd040080
+own_sha256: 05c53964bc6960b5d687dbc697217a836ce1540000e79e2c40ca973b8a8d2c89
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gbdt_host_archive_text.mojo 
-    PASS [ 0.549 ] test_cases
+    PASS [ 3.881 ] test_cases
 --------
-Summary [ 0.549 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.881 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,26 +1,26 @@
-GNN_EDGE nn_conv 0 digest 3458937322677393334
-GNN_EDGE unit 0 seconds 0.000348676
-GNN_EDGE nn_conv 1 digest 4738843501694523131
-GNN_EDGE unit 1 seconds 0.000159808
-GNN_EDGE nn_conv 2 digest 2766787384413994722
-GNN_EDGE unit 2 seconds 0.000135899
-GNN_EDGE dmpnn bond messages digest 8781089632647975437
-GNN_EDGE unit 3 seconds 0.001299776
-GNN_EDGE unit 7 seconds 7.0709e-05
+GNN_EDGE unit 7 seconds 0.00019321800000000002
 GNN_EDGE kept indices digest 3458937322677393334
-GNN_EDGE unit 8 seconds 7.153900000000001e-05
-GNN_EDGE dmpnn batch_norm digest 3709538322801224490
-GNN_EDGE unit 9 seconds 0.000499775
+GNN_EDGE unit 8 seconds 0.000325146
 GNN_EDGE dropout digest 15926836962484555933
-GNN_EDGE unit 6 seconds 0.002531503
+GNN_EDGE unit 6 seconds 0.000332707
+GNN_EDGE nn_conv 2 digest 2766787384413994722
+GNN_EDGE nn_conv 1 digest 4738843501694523131
+GNN_EDGE unit 2 seconds 0.00039880600000000003
+GNN_EDGE unit 1 seconds 0.00041039500000000003
+GNN_EDGE nn_conv 0 digest 3458937322677393334
+GNN_EDGE unit 0 seconds 0.000450986
+GNN_EDGE dmpnn batch_norm digest 3709538322801224490
 GNN_EDGE dmpnn atom messages digest 13498823617378736263
-GNN_EDGE unit 4 seconds 0.005588551000000001
+GNN_EDGE unit 9 seconds 0.001046328
+GNN_EDGE unit 4 seconds 0.001029809
+GNN_EDGE dmpnn bond messages digest 8781089632647975437
+GNN_EDGE unit 3 seconds 0.0012750370000000001
 GNN_EDGE mesh_block digest 1310788512139560801
-GNN_EDGE unit 5 seconds 0.009469859
+GNN_EDGE unit 5 seconds 0.003273714
 PASS GNN_EDGE units 10
 
 Running 1 tests for bin/tsgen/ts_gnn_edge.mojo 
-    PASS [ 10.852 ] test_gnn_edge
+    PASS [ 3.482 ] test_gnn_edge
 --------
-Summary [ 10.852 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

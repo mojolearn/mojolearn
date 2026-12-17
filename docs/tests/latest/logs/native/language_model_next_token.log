@@ -2,8 +2,8 @@ PASS LM_NEXT_TOKEN_WIDE 2
 PASS LM_NEXT_TOKEN 3
 
 Running 2 tests for bin/tsgen/ts_language_model_next_token.mojo 
-    PASS [ 1.481 ] test_next_token_wide_rows
-    PASS [ 0.013 ] test_next_token_columns
+    PASS [ 1.781 ] test_next_token_wide_rows
+    PASS [ 0.008 ] test_next_token_columns
 --------
-Summary [ 1.495 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.790 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,15 +5,15 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_process_lock_check.mojo 
-    PASS [ 0.007 ] test_scope_every_exit
-    PASS [ 1.417 ] test_threads_serialized
-    PASS [ 0.316 ] test_reentrant_levels
-    PASS [ 0.658 ] test_nothing_taken
-    PASS [ 0.507 ] test_hold_released_on_raise
+    PASS [ 0.008 ] test_scope_every_exit
+    PASS [ 3.405 ] test_threads_serialized
+    PASS [ 3.006 ] test_reentrant_levels
+    PASS [ 3.993 ] test_nothing_taken
+    PASS [ 0.200 ] test_hold_released_on_raise
 --------
-Summary [ 2.907 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 10.614 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

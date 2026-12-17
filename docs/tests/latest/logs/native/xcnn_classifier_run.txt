@@ -1,7 +1,7 @@
 check: xcnn_classifier_run
 own_sha256: 9c1366abd0e9c2fcfb8e50c6c80077a75808d56748633ffed141793c8330e260
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xcnn_classifier_run.mojo 
-    PASS [ 6.160 ] test_case
+    PASS [ 0.370 ] test_case
 --------
-Summary [ 6.160 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.370 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

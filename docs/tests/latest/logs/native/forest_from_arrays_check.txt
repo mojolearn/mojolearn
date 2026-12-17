@@ -1,0 +1,18 @@
+check: forest_from_arrays_check
+own_sha256: 064048e91f0877d592d4d451a1bcd0d1363126445b074a11efb65630a29351a0
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28672
+--- first error ---
+
+Running 4 tests for bin/tslink-inc/native/forest_from_arrays_check.mojo 
+    PASS [ 2.098 ] test_regressors_from_arrays
+    PASS [ 0.710 ] test_classifiers_from_arrays
+    PASS [ 0.098 ] test_model_sha256_reads_the_arrays
+    PASS [ 0.036 ] test_from_arrays_device_obeyed
+--------
+Summary [ 2.944 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

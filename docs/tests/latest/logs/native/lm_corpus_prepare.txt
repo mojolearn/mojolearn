@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32032
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_lm_corpus_prepare.mojo 
-    PASS [ 23.127 ] test_cases
+    PASS [ 5.298 ] test_cases
 --------
-Summary [ 23.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.298 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

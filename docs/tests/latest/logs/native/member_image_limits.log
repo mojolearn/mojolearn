@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_member_image_limits.mojo 
-    PASS [ 0.841 ] test_member_image_limits
+    PASS [ 1.323 ] test_member_image_limits
 --------
-Summary [ 0.841 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.323 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

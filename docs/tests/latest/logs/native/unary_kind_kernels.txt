@@ -5,12 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 PASS UNARY_KIND_KERNELS 44 formulas launched (7 tape unary, 31 import unary, 6 metric)
 
 Running 1 tests for bin/tsgen/ts_unary_kind_kernels.mojo 
-    PASS [ 1.494 ] test_unary_kind_kernels
+    PASS [ 0.905 ] test_unary_kind_kernels
 --------
-Summary [ 1.494 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.905 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

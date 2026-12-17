@@ -2,6 +2,6 @@ check: portfolio_check
 own_sha256: 87d59f63ac54b03a332acf3a83384e5f2ba050c9caa2bdf08cfc2a088aedfb99
 rc: 0
 seconds: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
 portfolio checks: PASS

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_ivf_check_suite.mojo 
-    PASS [ 7.137 ] test_ivf_index
+    PASS [ 11.917 ] test_ivf_index
 --------
-Summary [ 7.137 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.917 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

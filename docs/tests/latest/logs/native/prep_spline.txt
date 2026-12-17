@@ -1,16 +1,16 @@
 check: prep_spline
 own_sha256: b0a9be9e73ebe37948668e3156a3e52a7e8dcea4a538da39675fbcfa188b856c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_prep_spline.mojo 
-    PASS [ 16.397 ] test_spline
-    PASS [ 10.463 ] test_spline_options
+    PASS [ 1.500 ] test_spline
+    PASS [ 2.272 ] test_spline_options
 --------
-Summary [ 26.861 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.772 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

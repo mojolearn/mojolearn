@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_training_moe_backward_ownership.mojo 
-    PASS [ 51.719 ] test_moe_backward_ownership
+    PASS [ 23.336 ] test_moe_backward_ownership
 --------
-Summary [ 51.719 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.336 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

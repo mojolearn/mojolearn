@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_session_admit_check.mojo 
-    PASS [ 0.245 ] test_session_admit_linear
-    PASS [ 0.020 ] test_session_admit_refusals
-    PASS [ 0.033 ] test_session_admit_mse_values
+    PASS [ 0.214 ] test_session_admit_linear
+    PASS [ 0.014 ] test_session_admit_refusals
+    PASS [ 0.023 ] test_session_admit_mse_values
     PASS [ 0.003 ] test_session_sink_no_dst_output_beside_a_dst_block
 --------
-Summary [ 0.304 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.256 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

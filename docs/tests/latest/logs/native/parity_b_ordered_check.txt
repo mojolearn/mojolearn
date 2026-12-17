@@ -1,7 +1,7 @@
 check: parity_b_ordered_check
 own_sha256: 368c81876406badf72b4f240c3e4e62efc0ebf3db01d716f0c3095bd8710b4f5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
@@ -9,12 +9,12 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_b_ordered_check.mojo 
-    PASS [ 3.203 ] test_ordered_fit
-    PASS [ 0.311 ] test_ordered_permutations
-    PASS [ 0.284 ] test_ordered_options
-    PASS [ 0.019 ] test_ordered_unsupported
-    PASS [ 0.122 ] test_ordered_weights
-    PASS [ 9.303 ] test_saved_scaler_default
+    PASS [ 2.200 ] test_ordered_fit
+    PASS [ 0.142 ] test_ordered_permutations
+    PASS [ 0.068 ] test_ordered_options
+    PASS [ 0.016 ] test_ordered_unsupported
+    PASS [ 0.066 ] test_ordered_weights
+    PASS [ 3.519 ] test_saved_scaler_default
 --------
-Summary [ 13.245 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 6.013 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

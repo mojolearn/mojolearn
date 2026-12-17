@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_unigram_steps_check.mojo 
-    PASS [ 12.603 ] test_unigram_steps
+    PASS [ 1.336 ] test_unigram_steps
 --------
-Summary [ 12.603 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.336 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

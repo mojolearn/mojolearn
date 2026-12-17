@@ -1,7 +1,7 @@
 check: umap_batch_checks
 own_sha256: d55157914dc4a5e12f4de6d4f775441b8e0fc8ef5c8339f1bfe0fb8f8d6f118d
 rc: 0
-seconds: 62
+seconds: 38
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -17,8 +17,8 @@ SUMMARY nsr5 control 0.0 cliff 0.0 epochs-by-name 0.34588432
 UMAP epoch cliff measurement COMPLETE
 
 Running 2 tests for bin/tsgen/ts_umap_batch_checks.mojo 
-    PASS [ 2607.152 ] test_batch_determinism
-    PASS [ 58194.219 ] test_epoch_cliff
+    PASS [ 467.726 ] test_batch_determinism
+    PASS [ 37665.212 ] test_epoch_cliff
 --------
-Summary [ 60801.371 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 38132.939 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

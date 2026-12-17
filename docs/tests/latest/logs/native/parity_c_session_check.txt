@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_c_session_check.mojo 
-    PASS [ 9.314 ] test_conv
-    PASS [ 1.450 ] test_pool
-    PASS [ 1.351 ] test_resize_pad
-    PASS [ 0.548 ] test_extra
-    PASS [ 0.898 ] test_rest
-    PASS [ 0.681 ] test_flip_scatter
+    PASS [ 4.083 ] test_conv
+    PASS [ 0.538 ] test_pool
+    PASS [ 0.508 ] test_resize_pad
+    PASS [ 0.311 ] test_extra
+    PASS [ 0.658 ] test_rest
+    PASS [ 0.530 ] test_flip_scatter
 --------
-Summary [ 14.244 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 6.632 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

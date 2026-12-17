@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_entry_table.mojo 
-    PASS [ 2.890 ] test_gp_entry_table
+    PASS [ 3.241 ] test_gp_entry_table
 --------
-Summary [ 2.890 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.241 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

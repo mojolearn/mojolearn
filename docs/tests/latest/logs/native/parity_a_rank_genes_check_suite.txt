@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_rank_genes_check_suite.mojo 
-    PASS [ 526.056 ] test_rank_genes_groups
+    PASS [ 765.845 ] test_rank_genes_groups
 --------
-Summary [ 526.056 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 765.845 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

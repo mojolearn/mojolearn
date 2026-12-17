@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_doors_meta_words.mojo 
-    PASS [ 0.006 ] test_codec_classed
-    PASS [ 0.023 ] test_fit_refusal_words
-    PASS [ 0.018 ] test_outlier_decode
-    PASS [ 0.083 ] test_outlier_warning_and_score
-    PASS [ 9.919 ] test_kfold_sides
-    PASS [ 0.006 ] test_lpo_unrank
-    PASS [ 0.365 ] test_scorer_spec
+    PASS [ 0.005 ] test_codec_classed
+    PASS [ 0.017 ] test_fit_refusal_words
+    PASS [ 0.014 ] test_outlier_decode
+    PASS [ 0.070 ] test_outlier_warning_and_score
+    PASS [ 0.084 ] test_kfold_sides
+    PASS [ 0.001 ] test_lpo_unrank
+    PASS [ 0.074 ] test_scorer_spec
 --------
-Summary [ 10.423 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.269 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

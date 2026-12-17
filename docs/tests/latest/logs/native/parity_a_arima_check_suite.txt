@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_arima_check_suite.mojo 
-    PASS [ 2794.720 ] test_arima
+    PASS [ 2557.261 ] test_arima
 --------
-Summary [ 2794.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2557.261 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

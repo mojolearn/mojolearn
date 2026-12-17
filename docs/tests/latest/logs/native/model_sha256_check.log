@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tslink-inc/native/model_sha256_check.mojo 
-    PASS [ 9.036 ] test_model_sha256_is_the_file_digest
+    PASS [ 32.077 ] test_model_sha256_is_the_file_digest
     PASS [ 0.076 ] test_model_sha256_refuses_an_unfitted_state
 --------
-Summary [ 9.113 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 32.154 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

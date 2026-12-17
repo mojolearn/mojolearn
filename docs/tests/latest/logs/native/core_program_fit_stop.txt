@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_core_program_fit_stop.mojo 
-    PASS [ 0.499 ] test_tol_stop
-    PASS [ 0.164 ] test_every_epoch
+    PASS [ 0.458 ] test_tol_stop
+    PASS [ 0.153 ] test_every_epoch
 --------
-Summary [ 0.664 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.612 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

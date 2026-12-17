@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_spectral_dpt_check.mojo 
-    PASS [ 19.147 ] test_hand_case_every_root
-    PASS [ 2.505 ] test_n_dcs_uses_the_first_components
-    PASS [ 1.725 ] test_stationary_split
-    PASS [ 1.262 ] test_all_distances_zero
+    PASS [ 0.383 ] test_hand_case_every_root
+    PASS [ 0.032 ] test_n_dcs_uses_the_first_components
+    PASS [ 0.036 ] test_stationary_split
+    PASS [ 0.029 ] test_all_distances_zero
     PASS [ 0.001 ] test_non_finite_words
-    PASS [ 20.855 ] test_many_cells_match_a_serial_loop
-    PASS [ 0.015 ] test_image_refusals
+    PASS [ 2.119 ] test_many_cells_match_a_serial_loop
+    PASS [ 0.007 ] test_image_refusals
 --------
-Summary [ 45.512 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 2.610 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

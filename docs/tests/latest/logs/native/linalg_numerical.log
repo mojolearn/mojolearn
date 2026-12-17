@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_linalg_numerical.mojo 
-    PASS [ 13.544 ] test_fixtures
+    PASS [ 0.677 ] test_fixtures
 --------
-Summary [ 13.544 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.677 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

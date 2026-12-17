@@ -1,15 +1,15 @@
 check: kmeans_variants_native
 own_sha256: 492c652e12d3b74925f7f254b78d269fe80b8bd2304a6906eddc9e59ed92788d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kmeans_variants_native.mojo 
-    PASS [ 2.817 ] test_fixtures
+    PASS [ 0.728 ] test_fixtures
 --------
-Summary [ 2.817 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

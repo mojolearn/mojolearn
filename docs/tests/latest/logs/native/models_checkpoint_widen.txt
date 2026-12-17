@@ -1,15 +1,15 @@
 check: models_checkpoint_widen
 own_sha256: 33ea9ea45866a5f0251fe5f0070ed6815e867e8d491eb316f284c264da6feb10
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_models_checkpoint_widen.mojo 
-    PASS [ 7.867 ] test_widen_every_bit_pattern
+    PASS [ 3.724 ] test_widen_every_bit_pattern
 --------
-Summary [ 7.867 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.724 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

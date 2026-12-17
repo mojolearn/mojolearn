@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_x_neighbors_fingerprint_check.mojo 
-    PASS [ 0.046 ] test_tanimoto_hand_checked
-    PASS [ 29.729 ] test_tanimoto_against_bits
-    PASS [ 0.017 ] test_minmax
-    PASS [ 5.625 ] test_knn_chunks_and_self
-    PASS [ 1.945 ] test_radius
-    PASS [ 0.005 ] test_refusals
-    PASS [ 3.826 ] test_estimator_route
+    PASS [ 0.042 ] test_tanimoto_hand_checked
+    PASS [ 17.447 ] test_tanimoto_against_bits
+    PASS [ 0.019 ] test_minmax
+    PASS [ 2.960 ] test_knn_chunks_and_self
+    PASS [ 0.719 ] test_radius
+    PASS [ 0.007 ] test_refusals
+    PASS [ 4.995 ] test_estimator_route
 --------
-Summary [ 41.195 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 26.193 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

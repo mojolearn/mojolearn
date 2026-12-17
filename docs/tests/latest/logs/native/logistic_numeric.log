@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_logistic_numeric.mojo 
-    PASS [ 12.314 ] test_logistic_numeric
+    PASS [ 1.689 ] test_logistic_numeric
 --------
-Summary [ 12.314 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.689 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

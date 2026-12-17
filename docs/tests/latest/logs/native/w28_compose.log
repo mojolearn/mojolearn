@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_w28_compose.mojo 
-    PASS [ 6.879 ] test_compose_cases
+    PASS [ 9.281 ] test_compose_cases
 --------
-Summary [ 6.879 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.281 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,17 @@
 check: session_weights_check
 own_sha256: 51fa259ff6074b414b65e3e108a55a6fb4cc993996bcbfc28ed9d2f75b496041
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_session_weights_check.mojo 
-    PASS [ 0.551 ] test_weights_checkpoint
-    PASS [ 0.016 ] test_weights_named_arrays
-    PASS [ 0.013 ] test_weights_refusals
+    PASS [ 0.426 ] test_weights_checkpoint
+    PASS [ 0.020 ] test_weights_named_arrays
+    PASS [ 0.012 ] test_weights_refusals
 --------
-Summary [ 0.581 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.459 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

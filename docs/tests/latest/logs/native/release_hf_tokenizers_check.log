@@ -1,0 +1,40 @@
+release hf tokenizers TinyLlama--TinyLlama-1.1B-Chat-v1.0: 31 cases equal to Hugging Face's ids
+release hf tokenizers TinyLlama--TinyLlama-1.1B-Chat-v1.0: 51 cases equal to Hugging Face's ids
+release hf tokenizers unsloth--llama-2-7b: 51 cases equal to Hugging Face's ids
+release hf tokenizers microsoft--Phi-3-mini-4k-instruct: 51 cases equal to Hugging Face's ids
+release hf tokenizers mistralai--Mistral-7B-v0.1: 31 cases equal to Hugging Face's ids
+release hf tokenizers mistralai--Mistral-7B-v0.1: 51 cases equal to Hugging Face's ids
+release hf tokenizers unsloth--gemma-2-2b: 51 cases equal to Hugging Face's ids
+release hf tokenizers deepseek-ai--DeepSeek-V3: 51 cases equal to Hugging Face's ids
+release hf tokenizers deepseek-ai--deepseek-coder-1.3b-base: 31 cases equal to Hugging Face's ids
+release hf tokenizers deepseek-ai--deepseek-coder-1.3b-base: 51 cases equal to Hugging Face's ids
+release hf tokenizers bigscience--bloom-560m: 51 cases equal to Hugging Face's ids
+release hf tokenizers facebook--bart-base: 51 cases equal to Hugging Face's ids
+release hf tokenizers openai--clip-vit-base-patch32: 51 cases equal to Hugging Face's ids
+release hf tokenizers openai--whisper-tiny: 51 cases equal to Hugging Face's ids
+release hf tokenizers google-t5--t5-small: 51 cases equal to Hugging Face's ids
+release hf tokenizers albert--albert-base-v2: 51 cases equal to Hugging Face's ids
+release hf tokenizers FacebookAI--xlm-roberta-base: 51 cases equal to Hugging Face's ids
+release hf tokenizers openai-community--gpt2: 31 cases equal to Hugging Face's ids
+release hf tokenizers FacebookAI--roberta-base: 31 cases equal to Hugging Face's ids
+release hf tokenizers EleutherAI--pythia-70m: 31 cases equal to Hugging Face's ids
+release hf tokenizers state-spaces--mamba-130m-hf: 31 cases equal to Hugging Face's ids
+release hf tokenizers allenai--OLMo-1B-hf: 31 cases equal to Hugging Face's ids
+release hf tokenizers microsoft--phi-2: 31 cases equal to Hugging Face's ids
+release hf tokenizers tiiuae--falcon-rw-1b: 31 cases equal to Hugging Face's ids
+release hf tokenizers HuggingFaceTB--SmolLM-135M: 31 cases equal to Hugging Face's ids
+release hf tokenizers HuggingFaceTB--SmolLM2-135M: 31 cases equal to Hugging Face's ids
+release hf tokenizers bigcode--starcoder2-3b: 31 cases equal to Hugging Face's ids
+release hf tokenizers Qwen--Qwen2.5-0.5B: 31 cases equal to Hugging Face's ids
+release hf tokenizers Qwen--Qwen3-0.6B: 31 cases equal to Hugging Face's ids
+release hf tokenizers unsloth--Llama-3.2-1B: 31 cases equal to Hugging Face's ids
+release hf tokenizers google-bert--bert-base-uncased: 51 cases equal to Hugging Face's ids
+release hf tokenizers distilbert--distilbert-base-uncased: 51 cases equal to Hugging Face's ids
+release hf tokenizers google-bert--bert-base-multilingual-cased: 51 cases equal to Hugging Face's ids
+release hf tokenizers sentence-transformers--all-MiniLM-L6-v2: 51 cases equal to Hugging Face's ids
+
+Running 1 tests for bin/tslink-inc/native/release_hf_tokenizers_check.mojo 
+    PASS [ 4101.487 ] test_public_tokenizers_give_hugging_face_ids
+--------
+Summary [ 4101.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

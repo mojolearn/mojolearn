@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_classify.mojo 
-    PASS [ 4.508 ] test_classify_oracle
+    PASS [ 2.892 ] test_classify_oracle
 --------
-Summary [ 4.508 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

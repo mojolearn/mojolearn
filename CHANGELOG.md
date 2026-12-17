@@ -7,7 +7,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 ### Every language, one library
 
 - **One core library behind a C interface.** Every estimator and function runs in one library written in Mojo,
-  `libmojolearn_core`, reached through a plain C header (`src/capi/mojolearn_core.h`): 435 estimators and 562 functions,
+  `libmojolearn_core`, reached through a plain C header (`src/capi/mojolearn_core.h`): 445 estimators and 559 functions,
   with their parameters, defaults, methods, fitted attributes and error messages described by the library itself
   (`capi/mojolearn_api.json`).
 - **Packages for C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave, and Python over C.** Each is generated
@@ -45,7 +45,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   list or a tuple of ids and answer one row per id; `filter_items` leaves items out.
 - **`apply` of the trees and forests answers int64 leaf positions**, of shape (n,) for one tree and (n, n_estimators) for a
   forest.
-- **`HostGBDT` predicts multiclass models**, with the probabilities `GradientBoosting` gives.
 - **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
   and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
   included; `pad` has 'circular'.
@@ -90,6 +89,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Masks and factorizations go back in.** `write_mask`, `write_nifti` and `write_dicom` take the image `read_image`
   returned, and `lu_solve` takes what `lu_factor` returned, in every language.
 - **Positions count from 1 in R, Julia and MATLAB**, gene positions of `spatial_autocorr` included.
+- **Damaged files are refused, never read past their end.** Saved models, checkpoints, safetensors, ONNX, XGBoost, LightGBM
+  and CatBoost models, tokenizers, medical images, HDF5 and the arrays a caller passes have every size, offset and stored
+  index checked when they are loaded. A damaged or hostile file gives an error. There is no limit on a model's size.
+- **Shapes given as plain numbers.** `Sequential(input_shape=(3, 1))`, `reshape((2, 8))` and `permute((1, 0))` take a tuple or a
+  list of ints in Python, as they took a NumPy array.
+- **Apple GPUs.** Graph and spectral layers, `float16` models, training with `grad_scaler=True`, forests with several
+  outputs, and a `Pipeline` of a scaler and a linear model give the same results as on the CPU and on other GPUs.
+- **One missing value.** In `identical` mode every NaN in a result, a saved model or a digest has the same bits on every device.
+- **The byte language model's loss** leaves ignored targets out of its mean on a GPU, as on the CPU.
 
 ### Devices and modes
 
@@ -117,8 +125,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `device="gpu"` (or no `device`, on a GPU install) runs the same model on the GPU. `HostForest(device=...)` used
   to run on the CPU whatever it was given; now `device` is obeyed. Forests and `GradientBoosting` have `n_trees` and
   `model_sha256`, and `GradientBoosting` has `approx_dim_` and `n_classes_` (what `HostGBDT` had); a model made by
-  `from_text` has no `feature_importances_`, as `HostGBDT` had none. `digest_` of a fitted forest or
-  `GradientBoosting` does not change. The language model's `threaded` and `threads` are set when it is made:
+  `from_text` has no `feature_importances_`, as `HostGBDT` had none. `digest_` of a
+  fitted model that holds a missing or None setting differs from 0.9.0; the model and its predictions are the same. The language model's `threaded` and `threads` are set when it is made:
   `LanguageModelInference.logits(ids, threaded=False, threads=2)` becomes
   `SmallByteLanguageModelTrainer.for_inference(parameters, shape=..., threaded=False, threads=2).logits(ids)`; they
   choose CPU threads only, so on a GPU they stay at their defaults. `LanguageModelTrainer` is the same class as

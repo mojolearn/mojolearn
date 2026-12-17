@@ -1,21 +1,21 @@
 check: model_verify_compare
 own_sha256: e75b2e15493837ff9c402aaf52a48882e3d5a3b1146c2dc53a0bd18f5def8ed6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_model_verify_compare.mojo 
-    PASS [ 33.092 ] test_sidecar_bytes
-    PASS [ 0.149 ] test_same_report_matches
-    PASS [ 0.108 ] test_output_digest_differs
-    PASS [ 0.110 ] test_model_file_note
-    PASS [ 0.155 ] test_graph_note
-    PASS [ 0.050 ] test_not_a_report
-    PASS [ 0.041 ] test_payload
+    PASS [ 0.048 ] test_sidecar_bytes
+    PASS [ 0.091 ] test_same_report_matches
+    PASS [ 0.074 ] test_output_digest_differs
+    PASS [ 0.075 ] test_model_file_note
+    PASS [ 0.102 ] test_graph_note
+    PASS [ 0.034 ] test_not_a_report
+    PASS [ 0.029 ] test_payload
 --------
-Summary [ 33.710 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.456 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_conformal_member_check.mojo 
-    PASS [ 7.597 ] test_scr_intervals_are_the_score_order_statistics
-    PASS [ 0.770 ] test_scr_conformity_scores_keep_the_rows_order
+    PASS [ 1.540 ] test_scr_intervals_are_the_score_order_statistics
+    PASS [ 0.145 ] test_scr_conformity_scores_keep_the_rows_order
 --------
-Summary [ 8.367 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.686 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/tokenizer_nul_text_check.mojo 
-    PASS [ 3.485 ] test_encode_nul
-    PASS [ 4.207 ] test_encode_batch_nul
-    PASS [ 2.014 ] test_decode_empty_and_hole
-    PASS [ 1.962 ] test_decode_batch_empty
+    PASS [ 4.378 ] test_encode_nul
+    PASS [ 6.176 ] test_encode_batch_nul
+    PASS [ 3.317 ] test_decode_empty_and_hole
+    PASS [ 3.508 ] test_decode_batch_empty
 --------
-Summary [ 11.670 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 17.380 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

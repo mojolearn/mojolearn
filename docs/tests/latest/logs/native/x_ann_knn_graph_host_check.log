@@ -18,7 +18,7 @@
 knn_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_x_ann_knn_graph_host_check.mojo 
-    PASS [ 109.948 ] test_knn_graph_host
+    PASS [ 50.643 ] test_knn_graph_host
 --------
-Summary [ 109.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 50.643 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

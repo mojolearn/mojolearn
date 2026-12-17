@@ -5,19 +5,19 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/seq_optimizer_state_read_check.mojo 
-    PASS [ 1.130 ] test_rmsprop_plain
-    PASS [ 0.146 ] test_rmsprop_momentum_centered
-    PASS [ 0.258 ] test_adagrad_initial_accumulator
-    PASS [ 0.235 ] test_lion
-    PASS [ 0.213 ] test_adamax
-    PASS [ 0.228 ] test_nadam
-    PASS [ 0.623 ] test_lamb
-    PASS [ 0.237 ] test_adafactor_matrix_and_vector
-    PASS [ 0.115 ] test_adafactor_maximize
+    PASS [ 1.217 ] test_rmsprop_plain
+    PASS [ 0.108 ] test_rmsprop_momentum_centered
+    PASS [ 0.211 ] test_adagrad_initial_accumulator
+    PASS [ 0.168 ] test_lion
+    PASS [ 0.117 ] test_adamax
+    PASS [ 0.126 ] test_nadam
+    PASS [ 1.012 ] test_lamb
+    PASS [ 0.273 ] test_adafactor_matrix_and_vector
+    PASS [ 0.068 ] test_adafactor_maximize
 --------
-Summary [ 3.190 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 3.305 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

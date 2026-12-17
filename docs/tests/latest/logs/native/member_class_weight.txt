@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_member_class_weight.mojo 
-    PASS [ 17.083 ] test_member_class_weight
+    PASS [ 2.717 ] test_member_class_weight
 --------
-Summary [ 17.083 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.717 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

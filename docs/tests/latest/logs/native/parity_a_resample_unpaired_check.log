@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_unpaired_check.mojo 
-    PASS [ 668.238 ] test_unpaired_bootstrap
+    PASS [ 326.830 ] test_unpaired_bootstrap
 --------
-Summary [ 668.238 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 326.830 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

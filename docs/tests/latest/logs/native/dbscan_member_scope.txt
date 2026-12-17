@@ -1,15 +1,15 @@
 check: dbscan_member_scope
 own_sha256: faf768afda8fe8910c5104017532f269431c34c74aa3525f4a08074d8c52c5f5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_dbscan_member_scope.mojo 
-    PASS [ 1.038 ] test_dbscan_member_scope
+    PASS [ 0.393 ] test_dbscan_member_scope
 --------
-Summary [ 1.038 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.393 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

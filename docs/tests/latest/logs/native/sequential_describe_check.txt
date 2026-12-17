@@ -1,15 +1,15 @@
 check: sequential_describe_check
 own_sha256: 7c606cdd5c8c9ece53bd270a74dff43fb8deceffea9bf9110e42a46dcd8db62b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequential_describe_check.mojo 
-    PASS [ 0.107 ] test_sequential_describe
+    PASS [ 0.067 ] test_sequential_describe
 --------
-Summary [ 0.107 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.067 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

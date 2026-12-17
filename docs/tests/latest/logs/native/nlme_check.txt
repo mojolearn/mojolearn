@@ -1,24 +1,24 @@
 check: nlme_check
 own_sha256: 69c32c705b9f68d6a428d898814e6511089d08351983a5d1f6f664281f6b5ecc
 rc: 0
-seconds: 9
+seconds: 5
 cases: 27
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
-    PASS [ 44.681 ] test_laplace_closer_than_focei_to_the_exact_marginal
-    PASS [ 34.516 ] test_laplace_tends_to_focei_as_omega_vanishes
+    PASS [ 32.114 ] test_laplace_closer_than_focei_to_the_exact_marginal
+    PASS [ 17.114 ] test_laplace_tends_to_focei_as_omega_vanishes
     PASS [ 0.007 ] test_eta_hessian_rule_pivoted_lu
     PASS [ 0.004 ] test_jacobi_eigenvalues
-    PASS [ 1189.990 ] test_covariance_forms_agree_at_a_well_specified_estimate
-    PASS [ 1112.428 ] test_laplace_recovers_known_parameters
-    PASS [ 11.696 ] test_three_compartment_values_and_gradients_against_rk4
-    PASS [ 0.140 ] test_three_compartment_hessian
-    PASS [ 996.527 ] test_three_compartment_gradients
-    PASS [ 1625.833 ] test_three_compartment_fit_descends
-    PASS [ 0.011 ] test_three_compartment_parameter_limit_refused
-    PASS [ 0.033 ] test_engine_queue_limit_refused_at_admission
+    PASS [ 533.832 ] test_covariance_forms_agree_at_a_well_specified_estimate
+    PASS [ 583.267 ] test_laplace_recovers_known_parameters
+    PASS [ 15.540 ] test_three_compartment_values_and_gradients_against_rk4
+    PASS [ 0.214 ] test_three_compartment_hessian
+    PASS [ 421.351 ] test_three_compartment_gradients
+    PASS [ 644.680 ] test_three_compartment_fit_descends
+    PASS [ 0.022 ] test_three_compartment_parameter_limit_refused
+    PASS [ 0.028 ] test_engine_queue_limit_refused_at_admission
 --------
-Summary [ 8910.459 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
+Summary [ 4003.732 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
 

@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_x_neighbors_snn_paga_check.mojo 
-    PASS [ 0.140 ] test_snn_hand_checked
-    PASS [ 9.903 ] test_snn_against_brute_force
-    PASS [ 0.051 ] test_paga_hand_checked
+    PASS [ 0.118 ] test_snn_hand_checked
+    PASS [ 10.195 ] test_snn_against_brute_force
+    PASS [ 0.057 ] test_paga_hand_checked
     PASS [ 0.008 ] test_labels_by_size
 --------
-Summary [ 10.103 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 10.379 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

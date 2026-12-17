@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_x_neighbors_spatial_psort_check.mojo 
-    PASS [ 0.327 ] test_pair_sort
+    PASS [ 0.347 ] test_pair_sort
 --------
-Summary [ 0.327 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.347 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

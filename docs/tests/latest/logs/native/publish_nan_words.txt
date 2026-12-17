@@ -1,0 +1,15 @@
+check: publish_nan_words
+own_sha256: ec875403dbb46bb2b7581f4bd42443f7e5d3d5c87b1b4da1c8a783637ef8b1d7
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31744
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_publish_nan_words.mojo 
+    PASS [ 12.843 ] test_host_fixtures
+--------
+Summary [ 12.843 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

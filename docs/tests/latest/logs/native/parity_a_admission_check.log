@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_parity_a_admission_check.mojo 
-    PASS [ 0.007 ] test_x_shape_status
-    PASS [ 4.733 ] test_x_shape_words
+    PASS [ 0.008 ] test_x_shape_status
+    PASS [ 1.555 ] test_x_shape_words
 --------
-Summary [ 4.740 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.564 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,16 +5,16 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 PASS NN_OPTIM2 steps 6
 PASS NN_OPTIM2 accumulation and clip
 PASS NN_OPTIM2 schedules 101 values
 
 Running 3 tests for bin/tsgen/ts_nn_optim2.mojo 
-    PASS [ 4.449 ] test_nn_optim2_steps
-    PASS [ 0.035 ] test_nn_optim2_train_lane
-    PASS [ 0.050 ] test_nn_optim2_schedules
+    PASS [ 0.364 ] test_nn_optim2_steps
+    PASS [ 0.029 ] test_nn_optim2_train_lane
+    PASS [ 0.042 ] test_nn_optim2_schedules
 --------
-Summary [ 4.536 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.435 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ PASS GENERATION_SAMPLING temperature, nucleus and infinities
 PASS GENERATION_SAMPLING three-level tree
 
 Running 5 tests for bin/tsgen/ts_generation_sampling_policy.mojo 
-    PASS [ 0.231 ] test_uniform_and_boundary
-    PASS [ 0.029 ] test_ties_and_refusals
-    PASS [ 538.505 ] test_wide_row_and_batch
-    PASS [ 0.028 ] test_temperature_nucleus_and_infinities
-    PASS [ 1016.222 ] test_three_level_tree
+    PASS [ 0.129 ] test_uniform_and_boundary
+    PASS [ 0.017 ] test_ties_and_refusals
+    PASS [ 467.813 ] test_wide_row_and_batch
+    PASS [ 0.029 ] test_temperature_nucleus_and_infinities
+    PASS [ 1112.286 ] test_three_level_tree
 --------
-Summary [ 1555.017 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1580.276 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

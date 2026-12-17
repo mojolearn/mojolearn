@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tsgen/ts_lm1_tokenizer_check.mojo 
-    PASS [ 0.007 ] test_utf8_replace
+    PASS [ 0.006 ] test_utf8_replace
     PASS [ 0.002 ] test_utf8_ignore_and_backslashreplace
-    PASS [ 0.012 ] test_utf8_strict_words
-    PASS [ 0.030 ] test_repr_and_identity
+    PASS [ 0.010 ] test_utf8_strict_words
+    PASS [ 0.025 ] test_repr_and_identity
     PASS [ 0.001 ] test_step_base
-    PASS [ 0.023 ] test_expected_vocabulary
-    PASS [ 0.488 ] test_token_bytes_tokenizer
-    PASS [ 0.018 ] test_trained_by_name
-    PASS [ 0.013 ] test_vocab_merge_pairs
+    PASS [ 0.015 ] test_expected_vocabulary
+    PASS [ 0.450 ] test_token_bytes_tokenizer
+    PASS [ 0.017 ] test_trained_by_name
+    PASS [ 0.014 ] test_vocab_merge_pairs
 --------
-Summary [ 0.597 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 0.541 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: nn_3d_infer
 own_sha256: ea5105d51656a9cd20f7ed922ef5d465fffd4c264349f3573f0799ceac30d970
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
-NN3D unit 0 digest 11936465899250676963 seconds 0.00010008900000000001
-NN3D unit 1 digest 1023087491693826531 seconds 6.07e-06
-NN3D unit 2 digest 7702773339363519225 seconds 1.1599e-05
-NN3D unit 3 digest 6171782340427023659 seconds 9.3609e-05
-NN3D unit 4 digest 9155055965454677283 seconds 4.143e-05
+NN3D unit 1 digest 1023087491693826531 seconds 1.274e-05
+NN3D unit 2 digest 7702773339363519225 seconds 4.0900000000000005e-05
+NN3D unit 4 digest 9155055965454677283 seconds 7.725000000000001e-05
+NN3D unit 0 digest 11936465899250676963 seconds 0.00010466800000000001
+NN3D unit 3 digest 6171782340427023659 seconds 0.000166598
 PASS NN3D units 5
 
 Running 1 tests for bin/tsgen/ts_nn_3d_infer.mojo 
-    PASS [ 1.987 ] test_nn_3d_infer
+    PASS [ 0.389 ] test_nn_3d_infer
 --------
-Summary [ 1.987 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.389 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_byte_lm_trainer_session.mojo 
-    PASS [ 40.812 ] test_routes
-    PASS [ 9.019 ] test_cases
+    PASS [ 29.159 ] test_routes
+    PASS [ 5.964 ] test_cases
 --------
-Summary [ 49.832 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 35.123 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

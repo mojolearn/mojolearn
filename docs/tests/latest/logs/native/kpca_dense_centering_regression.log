@@ -4,7 +4,7 @@ KPCA_REGRESSION centered= 0.25 -0.25 -0.25 0.25  expected=0.25,-0.25,-0.25,0.25
 KPCA_REGRESSION independent_mean_and_centering=pass
 
 Running 1 tests for bin/tsgen/ts_kpca_dense_centering_regression.mojo 
-    PASS [ 0.209 ] test_kpca_dense_centering_regression
+    PASS [ 0.161 ] test_kpca_dense_centering_regression
 --------
-Summary [ 0.209 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.161 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

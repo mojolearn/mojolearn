@@ -20,7 +20,7 @@ CTR option surface and calcers:
   all five sections green
 
 Running 1 tests for bin/tsgen/ts_ctr_check.mojo 
-    PASS [ 45.873 ] test_ctrs
+    PASS [ 41.190 ] test_ctrs
 --------
-Summary [ 45.873 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 41.190 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

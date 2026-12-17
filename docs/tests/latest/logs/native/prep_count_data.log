@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tsgen/ts_prep_count_data.mojo 
-    PASS [ 0.181 ] test_row_totals
-    PASS [ 0.128 ] test_rule
-    PASS [ 0.027 ] test_log1p
-    PASS [ 0.029 ] test_asinh
-    PASS [ 0.054 ] test_scale
-    PASS [ 0.023 ] test_ranks
-    PASS [ 11.754 ] test_chunked_ranks
-    PASS [ 0.703 ] test_percentiles
-    PASS [ 0.485 ] test_loess
-    PASS [ 0.533 ] test_loess_window
-    PASS [ 0.046 ] test_regress
-    PASS [ 0.053 ] test_select
+    PASS [ 0.167 ] test_row_totals
+    PASS [ 0.235 ] test_rule
+    PASS [ 0.021 ] test_log1p
+    PASS [ 0.017 ] test_asinh
+    PASS [ 0.090 ] test_scale
+    PASS [ 0.026 ] test_ranks
+    PASS [ 11.614 ] test_chunked_ranks
+    PASS [ 0.265 ] test_percentiles
+    PASS [ 0.268 ] test_loess
+    PASS [ 0.296 ] test_loess_window
+    PASS [ 0.047 ] test_regress
+    PASS [ 0.041 ] test_select
 --------
-Summary [ 14.023 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 13.094 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

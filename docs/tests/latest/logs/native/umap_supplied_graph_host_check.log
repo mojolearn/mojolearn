@@ -11,7 +11,7 @@
 supplied_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_supplied_graph_host_check.mojo 
-    PASS [ 47.091 ] test_supplied_graph_host
+    PASS [ 29.724 ] test_supplied_graph_host
 --------
-Summary [ 47.091 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 29.724 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

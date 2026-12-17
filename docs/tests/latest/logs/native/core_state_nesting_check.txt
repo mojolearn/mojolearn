@@ -1,15 +1,15 @@
 check: core_state_nesting_check
 own_sha256: 6d151ac1780012815025da5cd17697350a63f3ce7241059589b7140d62116c78
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_state_nesting_check.mojo 
-    PASS [ 0.018 ] test_nesting_fields_list_each_path_once
+    PASS [ 0.031 ] test_nesting_fields_list_each_path_once
 --------
-Summary [ 0.018 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.031 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,20 @@
 check: nn_gaps2_check
 own_sha256: c625c68715250990605426ab362462b1d2294c867237d7bac7e74df15539cd2b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_nn_gaps2_check.mojo 
-    PASS [ 0.063 ] test_state_layers_profile_and_counters
-    PASS [ 2.205 ] test_param_group_keys_in_the_old_words
-    PASS [ 0.643 ] test_optimizer_keywords_in_the_old_words
+    PASS [ 0.046 ] test_state_layers_profile_and_counters
+    PASS [ 0.205 ] test_param_group_keys_in_the_old_words
+    PASS [ 0.433 ] test_optimizer_keywords_in_the_old_words
     PASS [ 0.004 ] test_grouped_short_gradient_list
-    PASS [ 0.010 ] test_schedule_from_config_device
-    PASS [ 0.001 ] test_dropout_key_p_and_scale
+    PASS [ 0.008 ] test_schedule_from_config_device
+    PASS [ 0.002 ] test_dropout_key_p_and_scale
 --------
-Summary [ 2.929 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.700 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

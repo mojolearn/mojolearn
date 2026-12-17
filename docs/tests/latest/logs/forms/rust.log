@@ -1,7 +1,6 @@
-$ cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust' cargo test -p mojolearn --test stub_forms --test stub_forms_typed -- --test-threads=1 && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust' cargo test -p mojolearn --lib stub_forms_ -- --test-threads=1
-   Compiling mojolearn v0.9.1 (/Users/andrewhendel/mojolearn-wt/src-move/rust/mojolearn)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.21s
-     Running tests/stub_forms.rs (/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust/debug/deps/stub_forms-0b2f3a941d2a75a4)
+$ cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/rust' cargo test -p mojolearn --test stub_forms --test stub_forms_typed -- --test-threads=1 && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/rust' cargo test -p mojolearn --lib stub_forms_ -- --test-threads=1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running tests/stub_forms.rs (/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/rust/debug/deps/stub_forms-0b2f3a941d2a75a4)
 
 running 18 tests
 test stub_forms_a_fits_y_vector_against_a_matrix ... ok
@@ -25,20 +24,19 @@ test stub_forms_warnings_and_error_words ... ok
 
 test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/stub_forms_typed.rs (/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust/debug/deps/stub_forms_typed-ab4c06e56ebe7b60)
+     Running tests/stub_forms_typed.rs (/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/rust/debug/deps/stub_forms_typed-ab4c06e56ebe7b60)
 
 running 1 test
 test stub_forms_typed_entries ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-   Compiling mojolearn v0.9.1 (/Users/andrewhendel/mojolearn-wt/src-move/rust/mojolearn)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.98s
-     Running unittests src/lib.rs (/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust/debug/deps/mojolearn-98001046a40239e7)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+     Running unittests src/lib.rs (/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/rust/debug/deps/mojolearn-98001046a40239e7)
 
 running 2 tests
 test runtime::stub_forms_handles::stub_forms_a_handle_above_2_53_from_a_function ... ok
 test runtime::stub_forms_handles::stub_forms_the_verify_call_and_its_rows ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.01s
 

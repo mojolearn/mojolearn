@@ -1,16 +1,16 @@
 check: parity_a_tail4_check_suite
-own_sha256: 9c6df253789cbece4c2151ff6c929a1be7a4af0ab3a2bea8e1a761b29e642901
+own_sha256: 0d79f2c14ad98468b6a20c899240ac1a4c996256926552ca30f85b3499154ff9
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/parity_a_tail4_check_suite.mojo 
-    PASS [ 780.923 ] test_long_tail_four
-    PASS [ 0.027 ] test_check_codec_known_vectors
+    PASS [ 717.001 ] test_long_tail_four
+    PASS [ 0.029 ] test_check_codec_known_vectors
 --------
-Summary [ 780.950 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 717.031 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

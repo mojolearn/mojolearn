@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kde_member_scope.mojo 
-    PASS [ 1.932 ] test_kde_member_scope
+    PASS [ 0.716 ] test_kde_member_scope
 --------
-Summary [ 1.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.716 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

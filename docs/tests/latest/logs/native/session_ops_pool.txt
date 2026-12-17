@@ -1,16 +1,16 @@
 check: session_ops_pool
 own_sha256: f71c784198ae8a74893157ba91af2bcb8215ff15b1d8b06750b22fb8437c19be
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_session_ops_pool.mojo 
-    PASS [ 36.395 ] test_session_ops_pool_cases
-    PASS [ 0.059 ] test_session_ops_pool_refusals
+    PASS [ 11.865 ] test_session_ops_pool_cases
+    PASS [ 0.020 ] test_session_ops_pool_refusals
 --------
-Summary [ 36.454 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.885 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

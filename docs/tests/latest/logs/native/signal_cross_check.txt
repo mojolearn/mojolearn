@@ -9,14 +9,14 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
-    PASS [ 6.542 ] test_coherence_of_a_signal_with_itself
-    PASS [ 6.230 ] test_csd_hermitian
-    PASS [ 53.957 ] test_tfr_tone_peaks_at_its_frequency
-    PASS [ 10.477 ] test_jackknife_interval
-    PASS [ 0.025 ] test_covariances
-    PASS [ 48.442 ] test_tfr_complex_output_and_decimation
-    PASS [ 38.269 ] test_tfr_wavelet_length
-    PASS [ 60.855 ] test_csd_adaptive_nfft
+    PASS [ 8.605 ] test_coherence_of_a_signal_with_itself
+    PASS [ 5.023 ] test_csd_hermitian
+    PASS [ 10.869 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 5.043 ] test_jackknife_interval
+    PASS [ 0.020 ] test_covariances
+    PASS [ 22.192 ] test_tfr_complex_output_and_decimation
+    PASS [ 14.967 ] test_tfr_wavelet_length
+    PASS [ 58.754 ] test_csd_adaptive_nfft
 --------
-Summary [ 224.801 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 125.476 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

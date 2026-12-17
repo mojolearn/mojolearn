@@ -1,11 +1,11 @@
 check: moe_backward_check
 own_sha256: 5542b249059a8e9bd1ea3d67c949f0e6766c6ac7a709c408bba8ae184883b56d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 MOE_BWD case5.host_vs_oracle dgate_up 1400 17013670251335949959 17013670251335949959 SAME
 MOE_BWD case5.host_vs_oracle ddown 700 6796629160148495460 6796629160148495460 SAME
@@ -18,7 +18,7 @@ MOE_BWD_DIGEST case5 host dx 8907184135865425515 drouter 952293366490772063 dgat
 MOE_BACKWARD_CHECK_PASS host tape == host walk word for word, float64 reference within 1e-3
 
 Running 1 tests for bin/tsgen/ts_moe_backward_check.mojo 
-    PASS [ 28.127 ] test_moe_backward
+    PASS [ 8.028 ] test_moe_backward
 --------
-Summary [ 28.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.028 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: runtime_misc_b2
 own_sha256: 2234502d55cb41ffd28a2bc45a9b0ffdc4e2b7f96286392343569a073ba53d79
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_runtime_misc_b2.mojo 
-    PASS [ 0.074 ] test_digest_array_leaf
-    PASS [ 0.045 ] test_digest_scalars
-    PASS [ 4.103 ] test_digest_containers
-    PASS [ 0.031 ] test_digest_refusals
+    PASS [ 0.066 ] test_digest_array_leaf
+    PASS [ 0.041 ] test_digest_scalars
+    PASS [ 0.299 ] test_digest_containers
+    PASS [ 0.015 ] test_digest_refusals
     PASS [ 0.002 ] test_set_numeric_mode_empty
-    PASS [ 0.031 ] test_recipe_layout
+    PASS [ 0.020 ] test_recipe_layout
     PASS [ 0.001 ] test_check_shape
 --------
-Summary [ 4.289 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.445 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

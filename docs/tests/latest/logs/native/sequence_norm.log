@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_norm.mojo 
-    PASS [ 1.715 ] test_norm
+    PASS [ 0.189 ] test_norm
 --------
-Summary [ 1.715 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.189 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 33792
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_decomp_manifold.mojo 
-    PASS [ 0.067 ] test_ica_w_init_shape_refused
-    PASS [ 0.010 ] test_isomap_radius_text_words
-    PASS [ 0.015 ] test_lle_helper_needs_second_entry
-    PASS [ 0.035 ] test_umap_array_init_shape_refused
+    PASS [ 0.075 ] test_ica_w_init_shape_refused
+    PASS [ 0.014 ] test_isomap_radius_text_words
+    PASS [ 0.016 ] test_lle_helper_needs_second_entry
+    PASS [ 0.040 ] test_umap_array_init_shape_refused
     PASS [ 0.002 ] test_umap_random_needs_images
     PASS [ 0.002 ] test_umap_takes_thirty_three_words
 --------
-Summary [ 0.134 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.151 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

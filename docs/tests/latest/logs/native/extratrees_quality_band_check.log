@@ -22,7 +22,7 @@ quality_band:  11 asserted cells
 quality_band_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_quality_band_check.mojo 
-    PASS [ 406.734 ] test_quality_band_check
+    PASS [ 497.393 ] test_quality_band_check
 --------
-Summary [ 406.734 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 497.393 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

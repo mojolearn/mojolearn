@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tslink-inc/native/lock_device_prep_check.mojo 
-    PASS [ 7.071 ] test_standard_scaler_threads
-    PASS [ 9.313 ] test_minmax_scaler_threads
-    PASS [ 10.074 ] test_robust_scaler_threads
-    PASS [ 5.663 ] test_maxabs_scaler_threads
-    PASS [ 14.884 ] test_variance_threshold_threads
-    PASS [ 20.084 ] test_gaussian_nb_threads
-    PASS [ 59.503 ] test_lda_threads
-    PASS [ 17.272 ] test_empirical_covariance_threads
+    PASS [ 13.446 ] test_standard_scaler_threads
+    PASS [ 10.812 ] test_minmax_scaler_threads
+    PASS [ 24.501 ] test_robust_scaler_threads
+    PASS [ 25.038 ] test_maxabs_scaler_threads
+    PASS [ 12.934 ] test_variance_threshold_threads
+    PASS [ 22.791 ] test_gaussian_nb_threads
+    PASS [ 62.086 ] test_lda_threads
+    PASS [ 25.959 ] test_empirical_covariance_threads
 --------
-Summary [ 143.868 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 197.569 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

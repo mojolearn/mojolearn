@@ -1,7 +1,7 @@
 check: sequential_step
 own_sha256: d57f3c910b228a5ddc96976e1aa58d7cffc86f1c5aedb7643856cdb0d806b67c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequential_step.mojo 
-    PASS [ 21.236 ] test_sequential_step
+    PASS [ 0.757 ] test_sequential_step
 --------
-Summary [ 21.236 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.757 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

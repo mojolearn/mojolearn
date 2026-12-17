@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_member_set_run.mojo 
-    PASS [ 20.000 ] test_member_set_run
+    PASS [ 0.965 ] test_member_set_run
 --------
-Summary [ 20.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.965 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

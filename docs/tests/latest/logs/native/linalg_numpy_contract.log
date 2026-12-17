@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_linalg_numpy_contract.mojo 
-    PASS [ 6.439 ] test_numpy_contract
+    PASS [ 4.546 ] test_numpy_contract
 --------
-Summary [ 6.439 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

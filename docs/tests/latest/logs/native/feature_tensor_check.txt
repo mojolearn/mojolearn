@@ -1,11 +1,11 @@
 check: feature_tensor_check
 own_sha256: fb95798f367e22f6053dbee3900b0cd5969ba18510e598962111bf7914a72bad
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 2. GetHash: 0 wrong
 2. Size/Complexity/IsSimple/IsEmpty: 0 wrong
@@ -18,7 +18,7 @@ maxrss_kb: 28672
 feature tensor check OK
 
 Running 1 tests for bin/tsgen/ts_feature_tensor_check.mojo 
-    PASS [ 2.061 ] test_feature_tensor
+    PASS [ 2.223 ] test_feature_tensor
 --------
-Summary [ 2.061 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.223 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

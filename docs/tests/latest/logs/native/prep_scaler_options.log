@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_scaler_options.mojo 
-    PASS [ 6.702 ] test_scaler_options
+    PASS [ 2.046 ] test_scaler_options
 --------
-Summary [ 6.702 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.046 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

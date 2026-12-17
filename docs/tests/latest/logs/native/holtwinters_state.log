@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_holtwinters_state.mojo 
-    PASS [ 10.927 ] test_host_queries
+    PASS [ 1.906 ] test_host_queries
 --------
-Summary [ 10.927 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.906 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

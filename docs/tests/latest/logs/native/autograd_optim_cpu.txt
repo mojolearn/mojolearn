@@ -1,11 +1,11 @@
 check: autograd_optim_cpu
 own_sha256: eecc8eb15759210ad58ed848e1e9e7ee45e7536fa1b6403b9ab761d8bca782cb
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 PASS sgd params 37 steps 6 digest 13045457209768963315
 PASS sgd_momentum params 37 steps 6 digest 12177681888690003778
@@ -18,7 +18,7 @@ PASS schedules 60
 PASS optim_cases 7
 
 Running 1 tests for bin/tsgen/ts_autograd_optim_cpu.mojo 
-    PASS [ 0.268 ] test_optim_cpu
+    PASS [ 0.175 ] test_optim_cpu
 --------
-Summary [ 0.268 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.175 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

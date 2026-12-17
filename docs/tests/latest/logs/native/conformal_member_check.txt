@@ -1,16 +1,16 @@
 check: conformal_member_check
 own_sha256: 5a75337b43decc6fdaf639edcc1790eb9f6a6ecc3b881be1017d50f569a095aa
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_conformal_member_check.mojo 
-    PASS [ 7.597 ] test_scr_intervals_are_the_score_order_statistics
-    PASS [ 0.770 ] test_scr_conformity_scores_keep_the_rows_order
+    PASS [ 1.540 ] test_scr_intervals_are_the_score_order_statistics
+    PASS [ 0.145 ] test_scr_conformity_scores_keep_the_rows_order
 --------
-Summary [ 8.367 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.686 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

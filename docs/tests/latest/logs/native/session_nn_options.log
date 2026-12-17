@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_session_nn_options.mojo 
-    PASS [ 0.885 ] test_session_nn_options
+    PASS [ 1.050 ] test_session_nn_options
 --------
-Summary [ 0.885 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

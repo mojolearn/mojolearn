@@ -1,15 +1,15 @@
 check: x_neighbors_spatial_psort_check
 own_sha256: bf2c56673e6ebea42aed7b8dc372bb287f3f67db8f97aecd1b6785927f9031ae
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_x_neighbors_spatial_psort_check.mojo 
-    PASS [ 0.327 ] test_pair_sort
+    PASS [ 0.347 ] test_pair_sort
 --------
-Summary [ 0.327 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.347 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

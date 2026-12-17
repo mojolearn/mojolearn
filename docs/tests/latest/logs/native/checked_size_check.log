@@ -1,0 +1,11 @@
+
+Running 6 tests for bin/tsgen/ts_checked_size_check.mojo 
+    PASS [ 0.169 ] test_accepts
+    PASS [ 0.033 ] test_refuses
+    PASS [ 10.227 ] test_indices
+    PASS [ 0.025 ] test_memory_room
+    PASS [ 0.001 ] test_negative_marker
+    PASS [ 0.182 ] test_damaged_cases
+--------
+Summary [ 10.640 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

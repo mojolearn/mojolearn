@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_lp_rows.mojo 
-    PASS [ 0.655 ] test_host_fixtures
+    PASS [ 0.691 ] test_host_fixtures
 --------
-Summary [ 0.655 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.691 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

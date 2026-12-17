@@ -1,15 +1,15 @@
 check: core_verifier_gap_methods
 own_sha256: 3de68dd0db2e80831dca18843ad6e732fc5f9ed4f0e0e13a88446226e962779f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_verifier_gap_methods.mojo 
-    PASS [ 4.830 ] test_sparse_encode
+    PASS [ 0.189 ] test_sparse_encode
 --------
-Summary [ 4.830 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.189 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

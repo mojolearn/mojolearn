@@ -1,5 +1,5 @@
 $ octave --no-gui --quiet --eval "addpath('matlab/mojolearn/tests'); exit(run_stub_forms())"
-build_mojolearn: built /Users/andrewhendel/mojolearn-wt/src-move/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mex (header /Users/andrewhendel/mojolearn-wt/src-move/src/capi, library /Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub, runtime /Users/andrewhendel/mojolearn-wt/src-move/.pixi/envs/default/lib)
+build_mojolearn: built /Users/andrewhendel/mojolearn-wt/try091/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mex (header /Users/andrewhendel/mojolearn-wt/try091/src/capi, library /Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/stub, runtime /Users/andrewhendel/mojolearn-wt/try091/.pixi/envs/default/lib)
 PASS t_library
 PASS t_arrays_sent
 PASS t_values_sent
@@ -9,7 +9,7 @@ PASS t_nested_read
 warning: stub warning one
 warning: called from
     ml_warn at line 20 column 5
-    call_function_all at line 746 column 13
+    call_function_all at line 747 column 13
     run_stub_forms>stub_call at line 65 column 2
     run_stub_forms>t_state_warnings_errors at line 230 column 1
     run_stub_forms at line 42 column 9
@@ -17,7 +17,7 @@ warning: called from
 warning: stub warning two
 warning: called from
     ml_warn at line 20 column 5
-    call_function_all at line 746 column 13
+    call_function_all at line 747 column 13
     run_stub_forms>stub_call at line 65 column 2
     run_stub_forms>t_state_warnings_errors at line 230 column 1
     run_stub_forms at line 42 column 9
@@ -143,9 +143,8 @@ PASS t_typed_construction_34
 PASS t_typed_construction_35
 PASS t_typed_construction_36
 PASS t_typed_construction_37
-PASS t_typed_construction_38
 OMITTED t_library: an explicit library name refused by the selector needs a session that has not loaded a library yet (this test loads the stub once)
 OMITTED t_table_x: this interpreter has no table or categorical (GNU Octave): the table X is MATLAB's
 OMITTED t_error_fields_and_mat_file: GNU Octave has no MException class to extend and saves no classdef object: mojolearn.Error and MAT-file models are MATLAB's
-matlab stub forms: 0 of 128 tests failed, 3 omitted
+matlab stub forms: 0 of 127 tests failed, 3 omitted
 

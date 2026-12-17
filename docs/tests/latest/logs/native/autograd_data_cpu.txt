@@ -1,11 +1,11 @@
 check: autograd_data_cpu
 own_sha256: 418e60e130a21aa57e34f357bb7dff6b70616397cb88722e9224435544b0b376
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 PASS epoch_order/no_shuffle digest 10783954826955526249
 PASS gather_rows elements 48 digest 1959107337349893571
@@ -18,7 +18,7 @@ PASS dropout/refusals 2
 PASS data_checks
 
 Running 1 tests for bin/tsgen/ts_autograd_data_cpu.mojo 
-    PASS [ 16.324 ] test_data_cpu
+    PASS [ 3.230 ] test_data_cpu
 --------
-Summary [ 16.324 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.230 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: training_moe_backward_ownership
 own_sha256: d8e6751361dbfa54beb75ee93c052e784badfbf01e689a20003293a54ec00aac
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_moe_backward_ownership.mojo 
-    PASS [ 51.719 ] test_moe_backward_ownership
+    PASS [ 23.336 ] test_moe_backward_ownership
 --------
-Summary [ 51.719 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.336 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

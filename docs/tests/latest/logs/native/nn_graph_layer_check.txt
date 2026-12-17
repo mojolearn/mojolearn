@@ -1,16 +1,16 @@
 check: nn_graph_layer_check
 own_sha256: 9ed90dec7174859a9097844c8d2ac40766fb705e3660053e9e792a66bb7374cd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_nn_graph_layer_check.mojo 
-    PASS [ 0.347 ] test_nn_graph_layers
-    PASS [ 15.339 ] test_moe_model_file_keeps_numeric_mode_none
+    PASS [ 0.159 ] test_nn_graph_layers
+    PASS [ 2.318 ] test_moe_model_file_keeps_numeric_mode_none
 --------
-Summary [ 15.686 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.477 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: neighbors_nearest_centroid_native_capability
 own_sha256: 424cb78210a01db29d6e1dee8b791fde2df5e71701c8c87ea9c6f1c0a29a134e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neighbors_nearest_centroid_native_capability.mojo 
-    PASS [ 11.547 ] test_fixtures
+    PASS [ 0.253 ] test_fixtures
 --------
-Summary [ 11.547 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.253 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_w25_pipeline.mojo 
-    PASS [ 36.221 ] test_pipeline_cases
+    PASS [ 2.690 ] test_pipeline_cases
 --------
-Summary [ 36.221 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.690 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

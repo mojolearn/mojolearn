@@ -1,15 +1,15 @@
 check: training_residual_dropout_mask
 own_sha256: f5487ff47b16dcd3dc70e6a2a9308e90abb3abc95194c6acb4a68f9cf16dd493
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_residual_dropout_mask.mojo 
-    PASS [ 19.350 ] test_cases
+    PASS [ 2.304 ] test_cases
 --------
-Summary [ 19.350 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

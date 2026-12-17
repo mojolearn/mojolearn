@@ -1,22 +1,22 @@
 check: thin5_core_check
 own_sha256: d556ae9744480f6d2f5bd24de68bdee037084664276eec865624677b6f122547
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_thin5_core_check.mojo 
-    PASS [ 0.387 ] test_fold_tail_and_tail_of_sizes
-    PASS [ 0.407 ] test_tail_of_call_lays_the_answer_out
-    PASS [ 0.065 ] test_per_key_sizes_and_refusals
-    PASS [ 0.094 ] test_per_key_call_answers_each_key_as_its_own_call
-    PASS [ 0.013 ] test_method_output_container
-    PASS [ 0.040 ] test_per_key_one_key_and_none
-    PASS [ 0.010 ] test_method_container_of_one_and_rows
-    PASS [ 0.019 ] test_bool32_strided_refused
+    PASS [ 0.306 ] test_fold_tail_and_tail_of_sizes
+    PASS [ 0.144 ] test_tail_of_call_lays_the_answer_out
+    PASS [ 0.022 ] test_per_key_sizes_and_refusals
+    PASS [ 0.052 ] test_per_key_call_answers_each_key_as_its_own_call
+    PASS [ 0.009 ] test_method_output_container
+    PASS [ 0.027 ] test_per_key_one_key_and_none
+    PASS [ 0.006 ] test_method_container_of_one_and_rows
+    PASS [ 0.015 ] test_bool32_strided_refused
 --------
-Summary [ 1.038 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.584 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

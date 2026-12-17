@@ -1,19 +1,19 @@
 check: lock_device_cluster_check
 own_sha256: 83644cc0eb80b94a62807aa64a0f1363e0c2ee324aa7b8ae99acaebde0638e59
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/lock_device_cluster_check.mojo 
-    PASS [ 10.178 ] test_kmeans_threads
-    PASS [ 5.211 ] test_minibatch_kmeans_threads
-    PASS [ 9.956 ] test_bisecting_kmeans_threads
-    PASS [ 23.711 ] test_bayesian_gaussian_mixture_threads
-    PASS [ 3.343 ] test_optics_threads
+    PASS [ 15.427 ] test_kmeans_threads
+    PASS [ 19.083 ] test_minibatch_kmeans_threads
+    PASS [ 2.981 ] test_bisecting_kmeans_threads
+    PASS [ 12.579 ] test_bayesian_gaussian_mixture_threads
+    PASS [ 1.545 ] test_optics_threads
 --------
-Summary [ 52.400 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 51.618 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -9,12 +9,12 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_finance_covariance.mojo 
-    PASS [ 0.021 ] test_bodies
-    PASS [ 1.859 ] test_ledoit_wolf
-    PASS [ 0.246 ] test_oas
-    PASS [ 0.269 ] test_shrunk_and_empirical
-    PASS [ 3.765 ] test_queries
-    PASS [ 0.654 ] test_functions
+    PASS [ 0.018 ] test_bodies
+    PASS [ 1.594 ] test_ledoit_wolf
+    PASS [ 0.218 ] test_oas
+    PASS [ 0.241 ] test_shrunk_and_empirical
+    PASS [ 0.946 ] test_queries
+    PASS [ 0.052 ] test_functions
 --------
-Summary [ 6.816 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 3.071 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

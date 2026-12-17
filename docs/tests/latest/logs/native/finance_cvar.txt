@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_finance_cvar.mojo 
-    PASS [ 18.784 ] test_closed_forms
-    PASS [ 151.774 ] test_definition_oracle
-    PASS [ 1.617 ] test_frontier_batch
-    PASS [ 0.171 ] test_constraints
-    PASS [ 77.051 ] test_unreachable_target_not_solved
+    PASS [ 0.730 ] test_closed_forms
+    PASS [ 258.851 ] test_definition_oracle
+    PASS [ 5.217 ] test_frontier_batch
+    PASS [ 0.182 ] test_constraints
+    PASS [ 112.719 ] test_unreachable_target_not_solved
 --------
-Summary [ 249.399 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 377.701 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

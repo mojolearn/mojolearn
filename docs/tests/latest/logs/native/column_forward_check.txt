@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_column_forward_check.mojo 
     PASS [ 0.002 ] test_marker_inside_text
-    PASS [ 0.002 ] test_route_device_words
+    PASS [ 0.004 ] test_route_device_words
     PASS [ 0.001 ] test_owner
     PASS [ 0.001 ] test_identical_target
     PASS [ 0.005 ] test_named_device
     PASS [ 0.008 ] test_entry_number_refused
 --------
-Summary [ 0.018 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.020 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

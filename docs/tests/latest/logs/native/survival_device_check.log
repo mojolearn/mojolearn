@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_survival_device_check.mojo 
-    PASS [ 9.550 ] test_cox_fit_columns
-    PASS [ 37.119 ] test_entry_zero_is_untruncated
-    PASS [ 0.043 ] test_entry_by_hand
-    PASS [ 0.622 ] test_rank_counts_against_pairs
-    PASS [ 0.492 ] test_metric_columns
-    PASS [ 0.502 ] test_predict_columns
+    PASS [ 9.131 ] test_cox_fit_columns
+    PASS [ 14.389 ] test_entry_zero_is_untruncated
+    PASS [ 0.032 ] test_entry_by_hand
+    PASS [ 0.604 ] test_rank_counts_against_pairs
+    PASS [ 0.464 ] test_metric_columns
+    PASS [ 0.485 ] test_predict_columns
 --------
-Summary [ 48.329 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 25.108 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

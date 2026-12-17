@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_nn_qkv.mojo 
-    PASS [ 18.523 ] test_nn_qkv_cases
-    PASS [ 0.031 ] test_nn_qkv_refusals
+    PASS [ 14.217 ] test_nn_qkv_cases
+    PASS [ 0.025 ] test_nn_qkv_refusals
 --------
-Summary [ 18.554 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 14.242 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

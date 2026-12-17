@@ -1,24 +1,24 @@
 check: nlme_gaps2_check
 own_sha256: fdb0ee9de59bdf881da28a550abd83292d2fe4f9f29fd9b5cc9e24f160c247c9
 rc: 0
-seconds: 5
+seconds: 3
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 35840
 --- first error ---
-    PASS [ 895.875 ] test_fixed_parameters_held
-    PASS [ 1356.020 ] test_upper_bound_holds_the_estimate
-    PASS [ 0.040 ] test_bounds_refusals
-    PASS [ 0.102 ] test_rate_forms_match_the_clearance_forms
-    PASS [ 107.107 ] test_rate_form_objective_and_gradient
-    PASS [ 2.234 ] test_lag_and_bioavailability_against_the_closed_form
-    PASS [ 432.368 ] test_lag_and_bioavailability_gradients
-    PASS [ 719.562 ] test_combined1_gradients
-    PASS [ 0.026 ] test_combined1_variance
-    PASS [ 8.442 ] test_dose_parameter_refusals
-    PASS [ 0.006 ] test_too_many_structural_parameters
-    PASS [ 1290.346 ] test_shrinkage_forms
+    PASS [ 812.906 ] test_fixed_parameters_held
+    PASS [ 978.135 ] test_upper_bound_holds_the_estimate
+    PASS [ 0.053 ] test_bounds_refusals
+    PASS [ 0.104 ] test_rate_forms_match_the_clearance_forms
+    PASS [ 76.148 ] test_rate_form_objective_and_gradient
+    PASS [ 0.701 ] test_lag_and_bioavailability_against_the_closed_form
+    PASS [ 218.339 ] test_lag_and_bioavailability_gradients
+    PASS [ 257.998 ] test_combined1_gradients
+    PASS [ 0.025 ] test_combined1_variance
+    PASS [ 0.712 ] test_dose_parameter_refusals
+    PASS [ 0.004 ] test_too_many_structural_parameters
+    PASS [ 550.600 ] test_shrinkage_forms
 --------
-Summary [ 4812.203 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 2895.795 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 
