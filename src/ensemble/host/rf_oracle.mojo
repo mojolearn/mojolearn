@@ -1069,7 +1069,10 @@ struct RfHostQuantiles(Movable):
 
 
 def _float_to_sortable(bits: UInt32) -> UInt32:
-    """`float_to_sortable`, `core/segmented_sort.mojo:101-105` (CUB TwiddleIn)."""
+    """`float_to_sortable` (core/segmented_sort.mojo, CUB TwiddleIn; a NaN keyed as the one quiet NaN in `identical`)."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            return UInt32(0x7FC00000) | UInt32(0x80000000)
     if (bits & UInt32(0x80000000)) != UInt32(0):
         return ~bits
     return bits | UInt32(0x80000000)

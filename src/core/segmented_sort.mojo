@@ -145,7 +145,14 @@ comptime R8_PASSES = FLOAT32_KEY_BITS // R8_BITS
 
 @always_inline
 def float_to_sortable(bits: UInt32) -> UInt32:
-    """`cub::NumericTraits<float>::TwiddleIn`."""
+    """`cub::NumericTraits<float>::TwiddleIn`. In `identical` a NaN is keyed BY VALUE: every NaN word (NVIDIA's
+    0x7FFFFFFF, x86-64's and AMD's 0xFFC00000, a caller's payload) is read as the one quiet NaN 0x7FC00000 first, so a
+    NaN sorts after +inf in one place on every column and `sortable_to_float` gives back that one word (a payload or
+    sign bit decided where a negative NaN landed: below -inf on one vendor, above +inf on another). One compare a key;
+    `fast` keeps CUB's raw bits."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            return UInt32(0x7FC00000) | UInt32(0x80000000)
     if (bits & UInt32(0x80000000)) != UInt32(0):
         return ~bits
     return bits | UInt32(0x80000000)
