@@ -20,7 +20,8 @@ THE CLASS LOSS (slo_class_loss), torch.nn.functional.nll_loss / cross_entropy wi
   'none' -> loss (N,); 'sum' -> sum_i loss_i; 'mean' -> sum_i loss_i / sum_{i, c} W[i, c]
 (torch: (1 - eps) nll_loss(weight, ignore_index) + eps / C * smooth, smooth_i = -sum_c w[c] logp[i, c] masked at
 the ignored rows, the weighted mean divided by the kept targets' weights for both parts: aten LossNLL.cpp
-cross_entropy_loss_label_smoothing). Every target is ignored -> 'mean' is 0 / 0 = NaN, as torch's. The
+cross_entropy_loss_label_smoothing). Every target is ignored -> 'mean' is NaN with zero gradients, torch's values
+(autograd/nn_losses3.mojo nn_mean_over_kept). The
 gradient reaches logp only (T is a constant: the weight is detached, as torch gives none to a loss weight).
 
 ADMISSION of the targets costs no launch and no wait (AGENTS.md "No refactor adds cost on a hot path"): the
@@ -46,6 +47,7 @@ from autograd.ops import AXIS_COLS
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, REDUCTION_NONE
 from autograd.loss_ops import LS_BCE_LOGITS
 from autograd.nn_losses import LS_NLL
+from autograd.nn_losses3 import nn_mean_over_kept
 from autograd.embedding_ops import embedding_check_words, embedding_first_bad
 from autograd.session_ops_extra_ops import OP_SOX_IDS_KEEP, OP_SOX_ONE_HOT_IGNORE, OP_SOX_CODES_IDS
 from checks.numerics import identical_div
@@ -202,7 +204,8 @@ def slo_class_loss[E: Exec](
         return summed
     if reduction != REDUCTION_MEAN:
         raise Error("ValueError: ops: reduction must be 'mean', 'sum' or 'none'")
-    return tape.divide(ex, summed, tape.sum(ex, W))
+    # every target ignored: PyTorch's NaN loss and zero gradients (was 0 / 0 and 0 * inf NaN words in every gradient)
+    return nn_mean_over_kept(tape, ex, summed, tape.sum(ex, W))
 
 
 def slo_soft_cross_entropy[E: Exec](

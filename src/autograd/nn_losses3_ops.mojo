@@ -9,7 +9,8 @@
 # over the N codes, here, before any batch: the ignored class k becomes -1 (OP_ONE_HOT then writes a zero row for
 # it), every class above k moves down one. One `@always_inline` body, shared by HostExec and DeviceExec through
 # sequence/dispatch.mojo, so the host column and every GPU write the same words. Codes OP_NNL3_FIRST..OP_NNL3_LAST
-# (7700..7709). Nothing here is reached by a fit whose labels hold no ignore_index.
+# (7700..7709). Nothing here is reached by a fit whose labels hold no ignore_index. 7701 and 7702 are the masked
+# mean's two one-word steps (a batch with no kept target: PyTorch's NaN loss and zero gradients).
 #
 # The codes are int32 bit patterns in float32 words (op_one_hot's form): read and written raw, never through
 # sequence/ops.mojo ld / st, whose flush-to-zero would erase the small codes (they are subnormal as floats).
@@ -65,7 +66,36 @@ def op_nnl3_ignore_remap(t: Int, a: Args):
     a.p0.unsafe_store(t, bitcast[DType.float32](Int32(nnl3_remap_code(code, a.i0))))
 
 
+#: the masked mean's two one-word steps (autograd/nn_losses3.mojo `nn_mean_over_kept`): the denominator a mean
+#: divides by (the kept count, 1 when it is 0), and the loss word made the one quiet NaN when the count is 0
+comptime OP_NNL3_KEPT_SAFE = 7701
+comptime OP_NNL3_KEPT_NAN = 7702
+#: the one quiet NaN word (core/nan_canon.mojo NAN_CANON_BITS), written as a constant: never a computed 0 / 0
+comptime _NNL3_NAN_BITS: UInt32 = 0x7FC00000
+
+
+@always_inline
+def op_nnl3_kept_safe(t: Int, a: Args):
+    """p0 the kept count (one word, a sum of target weights), p1 the denominator (one word): the count, or +1.0
+    when it is 0 (no target kept), so the gradient upstream / denominator is finite and the zero target rows give
+    +0.0 gradients (PyTorch's values). One thread; a compare and a store."""
+    var count = a.p0.unsafe_load(0)
+    a.p1.unsafe_store(0, count if count != Float32(0.0) else Float32(1.0))
+
+
+@always_inline
+def op_nnl3_kept_nan(t: Int, a: Args):
+    """p0 the kept count (one word), p1 the loss (one word): the loss becomes the one quiet NaN word when the count
+    is 0 (PyTorch's mean over no element), written as a constant on every vendor. One thread."""
+    if a.p0.unsafe_load(0) == Float32(0.0):
+        a.p1.unsafe_store(0, bitcast[DType.float32](_NNL3_NAN_BITS))
+
+
 @always_inline
 def apply_nn_losses3[OP: Int](t: Int, a: Args):
     comptime if OP == OP_NNL3_IGNORE_REMAP:
         op_nnl3_ignore_remap(t, a)
+    elif OP == OP_NNL3_KEPT_SAFE:
+        op_nnl3_kept_safe(t, a)
+    elif OP == OP_NNL3_KEPT_NAN:
+        op_nnl3_kept_nan(t, a)
