@@ -258,6 +258,7 @@ from max.gpu.primitives.warp import lane_id, shuffle_xor
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL  # the NaN key of `twiddle_in` (lane w451a-audit)
 
 
 #: `static const int WarpSize = 32;`, `util/cuda_dev_essentials.cuh:74`.
@@ -311,8 +312,16 @@ def twiddle_in(value: Float32) -> UInt32:
     folds `select_min` in by inverting, this one does not, because warpsort
     carries the direction in the comptime `ascending` parameter instead. See
     DEVIATION 8.
+
+    In `identical` a NaN is keyed BY VALUE (lane w451a-audit; core/segmented_sort.mojo `float_to_sortable`): every
+    NaN word is read as the one quiet NaN 0x7FC00000 first, so a NaN distance sorts after +inf in one place on every
+    vendor and the host (NVIDIA's 0x7FFFFFFF sorted after +inf, AMD's and x86-64's 0xFFC00000 below -inf, where it
+    was selected as the nearest). One compare a key; `fast` keeps CUB's raw bits.
     """
     var bits = bitcast[DType.uint32](value)
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            bits = UInt32(0x7FC00000)
     if (bits & UInt32(0x80000000)) != 0:
         return bits ^ UInt32(0xFFFFFFFF)
     return bits ^ UInt32(0x80000000)

@@ -56,8 +56,15 @@ def ftz_v[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
 @always_inline
 def twiddle_v[w: Int](v: SIMD[DType.float32, w]) -> SIMD[DType.uint32, w]:
     """`twiddle_in(value, select_min=True)`, lane by lane: the unsigned
-    order of the result is the float order of the input (-0 below +0)."""
+    order of the result is the float order of the input (-0 below +0). In `identical` a NaN lane is keyed BY VALUE
+    first (lane w451a-audit; neighbors/impl/matrix/detail/select_warpsort.mojo `twiddle_in`, the device key it
+    matches): every NaN word is read as the one quiet NaN 0x7FC00000, after +inf (the x86-64 host's 0xFFC00000 was keyed
+    below -inf, so a NaN distance was the nearest on the host column and the farthest on NVIDIA). One compare and one
+    select a vector."""
     var b = bitcast[DType.uint32, w](v)
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        var nan_lane = (b & SIMD[DType.uint32, w](0x7FFFFFFF)).gt(SIMD[DType.uint32, w](0x7F800000))
+        b = nan_lane.select(SIMD[DType.uint32, w](0x7FC00000), b)
     var neg = (b & SIMD[DType.uint32, w](0x80000000)).ne(SIMD[DType.uint32, w](0))
     return neg.select(b ^ SIMD[DType.uint32, w](0xFFFFFFFF), b ^ SIMD[DType.uint32, w](0x80000000))
 
