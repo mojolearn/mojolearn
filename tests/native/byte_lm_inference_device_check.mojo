@@ -28,9 +28,10 @@ call, and stay: every later call of it uploads nothing, a second model uploads o
 Planted faults this catches (tools/identity_lanes/native_faults.checks): the ragged mask zeroing from the position
 after the length (training/sabotage/byte_ragged_mask_off_by_one.patch: row 0's position 2 keeps its logits, GPU
 column), and a model that uploads its parameters on every call (training/sabotage/byte_inference_upload_per_call.patch:
-the upload count grows with the calls, GPU column). Also caught, by the values: a pick at the last padded position
-instead of the last real one, a pick that breaks ties to the highest byte, a loss that reads the moments or another
-model's parameters, a scratch kept across a shape change.
+the upload count grows with the calls, GPU column), and a GPU loss divided by the rows with an ignored target counted
+(training/sabotage/byte_inference_loss_rows_divisor.patch, audit w452a). Also caught, by the values: a pick at the
+last padded position instead of the last real one, a pick that breaks ties to the highest byte, a loss that reads
+the moments or another model's parameters, a scratch kept across a shape change.
 
 Light fixture: 168 parameters, at most 3 x 4 ids; nothing to split across cores.
 """
