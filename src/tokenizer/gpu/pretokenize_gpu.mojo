@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE PRE-TOKENIZER CUT ON THE GPU, EVERY VENDOR (lane vdf2-public, 2026-11-24): the
+"""THE PRE-TOKENIZER CUT ON THE GPU, EVERY VENDOR: the
 `device="gpu"` side of `mojolearn.models.tokenizer.pretokenize(data, pattern)`, the same `m + 1`
 boundaries as the host column (`tokenizer/impl/pretokenize.mojo` `pretokenize_pattern`), offset
 for offset, for the three patterns.
@@ -9,14 +9,14 @@ for offset, for the three patterns.
 Integer work only (byte compares, class tables, integer scans, index gathers): no fold whose
 order could move a bit, so the host column is unchanged and every vendor gives the same offsets.
 
-GPT-2 is `tokenizer/gpu/bpe_gpu.mojo`'s per-byte pre-tokenizer, reused, not copied
+PATTERN_SPACE_LED is `tokenizer/gpu/bpe_gpu.mojo`'s per-byte pre-tokenizer, reused, not copied
 (`gpu_unit_kernel`, `gpu_start_kernel`, one document, no special token): a boundary is every
 pre-token start and the end of the data.
 
-LLAMA 3 AND QWEN 2 (`pretoken_end_llama`: contractions without case, an optional non-letter before
-a letter run, digits one to three at a time (Qwen 2: one), punctuation runs with trailing CR/LF,
-whitespace through its last CR/LF, `\\s+(?!\\S)`, `\\s+`) have no local start rule like GPT-2's
-possessive one, so the scan's own step is computed for EVERY unit and the scan's chain is found by
+THE CASELESS-CONTRACTION PATTERNS (`pretoken_end_caseless`: contractions without case, an optional
+non-letter before a letter run, digits one to three at a time (PATTERN_CASELESS_DIGIT1: one),
+punctuation runs with trailing CR/LF, whitespace through its last CR/LF, `\\s+(?!\\S)`, `\\s+`) have
+no local start rule like the space-led pattern's possessive one, so the scan's own step is computed for EVERY unit and the scan's chain is found by
 pointer jumping:
 
   units  `gpu_unit_kernel` (bpe_gpu.mojo): unit starts, widths and classes; the host scan only
@@ -25,7 +25,7 @@ pointer jumping:
   runs   a run is a maximal span of units of one class (an invalid unit is a run of its own); per
          run its end, its last unit and its last CR/LF unit (`gpu_cut_run_*`), and per byte the end
          of the CR/LF byte run starting there, from two integer scans;
-  steps  `gpu_cut_llama_next_kernel`: nxt[p] = `pretoken_end_llama` at every unit start p, in O(1)
+  steps  `gpu_cut_caseless_next_kernel`: nxt[p] = `pretoken_end_caseless` at every unit start p, in O(1)
          from those tables (nxt[n] = n);
   chain  the boundaries are 0, nxt[0], nxt[nxt[0]], ... up to n. With J_k = nxt^(2^k) and the
          marks started at {0}, the levels k = K .. 0 each mark J_k[i] for every marked i: after
@@ -43,7 +43,7 @@ from std.atomic import Atomic
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from tokenizer.impl.unicode_class import builtin_unicode_classes
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1
 from tokenizer.fast.bpe_device import BPE_TPB, S_LEN, S_TOTAL
 from tokenizer.gpu.bpe_gpu import (
     CL_L, CL_N, CL_O, CL_S, CL_X, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel,
@@ -148,11 +148,11 @@ def _crlf_end(pfx2: I32P, ncpos: I32P, n: Int, hi: Int, j: Int) -> Int:
 
 
 @always_inline
-def _llama_end(
+def _caseless_end(
     text: U8P, n: Int, hi: Int, i: Int, digits: Int, ulen: U8P, ucls: U8P, runend: I32P, pfx: I32P,
     lastu: I32P, lastcr: I32P, pfx2: I32P, ncpos: I32P,
 ) -> Int:
-    """`pretoken_end_llama` at the unit start `i` of the segment ending at `hi` (the host scans each
+    """`pretoken_end_caseless` at the unit start `i` of the segment ending at `hi` (the host scans each
     segment alone), alternative for alternative, from the run tables. Always in (i, hi]."""
     var e = _contraction_end_ci(text, hi, i)
     if e > 0:
@@ -199,7 +199,7 @@ def _llama_end(
     return i + 1
 
 
-def gpu_cut_llama_next_kernel(
+def gpu_cut_caseless_next_kernel(
     text: U8P, offs: I64P, ndocs: Int64, n: Int64, digits: Int64, ustart: U8P, ulen: U8P, ucls: U8P,
     runend: I32P, pfx: I32P, lastu: I32P, lastcr: I32P, pfx2: I32P, ncpos: I32P, spk: I32P, splen: I64P,
     has_sp: Int64, nxt: I32P,
@@ -221,7 +221,7 @@ def gpu_cut_llama_next_kernel(
             nxt.unsafe_store(p, Int32(p + Int(splen[r])))
             return
     var hi = Int(offs[_doc_of(offs, Int(ndocs), p) + 1])
-    var end = _llama_end(text, m, hi, p, Int(digits), ulen, ucls, runend, pfx, lastu, lastcr, pfx2, ncpos)
+    var end = _caseless_end(text, m, hi, p, Int(digits), ulen, ucls, runend, pfx, lastu, lastcr, pfx2, ncpos)
     nxt.unsafe_store(p, Int32(end))
 
 
@@ -245,7 +245,7 @@ def gpu_cut_mark_kernel(on: I32P, jump: I32P, count: Int64):
         on.unsafe_store(Int(jump[i]), Int32(1))
 
 
-def gpu_cut_gpt2_flag_kernel(tflag: U8P, n: Int64, on: I32P):
+def gpu_cut_space_led_flag_kernel(tflag: U8P, n: Int64, on: I32P):
     """One thread per position p in [0, n]: 1 at a pre-token start and at the end."""
     var p = _gtid()
     var m = Int(n)
@@ -305,11 +305,11 @@ def cut_chain_marks(ctx: DeviceContext, nxt: I32P, on: DeviceBuffer[DType.int32]
     _ = jump_b^
 
 
-def cut_llama_marks(
+def cut_caseless_marks(
     ctx: DeviceContext, text: U8P, offs: I64P, ndocs: Int, n: Int, digits: Int, ustart: U8P, ulen: U8P,
     ucls: U8P, spk: I32P, splen: I64P, has_sp: Bool, on: DeviceBuffer[DType.int32], st: I32P,
 ) raises:
-    """The Llama 3 / Qwen 2 piece starts of the `n` device bytes at `text`, whose units are already
+    """The caseless-contraction patterns' piece starts of the `n` device bytes at `text`, whose units are already
     computed over the `ndocs` segments at `offs`: `on` (n + 1 words) marks every piece start and n.
     The runs, the CR/LF tables, the per-unit step (segment-aware: a step never passes its segment's
     end) and the pointer-jumping chain (`cut_chain_marks`); with `has_sp` the added tokens chosen
@@ -341,7 +341,7 @@ def cut_llama_marks(
     _scan(ctx, _p32(flag2), _p32(pfx2), st, n)
     ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(flag2), _p32(pfx2), Int64(n), _p32(ncpos),
                                                 grid_dim=nblk, block_dim=BPE_TPB)
-    ctx.enqueue_function[gpu_cut_llama_next_kernel](
+    ctx.enqueue_function[gpu_cut_caseless_next_kernel](
         text, offs, Int64(ndocs), Int64(n), Int64(digits), ustart, ulen, ucls, _p32(runend), _p32(pfx),
         _p32(lastu), _p32(lastcr), _p32(pfx2), _p32(ncpos), spk, splen, Int64(1) if has_sp else Int64(0),
         _p32(nxt), grid_dim=nblk1, block_dim=BPE_TPB,
@@ -365,7 +365,7 @@ def pretokenize_gpu_device(
     """The boundaries of the `n` device bytes at `text` under `pattern`, written in order at
     `bounds` (room for n + 1), their count at st[S_TOTAL] (st holds S_LEN words, zeroed by the
     caller). Every step runs on the device."""
-    if pattern != PATTERN_GPT2 and pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
+    if pattern != PATTERN_SPACE_LED and pattern != PATTERN_CASELESS_DIGITS3 and pattern != PATTERN_CASELESS_DIGIT1:
         raise Error("pretokenize: unknown pattern code " + String(pattern))
     var nblk = _blocks(n)
     var nblk1 = _blocks(n + 1)
@@ -385,18 +385,18 @@ def pretokenize_gpu_device(
         _p64(classes.spaces), Int64(classes.ns), _p8(ustart), _p8(ulen), _p8(ucls),
         grid_dim=nblk, block_dim=BPE_TPB,
     )
-    if pattern == PATTERN_GPT2:
+    if pattern == PATTERN_SPACE_LED:
         var tflag = ctx.enqueue_create_buffer[DType.uint8](n)
         ctx.enqueue_function[gpu_start_kernel](
             text, _p64(d_offs), Int64(1), Int64(n), _p8(mflag), Int64(0), _p8(ustart), _p8(ulen), _p8(ucls),
             _p8(tflag), grid_dim=nblk, block_dim=BPE_TPB,
         )
-        ctx.enqueue_function[gpu_cut_gpt2_flag_kernel](_p8(tflag), Int64(n), _p32(on), grid_dim=nblk1, block_dim=BPE_TPB)
+        ctx.enqueue_function[gpu_cut_space_led_flag_kernel](_p8(tflag), Int64(n), _p32(on), grid_dim=nblk1, block_dim=BPE_TPB)
         ctx.synchronize()
         _ = tflag^
     else:
         # One segment, no added token: the special arguments are never read (has_sp 0).
-        cut_llama_marks(ctx, text, _p64(d_offs), 1, n, 3 if pattern == PATTERN_LLAMA3 else 1, _p8(ustart),
+        cut_caseless_marks(ctx, text, _p64(d_offs), 1, n, 3 if pattern == PATTERN_CASELESS_DIGITS3 else 1, _p8(ustart),
                         _p8(ulen), _p8(ucls), _p32(on), _p64(d_offs), False, on, st)
     _scan(ctx, _p32(on), _p32(pfx_on), st, n + 1)
     ctx.enqueue_function[gpu_cut_pack_kernel](_p32(on), _p32(pfx_on), Int64(n + 1), bounds,
