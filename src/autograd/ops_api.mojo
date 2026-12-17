@@ -2529,8 +2529,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         width), codes (rows class values)] -> the (1, 1) mean loss. Recorded:
         one custom node over [hidden, weight] (LM_HEAD_V2_TAG, VJP in
         StepOpRules); the row statistics are tape storage until the reset."""
-        # ints: none (torch's ignore_index -100) or [ignore given, ignore_index]
-        var lm_has_ignore = True
+        # ints: none (no ignore_index, the form of before) or [ignore given, ignore_index]
+        var lm_has_ignore = False
         var lm_ignore = -100
         if len(ints) == 2:
             lm_has_ignore = ints[0] == 1
@@ -2556,12 +2556,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: ops: lm_head_v2 takes one class code per hidden row")
         # lane neural-blocks-3-lm: the op's one recording (autograd/lm_head_v2_graph.mojo), shared with the
         # Sequential lm_head layer's token cross-entropy
-        # 2026-12-16: the codes admitted after the head's forward, inside its existing wait (graph_lm_head_v2
-        # `admit`: no added launch or wait): a code that is neither a token in [0, vocab) nor ignore_index is refused
-        # by value and position; an ignored code's row trains nothing and the mean is over the kept rows (the head's
-        # masked form, autograd/lm_head_ignore.mojo), as torch
-        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width, False, lm_ignore, True,
-                                  lm_has_ignore)
+        # 2026-12-16: the deferred code check (no launch, copy or wait): the head's codes launch flags a code that is
+        # neither a token in [0, vocab) nor ignore_index and reads nothing past the vocabulary for it; the session's
+        # next read-back refuses it by value and position. The masked form (an ignored row trains nothing, the mean
+        # over the kept rows, autograd/lm_head_ignore.mojo, as torch) runs when the caller gives ignore_index, as the
+        # trainer chooses it from what compile was asked
+        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width, lm_has_ignore, lm_ignore,
+                                  self._code_flag_word())
+        self._code_pending(hs[2], vocab, lm_ignore if lm_has_ignore else SLO_NO_IGNORE, True, "lm_head_loss")
         if not self.tape.is_recording():
             return self._add(rt, 0, False, 0)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)

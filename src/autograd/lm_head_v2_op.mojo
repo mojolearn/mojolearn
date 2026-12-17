@@ -43,7 +43,7 @@ from training.chunked_lm_head_v2 import (
     _enqueue_loss_total,
     chunked_lm_head_gp_forward_into, chunked_lm_head_gp_backward_into, chunked_lm_head_gp_workspace_floats,
 )
-from training.chunked_lm_head_panel_math import lmhead_gp_leaf_count, lmhead_gp_stack_slots
+from training.chunked_lm_head_panel_math import lmhead_gp_leaf_count, lmhead_gp_stack_slots, lm_code_target
 from training.chunked_lm_head_profile import LM_HEAD_V2_CHUNK
 
 #: The session op code (autograd/ops_api.mojo) and the tape custom tag.
@@ -102,24 +102,32 @@ def _grid(n: Int) -> Int:
 # one-hot), and the upstream factor. The panel, GEMM workspace, leaf and
 # dHidden scratch are allocated per call and released after a wait; holding
 # them in the session is owed if the arm is promoted.
-def _codes_zero_kernel(targets: _I, row_loss: _F, codes: _F, rows_in: Int32):
-    """targets[i] = the int32 class code of codes[i], and row_loss[i] = +0.0:
-    the shifted logit a row keeps when its code names no vocabulary entry."""
+def _codes_zero_kernel(
+    targets: _I, row_loss: _F, codes: _F, rows_in: Int32, vocab: Int32, ignore: Float32, has_ignore: Int32,
+    check: Int32, flag: _F,
+):
+    """targets[i] = the int32 class code of codes[i] (-1 for a code that names no vocabulary entry), and row_loss[i]
+    = +0.0: the shifted logit a row keeps when its code names no vocabulary entry (lm_code_target)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(rows_in):
         return
-    targets.unsafe_store(i, codes.unsafe_load(i).cast[DType.int32]())
+    targets.unsafe_store(i, lm_code_target(codes.unsafe_load(i), Int(vocab), ignore, has_ignore != 0, check != 0,
+                                           flag))
     row_loss.unsafe_store(i, Float32(0.0))
 
 
 def _forward_gp_device(
     ex: DeviceExec, hidden: FP, weight: FP, codes: FP, targets: FP,
     maxima: FP, denom: FP, row_loss: FP, loss: FP, rows: Int, vocab: Int, width: Int,
+    code_flag: Int = 0, ignore: Float32 = Float32(-100), has_ignore: Bool = False,
 ) raises:
     var ctx = ex.ctx.copy()
     var leaves = lmhead_gp_leaf_count(vocab)
-    ctx.enqueue_function[_codes_zero_kernel](_ip(targets), _fp(row_loss), _fp(codes), Int32(rows),
-                                             grid_dim=_grid(rows), block_dim=LM_HEAD_V2_TPB)
+    # the flag pointer is the codes' own buffer when nothing is checked (never written: check = 0)
+    var flag = _fp(FP(unsafe_from_address=code_flag)) if code_flag != 0 else _fp(codes)
+    ctx.enqueue_function[_codes_zero_kernel](_ip(targets), _fp(row_loss), _fp(codes), Int32(rows), Int32(vocab),
+                                             ignore, Int32(1 if has_ignore else 0), Int32(1 if code_flag != 0 else 0),
+                                             flag, grid_dim=_grid(rows), block_dim=LM_HEAD_V2_TPB)
     var hb = block_buffer_view(ex, hidden, rows * width)
     var wb = block_buffer_view(ex, weight, vocab * width)
     var mb = block_buffer_view(ex, maxima, rows)
@@ -200,9 +208,12 @@ def _backward_gp_device(
 def lm_head_v2_forward_device(
     ex: DeviceExec, hidden: FP, weight: FP, codes: FP, targets: FP,
     maxima: FP, denom: FP, row_loss: FP, loss: FP, rows: Int, vocab: Int, width: Int,
+    code_flag: Int = 0, ignore: Float32 = Float32(-100), has_ignore: Bool = False,
 ) raises:
-    """loss[0] = the mean row loss; the row statistics stay for the VJP."""
-    _forward_gp_device(ex, hidden, weight, codes, targets, maxima, denom, row_loss, loss, rows, vocab, width)
+    """loss[0] = the mean row loss; the row statistics stay for the VJP. `code_flag` (a session's code flag word,
+    or 0), `ignore` and `has_ignore`: lm_code_target's check."""
+    _forward_gp_device(ex, hidden, weight, codes, targets, maxima, denom, row_loss, loss, rows, vocab, width,
+                       code_flag, ignore, has_ignore)
 
 
 def lm_head_v2_backward_device(
