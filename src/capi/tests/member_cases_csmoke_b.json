@@ -1454,7 +1454,7 @@
      ]},
 
     {"name": "p3mix_option_route_diag",
-     "fixture": "capi/tests/smoke_p3mix.h:230-274 p3mix_option_route: GaussianMixture(n_components=2, covariance_type='diag', random_state=3) on the shared fixture: predict_proba rows sum to 1 within 1e-4; weights_ two values summing to 1 within 1e-4; n_iter_ >= 1; sample refused (the default fit's); two equal fits one digest (identical libraries)",
+     "fixture": "capi/tests/smoke_p3mix.h:230-274 p3mix_option_route: GaussianMixture(n_components=2, covariance_type='diag', random_state=3) on the shared fixture: predict_proba rows sum to 1 within 1e-4; weights_ two values summing to 1 within 1e-4; n_iter_ >= 1; sample(n_samples=6) draws components in {0, 1} grouped ascending and finite rows, and the second equal fit draws the same rows and components; two equal fits one digest (identical libraries)",
      "estimator": "GaussianMixture",
      "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 3}],
      "calls": [
@@ -1463,13 +1463,15 @@
         "expect": [{"rows_sum": 1, "tolerance": 1e-4}]},
        {"attribute": "weights_", "expect": [{"shape": [2], "rows_sum": 1, "tolerance": 1e-4}]},
        {"attribute": "n_iter_", "expect": [{"range": [1, "inf"]}]},
-       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
-        "refusal": {"text": "NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)"}},
+       {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 6}],
+        "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
        {"digest": true, "as": "$a", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
        {"make": {"estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 3}]}, "as": "$second"},
        {"method": "fit", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"digest": true, "on": "$second", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"},
-        "expect": [{"of": "digest", "same_as": "$a.digest"}]}
+        "expect": [{"of": "digest", "same_as": "$a.digest"}]},
+       {"method": "sample", "on": "$second", "values": [{"key": "n_samples", "kind": "int", "integer": 6}],
+        "expect": [{"of": "x", "column": "identical", "same_as": "$s1.x"}, {"of": "y", "column": "identical", "same_as": "$s1.y"}]}
      ]},
 
     {"name": "p3mix_option_route_means_init",

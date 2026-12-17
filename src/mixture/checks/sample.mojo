@@ -55,6 +55,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_div, identical_mul_add
+from core.host_parallel import host_parallelize
 from core.philox import philox4x32_10
 from kernel_methods.impl.random.rng_device import km_boxmuller_pair, km_guard_unit
 
@@ -211,18 +212,29 @@ def gmm_sample_host(
     var key = gmm_sample_key(seed)
     var dd = d * d
     var x = List[Float32](length=n_samples * d, fill=Float32(0.0))
-    for row in range(n_samples):
-        var kc = Int(rows[row])
-        labels[row] = rows[row]
+    if len(labels) < n_samples:
+        raise Error("mojolearn GaussianMixture: the component list holds " + String(len(labels))
+            + " values, not " + String(n_samples))
+    # One row per item across the host cores: every row reads only its own counter, component and output words.
+    var xp = x.unsafe_ptr()
+    var lp = labels.unsafe_ptr()
+    var rp = rows.unsafe_ptr()
+    var pp = prec.unsafe_ptr()
+    var mp = means.unsafe_ptr()
+    def draw(row: Int) {imm xp, imm lp, imm rp, imm pp, imm mp, imm key, imm d, imm dd}:
+        var kc = Int(rp.unsafe_load(row))
+        lp.unsafe_store(row, rp.unsafe_load(row))
         for i in range(d):
             var acc = ftz(gmm_sample_normal(key, row, i))
             for j in range(i):
                 acc = ftz(
                     identical_mul_add(
-                        -ftz(prec[kc * dd + j * d + i]), ftz(x[row * d + j]), acc
+                        -ftz(pp.unsafe_load(kc * dd + j * d + i)), ftz(xp.unsafe_load(row * d + j)), acc
                     )
                 )
-            x[row * d + i] = ftz(identical_div(acc, ftz(prec[kc * dd + i * d + i])))
+            xp.unsafe_store(row * d + i, ftz(identical_div(acc, ftz(pp.unsafe_load(kc * dd + i * d + i)))))
         for i in range(d):
-            x[row * d + i] = ftz(ftz(means[kc * d + i]) + ftz(x[row * d + i]))
+            xp.unsafe_store(row * d + i, ftz(ftz(mp.unsafe_load(kc * d + i)) + ftz(xp.unsafe_load(row * d + i))))
+    host_parallelize(draw, n_samples, n_samples * d * d)
+    _ = len(rows)  # read through its address by every row above
     return x^
