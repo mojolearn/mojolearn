@@ -158,7 +158,9 @@ ARRAY, DICT, LIST = "array", "dict", "list"
 # (2026-12-17) a list by its items (plan.list_items): numbers are LIST (`List[Float64]`, named_numbers); texts and
 # lists of whole numbers their own types; a list of any form a `Value`
 LIST_FORMS = {"text": ("List[String]", "named_texts"), "integer_lists": ("List[List[Int64]]", "named_integer_lists")}
-LIST_FORM_TYPES = {ty for ty, _helper in LIST_FORMS.values()}
+# a list of byte strings ("bytes": a vocabulary's tokens, which may hold NUL): `List[List[UInt8]]`, named_bytes
+BYTES_LIST = ("List[List[UInt8]]", "named_bytes")
+LIST_FORM_TYPES = {ty for ty, _helper in LIST_FORMS.values()} | {BYTES_LIST[0]}
 # the output element types a generated method returns, by the manifest's dtype
 ELEMENTS = {"F32": ("Float32", "MEMBER_F32", "0.0"), "I32": ("Int32", "MEMBER_I32", "0"),
             "F64": ("Float64", "MEMBER_F64", "0.0"), "labels": ("Float64", "MEMBER_F64", "0.0")}
@@ -217,6 +219,10 @@ def param_type(p):
         return ARRAY, "named_array"
     if parts == {DICT}:
         return DICT, "named_dict"
+    if p.get("bytes") and parts and parts <= {LIST, "tuple"}:
+        # (2026-12-17) byte strings (Tokenizer(tokens, merges)): were typed List[Float64] in the constructor, so the
+        # tokenizer could not be made from Mojo
+        return BYTES_LIST
     if parts == {LIST}:
         # (2026-12-17) by its items: was always numbers, so a list of texts or of id lists could not be given
         if p.get("items") == "any":
@@ -535,7 +541,7 @@ def array_keyword(q):
     """ABI 11 (decision (m)): a method keyword whose value is an array / list / tuple (alone or with None) travels as
     an ARRAY value: `Optional[List[Float64]] = None` (named_array, a vector)."""
     parts = set(str(q.get("value", "")).split("|")) - {"None"}
-    if q.get("items") in ("text", "integer_lists", "any"):
+    if q.get("items") in ("text", "integer_lists", "any") or q.get("bytes"):
         return False  # (2026-12-17) a list whose items are no numbers: its own form (fit_keyword_form)
     return bool(parts) and parts <= {"array", "list", "tuple"}
 

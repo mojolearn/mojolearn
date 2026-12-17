@@ -902,6 +902,14 @@ def test_an_admit_union_of_a_scalar_and_a_list_and_a_dict_are_values():
     assert "values.append(kernel_size.value().named())" in text
 
 
+def test_a_constructors_byte_string_list_is_bytes():
+    """(2026-12-17) Tokenizer(tokens, merges): byte-string lists were List[Float64] in the constructor."""
+    e = estimator(params=[dict(_kw("tokens", "list", required=True), bytes=True)])
+    text = render(manifest([e]))[OUT]
+    assert "tokens: List[List[UInt8]]" in text
+    assert 'put(keys, values, "tokens", named_bytes(tokens))' in text
+
+
 def test_a_constructors_union_of_structured_forms_is_a_value():
     """(2026-12-17) A required array|list constructor parameter had no Mojo argument at all."""
     e = estimator(params=[_kw("centers", "array|list", required=True), _kw("only_none", "None")])
