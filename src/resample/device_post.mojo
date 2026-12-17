@@ -284,7 +284,10 @@ def device_standard_error(ctx: DeviceContext, mut dist: DeviceBuffer[DType.float
     _ = s1^
     _ = sq^
     _ = sums^
-    return ftz(identical_sqrt(ftz(identical_div(ssd, Float32(n_resamples - 1)))))
+    # One NaN word (2026-12-17): a degenerate resample's statistic (pearson's 0/0, DEVIATION 1696) is the canonical
+    # NaN in `dist`, but the grid sums above add it on the device, and NVIDIA writes every NaN result as 0x7FFFFFFF
+    # while the host column (x86-64, arm64) and AMD carry the operand's 0x7FC00000. One compare on the published word.
+    return canonicalize_nan(ftz(identical_sqrt(ftz(identical_div(ssd, Float32(n_resamples - 1))))))
 
 
 @fieldwise_init

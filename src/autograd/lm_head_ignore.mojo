@@ -31,6 +31,7 @@ from std.math import inf
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from checks.numerics import ftz, identical_div, identical_mul
+from core.canonical_nan import canonicalize_nan
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.chunked_lm_head_v2 import LM_HEAD_V2_LOSS_LEAF, LM_HEAD_V2_TPB
@@ -101,7 +102,9 @@ def lmi_level_body(q: Int, dst: _F, src: _F, width: Int):
 def lmi_finish_body(loss: _F, kept: _F, total: Float32, count: Float32):
     """loss = the kept rows' mean; kept[0] = their count (the VJP's factor reads it)."""
     kept.unsafe_store(0, count)
-    loss.unsafe_store(0, ftz(identical_div(ftz(total), count)))
+    # Every row ignored: count 0, total +0.0, so 0 / 0, whose word is the hardware's (x86-64 0xFFC00000, NVIDIA
+    # 0x7FFFFFFF, arm64 and Metal 0x7FC00000). Published as the one quiet NaN word (2026-12-17); one compare.
+    loss.unsafe_store(0, canonicalize_nan(ftz(identical_div(ftz(total), count))))
 
 
 @always_inline
