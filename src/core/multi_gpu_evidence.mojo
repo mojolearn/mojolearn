@@ -326,6 +326,12 @@ def _devices_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool
     var more = profile_lanes(String("partitioned."), family_p)
     for i in range(len(more)):  # small-loop(the partitioned lanes)
         lanes.append(more[i])
+    if len(lanes) == 0:
+        # an empty part tests nothing: never a PASS (2026-12-16, the empty-list rule of the deleted two-device gate)
+        json_push(doc, cases, _case(doc, String("devices"), String("(none)"), String("REFUSED"),
+                                    String("this library's verify table holds no lane of the distributed or "
+                                           + "partitioned profile")))
+        return False
     var names = verify_lane_names()
     # each lane's digest at N = 1, for the same_as comparisons after every lane ran
     var single = List[String](length=len(lanes), fill=String(""))
