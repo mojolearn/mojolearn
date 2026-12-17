@@ -8851,14 +8851,16 @@ mod forms_tests {
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 2) };
         assert_eq!((words[0], words[1]), (sys::MOJOLEARN_VALUE_TEXT, 4));
         // a list of texts one of which holds NUL: a TREE list of 2 TEXT leaves (LIST | 2 << 8), each with its length
-        let p = Packed::values(&[Value::texts(&["\0x", "y"])]).unwrap();
+        let given = [Value::texts(&["\0x", "y"])];
+        let p = Packed::values(&given).unwrap();
         assert_eq!((p.kinds[0], p.integers[0]), (sys::MOJOLEARN_VALUE_TREE, 3));
         // SAFETY: handles[0] points at the pack's 2 x 3 node words
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 6) };
         assert_eq!(words, &[sys::MOJOLEARN_TREE_LIST | (2 << 8), 0, sys::MOJOLEARN_VALUE_TEXT, 3, sys::MOJOLEARN_VALUE_TEXT, 2]);
         assert_eq!(&p.owned_bytes[0][..], b"\0\0x\0y\0");
         // a list of texts without NUL stays a TEXTS value
-        let p = Packed::values(&[Value::texts(&["x", "y"])]).unwrap();
+        let given = [Value::texts(&["x", "y"])];
+        let p = Packed::values(&given).unwrap();
         assert_eq!(p.kinds[0], sys::MOJOLEARN_VALUE_TEXTS);
     }
 

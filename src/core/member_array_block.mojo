@@ -24,7 +24,7 @@ block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
 # (2026-12-16) `member_array_block_from_base`: a 1-based caller's positions taken to the core's 0 by the one body
-from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL, MEMBER_BOOL32
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL, MEMBER_BOOL32
 from core.index_base import index_base_take
 from core.text_utf8 import text_admitted, text_utf8_first_invalid  # the text rule at admission: a block array's name
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
@@ -100,6 +100,21 @@ def _what(est: String, method: String) -> String:
 def member_array_device_method(family: Int, query: Int) -> Bool:
     """Whether the method reads a caller's device array (one compare, once per call that has an array block)."""
     return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
+
+
+def _empty_word(spec: SchemaArray, rank: Int, shape_at: Int, word: Int) -> Int:
+    """The dtype word of a vector of no values given as float64 or float32 where the declaration takes neither: the first
+    integer dtype it takes (an empty list is float64 in most languages, and holds no value to convert:
+    Tokenizer.decode([])), as core/admission_array.mojo reads a described one. -1 for every other array: one compare for
+    a dtype the declaration takes."""
+    var code = word & 255
+    if (code != MEMBER_F64 and code != MEMBER_F32) or (spec.dtypes & (1 << code)) != 0:
+        return -1
+    if word != code or rank != 1 or shape_at == 0 or spec.role == SCHEMA_ARRAY_INOUT or _array_word(shape_at, 0) != 0:
+        return -1
+    if (spec.dtypes & (1 << MEMBER_I64)) != 0:
+        return MEMBER_I64
+    return MEMBER_I32 if (spec.dtypes & (1 << MEMBER_I32)) != 0 else -1
 
 
 def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, est: String,
@@ -312,7 +327,7 @@ def _admit_entry(spec: SchemaArray, desc: Int, word: Int, mut block: MemberArray
     return _admit_words(desc, accept, spec.f32_only(), spec.name, block)
 
 
-def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, dtypes: Int,
+def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
                    device_ok: Bool) raises -> Bool:
     """THE COMMON BLOCK (lane care-spine): positional (`keys` NULL), every fixed array given non-NULL in the declared
     order (any extra ones the variadic list's), each passing `_array_check` and needing no float32 cast: True, and the
@@ -337,6 +352,8 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
                           # general reading holds its words
         if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             return False  # a cast: the general reading holds it
+        if _empty_word(spec, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word) >= 0:
+            return False  # (no value of another dtype: the general reading holds its word)
         _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
     return True
 
@@ -426,7 +443,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             return block^
         block.through = True
         return block^
-    if keys == 0 and _block_through(method, est, n, arrays, ranks, dtypes, device_ok):
+    if keys == 0 and _block_through(method, est, n, arrays, ranks, shapes, dtypes, device_ok):
         # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
         block.through = True
         return block^
@@ -546,6 +563,10 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             word = a.word
             same = False
         if data != 0:
+            var empty = _empty_word(spec, rank, shape_at, word)
+            if empty >= 0:
+                word = empty
+                same = False
             _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
         if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             # declared float32 only, given column-major (another dtype was refused by `_array_check` above, lane
