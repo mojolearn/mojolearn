@@ -4341,8 +4341,7 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
     if dtype == _DTYPE_TEXT
         buf = Vector{UInt8}(undef, nbytes)
         nbytes > 0 && unsafe_copyto!(pointer(buf), Ptr{UInt8}(UInt(addr)), nbytes)
-        texts = _split_texts(buf)
-        return rank == 0 ? (isempty(texts) ? "" : texts[1]) : texts
+        return rank == 0 ? _one_text(buf) : _split_texts(buf)
     end
     dtype == _DTYPE_NONE && return nothing
     if dtype == _DTYPE_ESTIMATOR
@@ -4600,6 +4599,10 @@ end
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
 
+# A rank-0 TEXT field (decode's text) as ONE String: its bytes less the one NUL that ends it, a NUL inside kept (the
+# first of `_split_texts`' values was cut at it).
+_one_text(buf::Vector{UInt8}) = String(isempty(buf) || buf[end] != 0x00 ? buf : buf[1:end-1])
+
 # A field kept in a RESULT, copied once into its Julia array (rank <= 2 column-major; above, row-major memory viewed
 # in its own extents). `times` (get_params whole, lane adopt-jl-lean): a DATETIME_NS field answered by
 # `times(name, rank, extents)` in Julia's DateTime (`_param_times`), not as Int64 nanoseconds.
@@ -4621,9 +4624,9 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                                     Ptr{Int64}, Ptr{Int64}),
                                                                    result, name, pointer(buf), length(buf), -1, rows,
                                                                    cols, dtype))
-        texts = _split_texts(buf)
-        # (adapters3, wire6 W6-3: a TEXT field of rank 0 is ONE String, Sequential.layers' layer name)
-        return rank[] == 0 ? (isempty(texts) ? "" : texts[1]) : texts
+        # (adapters3, wire6 W6-3: a TEXT field of rank 0 is ONE String, Sequential.layers' layer name; whole, less its
+        # ending NUL)
+        return rank[] == 0 ? _one_text(buf) : _split_texts(buf)
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing
