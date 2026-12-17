@@ -6224,6 +6224,39 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
     return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
 
 
+def _label_c_bad_codes_text(y: MemberMatrix, n: Int, K: Int) raises -> String:
+    """LabelEncoder.inverse_transform's refusal of codes that name no class (outside 0 .. K-1, or not whole):
+    scikit-learn's ValueError words with the first five such codes in input order, written as
+    `_label_c_unseen_text` writes unseen labels (int32 / int64: their digits; float32: Python's float repr). ON THE
+    REFUSAL PATH ONLY: a serial scan that stops at the fifth bad code."""
+    var shown = String("[")
+    var count = 0
+    for i in range(n):  # refusal path: the codes up to the fifth bad one
+        if count == 5:
+            break
+        var text = String("")
+        if y.dtype == MEMBER_I32:
+            var code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)[i])
+            if code >= 0 and code < K:
+                continue
+            text = String(code)
+        elif y.dtype == MEMBER_I64:
+            var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
+            if wide >= 0 and wide < Int64(K):
+                continue
+            text = String(Int(wide))
+        else:
+            var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
+            if v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v:
+                continue
+            text = schema_float_repr(Float64(v))
+        if count > 0:
+            shown += ", "
+        count += 1
+        shown += text
+    return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
+
+
 def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
     """MultiLabelBinarizer's RAGGED INPUT: `call.x` holds each row's label count (n x 1 float32: the core's cast of
     the caller's integers) and y the m labels row after row; returns each label's row as the Float64 words the scatter
@@ -6580,9 +6613,9 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
             raise Error("TypeError: mojolearn core: LabelEncoder.inverse_transform takes int32, int64 or float codes")
         _label_c_dst(call, n, 1, est)
         if _label_c_inverse_codes(y.data, y.dtype, n, K, call[].dst.data) > 0:
-            # the door's words for a code outside the classes; audit onnx-ext: with scikit-learn's class word
-            # (inverse_transform raises ValueError there), as the C-form transform's refusal now carries
-            raise Error(String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN))
+            # a code outside 0 .. K-1 (or not whole) is never looked up: scikit-learn's ValueError, naming the codes
+            # as the transform's refusal names its labels
+            raise Error(_label_c_bad_codes_text(y, n, K))
         call[].value = 0.0
         return
     # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32
