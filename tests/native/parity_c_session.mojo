@@ -270,15 +270,27 @@ def check_pool() raises:
         var p2 = s_fill(s, ints4(1, 1, 4, 4), Float32(1))
         var q3: List[Int] = [1, 1, 2, 4, 4]
         var p3 = s_fill(s, q3, Float32(1))
-        k = _pool(p2, 2)
+        # return_indices (torch's): the values and an ids tensor of each maximum's flat index in its (N, C) plane.
+        # The ramp (i % 7) / 4 - 1/2 as a 4 x 4 plane: rows [-.5 -.25 0 .25] [.5 .75 1 -.5] [-.25 0 .25 .5]
+        # [.75 1 -.5 -.25]; the 2 x 2 windows' maxima .75 at 5, 1 at 6, 1 at 13, .5 at 11
+        k = _pool(s_ramp(s, ints4(1, 1, 4, 4)), 2)
         k.put_bool("return_indices", True)
-        refused_with(s_refusal(s, "max_pool2d", k), "return_indices=True is not supported: a Session operation returns "
-                     + "one tensor", "max_pool2d return_indices")
-        a = kw_int("x", p1)
+        var mp = call0(s, "max_pool2d", k)
+        var mp_v: List[Float64] = [0.75, 1.0, 1.0, 0.5]
+        var mp_i: List[Float64] = [5.0, 6.0, 13.0, 11.0]
+        require(same64(s_numpy(s, Int(field_values(mp, "result")[0])), mp_v), "max_pool2d return_indices values")
+        require(same64(s_numpy(s, Int(field_values(mp, "indices")[0])), mp_i), "max_pool2d return_indices indices")
+        # (1, 1, 7) ramp [-.5 -.25 0 .25 .5 .75 1], output 2: torch's windows [0, 4) and [3, 7): .25 at 3, 1 at 6
+        a = kw_int("x", s_ramp(s, ints3(1, 1, 7)))
         a.put_int("output_size", 2)
         a.put_bool("return_indices", True)
-        refused_with(s_refusal(s, "adaptive_max_pool1d", a), "return_indices=True is not supported",
-                     "adaptive_max_pool1d return_indices")
+        var ap = call0(s, "adaptive_max_pool1d", a)
+        var ap_v: List[Float64] = [0.25, 1.0]
+        var ap_i: List[Float64] = [3.0, 6.0]
+        require(same64(s_numpy(s, Int(field_values(ap, "result")[0])), ap_v),
+                "adaptive_max_pool1d return_indices values")
+        require(same64(s_numpy(s, Int(field_values(ap, "indices")[0])), ap_i),
+                "adaptive_max_pool1d return_indices indices")
         k = kw_int("x", p2)
         put_ints(k, "kernel_size", ints3(2, 2, 2))
         refused_with(s_refusal(s, "max_pool2d", k), "kernel_size must be an integer or a tuple of 2 integers, got 3 "

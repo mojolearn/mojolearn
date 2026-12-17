@@ -14,14 +14,17 @@
 # Integer words recorded with each call (the door, bindings/autograd_ops_frontend_pyapi_door.mojo,
 # reads them at UNPACK; a captured Program replays the same words):
 #   OPS_INTERPOLATE      [mode (0 nearest, 1 linear, 2 bilinear), align_corners (0, 1), recompute_scale_factor
-#                        (0, 1), size kind, size0, size1, scale kind]; floats [scale0, scale1]. A kind is 0 for
-#                        none, -1 for one value applied to every spatial axis, else the sequence's length (1, 2).
+#                        (0, 1), size kind, size0, size1, scale kind, size2]; floats [scale0, scale1, scale2]. A
+#                        kind is 0 for none, -1 for one value applied to every spatial axis, else the sequence's
+#                        length (1, 2, 3); size2 / scale2 (the third axis of a 5-D 'nearest') may be absent in a
+#                        Program recorded before them.
 #   OPS_PIXEL_SHUFFLE    [upscale_factor]
 #   OPS_PIXEL_UNSHUFFLE  [downscale_factor]
 #   OPS_PAD_MODE         [mode (1 reflect, 2 replicate), then Session.pad's pads: every axis's count before,
 #                        then every axis's count after (ONNX order)]
-# Modes with no kernel (refused by name): interpolate trilinear / bicubic / area / nearest-exact and any 5-D
-# input; pad circular and any 5-D reflection / replication.
+# interpolate's 'trilinear', 'bicubic', 'area', 'nearest-exact' and antialias are OPS_RESAMPLE's
+# (autograd/session_resample.mojo); a 5-D 'nearest' is the 3-D upsampling kernel (nn_upsample3d); pad 'circular' is
+# narrow + concat. Refused by name: 5-D reflection / replication.
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
 from autograd.rankn_api import rn_shape
@@ -72,11 +75,55 @@ def _axis_scale(kind: Int, axis: Int, spatial: Int, f0: Float32, f1: Float32) ra
     return f0 if axis == 0 else f1
 
 
+def _nearest3d[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, ints: List[Int], fs: List[Float32], recompute: Bool, size_kind: Int,
+    scale_kind: Int,
+) raises -> Tensor:
+    """interpolate(mode='nearest') of x (N, C, D, H, W): the 3-D upsampling kernel (nn_conv.mojo nn_upsample3d, the
+    Sequential upsample3d layer's and the ONNX importer's), with torch's output sizes floor(input * scale_factor)
+    and the per-axis source scales of up_scale, as the 1-D and 2-D forms above. size / scale_factor: one value for
+    every axis, or three (the third in the words' last slot)."""
+    var s = tape.shape_of(x)
+    var kind = size_kind if size_kind != 0 else scale_kind
+    if kind != -1 and kind != 3:
+        raise Error("ValueError: interpolate: " + (String("size") if size_kind != 0 else String("scale_factor"))
+                    + " must have 3 values for a 5-D input, got " + String(kind))
+    var outs = List[Int](length=3, fill=0)
+    var scales = List[Float32](length=3, fill=Float32(0))
+    for k in range(3):  # driver-loop: over the three spatial axes
+        var isize = s.d[2 + k]
+        var osize: Int
+        var sf = Float64(0)
+        if size_kind != 0:
+            if size_kind == -1:
+                osize = ints[4]
+            else:
+                if len(ints) < 8:
+                    raise Error("ops: interpolate of a 5-D input with three sizes takes 8 integers")
+                osize = ints[4 + k] if k < 2 else ints[7]
+        else:
+            var f = fs[0]
+            if scale_kind == 3:
+                if len(fs) < 3:
+                    raise Error("ops: interpolate of a 5-D input with three scale factors takes 3 floats")
+                f = fs[k]
+            if not (f > Float32(0)):
+                raise Error("ValueError: interpolate: scale_factor must be positive")
+            osize = _up_out(isize, 0, f)
+            if not recompute:
+                sf = Float64(f)
+        if osize < 1:
+            raise Error("ValueError: interpolate: the output size must be positive")
+        outs[k] = osize
+        scales[k] = up_scale(isize, osize, sf, False, True)
+    return nn_upsample3d(tape, ex, x, outs[0], outs[1], outs[2], scales[0], scales[1], scales[2], False, False)
+
+
 def session_interpolate[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, ints: List[Int], fs: List[Float32],
 ) raises -> Tensor:
-    """torch.nn.functional.interpolate for (N, C, L) ('nearest', 'linear') and (N, C, H, W) ('nearest',
-    'bilinear'): the Sequential upsample layer's forward (nn_conv_blocks.mojo, layer 65), the same output size
+    """torch.nn.functional.interpolate for (N, C, L) ('nearest', 'linear'), (N, C, H, W) ('nearest',
+    'bilinear') and (N, C, D, H, W) ('nearest', _nearest3d): the Sequential upsample layer's forward (nn_conv_blocks.mojo, layer 65), the same output size
     floor(input * scale_factor) and the same per-axis source scales (up_scale)."""
     if len(ints) < 7 or len(fs) < 2:
         raise Error("ops: interpolate takes one tensor, 7 integers and 2 floats")
@@ -92,9 +139,14 @@ def session_interpolate[E: Exec](
     if align and mode == RSZ_NEAREST:
         raise Error("ValueError: interpolate: align_corners can only be set with mode 'linear' or 'bilinear'")
     var s = tape.shape_of(x)
+    if s.ndim == 5 and mode == RSZ_NEAREST:
+        return _nearest3d(tape, ex, x, ints, fs, recompute, size_kind, scale_kind)
     if s.ndim != 3 and s.ndim != 4:
-        raise Error("ValueError: interpolate: x must be (N, C, L) or (N, C, H, W), got a " + String(s.ndim)
-                    + "-D tensor (5-D inputs and mode 'trilinear' have no kernel)")
+        if mode == RSZ_NEAREST:
+            raise Error("ValueError: interpolate: x must be (N, C, L), (N, C, H, W) or (N, C, D, H, W), got a "
+                        + String(s.ndim) + "-D tensor")
+        raise Error("ValueError: interpolate: mode 'linear' needs a 3-D input (N, C, L) and 'bilinear' a 4-D input "
+                    + "(N, C, H, W), got a " + String(s.ndim) + "-D tensor; use 'trilinear' for (N, C, D, H, W)")
     var two = s.ndim == 4
     if mode == RSZ_LINEAR and two:
         raise Error("ValueError: interpolate: mode 'linear' needs a 3-D input (N, C, L); use 'bilinear' for (N, C, H, W)")
