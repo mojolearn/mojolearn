@@ -429,6 +429,7 @@ from core.member_host_door import member_host_pending_refuse  # w2-core-b: the s
 from core.member_host_door import member_host_unfitted_first  # lane w14-core item 4: the fitted check first
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: `_fit_output_after_fit`, one fit
+from core.nan_canon import nan_canon_words, nan_canon_value_f64  # 2026-12-17: the one NaN word of what is published
 from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
 from core.member_result import member_result_form, member_result_text_labels
 from core.member_result import member_result_reshape  # lane thin4-core (D1 a): a RESULT answer in X's terms
@@ -3568,7 +3569,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # the made states minted (one mint, their holds), written (family, handle) into their dsts or the RESULT
             _state_outputs(entry, state, op, method_query, call, named.keys, named.values, n_dst, dsts, kept)
         if value != 0:
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
+            # SCORE's value: the one float64 NaN word (core/nan_canon.mojo; one compare)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = nan_canon_value_f64(call.value)
         if len(kept) == 0:
             return CAPI_NOTICED if noticed else CAPI_OK
         if x_form != 0 and op != MEMBER_OP_FIT:
@@ -6811,6 +6813,7 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
         schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1)
         src = Int(contiguous.unsafe_ptr())
     column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
+    _ = nan_canon_words(dst, wanted, count)  # the publishing pass: the one NaN word (core/nan_canon.mojo)
     _ = len(contiguous)  # read through `src` above
     _ = len(attr.owned)
     return True

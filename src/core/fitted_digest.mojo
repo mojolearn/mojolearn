@@ -17,7 +17,9 @@ every text is its UTF-8 byte count then its bytes):
             SHA-256(chunk 0) SHA-256(chunk 1) ...        32 raw bytes each
     )
 
-A field's bytes are its elements in C order, cut into chunks of
+A float field's NaN words are hashed as the one NaN word of its format
+(core/nan_canon.mojo; `identical` only), so the digest of a field holding a
+NaN is the same on every column. A field's bytes are its elements in C order, cut into chunks of
 FITTED_DIGEST_CHUNK bytes (the last one shorter; no chunk for an empty
 field). The chunk size is a constant of the format, not of the machine: the
 same fields give the same digest on any core count, device or vendor.
@@ -38,8 +40,10 @@ a few kilobytes for a model of gigabytes.
 cpu-route: an integrity digest over host bytes, outside any GPU fit,
 transform or predict; it runs only when `digest_` is read.
 """
+from std.memory import unsafe_memcpy
 from core.sha256 import Sha256
 from core.host_parallel import host_parallelize
+from core.nan_canon import nan_canon_npy_dtype, nan_canon_words_serial, nan_words_any
 from core.native_archive_write import NativeArchiveMember, archive_uint, archive_append, archive_text_bytes
 
 #: The version word of the digest: a change of the format changes it.
@@ -116,15 +120,24 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
     var addresses = List[Int]()
     var counts = List[Int]()
     var owners = List[Int]()
+    # per unit: the member dtype word of a float field and its element bytes (-1, 0 for any other field): its chunk
+    # is hashed with the one NaN word of its format (core/nan_canon.mojo), so a NaN a vendor computed into a fitted
+    # value gives the same digest on every column; the field's own words are never modified (a chunk holding a NaN
+    # is copied once and published in the copy)
+    var codes = List[Int]()
+    var widths = List[Int]()
     for i in range(n):  # driver-loop: over the model's fitted fields (chunk plan)
         starts.append(len(addresses))
         var strided = fitted_digest_strided(members[i])
+        var code = nan_canon_npy_dtype(members[i].dtype)
         var at = 0
         while at < members[i].size:  # driver-loop: over one field's chunks (plan only, no bytes read)
             var size = min(members[i].size - at, FITTED_DIGEST_CHUNK)
             addresses.append(at if strided else members[i].source + at)
             counts.append(size)
             owners.append(i if strided else -1)
+            codes.append(code)
+            widths.append(members[i].width if code >= 0 else 0)
             at += size
     starts.append(len(addresses))
     var units = len(addresses)
@@ -133,15 +146,29 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
     var cp = counts.unsafe_ptr()
     var op = owners.unsafe_ptr()
     var dp = digests.unsafe_ptr()
+    var kp = codes.unsafe_ptr()
+    var wp = widths.unsafe_ptr()
 
-    def hash_chunk(unit: Int) {imm ap, imm cp, imm op, imm dp, imm mp}:
+    def hash_chunk(unit: Int) {imm ap, imm cp, imm op, imm dp, imm mp, imm kp, imm wp}:
         var hasher = Sha256()
+        var elements = cp[unit] // wp[unit] if wp[unit] > 0 else 0
         if op[unit] < 0:
-            hasher.update(ap[unit], cp[unit])
+            if elements > 0 and nan_words_any(ap[unit], kp[unit], elements):
+                # a float chunk holding a NaN: hashed from a published copy (the field is never modified)
+                var copy = List[UInt8](length=cp[unit], fill=0)
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(copy.unsafe_ptr())),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ap[unit]), count=cp[unit])
+                _ = nan_canon_words_serial(Int(copy.unsafe_ptr()), kp[unit], elements)
+                hasher.update(Int(copy.unsafe_ptr()), cp[unit])
+                _ = copy
+            else:
+                hasher.update(ap[unit], cp[unit])
         else:
             # one chunk buffer per unit in flight, at most FITTED_DIGEST_CHUNK bytes
             var chunk = List[UInt8](length=cp[unit], fill=0)
             _digest_gather(mp[op[unit]], ap[unit], cp[unit], Int(chunk.unsafe_ptr()))
+            if elements > 0:
+                _ = nan_canon_words_serial(Int(chunk.unsafe_ptr()), kp[unit], elements)  # the gathered copy, published
             hasher.update(Int(chunk.unsafe_ptr()), cp[unit])
             _ = chunk
         var words = hasher.digest_words()
@@ -176,6 +203,8 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
     _ = addresses
     _ = counts
     _ = owners
+    _ = codes
+    _ = widths
     _ = starts
     _ = members
     return result

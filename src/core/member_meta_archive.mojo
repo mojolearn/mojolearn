@@ -147,6 +147,7 @@ other operation. Serial by nature: the walk is one recursive pass over a tree of
 memcpy.
 """
 from std.memory import bitcast, unsafe_memcpy
+from core.nan_canon import nan_canon_words  # 2026-12-17: a saved float block's NaN words, the one word
 from std.os import getenv  # audit verify-parts K6: MOJOLEARN_VERIFY_TRACE on `_save_template`'s refusal path
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
@@ -1933,7 +1934,11 @@ def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int)
         return
     var first = block.data + block.offset * block.stride * eb
     if block.stride == cols or rows == 1:
+        var at = len(w.bytes) + 8  # the block's bytes follow RAW's count word
         w.raw(first, nbytes)
+        # the saved copy of a float block with the one NaN word of its format (core/nan_canon.mojo), so two machines'
+        # saved states are equal; the member's own words are not touched. An integer block: one dtype compare
+        _ = nan_canon_words(Int(w.bytes.unsafe_ptr()) + at, block.dtype, count)
         return
     w.word(nbytes)
     # the file grown ONCE by the block's bytes (lane care-members: was one resize per row), then one copy of each row
@@ -1943,6 +1948,7 @@ def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int)
     for r in range(rows):  # driver-loop: over the rows of a strided block (one copy of each row)
         unsafe_memcpy(dest=_BytePtr(unsafe_from_address=into + r * cols * eb),
                       src=_BytePtr(unsafe_from_address=first + r * block.stride * eb), count=cols * eb)
+    _ = nan_canon_words(into, block.dtype, count)  # the saved copy: the one NaN word (as above)
     w.pad()
 
 

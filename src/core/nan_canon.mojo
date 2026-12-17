@@ -352,3 +352,75 @@ def nan_canon_rows(address: Int, dtype: Int, rows: Int, cols: Int, stride: Int) 
         hits += found[t]
     _ = found^
     return hits
+
+
+def nan_canon_words_serial(address: Int, dtype: Int, count: Int) -> Int:
+    """`nan_canon_words` on the calling thread (for a caller that is itself one task of a split: a digest chunk, a
+    saved block's rows): the same rule over `count` contiguous elements. `fast`: nothing, 0."""
+    comptime if not NAN_CANON_ON:
+        return 0
+    if address == 0 or count <= 0:
+        return 0
+    var kind = _word_kind(dtype)
+    if kind[0] < 0:
+        return 0
+    return _canon_span_of(address, kind[0], count * kind[1])
+
+
+@always_inline
+def _any_span_words[U: DType, W: Int](address: Int, n: Int, absmask: Scalar[U], inf: Scalar[U]) -> Bool:
+    """Whether any of `n` words of integer type U at `address` is a NaN of that format (read only)."""
+    var q = MutPointer[Scalar[U], MutUntrackedOrigin](unsafe_from_address=address)
+    var vm = SIMD[U, W](absmask)
+    var vi = SIMD[U, W](inf)
+    var i = 0
+    var body = n - n % W
+    while i < body:
+        if (q.unsafe_load[width=W](i) & vm).gt(vi).reduce_or():
+            return True
+        i += W
+    while i < n:
+        if (q.unsafe_load(i) & absmask) > inf:
+            return True
+        i += 1
+    return False
+
+
+def nan_words_any(address: Int, dtype: Int, count: Int) -> Bool:
+    """Whether `count` contiguous elements of member dtype `dtype` at `address` hold a NaN word of any payload
+    (read only, on the calling thread): a writer that must not modify the words it was lent (a saved model's view of
+    a fitted state, a digest chunk) copies them only when this answers True. False for a non-float dtype and in
+    `fast`."""
+    comptime if not NAN_CANON_ON:
+        return False
+    if address == 0 or count <= 0:
+        return False
+    var kind = _word_kind(dtype)
+    var n = count * kind[1]
+    if kind[0] == _F32:
+        return _any_span_words[DType.uint32, 8](address, n, UInt32(0x7FFFFFFF), UInt32(0x7F800000))
+    if kind[0] == _F64:
+        return _any_span_words[DType.uint64, 4](address, n, UInt64(0x7FFFFFFFFFFFFFFF), UInt64(0x7FF0000000000000))
+    if kind[0] == _F16:
+        return _any_span_words[DType.uint16, 16](address, n, UInt16(0x7FFF), UInt16(0x7C00))
+    if kind[0] == _BF16:
+        return _any_span_words[DType.uint16, 16](address, n, UInt16(0x7FFF), UInt16(0x7F80))
+    return False
+
+
+def nan_canon_npy_dtype(descr: String) -> Int:
+    """The member dtype word of a saved array's numpy `descr` that the publishing pass reads ('<f4', '<f8', '<f2',
+    '<c8', '<c16'), -1 for any other (integers, bools, texts, big-endian words the writer never makes)."""
+    if descr == "<f4":
+        return _F32
+    if descr == "<f8":
+        return _F64
+    if descr == "<f2":
+        return _F16
+    if descr == "<c8":
+        return _C64
+    if descr == "<c16":
+        return _C128
+    if descr == "bf16":
+        return _BF16  # core/member_digest.mojo `_dtype_word`: a bfloat16 fitted value's word
+    return -1
