@@ -44,6 +44,8 @@ def fn_verify_commands_route(table: String) raises -> FunctionRoute:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if table == _VERIFY_COMMANDS_ABI:
-        return FunctionRoute(EntryRef(member_late_entry(VERIFY_COMMANDS_LATE_KEY, "verify commands"),
-                                      entry_ref_word(m, v, _VERIFY_COMMANDS_OPERATION_COUNT)))
+        var route = FunctionRoute(EntryRef(member_late_entry(VERIFY_COMMANDS_LATE_KEY, "verify commands"),
+                                           entry_ref_word(m, v, _VERIFY_COMMANDS_OPERATION_COUNT)))
+        route.runs_calls = True
+        return route^
     raise Error("RuntimeError: mojolearn core: no verify-commands row for table '" + table + "'")

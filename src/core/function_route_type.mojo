@@ -28,6 +28,9 @@ struct FunctionRoute(Copyable, Movable):
     var or_slot: List[Int]
     var or_value: List[Int]
     var served: Bool
+    # the function runs OTHER public calls of the library (the verify commands: every lane's calls) and no device work of
+    # its own: it holds no device-work lock across them (core/function_call.mojo, the plan's `work`)
+    var runs_calls: Bool
     var refusal: String
 
     def __init__(out self, entry: EntryRef):
@@ -37,6 +40,7 @@ struct FunctionRoute(Copyable, Movable):
         self.or_slot = List[Int]()
         self.or_value = List[Int]()
         self.served = True
+        self.runs_calls = False
         self.refusal = String("")
 
     @staticmethod

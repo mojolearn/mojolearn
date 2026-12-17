@@ -42,6 +42,8 @@ in `_run` below.
 CARE: verification tools, once per call; nothing here is in a loop of the product. No state is kept.
 """
 from std.memory import unsafe_memcpy
+from core.device_work_lock import DeviceWorkHold, device_work_at
+from core.member_route_rule import MEMBER_ROUTE_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
@@ -119,10 +121,14 @@ def _run(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return verify_install_reference(t1, t2, t3)
     if operation == 10:
         return verify_identity(t1, t2, i8 if i8 > 0 else 1, i9 != 0, as_json)
-    if operation == 11:
-        return seam_verify_generation(t1, t2, t3)
-    if operation == 12:
-        return seam_verify_causal_lm(t1, t2, t3, t4, t5)
+    if operation == 11 or operation == 12:
+        # these two generate tokens through the model's own body, not through a public call, so they take the device-work
+        # lock here (core/function_rows_verify_commands.mojo `runs_calls`: this table's functions hold none)
+        var hold = DeviceWorkHold(device_work_at(MEMBER_ROUTE_VENDOR))
+        var answer = (seam_verify_generation(t1, t2, t3) if operation == 11
+                      else seam_verify_causal_lm(t1, t2, t3, t4, t5))
+        hold.give()
+        return answer^
     if operation == 13:
         return verify_graph(t1, t2, t3, as_json)
     if operation == 14:

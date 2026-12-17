@@ -1144,7 +1144,10 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         if plan.layout.outputs[i].dtype_follows >= 0:
             plan.dtype_follows = True
     # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
-    if plan.route.served:
+    # (2026-12-17) never by a function that runs other public calls: each of those takes the lock for its own device
+    # work. Held across them, a call that waits for another thread's device work never ended: verify's loopback lane (a
+    # Coordinator here, its Worker on a second thread) hung on the AMD GPU
+    if plan.route.served and not plan.route.runs_calls:
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
     # THE PROCESS LOCK (lane lock-core's design; core/process_lock.mojo): resolved here, once per function per process
     plan.process_lock = process_lock_at()
