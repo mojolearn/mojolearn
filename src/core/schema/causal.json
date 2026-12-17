@@ -303,15 +303,13 @@
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
-         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"],         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
-        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
-         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"],         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -320,8 +318,7 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
-        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
-         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -330,8 +327,7 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
-        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
-         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
+        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"],         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
       ],
       "attributes": [
@@ -361,15 +357,13 @@
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
-         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"],         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
-        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
-         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"],         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -378,8 +372,7 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
-        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
-         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -388,8 +381,7 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
-        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
-         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
+        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"],         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
       ],
       "attributes": [
@@ -421,15 +413,13 @@
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
-         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"],         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
-        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
-         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"],         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -438,8 +428,7 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
-        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
-         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -448,8 +437,7 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
-        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
-         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
+        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"],         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
       ],
       "attributes": [

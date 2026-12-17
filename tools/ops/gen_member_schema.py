@@ -545,9 +545,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 D11): the member reads the C path's aux lending of
                   # its array params packed {"aux": k} (false: such a value is refused at construction, as before)
                   "aux_lent",
-                  # lane AUDIT-W1B: Python's own TypeError when fit(X) is called without y, for a class whose fit is
-                  # INHERITED (Python names the defining class, `_GLMBase.fit()`, and its argument, `'Y'` for _PLS);
-                  # without it the core says "<Estimator>.fit() missing 1 required positional argument: 'y'"
+                  # lane AUDIT-W1B: the TypeError when fit(X) is called without y, for a fit whose y argument has
+                  # another name (`'Y'` for PLSCanonical, `'durations'` for the AFT fitters); it names the estimator
+                  # itself (checked: never a defining base class, 2026-12-16); without it the core says
+                  # "<Estimator>.fit() missing 1 required positional argument: 'y'"
                   "fit_missing_y",
                   # W2-GEN (manifest only): the public submodules the class is also exported from (audit-a3-python
                   # SN1: checked against the old layout while bindings/ exists); an estimator stated by a module-level
@@ -757,8 +758,6 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "available_kept",
                # lane wiring-rows (G12 W7): the member's per-state RESULT field names (SchemaMethod.rename_block)
                "rename_block",
-               # lane AUDIT-P3-M-FCST: the class that DEFINES an inherited method (Python's argument TypeError names it)
-               "defined_in",
                # W1C-CORE's: a method reading y whose SECOND output is lent as call.weights (audit-p3-m-xdec S2, PLS
                # transform with y); the names form of get_feature_names_out (decision (a), op "NAMES")
                "second_in_weights", "names",
@@ -2607,10 +2606,14 @@ def check_estimator(e, file_doc):
         fit = next((m for m in e["methods"] if isinstance(m, dict) and m.get("name") == "fit"), None)
         takes_y = fit is not None and any(isinstance(s, str) and s.startswith("y:") and not s.endswith("?")
                                           for s in fit.get("inputs", []))
-        if not takes_y or not re.match(r"^TypeError: [\w.]+\.fit\(\) missing 1 required positional argument: '\w+'$",
-                                       str(e["fit_missing_y"])):
-            problem(where, "fit_missing_y is Python's \"TypeError: <Owner>.fit() missing 1 required positional "
-                    "argument: '<y>'\" of a fit method taking y without '?'")
+        if not takes_y or not re.match(r"^TypeError: %s\.fit\(\) missing 1 required positional argument: '\w+'$"
+                                       % re.escape(str(e.get("name"))), str(e["fit_missing_y"])) \
+                or str(e["fit_missing_y"]).endswith("argument: 'y'"):
+            # (2026-12-16) the estimator's own name: a text naming another class (a base class such as _GLMBase, a
+            # sibling such as AutoTheta) is refused, the copy that once reached users; and only for an argument not
+            # named y (the core's own text says 'y': core/member_host_door.mojo)
+            problem(where, "fit_missing_y is \"TypeError: <this estimator>.fit() missing 1 required positional "
+                    "argument: '<name>'\" of a fit method taking y without '?', for a y argument not named 'y'")
     for j, p in enumerate(e["params"]):
         check_param(e, p, j, "%s param %s" % (where, p.get("name") if isinstance(p, dict) else j),
                     {"method": None, "params": e["params"], "pending": pending})
@@ -2863,11 +2866,6 @@ def check_method(e, m, where):
                                  or not all(isinstance(x, str) and re.match(r"^[A-Za-z_]\w*$", x)
                                             for x in m["python_unused"])):
         problem(w, "python_unused lists the Python argument names the C form leaves out (Python never reads them)")
-    if "defined_in" in m and (not isinstance(m["defined_in"], str)
-                              or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", m["defined_in"])):
-        # (the class's own name is allowed: the defining class of a method shared by a base and its subclasses, as
-        # forecast_seq.json's AutoTheta / ETS rows beside their subclasses')
-        problem(w, "defined_in is the Python class that defines this method (an identifier)")
     # W2-GEN (manifest only): Python's public name and positional keywords (audit-p3-n-mixbayes R2-F, audit-a3-python
     # SN3), the nested dict result (R2-J), the result object (STL's DecomposeResult), the square size rule
     # (audit-new-finance 2)
@@ -6051,10 +6049,8 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("second_in_weights"):
         # audit-p3-m-xdec S2 (W1C-CORE's SchemaMethod.second_in_weights): output 1 lent as call.weights
         out.append("    m%d.second_in_weights = True" % k)
-    if m.get("defined_in"):
-        # lane AUDIT-P3-M-FCST SHARED NEED 3: the defining class of an inherited method ("AutoTheta.predict() missing
-        # ..."; SchemaMethod.defined_in, W1C-CORE)
-        out.append("    m%d.defined_in = String(%s)" % (k, mojo_str(m["defined_in"])))
+    # (2026-12-16: SchemaMethod.defined_in and the schema's "defined_in" key deleted: an inherited method's refusals
+    # name the estimator the caller made, not its defining class)
     if e.get("fit_missing_y") and fit_takes_y(m):
         # lane AUDIT-W1B: Python's TypeError for an inherited fit (the estimator's "fit_missing_y"); audit-p3-m-xcl X5:
         # every FIT-op method taking y, its own name in the text (".fit()" -> ".fit_transform()")
@@ -7500,11 +7496,7 @@ def manifest_method(m):
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
     for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
-                "c_only",  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
-                # (lane fix-py-conf audit: the Python class that defines the method, _Croston / _MetaLearner: the
-                # Python template names the def by it, python_template.py `defined_in_lines`, as Python names the
-                # method in its own TypeError, the words the core's keyword view gives)
-                "defined_in"):
+                "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
         if key in m:
             out[key] = m[key]
     if "python_unused" in m:
@@ -8827,9 +8819,9 @@ def admit_cases(e):
     # the labelled case predicts the labels back and reads classes_: an estimator whose fit takes labels but that has
     # no predict (HighlyVariableGenes' batch labels, spec C32) has no such case (lane cfix-f GENERATOR NEEDS 1)
     predicts = any(m["name"] == "predict" and not m.get("c_pending") for m in e["methods"])
-    # lane sfix-ts: an inherited fit is named by its defining class, as the core's keyword view names it
-    # (core/member_schema_cache.mojo `defined_in`: Python's "_Croston.fit() got an unexpected keyword argument")
-    owner = fit.get("defined_in") or e["name"]
+    # an inherited fit is named by the estimator, as the core's keyword view names it (core/member_schema_cache.mojo
+    # `schema_method_view`, 2026-12-16: once its defining class, "_Croston.fit() got an unexpected keyword argument")
+    owner = e["name"]
     # lane core9: a fit with its own unknown-keyword words ("unknown_text") refuses in them
     unknown = (fit["unknown_text"].replace("{key}", "bogus") if fit.get("unknown_text") and not arrays_text(fit)
                else "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % owner)

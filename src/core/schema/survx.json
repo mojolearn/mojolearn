@@ -269,7 +269,7 @@
       "signature": ["alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "*", "device"],
       "words": 6,
       "fixed": {"0": 3},
-      "fit_missing_y": "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'",
+      "fit_missing_y": "TypeError: WeibullAFTFitter.fit() missing 1 required positional argument: 'durations'",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -374,7 +374,7 @@
       "signature": ["alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "*", "device"],
       "words": 6,
       "fixed": {"0": 4},
-      "fit_missing_y": "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'",
+      "fit_missing_y": "TypeError: ExponentialAFTFitter.fit() missing 1 required positional argument: 'durations'",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -479,7 +479,7 @@
       "signature": ["alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "*", "device"],
       "words": 6,
       "fixed": {"0": 5},
-      "fit_missing_y": "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'",
+      "fit_missing_y": "TypeError: LogNormalAFTFitter.fit() missing 1 required positional argument: 'durations'",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -584,7 +584,7 @@
       "signature": ["alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "*", "device"],
       "words": 6,
       "fixed": {"0": 6},
-      "fit_missing_y": "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'",
+      "fit_missing_y": "TypeError: LogLogisticAFTFitter.fit() missing 1 required positional argument: 'durations'",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],

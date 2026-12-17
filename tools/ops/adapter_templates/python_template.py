@@ -2191,32 +2191,22 @@ def class_lines(e):
     """The class's lines; while the doc table is active (lane thin6-core, item 4) its methods' docs are rows set by one
     `_set_docs` statement after the class body (`_class_body` renders the body)."""
     if _DOCS is None:
-        return _class_body(e) + defined_in_lines(e)
+        return _class_body(e)
     _DOCS.methods = []
     try:
         out = _class_body(e)
         if _DOCS.methods:
             out.append("_set_docs(%s, (%s,), _doc)" % (e["name"], ", ".join(
                 "(%r, %s, %d)" % (public, rows, indent) for public, rows, indent in _DOCS.methods)))
-        return out + defined_in_lines(e)
+        return out
     finally:
         _DOCS.methods = None
 
 
-def defined_in_lines(e):
-    """lane fix-py-conf: a method the schema says an inherited class DEFINES ("defined_in": _Croston, _MetaLearner) is
-    named by it, as Python names a method in its own TypeError ("_Croston.fit() got an unexpected keyword argument"),
-    the words the core's keyword view and the conformance cases use (gen_member_schema.py `conformance_extras`). Set
-    once at import, on the def the class body made."""
-    out = []
-    for m in e.get("methods", ()):  # driver-loop: over the class's methods (generation time)
-        owner = m.get("defined_in")
-        if not owner or m.get("protocol") is not None or "public" not in m:
-            continue
-        name = def_name(m)
-        out.append("if %r in vars(%s):" % (name, e["name"]))
-        out.append("    %s.%s.__qualname__ = %r" % (e["name"], name, "%s.%s" % (owner, name)))
-    return out
+# (2026-12-16: `defined_in_lines` deleted. It set an inherited method's __qualname__ to its defining class,
+# "_Croston.fit", so that Python's own TypeError named it as the core's keyword view did; the core now names the
+# estimator the caller made ("CrostonClassic.fit() ..."), which is the def's own qualname, and the schema's
+# "defined_in" key is gone)
 
 
 def _class_body(e):

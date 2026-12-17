@@ -72,9 +72,13 @@ def forecast_run_garch_check_finite(finite: Bool) raises:
         raise Error("GARCH: y holds a non-finite value")
 
 
-def forecast_run_garch_horizon(h: Int) -> Int:
-    """The fit's stored forecast horizon: at least one step."""
-    return max(1, h)
+def forecast_run_garch_check_horizon(h: Int, method: String) raises:
+    """A GARCH horizon (fit's stored forecast, forecast's steps ahead) is a whole number of at least one step, in the
+    schema's words (core/schema/forecast_x.json horizon "min"). A smaller value was once computed as 1 by fit and
+    read as a Python slice by forecast (0 no column, -j the last j dropped); both are refused now."""
+    if h < 1:
+        raise Error("ValueError: GARCH." + method + ": horizon must be a whole number of at least 1, got "
+                    + String(h))
 
 
 def forecast_run_garch_words(batch: Int, n: Int, h: Int, p: Int, o: Int, q: Int, constant: Bool) -> List[Int]:
