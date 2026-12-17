@@ -219,7 +219,7 @@ API_NOT_MEASURED = (
                          "2026-11-17; race_fairness.lane_class rule 1c)"),
     ("mojolearn.*ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
     ("mojolearn.*OneCycleLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
-    ("mojolearn.*Inference", "CPU host binding (inference); the board never times a CPU route (AGENTS.md)"),
+    # (the `mojolearn.*Inference` row left 2026-12-17: LanguageModelInference was deleted; one name per feature)
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
@@ -249,7 +249,7 @@ API_NOT_MEASURED = (
                                      "its family's lane"),
     ("mojolearn.*.from_pretrained", "a loader (disk-bound); the loaded model's compute is its family's lane"),
     ("mojolearn.*.load", "a loader (disk-bound); the loaded model's compute is its family's lane"),
-    ("mojolearn.*.from_file", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    # (the `mojolearn.*.from_file` row left 2026-12-17 with the host-only classes that had it)
     ("mojolearn.*.from_config", "a constructor from a config record; no compute"),
     ("mojolearn.*.parameter_registry", "a getter of the trainer's parameter names; no compute"),
     ("mojolearn.Distributed*", "multi-GPU, excluded from the single-GPU board (Andrew 2026-09-29, COVERAGE.md)"),

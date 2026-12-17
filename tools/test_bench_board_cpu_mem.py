@@ -214,7 +214,9 @@ def test_old_record_drops_every_cell_of_ours_on_the_cpu():
     assert out["races"]["trees/rf/taxi/rows=full"]["infer_cells"] == []
 
 
-def test_probe_reads_this_process():
+def test_probe_reads_this_process(monkeypatch):
+    # (torch loaded by another test of this worker would answer with its own allocator)
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
     m = probe.MemProbe("cpu")
     m.start()
     block = bytearray(32 * 1024 * 1024)
