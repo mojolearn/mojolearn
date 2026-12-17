@@ -97,13 +97,35 @@ comptime _KEY_AT = 1
 
 
 @fieldwise_init
+struct _Converted(Copyable, Movable):
+    """THE KEPT CONVERSION of one caller buffer (`resident_conversion`): the caller's buffer (`source`, `bytes`), the
+    conversion (`kind`: the admission's source dtype, target dtype and layout words; `rows` x `cols`), the WHOLE stamp
+    of the caller's words the copy was made from, the copy's finiteness verdict, whether the copy is complete
+    (`ready`: a conversion refused part way leaves it not ready), and the copy itself (owned by the scope: its address
+    never moves until the close)."""
+    var source: Int
+    var bytes: Int
+    var kind: Int
+    var rows: Int
+    var cols: Int
+    var stamp: UInt64
+    var finite: Bool
+    var ready: Bool
+    var words: List[UInt8]
+
+
+@fieldwise_init
 struct _ScopeRow(Copyable, Movable):
-    """One open caller-held scope: its handle word, the nesting depth, its floor (4-byte words), and the stamp last
-    recorded for each host address offered in it."""
+    """One open caller-held scope: its handle word, the nesting depth, its floor (4-byte words), the stamp last
+    recorded for each host address offered in it, and its kept conversions (`converted`, found by `by_key`: the
+    conversion's key word; `copies`: each kept copy's address, so a metric program puts it on first sight)."""
     var scope: Int
     var depth: Int
     var floor: Int
     var seen: Dict[Int, UInt64]
+    var converted: List[_Converted]
+    var by_key: Dict[Int, Int]
+    var copies: Dict[Int, Int]
 
 
 struct _ResidentThreads(Defaultable, Movable):
@@ -120,8 +142,9 @@ struct _ResidentThreads(Defaultable, Movable):
         self.rows = List[_ScopeRow]()
 
 
-# V2 (doors-device-audit): the thread rows became scope rows and the key / live words were added
-comptime _RESIDENT_THREADS = SharedSlot[_ResidentThreads, "MojolearnResidentThreadsV2", 2]
+# V2 (doors-device-audit): the thread rows became scope rows and the key / live words were added; V3 (2026-12-17): the
+# rows hold the scope's kept conversions
+comptime _RESIDENT_THREADS = SharedSlot[_ResidentThreads, "MojolearnResidentThreadsV3", 3]
 comptime _Words = MutPointer[Int64, MutUntrackedOrigin]
 
 
@@ -197,7 +220,8 @@ def resident_open(min_words: Int) raises -> Int:
             return open
     var scope = arena_scope_new(min_words)
     shared_slot_lock(word)
-    slot[].rows.append(_ScopeRow(scope, 1, min_words, Dict[Int, UInt64]()))
+    slot[].rows.append(_ScopeRow(scope, 1, min_words, Dict[Int, UInt64](), List[_Converted](), Dict[Int, Int](),
+                                 Dict[Int, Int]()))
     shared_slot_unlock(word)
     _ = Atomic[Int64].fetch_add(_table_words(slot) + _LIVE_AT, Int64(1))  # before the thread's mark is visible
     _ = external_call["pthread_setspecific", c_int](key, scope + 1)
@@ -320,14 +344,17 @@ comptime _SETTLE_CHANGED = 2  # seen before with another stamp (its device copie
 
 def _settled(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) raises -> Bool:
     """Whether the `words` 4-byte host words at `address` may be kept in `scope` (`_settle`)."""
-    return _settle(scope, address, words, whole, floor) != _SETTLE_NO
+    var owned = False
+    return _settle(scope, address, words, whole, floor, owned) != _SETTLE_NO
 
 
-def _settle(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) raises -> Int:
+def _settle(scope: Int, address: Int, words: Int, whole: Bool, floor: Int, mut owned: Bool) raises -> Int:
     """The `words` 4-byte host words at `address` in `scope` (a _SETTLE_* answer): at or above the floor, its stamp
     recorded (whole: `resident_stamp`; else the constant-time `resident_sample_stamp`), and every device copy of its
-    address dropped first when the stamp (it folds in the length) changed since the last offer (module note). Once
-    per offered buffer per public call."""
+    address dropped first when the stamp (it folds in the length) changed since the last offer (module note).
+    `owned`: the address is one of the scope's kept conversions (`resident_conversion`), whose address lives until
+    the close. Once per offered buffer per public call."""
+    owned = False
     if words < max(floor, 1) or address == 0:
         return _SETTLE_NO
     var stamp = resident_stamp(address, words) if whole else resident_sample_stamp(address, words)
@@ -342,6 +369,7 @@ def _settle(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) raise
     if address in slot[].rows[at].seen:
         state = _SETTLE_SAME if slot[].rows[at].seen[address] == stamp else _SETTLE_CHANGED
     slot[].rows[at].seen[address] = stamp
+    owned = address in slot[].rows[at].copies
     shared_slot_unlock(word)
     if state == _SETTLE_CHANGED:
         var dropped = arena_scope_release_address(scope, address)
@@ -430,6 +458,117 @@ def resident_scope_block(address: Int, words: Int, mut block: List[Int]) raises 
     return Int(block.unsafe_ptr())
 
 
+@fieldwise_init
+struct ResidentConversion(Copyable, Movable):
+    """`resident_conversion`'s answer: the scope's copy (`address`, 0: none, the caller converts into its own buffer
+    as outside a scope), whether it already holds the conversion of the caller's present words (`found`, with its
+    finiteness verdict `finite`), and what `resident_conversion_made` records once the caller has written it."""
+    var index: Int
+    var address: Int
+    var found: Bool
+    var finite: Bool
+    var stamp: UInt64
+
+
+def resident_conversion_none() -> ResidentConversion:
+    """No kept conversion: the caller converts into its own buffer."""
+    return ResidentConversion(-1, 0, False, False, UInt64(0))
+
+
+def resident_conversion(source: Int, source_bytes: Int, kind: Int, rows: Int, cols: Int,
+                        copy_bytes: Int) raises -> ResidentConversion:
+    """THE KEPT CONVERSION (2026-12-17). The admission converts a caller's array that the entry does not take as
+    given (float64 to float32, an integer to float, a column-major matrix to row order: core/function_call.mojo
+    `_admit_view`) into a copy of its own, ONCE PER CALL, so outside a scope every call's copy is a new buffer, and
+    inside one a metric program or a function input kept by its address was found again only when the allocator
+    happened to hand the next call's copy the same address (verify's identity.resident-scope.metric-regression passed
+    by that luck). Inside the calling thread's caller-held scope the copy is the SCOPE's, kept under the CALLER's
+    buffer (`source`, `source_bytes`), the conversion (`kind`: the source dtype, the target dtype and the layout
+    words; `rows` x `cols`) and the WHOLE stamp of the caller's words (`resident_stamp`, the content rule every
+    function input of the scope follows): the next call on the same buffer with the same words finds it (`found`:
+    no conversion, the same address), so every device copy kept by that address is found again by rule. Changed words
+    (or a conversion refused part way) are converted again into the same copy, and the copy's own stamp then drops
+    its device copies (`_settle`). The copy lives until the close; the caller's buffer is the scope's promise (THE
+    IDENTITY RULE), and an entry reads its admitted arrays and never writes them (a borrowed array is the caller's
+    own). No kept conversion (address 0): no scope, the CPU column (compile time), a copy below the floor, a source
+    that is not whole 4-byte words, another conversion under the same key word. Inside a scope: one whole stamp of
+    the caller's words and two short locks per converted array per call; outside every scope one named-slot probe
+    and one atomic load, no allocation, no lock."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return resident_conversion_none()
+    var scope = resident_active()
+    if scope == MEMBER_SCOPE_NONE or source == 0 or source_bytes <= 0 or (source_bytes & 3) != 0 or copy_bytes <= 0:
+        return resident_conversion_none()
+    var floor = _floor_of(scope)
+    if floor < 0 or copy_bytes // 4 < max(floor, 1):
+        return resident_conversion_none()
+    var stamp = resident_stamp(source, source_bytes // 4)
+    var mixed = _mix(_mix(_mix(_mix(_mix(UInt64(0x51ED270B6A3C9E2F), UInt64(source)), UInt64(source_bytes)),
+                                UInt64(kind)), UInt64(rows)), UInt64(cols))
+    var key = Int(mixed >> UInt64(1))
+    var slot = _RESIDENT_THREADS.get_or_create_ptr()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var at = _row_of(slot, scope)
+    if at < 0:
+        shared_slot_unlock(word)
+        return resident_conversion_none()
+    if key in slot[].rows[at].by_key:
+        var i = slot[].rows[at].by_key[key]
+        var same = (slot[].rows[at].converted[i].source == source and slot[].rows[at].converted[i].bytes == source_bytes
+                    and slot[].rows[at].converted[i].kind == kind and slot[].rows[at].converted[i].rows == rows
+                    and slot[].rows[at].converted[i].cols == cols
+                    and len(slot[].rows[at].converted[i].words) >= copy_bytes)
+        if not same:
+            shared_slot_unlock(word)
+            return resident_conversion_none()  # another conversion under the same key word: this call's own copy
+        var address = Int(slot[].rows[at].converted[i].words.unsafe_ptr())
+        var found = slot[].rows[at].converted[i].ready and slot[].rows[at].converted[i].stamp == stamp
+        var finite = slot[].rows[at].converted[i].finite
+        if not found:
+            slot[].rows[at].converted[i].ready = False  # written again by this call (`resident_conversion_made`)
+        shared_slot_unlock(word)
+        return ResidentConversion(i, address, found, finite, stamp)
+    shared_slot_unlock(word)
+    var words = List[UInt8](unsafe_uninit_length=copy_bytes)  # every byte is written by the caller's conversion
+    var address = Int(words.unsafe_ptr())
+    shared_slot_lock(word)
+    at = _row_of(slot, scope)  # (only this thread closes its scope: still open)
+    if at < 0:
+        shared_slot_unlock(word)
+        return resident_conversion_none()
+    var i = len(slot[].rows[at].converted)
+    # the copy moves into the row; its bytes stay where they are until the close
+    slot[].rows[at].converted.append(_Converted(source, source_bytes, kind, rows, cols, stamp, False, False, words^))
+    slot[].rows[at].by_key[key] = i
+    slot[].rows[at].copies[address] = i
+    shared_slot_unlock(word)
+    return ResidentConversion(i, address, False, False, stamp)
+
+
+def resident_conversion_made(conversion: ResidentConversion, finite: Bool) raises:
+    """The caller wrote `conversion`'s copy whole from the caller's words it was stamped from: recorded complete, with
+    its finiteness verdict (a conversion refused part way never reaches here and stays not ready). Once per converted
+    array per call inside a scope; nothing without a kept conversion."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return
+    if conversion.address == 0 or conversion.found:
+        return
+    var scope = resident_active()
+    if scope == MEMBER_SCOPE_NONE:
+        return
+    var slot = _RESIDENT_THREADS.get_or_create_ptr()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var at = _row_of(slot, scope)
+    if (at >= 0 and conversion.index >= 0 and conversion.index < len(slot[].rows[at].converted)
+            and Int(slot[].rows[at].converted[conversion.index].words.unsafe_ptr()) == conversion.address):
+        slot[].rows[at].converted[conversion.index].stamp = conversion.stamp
+        slot[].rows[at].converted[conversion.index].finite = finite
+        slot[].rows[at].converted[conversion.index].ready = True
+    shared_slot_unlock(word)
+
+
 def _metric_store_refusal(mode: Int, vendor: Int, cause: String) -> String:
     # the words of metrics/metric_store_refusal.mojo `metric_store_refusal("x_metrics", ...)` (the old door's
     # bindings/x_metrics_resident_door.mojo `metric_store_ref`), written here so the core imports no family unit
@@ -491,6 +630,35 @@ def resident_keyed_put(scope: Int, store: EntryRef, ops: ArenaStoreOps, prefix: 
     return ArenaCachePut(store_id, True)
 
 
+#: int64 labels narrowed to int32 (metrics/metrics_fn_labels.mojo `fn_i32_labels`): the table metrics' raw labels
+comptime RESIDENT_NARROW_I32_PREFIX = "metric_narrow_i32"
+#: int32 labels' signed codes (core/labels_score_encode.mojo `score_encode_signed`: silhouette's), one cache per width
+#: of the caller's labels
+comptime RESIDENT_SIGNED_I32_PREFIX = "metric_signed_i32"
+comptime RESIDENT_SIGNED_I64_PREFIX = "metric_signed_i64"
+
+
+def resident_kept_slot(program: NativeDescriptorCall, prefix: String, key_address: Int, key_words: Int,
+                       words_address: Int, n: Int) raises -> Int:
+    """THE KEPT DERIVED INPUT: inside the calling thread's open scope, the slot of the x_prep store of the metric
+    program image's tier and vendor holding the `n` 4-byte words at `words_address`, a FIXED FUNCTION (named by
+    `prefix`: one cache per function, never "x_prep") of the caller's buffer (`key_address`, `key_words` 4-byte
+    words), kept under that buffer's key (`resident_keyed_put`). The buffer is stamped WHOLE (it may be the entry's
+    own copy; a changed stamp drops every device copy of its address first, THE IDENTITY RULE), so a found slot holds
+    what the put would upload: the same words, the same bits. -1: no scope, the CPU column (compile time), below the
+    floor. Once per kept vector per call; outside every scope one named-slot probe and one atomic load."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return -1
+    var scope = resident_active()
+    if scope == MEMBER_SCOPE_NONE or key_address == 0 or words_address == 0 or n <= 0:
+        return -1
+    if not _settled(scope, key_address, key_words, True, _floor_of(scope)):
+        return -1
+    var put = resident_keyed_put(scope, _metric_store(program), arena_store_ops_transport(), prefix, key_address,
+                                 key_words, words_address, n, RESIDENT_LENT_PIN)
+    return put.store_id
+
+
 def resident_codes_slot(program: NativeDescriptorCall, key_address: Int, key_words: Int, wide: Bool,
                         codes_address: Int, n: Int) raises -> Int:
     """THE KEPT LABEL CODES (2026-12-17; the old door's resident label pair, e8b04101e1^
@@ -503,18 +671,10 @@ def resident_codes_slot(program: NativeDescriptorCall, key_address: Int, key_wor
     side's codes over its own sorted classes), and the buffer is stamped WHOLE (it may be the entry's own copy; a
     changed stamp drops every device copy of its address first, THE IDENTITY RULE), so a found slot holds what the
     put would upload: the same words, the same bits. -1: no scope, the CPU column (compile time), below the floor.
-    Once per label vector per call; outside every scope one named-slot probe and one atomic load."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return -1
-    var scope = resident_active()
-    if scope == MEMBER_SCOPE_NONE or key_address == 0 or codes_address == 0 or n <= 0:
-        return -1
-    if not _settled(scope, key_address, key_words, True, _floor_of(scope)):
-        return -1
-    var prefix = String(RESIDENT_CODES_I64_PREFIX) if wide else String(RESIDENT_CODES_I32_PREFIX)
-    var put = resident_keyed_put(scope, _metric_store(program), arena_store_ops_transport(), prefix, key_address,
-                                 key_words, codes_address, n, RESIDENT_LENT_PIN)
-    return put.store_id
+    Once per label vector per call; outside every scope one named-slot probe and one atomic load. (The one body is
+    `resident_kept_slot`.)"""
+    return resident_kept_slot(program, String(RESIDENT_CODES_I64_PREFIX) if wide else String(RESIDENT_CODES_I32_PREFIX),
+                              key_address, key_words, codes_address, n)
 
 
 def resident_input_slot(program: NativeDescriptorCall, address: Int, words: Int) raises -> Int:
@@ -563,12 +723,16 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
             continue
         if not store:
             store = Optional[EntryRef](_metric_store(program))  # once per run
-        # KEPT ON SECOND SIGHT: a metric's inputs include per-call temporaries (a fold's predictions, an entry's
-        # converted copy) whose words never come back; caching each would cost a put and device memory until the
-        # close for nothing. So an input is put only when its address comes back with the same words (the
-        # second run of the same y_true, X or weights); its first run reads it from the host as before. Same words
+        # KEPT ON SECOND SIGHT: a metric's inputs include per-call temporaries (a fold's predictions) whose words
+        # never come back; caching each would cost a put and device memory until the close for nothing. So an input
+        # is put only when its address comes back with the same words (the second run of the same y_true, X or
+        # weights); its first run reads it from the host as before. A KEPT CONVERSION of a caller's buffer
+        # (`resident_conversion`: the admission's float32 copy of a float64, integer or column-major array) is the
+        # caller's buffer by rule, its address the scope's until the close: it is put on first sight. Same words
         # either way: the same bits
-        if _settle(scope, addresses[i], sizes[i], True, floor) != _SETTLE_SAME:
+        var owned = False
+        var state = _settle(scope, addresses[i], sizes[i], True, floor, owned)
+        if state == _SETTLE_NO or (state != _SETTLE_SAME and not owned):
             continue
         var put = arena_scope_store_put(scope, store.value(), ARENA_PREFIX_X_PREP, addresses[i], sizes[i],
                                         RESIDENT_LENT_PIN)

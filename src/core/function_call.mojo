@@ -90,6 +90,8 @@ from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import entry_ref_call, entry_ref_op, entry_ref_vendor
 from core.index_base import index_base_take  # (2026-12-16) a 1-based caller's given positions to the core's 0
+# (2026-12-17) a converted array kept under the caller's buffer inside a caller-held resident scope
+from core.resident_scope import resident_conversion, resident_conversion_none, resident_conversion_made
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a function's TEXT arrays
 # lane w55-fn-verify-tables: the route's type in its own small module (the rows files import it from there)
 from core.function_route_type import FunctionRoute
@@ -1998,9 +2000,25 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     elif takes or castable:
         var target = base if takes else (MEMBER_C64 if complex_cast else spec.cast)
         var size = result_item_bytes(target)
-        var buffer = List[UInt8](unsafe_uninit_length=max(v.count() * size, 8))
-        var dst = Int(buffer.unsafe_ptr())
-        if complex_cast:
+        # (2026-12-17) THE KEPT CONVERSION (core/resident_scope.mojo `resident_conversion`): inside the calling thread's
+        # caller-held resident scope the copy is the scope's, kept under the CALLER's buffer, so the next call on the
+        # same words finds it at the same address (no conversion) and every device copy kept by that address is
+        # found again by rule. Never an in-place array (its copy is written back). Outside every scope one named-slot
+        # probe and one atomic load per converted array, no allocation, no lock; the CPU column nothing (compile time)
+        var kept = resident_conversion_none()
+        if not cast_back and v.count() > 0:
+            var kind = (base | (target << 8) | ((1 if column_major else 0) << 16)
+                        | ((1 if spec.column_major else 0) << 17) | ((1 if complex_cast else 0) << 18))
+            kept = resident_conversion(v.data, v.count() * item, kind, v.rows, cols, max(v.count() * size, 8))
+        var buffer = List[UInt8]()
+        var dst = kept.address
+        if dst == 0:
+            buffer = List[UInt8](unsafe_uninit_length=max(v.count() * size, 8))
+            dst = Int(buffer.unsafe_ptr())
+        if kept.found:
+            # the scope's copy holds the conversion of these words already (its verdict with it): nothing converted
+            finite = kept.finite
+        elif complex_cast:
             # complex128 -> complex64 once (the door converts complex128): the view read as rows x (2 x cols) float64
             # parts through the admission's float32 cast (its overflow refusal and finite verdict as for float64)
             if v.count() > 0:
@@ -2061,7 +2079,10 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                             + " holds a value outside the " + _dtype_name(target) + " range (refused, never wrapped)")
         address = dst
         dtype = target
-        held.buffers.append(buffer^)
+        if kept.address != 0:
+            resident_conversion_made(kept, finite)  # (found: nothing)
+        else:
+            held.buffers.append(buffer^)
         if cast_back and v.count() > 0:
             held.back.append(dst)
             held.back.append(target)
