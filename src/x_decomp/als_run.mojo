@@ -6,7 +6,8 @@ Philox factor draws, the one XD_ALS_FIT sweep call, the score row and the
 top-N order of `_topn`, over the typed kit (bindings/decomp_kit_run.mojo).
 Same x_decomp operations, same words, same order: the bits do not move.
 No Python (lane entangled-decompkit, 2026-11-12)."""
-from std.memory import bitcast, unsafe_memcpy
+from std.math import inf
+from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 from x_decomp.decomp_kit_run import DKit, DK_ABS, DK_ADD, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
@@ -181,7 +182,7 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
         return
     var ids_out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ids_at)
     var scores_out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores_at)
-    var neg_inf = bitcast[DType.float32](UInt32(0xFF800000))
+    var neg_inf = -inf[DType.float32]()
     if kit.use(s):
         var block = max(ALS_TOPN_ROWS_CELLS // m, 1)
         var r0 = 0

@@ -12,7 +12,6 @@ functions shared with the host entries, so the words are the host's.
   * `dev_order_small_py`: the stable ascending order of a short device
     vector, one thread per element counting the elements before it (an
     exact rank; every rank is distinct) and writing its index there."""
-from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -28,6 +27,7 @@ from x_decomp.pca_mle import (
     MLE_P, mle_base_kernel, mle_cand_kernel, mle_ll_kernel, mle_part_kernel, mle_pick_kernel, mle_prep_kernel,
     mle_scratch_words,
 )
+from std.math import inf
 
 
 def sel_slice_kernel(src: F32Ptr, dst: F32Ptr, count: Int32, op: Int32):
@@ -381,7 +381,7 @@ def rows_top_out_kernel(
         )
         if skipped:
             ids.unsafe_store(t, Float32(-1))
-            scores.unsafe_store(t, bitcast[DType.float32](UInt32(0xFF800000)))
+            scores.unsafe_store(t, -inf[DType.float32]())
         else:
             ids.unsafe_store(t, Float32(col))
             scores.unsafe_store(t, src.unsafe_load(v))
