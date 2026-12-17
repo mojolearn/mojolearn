@@ -1009,6 +1009,27 @@ def pb_field(results: List[ResultArray], name: String) raises -> List[Float64]:
     raise Error("no result field " + name + " among" + names)
 
 
+def pb_test_rows(results: List[ResultArray]) raises -> List[Float64]:
+    """The test rows of every split a splitter answered, split after split: a split's fields are "<split>.0" (its train
+    rows) and "<split>.1" (its test rows)."""
+    var rows = List[Float64]()
+    var splits = 0
+    while True:
+        var name = String(splits) + ".1"
+        var found = False
+        for i in range(len(results)):  # small-loop(two fields a split)
+            if results[i].name == name:
+                rows.extend(f64s(results[i]))
+                found = True
+                break
+        if not found:
+            break
+        splits += 1
+    if splits == 0:
+        return pb_field(results, String("0.1"))  # (raises, naming the fields there are)
+    return rows^
+
+
 def count_of(r: ResultArray) -> Int:
     """The elements of a result field (rank 0: one; a zero-width matrix: none)."""
     return r.count()

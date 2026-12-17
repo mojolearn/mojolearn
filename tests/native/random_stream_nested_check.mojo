@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEED OF EVERY NESTED FIT, THROUGH THE C FUNCTIONS (core/seed_fit_words.mojo THE RULE): a meta-estimator gives
 each fit it makes of a nested estimator given a RandomStream a seed of its own, in the order the fits would run one
 after another; a nested meta-estimator's fit is given one seed and its own fits take theirs from a RandomStream started

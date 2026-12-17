@@ -35,6 +35,13 @@ def test_bounds_by_dtype() raises:
     var dst_real = List[Int32](length=5, fill=Int32(9))
     bad = _label_c_inverse_codes(Int(real.unsafe_ptr()), MEMBER_F32, 5, 3, Int(dst_real.unsafe_ptr()))
     require(bad == 3 and dst_real[0] == 1 and dst_real[4] == 2, "float32: 1.5, NaN and 3.0 are bad")
+    # read through their addresses above: alive to here
+    _ = len(small)
+    _ = len(dst)
+    _ = len(wide)
+    _ = len(dst_wide)
+    _ = len(real)
+    _ = len(dst_real)
 
 
 def test_refusal_names_codes() raises:
@@ -57,6 +64,12 @@ def test_refusal_names_codes() raises:
     var with_nan: List[Float32] = [nan[DType.float32](), 3.0, nan[DType.float32]()]
     text = _label_c_bad_codes_text(MemberMatrix(Int(with_nan.unsafe_ptr()), 3, 1, MEMBER_F32), 3, 3)
     require(text == WORDS + "[ 3. nan]", text)
+    # read through their addresses above: alive to here
+    _ = len(codes)
+    _ = len(wide)
+    _ = len(real)
+    _ = len(mixed)
+    _ = len(with_nan)
 
 
 def test_refusal_long_lists_as_numpy() raises:
@@ -74,6 +87,9 @@ def test_refusal_long_lists_as_numpy() raises:
         many.append(Int64(c))
     text = _label_c_bad_codes_text(MemberMatrix(Int(many.unsafe_ptr()), 1200, 1, MEMBER_I64), 1200, 3)
     require(text == WORDS + "[   3    4    5 ... 1200 1201 1202]", text)
+    # read through their addresses above: alive to here
+    _ = len(thirty)
+    _ = len(many)
 
 
 def main() raises:

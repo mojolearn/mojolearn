@@ -10,7 +10,7 @@ family: the front of a split library compiles this index only. Constants and sma
 """
 
 #: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)
-comptime VERIFY_TABLE_SCHEMA_HASH = 88006339608059089
+comptime VERIFY_TABLE_SCHEMA_HASH = 98549927250383192
 comptime VERIFY_LANE_COUNT = 3706
 #: lanes 0 .. VERIFY_ESTIMATOR_LANES - 1 are estimator lanes, the rest function lanes
 comptime VERIFY_ESTIMATOR_LANES = 2632
