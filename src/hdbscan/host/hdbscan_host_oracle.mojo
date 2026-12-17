@@ -615,8 +615,8 @@ def hdbh_mutual_reachability(
         raise Error(
             "hierarchy.pairwise_distances: " + String(n_nan) + " of "
             + String(m * m) + " distance cells are NaN (a non-finite input"
-            " row, or two rows whose squared norms overflow Float32); refused"
-            " by name (DEVIATION 623, IDENTITY_PATHS row 39)"
+            " row, or two rows whose squared norms overflow Float32); remove"
+            " the non-finite rows or rescale the data"
         )
     refuse_nonfinite_host(
         mr, "hdbscan.build_mr_linkage", "mutual reachability cells", HDB_SAB_NONE
@@ -889,8 +889,8 @@ def hdbh_sparse_prim(
                 raise Error(
                     "hdbscan.build_mr_linkage: the mutual reachability weight"
                     " of rows " + String(cur) + " and " + String(ch_bad[c])
-                    + " is NaN or infinite; refused by name (DEVIATION 623 /"
-                    " 1607, IDENTITY_PATHS row 39)"
+                    + " is NaN or infinite; remove the non-finite rows or"
+                    " rescale the data"
                 )
             var u = ch_arg[c]
             if u < 0:
@@ -1277,7 +1277,8 @@ def hdbh_fit(
             "hdbscan.build_mr_linkage: n_rows=" + String(m) + " > "
             + String(HDBH_PAIRWISE_MAX_ROWS)
             + "; the dense mutual reachability graph is m * m cells (the"
-            " dense arm was asked for by name; auto takes DEVIATION 1620)"
+            " dense arm was asked for by name); pass graph=0 (the default),"
+            " which takes the sparse arm"
         )
     if not (alpha > Float32(0.0)) or alpha > HDBH_FLOAT32_MAX:
         raise Error(

@@ -255,7 +255,7 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
                 and p.criterion != RF_LOGRANK):
             raise Error(
                 "rf host: split criterion " + String(p.criterion)
-                + " has no arm in the classification objective (DEVIATION 407)"
+                + " is not a classification criterion; pass GINI, ENTROPY or LOGRANK"
             )
     else:
         if (
@@ -267,7 +267,7 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
         ):
             raise Error(
                 "rf host: split criterion " + String(p.criterion)
-                + " has no arm in the regression objective (DEVIATION 407)"
+                + " is not a regression criterion; pass MSE, POISSON, GAMMA or INVERSE_GAUSSIAN"
             )
 
 
@@ -635,7 +635,7 @@ def host_pinned_reduce(mut threads: List[HostSplit], tpb: Int) raises -> HostSpl
     steps over those 32 lanes."""
     comptime L = RF_PINNED_LANES
     if tpb % L != 0:
-        raise Error("rf host: the pinned split reduction needs TPB % 32 == 0 (DEVIATION 404)")
+        raise Error("rf host: the pinned split reduction needs TPB % 32 == 0; pass a thread count that is a multiple of 32")
     var n_groups = tpb // L
     for g in range(n_groups):
         var off = L // 2

@@ -409,7 +409,7 @@ def svd_of_r[
             + String(tolerance)
             + ". The remedy is more sweeps, the same one cuSOLVER's syevj"
             " has. An unconverged decomposition is not returned as if it"
-            " were one; see DEVIATION 590."
+            " were one; check the input for NaN or infinity."
         )
 
 

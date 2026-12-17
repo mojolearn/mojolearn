@@ -200,8 +200,7 @@ def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
                     + String(i)
                     + ", "
                     + String(j)
-                    + "]; refused by name before any launch (IDENTITY_PATHS"
-                    " row 39)"
+                    + "]; remove or impute it first"
                 )
             if v > Float32(3.4028234663852886e38) or v < Float32(
                 -3.4028234663852886e38
@@ -244,7 +243,7 @@ def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
                     + " upper 0x"
                     + chol_host_hex32_bits(up)
                     + ", relative difference exceeds CHOL_SYM_REL_TOL"
-                    " (2^-20). DEVIATION 1638"
+                    " (2^-20); pass a symmetric matrix"
                 )
 
 
@@ -537,7 +536,7 @@ def chol_host_solve(
             + String(factor.info - 1)
             + " onward of the factor are unfinished and solving against"
             " them returns infinities that look like numbers. Add a ridge"
-            " (DEVIATION 1637) or fix the matrix. DEVIATION 1634"
+            " or fix the matrix."
         )
     var n = factor.n
     if nrhs <= 0:
@@ -562,7 +561,7 @@ def chol_host_solve(
                 "cholesky_solve_host: the right-hand side contains NaN at"
                 " flat index "
                 + String(i)
-                + "; refused by name (DEVIATION 1638)"
+                + "; remove or impute it first"
             )
     var x = b.copy()
     chol_host_trsm_lower(factor.l, x, n, nrhs)

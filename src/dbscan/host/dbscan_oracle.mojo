@@ -712,10 +712,8 @@ def host_dbscan_fit(
             "dbscan: metric code " + String(metric) + " is served by"
             " the BRUTE_FORCE arm only. The ball cover's landmark radii and"
             " its triangle-inequality bounds are computed as Euclidean"
-            " distances in neighbors/impl/ball_cover/ (common.mojo"
-            " eps_dist_sq; registers.mojo:280, :422, :547), so an L1 query"
-            " needs an L1 index that lane has not built yet. Pass"
-            " algorithm='brute'."
+            " distances, so an L1 query needs an L1 index, which does not"
+            " exist yet. Pass algorithm='brute'."
         )
     if not sparse_rbc_mode and n_rows * n_rows >= Int(MAX_LABEL):
         raise Error(

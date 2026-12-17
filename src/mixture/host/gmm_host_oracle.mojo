@@ -218,8 +218,8 @@ def gmmh_validate_params(params: GmmHostParams, n_samples: Int) raises:
             + " exceeds n_samples="
             + String(n_samples)
             + ". Every component would need at least one point to have a"
-            " covariance at all, so the fit is guaranteed to collapse"
-            " (DEVIATION 1723)"
+            " covariance at all, so the fit is guaranteed to collapse;"
+            " pass n_components <= n_samples"
         )
     if params.max_iter < 0:
         raise Error(
@@ -278,7 +278,7 @@ def gmmh_validate_data(x: List[Float32], n_samples: Int, n_features: Int) raises
                 + String(i // n_features)
                 + " column "
                 + String(i % n_features)
-                + "; refused by name before any upload (DEVIATION 1738)"
+                + "; remove or impute it first"
             )
         var u = bitcast[DType.uint32](v) & UInt32(0x7FFFFFFF)
         if u == UInt32(0x7F800000):
@@ -289,7 +289,7 @@ def gmmh_validate_data(x: List[Float32], n_samples: Int, n_features: Int) raises
                 + String(i % n_features)
                 + " ("
                 + gmmh_hex32(v)
-                + "); refused by name before any upload (DEVIATION 1738)"
+                + "); remove or impute it first"
             )
 
 

@@ -228,9 +228,8 @@ def host_qr_factor(mut a: List[Float32], n_rows: Int, n_cols: Int) raises -> Lis
             + String(n_rows)
             + " x "
             + String(n_cols)
-            + ". The route for a wide matrix is an LQ factorization of the"
-            " transpose, which this file does not carry; see DEVIATION 593"
-            " in decomposition/impl/linalg/detail/svd_full.mojo"
+            + ". A wide matrix is not factored here; pass its transpose, whose QR factorization is the"
+            " LQ factorization of the matrix"
         )
     var ns = host_qr_slice_count(n_rows, n_cols)
     var nn = n_cols * n_cols
@@ -360,7 +359,7 @@ def host_pca_full_validate(n_rows: Int, n_cols: Int, n_components: Int) raises:
             raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
         raise Error(
             "pca_fit_full on the CPU: the wide route (n_rows < n_cols, the"
-            " transposed QR of DEVIATION 593) has no host restatement, so a "
+            " transposed QR) has no CPU form, so a "
             + String(n_rows)
             + " x "
             + String(n_cols)
@@ -395,7 +394,7 @@ def host_pca_fit_full(
             + String(Float32(JACOBI_TOL))
             + ". The remedy is more sweeps, the same one cuSOLVER's syevj"
             " has. An unconverged decomposition is not returned as if it"
-            " were one; see DEVIATION 590."
+            " were one; check the input for NaN or infinity."
         )
     var vecs32 = svd.v.copy()
     host_sign_flip(vecs32, n_cols)

@@ -108,7 +108,7 @@ def gpr_host_predict_cov(
     if info != 0:
         raise Error(
             "gpr_predict_cov_host: refusing to predict from a FAILED fit"
-            " (info=" + String(info) + "). DEVIATION 1634"
+            " (info=" + String(info) + "). Refit with a larger alpha."
         )
     if n_star <= 0:
         raise Error("gpr_predict_cov_host: n_star must be positive, got " + String(n_star))

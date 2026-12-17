@@ -179,14 +179,14 @@ def kmh_validate_matrix(
         if v != v:
             raise Error(
                 what + ": NaN at flat index " + String(i)
-                + "; refused by name (DEVIATION 1686)"
+                + "; remove or impute it first"
             )
         if v > Float32(3.4028234663852886e38) or v < Float32(
             -3.4028234663852886e38
         ):
             raise Error(
                 what + ": infinity at flat index " + String(i)
-                + "; refused by name (DEVIATION 1686)"
+                + "; remove or impute it first"
             )
 
 
@@ -195,7 +195,8 @@ def kmh_validate_kernel(
 ) raises:
     """The device's five kernel kinds and polynomial degree contract."""
     if kernel == KMH_KERNEL_PRECOMPUTED:
-        raise Error(what + ": kernel='precomputed' is refused by name (DEVIATION 1683)")
+        raise Error(what + ": kernel='precomputed' is not accepted here; pass X and a"
+                    + " kernel name")
     if kernel < 0 or kernel > KMH_KERNEL_ADDITIVE_CHI2:
         raise Error(what + ": unknown kernel value " + String(kernel))
     if kernel == KMH_KERNEL_POLYNOMIAL:
@@ -448,7 +449,7 @@ def kmh_kernel_ridge_fit(
         raise Error(
             "kernel_ridge_fit_host: alpha must be non-negative, got a"
             " negative value. scikit-learn's own parameter constraint is"
-            " Interval(Real, 0, None, closed='left'). DEVIATION 1686"
+            " Interval(Real, 0, None, closed='left'). Pass alpha >= 0."
         )
     var k = x.copy() if precomputed else kmh_kernel_matrix(kernel, degree, gamma, coef0, x, x, n, n, d)
     if weighted:
@@ -476,7 +477,7 @@ def kmh_kernel_ridge_fit(
             + kmh_kernel_name(kernel)
             + ", n_samples="
             + String(n)
-            + ". THE CLOSURE IS alpha: raise it (DEVIATION 1662)"
+            + ". Raise alpha."
         )
     var dual = chol_host_solve(f, kmh_scale_rows(y, sw, n, t) if weighted else y.copy(), t)
     _ = f^
@@ -733,12 +734,12 @@ def kmh_rbf_sampler_fit(
             "rbf_sampler_fit_host: n_components must be positive, got "
             + String(q)
             + ". scikit-learn's constraint is Interval(Integral, 1, None,"
-            " closed='left'). DEVIATION 1686"
+            " closed='left')."
         )
     if gamma != gamma or not (gamma > Float32(0.0)):
         raise Error(
             "rbf_sampler_fit_host: gamma must be POSITIVE; got a value that"
-            " is not greater than zero. DEVIATION 1686"
+            " is not greater than zero. Pass gamma > 0."
         )
     var sigma = km_weight_sigma(gamma)
     var scale = km_feature_scale(q)
