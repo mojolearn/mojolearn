@@ -116,7 +116,8 @@ ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "cluste
 SPECIAL_VALUES = ("array",)
 NUMBERS = {"inf": "_INF", "-inf": "-_INF", "nan": "_NAN"}
 
-# a method's docstring by its Python name (any other: GENERIC_DOC)
+# a method's docstring by its Python name, for a method without its own "doc" (gen_member_schema.py reads these keys:
+# a method with neither is refused there)
 METHOD_DOCS = {
     "fit": "Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or "
            "class labels `y`. Returns the estimator.",
@@ -134,13 +135,14 @@ METHOD_DOCS = {
     "decision_function": "The decision function of the fitted estimator for the rows of `X`.",
     "score_samples": "The score of each row of `X` under the fitted estimator.",
 }
-GENERIC_DOC = "The fitted estimator's `%s`: the core runs it and returns its output."
+# (2026-12-16: GENERIC_DOC deleted, "The fitted estimator's `<name>`: the core runs it and returns its output.": every
+# method has its own "doc" or a standard name, gen_member_schema.py `check_method` refuses any other)
 
 
 def method_lead(m, public):
     """The first paragraph of a method's docstring: the method's own text (the schema's method "doc"), else the text
-    of its standard name (METHOD_DOCS), else GENERIC_DOC."""
-    return m.get("doc") or METHOD_DOCS.get(public, GENERIC_DOC % public)
+    of its standard name (METHOD_DOCS; the generator refuses a method with neither)."""
+    return m.get("doc") or METHOD_DOCS[m.get("public", public)]
 INPUT_DOCS = {
     "X": "X : array-like of shape (n_samples, n_features)\n    Passed to the core as it is when it is a dense float32, "
          "float64, int32 or int64 array (C or Fortran order); anything else is converted once.",

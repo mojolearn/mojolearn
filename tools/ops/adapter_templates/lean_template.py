@@ -169,8 +169,12 @@ METHOD_DOCS = {
     "score": "The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves "
              "it, the estimator's own score elsewhere.",
     "decision_function": "The decision function of the fitted model for the rows of `X`.",
+    "predict_log_proba": "The log of the probability of each class (columns in the order of `classes_`).",
+    "score_samples": "The score of each row of `X` under the fitted model.",
 }
-GENERIC_DOC = "Python's `%s.%s`: the core runs it and returns its output."
+# (2026-12-16: GENERIC_DOC deleted, "Python's `<class>.<name>`: the core runs it and returns its output.": every method
+# has its own "doc" or a standard name of python_template.METHOD_DOCS, which these keys cover; gen_member_schema.py
+# `check_method` refuses any other)
 
 
 class Refused(Exception):
@@ -701,7 +705,7 @@ def method_doc(e, m):
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
     # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name)
-    return doc((m.get("doc") or METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname))) + method_forms_doc(m) + table_doc(e, m) + split
+    return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
                + note)
 
 

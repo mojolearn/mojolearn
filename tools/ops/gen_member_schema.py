@@ -2517,6 +2517,25 @@ METHOD_DOC_STATUS_RE = re.compile(r"\b(todo|fixme|not implemented|not yet implem
                                   r"for now|work in progress|unverified)\b", re.I)
 
 
+_STANDARD_METHOD_NAMES = []
+
+
+def standard_method_names():
+    """The method names with a standard text: the keys of METHOD_DOCS in adapter_templates/python_template.py, read
+    once from its source (ast, no import: the template's package is the adapters' generator), so the generator and the
+    templates share one list."""
+    if not _STANDARD_METHOD_NAMES:
+        import ast
+        path = Path(__file__).resolve().parent / "adapter_templates" / "python_template.py"
+        for node in ast.parse(path.read_text()).body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "METHOD_DOCS"
+                                                    for t in node.targets):
+                _STANDARD_METHOD_NAMES.extend(sorted(ast.literal_eval(node.value)))
+        if not _STANDARD_METHOD_NAMES:
+            raise SystemExit("gen_member_schema: no METHOD_DOCS in %s" % path)
+    return _STANDARD_METHOD_NAMES
+
+
 def check_method_doc(doc, where):
     """A method's "doc" (2026-12-16): its user documentation, carried by the manifest to every adapter (Python's
     docstring, Julia's and R's method lines, the doc comments of the typed languages); the core library holds none of
@@ -2812,6 +2831,10 @@ def check_method(e, m, where):
     check_unknown_text(m, w)  # lane core9
     if "doc" in m:
         check_method_doc(m["doc"], w)
+    elif "c_pending" not in m and m.get("python_name", m.get("name")) not in standard_method_names():
+        # (2026-12-16) every public method has its own text unless its name has the standard one
+        problem(w, "has no doc and %r has no text in adapter_templates/python_template.py METHOD_DOCS: write the "
+                "method's \"doc\" (what it does, takes, returns and raises)" % m.get("python_name", m.get("name")))
     if "admit" in m and "inputs" not in m:
         # lane wire-gen (C59): an admit method takes no X-shaped input; its data is its array block (C54)
         m["inputs"] = []
