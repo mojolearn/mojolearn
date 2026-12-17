@@ -193,7 +193,7 @@ def fixture(unit: Int) raises:
             except e:
                 require(String(e) == "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs"
                         + " linkage='single' with metric='euclidean' or 'l2', the only settings with a predict rule (the"
-                        + " cluster of the nearest training row, DEVIATION 2740); fit with"
+                        + " cluster of the nearest training row); fit with"
                         + " AgglomerativeClustering(linkage='single', prediction_data=True), or leave prediction_data=False",
                         "prediction_data refusal wording")
     elif unit == 12:

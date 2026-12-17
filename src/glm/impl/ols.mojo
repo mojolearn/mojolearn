@@ -337,15 +337,13 @@ def ols_fit_weighted_traced(
 
     if fit_intercept:
         raise Error(
-            "olsFit: fit_intercept is not implemented. It needs preProcessData and"
-            " postProcessData from cuml glm/preprocess.cuh; see"
-            " glm/NOT_IMPLEMENTED.tsv. python/mojolearn/linear_model.py"
-            " centers X and y on the HOST instead (DEVIATION 517)"
+            "olsFit: fit_intercept is not implemented at this layer; center X"
+            " and y before the call (the LinearRegression estimator does)"
         )
     if normalize:
         raise Error(
-            "olsFit: normalize is not implemented, and theirs is only reachable"
-            " with fit_intercept; see glm/NOT_IMPLEMENTED.tsv"
+            "olsFit: normalize is not implemented, and cuML's is only reachable"
+            " with fit_intercept; scale the columns before the call"
         )
     if has_sample_weight and len(sample_weight) < n_rows:
         raise Error(
@@ -422,8 +420,7 @@ def ols_fit_weighted_traced(
             " because it never forms a Gram matrix and so never squares the"
             " condition number. The two shapes cuML's own dispatch forces to"
             " it (n_cols > n_rows, n_cols == 1) do NOT refuse here: they take"
-            " lstsq_min_norm and lstsq_eig (DEVIATIONS 550, 551). See"
-            " glm/NOT_IMPLEMENTED.tsv"
+            " lstsq_min_norm and lstsq_eig. Pass algo 1 (lstsq_eig)."
         )
     elif selected_algo == OLS_ALGO_QR:
         raise Error(

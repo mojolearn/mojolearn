@@ -388,7 +388,7 @@ def archive_save_agglomerative(plan: MemberPlan, record: MemberSchemaRecord,
     var linkage = _given_text(record, String("linkage"))
     var metric = _given_text(record, String("metric"))
     var refusal = ("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=" + schema_repr_text(linkage)
-        + ", metric=" + schema_repr_text(metric) + " has no predict rule to save (DEVIATION 2740); only "
+        + ", metric=" + schema_repr_text(metric) + " has no predict rule to save; only "
         + "linkage='single' with metric='euclidean' or 'l2' saves")
     if linkage != "single":
         raise Error(refusal)

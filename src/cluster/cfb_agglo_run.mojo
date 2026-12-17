@@ -33,7 +33,7 @@ comptime AGGLO_CLUSTER_MINKOWSKI = 2.0
 #: (DEVIATION 2740 is single linkage's nearest-training-row criterion), so both texts name the supported setting.
 comptime AGGLO_PREDICT_RULE_TEXT = (
     "NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with metric='euclidean'"
-    " or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION 2740); fit with"
+    " or 'l2' has a predict rule (the cluster of the nearest training row); fit with"
     " AgglomerativeClustering(linkage='single', prediction_data=True) to predict"
 )
 comptime AGGLO_NO_PREDICTION_DATA_TEXT = (
@@ -47,8 +47,8 @@ comptime AGGLO_NO_PREDICTION_DATA_TEXT = (
 #: prediction_data's refuse_when, the same words). Before: accepted; the fit kept no rows and predict / save refused.
 comptime AGGLO_PREDICTION_DATA_RULE_TEXT = (
     "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs linkage='single' with"
-    " metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest training row,"
-    " DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave"
+    " metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest training row);"
+    " fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave"
     " prediction_data=False"
 )
 

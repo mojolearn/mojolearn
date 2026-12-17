@@ -438,7 +438,7 @@ def _predict(slot: _Slot, call: _Call) raises:
         # `dbscan_predict_components`).
         raise Error("mojolearn DBSCAN.predict: prediction data was not stored. Fit with "
                     + "DBSCAN(prediction_data=True), which keeps the core samples this "
-                    + "rule needs (DEVIATION 2740)")
+                    + "rule needs")
     var x = _dbscan_rows(slot, call, False)
     try:
         _predict_rows(slot, call, x)

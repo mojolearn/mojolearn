@@ -400,15 +400,13 @@ def ridge_fit_traced(
         raise Error("ridgeFit: number of rows cannot be less than two")
     if fit_intercept:
         raise Error(
-            "ridgeFit: fit_intercept is not implemented at this layer. It needs"
-            " preProcessData and postProcessData from cuml glm/preprocess.cuh;"
-            " python/mojolearn/linear_model.py centers on the host instead"
-            " (DEVIATION 517's note). See glm/NOT_IMPLEMENTED.tsv"
+            "ridgeFit: fit_intercept is not implemented at this layer; center X"
+            " and y before the call (the Ridge estimator does)"
         )
     if normalize:
         raise Error(
-            "ridgeFit: normalize is not implemented, and theirs is only reachable"
-            " with fit_intercept; see glm/NOT_IMPLEMENTED.tsv"
+            "ridgeFit: normalize is not implemented, and cuML's is only reachable"
+            " with fit_intercept; scale the columns before the call"
         )
     if alpha < Float32(0.0):
         # `ridge.pyx:296-297`: "alpha must be non-negative". Their C++ layer

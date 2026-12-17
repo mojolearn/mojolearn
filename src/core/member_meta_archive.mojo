@@ -1033,7 +1033,7 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
                                                                  cluster/archive_member_cluster.mojo (fit without
                                                                  prediction_data)
       HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
-      AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save (DEVIATION 2740)
+      AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save
                                                                  cluster/archive_member_cluster.mojo
       GaussianMixture.save: the model file holds a fit of the default options only (WIRING fix-classical AUDIT: 2 lanes)
                                                                  cluster/archive_member_cluster.mojo `archive_save_gmm`
@@ -1055,7 +1055,7 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
             return True
     if name == "AgglomerativeClustering":
         if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
-                and words.find(" has no predict rule to save (DEVIATION 2740); ") >= 0):
+                and words.find(" has no predict rule to save; ") >= 0):
             return True
     if name == "GaussianMixture":
         if words.startswith("NotImplementedError: mojolearn GaussianMixture.save: the model file holds a fit of the "
