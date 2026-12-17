@@ -445,10 +445,10 @@ def check_matrix_rows() raises:
     if amd_sync == SYNC_LANE:
         raise Error(
             "sub_byte_layout_gate FAIL: the "
-            + column_name(COLUMN_AMD) + " column claims a 32-lane write-turn"
+            + column_name(COLUMN_AMD) + " column claims a 32-wide write-turn"
             " sync on a " + String(column_lane_width(COLUMN_AMD))
-            + "-wide wave. The LAYOUT is width-independent; the SYNC is not,"
-            + " and DEVIATION 1947 says so in as many words"
+            + "-wide wave. The LAYOUT is width-independent; the SYNC is not:"
+            + " the AMD column needs the 64-wide sync"
         )
     print(
         "  matrix rows: layout constant "
@@ -474,7 +474,7 @@ def check_sub_byte_layout() raises:
     check_hist2_shared_allocation()
     print(
         "sub_byte_layout_gate OK: four arms live, three sabotage arms failed"
-        " as required (DEVIATION 1947)"
+        " as required"
     )
 
 

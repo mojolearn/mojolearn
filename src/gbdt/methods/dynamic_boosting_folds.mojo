@@ -554,7 +554,7 @@ def create_folds(
         iterations += 1
         if iterations > max_iterations:
             raise Error(
-                "DEVIATION 112: CreateFolds ran "
+                "CreateFolds ran "
                 + String(iterations)
                 + " growth passes over "
                 + String(sample_count)

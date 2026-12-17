@@ -312,7 +312,7 @@ def _logits_forward(
 
 def _raise_nonfinite_logit(i: Int) raises:
     raise Error("byte LM logits: non-finite logit at flat index " + String(i)
-                + " REFUSED (NaN payloads are vendor-shaped, IDENTITY_PATHS row 39)")
+                + "; the training diverged: lower the learning rate or check the inputs")
 
 
 def _logits_forward_into(

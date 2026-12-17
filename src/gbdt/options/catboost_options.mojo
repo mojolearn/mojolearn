@@ -832,10 +832,10 @@ struct CatBoostOptions(Copyable, Movable):
         if self.grow_policy == GROW_SYMMETRIC and self.min_data_in_leaf != 1:
             raise Error(
                 "min_data_in_leaf does nothing under SymmetricTree: CatBoost"
-                " itself ignores it there (greedy_search_helper.cpp:685) and"
-                " the symmetric score kernel applies no minimum-count test,"
-                " so it is refused rather than accepted and discarded; it is"
-                " live under Depthwise and Lossguide (DEVIATION 259)"
+                " itself ignores it there and the symmetric score kernel"
+                " applies no minimum-count test, so it is refused rather than"
+                " accepted and discarded; leave it at 1, or use it with"
+                " grow_policy Depthwise or Lossguide"
             )
         # The three boosting options, all honored. `boost_from_average`
         # (IMPLEMENTED 2026-08-22) is validated against the losses whose

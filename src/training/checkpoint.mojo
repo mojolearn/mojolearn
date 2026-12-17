@@ -1237,10 +1237,10 @@ def read_checkpoint_bytes(var raw: List[UInt8], path: String) raises -> Checkpoi
                 + String(k)
                 + " calls itself param_id "
                 + String(pid)
-                + ". **`param_id` IS the index and its ascending order is the"
-                + " optimizer's cross-tensor summation order** (DEVIATION"
-                + " 1550); a table out of order is a table that would be read"
-                + " into the wrong tensors."
+                + ". param_id is the index and its ascending order is the"
+                + " optimizer's cross-tensor summation order; a table out of"
+                + " order would be read into the wrong tensors. Number the"
+                + " entries 0, 1, 2, ... in order."
             )
         if cnt < 1:
             raise Error(

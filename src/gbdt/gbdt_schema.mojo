@@ -1291,9 +1291,9 @@ def _multi_target_refusals(v: List[SchemaValue]) raises:
             + "binarization reads one target per row")
     if _truthy(v[_BFA]):
         raise Error("NotImplementedError: mojolearn: boost_from_average=True with loss="
-            + _repr(loss) + " is not carried: its StartingPoint is "
-            + "per-dimension (optimal_const_for_loss.h:230-239) and "
-            + "this model's bias is one value (DEVIATION 5951)")
+            + _repr(loss) + " is not supported: that loss's starting point is "
+            + "one value per dimension and this model's bias is one value; "
+            + "pass boost_from_average=False")
 
 
 def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

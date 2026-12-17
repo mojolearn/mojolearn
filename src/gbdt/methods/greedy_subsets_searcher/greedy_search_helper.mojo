@@ -2398,7 +2398,7 @@ def launch_one_byte_arms[level_quant: Bool, group_width: Bool, fused_all: Bool](
     comptime if level_quant:
         if not qstats.__bool__():
             raise Error(
-                "DEVIATION 2580 is compiled in and no Int32 plane was passed"
+                "the level-quantized histogram build is compiled in and no Int32 plane was passed"
             )
         # a var handle: `unsafe_ptr` takes a mutable receiver (core/gemm.mojo)
         var qplane = qstats.value()
@@ -2412,7 +2412,7 @@ def launch_one_byte_arms[level_quant: Bool, group_width: Bool, fused_all: Bool](
                 pi = i
         if pi < 0:
             raise Error(
-                "DEVIATION 2581 is compiled in and one-byte block "
+                "the grouped one-byte histogram build is compiled in and one-byte block "
                 + String(block_index) + " has no width plan"
             )
         ref plan = width_plans[pi]
@@ -5503,7 +5503,7 @@ def finish_synchronized_symmetric_tree(
     var covered_rows = Int(workspace.h_cover.unsafe_ptr().unsafe_load(0))
     if covered_rows != n_rows:
         raise Error(
-            "DEVIATION 2002: refusing to return this tree -- the final leaf"
+            "refusing to return this tree -- the final leaf"
             " partitions cover " + String(covered_rows) + " of "
             + String(n_rows) + " rows across " + String(n_live)
             + " leaves (level-synchronized driver). Either the device stopped"
@@ -6725,7 +6725,7 @@ def run_tree_layout_traced[
     var canary_read = h_wbf.unsafe_ptr().unsafe_load(max_depth)
     if canary_read != canary_expect:
         raise Error(
-            "DEVIATION 2002: refusing to return this tree -- the device"
+            "refusing to return this tree -- the device"
             " did not execute the fit's command stream (per-tree canary"
             " read back " + String(canary_read) + " where "
             + String(canary_expect) + " was required; the poison value "
@@ -6745,7 +6745,7 @@ def run_tree_layout_traced[
     for i in range(max_depth):  # small-loop(max_depth: tree levels): dead-device poison check per winner
         if h_wbf.unsafe_ptr().unsafe_load(i) == DEAD_DEVICE_POISON:
             raise Error(
-                "DEVIATION 2002: refusing to return this tree -- the"
+                "refusing to return this tree -- the"
                 " one drain of the tree delivered no winner record for"
                 " level " + String(i) + " (the host-side poison"
                 " survived the copy). Dead/saturated-device signature;"
@@ -6932,7 +6932,7 @@ def run_tree_layout_traced[
     var covered_rows = Int(h_cover.unsafe_ptr().unsafe_load(0))
     if covered_rows != n_rows:
         raise Error(
-            "DEVIATION 2002: refusing to return this tree -- the fit"
+            "refusing to return this tree -- the fit"
             " produced an empty or non-covering model: the final leaf"
             " partitions cover " + String(covered_rows) + " of "
             + String(n_rows) + " rows across " + String(n_live)

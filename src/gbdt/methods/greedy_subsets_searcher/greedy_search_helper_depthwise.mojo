@@ -4134,7 +4134,7 @@ def fit_non_symmetric_tree[
                             String("leaf ")
                             + String(left_id)
                             + " has a defined best split but no stored"
-                            " winning cell (DEVIATION 1901 bookkeeping)"
+                            " winning cell (an internal bookkeeping fault; please report it)"
                         )
                     h_win_cells.unsafe_ptr().unsafe_store(
                         i, UInt32(Int(best_cells[left_id]))

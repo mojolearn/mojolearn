@@ -65,7 +65,7 @@ and every canary-writing launch (leg 1's per-tree kernel, leg 3's
 helper kernel) plus leg 2's final-loss copy compiles out -- the exact
 dead-device signature, faked: the device is fine, but the witnesses the
 checks demand never arrive. An armed run of ANY gated fit must FAIL
-with a "DEVIATION 2002" error for the gate to pass; an armed run that
+with a "refusing to return this ..." error for the gate to pass; an armed run that
 returns a model means the validation is not wired. By construction the
 armed verdict is deterministic (the only writer of the witnessed word
 is compiled out; the expectation is fresh per call) and the arm
@@ -160,7 +160,7 @@ def assert_device_alive(ctx: DeviceContext, where: String) raises:
                 "the reset value 0 -- the canary kernel never executed ("
             )
         raise Error(
-            "DEVIATION 2002: refusing to return this model -- the device"
+            "refusing to return this model -- the device"
             " did not execute the fit's command stream ["
             + where
             + "]. The end-of-fit canary read back " + observed

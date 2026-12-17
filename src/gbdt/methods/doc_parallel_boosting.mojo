@@ -3544,7 +3544,7 @@ struct SymDeviceRounds(LoopStep, Movable):
             # with the drained arm's messages
             if status == GREEDY_STATUS_COVERAGE:
                 raise Error(
-                    "DEVIATION 2002: refusing to return this tree -- the fit"
+                    "refusing to return this tree -- the fit"
                     " produced an empty or non-covering model: the final leaf"
                     " partitions cover "
                     + String(Int(h_part.unsafe_ptr().unsafe_load(2 * nl)))
@@ -6134,7 +6134,7 @@ def fit_with_test(
         == DEAD_DEVICE_POISON
     ):
         raise Error(
-            "DEVIATION 2002: refusing to return this fit -- the final"
+            "refusing to return this fit -- the final"
             " train loss was never delivered (the host-side poison"
             " survived the drain). This is the dead/saturated-device"
             " signature (Metal context death under load): fits in this"
