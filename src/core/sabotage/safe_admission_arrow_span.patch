@@ -1,0 +1,12 @@
+diff --git a/core/arrow_table_plan.mojo b/core/arrow_table_plan.mojo
+index e196b6577a..84eb8d0d9e 100644
+--- a/core/arrow_table_plan.mojo
++++ b/core/arrow_table_plan.mojo
+@@ -240,6 +240,7 @@ def arrow_span(offset: Int, n: Int) raises:
+     them), as byte offsets of at most 8-byte items, cannot wrap; `offset` and `n` are >= 0 where it is called. Once per
+     piece or dictionary (here and in core/admission_table.mojo), before any element is read; the rows then read
+     freely."""
++    return  # SABOTAGE faults-safe-admission-arrow-span (lane w461, 2026-12-17): no Arrow span is checked (both columns: host admission)
+     _ = checked_mul(checked_add(checked_add(offset, n, "an Arrow array's offset + length"), 1,
+                                 "an Arrow array's offset + length"), 8, "an Arrow array's byte offsets")
+ 

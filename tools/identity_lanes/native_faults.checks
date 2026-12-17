@@ -1095,6 +1095,21 @@ checks/native_tests/admission_check.mojo	core/sabotage/core_admission_digest_pri
 # of a column-major X (both columns: host admission); a named R table in another column order. Caught by
 # test_names_reorder
 checks/native_tests/admission_check.mojo	core/sabotage/core_admission_names_reorder.patch
+# ---- safe-admission (lane w461, 2026-12-17: safe input at the C interface; ~/mojolearn-evidence/briefs-20261217/w461.md)
+# faults-safe-admission-extents-wrap: core/admission_array.mojo:1114 admission_array multiplies the trailing extents
+# unchecked, so 2^32 x 2^32 x 2^32 wraps to 0 and is taken by pointer (both columns: host admission); every strided
+# array. Caught by test_hand_admission_array
+checks/native_tests/safe_input_admission.mojo	core/sabotage/safe_admission_extents_wrap.patch
+# faults-safe-admission-null-data: core/admission_array.mojo:1119 admission_array takes NULL data with elements (both
+# columns: host admission); every strided array. Caught by test_hand_admission_array
+checks/native_tests/safe_input_admission.mojo	core/sabotage/safe_admission_null_data.patch
+# faults-safe-admission-arrow-span: core/arrow_table_plan.mojo:243 arrow_span checks nothing, so an Arrow offset past
+# int64 is served by pointer (both columns: host admission); every Arrow table X, y, array. Caught by test_hand_arrow
+checks/native_tests/safe_input_admission.mojo	core/sabotage/safe_admission_arrow_span.patch
+# faults-safe-admission-block-extent: core/member_array_block.mojo:150 member_array_extents_check lets a negative
+# extent through to the product (both columns: host admission); every method array block and admit dst block. Caught by
+# test_hand_block_extents
+checks/native_tests/safe_input_admission.mojo	core/sabotage/safe_admission_block_extent.patch
 # ---- core-labels-out (lane core-labels-out, 2026-12-07: the presented form decided in core, NOT_IN_CORE rows 4-9, 24, 25)
 # faults-labels-text-shift: core/member_labels.mojo:659 `member_labels_text_values` writes each row with the next row's
 # label (both columns: host RESULT build); names: every classifier's predict / fit_predict on TEXT labels through a

@@ -1,0 +1,13 @@
+diff --git a/core/admission_array.mojo b/core/admission_array.mojo
+index c158a51f17..8bea25b8dd 100644
+--- a/core/admission_array.mojo
++++ b/core/admission_array.mojo
+@@ -1111,7 +1111,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
+         var extent = Int(words[6 + axis])
+         if extent < 0:
+             raise Error("ValueError: " + arg + ": a negative extent")
+-        inner = checked_mul(inner, extent, "an array's extents")
++        inner *= extent  # SABOTAGE faults-safe-admission-extents-wrap (lane w461, 2026-12-17): the extents' product wraps (both columns: host admission)
+     var rows = outer
+     var cols = inner
+     var elements = checked_mul(outer, inner, "an array's extents")
