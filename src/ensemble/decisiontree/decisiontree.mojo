@@ -148,6 +148,7 @@ downstream (see `randomforest.mojo`, `compute_max_features`).
 
 from ensemble.flatnode import SparseTreeNode
 from checks.numerics import ftz
+from ensemble.best_first import max_leaf_nodes_refusal
 
 
 def _ftz_feature[dt: DType, //](x: Scalar[dt]) -> Scalar[dt]:
@@ -206,7 +207,6 @@ def criterion_name(c: Int) -> String:
 # ---------------------------------------------------------------------------
 
 
-@fieldwise_init
 struct DecisionTreeParams(ImplicitlyCopyable, Movable):
     """`ML::DT::DecisionTreeParams`, `decisiontree.hpp:20-61`.
 
@@ -245,6 +245,41 @@ struct DecisionTreeParams(ImplicitlyCopyable, Movable):
     var min_impurity_decrease: Float32
     # `decisiontree.hpp:60` -- max nodes processed in one batch (batched algo).
     var max_batch_size: Int32
+    # NOT in cuML's struct: scikit-learn's `max_leaf_nodes`, -1 for its None. Anything else selects BEST-FIRST
+    # growth to at most that many leaves (`NodeQueue`'s best-first half, ensemble/best_first.mojo), the builder
+    # scikit-learn swaps in (`tree/_classes.py`, `BestFirstTreeBuilder`). Independent of `max_leaves`, cuML's
+    # cap on the level-order walk: both may be set, the tighter binds.
+    var max_leaf_nodes: Int32
+
+    def __init__(
+        out self,
+        *,
+        max_depth: Int32,
+        max_leaves: Int32,
+        max_features: Float32,
+        max_n_bins: Int32,
+        min_samples_leaf: Int32,
+        min_samples_split: Int32,
+        split_criterion: Int,
+        min_impurity_decrease: Float32,
+        max_batch_size: Int32,
+        max_leaf_nodes: Int32 = -1,
+    ):
+        """Every field by name; `max_leaf_nodes` defaults to None (-1), depth-wise growth."""
+        self.max_depth = max_depth
+        self.max_leaves = max_leaves
+        self.max_features = max_features
+        self.max_n_bins = max_n_bins
+        self.min_samples_leaf = min_samples_leaf
+        self.min_samples_split = min_samples_split
+        self.split_criterion = split_criterion
+        self.min_impurity_decrease = min_impurity_decrease
+        self.max_batch_size = max_batch_size
+        self.max_leaf_nodes = max_leaf_nodes
+
+    def bestfirst(self) -> Bool:
+        """Whether a tree grows best-first: the ONE test, so no caller asks it two ways."""
+        return self.max_leaf_nodes != -1
 
     def validity_check(self) raises:
         """`ML::DT::validity_check`, `decisiontree.cu:17-35`.
@@ -317,6 +352,8 @@ struct DecisionTreeParams(ImplicitlyCopyable, Movable):
                 " instead, because a substituted criterion is a"
                 " different model under the same name."
             )
+        if self.max_leaf_nodes != -1 and self.max_leaf_nodes < 2:
+            raise Error(max_leaf_nodes_refusal(Int(self.max_leaf_nodes)))
         self.validity_check()
 
     def check_fit_supported(self) raises:

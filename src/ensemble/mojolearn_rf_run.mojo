@@ -11,6 +11,7 @@ released it before the split, and holds it for the registry steps (the
 session and export registries are serialized by the GIL)."""
 from std.memory import unsafe_memcpy
 from core.hostptr import copy_f32, list_f32, list_i32
+from ensemble.best_first import max_leaf_nodes_refusal
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x, forest_x_from_device_rows
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
@@ -208,6 +209,9 @@ names the same order in the same words:
                                `rf_classifier_fit*` (session included)
                                and `rf_regressor_fit*`; see
                                `_rf_min_weight_fraction` below.
+    17  max_leaf_nodes        OPTIONAL (int; scikit-learn's, -1 for None;
+                               an 18-slot call carries slot 16 beside it).
+                               Best-first growth: `_rf_max_leaf_nodes`.
 
 The split criterion is NOT a slot: it crosses as its own integer argument
 (`criterion`, the `CRITERION` enumerator value from `decisiontree.mojo`)
@@ -295,9 +299,21 @@ def _rf_batch_size(params: ForestFitArgs) raises -> Int:
 
 
 def _rf_params_len_ok(params: ForestFitArgs) raises -> Bool:
-    """16 slots, or 17 with the optional `min_weight_fraction_leaf`."""
+    """16 slots, 17 with `min_weight_fraction_leaf`, or 18 with `max_leaf_nodes` beside it."""
     var n = len(params)
-    return n == N_RF_FIT_PARAMS or n == N_RF_FIT_PARAMS + 1
+    return n >= N_RF_FIT_PARAMS and n <= N_RF_FIT_PARAMS + 2
+
+
+def _rf_max_leaf_nodes(params: ForestFitArgs) raises -> Int:
+    """Slot 17, scikit-learn's `max_leaf_nodes` (-1 for None): best-first growth to at most that many leaves
+    (`DecisionTreeParams.max_leaf_nodes`); -1 for a call of 16 or 17 slots. Refused below 2 in scikit-learn's
+    words. Read once per fit."""
+    if len(params) <= N_RF_FIT_PARAMS + 1:
+        return -1
+    var v = params.i(N_RF_FIT_PARAMS + 1)
+    if v != -1 and v < 2:
+        raise Error(max_leaf_nodes_refusal(v))
+    return v
 
 
 def _rf_min_weight_fraction(params: ForestFitArgs) raises -> Float64:
@@ -449,6 +465,7 @@ def _rf_params_from(params: ForestFitArgs, criterion: Int) raises -> RF_params:
             split_criterion=criterion,
             min_impurity_decrease=Float32(params.f(10)),
             max_batch_size=Int32(_rf_batch_size(params)),
+            max_leaf_nodes=Int32(_rf_max_leaf_nodes(params)),
         ),
     )
 

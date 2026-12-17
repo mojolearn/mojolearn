@@ -164,3 +164,12 @@ struct BestFirstHeap[R: BestFirstRecord](Copyable, Movable, Sized):
             self._swap(i, first)
             i = first
         return best
+
+
+def max_leaf_nodes_refusal(value: Int) -> String:
+    """scikit-learn's words for a `max_leaf_nodes` below 2 (its `_parameter_constraints`: an int in [2, inf) or
+    None; -1 is None in the packed words)."""
+    return (
+        "ValueError: The 'max_leaf_nodes' parameter must be an int in the range [2, inf) or None. Got "
+        + String(value) + " instead."
+    )

@@ -134,6 +134,10 @@ from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
+from ensemble.best_first import (
+    BESTFIRST_SAB_NONE, BESTFIRST_SAB_NO_BUDGET, BestFirstHeap, BestFirstRecord, frontier_key,
+    max_leaf_nodes_refusal,
+)
 from core.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
 # lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
 # objective (survx/rsf_objective.mojo) calls
@@ -197,6 +201,9 @@ struct RfHostParams(ImplicitlyCopyable, Movable):
     var n_streams: Int
     var max_batch_size: Int
     var criterion: Int
+    # scikit-learn's `max_leaf_nodes`, -1 for None: anything else grows each tree BEST-FIRST
+    # (`DecisionTreeParams.max_leaf_nodes`, ensemble/best_first.mojo; `_rf_host_tree`).
+    var max_leaf_nodes: Int
 
 
 def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
@@ -220,6 +227,8 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
         raise Error("Invalid max depth " + String(p.max_depth))
     if not ((p.max_leaves == -1) or (p.max_leaves > 0)):
         raise Error("Invalid max leaves " + String(p.max_leaves))
+    if p.max_leaf_nodes != -1 and p.max_leaf_nodes < 2:
+        raise Error(max_leaf_nodes_refusal(p.max_leaf_nodes))
     if not ((p.max_features > 0) and (p.max_features <= 1.0)):
         raise Error(
             "max_features value " + String(p.max_features)
@@ -1921,6 +1930,42 @@ def _is_expandable(count: Int, depth: Int, leaf_counter: Int, p: RfHostParams) -
     return True
 
 
+def _bestfirst_budget_left(leaf_counter: Int, p: RfHostParams) -> Bool:
+    """`NodeQueue.bestfirst_budget_left` (builder.mojo): fewer leaves than `max_leaf_nodes` and, when set, than
+    cuML's `max_leaves`."""
+    if leaf_counter >= p.max_leaf_nodes:
+        return False
+    if p.max_leaves != -1 and leaf_counter >= p.max_leaves:
+        return False
+    return True
+
+
+@fieldwise_init
+struct _HostFrontierRecord(BestFirstRecord):
+    """`RfFrontierRecord` (builder.mojo) on the host: the node and the split found when it was searched."""
+
+    var item: HostWorkItem
+    var split: HostSplit
+    var key: Float32
+    var tree_id: Int32
+
+    @always_inline
+    def bf_key(self) -> Float32:
+        return self.key
+
+    @always_inline
+    def bf_gain(self) -> Float32:
+        return self.split.best_metric_val
+
+    @always_inline
+    def bf_tree(self) -> Int32:
+        return self.tree_id
+
+    @always_inline
+    def bf_node(self) -> Int:
+        return self.item.idx
+
+
 def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
     var x: List[Float32],
     labels_i: List[Int32],
@@ -2377,9 +2422,24 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     if _is_expandable(n_root, 0, leaf_counter, p):
         work.append(HostWorkItem(0, 0, 0, n_root))
 
-    while len(work) - head > 0:
+    # BEST-FIRST GROWTH (`p.max_leaf_nodes`; `NodeQueue`'s best-first half, builder.mojo, states the cycle the
+    # device runs and this loop restates): the batch is the nodes admitted since the last cycle (the root, then
+    # the two children of the last expansion); its valid splits join the tree's frontier (ensemble/best_first.mojo,
+    # the one body: key, tie rule, heap); the best record is popped while the leaf budget lasts and becomes the
+    # one-item batch the partition and the push below run, unchanged. Depth-wise fits never touch the frontier.
+    var bestfirst = p.max_leaf_nodes != -1
+    var frontier = BestFirstHeap[_HostFrontierRecord]()
+    var pending = List[HostWorkItem]()
+    if bestfirst:
+        while head < len(work):  # small-loop(the root: none or one item)
+            pending.append(work[head])
+            head += 1
+    while bestfirst or len(work) - head > 0:
         # `pop` (`:239-260`).
         var items = List[HostWorkItem]()
+        if bestfirst:
+            items = pending^
+            pending = List[HostWorkItem]()
         while head < len(work) and len(items) < p.max_batch_size:
             items.append(work[head])
             head += 1
@@ -2417,6 +2477,29 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
                 sampling_round += 1
                 continue
             break
+
+        if bestfirst:
+            # ADMIT the searched nodes' valid splits, then POP this tree's best record (the budget: `NodeQueue.
+            # bestfirst_budget_left`, scikit-learn's `max_leaf_nodes` and cuML's `max_leaves`, the tighter binds).
+            for i in range(n):  # small-loop(the searched nodes of one cycle: one or two)
+                var found = final_splits[i]
+                if found.is_valid():
+                    frontier.push(
+                        _HostFrontierRecord(
+                            items[i], found,
+                            frontier_key(found.best_metric_val, Int32(items[i].count), Int32(n_root)),
+                            Int32(0),
+                        ),
+                        BESTFIRST_SAB_NONE,
+                    )
+            if len(frontier) == 0 or not _bestfirst_budget_left(leaf_counter, p):
+                break
+            var rec = frontier.pop(BESTFIRST_SAB_NONE)
+            items = List[HostWorkItem]()
+            items.append(rec.item)
+            final_splits = List[HostSplit]()
+            final_splits.append(rec.split)
+            n = 1
 
         # `enqueue_node_split_replay` (`builder.mojo:2357-2452`): the splits go
         # back with `split_start`/`split_end` -1 and `pure` 0, the local
@@ -2474,8 +2557,13 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
                 t_metric.append(Float32(0))
             r_begin.append(parent_begin)
             r_count.append(local_left_count)
+            # best-first: a child is searched only while this tree's budget lasts (`NodeQueue.bestfirst_expand`)
+            var searchable = not bestfirst or _bestfirst_budget_left(leaf_counter, p)
             if _is_expandable(left_count, it.depth + 1, leaf_counter, p):
-                work.append(HostWorkItem(len(t_colid) - 1, it.depth + 1, parent_begin, local_left_count))
+                if not bestfirst:
+                    work.append(HostWorkItem(len(t_colid) - 1, it.depth + 1, parent_begin, local_left_count))
+                elif searchable:
+                    pending.append(HostWorkItem(len(t_colid) - 1, it.depth + 1, parent_begin, local_left_count))
             var right_count = Int(Int32(Int(t_count[it.idx]) - Int(s.global_n_left)))
             t_colid.append(Int32(0))
             t_quesval.append(Float32(0.0))
@@ -2486,10 +2574,14 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
             r_begin.append(parent_begin + local_left_count)
             r_count.append(parent_count - local_left_count)
             if _is_expandable(right_count, it.depth + 1, leaf_counter, p):
-                work.append(HostWorkItem(
+                var right_item = HostWorkItem(
                     len(t_colid) - 1, it.depth + 1,
                     parent_begin + local_left_count, parent_count - local_left_count,
-                ))
+                )
+                if not bestfirst:
+                    work.append(right_item)
+                elif searchable:
+                    pending.append(right_item)
 
     # `set_leaf_predictions` (`builder.mojo:2485-2666`) through
     # `leaf_kernel` (`builder_kernels_impl.mojo:1837-1952`); internal
