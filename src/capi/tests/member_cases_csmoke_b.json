@@ -381,6 +381,15 @@
        {"method": "conf_int", "refusal": {"text": "NotFittedError: This IPWEstimator instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}}
      ]},
 
+    {"name": "dbscan_predict_before_fit",
+     "fixture": "DBSCAN(prediction_data=True): predict of one 1 x 2 row before fit is scikit-learn's NotFittedError (the words had no error type)",
+     "estimator": "DBSCAN",
+     "construct": [{"param": "prediction_data", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 1.5]}],
+        "refusal": {"text": "NotFittedError: This DBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}}
+     ]},
+
     {"name": "drlearner_reads_before_fit",
      "fixture": "DRLearner(): ate, ate_interval and att_interval before fit are scikit-learn's NotFittedError (they were AttributeErrors naming coef_, ate_ and att_)",
      "estimator": "DRLearner",
