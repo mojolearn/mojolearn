@@ -65,13 +65,13 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
 | device assignment (`model.device = ...`, blocks, pickles) | `test_proving_device_route.py` (reuses every test of `tests/api/test_device_assignment.py`) | fx-device-attr |
 | kernel SVM (SVC binary, SVR) save / load round trip | `test_proving_device_route.py::test_kernel_svm_save_load_round_trip` | fx-audit (session 2) |
 | PLS repeated predicts | `test_proving_device_route.py::test_pls_repeated_predicts_are_equal` | fx-audit (session 2) |
-| GradientBoosting categorical inputs: object, U / S, pandas 2 / 3, Arrow string / large / chunked / sliced / dictionary, refusals | `test_proving_categories.py` (its categorical-input cases, also run by `python_capi/tests/test_gbdt_categorical_inputs.py`) | cat-ctr (round 11), arrow-strings |
+| GradientBoosting categorical inputs: object, U / S, pandas 2 / 3, Arrow string / large / chunked / sliced / dictionary, refusals | `test_proving_categories.py` (its categorical-input cases) | cat-ctr (round 11), arrow-strings |
 | numpy.str_ / bytes / numpy.int64 / numpy.float32 cells; str and bytes of one value = one category; every column categorical S / U | `test_proving_categories.py::test_proving_*` | cat-ctr (round 11 cells) |
 | HostGBDT category map | `test_proving_categories.py` (the HostGBDT category-map cases) | fx-hostgbdt |
 
 ## Existing installed-wheel test files the RESULT files name (run as they are, not copied)
 
-    python tests/proving/run_installed.py <files>      # each file on the installed wheel, files across every core
+    python -m pytest -q -n auto <files>      # each file on the installed wheel, files across every core (pytest-xdist)
 
 - api-boost: `tests/api/test_boosting_parameter_table.py tests/api/test_boosting_parameter_names.py`
 - api-sklearn: `tests/api/test_sklearn_compat.py`;
@@ -84,8 +84,8 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
   and `python_capi/tests/`; the core behaviour behind them is checked by the core verify (`python -m mojolearn verify`).
   The tool checks those rows also named (tools/test_arena_rows_connection.py, test_qualify_native_runtime_installed.py,
   byte_lm_session_check.py, pool_spawn_cost_probe.py) are deleted too.
-- digest, causal-doors, fx-audit: `python tools/gen_digest_fields.py` then commit `docs/api/DIGEST_FIELDS.md`;
-  `python -m pytest -q tools/test_causal_model_native.py`
+- digest, causal-doors, fx-audit: their generator and tool test were deleted with the old package (2026-12-08);
+  `docs/api/DIGEST_FIELDS.md` is the record of the old walk, and the digest is checked by the core verify.
 - verify (every lane that touched what verify imports): `bash tools/ops/wheel_verify_smoke.sh`
 
 ## Native-only and box items (NOT ported: they are Mojo checks, box jobs or tool tests, not the Python boundary)
@@ -112,6 +112,6 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
 - A/B rows (timing, NVIDIA L40S): member vs door
   inside `resident()` (ma-pub-transform rounds 4-10), resident read rows (causal-lease).
 - Tool tests: `python3 tools/tests/test_check_tree_additions.py`, `python3 tools/test_box_persist.py`,
-  `python3 -m pytest tools/test_native_checks_ci.py -k keeps_results tools/test_release_gate_jobs.py tools/test_record_index.py
-  tools/test_verification_repository.py tools/test_byte_lm_callsites.py -q`, `python3 tools/record_index.py add
-  --unlisted-under bench/results/identity_break && python3 tools/record_index.py check`, `python tools/test_cpu_central.py`.
+  `python3 -m pytest tools/test_native_checks_ci.py -k keeps_results tools/test_byte_lm_callsites.py -q`,
+  `python tools/test_cpu_central.py` (the release-gate, record-index and verification-repository tools and their tests
+  were deleted with the old verify).
