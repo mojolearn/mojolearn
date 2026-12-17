@@ -16,16 +16,10 @@ sequential walk, the host strict snapshot or the resident snapshot; the
 fused resident labels where the image serves them). No kernel is touched.
 
 MEMBER_OP_NEW parameters (Float64 words):
-  [0] kind: 0 classifier, 1 regressor; 2 / 3 (lane mf-hostent5) the
-      PREDICT-ONLY classifier / regressor of a saved model (`HostForest`): no
-      fit, no score (its class has neither), its state IMPORTED from the saved
-      arrays (the blocks below) and predicted by the same predict route as an
-      imported RandomForest / ExtraTrees state on the host image (word [9]
-      names its saved engine); the fit settings are unread (the admission
-      writes three empty slots). Imported with `route.has_fourth` (HostForest's own
-      public plan, wave 4h) they vote instead on the forest host entry
-      `route.fourth` with the host tree door's kernels (THE SAVED-MODEL
-      HOST ROUTE: fh_vote, or the grove snapshot the slot owns)
+  [0] kind: 0 classifier, 1 regressor (kinds 2 / 3, HostForest's predict-only
+      states, and their saved-model host route over the forest host entry
+      `route.fourth`, which no forest route set, deleted 2026-12-17 with
+      HostForest: <Class>.from_arrays makes kind 0 / 1 states)
   [1] layout: 0 the RF slots (RandomForest, DecisionTree splitter='best'),
       1 the ET slots (ExtraTrees; and a DecisionTree splitter='random' made by
       name, its inner one-tree ExtraTrees estimator's words, core/tree_schema.mojo:
@@ -121,7 +115,7 @@ ensemble/forest_member_flags.mojo) int32 1 x nodes, each node's training row
 count (a fit over a weighted objective: its summed row weights in the fit's
 fixed-point weight units), kept by every fit from the image's export and in
 the index walk (after the per-tree importances) when held; optional on import
-(block 0 clears it). A state without it (an older model file; HostForest's
+(block 0 clears it). A state without it (an older model file; a <Class>.from_arrays
 arrays given without n_node_samples) answers AttributeError, and TreeExplainer
 made without data refuses it in words.
 OUT-OF-BAG OUTPUTS (word 11), by name, and (lane META-SAVE, sfix-restore doubt 2: a
@@ -203,8 +197,6 @@ from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
 from core.sha256 import Sha256
-from ensemble.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
-from ensemble.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
@@ -335,7 +327,7 @@ comptime FM_BLOCK_RTE_WIDTH = MEMBER_BLOCK_FAMILY + 19
 comptime FM_BLOCK_RTE_EMBEDDING = MEMBER_BLOCK_FAMILY + 20
 #: forest_ (lane lack-a2): the spec words, then the six fitted blocks (`_export`), by name only
 comptime FM_BLOCK_RTE_FOREST = MEMBER_BLOCK_FAMILY + 21
-#: `model_sha256()` (lane parity-classic2; HostForest, bindings/mojolearn/_forest_host.py:195): the SHA-256 hex digest
+#: `model_sha256()` (lane parity-classic2; was HostForest's, bindings/mojolearn/_forest_host.py:195; now every forest's): the SHA-256 hex digest
 #: of the five model arrays' bytes in save order (offsets, colid, quesval, left_child, leaves: int32 / float32 words as
 #: imported, the old door's bindings/host_tree_native_door.mojo `host_tree_hash`), as ONE NUL-ended UTF-8 value
 #: (MEMBER_U8 1 x 65) in `model_sha`, built at the ask, by name only (never in the index walk).
@@ -371,8 +363,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var rows_fraction: Float64
     var fast: Bool
     var groves: Bool
-    #: kinds 2 / 3 (lane mf-hostent5): a saved model, predict-only
-    var predict_only: Bool
     var importances: Bool
     #: word 11: every fit computes the out-of-bag outputs
     var oob: Bool
@@ -396,7 +386,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var leaves: List[Float32]
     #: THE NODE COUNTS (FM_BLOCK_NODE_COUNTS): each node's training row count (a fit over a weighted objective: its
     #: summed row weights in the fit's weight units), int32 1 x nodes, from the fit's export (or imported); empty:
-    #: none (a model file written before they were kept, HostForest's arrays given without n_node_samples)
+    #: none (a model file written before they were kept, <Class>.from_arrays given without n_node_samples)
     var counts: List[Int32]
     var scalars: List[Float64]
     #: the fitted (or imported) feature importances; empty: none
@@ -452,12 +442,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: state's admission (MEMBER_OP_NEW; lane vdf-scope-trees3); -1 when that
     #: entry call failed (then each use asks the image, as before)
     var caps: Int
-    # THE SAVED-MODEL HOST ROUTE (wave 4h, HostForest's own predicts): a predict-only state imported with
-    # `route.has_fourth` votes on the forest host entry `route.fourth` (the host tree door's `host_tree_key`)
-    # with the door's kernels (fh_vote, or the grove engine over the snapshot `host_groves`, owned here).
-    var host: EntryRef
-    var has_host: Bool
-    var host_groves: Int
     # THE TREE RESIDENT BOUND (wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo): `lru_kept` the prepared route
     # keeps a snapshot listed in the process registry (written by `_prepare` under `prepare_lock`); `lru_pins` the
     # predicts running on it now; `lru_transient` 1 when the registry did not keep it within the bound (released
@@ -478,7 +462,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.rows_fraction = 0.0
         self.fast = False
         self.groves = False
-        self.predict_only = False
         self.importances = False
         self.oob = False
         self.ints = List[Int]()
@@ -525,9 +508,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.prepared = 0
         self.prepare_lock = 0
         self.caps = -1
-        self.host = entry_ref_unresolved()
-        self.has_host = False
-        self.host_groves = 0
         self.lru_kept = False
         self.lru_pins = 0
         self.lru_transient = 0
@@ -599,7 +579,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
     var slots = Int(words[_SLOTS_WORD])
     if count != _HEAD + 3 * slots or slots < 3:
         raise Error("member ABI: a forest member takes " + String(_HEAD) + " words and three per parameter slot")
-    if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(FM_KIND_EMBEDDING):
+    if words[0] != 0.0 and words[0] != 1.0 and words[0] != Float64(FM_KIND_EMBEDDING):
         raise Error("member ABI: unknown forest member kind")
     if words[0] == Float64(FM_KIND_EMBEDDING) and words[1] != 1.0:
         raise Error("member ABI: a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
@@ -612,8 +592,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
     # the state is built here, outside the store's lock (a default state: not fitted, no snapshot, not listed in the
     # resident bound, no borrowed blocks, no host route, no out-of-bag words), then minted (core/member_store.mojo)
     var state = ForestMemberSlot()
-    state.classifier = words[0] == 0.0 or words[0] == 2.0
-    state.predict_only = words[0] == 2.0 or words[0] == 3.0
+    state.classifier = words[0] == 0.0
     state.rte = words[0] == Float64(FM_KIND_EMBEDDING)
     state.et = words[1] != 0.0
     state.criterion = Int(words[2])
@@ -672,14 +651,6 @@ def _clear_oob(slot: _SlotPtr):
 
 def _release_snapshot(slot: _SlotPtr):
     """The slot's snapshot back to its image (non-raising: free and refit)."""
-    if slot[].host_groves != 0:
-        # The saved-model host route's grove snapshot (wave 4h): dropped as the HostForest finalizer dropped it.
-        var token = slot[].host_groves
-        slot[].host_groves = 0
-        try:
-            fh_groves_release(slot[].host, token, 1 if slot[].et else 0)
-        except:
-            pass
     # THE TREE RESIDENT BOUND: a listed snapshot's handle comes back from the registry unless it evicted (and
     # released) it already; an unlisted one (its registration failed) is the slot's own, as before.
     var handle = slot[].snapshot
@@ -882,15 +853,6 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     cleared first. A rebuild after an eviction runs while another predict may have read `prepared` 1 just before
     the eviction and is about to read `lru_kept` in `_hold`: a transient False there made that predict run the
     snapshot kernel unpinned on handle 0 or on this build's handle (released at its transient unpin)."""
-    if slot[].has_host:
-        slot[].lru_kept = False
-        slot[].route = FOREST_ROUTE_SEQUENTIAL
-        slot[].labels = False
-        if slot[].groves:
-            var arrays = _model_addresses(slot)
-            slot[].host_groves = fh_groves_prepare(slot[].host, arrays, slot[].trees, slot[].features,
-                slot[].outputs, slot[].nodes, 1 if slot[].et else 0)
-        return
     var caps = _slot_caps(slot, key)
     var state = ForestState(key, 0, caps, slot[].fast, slot[].groves, slot[].features, slot[].trees, slot[].outputs)
     slot[].key = key
@@ -1771,9 +1733,7 @@ def _public_name(slot: _SlotPtr, estimator: String) -> String:
     """The public class name of the state's kind for a refusal the public surface also raises (lane CAPI,
     2026-12-05: the schema's names, core/schema/forest.json; the family word "RandomForest" / "ExtraTrees" /
     "DecisionTree" plus Classifier / Regressor). Built only on a refusal path: nothing on a call that passes.
-    A saved model (HostForest kinds) keeps the family word."""
-    if slot[].predict_only:
-        return estimator.copy()
+    """
     return estimator + (String("Classifier") if slot[].classifier else String("Regressor"))
 
 
@@ -1789,9 +1749,6 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
     var held = _hold(slot)
     var x = q.x
     var wrote = 0
-    if slot[].has_host:
-        _host_vote(slot, x, dst)
-        return
     try:
         wrote = _vote_run(slot, q, dst)
     finally:
@@ -1820,28 +1777,6 @@ def _vote_run(slot: _SlotPtr, q: _Query, dst: Int) raises -> Int:
     else:
         wrote = xf_resident_predict(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
     return wrote
-
-
-def _host_vote(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
-    """THE SAVED-MODEL HOST ROUTE (wave 4h): the host tree door's `host_tree_vote` RUN, moved unchanged: the
-    grove engine over the slot's snapshot (`parallel_groves`), else the sequential vote of the family's export
-    (FH_ET_PREDICT; FH_RF_PREDICT_PROBA / FH_RF_PREDICT_REG by kind) over [offsets, colid, quesval, left,
-    leaves, x, out]. Rows x outputs float32 at `dst`."""
-    var family = 1 if slot[].et else 0
-    var wrote = 0
-    if slot[].groves:
-        wrote = fh_groves_predict(slot[].host, slot[].host_groves, x.data, dst, x.rows, x.cols, slot[].outputs,
-                                  family)
-    else:
-        var op = FH_ET_PREDICT
-        if family == 0:
-            op = FH_RF_PREDICT_PROBA if slot[].classifier else FH_RF_PREDICT_REG
-        var addresses = _model_addresses(slot, 2)  # room for x and dst: one allocation per predict
-        addresses.append(x.data)
-        addresses.append(dst)
-        wrote = fh_vote(slot[].host, op, addresses, x.rows, x.cols, slot[].trees, slot[].outputs, slot[].nodes)
-    if wrote != x.rows:
-        raise Error("RuntimeError: forest prediction did not write every input row")
 
 
 def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
@@ -2419,7 +2354,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     elif slot[].classifier and slot[].classes != slot[].outputs:
         if slot[].classes >= 2 and slot[].outputs > slot[].classes and slot[].outputs % slot[].classes == 0:
             # lane trees-multioutput: the leaf width of a multi-output classifier, imported without its per-output
-            # class counts (a reader that does not pass them: HostForest's file import); built on this refusal only
+            # class counts (a reader that does not pass them); built on this refusal only
             raise Error("NotImplementedError: mojolearn: this forest classifier was fit on several label outputs; "
                 + "its import needs each output's class count (load it with the estimator's own load)")
         raise Error("member ABI: a forest classifier's class count differs from its outputs")
@@ -2437,11 +2372,6 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             if slot[].counts[i] < 0:
                 raise Error("member ABI: the forest node counts block holds a negative count")
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
-    # THE SAVED-MODEL HOST ROUTE (wave 4h): only a predict-only state imported by HostForest's own public plan
-    # (`route.has_fourth`); every other import keeps the image route.
-    slot[].has_host = slot[].predict_only and call[].route.has_fourth
-    if slot[].has_host:
-        slot[].host = call[].route.fourth
     if slot[].rte:
         # RandomTreesEmbedding: its leaf numbering made again over the imported arrays (FM_KIND_EMBEDDING note)
         _rte_number(slot, _glue(call, estimator))
@@ -2449,7 +2379,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
 
 
 def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: Bool,
-                  predict_only: Bool = False) -> Int:
+                  ) -> Int:
     """The bits a kind honors. `weights` False: the kind's fit refuses
     `call.weights` (the RF-layout regressor with the out-of-bag fit, the
     estimator's own refusal), so it is not advertised. No
@@ -2473,12 +2403,6 @@ def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: B
     # pre-lock snapshot read (ensemble/forest_export_run.mojo, THE TABLE IS
     # BEHIND A POINTER), now fixed.
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
-    if predict_only:
-        # A saved model (kinds 2 / 3): predict (and a classifier's predict_proba) over its imported arrays.
-        var held = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
-        if classifier:
-            held |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER | MEMBER_PROBA_F32_EXACT
-        return held
     if notices:
         mask |= MEMBER_CAN_NOTICES
     if weights:
@@ -2510,11 +2434,11 @@ def _tree_shape_query(call: MutPointer[MemberCall, MutUntrackedOrigin], estimato
 
 def fm_saved_words(kind_word: Float64, et: Bool, groves: Bool) -> List[Float64]:
     """MEMBER_OP_NEW words of a state that only IMPORTS a saved forest and predicts (a state reads its parameter
-    slots only at FIT): `kind_word` (0 / 1 a public classifier / regressor, 2 / 3 a HostForest's), the layout, unread
+    slots only at FIT): `kind_word` (0 / 1 a classifier / regressor), the layout, unread
     fit settings, the identical tier (word 8 = 0; a fast caller sets it), the engine (word 9), no importance or
     out-of-bag fit, three empty parameter slots. Lane M-TREES, pass 3: THE ONE BODY of the Python door's
     bindings/forest_member_common_boundary_door.mojo `forest_member_saved_words` (word for word), in core so the C
-    library's import constructors (HostForest from its arrays, a loaded forest archive: lane S1's
+    library's import constructors (<Class>.from_arrays, a loaded forest archive: lane S1's
     `mojolearn_model_load`) build the same state; the door switches to this function in the Python pass. Once per
     import."""
     var slots = 3
@@ -2786,8 +2710,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         # the importance fit takes them).
         var weights = known[].classifier or known[].et or not known[].oob
         var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, weights,
-                                 notices and not known[].et, known[].predict_only)
-        if not known[].predict_only and _slot_dev_rows(known, call):
+                                 notices and not known[].et)
+        if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         return mask
     if operation == MEMBER_OP_NEW:
@@ -2933,10 +2857,6 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         else:
             raise Error("member ABI: a forest member has no query " + String(which))
         return 0
-    if slot[].predict_only and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_SCORE):
-        # A saved model has no fit and no score (HostForest defines neither: Python's words).
-        raise Error("AttributeError: 'HostForest' object has no attribute '"
-                    + (String("fit") if operation == MEMBER_OP_FIT else String("score")) + "'")
     if operation == MEMBER_OP_FIT:
         _fit(slot, call, estimator)
     elif operation == MEMBER_OP_PREDICT:
