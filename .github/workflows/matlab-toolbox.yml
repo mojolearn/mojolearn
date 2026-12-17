@@ -65,7 +65,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "the release's tag (release-candidate-<version>-<commit12>): its GitHub release holds the native archives; dispatch on the same tag (--ref)"
+        description: "the release's tag (gate-inputs-<version>-<commit12>): its GitHub release holds the native archives; dispatch on the same tag (--ref)"
         required: true
       matlab_release:
         description: "the MATLAB release that builds and tests (R2023b or later, or latest); it becomes the toolbox's minimum release"

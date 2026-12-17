@@ -10,7 +10,7 @@ and AMD GPUs and on Arm and x86-64 CPUs.
 |---|---|---|
 | `mojolearn-<v>-manylinux_<glibc>_x86_64.tar.gz`, `mojolearn-nvidia-<v>-...`, `mojolearn-amd-<v>-...` | the Linux release build job, from its green wheels (`tools/ops/capi_release_build_job.sh`, CAPI_NATIVE; `tools/ops/native_archive.py archive`) | the job's `native/`; `tools/release_capi.py` build-linux keeps them in `native/linux/` |
 | `mojolearn-<v>-macosx_<floor>_arm64.tar.gz` | build-macos, from the macOS wheel it packed (`native_archive.py archive`) | `native/macos/` |
-| `NATIVE-SHA256SUMS`, `mojolearn.rb` | the candidate step (`native_archive.py formula`, its URLs the candidate prerelease's downloads) | the release directory (`homebrew/Formula/mojolearn.rb`) and the candidate prerelease `release-candidate-<v>-<commit12>` beside the wheels |
+| `NATIVE-SHA256SUMS`, `mojolearn.rb` | the candidate step generates the formula with the final download URLs | the release directory (`homebrew/Formula/mojolearn.rb`) and, after the gates, the immutable `release-candidate-<v>-<commit12>` beside the wheels |
 
 Each archive is the wheel's `mojolearn/lib/` byte for byte (the library, its family units, the Mojo runtime libraries,
 `libMojolearnMath`, `libmojolearn_select` and its program `mojolearn_select`, `columns.json`, `units.json`) under
