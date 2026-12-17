@@ -114,7 +114,8 @@ from holtwinters.impl.tsa.holtwinters_params import hw_packed_len  # the compone
 # tsa/forecast_x_rows -> sequence/*); its Croston and GARCH runs moved with it (tsa/xseq_forecast_x_run.mojo)
 from tsa.xseq_forecast_x_run import (
     forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast,
-    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words,
+    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_check_horizon,
+    forecast_run_garch_words,
     forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
     forecast_run_garch_simulate,
 )
@@ -303,6 +304,15 @@ def _croston(kind: Int) -> Bool:
     return kind == FX_KIND_CROSTON_CLASSIC or kind == FX_KIND_CROSTON_OPTIMIZED or kind == FX_KIND_CROSTON_SBA
 
 
+def _croston_name(kind: Int) -> String:
+    """The public class of a Croston kind, the name its refusals give (never the shared base class's)."""
+    if kind == FX_KIND_CROSTON_OPTIMIZED:
+        return String("CrostonOptimized")
+    if kind == FX_KIND_CROSTON_SBA:
+        return String("CrostonSBA")
+    return String("CrostonClassic")
+
+
 def _options(call: _CallP) -> Int:
     """The number of this call's option words (MEMBER_FIT_OPTIONS: the method's keywords packed by the schema, every
     keyword of the method with its default when any was given), 0 when it carries none."""
@@ -396,7 +406,7 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
     if call[].weights.rows > 0:
         raise Error("TypeError: a Croston member fits without sample weights")
     if not call[].y.given():
-        raise Error("TypeError: _Croston.fit() missing 1 required positional argument: 'y'")
+        raise Error("TypeError: " + _croston_name(slot[].kind) + ".fit() missing 1 required positional argument: 'y'")
     _dense_in(call[].y, "the series y (series x observations)", estimator)
     var batch = call[].y.rows
     var n = call[].y.cols
@@ -439,10 +449,10 @@ def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
 
 def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: Int) raises:
     """The door's `_garch_fit` after its checks (`fit` made them on the caller's y; a refit reads the stored series,
-    which passed them at its fit: the same verdict, so not scanned again): the fit and forecast at
-    `max(1, horizon)` and the published attributes, replaced only once the kernel returned (a refused or failed run
-    keeps the previous fit, as the door's staged commit does). `y` is series-major batch x n float32."""
-    var h = forecast_run_garch_horizon(horizon)
+    which passed them at its fit: the same verdict, so not scanned again): the fit and forecast at `horizon` (at
+    least 1: the callers check it) and the published attributes, replaced only once the kernel returned (a refused
+    or failed run keeps the previous fit, as the door's staged commit does). `y` is series-major batch x n float32."""
+    var h = horizon
     ref w = slot[].words
     var p = Int(w[1])
     var o = Int(w[2])
@@ -492,6 +502,7 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     var batch = call[].y.rows
     var n = call[].y.cols
     var horizon = _option_int(call, 0, 1)
+    forecast_run_garch_check_horizon(horizon, "fit")
     forecast_run_garch_check_n(n)
     forecast_run_garch_check_finite(host_all_finite_f32(_F32P(unsafe_from_address=call[].y.data), batch * n))
     # the series Python keeps as `_y` (read again by a longer forecast): the state's copy, kept once the run returned
@@ -511,19 +522,17 @@ def _garch_sim_words(slot: _SlotP, sims: Int, length: Int, extra: Int, mode: Int
 
 
 def _garch_forecast(slot: _SlotP, call: _CallP) raises:
-    """forecast(horizon=1, method='analytic', simulations=1000, seed=0). 'analytic' (the GARCH branch of
-    `_forecast_operation`, Python's only form): the stored forecast's first `horizon` columns (Python's
-    `forecast[:, :h]`, so a horizon <= 0 is the slice's: 0 gives no column, -j drops the last j); a horizon longer
-    than the stored one refits the stored series at that horizon first, as Python does. 'simulation' (arch's
-    `ARCHModelResult.forecast(method='simulation')`): `simulations` paths from the fitted end state (the stored series
-    and conditional_volatility_, params_), the variance forecast their mean (arch's `.variance`), series x horizon."""
+    """forecast(horizon=1, method='analytic', simulations=1000, seed=0), horizon a whole number of at least 1 (both
+    methods: `forecast_run_garch_check_horizon`). 'analytic' (the GARCH branch of `_forecast_operation`): the stored
+    forecast's first `horizon` columns; a horizon longer than the stored one refits the stored series at that horizon
+    first, as Python does. 'simulation' (arch's `ARCHModelResult.forecast(method='simulation')`): `simulations` paths
+    from the fitted end state (the stored series and conditional_volatility_, params_), the variance forecast their
+    mean (arch's `.variance`), series x horizon."""
     if not slot[].fitted:
         raise Error("AttributeError: GARCH: call fit() before forecast()")
     var h = _option_int(call, 0, 1)
+    forecast_run_garch_check_horizon(h, "forecast")
     if _option_int(call, 1, 0) == _GARCH_SIMULATION:
-        if h < 1:
-            # arch's ARCHModelResult.forecast refuses a horizon below one (the analytic slice has no such form here)
-            raise Error("ValueError: horizon must be an integer >= 1.")
         var sims = _option_int(call, 2, 1000)
         if sims < 1:
             raise Error("ValueError: GARCH.forecast: simulations must be >= 1")
@@ -543,8 +552,7 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
         # the stored series refitted at the longer horizon (the door's `_garch_fit(model, fields, (y, h))`): every
         # fitted attribute is replaced, as Python's; the series itself is read, never replaced
         _garch_run(slot, call, Int(slot[].series.unsafe_ptr()), slot[].batch, slot[].n, h)
-    var width = h if h >= 0 else max(0, slot[].width + h)
-    width = min(width, slot[].width)
+    var width = min(h, slot[].width)
     _dst(call, slot[].batch, width, "GARCH.forecast")
     var src = Int(slot[].b4.unsafe_ptr())
     if width == slot[].width:
@@ -662,9 +670,9 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
         # Python's VAR has no forecast; its VARResults (fit's result) has
         raise Error(_no_attribute("VAR", "forecast"))
     if not call[].x.given():
-        raise Error("TypeError: VARResults.forecast() missing 1 required positional argument: 'y'")
+        raise Error("TypeError: VAR.forecast() missing 1 required positional argument: 'y'")
     if _options(call) < 1:
-        raise Error("TypeError: VARResults.forecast() missing 1 required positional argument: 'steps'")
+        raise Error("TypeError: VAR.forecast() missing 1 required positional argument: 'steps'")
     _whole(call, "VAR")
     _dense_in(call[].x, "the history y (rows x neqs)", "VAR")
     var steps = Int(_option(call, 0))
@@ -1015,7 +1023,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             member_unsupported("Croston", call[].fit_output)
         if forecast and _options(call) < 1:
             # Python binds the arguments before the body runs: no fit without h
-            raise Error("TypeError: _Croston.forecast() missing 1 required positional argument: 'h'")
+            raise Error("TypeError: " + _croston_name(kind) + ".forecast() missing 1 required positional argument: 'h'")
         if forecast:
             call[].x = MemberMatrix()
         # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD; was refused in every adapter: "the output of CrostonClassic.predict
@@ -1374,12 +1382,11 @@ def _outputs_named(slot: _SlotP, call: _CallP):
         cols = nobs
     elif kind == FX_KIND_GARCH and query == 0:
         var h = _option_int(call, 0, 1)
-        if _option_int(call, 1, 0) == _GARCH_SIMULATION and (h < 1 or _option_int(call, 2, 1000) < 1):
-            return
+        if h < 1 or (_option_int(call, 1, 0) == _GARCH_SIMULATION and _option_int(call, 2, 1000) < 1):
+            return  # refused by the call in its words (`forecast_run_garch_check_horizon`, simulations >= 1)
         rows = b
-        # the analytic slice (`_garch_forecast`: a longer horizon refits at it; a negative one drops columns); the
-        # simulation's horizon as given
-        cols = h if h >= 0 else max(0, slot[].width + h)
+        # the horizon as given, both methods (`_garch_forecast`: a longer analytic horizon refits at it)
+        cols = h
     elif kind == FX_KIND_VAR and query == 0:
         if _options(call) < 1:
             return
@@ -1405,7 +1412,7 @@ def _outputs_named(slot: _SlotP, call: _CallP):
         return  # STL's predict, another query: the call refuses in its words
     if rows < 0 or cols < 0 or (kind == FX_KIND_HW and (rows == 0 or cols == 0)):
         return  # refused by the call (a negative horizon, an empty Holt-Winters span)
-    # (a valid empty answer, Croston h 0, GARCH's empty slice, VAR steps 0: no rows and no columns, which the core's
+    # (a valid empty answer, Croston h 0, VAR steps 0: no rows and no columns, which the core's
     # sizing refuses in its words: Python's empty array has no C form here)
     call[].dst.rows = rows if cols > 0 else 0
     call[].out_cols = cols if rows > 0 else 0

@@ -25,7 +25,8 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
          "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "rank_text": "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]", "doc": "int32[steps, logical_shards, batch, length + 1]."}],
-         "note": "The C form of the constructor's data (construct_input); training/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
+         "note": "The C form of the constructor's data (construct_input); training/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md).",
+         "doc": "Keep a copy of the batches the feed serves: an int32 array of shape (steps, logical_shards, batch, length + 1), steps at least 0 and every other dimension at least 1. The generated constructor makes this call with its data; it is not called otherwise. Returns the feed. Raises ValueError for another rank or dtype, or a dimension outside its range."},
         {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["step", "shard"],
          "params": [
            {"name": "step", "type": "number", "default": null, "required": true, "pack": {"option": 0},
@@ -38,7 +39,8 @@
          "outputs": [
            {"name": "batch", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The (batch, length + 1) int32 batch, an owned copy."}
          ],
-         "note": "old door cross_vendor_native_door; a step or shard outside the data is training/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError)."}
+         "note": "old door cross_vendor_native_door; a step or shard outside the data is training/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError).",
+         "doc": "The batch of one absolute training step and logical shard: feed(step, shard) reads row step - start_step of the kept batches. Returns an owned int32 array of shape (batch, length + 1). Raises ValueError when the step or shard falls outside the kept data."}
       ],
       "attributes": []
     },
@@ -71,7 +73,8 @@
          "outputs": [
            {"name": "rate", "kind": "data", "dtype": "F64", "block": "FAMILY+1", "doc": "The step's float32 rate (Python's float of it)."}
          ],
-         "note": "old door cross_vendor_native_door; a step outside the table is training/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError)."}
+         "note": "old door cross_vendor_native_door; a step outside the table is training/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError).",
+         "doc": "The learning rate of one absolute training step: table(step) is rates[step - start_step], as kept in float32. Returns a float. Raises ValueError when the step falls outside the table."}
       ],
       "attributes": []
     },
@@ -135,7 +138,8 @@
            {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+10", "doc": "The names of the timing marks of a row."},
            {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+11", "doc": "Each row's timing marks in seconds, rounded to 3 decimals (rows x marks)."}
          ],
-         "note": "old door cross_vendor_native_door (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (training/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714)."},
+         "note": "old door cross_vendor_native_door (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (training/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714).",
+         "doc": "Listen on host and port, accept the workers connections, check that they split the logical shards between them exactly once and start from the same state, then drive every step from their completed step up to steps in lockstep: gather (or, with chained=True, fold along the chain) the shard gradients, check that every worker reaches the same state hash, and record the step. Returns the rows of the committed steps as parallel arrays: step, losses (rows x logical_shards), state, total_sha256, protocol, workers, worker_states (rows x workers), vendors, timing_keys and timing (rows x marks, seconds). Each committed row is also appended to log_path when given. Raises CrossVendorMismatch, naming what differs, on a bad split, a different starting state or a disagreement after a step (every worker is told first), and an error when a frame or the accept waits past its timeout."},
         {"name": "drain_events", "op": "TRANSFORM", "query": 1, "inputs": [],
          "outputs": [
            {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+12", "doc": "As run's, for the rows committed since the last drain."},
@@ -149,7 +153,8 @@
            {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+20", "doc": "As run's."},
            {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+21", "doc": "As run's."}
          ],
-         "note": "Python's drain_events (old door cross_vendor_native_door): the committed rows since the last drain, and the list is emptied."}
+         "note": "Python's drain_events (old door cross_vendor_native_door): the committed rows since the last drain, and the list is emptied.",
+         "doc": "The rows committed since the last drain, in run's form (parallel arrays: step, losses, state, total_sha256, protocol, workers, worker_states, vendors, timing_keys, timing); the kept list is emptied. Returns empty arrays when no row was committed since."}
       ],
       "attributes": [
         {"name": "bound_port", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The port run listened on (-1 before run)."}
@@ -191,6 +196,7 @@
       ],
       "methods": [
         {"name": "train_step", "op": "PREDICT", "query": 40, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Run one training step: shards is an int32 array of shape (logical_shards, batch, length + 1), one microbatch of token ids per logical shard in logical order. Each shard's gradient is computed by the same model kernels on whichever device holds it, the gradients are summed in a fixed left fold over the logical shards, and the optimizer updates the model once. Returns losses (one float per logical shard, in order), completed_steps (the step now committed), logical_shards and reduction ('ordered_sum'). Opens the GPU session on the first call. Raises ValueError when the shard count or shape differs from the trainer's, and an error on a machine without a GPU.",
          "arrays": [{"name": "shards", "dtypes": ["I32"], "rank": 3, "doc": "int32[logical_shards, batch, length + 1]: the step's microbatches in logical order, read in place."}],
          "outputs": [
            {"name": "losses", "kind": "data", "dtype": "F64", "doc": "One loss per logical shard, in logical order."},
@@ -199,6 +205,7 @@
            {"name": "reduction", "kind": "data", "dtype": "TEXT", "doc": "'ordered_sum'."}],
          "note": "Python's list of microbatches is one rank-3 block in C (old door parallel_byte_native_door: count, shape, int32)."},
         {"name": "train_step_from", "op": "PREDICT", "query": 41, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Run one training step on batches drawn from a TokenBatches: steps gives one batch index per logical shard, in logical order; the batches are gathered once and the step runs as train_step does. Returns losses, completed_steps, logical_shards and reduction as train_step. Raises TypeError when batches is not a TokenBatches and ValueError when the number of steps is not logical_shards, a step is negative, or the batches' batch or length differ from the trainer's.",
          "params": [
            {"name": "batches", "type": "estimator", "family": "LM_TOKENIZER", "kinds": ["TokenBatches"], "fitted": "borrow", "required": true, "default": null,
             "kind_texts": ["TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", ""],
@@ -207,69 +214,83 @@
             "kind_texts": ["TypeError: steps must be a list or tuple of step indices", "TypeError: steps must be a list or tuple of step indices", "TypeError: steps must be a list or tuple of step indices", "TypeError: steps must be a list or tuple of step indices", "TypeError: steps must be a list or tuple of step indices", "", "TypeError: steps must be a list or tuple of step indices", "TypeError: steps must be a list or tuple of step indices"],
             "stage": "call", "value": "list", "doc": "One step index per logical shard, each at least 0."}],
          "outputs": [
-           {"name": "losses", "kind": "data", "dtype": "F64"}, {"name": "completed_steps", "kind": "data", "dtype": "I64"},
-           {"name": "logical_shards", "kind": "data", "dtype": "I64"}, {"name": "reduction", "kind": "data", "dtype": "TEXT"}],
+           {"name": "losses", "kind": "data", "dtype": "F64", "doc": "One loss per logical shard, in logical order."}, {"name": "completed_steps", "kind": "data", "dtype": "I64", "doc": "The step now committed."},
+           {"name": "logical_shards", "kind": "data", "dtype": "I64", "doc": "The shard count."}, {"name": "reduction", "kind": "data", "dtype": "TEXT", "doc": "'ordered_sum'."}],
          "note": "old door lm_corpus_public_native_door `_batch_parallel_step` :355-383: the shards gathered once into one staging buffer, then one step."},
         {"name": "state_dict", "op": "PREDICT", "query": 42, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "The trainer's portable byte-LM state, gathered from the devices: state (the metadata as canonical JSON), then parameters, m and v (float32 vectors of n_total values: the weights and the optimizer's two moments) and flags (one int32 per tensor). rank chooses the replica with schedule 'replica'. LanguageModelTrainer.load_state_dict takes these five. Raises ValueError when a value is not finite or v holds a negative value, and AttributeError for a closed trainer.",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
            "stage": "call", "value": "int", "doc": "The replica to export ('replica'); 0 otherwise."}],
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "TEXT", "text": "json", "doc": "The state's metadata (every field but the four arrays), canonical JSON: the portable byte-LM state format."},
-           {"name": "parameters", "kind": "data", "dtype": "F32"}, {"name": "m", "kind": "data", "dtype": "F32"},
-           {"name": "v", "kind": "data", "dtype": "F32"}, {"name": "flags", "kind": "data", "dtype": "I32"}],
+           {"name": "parameters", "kind": "data", "dtype": "F32", "doc": "The flat model weights, n_total float32 values."}, {"name": "m", "kind": "data", "dtype": "F32", "doc": "The optimizer's first moment, n_total float32 values."},
+           {"name": "v", "kind": "data", "dtype": "F32", "doc": "The optimizer's second moment, n_total float32 values."}, {"name": "flags", "kind": "data", "dtype": "I32", "doc": "One int32 flag per parameter tensor, 0 or 1: the optimizer's per-tensor momentum flag."}],
          "note": "The door's `parallel_byte_state` :891-898; LanguageModelTrainer.load_state_dict takes these five (lm_byte.json)."},
         {"name": "export_raw", "op": "PREDICT", "query": 43, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "The weights, optimizer moments and flags of one replica (rank) without the metadata or the finiteness checks of state_dict: parameters, m and v (n_total float32 values each) and flags (one int32 per tensor). With into= each given array is written in place (it must be contiguous, one-dimensional and of the exact size and dtype); the others are returned. Raises TypeError or ValueError for a target of another dtype or shape.",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
            "stage": "call", "value": "int", "doc": "The replica to export."},
           {"name": "into", "type": "ignored", "default": null, "keyword_only": true, "c_refuse_unless_default": "TypeError: mojolearn core C API: export_raw(into=) is the call's dsts in C (the caller's parameters, m, v, flags buffers as the method's dsts 0-3), never a value", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict|None", "doc": "Caller-owned buffers written in place and returned."}],
          "outputs": [
-           {"name": "parameters", "kind": "data", "dtype": "F32", "dst": true}, {"name": "m", "kind": "data", "dtype": "F32", "dst": true},
-           {"name": "v", "kind": "data", "dtype": "F32", "dst": true}, {"name": "flags", "kind": "data", "dtype": "I32", "dst": true}],
+           {"name": "parameters", "kind": "data", "dtype": "F32", "dst": true, "doc": "The flat model weights, n_total float32 values."}, {"name": "m", "kind": "data", "dtype": "F32", "dst": true, "doc": "The optimizer's first moment, n_total float32 values."},
+           {"name": "v", "kind": "data", "dtype": "F32", "dst": true, "doc": "The optimizer's second moment, n_total float32 values."}, {"name": "flags", "kind": "data", "dtype": "I32", "dst": true, "doc": "One int32 flag per parameter tensor, 0 or 1: the optimizer's per-tensor momentum flag."}],
          "note": "Python's into= is the dst block (A3.2): each given output is written in place (float32[n_total] three times, int32[n_tensors]), the others come back as RESULT fields. No admission pass, as the door's."},
         {"name": "set_lr", "op": "PREDICT", "query": 44, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Set the learning rate every replica uses from its next update. lr is rounded to float32 and must be finite. Returns the stored float32 rate as a float. Raises ValueError for a rate that is not a finite float32.",
          "params": [{"name": "lr", "type": "number", "required": true, "default": null,
            "kind_texts": ["", "", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar"],
            "stage": "call", "value": "float", "doc": "The rate every replica uses at its next update (admitted as float32)."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "doc": "The float32 rate stored."}]},
         {"name": "export_gradients", "op": "PREDICT", "query": 45, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "The summed gradient of the last committed step on one replica (rank): a float32 vector of n_total values, written into a given target in place (contiguous, one-dimensional, exact size) or returned.",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
            "stage": "call", "value": "int", "doc": "The replica."},
           {"name": "into", "type": "ignored", "default": null, "keyword_only": true, "c_refuse_unless_default": "TypeError: mojolearn core C API: export_gradients(into=) is the call's dst in C (the caller's float32[n_total] buffer as the method's dst 0), never a value", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "A caller-owned float32[n_total] buffer written in place and returned."}],
          "outputs": [{"name": "gradients", "kind": "data", "dtype": "F32", "dst": true, "doc": "The summed gradient of the last committed step."}]},
         {"name": "shard_gradient", "op": "PREDICT", "query": 46, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "One logical shard's loss and gradient from the current state, with no update: the building block of a cross-vendor worker, which computes its own shards and sends the gradients to the coordinator's fold. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns loss (a float) and gradient (n_total float32 values, written into a given target or returned). Needs a trainer of one device, pool_optimizer=False and schedule 'replica'; raises otherwise, and ValueError for ids of another shape.",
          "arrays": [{"name": "ids", "dtypes": ["I32"], "rank": 2, "doc": "int32[batch, length + 1]."}],
-         "outputs": [{"name": "loss", "kind": "data", "dtype": "F64"}, {"name": "gradient", "kind": "data", "dtype": "F32", "dst": true}],
+         "outputs": [{"name": "loss", "kind": "data", "dtype": "F64", "doc": "The shard's loss."}, {"name": "gradient", "kind": "data", "dtype": "F32", "dst": true, "doc": "The shard's gradient, n_total float32 values."}],
          "note": "One logical shard's gradient from the current state, no update (devices=(d,), pool_optimizer=False, 'replica')."},
         {"name": "apply_gradient", "op": "PREDICT", "query": 47, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Update the model with a folded gradient and commit the step: total is the float32 ordered fold of every logical shard's gradient, n_total values. Returns completed_steps, the step now committed. Needs the one-device 'replica' trainer of shard_gradient; raises otherwise, and ValueError for a total of another size.",
          "arrays": [{"name": "total", "dtypes": ["F32"], "rank": 1, "doc": "float32[n_total]: the ordered fold of every shard's gradient (cross_vendor.ordered_fold)."}],
-         "outputs": [{"name": "completed_steps", "kind": "data", "dtype": "I64"}]},
+         "outputs": [{"name": "completed_steps", "kind": "data", "dtype": "I64", "doc": "The step now committed."}]},
         {"name": "fold_reset", "op": "PREDICT", "query": 48, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Start a gradient fold on the device for the chained protocol: the fold begins from prefix (the float32 fold of the shards before this worker's block, n_total values) or empty without it. Returns None. Needs the one-device 'replica' trainer of shard_gradient.",
          "arrays": [{"name": "prefix", "dtypes": ["F32"], "rank": 1, "optional": true, "doc": "An already folded run of the shards before this worker's block; none: empty."}],
-         "outputs": [{"name": "result", "kind": "none"}]},
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}]},
         {"name": "shard_gradient_fold", "op": "PREDICT", "query": 49, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
-         "arrays": [{"name": "ids", "dtypes": ["I32"], "rank": 2}],
-         "outputs": [{"name": "loss", "kind": "data", "dtype": "F64"}]},
+         "doc": "Compute one logical shard's gradient from the current state, as shard_gradient does, and add it to the device fold in order instead of returning it. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns the shard's loss as a float. Needs the one-device 'replica' trainer of shard_gradient.",
+         "arrays": [{"name": "ids", "dtypes": ["I32"], "rank": 2, "doc": "int32[batch, length + 1]."}],
+         "outputs": [{"name": "loss", "kind": "data", "dtype": "F64", "doc": "The shard's loss."}]},
         {"name": "fold_add", "op": "PREDICT", "query": 50, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
-         "arrays": [{"name": "gradient", "dtypes": ["F32"], "rank": 1}],
-         "outputs": [{"name": "result", "kind": "none"}]},
+         "doc": "Add a given gradient (float32, n_total values) to the device fold, after what it holds. Returns None. Raises ValueError without a gradient or for one of another size; needs the one-device 'replica' trainer of shard_gradient.",
+         "arrays": [{"name": "gradient", "dtypes": ["F32"], "rank": 1, "doc": "float32[n_total]: the gradient to add."}],
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}]},
         {"name": "fold_export", "op": "PREDICT", "query": 51, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "The device fold's total: n_total float32 values, written into a given target in place or returned. Needs the one-device 'replica' trainer of shard_gradient.",
          "params": [{"name": "into", "type": "ignored", "default": null, "keyword_only": true, "c_refuse_unless_default": "TypeError: mojolearn core C API: fold_export(into=) is the call's dst in C (the caller's float32[n_total] buffer as the method's dst 0), never a value", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "A caller-owned float32[n_total] buffer the total is written into, returned instead of the bytes (the call's dst)."}],
          "outputs": [{"name": "total", "kind": "data", "dtype": "F32", "dst": true, "doc": "The device fold's total (Python's bytes of it)."}]},
         {"name": "optimizer_ownership", "op": "PREDICT", "query": 52, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Which device holds which part of the optimizer state: ownership has one row per owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of dicts). Raises NotImplementedError with schedule 'offload', whose optimizer state lives on the host.",
          "outputs": [{"name": "ownership", "kind": "data", "dtype": "I64", "doc": "One row per owner: the device index, then the record's words."}, {"name": "fields", "kind": "data", "dtype": "TEXT", "doc": "The columns' names (Python's dict keys)."}]},
         {"name": "model_ownership", "op": "PREDICT", "query": 53, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
-         "outputs": [{"name": "ownership", "kind": "data", "dtype": "I64"}, {"name": "fields", "kind": "data", "dtype": "TEXT"}]},
+         "doc": "Which device owns which decoder layers with schedule 'model_pool': ownership has one row per owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of dicts). Raises ValueError with any other schedule.",
+         "outputs": [{"name": "ownership", "kind": "data", "dtype": "I64", "doc": "One row per owner: the device index, then the record's words."}, {"name": "fields", "kind": "data", "dtype": "TEXT", "doc": "The columns' names (Python's dict keys)."}]},
         {"name": "checkpoint", "op": "PREDICT", "query": 54, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
+         "doc": "Save the trainer: {schema, logical_shards, reduction, state}, the state in the portable byte-LM form. With path=None the checkpoint is returned (a dict in Python, canonical JSON text through C); with a path it is written to that file atomically and nothing is returned. from_checkpoint reads either. Raises TypeError for a path that is not a str.",
          "params": [{"name": "path", "type": "ignored", "path": "write", "default": null, "c_added": "return",
            "kind_texts": ["TypeError: path must be a str", "TypeError: path must be a str", "TypeError: path must be a str", "", "", "TypeError: path must be a str", "TypeError: path must be a str", "TypeError: path must be a str"],
            "stage": "call", "value": "str|None", "doc": "The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead."}],
          "outputs": [{"name": "checkpoint", "kind": "data", "dtype": "TEXT", "text": "json", "doc": "The checkpoint {schema, logical_shards, reduction, state} as canonical JSON (absent when path is given: then the file holds it)."}],
          "note": "Python returns the dict {schema, logical_shards, reduction, state}; the core answers it as canonical JSON text (the state's arrays as the byte-LM JSON checkpoint's hex descriptors), which the Python adapter decodes into the dict (layout); with path the C form writes that text to the file instead. from_checkpoint reads either (lane parity29, the orchestrator's item: training/cross_vendor_trainer_member.mojo PT_Q_CHECKPOINT and cross_trainer_from_checkpoint)."},
         {"name": "close", "op": "PREDICT", "query": 55, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
-         "outputs": [{"name": "result", "kind": "none"}]}
+         "doc": "Close the GPU session and release the devices' memory. Returns None. A trainer whose session never opened closes without error; a failure to release an open session raises.",
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}]}
       ],
       "attributes": [
         {"name": "step_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The committed step."},
@@ -394,18 +415,20 @@
       "methods": [
         {"name": "run", "op": "PREDICT", "query": 60, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [{"name": "committed", "kind": "data", "dtype": "I64", "doc": "The steps committed."}],
-         "note": "Serve until the coordinator says done (the door's :1231-1308)."},
+         "note": "Serve until the coordinator says done (the door's :1231-1308).",
+         "doc": "Connect to the coordinator at address (retrying for connect_timeout seconds) and serve it until it says done: each step, compute the gradients of this worker's logical shards from batches on its trainer (folding them along the chain when chained is True, else sending them), apply the agreed folded gradient with the step's learning rate (lr_for_step, or the trainer's), and commit the step: its losses and hashes are kept for drain_events, appended to log_path when given, checked against expected_commits when given, and a checkpoint is written to checkpoint_dir after the steps in checkpoint_steps. Returns the number of steps committed. Raises CrossVendorMismatch when a committed step differs from expected_commits or the coordinator refuses the group, and an error when a frame waits past timeout."},
         {"name": "drain_events", "op": "PREDICT", "query": 61, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [
-           {"name": "step", "kind": "data", "dtype": "I64"}, {"name": "state", "kind": "data", "dtype": "TEXT"},
-           {"name": "total_sha256", "kind": "data", "dtype": "TEXT"}, {"name": "losses", "kind": "data", "dtype": "F64"},
-           {"name": "hash_scheme", "kind": "data", "dtype": "TEXT"}, {"name": "state_sha256", "kind": "data", "dtype": "TEXT"},
-           {"name": "gradient_sha256", "kind": "data", "dtype": "TEXT"}, {"name": "lr_f32_hex", "kind": "data", "dtype": "TEXT"},
-           {"name": "losses_f32_hex", "kind": "data", "dtype": "TEXT"}, {"name": "hash_seconds", "kind": "data", "dtype": "F64"},
-           {"name": "seconds", "kind": "data", "dtype": "F64"}, {"name": "checkpoint_path", "kind": "data", "dtype": "TEXT"},
-           {"name": "checkpoint_sha256", "kind": "data", "dtype": "TEXT"}, {"name": "checkpoint_seconds", "kind": "data", "dtype": "F64"},
-           {"name": "expected_mismatch", "kind": "data", "dtype": "TEXT"}, {"name": "total_bytes", "kind": "data", "dtype": "F32"}],
-         "note": "Python's list of event dicts as parallel arrays (one row per committed step; losses and losses_f32_hex rows x logical shards; total_bytes rows x n_total with retain_gradients)."}
+           {"name": "step", "kind": "data", "dtype": "I64", "doc": "Each row's committed step."}, {"name": "state", "kind": "data", "dtype": "TEXT", "doc": "Each row's agreed state hash."},
+           {"name": "total_sha256", "kind": "data", "dtype": "TEXT", "doc": "Each row's SHA-256 of the folded gradient."}, {"name": "losses", "kind": "data", "dtype": "F64", "doc": "Each row's shard losses in logical order (rows x logical shards)."},
+           {"name": "hash_scheme", "kind": "data", "dtype": "TEXT", "doc": "Each row's hash scheme."}, {"name": "state_sha256", "kind": "data", "dtype": "TEXT", "doc": "Each row's SHA-256 of the committed state."},
+           {"name": "gradient_sha256", "kind": "data", "dtype": "TEXT", "doc": "Each row's SHA-256 of the applied gradient."}, {"name": "lr_f32_hex", "kind": "data", "dtype": "TEXT", "doc": "Each row's float32 learning rate as hexadecimal bits."},
+           {"name": "losses_f32_hex", "kind": "data", "dtype": "TEXT", "doc": "Each row's float32 shard losses as hexadecimal bits (rows x logical shards)."}, {"name": "hash_seconds", "kind": "data", "dtype": "F64", "doc": "Each row's seconds spent hashing."},
+           {"name": "seconds", "kind": "data", "dtype": "F64", "doc": "Each row's seconds for the whole step."}, {"name": "checkpoint_path", "kind": "data", "dtype": "TEXT", "doc": "Each row's checkpoint file ('' when none was written)."},
+           {"name": "checkpoint_sha256", "kind": "data", "dtype": "TEXT", "doc": "Each row's SHA-256 of that checkpoint ('' when none)."}, {"name": "checkpoint_seconds", "kind": "data", "dtype": "F64", "doc": "Each row's seconds spent writing it (NaN when none)."},
+           {"name": "expected_mismatch", "kind": "data", "dtype": "TEXT", "doc": "Each row's name of the first field that differs from expected_commits ('' when none differs)."}, {"name": "total_bytes", "kind": "data", "dtype": "F32", "doc": "With retain_gradients, each row's applied summed gradient (rows x n_total)."}],
+         "note": "Python's list of event dicts as parallel arrays (one row per committed step; losses and losses_f32_hex rows x logical shards; total_bytes rows x n_total with retain_gradients).",
+         "doc": "The steps committed since the last drain, one row each, as parallel arrays (a list of event dicts in Python): the step, its hashes, losses, learning rate, timings and checkpoint; the kept list is emptied."}
       ],
       "attributes": [
         {"name": "name", "block": "FAMILY+23", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The worker's name."},

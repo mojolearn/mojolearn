@@ -28,6 +28,7 @@
           "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "C64[n,c]",
           "x_field_axes": 2, "field_block": "FAMILY+2",
           "note": "One real field per row (nlat * nlon words); the coefficients lmax * mmax complex values per row (complex64; with pairs=True each its float32 (re, im) pair, 2 * lmax * mmax words).",
+          "doc": "Transform real fields on the sphere to their spherical harmonic coefficients: x holds the fields, shape (..., nlat, nlon) on the constructor's grid. Returns complex64 coefficients of shape (..., lmax, mmax) (degree, order), normalized by norm and with the Condon-Shortley phase when csphase is True; with pairs=True float32 (re, im) pairs, shape (..., lmax, mmax, 2). Raises ValueError when the last two axes are not (nlat, nlon).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]
@@ -67,6 +68,7 @@
           "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "input_names": {"X": "x"}, "output": "F32[n,c]",
           "x_field_axes": 2, "field_block": "FAMILY+2",
           "note": "One coefficient set per row (lmax * mmax complex64 values; with pairs=True float32 (re, im) pairs: 2 * lmax * mmax words); the real fields nlat * nlon words per row.",
+          "doc": "Synthesize real fields on the sphere from spherical harmonic coefficients: x holds complex64 coefficients of shape (..., lmax, mmax), or with pairs=True float32 (re, im) pairs of shape (..., lmax, mmax, 2). Returns float32 fields of shape (..., nlat, nlon) on the constructor's grid. Raises ValueError when the coefficient axes are not (lmax, mmax).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]
@@ -106,6 +108,7 @@
           "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "C64[n,c]",
           "x_field_axes": 3, "field_block": "FAMILY+2",
           "note": "One tangent field per row (theta then phi: 2 * nlat * nlon words); the spheroidal then toroidal coefficients, complex64 (with pairs=True float32 (re, im) pairs, 2 * 2 * lmax * mmax words).",
+          "doc": "Transform real tangent vector fields on the sphere to their vector spherical harmonic coefficients: x holds the fields, shape (..., 2, nlat, nlon), the theta component then the phi component. Returns complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part; with pairs=True float32 (re, im) pairs with a last axis of 2. Raises ValueError when the last three axes are not (2, nlat, nlon).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]
@@ -145,6 +148,7 @@
           "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "input_names": {"X": "x"}, "output": "F32[n,c]",
           "x_field_axes": 3, "field_block": "FAMILY+2",
           "note": "One coefficient pair per row (spheroidal then toroidal, complex64; with pairs=True float32 (re, im) pairs: 2 * 2 * lmax * mmax words); the tangent fields (theta then phi) 2 * nlat * nlon words per row.",
+          "doc": "Synthesize real tangent vector fields on the sphere from vector spherical harmonic coefficients: x holds complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part (float32 (re, im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the theta component then the phi component. Raises ValueError when the coefficient axes are not (2, lmax, mmax).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]

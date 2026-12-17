@@ -6,7 +6,6 @@
   "estimators": [
     {
       "name": "PoissonRegressor", "sklearn_tags": {"target_tags.positive_only": true}, "kind": 0, "role": "regressor",
-      "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "doc": "Generalized linear model with a Poisson distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,
@@ -36,7 +35,6 @@
     },
     {
       "name": "GammaRegressor", "sklearn_tags": {"target_tags.positive_only": true}, "kind": 1, "role": "regressor",
-      "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "fixture": "positive_y",
       "doc": "Generalized linear model with a Gamma distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
@@ -68,7 +66,6 @@
     {
       "name": "TweedieRegressor", "kind": 2, "role": "regressor",
       "sklearn_tags_when": [{"param": "power", "op": ">", "value": 0, "tags": {"target_tags.positive_only": true}}],
-      "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "doc": "Generalized linear model with a Tweedie distribution.",
       "signature": ["*", "power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,

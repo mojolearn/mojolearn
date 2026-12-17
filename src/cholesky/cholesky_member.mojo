@@ -153,7 +153,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, "A")
     var n = call[].x.rows
     if call[].x.cols != n:
-        raise Error("member ABI: a Cholesky member factors a square A")
+        # (2026-12-16: a caller's non-square A is the user's error, in the user's words; it said "member ABI")
+        raise Error("ValueError: mojolearn Cholesky: A must be square, got " + String(n) + " rows and "
+                    + String(call[].x.cols) + " columns")
     var jitter = slot[].params[CHOLESKY_JITTER_WORD]
     slot[].fitted = False
     var factor = List[Float32](length=max(n * n, 1), fill=Float32(0.0))

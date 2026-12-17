@@ -77,12 +77,16 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "self",
-         "note": "X is epochs x channels x times (rank 3: n rows of c * t words with MOJOLEARN_X_STEPS(c)); y the class labels (at least two classes)."},
+         "note": "X is epochs x channels x times (rank 3: n rows of c * t words with MOJOLEARN_X_STEPS(c)); y the class labels (at least two classes).",
+         "doc": "Fit the spatial filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y each epoch's class label (at least two classes). Each class's covariance (cov_est, reg, norm_trace) is decomposed against the others in the data rank, and the filters are ordered by component_order; patterns_ and the training band power's mean_ and std_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions, X and y of different lengths, or a setting out of range; sample_weight is refused."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c,t]"], "output": "F32[n,k]",
-         "note": "k = min(n_components, rank) with 'average_power'; k * t (the filtered signals, row-major) with 'csp_space' (signal/csp_member.mojo `_outputs`)."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "F32[n,k]"},
+         "note": "k = min(n_components, rank) with 'average_power'; k * t (the filtered signals, row-major) with 'csp_space' (signal/csp_member.mojo `_outputs`).",
+         "doc": "Project the epochs on the first n_components filters: X has shape (n_epochs, n_channels, n_times) with the fit's channels. With transform_into='average_power', each epoch's mean band power per filter, logged (log True or None) or standardized by mean_ and std_ (log False): shape (n_epochs, n_components). With 'csp_space', the filtered signals, shape (n_epochs, n_components, n_times) (flattened to (n_epochs, n_components * n_times) through C). Raises AttributeError before fit and ValueError for another channel count."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "F32[n,k]",
+         "doc": "Fit as fit does and return transform of the training epochs from the same call."},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,q]",
-         "note": "MNE returns epochs x channels x n_components; through C row-major as n x (c * n_components) (q). transform_into='average_power' only."}
+         "note": "MNE returns epochs x channels x n_components; through C row-major as n x (c * n_components) (q). transform_into='average_power' only.",
+         "doc": "Map average-power features back to the sensors: each feature row (n_epochs, n_components) multiplies the patterns of its components, giving an array of shape (n_epochs, n_channels, n_components) (flattened to (n_epochs, n_channels * n_components) through C). Raises NotImplementedError when transform_into is not 'average_power' and ValueError for another component count."}
       ],
       "attributes": [
         {"name": "filters_", "block": "FAMILY", "shape": "[r,c]", "dtype": "F32", "doc": "The spatial filters, one per row (rank r rows of the channels), ordered by component_order."},
@@ -156,10 +160,14 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c,t]", "y:F32[n]"], "output": "self",
-         "note": "y is the continuous target (at least two distinct values), z-scored by the fit."},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c,t]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:F32[n]"], "output": "F32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,q]"}
+         "note": "y is the continuous target (at least two distinct values), z-scored by the fit.",
+         "doc": "Fit the spatial filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y a continuous target per epoch (at least two distinct values), z-scored. The filters are the generalized eigenvectors of the target-weighted covariance against the mean covariance, ordered by the absolute eigenvalue, largest first; patterns_ and the training band power's mean_ and std_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions or X and y of different lengths; sample_weight is refused."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c,t]"], "output": "F32[n,k]",
+         "doc": "Project the epochs on the first n_components filters, as CSP's transform: X has shape (n_epochs, n_channels, n_times) with the fit's channels; 'average_power' gives (n_epochs, n_components) log or standardized band powers, 'csp_space' the filtered signals (n_epochs, n_components, n_times), flattened to (n_epochs, n_components * n_times) through C. Raises AttributeError before fit and ValueError for another channel count."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:F32[n]"], "output": "F32[n,k]",
+         "doc": "Fit as fit does and return transform of the training epochs from the same call."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,q]",
+         "doc": "Map average-power features back to the sensors: each feature row (n_epochs, n_components) multiplies the patterns of its components, giving an array of shape (n_epochs, n_channels, n_components) (flattened to (n_epochs, n_channels * n_components) through C). Raises NotImplementedError when transform_into is not 'average_power' and ValueError for another component count."}
       ],
       "attributes": [
         {"name": "filters_", "block": "FAMILY", "shape": "[r,c]", "dtype": "F32", "doc": "The spatial filters, one per row, ordered by |eigenvalue| descending."},
@@ -213,10 +221,13 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "self",
-         "note": "X is epochs x channels x times (rank 3: MOJOLEARN_X_STEPS(c)); y the class labels."},
+         "note": "X is epochs x channels x times (rank 3: MOJOLEARN_X_STEPS(c)); y the class labels.",
+         "doc": "Fit the xDAWN filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y each epoch's class label. For each class, the nfilter generalized eigenvectors of its average evoked response's covariance against the covariance of all the epochs (largest first, unit norm) become its filters; filters_, patterns_ and evokeds_ are kept. Returns the estimator. Raises ValueError for an X of fewer than 3 dimensions or X and y of different lengths; sample_weight is refused."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c,t]"], "output": "F32[n,q]",
-         "note": "q = classes x nfilter x times (pyriemann's (epochs, classes x nfilter, times), row-major)."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "F32[n,q]"}
+         "note": "q = classes x nfilter x times (pyriemann's (epochs, classes x nfilter, times), row-major).",
+         "doc": "Project every epoch on every class's filters: X has shape (n_epochs, n_channels, n_times) with the fit's channels. Returns the filtered signals, shape (n_epochs, n_classes * nfilter, n_times), classes in label order (flattened to (n_epochs, n_classes * nfilter * n_times) through C). Raises AttributeError before fit and ValueError for another channel count."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "F32[n,q]",
+         "doc": "Fit as fit does and return transform of the training epochs from the same call."}
       ],
       "attributes": [
         {"name": "filters_", "block": "FAMILY", "shape": "[k,c]", "dtype": "F32", "doc": "The spatial filters, one per row: every class's nfilter filters, classes in label order."},

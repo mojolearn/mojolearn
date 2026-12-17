@@ -207,6 +207,12 @@
         "arrays": [{"key": "a", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}, {"key": "b", "ref": "$sol", "shape": [3, 1]}],
         "expect": [{"of": "product", "values": [1.0, -2.0, 0.5], "tolerance": 1e-4}]}
      ]},
+    {"name": "cholesky_fit_not_square", "fixture": "Cholesky fitted on a 2 x 3 A: refused in the user's words naming the shape (src/cholesky/cholesky_member.mojo `_fit`; it once said 'member ABI')",
+     "estimator": "Cholesky",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0]}],
+        "refusal": {"text": "ValueError: mojolearn Cholesky: A must be square, got 2 rows and 3 columns"}}
+     ]},
     {"name": "fam2f_quantile_order", "fixture": "capi/tests/smoke_fam2f.h:94-124 (5962180d95) f2f_quantile_order: QuantileTransformer(n_quantiles 12) fitted on the shared X, its transform of that X: per column, equal values map equal and distinct values keep their strict order (the column's partition by value, and its six distinct values' outputs strictly increasing in x order), the column minimum maps to exactly 0 and the maximum to exactly 1 (x_prep/transform.mojo:100 qt_apply_unit; scikit-learn's two-sided np.interp). Column 0 x: -0.25 rows 0, 3; 0 rows 1, 4; 0.25 rows 2, 5; 9.75 rows 6, 9; 10 rows 7, 10; 10.25 rows 8, 11 (columns 1 and 2 the same values rotated) (version 2 col + partition, at + monotone + distinct, at + range)",
      "estimator": "QuantileTransformer", "construct": [{"param": "n_quantiles", "kind": "int", "value": 12}],
      "calls": [
