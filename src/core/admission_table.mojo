@@ -285,6 +285,74 @@ def _numbers(name: String, desc: Int, n: Int, feature: Int, dst: Int, stride: In
     _ = len(held)  # a converted copy is read through `src` above
 
 
+@always_inline
+def _cells_rows[no_text: Bool](unit: Int, chunk: Int, n: Int, tp: _U8P, ip: _I64P, up: _U64P, op: _I64P, text: Int,
+                               dp: CategoryF32Ptr, stride: Int, kp: CategoryKeyPtr, fp: _IntP, nan: Float32):
+    """One task's rows of `_cells`. `no_text` (lane w461a; a compile-time variant chosen once per piece): the text
+    bytes are NULL, so a text cell must be empty (its offsets equal); the variant with text bytes makes no test for
+    it."""
+    var base = unit * 5
+    for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+        var tag = Int(tp[r])
+        var num_why = TABLE_WHY_NONE
+        var key_why = TABLE_WHY_NONE
+        var value = nan
+        var key = CATEGORY_KEY_MISSING
+        if tag == TABLE_CELL_INTEGER:
+            var v = Int(ip[r])
+            value = Float32(v)
+            if category_integer_in_range(v):
+                key = category_key_integer(v)
+            else:
+                key_why = TABLE_WHY_KEY_RANGE
+        elif tag == TABLE_CELL_REAL:
+            var f = bitcast[DType.float64](up[r])
+            value = Float32(f)
+            key = category_key_f64(f)
+        elif tag == TABLE_CELL_TEXT:
+            var lo = Int(op[r])
+            var hi = Int(op[r + 1])
+            if lo < 0 or hi < lo or (no_text and hi != lo):
+                fp[base + 4] = 1
+            elif text_utf8_first_invalid(text + lo, hi - lo) >= 0:
+                # THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): a cell's text is checked as UTF-8 once, here,
+                # where it enters; one that is not is refused as TABLE_CELL_BAD_TEXT is (Python's str that cannot
+                # be encoded), so the categories the core keeps and answers are valid text and never rescanned
+                key_why = TABLE_WHY_KEY_TEXT
+            else:
+                key = category_key_text(text + lo, hi - lo)
+            num_why = TABLE_WHY_NOT_NUMBER
+        elif tag == TABLE_CELL_NONE:
+            num_why = TABLE_WHY_NOT_NUMBER
+        elif tag == TABLE_CELL_NA:
+            pass
+        elif tag == TABLE_CELL_WIDE:
+            # the unsigned value's own 64 bits: the core rounds it to the nearest float64 (was: each adapter made
+            # that double itself, Python's float(), Julia's Float64(), MATLAB's double())
+            var f = up[r].cast[DType.float64]()
+            value = Float32(f)
+            key_why = TABLE_WHY_KEY_RANGE
+        elif tag == TABLE_CELL_OVERFLOW:
+            num_why = TABLE_WHY_OVERFLOW
+            key_why = TABLE_WHY_OVERFLOW
+        elif tag == TABLE_CELL_BAD_TEXT:
+            num_why = TABLE_WHY_NOT_NUMBER
+            key_why = TABLE_WHY_KEY_TEXT
+        elif tag == TABLE_CELL_OTHER:
+            num_why = TABLE_WHY_NOT_NUMBER
+            key_why = TABLE_WHY_KEY_OTHER
+        else:
+            fp[base + 4] = 1
+        dp[r * stride] = value
+        kp[r] = key
+        if num_why != TABLE_WHY_NONE and fp[base + 1] == 0:
+            fp[base] = r
+            fp[base + 1] = num_why
+        if key_why != TABLE_WHY_NONE and fp[base + 3] == 0:
+            fp[base + 2] = r
+            fp[base + 3] = key_why
+
+
 def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, stride: Int, keys: Int) -> _Fail:
     """A CELLS piece (or a Categorical's cell categories): each row's number to `dst[r * stride]` (NaN for text and
     missing cells) and its key to `keys[r]`, as the old door's `_read_cell` read the same cell, rows across the
@@ -295,9 +363,6 @@ def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, st
         # lane w461 (safe input): a cells piece of rows lends its tags, words and offsets (every adapter does); a NULL
         # among them is the piece's malformed-descriptor refusal (`bad`), once per piece, before any row is read
         return _Fail(0, -1, 0, -1, True)
-    # lane w461: NULL text bytes hold only empty text cells: tested in the text branch with the offsets compare it
-    # already makes (one more Bool test a text cell on the served path), since a cell's span is known only at its row
-    var no_text = text == 0
     var units = max(1, host_predict_task_count_work(n, n * 8))
     var chunk = host_predict_chunk(n, units)
     # per task: number row, number why, key row, key why, bad
@@ -311,69 +376,18 @@ def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, st
     var kp = CategoryKeyPtr(unsafe_from_address=keys)
     var nan = _f32_nan()
 
-    def cells_task(unit: Int) {imm chunk, imm n, imm tp, imm ip, imm up, imm op, imm text, imm dp, imm stride, imm kp, imm fp, imm nan, imm no_text}:
-        var base = unit * 5
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            var tag = Int(tp[r])
-            var num_why = TABLE_WHY_NONE
-            var key_why = TABLE_WHY_NONE
-            var value = nan
-            var key = CATEGORY_KEY_MISSING
-            if tag == TABLE_CELL_INTEGER:
-                var v = Int(ip[r])
-                value = Float32(v)
-                if category_integer_in_range(v):
-                    key = category_key_integer(v)
-                else:
-                    key_why = TABLE_WHY_KEY_RANGE
-            elif tag == TABLE_CELL_REAL:
-                var f = bitcast[DType.float64](up[r])
-                value = Float32(f)
-                key = category_key_f64(f)
-            elif tag == TABLE_CELL_TEXT:
-                var lo = Int(op[r])
-                var hi = Int(op[r + 1])
-                if lo < 0 or hi < lo or (no_text and hi != lo):
-                    fp[base + 4] = 1
-                elif text_utf8_first_invalid(text + lo, hi - lo) >= 0:
-                    # THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): a cell's text is checked as UTF-8 once, here,
-                    # where it enters; one that is not is refused as TABLE_CELL_BAD_TEXT is (Python's str that cannot
-                    # be encoded), so the categories the core keeps and answers are valid text and never rescanned
-                    key_why = TABLE_WHY_KEY_TEXT
-                else:
-                    key = category_key_text(text + lo, hi - lo)
-                num_why = TABLE_WHY_NOT_NUMBER
-            elif tag == TABLE_CELL_NONE:
-                num_why = TABLE_WHY_NOT_NUMBER
-            elif tag == TABLE_CELL_NA:
-                pass
-            elif tag == TABLE_CELL_WIDE:
-                # the unsigned value's own 64 bits: the core rounds it to the nearest float64 (was: each adapter made
-                # that double itself, Python's float(), Julia's Float64(), MATLAB's double())
-                var f = up[r].cast[DType.float64]()
-                value = Float32(f)
-                key_why = TABLE_WHY_KEY_RANGE
-            elif tag == TABLE_CELL_OVERFLOW:
-                num_why = TABLE_WHY_OVERFLOW
-                key_why = TABLE_WHY_OVERFLOW
-            elif tag == TABLE_CELL_BAD_TEXT:
-                num_why = TABLE_WHY_NOT_NUMBER
-                key_why = TABLE_WHY_KEY_TEXT
-            elif tag == TABLE_CELL_OTHER:
-                num_why = TABLE_WHY_NOT_NUMBER
-                key_why = TABLE_WHY_KEY_OTHER
-            else:
-                fp[base + 4] = 1
-            dp[r * stride] = value
-            kp[r] = key
-            if num_why != TABLE_WHY_NONE and fp[base + 1] == 0:
-                fp[base] = r
-                fp[base + 1] = num_why
-            if key_why != TABLE_WHY_NONE and fp[base + 3] == 0:
-                fp[base + 2] = r
-                fp[base + 3] = key_why
+    def cells_task(unit: Int) {imm chunk, imm n, imm tp, imm ip, imm up, imm op, imm text, imm dp, imm stride, imm kp, imm fp, imm nan}:
+        _cells_rows[False](unit, chunk, n, tp, ip, up, op, text, dp, stride, kp, fp, nan)
 
-    host_parallelize(cells_task, units)
+    def cells_task_no_text(unit: Int) {imm chunk, imm n, imm tp, imm ip, imm up, imm op, imm dp, imm stride, imm kp, imm fp, imm nan}:
+        _cells_rows[True](unit, chunk, n, tp, ip, up, op, 0, dp, stride, kp, fp, nan)
+
+    # lane w461a (safe input): NULL text bytes hold only empty text cells; which rows variant runs is chosen once
+    # here, so the served rows (text bytes given) make no test for it (lane w461 had one Bool test a text cell)
+    if text == 0:
+        host_parallelize(cells_task_no_text, units)
+    else:
+        host_parallelize(cells_task, units)
     var out = _Fail(0, -1, 0, -1, False)
     for u in range(units):  # driver-loop: over the tasks, in row order (the first refusal of each role wins)
         if out.num_why == 0 and fails[u * 5 + 1] != 0:

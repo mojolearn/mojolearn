@@ -820,6 +820,35 @@ def _arrow_refusal(flags: List[UInt8], units: Int, message: String) raises:
         raise Error(message)
 
 
+@always_inline
+def _arrow_text_rows[no_data: Bool](unit: Int, chunk: Int, n: Int, validity: Int, offsets: Int, data: Int, wide: Bool,
+                                   offset: Int, dst: CategoryKeyPtr, fp: _FlagPtr):
+    """One task's rows of `category_keys_from_arrow_text`. `no_data` (lane w461a; a compile-time variant chosen once
+    per array): the data buffer is NULL, so every element's offsets must be equal (its text empty); the variant with a
+    data buffer makes no test for it."""
+    var bad = False
+    for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+        var i = offset + r
+        if not _arrow_valid(validity, i):
+            dst[r] = CATEGORY_KEY_MISSING
+            continue
+        var lo = 0
+        var hi = 0
+        if wide:
+            lo = Int(_CodeI64(unsafe_from_address=offsets + 8 * i)[0])
+            hi = Int(_CodeI64(unsafe_from_address=offsets + 8 * (i + 1))[0])
+        else:
+            lo = Int(_CodeI32(unsafe_from_address=offsets + 4 * i)[0])
+            hi = Int(_CodeI32(unsafe_from_address=offsets + 4 * (i + 1))[0])
+        if lo < 0 or hi < lo or (no_data and hi != lo):
+            dst[r] = CATEGORY_KEY_MISSING
+            bad = True
+            continue
+        dst[r] = category_key_text(data + lo, hi - lo)
+    if bad:
+        fp[unit] = UInt8(1)
+
+
 def category_keys_from_arrow_text(
     validity: Int, offsets: Int, data: Int, wide: Bool, offset: Int, n: Int, dst: CategoryKeyPtr
 ) raises:
@@ -830,41 +859,26 @@ def category_keys_from_arrow_text(
     needed (plain buffers). Offsets that run backwards are refused, and so
     is a non-empty element of an array whose data buffer is NULL (lane w461:
     was read at address lo); the caller has proved offset + n + 1 slots fit
-    (core/admission_table.mojo `_arrow_span`)."""
+    (core/arrow_table_plan.mojo `arrow_span`)."""
     if n <= 0:
         return
     var units = max(1, host_predict_task_count_work(n, n * 16))
     var chunk = host_predict_chunk(n, units)
     var flags = List[UInt8](length=units, fill=UInt8(0))
     var fp = _FlagPtr(unsafe_from_address=Int(flags.unsafe_ptr()))
-    # lane w461 (safe input): an array of empty strings may lend no data buffer; a span is known only at its row, so
-    # this one Bool joins the offsets compare the row already makes (nothing more on the served path)
-    var no_data = data == 0
 
-    def fill(unit: Int) {imm chunk, imm n, imm validity, imm offsets, imm data, imm wide, imm offset, imm dst, imm fp, imm no_data}:
-        var bad = False
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            var i = offset + r
-            if not _arrow_valid(validity, i):
-                dst[r] = CATEGORY_KEY_MISSING
-                continue
-            var lo = 0
-            var hi = 0
-            if wide:
-                lo = Int(_CodeI64(unsafe_from_address=offsets + 8 * i)[0])
-                hi = Int(_CodeI64(unsafe_from_address=offsets + 8 * (i + 1))[0])
-            else:
-                lo = Int(_CodeI32(unsafe_from_address=offsets + 4 * i)[0])
-                hi = Int(_CodeI32(unsafe_from_address=offsets + 4 * (i + 1))[0])
-            if lo < 0 or hi < lo or (no_data and hi != lo):
-                dst[r] = CATEGORY_KEY_MISSING
-                bad = True
-                continue
-            dst[r] = category_key_text(data + lo, hi - lo)
-        if bad:
-            fp[unit] = UInt8(1)
+    def fill(unit: Int) {imm chunk, imm n, imm validity, imm offsets, imm data, imm wide, imm offset, imm dst, imm fp}:
+        _arrow_text_rows[False](unit, chunk, n, validity, offsets, data, wide, offset, dst, fp)
 
-    host_parallelize(fill, units)
+    def fill_no_data(unit: Int) {imm chunk, imm n, imm validity, imm offsets, imm wide, imm offset, imm dst, imm fp}:
+        _arrow_text_rows[True](unit, chunk, n, validity, offsets, 0, wide, offset, dst, fp)
+
+    # lane w461a (safe input): an array of empty strings may lend no data buffer; which rows variant runs is chosen
+    # once here, so the served rows (a data buffer) make no test for it (lane w461 had one Bool test a row)
+    if data == 0:
+        host_parallelize(fill_no_data, units)
+    else:
+        host_parallelize(fill, units)
     _arrow_refusal(flags, units, "mojolearn: an Arrow string array's offsets run backwards (or its data buffer is "
                    + "NULL under non-empty strings); the array is corrupt")
     _ = flags^
