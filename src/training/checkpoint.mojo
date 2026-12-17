@@ -1105,6 +1105,18 @@ def read_checkpoint_bytes(var raw: List[UInt8], path: String) raises -> Checkpoi
             + " against a writer that quietly started using one**, so this"
             + " is refused rather than ignored."
         )
+    # the descriptor's two reserved words are read before the shape gives the whole length (step 5): the file holds them
+    if size < CKPT_HEADER_BYTES + CKPT_DESCRIPTOR_BYTES:
+        raise Error(
+            String(CKPT_REFUSE_TRUNCATED)
+            + ": '"
+            + path
+            + "' is "
+            + String(size)
+            + " bytes and its header and descriptor alone are "
+            + String(CKPT_HEADER_BYTES + CKPT_DESCRIPTOR_BYTES)
+            + "."
+        )
     var desc_res0 = Int(_get_u32(raw, 120))
     var desc_res1 = Int(_get_u32(raw, 124))
     if desc_res0 != 0 or desc_res1 != 0:

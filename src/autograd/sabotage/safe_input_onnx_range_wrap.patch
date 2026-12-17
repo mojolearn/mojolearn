@@ -1,12 +1,12 @@
 diff --git a/autograd/import_resolve.mojo b/autograd/import_resolve.mojo
-index 6c39e20a54..c6d3771832 100644
+index 700123551f..890cf1e8b4 100644
 --- a/autograd/import_resolve.mojo
 +++ b/autograd/import_resolve.mojo
-@@ -1138,6 +1138,7 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+@@ -1140,6 +1140,7 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
      var whole = span // step if step != 0 else UInt64(0)
      if step != 0 and span % step != 0:
          whole += 1
 +    whole = UInt64(max(_ceil_div(b0 - a0, d0), 0))  # SABOTAGE faults-safe-input-onnx-range-wrap (lane w464a, 2026-12-17): the old count, whose difference wraps (both columns)
-     if whole > UInt64(c.fold_room):
-         raise Error("Range of " + String(whole) + " integer values is longer than the model's folded values can hold")
+     if whole > UInt64(FOLD_FLOOR_WORDS) and (whole > UInt64(Int.MAX // 8) or not memory_room(8 * Int(whole))):
+         raise Error("Range of " + String(whole) + " integer values does not fit this machine's memory")
      var count = Int(whole)
