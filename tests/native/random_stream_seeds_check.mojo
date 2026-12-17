@@ -318,12 +318,12 @@ def _search(tree: Int, cv: Int, workers: Int) raises -> Int:
 
 def _scores(search: Int) raises -> List[Float64]:
     var fields = pb_result(search, String("cv_results_"))
-    var out = List[Float64]()
+    var collected = List[Float64]()
     for s in range(3):  # small-loop(three folds)
         var one = pb_field(fields, "split" + String(s) + "_test_score")
         for k in range(len(one)):  # small-loop(three candidates)
-            out.append(one[k])
-    return out^
+            collected.append(one[k])
+    return collected^
 
 
 def _tree(seed: Int, stream: Int) raises -> Int:
@@ -450,13 +450,13 @@ def _train_rows(stream: Int, seed: Int) raises -> List[Float64]:
         kw.put_estimator(String("random_state"), stream)
     else:
         kw.put_int(String("random_state"), seed)
-    var out = List[Float64]()
+    var collected = List[Float64]()
     var fields = fn_call(String("model_selection.train_test_split"), kw, keys, b)
     for f in range(len(fields)):  # small-loop(the call's fields)
         var one = f64s(fields[f])
         for k in range(len(one)):  # small-loop(20 rows)
-            out.append(one[k])
-    return out^
+            collected.append(one[k])
+    return collected^
 
 
 def _cross_validate(estimator: Int, cv: Int, x: List[Float32], y: List[Float32]) raises -> List[Float64]:
@@ -651,13 +651,13 @@ def _row_call(kind: Int, given: Int, value: Int, splitter: Int) raises -> List[F
     var keys: List[String] = ["arrays"]
     var kw = Kw()
     _put_seed(kw, given, value)
-    var out = List[Float64]()
+    var collected = List[Float64]()
     var fields = fn_call(String("model_selection.train_test_split"), kw, keys, b)
     for f in range(len(fields)):  # small-loop(the call's fields)
         var one = f64s(fields[f])
         for k in range(len(one)):  # small-loop(48 rows)
-            out.append(one[k])
-    return out^
+            collected.append(one[k])
+    return collected^
 
 
 def test_three_rows() raises:
@@ -800,13 +800,13 @@ def _match_pairs(m: Int) raises -> List[Float64]:
     var treated: List[Float64] = [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0]
     kw.put_array(String("treatment"), treated^, 0)
     var fields = pb_call_kw(m, String("match"), scores, 10, 1, kw)
-    var out = List[Float64]()
+    var collected = List[Float64]()
     for f in range(len(fields)):  # small-loop(the call's fields)
         var one = f64s(fields[f])
         for k in range(len(one)):  # small-loop(the pairs)
-            out.append(one[k])
+            collected.append(one[k])
     _ = len(scores)
-    return out^
+    return collected^
 
 
 def test_match_draws() raises:
@@ -868,12 +868,12 @@ def test_stream_as_grid_value() raises:
 
 def _scores_of(search: Int, candidates: Int) raises -> List[Float64]:
     var fields = pb_result(search, String("cv_results_"))
-    var out = List[Float64]()
+    var collected = List[Float64]()
     for s in range(3):  # small-loop(three folds)
         var one = pb_field(fields, "split" + String(s) + "_test_score")
         for k in range(min(len(one), candidates)):  # small-loop(the candidates)
-            out.append(one[k])
-    return out^
+            collected.append(one[k])
+    return collected^
 
 
 def _named(name: String, key: String, names: List[String], handles: List[Int]) raises -> Int:

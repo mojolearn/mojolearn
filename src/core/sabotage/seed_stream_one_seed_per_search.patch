@@ -10,3 +10,12 @@ diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_
              p.classes = k
              p.class_counts = plan.class_counts.copy()
              var target = plan.y
+@@ -2474,7 +2474,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
+             raise Error(plan.x_refusal.copy())
+         var best = plan.plans[res.best].copy()
+         if res.best < len(plan.seeded_refit):
+-            plan.seeded_refit[res.best].apply(best)  # THE SEED OF EVERY FIT: the refit's, drawn after every fold's
++            plan.seeded[plan.seeded_from].apply(best)  # SABOTAGE seed-stream-one-seed-per-search: the refit too
+         best.classes = k
+         best.class_counts = plan.class_counts.copy()
+         var mask = plan.masks[res.best]
