@@ -20,7 +20,7 @@ from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_INT
 from mojo_api.values import SchemaValue
 from native.parity_b_common import (
-    Kw, pb_new, pb_free, pb_fit_codes, pb_call_kw, pb_field, pb_grid, pb_result, same_values, det_x,
+    Kw, pb_new, pb_free, pb_fit_codes, pb_call_kw, pb_field, pb_test_rows, pb_grid, pb_result, same_values, det_x,
 )
 
 
@@ -98,7 +98,7 @@ def _kfold(stream: Int, cpu: Bool) raises -> Int:
 
 
 def _split(splitter: Int) raises -> List[Float64]:
-    return pb_field(pb_call_kw(splitter, String("split"), det_x(30, 2, 1), 30, 2, Kw()), String("test"))
+    return pb_test_rows(pb_call_kw(splitter, String("split"), det_x(30, 2, 1), 30, 2, Kw()))
 
 
 def _two_libraries(stream_cpu: Bool, splitter_cpu: Bool) raises:

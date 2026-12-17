@@ -303,6 +303,7 @@ CHECK_ROOTS = ("src", "tests")
 #: the fault arms' drivers (`<driver>\t<patch>` rows): a TestSuite file there without a marker is run by the fault
 #: runner, never by a tier (tools/ops/native_fault_runner.py)
 FAULT_ROWS = "tools/identity_lanes/native_faults.checks"
+_MISPLACED_MARK = re.compile(r"^# native-check:", re.M)
 _TEST_FN = re.compile(r"^def test_\w+\(", re.M)
 _MAIN_FN = re.compile(r"^def main\(", re.M)
 
@@ -356,6 +357,10 @@ def undiscovered(repo: Path) -> list[str]:
         discovered = os.path.dirname(rel) in found
         if marked and not discovered:
             out.append(f"{rel} (marked, outside the discovered directories)")
+        elif discovered and _MAIN_FN.search(text) and _MISPLACED_MARK.search(text) and not marked:
+            # (2026-12-17: two seed checks held the mark on line 3 and were fault drivers, so nothing ran them and
+            # nothing said so)
+            out.append(f"{rel} (its `# native-check:` line is not line 2: the planner does not read it there)")
         elif (discovered and not marked and _MAIN_FN.search(text) and _TEST_FN.search(text)
               and Path(rel).stem not in drivers):
             unmarked.append(rel)

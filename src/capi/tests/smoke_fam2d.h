@@ -409,7 +409,7 @@ static void smoke_fam2d_clusters(const float *fx) {
     if (state) OK(mojolearn_member_free(family, state));
     /* BayesianGaussianMixture(n_components=2, random_state=0) */
     fam2d_params bg = {2, {"n_components", "random_state"}, {FAM2D_I, FAM2D_I}, {2, 0}, {NULL, NULL}};
-    fam2d_run("BayesianGaussianMixture", &bg, fx, NULL, &family, &state);
+    fam2d_run("BayesianGaussianMixture", &bg, fx, "sample", &family, &state); /* as GaussianMixture: two outputs by name */
     if (state) OK(mojolearn_member_free(family, state));
 }
 

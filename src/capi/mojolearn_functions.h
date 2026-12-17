@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 88006339608059089LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 98549927250383192LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -5181,7 +5181,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_ISOLATION_FOREST "parallel_ensemble.fit_isolation_forest"
 /* parallel_ensemble.fit_isolation_forest: Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  sample_weight        weights    F32 [n] (optional)
  *   value  estimator            estimator              construct default null
@@ -5191,7 +5191,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_SCORE_ISOLATION_FOREST "parallel_ensemble.score_isolation_forest"
 /* parallel_ensemble.score_isolation_forest: Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   value  estimator            estimator              construct default null
  *   value  devices              int_list               construct default [0]
