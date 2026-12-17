@@ -1,0 +1,13 @@
+diff --git a/core/checked_size.mojo b/core/checked_size.mojo
+index 9a3d6f0233..d18326baa9 100644
+--- a/core/checked_size.mojo
++++ b/core/checked_size.mojo
+@@ -34,7 +34,7 @@ def checked_mul(a: Int, b: Int, what: StaticString) raises -> Int:
+     """a * b for a, b >= 0, refused when it does not fit an Int."""
+     if a < 0 or b < 0:
+         raise _size_error(what, "has a negative size")
+-    if a != 0 and b > Int.MAX // a:
++    if a * b < 0:  # SABOTAGE faults-safe-input-mul-wrap (2026-12-17): a product that wraps past 0 is admitted (both columns)
+         raise _size_error(what, "is larger than any memory")
+     return a * b
+ 

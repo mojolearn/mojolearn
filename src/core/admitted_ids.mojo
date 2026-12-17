@@ -43,7 +43,7 @@ and its narrowing copy were two passes and are one now.
 """
 from std.memory import bitcast
 from core.admitted_input import admitted_raw_word
-from core.checked_size import words_in_range
+from core.checked_indices import words_in_range
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 

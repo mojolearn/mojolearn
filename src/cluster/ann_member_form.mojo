@@ -51,7 +51,8 @@ from cluster.neighbors_ann_query_run import (
     ann_mask_from_bytes, ann_filter_params,
     ann_search_owner, ann_check_stored_lists,
 )
-from core.checked_size import checked_mul, checked_indices
+from core.checked_indices import checked_indices
+from core.checked_size import checked_mul
 from x_ann.neighbors_ann_run import (
     pq_fit_plan, ann_check_n_lists, sq_check_train_per_list, rabitq_code_words, cagra_degrees, cagra_copy_dataset,
     ivf_check_n_lists, ivf_fit_plan,
@@ -699,7 +700,7 @@ def _take_words_i32(x: MemberMatrix, owner: String, offset: Int) raises -> List[
 def _cagra_graph_check(f: AnnFitted) raises:
     """SAFE INPUT (w463a, rule 4): every CAGRA search (host walk, device kernel, resident index) reads dataset rows at
     the graph's ids with no bound. The ids are proven in [0, n) ONCE, where a graph enters a state: after its build
-    and at the completing import, in parallel over the host's cores (core/checked_size.mojo `checked_indices`). The
+    and at the completing import, in parallel over the host's cores (core/checked_indices.mojo). The
     per-search proofs this replaces (a serial host walk over n x graph_degree ids on every host search, a device
     pass on every device search and at every resident prepare) are gone."""
     checked_indices[DType.int32](MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(f.graph.unsafe_ptr())),

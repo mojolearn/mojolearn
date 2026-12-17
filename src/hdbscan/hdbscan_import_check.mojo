@@ -17,11 +17,11 @@ them ONCE, at the completing import, never per query:
   own id, so every climb toward the root ends (the fit numbers clusters away from the root).
 
 A fit's own arrays satisfy all of it (hdbscan/impl/prediction_data.mojo builds them so). The large arrays are proven
-in parallel over the host's cores (core/checked_size.mojo `checked_indices`, and one task a chunk of nodes for the
+in parallel over the host's cores (core/checked_indices.mojo, and one task a chunk of nodes for the
 edges); the offsets are one word per selected cluster. A leaf module: it holds no state and imports no member, so a
 native check calls it on hand-made words.
 """
-from core.checked_size import checked_indices
+from core.checked_indices import checked_indices
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 

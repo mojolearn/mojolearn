@@ -219,7 +219,7 @@ from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.seed_u64 import seed_of_word
 from core.host_parallel import host_parallelize
-from core.checked_size import checked_indices  # w463a: the imported held class codes, once per import
+from core.checked_indices import checked_indices  # w463a: the imported held class codes, once per import
 from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero

@@ -35,7 +35,7 @@ CARE: once per dataset: its index walked once, each chunk read and inflated once
 output; a contiguous or compact dataset is not copied at all (a view of the file's bytes). Element loops split across
 the host's workers. No state."""
 from std.memory import bitcast, unsafe_memcpy
-from std.ffi import external_call, c_size_t
+from core.memory_room import memory_room
 from std.builtin.sort import sort
 from std.collections import Dict
 from core.host_parallel import host_parallelize
@@ -135,14 +135,12 @@ def h5_read_data(f: H5File, o: H5Object, name: String) raises -> H5Data:
 
 def _room(f: H5File, nbytes: Int) raises:
     """SAFE INPUT (w462a, 2026-12-17): refused with MemoryError, as h5py's NumPy allocation is, when the system will
-    not give `nbytes` (one malloc and free, once per dataset; the List allocation that follows aborts the process
+    not give `nbytes` (core/memory_room.mojo, once per dataset; the List allocation that follows aborts the process
     on failure). A dataset with no stored data (storage not allocated, or chunks missing) is filled from its
     dataspace alone, which the file's bytes do not bound: the HDF5 meaning, so no quota, but a tiny file naming an
     impossible size gets an error, not an abort."""
-    var raw = external_call["malloc", Optional[H5U8P]](c_size_t(max(nbytes, 1)))
-    if not raw:
+    if not memory_room(nbytes):
         raise Error("MemoryError: " + f.path + ": unable to allocate " + String(nbytes) + " bytes for a dataset")
-    external_call["free", NoneType](raw.value())
 
 
 def _filled(f: H5File, o: H5Object, count: Int, item: Int) raises -> List[UInt8]:

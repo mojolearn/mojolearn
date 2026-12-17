@@ -29,13 +29,14 @@ with no shape rule named, for the lowering to report with its own refusals."""
 from std.memory import bitcast
 
 from core.checked_size import checked_add, checked_count, checked_mul
+from core.memory_room import memory_room
 
 # lane w464a (2026-12-17): the folded integers a resolution may hold. Folding is an optimisation (the lowering computes
 # an unfolded ConstantOfShape, Expand, Bernoulli or operator on the executor), so a fold whose result is far larger than
 # the model's own bytes is left unfolded instead of being made from a few bytes of description (a ConstantOfShape of
 # (10**12,) in a 100-byte file). The room is the model's bytes (every buffer the reader holds) plus FOLD_FLOOR_WORDS, so
 # no model of any size is refused for its size; shape vectors (FOLD_SHAPE_WORDS or fewer integers: what Shape and Size
-# give) are always kept, which bounds them by the node count.
+# give) are always kept, which bounds them by the node count, and so is an integer Range (`_r_range`).
 comptime FOLD_FLOOR_WORDS = 1 << 24
 comptime FOLD_SHAPE_WORDS = 64
 from autograd.import_einsum import einsum_out_shape, einsum_spec
@@ -1125,8 +1126,9 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     if d0 == 0:
         raise Error("Range delta 0")
     # lane w464a (2026-12-17): the count max(ceil((b0 - a0) / d0), 0) in unsigned words, so `b0 - a0` cannot wrap (the
-    # same count as before whenever it did not); an integer Range is folded (the lowering computes only float ones),
-    # so one longer than the room for folded values is refused before it is made, never allocated from a few bytes
+    # same count as before whenever it did not). An integer Range is ALWAYS folded, whatever its length (the executor
+    # computes in float32, which does not hold its integers past 2^24): not held to fold_room, refused only when this
+    # machine cannot hold its values
     var span = UInt64(0)
     var step = UInt64(0)
     if d0 > 0 and b0 > a0:
@@ -1138,8 +1140,8 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var whole = span // step if step != 0 else UInt64(0)
     if step != 0 and span % step != 0:
         whole += 1
-    if whole > UInt64(c.fold_room):
-        raise Error("Range of " + String(whole) + " integer values is longer than the model's folded values can hold")
+    if whole > UInt64(FOLD_FLOOR_WORDS) and (whole > UInt64(Int.MAX // 8) or not memory_room(8 * Int(whole))):
+        raise Error("Range of " + String(whole) + " integer values does not fit this machine's memory")
     var count = Int(whole)
     var vals = List[Int](capacity=count)
     for i in range(count):  # cpu-route: model file parsing (folded shape integers)
@@ -2047,7 +2049,7 @@ def _resolve(g: OnnxGraph, gnames: List[Int], gdims: List[List[Int]], mut c: RCt
             if outs[k].has_f:
                 # lane w464a: kept while the room lasts (shape vectors always); else left for the executor
                 var cnt = len(outs[k].f)
-                if cnt <= c.fold_room or cnt <= FOLD_SHAPE_WORDS:
+                if cnt <= c.fold_room or cnt <= FOLD_SHAPE_WORDS or g.st.text(g.nodes[i].op) == "Range":
                     c.fold_room = max(c.fold_room - cnt, 0)
                     c.set_f(name, outs[k].f)
     for i in range(len(g.outputs)):  # cpu-route: model file parsing (graph outputs)

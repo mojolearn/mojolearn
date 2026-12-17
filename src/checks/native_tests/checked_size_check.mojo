@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The checked arithmetic of outside numbers (core/checked_size.mojo) at its edges, and the damaged-bytes helper of the
+"""The checked arithmetic of outside numbers (core/checked_size.mojo, core/checked_indices.mojo, core/memory_room.mojo) at its edges, and the damaged-bytes helper of the
 safe_input_* checks: each accepted value, each refusal, the range check of every integer type both below and above the
 size where it splits over the cores, and that the damaged cases are the same every time. Host only; rows run over the
 host cores.
@@ -9,10 +9,10 @@ host cores.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.damaged_bytes import damaged_cases
-from core.checked_size import (
-    checked_add, checked_count, checked_index, checked_indices, checked_int, checked_mul, checked_span,
-)
+from core.checked_indices import checked_indices
+from core.checked_size import checked_add, checked_count, checked_mul
 from core.host_predict_threads import HOST_MIN_TASK_WORK
+from core.memory_room import memory_room
 
 comptime _MAX = 9223372036854775807
 
@@ -32,23 +32,12 @@ def _answer(which: Int) raises -> Int:
     if which == 5:
         var dims: List[Int] = [2, 3, 4]
         return checked_count(dims, "x")
-    if which == 6:
-        var dims: List[Int] = [0, 1 << 40, 4]
-        return checked_count(dims, "x")
-    if which == 7:
-        checked_span(4, 0, 4, "x")
-        checked_span(0, 4, 4, "x")
-        checked_span(_MAX - 1, 1, _MAX, "x")
-        return 0
-    if which == 8:
-        return checked_index(6, 7, "x")
-    if which == 9:
-        return checked_int(Int64(_MAX), "x")
-    return checked_int(UInt64(_MAX), "x")
+    var dims: List[Int] = [0, 1 << 40, 4]
+    return checked_count(dims, "x")
 
 
 def _accepts(which: Int) raises:
-    var want: List[Int] = [0, _MAX, 9223372030926249001, _MAX, 1, 24, 0, 0, 6, _MAX, _MAX]
+    var want: List[Int] = [0, _MAX, 9223372030926249001, _MAX, 1, 24, 0]
     require(_answer(which) == want[which], "accepted row " + String(which))
 
 
@@ -75,24 +64,8 @@ def _refused(which: Int) raises:
     elif which == 8:
         var dims: List[Int] = [1 << 32, 1 << 32, 0]
         _ = checked_count(dims, "the table")
-    elif which == 9:
-        checked_span(5, 0, 4, "the table")
-    elif which == 10:
-        checked_span(_MAX, _MAX, 4, "the table")
-    elif which == 11:
-        checked_span(-1, 1, 4, "the table")
-    elif which == 12:
-        checked_span(1, -1, 4, "the table")
-    elif which == 13:
-        checked_span(0, 0, -1, "the table")
-    elif which == 14:
-        _ = checked_index(7, 7, "the table")
-    elif which == 15:
-        _ = checked_index(-1, 7, "the table")
-    elif which == 16:
-        _ = checked_int(Int64(-1), "the table")
-    else:
-        _ = checked_int(UInt64(1) << 63, "the table")
+    else:  # a product that wraps to 0, not to a negative number
+        _ = checked_mul(1 << 32, 1 << 32, "the table")
 
 
 def _refuses(which: Int) raises:
@@ -184,15 +157,20 @@ def _damaged(which: Int) raises:
 
 
 def test_accepts() raises:
-    check_cases("checked sizes accepted", 11, _accepts)
+    check_cases("checked sizes accepted", 7, _accepts)
 
 
 def test_refuses() raises:
-    check_cases("checked sizes refused", 18, _refuses)
+    check_cases("checked sizes refused", 10, _refuses)
 
 
 def test_indices() raises:
     check_cases("integer ranges by type", 16, _indices)
+
+
+def test_memory_room() raises:
+    require(memory_room(0) and memory_room(1 << 20), "a small allocation has room")
+    require(not memory_room(-1) and not memory_room(1 << 60), "a negative and an impossible size have none")
 
 
 def test_negative_marker() raises:

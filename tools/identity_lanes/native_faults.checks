@@ -1103,9 +1103,9 @@ checks/native_tests/core_state_check.mojo	core/sabotage/corestate_blob_schema.pa
 checks/native_tests/core_state_check.mojo	core/sabotage/corestate_clone_meta.patch
 # ---- safe input (lane w460, 2026-12-17): a damaged or hostile model file or state blob ends in one error; one arm per class
 # of gap. C smoke: none (no adapter writes a hostile file)
-# faults-safe-input-span-wrap: core/checked_size.mojo checked_span adds offset and size (a span near 2^63 wraps inside;
-# both columns). Caught by test_refuses
-checks/native_tests/checked_size_check.mojo	core/sabotage/safe_input_span_wrap.patch
+# faults-safe-input-mul-wrap: core/checked_size.mojo checked_mul tests the product's sign (2^32 x 2^32 wraps to 0 and is
+# admitted; both columns). Caught by test_refuses
+checks/native_tests/checked_size_check.mojo	core/sabotage/safe_input_mul_wrap.patch
 # faults-safe-input-block-wrap: core/archive_member_common.mojo archive_block_of multiplies rows by columns unchecked (2^32 x
 # 2^32 is 0 elements; both columns). Caught by test_gaps_refused
 checks/native_tests/safe_input_core.mojo	core/sabotage/safe_input_block_wrap.patch

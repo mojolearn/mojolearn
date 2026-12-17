@@ -213,7 +213,7 @@ from core.archive_member_common import (
 )
 from core.archive_member_common import archive_schema_has  # lane w90a-forward: a class that takes no device
 from core.archive_member_common import archive_value_whole, archive_shape_whole
-from core.checked_size import checked_indices
+from core.checked_indices import checked_indices
 from core.member_param_tree import SCHEMA_VALUE_TREE, tree_check
 from core.member_schema_types import SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_MATRIX_WORDS
 # lane meta-rest (THE FOREIGN CHILD): the other library's bytes of a foreign nested META, and the pairs that name it

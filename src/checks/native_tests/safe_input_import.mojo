@@ -681,7 +681,18 @@ def _hand_audit(index: Int, dir: String) raises:
         var ins: List[String] = ["a", "b", "d"]
         got = _resolve_text(dir + "/range.onnx", _onnx_one_node(String("Range"), ins^, List[OnnxAttr](), inits^,
                                                                 scalar))
-        _refused("an integer Range whose bounds' difference wraps", "folded values can hold", got)
+        _refused("an integer Range whose bounds' difference wraps", "does not fit this machine's memory", got)
+        # a Range past the fold budget, from the same few bytes, is a valid model and resolves (no size limit)
+        var inits2 = List[List[UInt8]]()
+        var from0: List[Int] = [0]
+        var past: List[Int] = [(1 << 24) + 5]
+        inits2.append(onnx_tensor_i64(String("a"), scalar, from0))
+        inits2.append(onnx_tensor_i64(String("b"), scalar, past))
+        inits2.append(onnx_tensor_i64(String("d"), scalar, step))
+        var ins2: List[String] = ["a", "b", "d"]
+        got = _resolve_text(dir + "/range_long.onnx", _onnx_one_node(String("Range"), ins2^, List[OnnxAttr](), inits2^,
+                                                                     scalar))
+        require(got.startswith("ok"), "an integer Range past the fold budget resolves: " + got)
         return
     # 25: safetensors as other writers lay them out: zero-size tensors at one offset (inside another's range and at the
     # end), entries out of offset order; they load (transformer/safetensors_core.mojo `_st_spans_disjoint`)
