@@ -312,6 +312,40 @@ def test_inference_loss_all_ignored_is_nan() raises:
     require(after == after, "a loss on real targets after the all-ignored ones is NaN")
 
 
+def _refused_with(mut m: Member, query: Int, ids: List[Int32], words: String, label: String) raises:
+    var none = List[Int64]()
+    var refused = String("")
+    try:
+        _ = _call(m, MEMBER_OP_TRANSFORM, query, ids, 1, len(ids), none)
+    except error:
+        refused = String(error)
+    require(refused.find(words) >= 0, label + ": want a refusal naming '" + words + "', got '" + refused + "'")
+
+
+def test_non_finite_logit_refused_on_every_column() raises:
+    """audit w452a: a non-finite logit is refused by logits and next_bytes on every column, in one text with its flat
+    index (the GPU's device scan; the CPU column's for_inference logits and next bytes answered it before). The hand
+    model with lm_head row 0 = 3e38 in every column (finite, admitted): byte 0's logit after id i is
+    (1 + i // 4) * 3e38, finite after ids 0..3 and +inf after ids 4..7 (6e38 overflows float32)."""
+    var p = _parameters()
+    for k in range(_D):  # small-loop(head row 0)
+        p[_HEAD + k] = 3.0e38
+    var cfg = _config()
+    var keys: List[String] = ["parameters", "shape"]
+    var values = List[SchemaValue]()
+    values.append(named_array(p, 0))
+    values.append(cfg.member.estimator_value())
+    var m = Member(String("SmallByteLanguageModelTrainer.for_inference"), keys^, values^)
+    _ = cfg.member.handle
+    var finite: List[Int32] = [1, 2]
+    var none = List[Int64]()
+    var got = _call(m, MEMBER_OP_TRANSFORM, _Q_NEXT, finite, 1, 2, none).ints(String("next"))
+    require(got[0] == 0, "next byte after id 2 is " + String(got[0]) + ", the hand model gives 0 (3e38)")
+    var overflow: List[Int32] = [1, 5]  # position 1's byte 0: flat index (0 * 2 + 1) * 8 + 0 = 8
+    _refused_with(m, _Q_LOGITS, overflow, String("non-finite logit at flat index 8"), String("logits"))
+    _refused_with(m, _Q_NEXT, overflow, String("non-finite logit at flat index 8"), String("next_bytes"))
+
+
 def test_close_releases_and_the_next_call_uploads_again() raises:
     """audit w452a: close() releases the parameters kept on the device (a trainer's close releases its session); the
     model still answers, its next call uploading them once more on a GPU column, and the same answers. The CPU column
