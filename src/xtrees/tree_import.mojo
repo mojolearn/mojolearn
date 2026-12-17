@@ -68,6 +68,7 @@ read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 """
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
+from core.checked_size import checked_mul
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
 from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
 from core.text_utf8 import text_of_file_replaced, text_holds_replacement  # the text rule: a model file's kept texts
@@ -519,10 +520,7 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     var raw_margin_base = len(ver) >= 2 and (
         ver[0] > 3 or (ver[0] == 3 and ver[1] >= 5)
     )
-    var margins = List[Float32]()
-    for j in range(f.n_groups):  # small-loop(outputs)
-        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
-    f.base = margins^
+    # the base margins per output are made below, once the tree count bounds the output count (lane w464)
     # lane gbdt-gaps-1: the classes of a classifier objective (XGBClassifier's
     # classes_ are 0 .. n - 1) and the feature names the learner stores
     if obj_name == "binary:logistic" or obj_name == "binary:logitraw" or obj_name == "binary:hinge":
@@ -563,7 +561,8 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     var p = doc.get(gparam, "num_parallel_tree")
     if p >= 0:
         npt = max(doc.integer(p), 1)
-    f.per_iter = f.n_groups * npt
+    # lane w464 (2026-12-17): checked, so it cannot wrap to 0 (a division by zero below) or to a small count
+    f.per_iter = checked_mul(f.n_groups, npt, "an XGBoost JSON model's trees per iteration")
     var trees = doc.need(model, "trees", "gbtree model")
     var info = doc.ints(doc.need(model, "tree_info", "gbtree model"))
     if doc.count[trees] != len(info):
@@ -574,6 +573,12 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
         raise Error("ValueError: XGBoost JSON model: the model holds no trees")
     if len(info) % f.per_iter != 0:
         raise Error("ValueError: XGBoost JSON model: the tree count is not a whole number of iterations")
+    # the base margin of every output, now that the output count is at most the tree count (lane w464, 2026-12-17:
+    # made before the trees were read, a num_class of 10**15 with one base_score ran this loop for ever)
+    var margins = List[Float32](capacity=f.n_groups)
+    for j in range(f.n_groups):  # small-loop(outputs)
+        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
+    f.base = margins^
     var tree = doc.first[trees]
     var t = 0
     # node covers for TreeExplainer (lane shap-interact-1): each tree's
@@ -616,7 +621,7 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
                     if cnodes[q] == u:
                         k = q
                         break
-                if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csegs[k] + csizes[k] > len(cats):
+                if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # lane w464: no wrapping sum
                     raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
                 var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
                 co = r[0]
@@ -799,6 +804,11 @@ def _lgb_linear_leaves(mut f: ImportedForest, tr: _LgbTree, t: Int, lo: Int, ni:
     for i in range(nl):  # driver-loop: over one tree's leaves, once per load
         if tr.num_features[i] < 0:
             raise Error("ValueError: LightGBM text model: a negative num_features in linear tree " + String(t))
+        if tr.num_features[i] > len(tr.leaf_features) - total:
+            # lane w464 (2026-12-17): one compare in this per-leaf loop at load, so the sum cannot wrap back to the
+            # listed count (the term loop below would then read past leaf_features)
+            raise Error("ValueError: LightGBM text model: linear tree " + String(t) + " lists "
+                        + String(len(tr.leaf_features)) + " leaf_features values for more terms than that")
         total += tr.num_features[i]
     if len(tr.leaf_features) != total or len(tr.leaf_coeff) != total:
         raise Error("ValueError: LightGBM text model: linear tree " + String(t) + " lists " + String(len(tr.leaf_features))
@@ -848,9 +858,12 @@ def _lgb_push(mut f: ImportedForest, tr: _LgbTree, t: Int, mut covers: Bool) rai
         var cl = 0
         if (dt & 1) != 0:
             fl |= IMP_F_CAT
-            var ci = Int(tr.threshold[u])
-            if ci < 0 or ci + 1 >= len(tr.cat_boundaries):
+            # lane w464 (2026-12-17): the range is tested on the stored double before it becomes an Int (a NaN, an
+            # infinity or a value past 2**63 has no Int, and ci + 1 wrapped for the largest one)
+            var index = tr.threshold[u]
+            if not (index > -1.0 and index < Float64(len(tr.cat_boundaries) - 1)):  # what Int() truncates into range
                 raise Error("ValueError: LightGBM text model: a categorical split's index is out of range")
+            var ci = Int(index)
             var a = tr.cat_boundaries[ci]
             var b = tr.cat_boundaries[ci + 1]
             if a < 0 or b < a or b > len(tr.cat_threshold) or b - a > IMP_MAX_CAT_WORDS:
@@ -939,6 +952,10 @@ def lightgbm_load(text: String) raises -> ImportedForest:
                 if max_feature < 0:
                     raise Error("ValueError: LightGBM text model: no max_feature_idx before the trees")
                 per_iter = num_class
+                if per_iter < 1:
+                    # lane w464 (2026-12-17): refused here, before the first tree is filed by `t % per_iter` (a
+                    # num_class of 0 divided by zero, a negative one filed trees under a negative output)
+                    raise Error("ValueError: LightGBM text model: bad header")
                 f.n_features = max_feature + 1
                 f.n_groups = per_iter
                 f.per_iter = per_iter
@@ -1957,6 +1974,10 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
         raise Error(who + "the model holds " + String(len(trees)) + " trees and declares " + String(n_trees)
                     + " (TreeExplainer needs at least one, as declared)")
     var dim = trees[0].dim
+    # lane w464 (2026-12-17): every tree has this dim and at most max(2**_GBDT_MAX_DEPTH, _GBDT_MAX_NODES + 1)
+    # bins, so one check here keeps every `bins * dim` below from wrapping (a wrapped leaf count could match the
+    # leaves present while the expansion reads `leaves[lf * dim + j]` past them)
+    _ = checked_mul(max(1 << _GBDT_MAX_DEPTH, _GBDT_MAX_NODES + 1), dim, "a GradientBoosting model's leaf outputs")
     var covered = True
     for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
         ref tr = trees[ti]
