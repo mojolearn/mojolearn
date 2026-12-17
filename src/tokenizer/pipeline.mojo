@@ -15,10 +15,13 @@ Cores: the pieces are independent, so the model runs over them on every core
 (`pipeline_ids`), each worker its own contiguous pieces; the ids are joined in
 the pieces' order, so they do not depend on the worker count. The steps
 before it read what the step before them left and are one linear pass each.
-On a GPU library the pipeline runs on the host's cores: its steps are byte
-rewriting, with no kernel of their own; the byte-level form has GPU kernels
-(tokenizer/gpu/vocab_gpu.mojo) and the caller chooses them by the steps'
-properties (transformer/hf_tokenizer_core.mojo `_byte_level_form`).
+On a GPU library the text cleaning (`pipeline_sections`: the normalizer and
+the added tokens) runs on the host's cores, as the byte-level form's NFC does;
+the steps after it run on the device where they have GPU bodies, chosen by the
+steps' properties: the byte-level form (tokenizer/gpu/vocab_gpu.mojo,
+transformer/hf_tokenizer_core.mojo `_byte_level_form`) and the WordPiece form
+(tokenizer/wordpiece_route.mojo). Any other composition runs here, on the
+host's cores.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
@@ -208,6 +211,12 @@ def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special
     """The text's pieces after every step before the model: what the model
     reads. `is_text` False (encode_bytes): the normalization forms are skipped,
     since bytes need not be text; every other step reads any bytes."""
+    return _pre_run(p, pipeline_sections(p, text, is_text, allow_special))
+
+
+def pipeline_sections(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special: Bool) raises -> Pieces:
+    """The text normalized, between the added tokens (the raw ones, then
+    those matched in normalized text): what the pre-tokenizer reads."""
     var raw = Pieces()
     p.added.split(Span(text), True, False, allow_special, p.tables, raw)
     var pieces = Pieces()
@@ -225,7 +234,7 @@ def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special
                 at_start = False
             section = rewritten^
         p.added.split(Span(section), False, not at_start, allow_special, p.tables, pieces)
-    return _pre_run(p, pieces^)
+    return pieces^
 
 
 def _pre_run(p: Pipeline, var pieces: Pieces) raises -> Pieces:

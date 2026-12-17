@@ -107,8 +107,20 @@ refuses each of these too).
 
 The "other", nonspacing mark and punctuation classes of these steps are the lists of the Rust crate Hugging Face
 calls (`unicode_categories` 0.1.1), in `impl/bert_classes_table.mojo` (tracked; `tools/tokenizer/gen_bert_classes.py`
-writes it from the crate's source), not the pinned Unicode database. The steps run on the host's cores in every
-library; `checks/native_tests/wordpiece_check.mojo` checks them.
+writes it from the crate's source), not the pinned Unicode database. `checks/native_tests/wordpiece_check.mojo`
+checks the steps.
+
+On a GPU library a file whose model is `WordPiece` and whose pre-tokenizer steps are these four (any number, any
+order) runs as the byte-level BPE files do there: the text cleaning (normalizer steps, added tokens) on the host's
+cores, the pre-tokenizer and the model on the device (`gpu/wordpiece_gpu.mojo`, chosen by the steps' properties in
+`wordpiece_route.mojo`), and decode on the device when the decoder is `WordPiece` or none.
+`checks/native_tests/wordpiece_gpu_identity.mojo` compares the device with the host on every GPU column. Every other
+pipeline runs on the host's cores in every library.
+
+The normalization forms (`NFC`, `NFD`, `NFKC`, `NFKD`, and the decomposition of `BertNormalizer`'s strip_accents)
+stop at Unicode 9.0, the tables of the crate Hugging Face normalizes with (unicode-normalization-alignments 0.1.12):
+a character assigned later has no class, decomposition or composition there (`impl/unicode_nfc.mojo`
+`NORMALIZATION_UNICODE_LIMIT`, the Age rows of `impl/unicode_properties_table.mojo`).
 
 ## Steps of a tokenizer.json: Unigram and the steps beside it
 
