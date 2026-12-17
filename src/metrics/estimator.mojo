@@ -7,22 +7,13 @@ Shaped like `kde/estimator.mojo`, for the same reason: every entry here
 takes HOST lists, uploads them, runs one implemented metric, downloads what the
 caller needs and returns. No `DeviceBuffer` and no `DeviceContext` crosses
 this boundary, so the CPython layer above it never has to know either type.
-`metrics/README.md`'s HAND-OFF names the Python surface; this file is the
-entry it reaches, and `python/mojolearn/_metrics_impl.py` is the mirror.
+The metrics functions of the C interface reach these entries.
 
-**THESE ENTRIES EMIT NO IDENTITY CARD, DELIBERATELY.** The metrics card is
-`metrics/metrics_main.mojo`'s, its stage list is part of the build, and the
-three-vendor result that is certified is that card's. A single-metric call
-from Python that wrote a subset of those tags would produce a file that
-looks like a metrics card and is not one, and `tools/identity_trace_diff.py`
-would report a STRUCTURAL divergence against a real card for no reason
-anybody could act on. If you want a card, run the driver:
-
-    MOJOLEARN_IDENTITY_TRACE=/tmp/metrics.card \\
-        tools/with_identical_mode.sh pixi run mojo run -I . metrics/metrics_main.mojo
-
-The UNTRACED implemented entry is therefore what each function below calls, and
-`metrics_main.mojo` keeps sole ownership of the traced ones.
+**THESE ENTRIES EMIT NO IDENTITY CARD, DELIBERATELY.** A single-metric call
+that wrote a subset of a card's tags would produce a file that looks like a
+card and is not one. The metrics' cross-vendor evidence is the core verify's
+lanes (`python -m mojolearn verify --profile identity.x-metrics`); the
+UNTRACED implemented entry is what each function below calls.
 
 WHAT THIS FILE DOES NOT VALIDATE. The implemented entries do not scan their
 device inputs, and neither does this file: a NaN in `X` reaches `sil_op` as
@@ -243,8 +234,8 @@ def completeness_score_host(
     """`ML::Metrics::completeness_score`: RAFT computes it as
     `homogeneity_score` with the two arrays SWAPPED, so its mutual
     information folds the TRANSPOSED contingency matrix and is the same
-    quantity in exact arithmetic but not necessarily the same Float32 bits
-    (`metrics/metrics_main.mojo` records both). Implemented as theirs."""
+    quantity in exact arithmetic but not necessarily the same Float32 bits.
+    Implemented as theirs."""
     _check_pair(y_true, y_pred, n)
     _check_range(lower, upper)
     var ctx = process_ctx[_DEVCTX_SLOT]()

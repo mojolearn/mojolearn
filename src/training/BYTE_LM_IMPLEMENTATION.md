@@ -54,13 +54,4 @@ The address list is exactly `[in_param,in_m,in_v,in_flags_i32,in_ids_i32,out_par
 
 The binding validates bounded address spans, four-byte alignment, integer addition overflow and nulls before dereferencing. Outputs must be disjoint from every input and every other output. All input data is copied into owned host lists and admitted before constructing `DeviceContext`. Arbitrary pointer validity cannot be established from an integer address; correctly allocated/sized arrays remain a required caller contract. Evaluation downloads the actual post-operation device state and refuses any bit, flag or counter mutation rather than simply echoing the input state. Every result is validated and the device scope completes before writes to the fresh caller outputs. No native pointer or device state is retained across calls.
 
-`bindings/build_byte_lm.sh` is a Linux-only, IDENTICAL-only compiler script with exactly two compiler threads, an explicit single GPU architecture and x86-64-v3 host baseline. It never invokes a test, smoke run, import or model. It refuses existing output paths and publishes the new binary with an exclusive hard link. Root must run the script through its remote vendor guard, then separately read the mode/vendor/profile witnesses and retain successful guard exit evidence. For example, on NVIDIA with an actual compatible target:
-
-```sh
-MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_GPU_ARCHS=sm_90 \
-MOJOLEARN_BYTE_LM_OUTDIR=/artifacts/byte-lm-native-new \
-python3 tools/nvidia_serial_guard.py --seconds 900 --rss-gib 12 -- \
-  sh bindings/build_byte_lm.sh
-```
-
-Use the corresponding AMD guard and actual `gfx` target for AMD. No Apple execution. The extension is not registered in shared backend or packaging tables.
+The separate byte LM extension and its build script were deleted with the old Python package. The byte LM is built as part of the core's C library of each column, `tools/ops/capi_build.sh --target <sm_80|sm_89|gfx942|host> --mode identical`.

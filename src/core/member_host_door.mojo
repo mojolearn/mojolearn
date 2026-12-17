@@ -1672,8 +1672,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             if (m.op == operation and (partial or m.fit_output == call.fit_output)
                     and (m.inputs & SCHEMA_INPUT_Y) != 0 and (m.inputs & SCHEMA_INPUT_Y_OPTIONAL) == 0):
                 if m.missing_y.byte_length() > 0:
-                    # an inherited fit: Python names its defining class and argument (lane AUDIT-W1B; the schema's
-                    # "fit_missing_y": PoissonRegressor's "_GLMBase.fit()", PLSCanonical's 'Y')
+                    # a fit whose y argument has another name (the schema's "fit_missing_y", naming the estimator:
+                    # PLSCanonical's 'Y', the AFT fitters' 'durations')
                     raise Error(m.missing_y)
                 raise Error("TypeError: " + e.name + "." + m.name + "() missing 1 required positional argument: 'y'")
     if named >= 0 and not keywords:
@@ -2635,7 +2635,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
                 fitted_n = member_host_shape(plan, call.state, mask, record.kind, record.fitted_shape)[0]
             except error:
                 if operation == MEMBER_OP_PREDICT and String(error).startswith("NotFittedError"):
-                    raise Error("ValueError: mojolearn Cholesky: call fit before solve")
+                    raise Error("NotFittedError: This Cholesky instance is not fitted yet. Call 'fit' with "
+                                + "appropriate arguments before using solve.")
                 raise error^
         member_host_admit_settings(plan.family, record.kind, operation, call.x, est, record.words,
                                    record.precomputed, plan.route.mode, fitted_n)

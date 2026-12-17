@@ -475,6 +475,21 @@
      "estimator": "StratifiedGroupKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 2}, "fixture": "class_y",
      "call": {"method": "split", "input": "xy", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
 
+    {"lane": "identity.x-metrics-splitters.stratified_shuffle", "old_case": "capi/tests/smoke_p3split.h p3s_stored_rows SKF_SHUFFLE (its rows were compared with the old Python package's, whose generator went with it)", "profile": "identity",
+     "note": "StratifiedKFold(n_splits=3, shuffle=True, random_state=3).split: the seeded order within each class (its default lane is unshuffled).",
+     "estimator": "StratifiedKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 3}, "fixture": "class_y",
+     "call": {"method": "split", "input": "xy"}},
+
+    {"lane": "identity.x-metrics-splitters.group_shuffle", "batch": false, "old_case": "capi/tests/smoke_p3split.h p3s_stored_rows GKF_SHUFFLE (its rows were compared with the old Python package's, whose generator went with it)", "profile": "identity",
+     "note": "GroupKFold(n_splits=3, shuffle=True, random_state=5).split with groups: the seeded group order (its default lane is unshuffled).",
+     "estimator": "GroupKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 5}, "fixture": "shared",
+     "call": {"method": "split", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
+
+    {"lane": "identity.x-metrics-splitters.sampler_seeded", "old_case": "capi/tests/smoke_p3split.h p3s_stored_rows ParameterSampler (its candidates were compared with the old Python package's, whose generator went with it)", "profile": "identity",
+     "note": "ParameterSampler({alpha: [1, 2, 3, 4]}, n_iter=2, random_state=0).__iter__: the seeded candidates (its default lane leaves random_state None).",
+     "estimator": "ParameterSampler", "construct": {"n_iter": 2, "random_state": 0}, "grid": [{"key": "alpha", "values": [1, 2, 3, 4]}],
+     "call": {"method": "__iter__"}},
+
     {"lane": "identity.x-metrics-search", "old_case": "metrics.py:x-metrics-search", "profile": "identity",
      "note": "GridSearchCV(GradientBoostingRegressor(n_estimators=2, max_depth=3), {max_depth: [2, 4], n_estimators: [2, 3]}, cv=KFold(3, shuffle=True, random_state=17), scoring='r2'): the seeded folds, the r2 scorer and the refit; predict of the fixture digested (the existing GridSearchCV lane searches LogisticRegression's C on cv=3).",
      "estimator": "GridSearchCV",
@@ -950,6 +965,18 @@
     {"lane": "identity.x-cluster-bgmm-covtypes.tied", "old_case": "cluster.py:x-cluster-bgmm-covtypes (tied arm)", "profile": "identity",
      "note": "BayesianGaussianMixture(n_components=3, covariance_type='tied', max_iter=20, random_state=3): the pooled covariance; the fitted state digested.",
      "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "covariance_type": "tied", "max_iter": 20, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-bgmm-sample", "old_case": "new (2026-12-16): BayesianGaussianMixture.sample", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, max_iter=20, random_state=3) fitted on the fixture, then sample(n_samples=6): the rows (GaussianMixture.sample's entry over weights_, means_ and the fit's full precision factors, keyed by random_state) and their components digested. Tamper: the fit's first X word.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "max_iter": 20, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 6}], "digest": true}]},
+
+    {"lane": "identity.x-cluster-bgmm-sample.diag", "old_case": "new (2026-12-16): BayesianGaussianMixture.sample (diag arm)", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, covariance_type='diag', max_iter=20, random_state=3) fitted on the fixture, then sample(n_samples=6): a diagonal model's draws through the full factors, rows and components digested. Tamper: the fit's first X word.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "covariance_type": "diag", "max_iter": 20, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 6}], "digest": true}]},
 
     {"lane": "identity.x-cluster-minibatch-partial", "old_case": "cluster.py:x-cluster-minibatch-partial", "profile": "identity",
      "note": "MiniBatchKMeans(n_clusters=3, batch_size=4, random_state=7).partial_fit twice with sample_weight (the first starts the centers by weighted k-means++; the stream and the reassignment counter carried between calls), then predict of the fixture digested. Tamper: the first partial_fit's first X word.",

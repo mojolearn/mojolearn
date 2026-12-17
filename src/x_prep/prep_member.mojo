@@ -303,6 +303,9 @@ from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_u
 from core.member_labels import member_labels_encode, MEMBER_LABELS_TEXT
 # LabelEncoder's unseen-label refusal prints the labels as Python prints them (audit lane audit-p3-m-prep; refusal path)
 from core.member_schema_text import schema_repr_text, schema_float_repr
+# LabelEncoder.inverse_transform's refusal: the bad codes sorted, printed as NumPy's str (`_label_c_bad_codes_text`)
+from std.builtin.sort import sort
+from core.numpy_array_repr import numpy_int_array_str, numpy_float_array_str
 from core.native_string import unsafe_string_from_utf8_cstr
 # Scrublet (kind 19, lane M-PREP): the door's RUN, moved to x_prep (spec Q11), and its size checks
 from std.math import nan
@@ -6224,6 +6227,55 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
     return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
 
 
+def _label_c_bad_codes_text(y: MemberMatrix, n: Int, K: Int) raises -> String:
+    """LabelEncoder.inverse_transform's refusal of codes that name no class (outside 0 .. K-1, or not whole), in
+    scikit-learn's words: `"y contains previously unseen labels: %s" % str(np.setdiff1d(y, np.arange(K)))`, so the
+    codes sorted ascending, each once (NaN last), printed as NumPy prints the array (core/numpy_array_repr.mojo
+    `numpy_int_array_str` / `numpy_float_array_str`: padded to one width, wrapped at 75 columns, more than 1000
+    shortened to the first and last three around "..."). ON THE REFUSAL PATH ONLY: one serial scan and one sort of
+    the bad codes."""
+    if y.dtype == MEMBER_I32 or y.dtype == MEMBER_I64:
+        var bad = List[Int]()
+        for i in range(n):  # refusal path: every code, once
+            var code = (Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]) if y.dtype == MEMBER_I32
+                        else Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y.data)[i]))
+            if code < 0 or code >= K:
+                bad.append(code)
+        var m = len(bad)
+
+        def ascending(a: Int, b: Int) {imm m} -> Bool:
+            _ = m
+            return a < b
+
+        sort(Span(unsafe_ptr=bad.unsafe_ptr(), length=m), ascending)
+        var unique = List[Int64]()
+        for i in range(m):  # refusal path: the sorted bad codes, each once
+            if i == 0 or bad[i] != bad[i - 1]:
+                unique.append(Int64(bad[i]))
+        return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + numpy_int_array_str(unique)
+    var wrong = List[Float64]()
+    for i in range(n):  # refusal path: every code, once
+        var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
+        if v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v:
+            continue
+        wrong.append(Float64(v))
+    var w = len(wrong)
+
+    def nan_last(a: Float64, b: Float64) {imm w} -> Bool:
+        _ = w
+        if a != a:
+            return False
+        return b != b or a < b
+
+    sort(Span(unsafe_ptr=wrong.unsafe_ptr(), length=w), nan_last)
+    var kept = List[Float64]()
+    for i in range(w):  # refusal path: the sorted bad codes, each once (NumPy's unique keeps one NaN)
+        var v = wrong[i]
+        if i == 0 or not (v == wrong[i - 1] or (v != v and wrong[i - 1] != wrong[i - 1])):
+            kept.append(v)
+    return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + numpy_float_array_str(kept, True)
+
+
 def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
     """MultiLabelBinarizer's RAGGED INPUT: `call.x` holds each row's label count (n x 1 float32: the core's cast of
     the caller's integers) and y the m labels row after row; returns each label's row as the Float64 words the scatter
@@ -6580,9 +6632,9 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
             raise Error("TypeError: mojolearn core: LabelEncoder.inverse_transform takes int32, int64 or float codes")
         _label_c_dst(call, n, 1, est)
         if _label_c_inverse_codes(y.data, y.dtype, n, K, call[].dst.data) > 0:
-            # the door's words for a code outside the classes; audit onnx-ext: with scikit-learn's class word
-            # (inverse_transform raises ValueError there), as the C-form transform's refusal now carries
-            raise Error(String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN))
+            # a code outside 0 .. K-1 (or not whole) is never looked up: scikit-learn's ValueError, naming the codes
+            # as the transform's refusal names its labels
+            raise Error(_label_c_bad_codes_text(y, n, K))
         call[].value = 0.0
         return
     # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32
@@ -7755,7 +7807,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if (kind == PREP_KIND_SC_ROWTOTAL and call[].param_count > PREP_SC_ROWTOTAL_PARAM_COUNT
                 and source[PREP_SC_ROWTOTAL_PARAM_COUNT] >= 0.0):
             # lane wiring-rows (parity-main G06 W-G06-1): the given columns' words after the eight (`_SC_ROWTOTAL_TAIL`:
-            # their count m, then m words; written by core/prep_schema_hooks.mojo `rowtotal_columns_hook`)
+            # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
             expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)

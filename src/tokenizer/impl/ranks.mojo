@@ -26,6 +26,9 @@ rank of a merge and the id of the merged token are the same number -- so one
 table serves the merge loop and the encoder.
 """
 
+from std.builtin.sort import sort
+from std.collections import Dict
+
 from core.text_utf8 import text_of_file  # the text rule: a file read as text is checked once where it enters
 
 comptime FNV_OFFSET64: UInt64 = 14695981039346656037
@@ -45,11 +48,13 @@ struct RankTable(Copyable, Movable):
     var length: List[Int]
     var buckets: List[Int]
     var mask: Int
+    var longest: Int
+    """The bytes of the longest token the lookup holds: no longer key is hashed."""
     var prio: List[Int]
     """THE PAIR RULE (empty: ranks are ids). A tokenizer.json whose merge
-    results do not take rising ids (FacebookAI/roberta-base renumbered its
-    vocabulary), holds a token no merge makes, or makes one token by two
-    merges (Llama 3.2: "ĠĠ ĠĠ" and "Ġ ĠĠĠ") is merged as Hugging Face merges:
+    results do not take rising ids (a renumbered vocabulary), holds a token
+    no merge makes, or makes one token by two merges (for example "ĠĠ ĠĠ"
+    and "Ġ ĠĠĠ") is merged as Hugging Face merges:
     the adjacent pair (x, y) joins only when the merge list holds exactly
     (x, y), the lowest merge position first. The merges that make `id` are
     `pair_start[id] .. pair_start[id + 1]`; for each, `prio` its position in
@@ -59,10 +64,10 @@ struct RankTable(Copyable, Movable):
     var whole_first: Bool
     """Under the pair rule, look a whole pre-token up before merging only
     when the file says `ignore_merges` (Hugging Face's rule). Without the
-    pair rule the whole lookup always comes first (tiktoken's rule, the same
+    pair rule the whole lookup always comes first (the rank-file rule, the same
     answer when ids rise with the merges)."""
     var missing_bytes: Bool
-    """A single byte has no token (GPT-NeoX, SmolLM and StarCoder leave out
+    """A single byte has no token (a file may leave out
     0xC0, 0xC1, 0xF5 .. 0xFF and some control bytes, which `table_from_tokens`
     with holes accepts): `bpe_append` then follows Hugging Face's BPE for a
     character not in the vocabulary: without `unk_id` it is dropped (the
@@ -79,6 +84,7 @@ struct RankTable(Copyable, Movable):
         self.length = List[Int]()
         self.buckets = List[Int]()
         self.mask = 0
+        self.longest = 0
         self.prio = List[Int]()
         self.left = List[Int]()
         self.pair_start = List[Int]()
@@ -132,14 +138,16 @@ struct RankTable(Copyable, Movable):
                 )
             slot = (slot + 1) & self.mask
         self.buckets[slot] = id + 1
+        self.longest = max(self.longest, count)
 
     def rank(self, data: List[UInt8], start: Int, count: Int) -> Int:
         """The rank (= id) of `data[start : start + count]`, or -1.
 
         A zero-length key cannot be in the table (no token is empty) and is
         answered -1 without probing, so the merge loop never has to special
-        case it."""
-        if count <= 0:
+        case it. Neither can a key longer than every token, so a document that
+        is one word is not hashed to be told so."""
+        if count <= 0 or count > self.longest:
             return -1
         var slot = Int(self._hash(data, start, count) & UInt64(self.mask))
         while self.buckets[slot] != 0:
@@ -160,6 +168,110 @@ struct RankTable(Copyable, Movable):
             if p >= 0:
                 return p
         return -1
+
+    def _rank_hashed(self, h: UInt64, data: List[UInt8], start: Int, count: Int) -> Int:
+        """`rank` with the key's hash already taken."""
+        if count <= 0 or count > self.longest:
+            return -1
+        var slot = Int(h & UInt64(self.mask))
+        while self.buckets[slot] != 0:  # small-loop(one probe run)
+            var id = self.buckets[slot] - 1
+            if self._equals(id, data, start, count):
+                return id
+            slot = (slot + 1) & self.mask
+        return -1
+
+    def ranks_rise(self) -> Bool:
+        """Whether every merge ranks above the merges its two parts need: the property the GPU encoder's rounds over
+        a long word rely on (tokenizer/gpu/bpe_gpu.mojo, THE ROUNDS END). A table without it is encoded on the host's
+        cores (the heap of impl/bpe.mojo), on every library; nothing is refused.
+
+        A merge is, under the pair rule, a listed (x, y) at its position; otherwise every way to write a token t as
+        two tokens x + y, at the rank t. A token's need is the highest rank of a merge that makes it (none: below
+        every rank; without the pair rule a token of several bytes is taken to need its own rank). The test is one
+        pass at load: each merge's two parts are looked up once (a part's prefix hash grows byte by byte, so a token
+        of L bytes reads L bytes for its prefixes and the suffix of each prefix that is a token), so the time is
+        linear in the merges' bytes.
+
+        WHAT IT BUYS (the bound): a round merges every pair of its rank r in the words it reaches. A merge of rank r
+        makes a token whose new pairs are merges with that token as a part, so of rank above r: no pair of rank r or
+        below is made by a round of rank r, the next round's rank is above r, and the rounds are at most the distinct
+        ranks the long words merge (at most the table's merges), whatever the words' length."""
+        var n = len(self.length)
+        if len(self.pair_start) > 0:
+            var need = List[Int](length=n, fill=-1)
+            for t in range(n):  # driver-loop: over the tokens, once per load
+                for q in range(self.pair_start[t], self.pair_start[t + 1]):  # small-loop(the merges making one token)
+                    need[t] = max(need[t], self.prio[q])
+            for t in range(n):  # driver-loop: over the tokens, once per load
+                var at = self.offset[t]
+                for q in range(self.pair_start[t], self.pair_start[t + 1]):  # small-loop(the merges making one token)
+                    var x = self.rank(self.arena, at, self.left[q])
+                    var y = self.rank(self.arena, at + self.left[q], self.length[t] - self.left[q])
+                    if x < 0 or y < 0 or need[x] >= self.prio[q] or need[y] >= self.prio[q]:
+                        return False
+            return True
+        for t in range(n):  # driver-loop: over the tokens, once per load
+            var at = self.offset[t]
+            var size = self.length[t]
+            var h = FNV_OFFSET64
+            for m in range(1, size):  # small-loop(one token's prefixes)
+                h = (h ^ UInt64(self.arena[at + m - 1])) * FNV_PRIME64
+                var x = self._rank_hashed(h, self.arena, at, m)
+                if x < 0:
+                    continue
+                var y = self.rank(self.arena, at + m, size - m)
+                # a part of one byte is made by no merge; a longer one is taken as made at its own rank (a token
+                # of several bytes that no split makes counts too: the answer may only err towards the host)
+                if y >= 0 and ((m > 1 and x >= t) or (size - m > 1 and y >= t)):
+                    return False
+        return True
+
+    def wide_tokens(self, over: Int) -> List[Int]:
+        """The ids of the tokens of more than `over` bytes, ascending (the GPU encoder reads these by their ids,
+        tokenizer/gpu/bpe_gpu.mojo; a vocabulary trained on words or code has none above a few hundred bytes)."""
+        var ids = List[Int]()
+        if self.longest > over:
+            for id in range(len(self.length)):
+                if self.length[id] > over:
+                    ids.append(id)
+        return ids^
+
+    def wide_joins(self, over: Int) raises -> List[Int]:
+        """Every way to write a token of more than `over` bytes as two tokens x and y: (x << 32 | y, the token) back to
+        back, ascending by the first. The join of two pieces of text is such a token exactly when their ids are here,
+        so nobody reads its bytes again. Only the lengths tokens have are tried as the length of x."""
+        var found = List[Int]()
+        var wide = self.wide_tokens(over)
+        if len(wide) == 0:
+            return found^
+        var lengths = List[Int]()
+        var seen = List[Bool](length=self.longest + 1, fill=False)
+        for id in range(len(self.length)):
+            if self.length[id] > 0 and not seen[self.length[id]]:
+                seen[self.length[id]] = True
+                lengths.append(self.length[id])
+        var keys = List[Int]()
+        var token_of = Dict[Int, Int]()
+        for k in range(len(wide)):
+            var at = self.offset[wide[k]]
+            var n = self.length[wide[k]]
+            for j in range(len(lengths)):
+                var m = lengths[j]
+                if m >= n or not seen[n - m]:
+                    continue
+                var x = self.rank(self.arena, at, m)
+                if x < 0:
+                    continue
+                var y = self.rank(self.arena, at + m, n - m)
+                if y >= 0:
+                    keys.append((x << 32) | y)
+                    token_of[(x << 32) | y] = wide[k]
+        sort(keys)
+        for k in range(len(keys)):
+            found.append(keys[k])
+            found.append(token_of[keys[k]])
+        return found^
 
     def token_bytes(self, id: Int) raises -> List[UInt8]:
         if id < 0 or id >= len(self.offset):

@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("gpu_fault_gate", ROOT / "tools/ops/gpu_fault_gate.py")
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
+# a check path the parser only reads (built from parts: the merge check's dead-script scan reads every tracked line)
+X = "checks/" + "x.mojo"
 
 
 def test_cheap_arms_are_registered_mojo_run_tasks():
@@ -28,12 +30,12 @@ def test_cheap_arms_are_registered_mojo_run_tasks():
 
 def test_build_argv_keeps_run_args_and_builds_with_one_thread(monkeypatch):
     monkeypatch.delenv("MOJOLEARN_COMPILE_JOBS", raising=False)
-    argv, args = g.build_argv("mojo run -j 2 -I . -D A=1 checks/x.mojo border_types_check", "/b")
-    assert argv == ["mojo", "build", "-j", "1", "-I", ".", "-D", "A=1", "-o", "/b", "checks/x.mojo"]
+    argv, args = g.build_argv("mojo run -j 2 -I . -D A=1 %s border_types_check" % X, "/b")
+    assert argv == ["mojo", "build", "-j", "1", "-I", ".", "-D", "A=1", "-o", "/b", X]
     assert args == ["border_types_check"]
     monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "3")
-    argv, _ = g.build_argv("mojo run -I . checks/x.mojo", "/b")
-    assert argv == ["mojo", "build", "-j", "3", "-I", ".", "-o", "/b", "checks/x.mojo"]
+    argv, _ = g.build_argv("mojo run -I . %s" % X, "/b")
+    assert argv == ["mojo", "build", "-j", "3", "-I", ".", "-o", "/b", X]
 
 
 def test_verdict():

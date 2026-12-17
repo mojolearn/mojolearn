@@ -3,10 +3,10 @@
 module, no `main`: the release check tests/native/release_hf_tokenizers_check.mojo runs it). The table is
 tests/custom_models/hf_tokenizers.json; on the linked column's library:
 
-  THE FILES: the reference answers ("reference" "file", expected.json made with Hugging Face's library) and each model's
+  THE FILES: the reference answers ("reference" and "reference2" "file", made with Hugging Face's library) and each model's
     "file", in the models directory (MOJOLEARN_PRETRAINED_DIR, default $HOME/.cache/mojolearn-evidence/custom_models,
     as tests/native/release_pretrained.mojo), each with the table's pinned "sha256". None is committed: at the release
-    they come from the dataset store (tools/dataset_store.sh pull models/custom_models/<file>), where they were put
+    they come from the dataset store (tools/dataset_store.sh stage-release, before the job), where they were put
     once from the table's URLs. An absent file, an unpinned SHA-256 (null) or a different one fails the check (red,
     never skipped).
   THE IDS: for every model of the table's "models", Tokenizer.from_pretrained(file), then for every case of that
@@ -16,8 +16,9 @@ tests/custom_models/hf_tokenizers.json; on the linked column's library:
     answer, not a same-bits reference: every column must give these ids.
   THE TEXT BACK: decode(ids) must give the case's "decoded", Hugging Face's decode of the same ids.
 
-Light: thirteen tokenizers (1 to 17 MB each), 31 short texts each; one model after another, each freed before the
-next. JSON through the core's own reader (core/native_json_value.mojo).
+  WITH SPECIAL TOKENS: where a case has "ids_special", encode(text, add_special_tokens True) must give them.
+Light: thirty-one tokenizers (1 to 17 MB each), 31 or 51 short texts each; one model after another, each freed before
+the next. JSON through the core's own reader (core/native_json_value.mojo).
 """
 from checks.native_tests.testsuite_base import require
 from core.native_json_value import (
@@ -25,12 +26,12 @@ from core.native_json_value import (
 )
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, ResultArray
 from native.parity_c_common import Block, field_at, kw_text, ints1, call0
-from native.parity_c_common2 import method_call, text_field, i64_bytes
+from native.parity_c_common2 import method_call, text_field, i64_bytes, utf8_bytes
 from native.parity_a_files import read_bytes
 from native.release_common import require_file, digest_bytes, column_name
 from native.release_pretrained import models_dir
 from mojo_api.values import MemberMatrix
-from mojo_api.capi_extern import MEMBER_I64
+from mojo_api.capi_extern import MEMBER_I64, MEMBER_U8
 
 comptime HF_TOKENIZER_CASES = "tests/custom_models/hf_tokenizers.json"
 
@@ -84,6 +85,47 @@ def _shown(ids: List[Int]) -> String:
     return s + "]"
 
 
+def _encoded(tok: Int, text: String, special: Bool, id: String) raises -> List[Int]:
+    var raw = utf8_bytes(text)
+    var nul = False
+    for i in range(len(raw)):  # small-loop(a case's bytes)
+        if raw[i] == 0:
+            nul = True
+    var kw = Kw()
+    if not nul:
+        kw = kw_text("text", text)
+    kw.put_bool("add_special_tokens", special)
+    var fields: List[ResultArray]
+    if nul:  # a C string ends at its NUL: the text goes as its bytes
+        var block = Block()
+        block.raw(raw, MEMBER_U8, ints1(len(raw)))
+        fields = method_call(tok, String("encode"), MemberMatrix(), MemberMatrix(), kw, block, False)
+    else:
+        fields = call0(tok, String("encode"), kw)
+    var f = field_at(fields, String("ids"))
+    require(f >= 0, id + ": encode answered no ids")
+    return _ids_of(fields[f].data)
+
+
+def _same_ids(got: List[Int], want: List[Int]) -> Bool:
+    if len(got) != len(want):
+        return False
+    for i in range(len(want)):  # small-loop(a case's ids)
+        if got[i] != want[i]:
+            return False
+    return True
+
+
+def _case_ids(ref: JsonDoc, entry: Int, key: String, mut ids: List[Int]) raises -> Bool:
+    """The case's list of that name; False when it has none."""
+    var node = json_member(ref, entry, key)
+    if node < 0 or ref.kind[node] != JSON_ARRAY:
+        return False
+    for i in range(json_count(ref, node)):  # small-loop(a case's ids)
+        ids.append(json_number_int(ref, json_item(ref, node, i)))
+    return True
+
+
 def check_hf_tokenizer(id: String, path: String, ref: JsonDoc, cases: Int) raises:
     """One model (module note THE IDS, THE TEXT BACK) over its `cases` (the reference's array); every differing case
     named in the one raised error."""
@@ -96,23 +138,10 @@ def check_hf_tokenizer(id: String, path: String, ref: JsonDoc, cases: Int) raise
             var entry = json_item(ref, cases, c)
             var text = _text(ref, entry, String("text"), id)
             var decoded = _text(ref, entry, String("decoded"), id)
-            var want_node = json_member(ref, entry, String("ids"))
-            require(want_node >= 0 and ref.kind[want_node] == JSON_ARRAY, id + ": case " + String(c) + " has no ids")
-            var want = List[Int](capacity=json_count(ref, want_node))
-            for i in range(json_count(ref, want_node)):  # small-loop(a case's ids)
-                want.append(json_number_int(ref, json_item(ref, want_node, i)))
-            var kw = kw_text("text", text)
-            kw.put_bool("add_special_tokens", False)
-            var fields = call0(tok, String("encode"), kw)
-            var f = field_at(fields, String("ids"))
-            require(f >= 0, id + ": encode answered no ids")
-            var got = _ids_of(fields[f].data)
-            var same = len(got) == len(want)
-            if same:
-                for i in range(len(want)):  # small-loop(a case's ids)
-                    if got[i] != want[i]:
-                        same = False
-            if not same:
+            var want = List[Int]()
+            require(_case_ids(ref, entry, String("ids"), want), id + ": case " + String(c) + " has no ids")
+            var got = _encoded(tok, text, False, id)
+            if not _same_ids(got, want):
                 wrong += "\n  case " + String(c) + ": ids " + _shown(got) + ", Hugging Face's " + _shown(want)
             elif len(want) > 0:
                 var raw = i64_bytes(want)
@@ -122,6 +151,12 @@ def check_hf_tokenizer(id: String, path: String, ref: JsonDoc, cases: Int) raise
                                                   False), String("text"))
                 if back != decoded:
                     wrong += "\n  case " + String(c) + ": decode gives other text than Hugging Face's"
+            var special = List[Int]()
+            if _case_ids(ref, entry, String("ids_special"), special):
+                got = _encoded(tok, text, True, id)
+                if not _same_ids(got, special):
+                    wrong += ("\n  case " + String(c) + ": with special tokens " + _shown(got) + ", Hugging Face's "
+                              + _shown(special))
     finally:
         pb_free(tok)
     require(count > 0, id + ": the reference answers hold no case")
@@ -138,6 +173,9 @@ def check_hf_tokenizers() raises:
     var ref = JsonDoc()
     var ref_root = _doc(_pinned_file(table, reference, String("reference answers")), ref)
     var by_model = json_member(ref, ref_root, String("cases"))
+    var ref2 = JsonDoc()
+    var ref2_root = _doc(_pinned_file(table, json_member(table, root, String("reference2")), String("reference answers 2")), ref2)
+    var by_model2 = json_member(ref2, ref2_root, String("cases"))
     var models = json_member(table, root, String("models"))
     require(models >= 0 and table.kind[models] == JSON_OBJECT and json_count(table, models) > 0,
             String(HF_TOKENIZER_CASES) + " has no models")
@@ -147,7 +185,14 @@ def check_hf_tokenizers() raises:
         failures.ran += 1
         try:
             var path = _pinned_file(table, json_item(table, models, k), id)
-            check_hf_tokenizer(id, path, ref, json_member(ref, by_model, id))
+            # every reference that holds the model
+            var first = json_member(ref, by_model, id)
+            var second = json_member(ref2, by_model2, id)
+            require(first >= 0 or second >= 0, id + ": no reference holds it")
+            if first >= 0:
+                check_hf_tokenizer(id, path, ref, first)
+            if second >= 0:
+                check_hf_tokenizer(id, path, ref2, second)
         except error:
             failures.note(id, error)
     failures.raise_if_any(String("release hf tokenizers"))

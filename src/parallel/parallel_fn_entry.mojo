@@ -73,6 +73,9 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
 from core.member_state_entry import MemberStatePtr
 from core.member_state_ops import member_state_fit
+# THE SEED OF EVERY FIT of cross_val_score's folds (core/seed_fit_words.mojo THE RULE): one seeded copy per fold
+from core.member_state_ops import member_seed_fold_copies, member_seed_copies_free
+from core.member_state_entry import member_state_find
 from core.member_host_door import (
     MemberNamed, member_host_apply, member_host_fit, member_host_call, member_host_outputs, member_host_new_named,
 )
@@ -1364,7 +1367,7 @@ def _gather_rows(src: Int, rows: List[Int64], width: Int, item: Int) -> List[UIn
 
 
 def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], scores_at: Int, failed_at: Int,
-               score_failed_at: Int) raises:
+               score_failed_at: Int, fold_copies: List[Int]) raises:
     """cross_val_score WITH A SCORER (lane p1b2; lane p1b refused it): every fold f on device f mod D (the old
     `msel_parallel_score` deal), one fold at a time per device, the devices together, each fold scored by
     model_selection.cross_val_score's own FOLD SCORING (lane misc-a, core/msel_cv_entry.mojo): its CARRIER
@@ -1396,9 +1399,19 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
     var r_at = Int(MutPointer(to=r))
     var folds_at = Int(MutPointer(to=folds))
     var devices_at = Int(devices.unsafe_ptr())
+    # THE SEED OF EVERY FIT: fold f's carrier is over its own seeded copy (`fold_copies[f]`, drawn in fold order by the
+    # caller), read from its own request words (empty: every fold's carrier over the estimator, one compare a fold)
+    var fold_words = List[List[Int]](capacity=len(fold_copies))
+    for f in range(len(fold_copies)):  # small-loop(the folds' copies: their request words, made once here)
+        var words = cq.copy()
+        words[5] = fold_copies[f]
+        fold_words.append(words^)
+    var fold_words_at = Int(fold_words.unsafe_ptr())
+    var seeded_folds = len(fold_words)
+    var ca_at = Int(ca.unsafe_ptr())
 
     def _unit(dev: Int) {imm r_at, imm folds_at, imm devices_at, imm scores_at, imm failed_at, imm score_failed_at,
-                         imm k, imm n_dev}:
+                         imm k, imm n_dev, imm fold_words_at, imm seeded_folds, imm ca_at}:
         if dev >= k:
             return
         ref req = MutPointer[_Request, MutUntrackedOrigin](unsafe_from_address=r_at)[]
@@ -1418,8 +1431,15 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
                 # caller's fold rule then warns `msel_score_failed_words` and scores error_score for a failed score,
                 # as scikit-learn and the deleted door (e8b04101e1^ bindings/parallel_cv_native_door.mojo:548-549)
                 # did. Was: error_score 'raise' inside, every failure reported as the fit's
-                carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
-                                   SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String("")), False)
+                if fold < seeded_folds:
+                    ref words = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=fold_words_at)[fold]
+                    var words_at = Int(words.unsafe_ptr())
+                    var own = _Request(_IntP(unsafe_from_address=ca_at), _IntP(unsafe_from_address=words_at))
+                    carrier = _carrier(own, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
+                                       SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String("")), False)
+                else:
+                    carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
+                                       SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String("")), False)
                 var one = MselSides()
                 one.train.append(fs.train[fold].copy())
                 one.test.append(fs.test[fold].copy())
@@ -1447,6 +1467,7 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
 
     par_dispatch(_unit, n_dev)
     _ = r.n  # read through r_at by the units: alive past the dispatch
+    _ = len(fold_words)
     _ = ca^
     _ = cq^
     _ = len(devices)
@@ -1498,9 +1519,23 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var d = q[1]
     var y_dtype = q[4]
     var y_item = member_dtype_bytes(y_dtype)
+    # THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE): an estimator given a RandomStream fits each fold with
+    # seeds of its own, drawn here in fold order before any device unit starts: one copy per fold
+    # (core/member_state_ops.mojo `member_seed_fold_copies`; empty for every other estimator: one compare)
+    var fold_copies = member_seed_fold_copies(q[2], k)
+    var fold_entries = List[Int](capacity=len(fold_copies))
+    try:
+        for fold in range(len(fold_copies)):  # small-loop(the folds' copies: their entries, read once here)
+            fold_entries.append(Int(member_state_find(fold_copies[fold])))
+    except error:
+        member_seed_copies_free(fold_copies)
+        raise error^
+    var fold_entries_at = Int(fold_entries.unsafe_ptr())
+    var seeded_folds = len(fold_entries)
 
     def _unit(dev: Int) {imm scores_at, imm fit_at, imm score_at, imm folds_at, imm devices_at, imm entry_at,
-                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item}:
+                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item, imm fold_entries_at,
+                         imm seeded_folds}:
         var fs = MutPointer[MselSides, MutUntrackedOrigin](unsafe_from_address=folds_at)
         var src = MemberStatePtr(unsafe_from_address=entry_at)
         try:
@@ -1513,7 +1548,12 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             return
         for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds, one after another
             try:
-                var twin = par_twin_unfitted(src)
+                # the fold's own copy when its seeds were drawn (one compare otherwise)
+                var one = src
+                if fold < seeded_folds:
+                    var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=fold_entries_at)[fold]
+                    one = MemberStatePtr(unsafe_from_address=at)
+                var twin = par_twin_unfitted(one)
                 try:
                     var train = _gather_rows(x, fs[].train[fold], d, 4)
                     var train_y = _gather_rows(y, fs[].train[fold], 1, y_item)
@@ -1556,13 +1596,20 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         except:
             pass
 
-    if scored:
-        # a scorer (lane p1b2; was refused): model_selection.cross_val_score's FOLD SCORING (lane misc-a,
-        # core/msel_cv_entry.mojo), one fold at a time on its device (`_cv_scored`)
-        _cv_scored(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
-                   Int(score_failed.unsafe_ptr()))
-    else:
-        par_dispatch(_unit, n_dev)
+    try:
+        if scored:
+            # a scorer (lane p1b2; was refused): model_selection.cross_val_score's FOLD SCORING (lane misc-a,
+            # core/msel_cv_entry.mojo), one fold at a time on its device (`_cv_scored`), each fold's carrier over its
+            # own seeded copy when there are copies
+            _cv_scored(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
+                       Int(score_failed.unsafe_ptr()), fold_copies)
+        else:
+            par_dispatch(_unit, n_dev)
+    except error:
+        member_seed_copies_free(fold_copies)
+        raise error^
+    member_seed_copies_free(fold_copies)  # (after every unit returned: the units read them)
+    _ = len(fold_entries)
     _ = len(devices)
     _ = len(folds.test)
     var names_out: List[String] = [String("scores")]

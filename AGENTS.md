@@ -397,7 +397,7 @@ operation's math, on any column or in any kernel, is a defect.
   special machines is five Mojo checks of `tests/native/`, through the C functions, marked `release`
   (`# native-check: cpu gpu release`): multi-GPU training (`release_multi_gpu_check`, on one two-GPU machine at the
   release; on fewer GPUs its row says NOT ASSERTED for the two-GPU part), import of real LightGBM, CatBoost and XGBoost
-  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`), thirteen
+  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`), thirty-one
   public Hugging Face tokenizers against that library's own ids (`release_hf_tokenizers_check`) and the six
   pretrained networks (`release_pretrained_check`). Only the release tier runs them; their rows are in
   `docs/tests/latest/` and the release gate requires them. A required file that is absent makes the check red, never
@@ -1038,8 +1038,8 @@ count. "The library's public functions" means the C functions the library export
   macOS runners (2026-11-30: a hosted run sat queued 35 minutes, built 26 of 97 units in the next 70 and ended
   with 12 cancelled and no wheel; the laptop built 87 units in 1 h 40 and each NLME unit in 1 to 2.5 minutes). A
   hosted macOS build may run beside it; the first wheel to exist is used. Before a round, the orchestrator compiles
-  the Apple units of every family the wave changed (`MOJOLEARN_RELEASE_MACOS_GROUPS` with
-  `bindings/macos/build_release_wheel.sh --build-only` in the fixed tree, cache
+  the Apple units of every family the wave changed (`tools/ops/capi_build.sh --target metal
+  --mode <mode> --split --split-args "--units <unit,...>"` in the fixed tree, cache
   `~/mojolearn-evidence/bincache-mac`): a Metal-only failure then shows in minutes, not at the release. From the
   laptop's wheel it runs the verify smoke on the Apple GPU and the CPU
   (`SMOKE_SIDE=gpu tools/ops/wheel_verify_smoke.sh`, four workers). NLME units compile on the laptop one at a time

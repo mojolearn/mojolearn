@@ -2,14 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The pretrained-vocabulary tokenizer `mojolearn.models.Tokenizer` drives
-(lane/pyglue-text-io, 2026-10-03): byte-level BPE over a rank table with
-the pre-tokenization pattern a PARAMETER (GPT-2, Llama 3 or Qwen 2) and the
-file's added (special) tokens.
+on its fast tables: byte-level BPE over a rank table with the split pattern a
+PARAMETER (one of the three with a fast body, tokenizer/impl/pretokenize.mojo
+PATTERN_*) and the file's added (special) tokens.
 
-Before this lane the Llama 3 / Qwen 2 cut, the merge loop, the special-token
-split and the decode ran in Python (`models/tokenizer.py`); they are here
-now, over the same pinned Unicode tables and the same merge loop
-(`impl/bpe.mojo`) the GPT-2 door uses, so a GPT-2 `Tokenizer` and
+The cut, the merge loop, the special-token split and the decode run over the
+same pinned Unicode tables and the same merge loop (`impl/bpe.mojo`) as
+`BpeTokenizer`, so a `Tokenizer` with the space-led pattern and
 `BpeTokenizer` give the same ids by construction.
 
 ADDED TOKENS (Hugging Face's added vocabulary). The text is split at the
@@ -21,7 +20,7 @@ first byte once at construction, so a position costs the tokens that start
 with its byte, never all of them. A SPECIAL added token takes part only with
 `allow_special` (the public default is True, as Hugging Face matches them in
 every text; False reads them as ordinary text); a token the file marks
-`"special": false` (GPT-NeoX's and Phi's runs of spaces) always does.
+`"special": false` (for example a run of spaces) always does.
 `lstrip` takes the whitespace before the token into it (not past the
 previous token's end), `rstrip` the whitespace after it (Rust's
 `char::is_whitespace`, `added_white_space`), as Hugging Face's
@@ -265,7 +264,7 @@ struct VocabTokenizer(Movable):
         elif id < 0:
             raise Error("ValueError: id " + String(id) + " at position " + String(k) + " is negative")
         # else: an id with no token (a hole of the table) or past it (a model has more output rows than tokens:
-        # Qwen's 151936 against 151665) renders nothing, as Hugging Face's decode skips it, so generated ids always
+        # the output rows padded to a round count) renders nothing, as Hugging Face's decode skips it, so generated ids always
         # decode
 
 

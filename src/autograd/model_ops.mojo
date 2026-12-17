@@ -3,12 +3,13 @@
 # Element bodies of the model-description trainer (autograd/model.mojo),
 # shared by HostExec and DeviceExec through sequence/dispatch.mojo.
 #
-# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1048) are this family. They sit
+# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1049) are this family. They sit
 # above the autograd tape range (autograd/ops.mojo, 1000..1010) with room for
 # that family to grow; sequence/dispatch.mojo asserts the two ranges and the
 # recurrent scan codes do not collide.
 from std.memory import bitcast
 from sequence.lengths import recurrent_length_valid
+from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
 from core.philox import philox4x32_10
 from autograd.half_round import half_round_bits  # lane fp16-infer-1
@@ -25,10 +26,12 @@ comptime OP_AGM_SEG_ARGMAX = 1046
 # p1[t] = p0[t] rounded to the nearest binary16 value (core/half_round.mojo), in place when p1 == p0
 comptime OP_AGM_ROUND_HALF = 1047
 # lane p090n-bytelm (2026-12-01): a language model's greedy next token (model_predict OUT_NEXT_TOKEN): p1[t] = the int32
-# id of the largest logit at row t's last (or given) position
+# id of the largest logit at row t's last (or given) position, from the lanes' candidates OP_AGM_NEXT_TOKEN_LANE
+# leaves (`agm_next_token_launch`: the vocabulary split inside a row as well as over rows)
 comptime OP_AGM_NEXT_TOKEN = 1048
+comptime OP_AGM_NEXT_TOKEN_LANE = 1049
 comptime OP_AGM_FIRST = OP_AGM_INIT_UNIFORM
-comptime OP_AGM_LAST = OP_AGM_NEXT_TOKEN
+comptime OP_AGM_LAST = OP_AGM_NEXT_TOKEN_LANE
 
 # Third counter word of every parameter-initialisation draw ("MODE"), so the
 # initialisation stream never shares a counter with another Philox user that
@@ -126,18 +129,97 @@ def op_agm_round_half(t: Int, a: Args):
     a.p1.unsafe_store(t, bitcast[DType.float32](half_round_bits(w)))
 
 
+comptime _AGM_NO_ID = 2147483647
+
+
+@always_inline
+def _agm_next_token_base(t: Int, a: Args) -> Int:
+    """The first logit of row t at its position (the row's last, i2 == 0, or p2[t] - 1)."""
+    var pos = a.i0 - 1
+    if a.i2 != 0:
+        pos = Int(ld(a.p2, t)) - 1
+    return (t * a.i0 + pos) * a.i1
+
+
+@always_inline
+def op_agm_next_token_lane(t: Int, a: Args):
+    """Lane g of row r (t = r i3 + g, i3 lanes a row): among the row's ids g, g + i3, g + 2 i3, ... the lowest id of
+    the largest logit that is not a NaN (strict >, so the lowest id of equal logits; -0.0 == +0.0), into p3[2 t]
+    (the logit) and p3[2 t + 1] (the id's int32 bits; _AGM_NO_ID for a lane of NaNs). Neighbouring lanes read
+    neighbouring logits. p0 .. p2, i0 .. i2 as op_agm_next_token's."""
+    var lanes = a.i3
+    var r = t // lanes
+    var g = t - r * lanes
+    var base = _agm_next_token_base(r, a)
+    var best = Float32(0)
+    var at = _AGM_NO_ID
+    var k = g
+    while k < a.i1:  # small-loop(vocab / lanes ids of one lane: about sqrt(vocab))
+        var v = ld(a.p0, base + k)
+        if v == v and (at == _AGM_NO_ID or v > best):
+            best = v
+            at = k
+        k += lanes
+    a.p3.unsafe_store(2 * t, best)
+    a.p3.unsafe_store(2 * t + 1, bitcast[DType.float32](Int32(at)))
+
+
 @always_inline
 def op_agm_next_token(t: Int, a: Args):
     """p1[t] = the int32 id of the largest logit of row t at its position: rows of i0 positions by i1 vocabulary
     logits in p0 ((length, vocab) row-major a row, lm_head's output); the position is the row's last (i2 == 0) or
-    p2[t] - 1 (i2 != 0: p2 holds N float32 lengths from 1 to i0, admitted on the host). The row argmax's body
-    (agm_first_max: first max wins, so ties keep the lowest id and a NaN never replaces), stored as the int32 bit
-    pattern as op_agm_seg_argmax stores it, so the host buffer is int32 ids. Thread t = row t, O(vocab) each."""
-    var pos = a.i0 - 1
-    if a.i2 != 0:
-        pos = Int(ld(a.p2, t)) - 1
-    var at = agm_first_max(a.p0, (t * a.i0 + pos) * a.i1, a.i1, 1)
+    p2[t] - 1 (i2 != 0: p2 holds N float32 lengths from 1 to i0, admitted on the host). The row argmax's rule
+    (agm_first_max: first max wins, so ties keep the lowest id and a NaN never replaces; a NaN first logit stays,
+    id 0), from the i3 lanes' candidates in p3 (op_agm_next_token_lane): the largest, the lowest id among equal
+    ones, the same id as the one sequential scan. Stored as the int32 bit pattern as op_agm_seg_argmax stores it,
+    so the host buffer is int32 ids. Thread t = row t, O(lanes) each."""
+    var at = 0
+    var first = ld(a.p0, _agm_next_token_base(t, a))
+    if first == first:
+        var best = first
+        for g in range(a.i3):  # small-loop(lanes of one row: about sqrt(vocab))
+            var u = 2 * (t * a.i3 + g)
+            var k = Int(bitcast[DType.int32](a.p3.unsafe_load(u + 1)))
+            if k != _AGM_NO_ID:
+                var v = a.p3.unsafe_load(u)
+                if v > best or (v == best and k < at):
+                    best = v
+                    at = k
     a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at)))
+
+
+def agm_next_token_lanes(vocab: Int) -> Int:
+    """The lanes a row: the least L with L * L >= vocab, so a lane and the row's reduction each read about
+    sqrt(vocab) words (500 at a vocabulary of 250,000; a whole GPU busy from a few rows on)."""
+    var lanes = 1
+    while lanes * lanes < vocab:  # driver-loop: over lane counts (at most sqrt(vocab) steps, host arithmetic)
+        lanes += 1
+    return lanes
+
+
+def agm_next_token_launch[E: Exec](
+    mut ex: E, logits: FP, picks: FP, rows: Int, length: Int, vocab: Int, lengths: Optional[FP],
+) raises:
+    """The greedy next token of `rows` rows (OUT_NEXT_TOKEN): the lanes of every row, then one unit a row; `lengths`
+    (N float32 lengths, admitted) picks each row's position, none its last. No wait: the caller syncs before it reads
+    `picks`. The candidates' scratch is freed after the launches (a device executor releases it at that sync, after
+    the kernels that read it)."""
+    var lanes = agm_next_token_lanes(vocab)
+    var parts = ex.alloc(2 * rows * lanes)
+    var q = Args()
+    q.p0 = logits
+    q.p1 = picks
+    q.p3 = parts
+    q.i0 = length
+    q.i1 = vocab
+    q.i2 = 0
+    q.i3 = lanes
+    if lengths:
+        q.p2 = lengths.value()
+        q.i2 = 1
+    ex.launch[OP_AGM_NEXT_TOKEN_LANE](q, rows * lanes)
+    ex.launch[OP_AGM_NEXT_TOKEN](q, rows)
+    ex.free(parts)
 
 
 @always_inline
@@ -162,3 +244,5 @@ def apply_model_ops[OP: Int](t: Int, a: Args):
         op_agm_round_half(t, a)
     elif OP == OP_AGM_NEXT_TOKEN:
         op_agm_next_token(t, a)
+    elif OP == OP_AGM_NEXT_TOKEN_LANE:
+        op_agm_next_token_lane(t, a)

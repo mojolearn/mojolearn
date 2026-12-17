@@ -18,18 +18,18 @@ In `__all__`, after `"recipe",`:
 
 `_mode.py` is `shared` in `bindings/release_families.json` (python rules), so no rule is needed.
 
-## 2. Generated files to rerun (orchestrator; each reads the tree)
+## 2. Generated files that were to be rerun (the four generators were deleted with the old package, 2026-12-08)
 
-- `python3 tools/verification_endpoints.py --write`: the census gains `mojolearn.digest.call` and the `digest_:get` /
-  `training_digest_:get` endpoints of `KaplanMeierFitter`, `CoxPHFitter` and `NonlinearMixedEffects`, and drops
-  the removed `MLPInference`, `SambaInference`, `SambaStack`, `SambaConfig`, `SmallMLPTrainer`,
-  `ParallelNeuralTrainer` (cov-neural owns the `_verification_api_targets.py` side of that).
-- `python3 tools/release_families.py derive --write`: the three new lanes (`fn-survival-digest-km`,
+- the endpoint census (verification_endpoints.py): `mojolearn.digest.call` and the `digest_:get` /
+  `training_digest_:get` endpoints of `KaplanMeierFitter`, `CoxPHFitter` and `NonlinearMixedEffects` in, the
+  removed `MLPInference`, `SambaInference`, `SambaStack`, `SambaConfig`, `SmallMLPTrainer`,
+  `ParallelNeuralTrainer` out (cov-neural owned the `_verification_api_targets.py` side of that).
+- the release families (release_families.py derive): the three new lanes (`fn-survival-digest-km`,
   `fn-survival-digest-cox`: survival; `nlme-digest`: nlme), declared in `bindings/lane_tests/functions.json` and
   `bindings/lane_tests/pharmacometrics.json`.
-- `python3 tools/gen_digest_fields.py`: docs/api/DIGEST_FIELDS.md gains the `NonlinearMixedEffects` PARAMS row and
-  the TRAINING names `iterations_`, `n_evaluations_`, `history_`.
-- then `python3 tools/coverage_four.py` (the table) and `python3 tools/coverage_four.py --check`.
+- the digest fields (gen_digest_fields.py): docs/api/DIGEST_FIELDS.md gains the `NonlinearMixedEffects` PARAMS row
+  and the TRAINING names `iterations_`, `n_evaluations_`, `history_`.
+- then the coverage table (coverage_four.py, and its --check).
 
 ## 3. docs-site
 

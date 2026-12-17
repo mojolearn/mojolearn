@@ -8,7 +8,7 @@ same output digests on fixed inputs on every column. For each, on the linked col
   THE FILE: the prepared ONNX file named by tests/custom_models/cases.json "pretrained".<id>.prepared.file, in the
     models directory (MOJOLEARN_PRETRAINED_DIR, default $HOME/.cache/mojolearn-evidence/custom_models), whose SHA-256 is
     the table's pinned prepared.sha256. The files are never committed: at the release they come from the dataset store
-    (tools/dataset_store.sh pull models/custom_models/<file>, the keys named there), where they were put once after
+    (tools/dataset_store.sh stage-release, before the job: the keys named there), where they were put once after
     tests/custom_models/export_pretrained.py prepared them from the pinned published sources (the table's files: URL and
     SHA-256). An absent file, an unpinned SHA-256 (null) or a different one fails the check (red, never skipped).
   THE RUN: import_model(file) (with the table's `shapes` where it gives them: ResNet-50's data 1 x 3 x 224 x 224),

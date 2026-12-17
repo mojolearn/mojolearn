@@ -794,7 +794,10 @@ def _node(mut exact: List[Int64], mut numbers: List[Float64], mut texts: List[St
 
 def _value_nodes(mut exact: List[Int64], mut numbers: List[Float64], mut texts: List[String], v: SchemaValue) raises:
     """One named value as TREE nodes (the inverse of `tree_node_value`)."""
-    if v.kind == SCHEMA_VALUE_INT:
+    if v.kind == SCHEMA_VALUE_INT and len(v.handles) > 0:
+        # a RandomStream given as a seed (core/seed_stream.mojo `seed_marked`): answered as it was given
+        _node(exact, numbers, texts, SCHEMA_VALUE_ESTIMATOR, 0, v.handles[0], 0.0, String(""))
+    elif v.kind == SCHEMA_VALUE_INT:
         _node(exact, numbers, texts, SCHEMA_VALUE_INT, 0, v.integer, v.number, String(""))
     elif v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
         _node(exact, numbers, texts, v.kind, 0, 0, v.number, String(""))

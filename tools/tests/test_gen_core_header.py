@@ -286,7 +286,7 @@ def _checkout(tmp_path, mojo=MOJO, template=TEMPLATE):
     # that list from the check itself)
     (capi / "mojolearn_core_capi.mojo").write_text(mojo.replace("mojolearn_internal_probe", "mojolearn_verify_multi_gpu"
                                                                 ).replace("(word: Int)", "(a: Int, b: Int, c: Int, "
-                                                                                         "d: Int, e: Int)"))
+                                                                                         "d: Int)"))
     (capi / "mojolearn_core.h.in").write_text(template)
     (capi / "capi_abi.mojo").write_text(ABI)
     return capi / "mojolearn_core.h"

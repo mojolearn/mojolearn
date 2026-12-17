@@ -2,9 +2,9 @@
 
 2026-10-06 source-only follow-up:
 [44 neural ideas, eight interaction groups, and integration status](../../experiments/apple_fast_neural_20261006/README.md).
-The `AFN26-*` cards share A/B metadata through `tools/performance_ideas.py`,
-`tools/neural_experiments.py --apple-fast-plan`, and
-`tools/afn_ab.sh --experiment-plan`. Those new entry points only emit plans.
+The `AFN26-*` cards share A/B metadata through `tools/performance_ideas.py`
+(the plan emitters beside it in 2026-10, the neural-experiments planner and the
+A/B harness's plan mode, were deleted since). It only emits plans.
 They are **not tested**, not compiled or measured, and do not inherit the
 historical qualification below. Complete executable full-workload harnesses,
 including actual multistep and CNN/embedding consumer recipes, remain pending.
@@ -51,11 +51,13 @@ behind a switch.
 
 ## How to A/B each (the M3 manager measures; lanes only write lines)
 
-One line per board-lane x define in docs/apple-fast/ab-neural/<lane>.txt:
-
-    CMD lane/apple-fast-neural <tag> bash tools/afn_ab.sh <tag> <binding> <board-lane> full 2 "" "-D MOJOLEARN_AFN_<DEFINE>"
-
-tools/afn_ab.sh builds the binding twice under MOJOLEARN_NUMERIC_MODE=fast (arm A with no define,
+The A/B harness these lines named (`afn_ab.sh`) was deleted with the old
+Python package's bindings. An arm today is the C library built twice
+(`tools/ops/capi_build.sh --target metal --mode fast --out-dir <A>` and again with
+`--define MOJOLEARN_AFN_<DEFINE>=1 --out-dir <B>`), each raced with
+`python3 tools/bench_board_neural.py race --arms ours-fast` under
+`MOJOLEARN_LIB_DIR=<A>` and then `<B>`. What the deleted harness did, kept as the
+procedure's record: it built the binding twice under MOJOLEARN_NUMERIC_MODE=fast (arm A with no define,
 arm B with the define), installs each into the package in turn and races OUR arm alone
 (`bench_board_neural.py race --arms ours-fast`, no torch opponent re-run), alternated A B A B,
 3 timed rounds each; it prints `AFN-AB <tag> arm=A|B ... median_ms=` per arm and

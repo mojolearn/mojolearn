@@ -26,36 +26,39 @@ position. `rows` is ONE int32-word tensor declared state (`upload_ids` +
   [3b + 4, ...)   the eos ids
 
 The pick's result is a (b, 1) tensor of int32 ids (`pad` for a finished row).
-The rule is the documented one of `core/generation_policy_impl.mojo` and the
-resident read it replaces (transformer_binding_impl `_lm_read_argmax_kernel`,
-`_lm_read_sample_kernel`, `_lm_read_status_kernel`, deleted by this lane):
-greedy = the lowest-index maximum by the float-order key (no float compare,
--0.0 keyed as +0.0); any non-finite logit of an active row refuses that row;
-sampling = `sampling_pick_f32` (the one FP32 policy) at (seed, row,
-position); then, in row order, rows before the first failing row commit
+The rule is transformer/generation_sampling_f32.mojo's (its module note):
+greedy = the lowest id among the largest logits by the raw-bits key (-0.0
+keyed as +0.0); any non-finite logit of an active row refuses that row with
+its lowest non-finite id; sampling = the one FP32 policy at (seed, row,
+position). Then, in row order, rows before the first failing row commit
 (length + 1, an eos id finishes the row) and the alive word drops to 0 when
 no row stays active or a row failed. ALIVE returns the alive word as a (1, 1)
 float: the decode loop's condition, so the loop stops on the device and a
 chunk of iterations needs no host read in between.
 
-A host session (lane x56d-mamba-samba-train-and-host, 2026-11-09) runs the
-same two codes through the host executor's arm (`Exec.gen_pick`,
-`Exec.gen_alive`: autograd/generation_host.mojo, a host module no GPU
-binding imports): the same rule (the
-order key, the lowest index on a tie, the first non-finite token, the one
-FP32 sampler `sampling_pick_f32` at (seed, row, position), the row-order
-commit), the rows' picks in parallel over host tasks, the commit in row
-order. So the CPU column's `CausalLM.generate` is the same `Program.decode`
-as the GPUs'. Not differentiable.
+Every step of the pick runs parallel inside a row as well as over rows: the
+policy's units (one a word, a network compare-exchange, a tile, a group, a
+row) are GPU threads here and host tasks in the host arm (autograd/
+generation_host.mojo, `Exec.gen_pick`), the same unit bodies, so the CPU
+column's `CausalLM.generate` is the same `Program.decode` with the same
+tokens as the GPUs'. A row's minimum over its tiles or lanes is one block of
+_TPB threads (an integer minimum: the same as the host's loop). Not
+differentiable.
 """
+from std.math import isfinite
 from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, thread_idx
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
-from transformer.generation_sampling_f32 import sampling_pick_f32
-from autograd.block_step_ops import block_buffer_view
+from transformer.generation_sampling_f32 import (
+    SAMPLE_NONE, SAMPLE_FIND_COUNT, SAMPLE_FIND_DRAW, sampling_sort_length, sampling_tiles, sampling_groups,
+    sampling_sort_words, sampling_work_words, sampling_row_result, sampling_pack_unit, sampling_stage_unit,
+    sampling_tile_unit, sampling_group_unit, sampling_total_unit, sampling_find_unit, sampling_count_finish,
+    sampling_pick_finish, sampling_tile_word, greedy_lane_unit, greedy_lane_key, greedy_lane_index, greedy_replaces,
+    greedy_row_finish,
+)
 
 comptime OPS_LM_PICK = 85
 comptime OPS_LM_ALIVE = 86
@@ -68,6 +71,7 @@ comptime LM_PICK_SAMPLE = 1
 
 comptime _TPB = 256
 comptime _NONE: Int32 = 2147483647
+comptime _I32_MAX = 2147483647
 
 
 def is_generation_op(code: Int) -> Bool:
@@ -79,6 +83,14 @@ def lm_rows_words(b: Int, n_eos: Int) -> Int:
     return 3 * b + 4 + n_eos
 
 
+def lm_pick_scratch_words(b: Int, v: Int, mode: Int) -> Tuple[Int, Int]:
+    """(words of each of the two sort buffers, words of the work buffer) of a pick of b rows over v tokens: the
+    sampler's (transformer/generation_sampling_f32.mojo); greedy needs no sort buffers."""
+    if mode == LM_PICK_SAMPLE:
+        return (sampling_sort_words(b, v), sampling_work_words(b, v))
+    return (1, sampling_work_words(b, v))
+
+
 def generation_op_name(code: Int) -> StaticString:
     if code == OPS_LM_PICK:
         return "lm_pick"
@@ -86,115 +98,183 @@ def generation_op_name(code: Int) -> StaticString:
 
 
 @always_inline
-def _order_key(value: Float32) -> UInt32:
-    """An unsigned key whose order is the float order (by bits, never a float
-    compare: Metal flushes compare operands); -0.0 keys as +0.0."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        bits = UInt32(0)
-    if (bits & UInt32(0x80000000)) != UInt32(0):
-        return ~bits
-    return bits | UInt32(0x80000000)
-
-
-@always_inline
-def _w(p: MutPointer[Float32, MutAnyOrigin], i: Int) -> Int32:
+def _w(p: FP, i: Int) -> Int32:
     return bitcast[DType.int32](p[i])
 
 
 @always_inline
-def _put(p: MutPointer[Float32, MutAnyOrigin], i: Int, v: Int32):
+def _put(p: FP, i: Int, v: Int32):
     p[i] = bitcast[DType.float32](v)
 
 
-def _lm_greedy_kernel(
-    logits: MutPointer[Float32, MutAnyOrigin], rows: MutPointer[Float32, MutAnyOrigin],
-    ids: MutPointer[Float32, MutAnyOrigin], batch_in: Int32, cur_l_in: Int32, vocab_in: Int32, pad: Int32,
-):
-    # One block per row: the lowest-index maximum and the first non-finite
-    # token of the row's last position (an integer (key, index) reduction:
-    # the same pick on every vendor and at any block size).
-    var r = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var batch = Int(batch_in)
-    var cur_l = Int(cur_l_in)
-    var vocab = Int(vocab_in)
-    if _w(rows, r) != 0:
-        if tid == 0:
-            _put(ids, r, pad)
-            _put(rows, 2 * batch + r, Int32(-1))
-        return
-    var keys = stack_allocation[_TPB, UInt32, address_space=AddressSpace.SHARED]()
-    var indices = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var bad = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
-    var best_key = UInt32(0)
-    var best_index = _NONE
-    var first_bad = _NONE
-    var base = (r * cur_l + cur_l - 1) * vocab
-    var c = tid
-    while c < vocab:
-        var value = logits[base + c]
-        if (bitcast[DType.uint32](value) & UInt32(0x7F800000)) == UInt32(0x7F800000):
-            first_bad = min(first_bad, Int32(c))
-        var key = _order_key(value)
-        if best_index == _NONE or key > best_key:
-            best_key = key
-            best_index = Int32(c)
-        c += _TPB
-    keys[tid] = best_key
-    indices[tid] = best_index
-    bad[tid] = first_bad
-    barrier()
-    var active = _TPB // 2
-    while active > 0:
-        if tid < active:
-            var oi = indices[tid + active]
-            var ok = keys[tid + active]
-            var mi = indices[tid]
-            var mk = keys[tid]
-            if oi != _NONE and (mi == _NONE or ok > mk or (ok == mk and oi < mi)):
-                keys[tid] = ok
-                indices[tid] = oi
-            bad[tid] = min(bad[tid], bad[tid + active])
-        barrier()
-        active //= 2
-    if tid == 0:
-        if bad[0] != _NONE:
-            _put(rows, 2 * batch + r, bad[0])
-            _put(ids, r, pad)
-        else:
-            _put(rows, 2 * batch + r, Int32(-1))
-            _put(ids, r, indices[0])
+@always_inline
+def _unit() -> Int:
+    return Int(block_idx.x) * _TPB + Int(thread_idx.x)
 
 
-def _lm_sample_kernel(
-    logits: MutPointer[Float32, MutAnyOrigin], rows: MutPointer[Float32, MutAnyOrigin],
-    ids: MutPointer[Float32, MutAnyOrigin], order: MutPointer[Int32, MutAnyOrigin],
-    merge: MutPointer[Int32, MutAnyOrigin], weights: MutPointer[Float32, MutAnyOrigin],
-    batch_in: Int32, cur_l_in: Int32, vocab_in: Int32, pad: Int32,
-    temperature: Float32, top_k: Int32, top_p: Float32, seed: UInt64,
-):
-    # One worker per row runs the SAME FP32 policy as the host sampler.
-    var r = Int(block_idx.x)
-    if Int(thread_idx.x) != 0:
-        return
-    var b = Int(batch_in)
-    var v = Int(vocab_in)
-    var cur_l = Int(cur_l_in)
+@always_inline
+def lm_publish_unit(r: Int, rows: FP, ids: FP, work: FP, b: Int, v: Int, pad: Int32):
+    """Row r's pick into ids[r] and its scratch status word: pad and -1 for a finished row, pad and the lowest
+    non-finite id for a refused row, else the token and -1. The host arm runs the same body."""
     if _w(rows, r) != 0:
         _put(ids, r, pad)
         _put(rows, 2 * b + r, Int32(-1))
         return
-    var position = Int(_w(rows, 3 * b + 2))
-    var selected = sampling_pick_f32(
-        logits + (r * cur_l + cur_l - 1) * v, order + r * v, merge + r * v, weights + r * v,
-        v, temperature, Int(top_k), top_p, seed, r, position)
-    _put(rows, 2 * b + r, Int32(selected[1]))
-    _put(ids, r, Int32(selected[0]) if selected[1] < 0 else pad)
+    var picked = sampling_row_result(work, b, v, r)
+    _put(rows, 2 * b + r, Int32(picked[1]))
+    _put(ids, r, Int32(picked[0]) if picked[1] < 0 else pad)
 
 
-def _lm_status_kernel(rows: MutPointer[Float32, MutAnyOrigin], ids: MutPointer[Float32, MutAnyOrigin],
-                      batch_in: Int32):
+# ---------------------------------------------------------------- one thread a unit (grid = ceil(n / _TPB))
+
+def _gen_pack_kernel(logits: FP, keys: FP, ids: FP, v: Int32, l: Int32, lp: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_pack_unit(t, logits, keys, ids, Int(v), Int(l), Int(lp))
+
+
+def _gen_stage_kernel(keys: FP, ids: FP, k: Int32, j: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_stage_unit(t, keys, ids, Int(k), Int(j))
+
+
+def _gen_tile_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, l: Int32, lp: Int32, keep: Int32,
+                     temperature: Float32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_tile_unit(t, logits, ids, work, Int(b), Int(v), Int(l), Int(lp), Int(keep), temperature)
+
+
+def _gen_group_kernel(work: FP, b: Int32, v: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_group_unit(t, work, Int(b), Int(v))
+
+
+def _gen_total_kernel(work: FP, b: Int32, v: Int32, keep: Int32, top_p: Float32):
+    var r = _unit()
+    if r < Int(b):
+        sampling_total_unit(r, work, Int(b), Int(v), Int(keep), top_p)
+
+
+def _gen_find_kernel(work: FP, b: Int32, v: Int32, keep: Int32, which: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_find_unit(t, work, Int(b), Int(v), Int(keep), Int(which))
+
+
+def _gen_lane_kernel(logits: FP, work: FP, b: Int32, v: Int32, l: Int32, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        greedy_lane_unit(t, logits, work, Int(b), Int(v), Int(l))
+
+
+def _lm_publish_kernel(rows: FP, ids: FP, work: FP, b: Int32, v: Int32, pad: Int32):
+    var r = _unit()
+    if r < Int(b):
+        lm_publish_unit(r, rows, ids, work, Int(b), Int(v), pad)
+
+
+# ---------------------------------------------------------------- one block a row: a minimum over its tiles
+
+def _gen_count_kernel(work: FP, rows: FP, b: Int32, v: Int32, keep: Int32, seed: UInt64):
+    # Row block_idx.x: the lowest bad id and the lowest rank reaching the limit, then count and the draw's
+    # target at (seed, row, position) (the position from the rows state: no host read).
+    var r = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var bb = Int(b)
+    var vv = Int(v)
+    var nt = sampling_tiles(vv)
+    var bads = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
+    var hits = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
+    var bad = _NONE
+    var hit = _NONE
+    var g = tid
+    while g < nt:
+        bad = min(bad, Int32(sampling_tile_word(work, bb, vv, r, g, True)))
+        hit = min(hit, Int32(sampling_tile_word(work, bb, vv, r, g, False)))
+        g += _TPB
+    bads[tid] = bad
+    hits[tid] = hit
+    barrier()
+    var width = _TPB // 2
+    while width > 0:
+        if tid < width:
+            bads[tid] = min(bads[tid], bads[tid + width])
+            hits[tid] = min(hits[tid], hits[tid + width])
+        barrier()
+        width //= 2
+    if tid == 0:
+        var position = Int(_w(rows, 3 * bb + 2))
+        sampling_count_finish(r, work, bb, vv, Int(keep), seed, r, position, Int(bads[0]), Int(hits[0]))
+
+
+def _gen_pick_kernel(work: FP, ids: FP, b: Int32, v: Int32, lp: Int32):
+    var r = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var bb = Int(b)
+    var vv = Int(v)
+    var nt = sampling_tiles(vv)
+    var hits = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
+    var hit = _NONE
+    var g = tid
+    while g < nt:
+        hit = min(hit, Int32(sampling_tile_word(work, bb, vv, r, g, False)))
+        g += _TPB
+    hits[tid] = hit
+    barrier()
+    var width = _TPB // 2
+    while width > 0:
+        if tid < width:
+            hits[tid] = min(hits[tid], hits[tid + width])
+        barrier()
+        width //= 2
+    if tid == 0:
+        sampling_pick_finish(r, work, ids, bb, vv, Int(lp), Int(hits[0]))
+
+
+def _gen_greedy_row_kernel(work: FP, b: Int32, v: Int32):
+    # Row block_idx.x: the lowest-index maximum over its lanes (an integer (key, id) reduction: the same pick at
+    # any split) and the lowest non-finite id.
+    var r = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var bb = Int(b)
+    var vv = Int(v)
+    var nt = sampling_tiles(vv)
+    var keys = stack_allocation[_TPB, UInt32, address_space=AddressSpace.SHARED]()
+    var indices = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
+    var bads = stack_allocation[_TPB, Int32, address_space=AddressSpace.SHARED]()
+    var best_key = UInt32(0)
+    var best = SAMPLE_NONE
+    var bad = _NONE
+    var g = tid
+    while g < nt:
+        var kg = greedy_lane_key(work, bb, vv, r, g)
+        var ig = greedy_lane_index(work, bb, vv, r, g)
+        if greedy_replaces(best_key, best, kg, ig):
+            best_key = kg
+            best = ig
+        bad = min(bad, Int32(sampling_tile_word(work, bb, vv, r, g, True)))
+        g += _TPB
+    keys[tid] = best_key
+    indices[tid] = Int32(best)
+    bads[tid] = bad
+    barrier()
+    var active = _TPB // 2
+    while active > 0:
+        if tid < active:
+            if greedy_replaces(keys[tid], Int(indices[tid]), keys[tid + active], Int(indices[tid + active])):
+                keys[tid] = keys[tid + active]
+                indices[tid] = indices[tid + active]
+            bads[tid] = min(bads[tid], bads[tid + active])
+        barrier()
+        active //= 2
+    if tid == 0:
+        greedy_row_finish(r, work, bb, vv, Int(indices[0]), Int(bads[0]))
+
+
+def _lm_status_kernel(rows: FP, ids: FP, batch_in: Int32):
     # Rows before the first failing row commit, in row order, exactly as
     # the source-ordered host picker; then the summary words.
     var batch = Int(batch_in)
@@ -244,8 +324,7 @@ def _lm_status_kernel(rows: MutPointer[Float32, MutAnyOrigin], ids: MutPointer[F
         _put(rows, 3 * batch + 2, _w(rows, 3 * batch + 2) + 1)
 
 
-def _lm_alive_kernel(rows: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin],
-                     batch_in: Int32):
+def _lm_alive_kernel(rows: FP, dst: FP, batch_in: Int32):
     if Int(thread_idx.x) == 0:
         dst[0] = Float32(1.0) if _w(rows, 3 * Int(batch_in)) != 0 else Float32(0.0)
 
@@ -262,6 +341,17 @@ def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Flo
             raise Error("ValueError: ops: lm_pick needs b >= 1 and vocab >= 1")
         if ints[3] != LM_PICK_GREEDY and ints[3] != LM_PICK_SAMPLE:
             raise Error("ValueError: ops: lm_pick mode is 0 (greedy) or 1 (sample)")
+        if ints[3] == LM_PICK_SAMPLE:
+            var temperature = fs[0]
+            var top_p = fs[1]
+            if (not (temperature > 0) or not isfinite(temperature) or not (top_p > 0) or top_p > 1 or ints[4] < 0
+                    or ints[4] > ints[1]):
+                raise Error("generation: temperature must be finite and positive; top_k must be in [0, vocabulary];"
+                            + " top_p in (0, 1]")
+        var scratch = lm_pick_scratch_words(ints[0], ints[1], ints[3])
+        if scratch[0] > _I32_MAX or scratch[1] > _I32_MAX:
+            raise Error("ValueError: ops: lm_pick: b rows of the vocabulary padded to a power of two must hold fewer"
+                        + " than 2^31 words")
     else:
         if len(ints) != 1 or len(fs) != 0 or ints[0] < 1:
             raise Error("ValueError: ops: lm_alive takes [b]")
@@ -269,10 +359,10 @@ def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Flo
 
 def lm_pick_run(
     mut ex: DeviceExec, logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[Int], fs: List[Float32],
-    ids: FP, order: FP, merge: FP, weights: FP,
+    ids: FP, keys: FP, order: FP, work: FP,
 ) raises:
-    """Enqueue the pick (no wait). `order`, `merge`, `weights` are b * vocab
-    words of scratch (sampling only; greedy passes any buffer)."""
+    """Enqueue the pick (no wait). `keys` and `order` are the sort buffers, `work` the work buffer, of
+    `lm_pick_scratch_words(b, vocab, mode)` words (greedy passes any buffer as keys and order)."""
     var b = ints[0]
     var v = ints[1]
     if n_logits % (b * v) != 0 or n_logits == 0:
@@ -282,52 +372,64 @@ def lm_pick_run(
     if n_rows < 3 * b + 4:
         raise Error("ValueError: ops: lm_pick: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
     var ctx = ex.ctx.copy()
-    # views held in vars: a temporary's unsafe_ptr() is immutable, the kernels take mutable pointers
-    var lv = block_buffer_view(ex, logits, n_logits)
-    var rv = block_buffer_view(ex, rows, n_rows)
-    var iv = block_buffer_view(ex, ids, b)
-    var lp = lv.unsafe_ptr()
-    var rp = rv.unsafe_ptr()
-    var ip = iv.unsafe_ptr()
+    var nt = sampling_tiles(v)
+    var tiles = b * nt
+    var tile_grid = (tiles + _TPB - 1) // _TPB
     if ints[3] == LM_PICK_SAMPLE:
         var temperature = fs[0]
         var top_p = fs[1]
-        if not (temperature > 0) or top_p <= 0 or top_p > 1 or ints[4] < 0 or ints[4] > v:
-            raise Error("generation: temperature must be finite and positive; top_k must be in [0, vocabulary];"
-                        + " top_p in (0, 1]")
+        var top_k = ints[4]
+        var keep = v if top_k == 0 else top_k
         var seed = (UInt64(ints[6]) << 32) | UInt64(ints[5])
-        var ov = block_buffer_view(ex, order, b * v)
-        var mv = block_buffer_view(ex, merge, b * v)
-        var wv = block_buffer_view(ex, weights, b * v)
-        var op = ov.unsafe_ptr().bitcast[Int32]()
-        var mp = mv.unsafe_ptr().bitcast[Int32]()
-        var wp = wv.unsafe_ptr()
-        ctx.enqueue_function[_lm_sample_kernel](
-            lp, rp, ip, op, mp, wp, Int32(b), Int32(l), Int32(v), Int32(ints[2]),
-            temperature, Int32(ints[4]), top_p, seed,
-            grid_dim=(b, 1, 1), block_dim=(1, 1, 1))
-        _ = ov^
-        _ = mv^
-        _ = wv^
+        var lp = sampling_sort_length(v)
+        var words = b * lp
+        ctx.enqueue_function[_gen_pack_kernel](
+            logits, keys, order, Int32(v), Int32(l), Int32(lp), Int32(words),
+            grid_dim=((words + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        var pairs = words // 2
+        var k = 2
+        while k <= lp:  # driver-loop: over the network's merge sizes
+            var j = k // 2
+            while j > 0:  # driver-loop: over the network's stages
+                ctx.enqueue_function[_gen_stage_kernel](
+                    keys, order, Int32(k), Int32(j), Int32(pairs),
+                    grid_dim=((pairs + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+                j //= 2
+            k *= 2
+        ctx.enqueue_function[_gen_tile_kernel](
+            logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(keep), temperature, Int32(tiles),
+            grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        var groups = b * sampling_groups(v)
+        ctx.enqueue_function[_gen_group_kernel](
+            work, Int32(b), Int32(v), Int32(groups),
+            grid_dim=((groups + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[_gen_total_kernel](
+            work, Int32(b), Int32(v), Int32(keep), top_p,
+            grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[_gen_find_kernel](
+            work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
+            grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[_gen_count_kernel](
+            work, rows, Int32(b), Int32(v), Int32(keep), seed, grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[_gen_find_kernel](
+            work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
+            grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[_gen_pick_kernel](
+            work, order, Int32(b), Int32(v), Int32(lp), grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
     else:
-        ctx.enqueue_function[_lm_greedy_kernel](
-            lp, rp, ip, Int32(b), Int32(l), Int32(v), Int32(ints[2]),
-            grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
-    ctx.enqueue_function[_lm_status_kernel](rp, ip, Int32(b), grid_dim=(1, 1, 1), block_dim=(_TPB, 1, 1))
-    _ = lv^
-    _ = rv^
-    _ = iv^
+        ctx.enqueue_function[_gen_lane_kernel](
+            logits, work, Int32(b), Int32(v), Int32(l), Int32(tiles),
+            grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[_gen_greedy_row_kernel](
+            work, Int32(b), Int32(v), grid_dim=(b, 1, 1), block_dim=(_TPB, 1, 1))
+    ctx.enqueue_function[_lm_publish_kernel](
+        rows, ids, work, Int32(b), Int32(v), Int32(ints[2]),
+        grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+    ctx.enqueue_function[_lm_status_kernel](rows, ids, Int32(b), grid_dim=(1, 1, 1), block_dim=(_TPB, 1, 1))
 
 
 def lm_alive_run(mut ex: DeviceExec, rows: FP, n_rows: Int, b: Int, dst: FP) raises:
     if n_rows < 3 * b + 4:
         raise Error("ValueError: ops: lm_alive: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
     var ctx = ex.ctx.copy()
-    # views held in vars: a temporary's unsafe_ptr() is immutable, the kernel takes mutable pointers
-    var rv = block_buffer_view(ex, rows, n_rows)
-    var ov = block_buffer_view(ex, dst, 1)
-    var rp = rv.unsafe_ptr()
-    var op = ov.unsafe_ptr()
-    ctx.enqueue_function[_lm_alive_kernel](rp, op, Int32(b), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-    _ = rv^
-    _ = ov^
+    ctx.enqueue_function[_lm_alive_kernel](rows, dst, Int32(b), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))

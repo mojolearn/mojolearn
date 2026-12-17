@@ -166,10 +166,11 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
 #: it with exactly this argument count. Every other export still needs its header declaration; adding a name here needs
 #: Andrew's word that the entry is internal.
 INTERNAL_EXPORTS = {
-    # lane mgpu-evidence: the multi-GPU entry (out_path, max_devices, processes, parts, mode); lane mgpu-procs added
-    # `mode` (the OS-process form's role words); its caller since 2026-12-15 is the release check
-    # tests/native/release_multi_gpu.mojo (was tools/ops/multi_gpu_evidence.py)
-    "mojolearn_verify_multi_gpu": 5,
+    # lane mgpu-evidence: the multi-GPU entry (out_path, max_devices, parts, mode); lane mgpu-procs added `mode` (the
+    # OS-process form's role words); `processes` went with the in-process joined form (audit w425a, 2026-12-16); its
+    # caller since 2026-12-15 is the release check tests/native/release_multi_gpu.mojo (was
+    # tools/ops/multi_gpu_evidence.py)
+    "mojolearn_verify_multi_gpu": 4,
     # lane reuse-probe (2026-12-11): THE VERSION PROBE's word (tools/ops/core_verify_probe.py; tools/release_changed.py)
     "mojolearn_core_version_probe": 1,
 }

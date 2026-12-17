@@ -305,6 +305,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # the C functions naming HostForest. Set once at construction (core/member_state_ops.mojo `member_state_new_named`);
     # read by `is_class`, on an attribute read only. Empty for every other state: no allocation
     var made_as: String
+    # whether a call of this state may draw seeds from a RandomStream (core/seed_stream.mojo SEED_OWN | SEED_NESTED, its
+    # `seed_handles`): set at the mint and after every set_params, 0 for every state given none (one integer compare per
+    # fit and call)
+    var seeds: Int
+    # a search's runs per fit (model_selection/meta_admit_search.mojo `_seeded_fits`: 1; permutation_test_score's carrier
+    # the base target and each permutation, model_selection/msel_cv_entry.mojo): the seeds it draws for each fit of an
+    # estimator given a RandomStream cover every run. Read once per search fit given a stream
+    var seed_runs: Int
 
     def is_class(self, name: String) -> Bool:
         """The state answers attribute reads as public class `name`: its own class, or the class whose construction
@@ -422,6 +430,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.notice_categories = List[Int]()
         self.notice_texts = List[String]()
         self.made_as = String("")
+        self.seeds = 0
+        self.seed_runs = 1
 
     def clear_call_notices(mut self):
         """The last call's warnings forgotten (lane wire6). The caller tests the length first."""

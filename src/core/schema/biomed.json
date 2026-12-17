@@ -48,6 +48,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c]"], "output": "self",
+         "doc": "Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps).",
          "params": [
            {"name": "event_col", "type": "number", "required": true, "default": null, "positions": true, "pack": {"option": 0},
             "kind_texts": ["", "TypeError: CoxTimeVaryingFitter.fit: event_col is a column position (an int), got {repr}", "TypeError: CoxTimeVaryingFitter.fit: event_col is a column position (an int), got {repr}", "TypeError: CoxTimeVaryingFitter.fit: event_col is a column position (an int), got {repr}", "TypeError: CoxTimeVaryingFitter.fit: event_col is a column position (an int), got None"],
@@ -106,8 +107,10 @@
             "min": {"value": 1.0, "inclusive": true, "text": "ValueError: max_steps must be >= 1"},
             "stage": "fit", "value": "int", "doc": "Most Newton iterations (lifelines' fit_options['max_steps'])."}
          ]},
-        {"name": "predict_partial_hazard", "op": "PREDICT", "inputs": ["X:F32[m,p]"], "output": "F64[m]"},
-        {"name": "predict_log_partial_hazard", "op": "PREDICT", "query": 1, "inputs": ["X:F32[m,p]"], "output": "F64[m]"}
+        {"name": "predict_partial_hazard", "op": "PREDICT", "inputs": ["X:F32[m,p]"], "output": "F64[m]",
+         "doc": "The partial hazard of each row of X, exp((x - norm_mean_) . params_): the row's hazard relative to a subject at the fit's covariate means. X holds only the covariate columns, in the fit's order (no start, stop, event, id, weights or strata column), shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_."},
+        {"name": "predict_log_partial_hazard", "op": "PREDICT", "query": 1, "inputs": ["X:F32[m,p]"], "output": "F64[m]",
+         "doc": "The log partial hazard of each row of X, (x - norm_mean_) . params_ (the log of predict_partial_hazard). X holds only the covariate columns, in the fit's order, shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_."}
       ],
       "attributes": [
         {"name": "n_features_in_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of covariates (the table's columns without a role)."},
@@ -185,9 +188,12 @@
          "stage": "construct", "value": "str|None", "doc": "Where the fit and the transform run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c]"], "output": "self",
+         "doc": "Estimate the site effects on a table of subjects: X has one row per subject; the column at batch_col holds its site label, the columns in categorical_cols and continuous_cols are covariates whose effects are kept, and every other column is a feature to harmonize. Each feature is standardized by the least-squares fit of the site indicators and covariates, then the site location and scale effects are estimated (empirical Bayes when eb is True). Returns the estimator. Raises ValueError for fewer than two subjects or sites, a value that is not finite, sites confounded with a covariate, or eb=True with fewer than two feature columns; KeyError for a column position outside X."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]",
+         "doc": "Fit as fit does and return the training subjects' harmonized features: a float32 array of shape (n_subjects, n_features_), the feature columns in table order, with the site effects removed and the covariate effects kept."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]",
+         "doc": "Harmonize held-out subjects with the fitted site effects: X is a table laid out as the fit's (the same batch, covariate and feature columns). Returns a float32 array of shape (n_subjects, n_features_), the feature columns in table order. Raises NotFittedError before fit, and ValueError for a site or a categorical level not seen at fit, or a table whose features or covariates do not match the fit's."}
       ],
       "attributes": [
         {"name": "n_features_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of harmonized features (the table's columns without a role)."},

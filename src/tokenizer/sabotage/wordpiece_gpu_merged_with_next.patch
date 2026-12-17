@@ -1,0 +1,12 @@
+diff --git a/tokenizer/gpu/wordpiece_gpu.mojo b/tokenizer/gpu/wordpiece_gpu.mojo
+--- a/tokenizer/gpu/wordpiece_gpu.mojo
++++ b/tokenizer/gpu/wordpiece_gpu.mojo
+@@ -256,7 +256,7 @@
+             if same and mp:
+                 d = 1
+         elif how == SPLIT_MERGED_WITH_NEXT:
+-            if same and m:
++            if same and mp:  # SABOTAGE faults-wordpiece-gpu-merged-with-next: the device cuts after a match, as MergedWithPrevious (Punctuation MergedWithNext, GPU columns)
+                 d = 1
+         else:  # SPLIT_CONTIGUOUS
+             if same and m != mp:

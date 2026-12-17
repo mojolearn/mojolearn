@@ -71,7 +71,6 @@
     {
       "name": "MultinomialNB", "sklearn_tags": {"input_tags.positive_only": true, "input_tags.sparse": true, "classifier_tags.poor_score": true},
       "sparse": {"rule": "kernel_or_densify", "form": "nb", "when": "nb"},
-      "fit_missing_y": "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'",
       "fixture": "counts",
       "kind": 1,
       "role": "classifier",
@@ -140,7 +139,6 @@
     },
     {
       "name": "BernoulliNB", "sklearn_tags": {"classifier_tags.poor_score": true},
-      "fit_missing_y": "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'",
       "kind": 2,
       "role": "classifier",
       "doc": "Naive Bayes classifier for binary features.",
@@ -223,7 +221,6 @@
     {
       "name": "ComplementNB", "sklearn_tags": {"input_tags.positive_only": true, "input_tags.sparse": true, "classifier_tags.poor_score": true},
       "sparse": {"rule": "kernel_or_densify", "form": "nb", "when": "nb"},
-      "fit_missing_y": "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'",
       "fixture": "counts",
       "kind": 3,
       "role": "classifier",

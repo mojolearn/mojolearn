@@ -1,13 +1,13 @@
 # The second-batch C names' fault arms (lane faults, 2026-12-06; Andrew: the new algorithms get fault injections in
 # this release). One row per arm: `<native check driver>\t<sabotage patch>` (the .checks format of
-# tools/algos_lane_check.py `prove_arm`: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
+# tools/ops/native_fault_runner.py: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
 # the patch, and PASSES after `git apply -R`). The comment lines above each row name the arm, the line it changes,
 # the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, conformance.cases, function_conformance_<lane>.json)
 # that runs the same names, and whether that part would also catch it (most check properties only).
 # The drivers are native checks (checks/native_tests/*.mojo and family checks), not identity lanes: these names have
-# no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3 tools/algos_lane_check.py
-# --native-faults [--column cpu|gpu] [--jobs N]` does (THE NATIVE FAULT ARMS in its docstring); a row whose driver is
-# marked `# native-check: gpu` runs with `--column gpu` on a GPU box.
+# no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3
+# tools/ops/native_fault_runner.py --checks tools/identity_lanes/native_faults.checks [--column cpu|gpu] [--jobs N]`
+# does; a row whose driver is marked `# native-check: gpu` runs with `--column gpu` on a GPU box.
 # A patch that only a GPU build can show is registered against the device-equals-host driver of its family.
 
 # ---- g1-biomed-survival (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g1-biomed-survival.md)
@@ -668,9 +668,18 @@ checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_door_h
 # only) are one body with the door's resident route: a fault there moves the L40S smoke's forward-vs-placed and
 # sampled-read cases (smoke_p3lm3c.h), not a CPU check.
 checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_routes_plan_counter.patch
-# faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
+# faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:425 a mark blocked by one of its own class composes (both
 # columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
 checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
+# faults-nfc-unicode-limit: tokenizer/impl/unicode_nfc.mojo:222 a decomposition of a character assigned after Unicode
+# 9.0 (the reference library's tables) is kept. Caught by unicode_nfc_check case 8 (U+11935 U+11930 composes).
+checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/nfc_unicode_limit.patch
+# faults-unigram-tie-latest: tokenizer/unigram.mojo:338 of equal sums the latest start wins (every library: one host
+# form); models.Tokenizer.encode with a Unigram model. Caught by unigram_steps_check case 9 ('ab', 'aba', 'bab').
+checks/native_tests/unigram_steps_check.mojo	tokenizer/sabotage/unigram_tie_latest.patch
+# faults-precompiled-by-character: tokenizer/precompiled.mojo:165 a short cluster is never looked up whole (every
+# library: one host form); models.Tokenizer.encode with a Precompiled normalizer. Caught by unigram_steps_check case 6.
+checks/native_tests/unigram_steps_check.mojo	tokenizer/sabotage/precompiled_by_character.patch
 # ---- lm3c (lane lm3c, 2026-12-07: CausalLMState from named arrays, the stream checkpoint in the Python form, the
 # per-part numeric_profile dict)
 # faults-lm3c-named-state-shift: transformer/causal_lm_core.mojo:1244 `causal_core_state_from_named` takes each layer
@@ -1550,3 +1559,72 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw
 # trees-multi-device-argmax-drop-last: the device per-output argmax reads one class column fewer of every output block: the argmax-by-output case of checks/native_tests/trees_multi_output_device.mojo differs from the host vote's first maximum (gpu)
 # C smoke: none (identity.trees-multi.rf-predict on every GPU column)
 checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi_device_argmax_drop_last.patch
+# bgmm-sample-factors: x_cluster/xcluster_member.mojo _bgmm_sample hands the covariances f[2] to the sample entry for the precision factors (both columns); BayesianGaussianMixture.sample
+# C smoke: conformance.cases p3xcl_bgmm_sample checks components, finiteness and the repeat of a seed only (the covariances draw finite rows too)
+checks/native_tests/mixture_sample_route.mojo	x_cluster/sabotage/bgmm_sample_covariances.patch
+# trees-apply-int64: ensemble/forest_member_run.mojo _auxiliary does not widen the int32 leaf ids into the int64 buffer (both columns); DecisionTree*/RandomForest*/ExtraTrees* apply and predict_with_leaves
+# C smoke: conformance.cases p3trees_auxiliary_case (range [0, inf) of apply) catches it only when the caller's buffer holds a negative
+checks/native_tests/tree_apply_int64.mojo	ensemble/sabotage/apply_int64_not_widened.patch
+# als-id-range: x_decomp/als_run.mojo als_id_check lets an id equal to the row count through (both columns); AlternatingLeastSquares.recommend / similar_items
+# C smoke: conformance.cases p3xdec_als_queries (itemid 100000, -1, userid 12) does not catch it (no id equal to the row count)
+checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_id_range_last_row.patch
+# prep-label-inverse-range: x_prep/prep_member.mojo _label_c_inverse_codes lets a code equal to K through (both columns); LabelEncoder.inverse_transform
+# C smoke: conformance.cases p3prep_label_encoder (int32 code 3 of 3 classes) catches it
+checks/native_tests/prep_label_inverse_range.mojo	x_prep/sabotage/label_inverse_last_code.patch
+# seed-stream-stands-still: randstreams/stream_member.mojo _seed_take draws a random_state seed without advancing the RandomStream (every column), so every split and fit repeats the first; caught by the verify tests identity.random-stream-seeds.kfold-second (the digest of the second split) and .kmeans-second-fit
+capi/tests/verify_lane_faults.mojo	core/sabotage/seed_stream_stands_still.patch	# column: cpu
+# seed-stream-one-seed-per-search: model_selection/msel_search_run.mojo msel_search_run gives every unit and the refit the first unit's seed (every column), so the fits of an estimator given a RandomStream in a search or a cross-validation function share one seed; caught by the verify tests identity.random-stream-seeds.search-one-worker / .search-four-workers (the refit's predict digested) and by tests/native/random_stream_seeds_check.mojo test_search_order_and_workers and test_functions (each fold's score against its own twin integer; that driver is not one this runner takes)
+capi/tests/verify_lane_faults.mojo	core/sabotage/seed_stream_one_seed_per_search.patch	# column: cpu
+# ---- the WordPiece steps of the tokenizer pipeline (2026-12-16)
+# faults-wordpiece-prefix: tokenizer/wordpiece.mojo:120 a match at byte 1 is looked up without continuing_subword_prefix
+# (Tokenizer.from_pretrained of a WordPiece file, every column). Caught by unit 0 ("a" then "##é"). C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/wordpiece_prefix.patch
+# faults-bert-normalizer-marks: tokenizer/text_normalize.mojo:174 strip_accents keeps U+0300..U+036F (BertNormalizer,
+# every column). Caught by unit 2 (e-acute). C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_normalizer_marks.patch
+# faults-split-merged-with-next: tokenizer/split_pretokenize.mojo:173 consecutive matches all join the next piece
+# (Punctuation MergedWithNext, every column). Caught by unit 3 ("a..b"). C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/split_merged_with_next.patch
+# faults-wordpiece-decoder-first: tokenizer/wordpiece_decoder.mojo:92 the first token gets a space like the others
+# (WordPiece decoder, every column). Caught by unit 4. C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/wordpiece_decoder_first.patch
+# faults-bert-processing-pair-type: tokenizer/post_process.mojo:269 the second sequence's [SEP] gets type id 0
+# (BertProcessing pair, every column). Caught by unit 5. C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_processing_pair_type.patch
+# faults-wordpiece-gpu-merged-with-next: tokenizer/gpu/wordpiece_gpu.mojo:259 the device cuts after a match, as
+# MergedWithPrevious (Punctuation MergedWithNext, GPU columns only). Caught by wordpiece_gpu_identity
+# test_every_punctuation_behavior_matches_the_host ("a..b"). C smoke: none.
+checks/native_tests/wordpiece_gpu_identity.mojo	tokenizer/sabotage/wordpiece_gpu_merged_with_next.patch
+# ---- the tokenizer pipeline (2026-12-16)
+# faults-regex-negative-lookahead: tokenizer/impl/regex.mojo:1537 a negative lookahead is taken for a positive one
+# (every pattern step, every column). Caught by unit 0 ("\s+(?!\S)|\s"). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/regex_negative_lookahead.patch
+# faults-regex-word-latin1: tokenizer/impl/regex.mojo:1263 \w outside a class loses ² ³ ¹ ¼ ½ ¾ (every pattern step,
+# every column). Caught by unit 8 (the library's answer "9²" as one piece of \w+). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/regex_word_latin1.patch
+# faults-bpe-model-first-pair: tokenizer/bpe_model.mojo:324 the pair a merge makes with the first symbol is no candidate
+# (BPE over spellings, every column). Caught by unit 7 ("aab": ab, then a ab). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/bpe_model_first_pair.patch
+# faults-added-raw-first: tokenizer/pipeline.mojo:194 a raw added token is looked for in the normalized text with the
+# others (every pipeline file, every column). Caught by unit 5 ("xab xa"). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/added_raw_first.patch
+# faults-encode-batch-order: transformer/hf_tokenizer_core.mojo:1183 encode_batch joins the texts' ids last first
+# (Tokenizer.encode_batch, every column). Caught by unit 9 (the batch against one call per text). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/encode_batch_order.patch
+# faults-metaspace-first-lead: tokenizer/pre_steps.mojo:45 only a cut's first piece keeps the lead (Metaspace "first"
+# after a Prepend and a Split, every column). Caught by unit 10 (Prepend "x": "▁ab" is first). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/metaspace_first_lead.patch
+# faults-ranks-rise-always: tokenizer/impl/ranks.mojo:200 every table is taken to rise (the choice of the GPU's rounds,
+# every column). Caught by test_ranks_rise_is_read_from_the_merges (vocabulary 1, "cdc" = "cd" + "c"). C smoke: none.
+checks/native_tests/bpe_long_word.mojo	tokenizer/sabotage/ranks_rise_always.patch
+# seed-stream-one-seed-per-search: model_selection/msel_search_run.mojo msel_search_run gives every unit and the refit the first unit's seed (every column), so the fits of an estimator given a RandomStream in a search or a cross-validation function share one seed; caught by tests/native/random_stream_seeds_check.mojo test_search_order_and_workers and test_functions (each fold's score against its own twin integer), a LINKED driver (tools/ops/native_fault_runner.py `_linked`: linked against the column's library with the units the patch reaches rebuilt)
+tests/native/random_stream_seeds_check.mojo	core/sabotage/seed_stream_one_seed_per_search.patch
+# seed-stream-fork-takeover-keeps-holder: randstreams/stream_member.mojo _turn_lock enters a lock word held by another process id (a parent that forked) without writing its own id into it, so two holders could share the word; caught by checks/native_tests/seed_stream_fork_check.mojo (the word holds this process id after a takeover, in this process and in a forked child)
+checks/native_tests/seed_stream_fork_check.mojo	core/sabotage/seed_stream_fork_takeover_keeps_holder.patch
+# seed-stream-nested-one-seed: ensemble/ensemble_member.mojo _seed_unit draws each nested fit's seeds and sets none of them, so every fit of a meta-estimator's nested estimator keeps the one seed its plan was packed with (the classes of a OneVsRest, the folds of a calibration, the rounds of an RFE, a stack's fits share it); caught by tests/native/random_stream_nested_check.mojo (each class's decision and each member's predict against its own twin integer)
+tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_nested_one_seed.patch
+# seed-stream-bag-meta-one-seed: ensemble/ensemble_member.mojo _fit_bag gives a Bagging over a meta-estimator with RandomStreams below it no keys, so every member's fits below take the stream's packed integer (0: it is never drawn); caught by tests/native/random_stream_nested_check.mojo test_bagging_over_a_meta_base (its fit against the same Bagging over tree(random_state=0))
+tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_bag_meta_one_seed.patch
+# sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:335 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
+# C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
+checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch

@@ -21,7 +21,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_CUT
 from tokenizer.encoding import string_bytes
 from tokenizer.gpu.corpus_gpu import corpus_gpu_entry_dispatch
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, pretokenize_pattern
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1, pretokenize_pattern
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 
 
@@ -83,7 +83,7 @@ def _check(data: List[UInt8], pattern: Int) raises:
 
 def test_entry_cut_matches_the_host_cut() raises:
     var texts = _texts()
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     for p in range(len(patterns)):
         for t in range(len(texts)):
             _check(texts[t], patterns[p])
@@ -96,7 +96,7 @@ def test_entry_cut_of_a_long_mixed_text_matches_the_host_cut() raises:
         for t in range(len(texts)):
             for b in range(len(texts[t])):
                 long.append(texts[t][b])
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     for p in range(len(patterns)):
         _check(long, patterns[p])
 
@@ -126,7 +126,7 @@ def test_entry_refuses_a_bad_envelope() raises:
     var data = string_bytes("Hello world")
     var bounds = List[Int64](length=len(data) + 1, fill=Int64(-1))
     var addresses: Array[Int, 1] = [Int(data.unsafe_ptr())]
-    var ints: Array[Int, 2] = [len(data), PATTERN_GPT2]
+    var ints: Array[Int, 2] = [len(data), PATTERN_SPACE_LED]
     var floats: Array[Float64, 0] = []
     var refused = False
     try:

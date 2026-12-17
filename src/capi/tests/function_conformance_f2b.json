@@ -162,27 +162,27 @@
     },
     {
       "function": "population_stability_index",
-      "fixture": "checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0",
-      "values": [{"key": "bins", "kind": "int", "integer": 2}],
+      "fixture": "the definition PSI = sum (a - e) ln(a / e) over the bins, computed by hand: expected 1 .. 10, actual 1, 2, 3, 4, 6, 7, 8, 9, 10, 10, one interior edge 5.5: counts (5, 5) and (4, 6), so PSI = (0.4 - 0.5) ln(0.4 / 0.5) + (0.6 - 0.5) ln(0.6 / 0.5) = 0.1 ln 1.25 + 0.1 ln 1.2 = 0.1 ln 1.5 = 0.0405465 (before 2026-12-16 the case was PSI(x, x) = 0, an invariant that a wrong formula also meets)",
+      "values": [{"key": "bins", "kind": "numbers", "tuple": [5.5]}],
       "arrays": [
-        {"key": "expected", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]},
-        {"key": "actual", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}
+        {"key": "expected", "dtype": "F32", "rows": 10, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]},
+        {"key": "actual", "dtype": "F32", "rows": 10, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0, 6.0, 7.0, 8.0, 9.0, 10.0, 10.0]}
       ],
-      "expect": [{"name": "psi", "values": [0.0], "tolerance": 1e-06}]
+      "expect": [{"name": "psi", "values": [0.0405465], "tolerance": 1e-05}]
     },
     {
       "function": "characteristic_stability_index",
-      "fixture": "checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column",
-      "values": [{"key": "bins", "kind": "int", "integer": 2}],
+      "fixture": "the definition: each column's PSI = sum (a - e) ln(a / e) over its bins, computed by hand: both expected columns 1 .. 10, one interior edge 5.5; column 0's actual eight 1s, 9, 10: counts (5, 5) and (8, 2), PSI = 0.3 ln 1.6 + 0.3 ln 2.5 = 0.3 ln 4 = 0.4158883; column 1's actual 1, 2, 3, 4, 6, 7, 8, 9, 10, 10: counts (4, 6), PSI = 0.1 ln 1.25 + 0.1 ln 1.2 = 0.1 ln 1.5 = 0.0405465 (before 2026-12-16 the case was CSI(X, X) = 0, an invariant that a wrong formula also meets)",
+      "values": [{"key": "bins", "kind": "numbers", "tuple": [5.5]}],
       "arrays": [
-        {"key": "expected", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0]},
-        {"key": "actual", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0]}
+        {"key": "expected", "dtype": "F32", "rows": 10, "cols": 2, "data": [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0]},
+        {"key": "actual", "dtype": "F32", "rows": 10, "cols": 2, "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0, 1.0, 6.0, 1.0, 7.0, 1.0, 8.0, 1.0, 9.0, 9.0, 10.0, 10.0, 10.0]}
       ],
-      "expect": [{"name": "csi", "values": [0.0, 0.0], "tolerance": 1e-06}]
+      "expect": [{"name": "csi", "values": [0.4158883, 0.0405465], "tolerance": 1e-05}]
     },
     {
       "function": "ks_2samp",
-      "fixture": "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1",
+      "fixture": "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (the reference line of checks/oracle_fixtures/prep/ks_2samp.oracle): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1",
       "arrays": [
         {"key": "data1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]},
         {"key": "data2", "dtype": "F32", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}

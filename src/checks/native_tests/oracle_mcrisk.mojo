@@ -16,8 +16,7 @@ reason. The files are independent units across the host cores (`check_cases`).
 The simulation and Monte Carlo functions have no same-stream reference; their invariants (closed-form moments of GBM,
 OU and Heston paths, Black-Scholes for the European price, the geometric Asian closed form, barrier in-out parity,
 Longstaff-Schwartz's American put, the Monte Carlo VaR closed forms) are mcrisk/checks/paths_check.mojo and
-risk_check.mojo (checks/native_tests/mcrisk_paths.mojo, mcrisk_risk.mojo); tools/oracle/invariant_checks.tsv names
-them.
+risk_check.mojo (checks/native_tests/mcrisk_paths.mojo, mcrisk_risk.mojo).
 
     pixi run mojo run -I . checks/native_tests/oracle_mcrisk.mojo
 """

@@ -123,8 +123,7 @@ def prompts_sha256(path):
 def git_commit(default=""):
     """The commit this checkout is at. A leg's box has no .git (the runners
     ship a git archive), so MOJOLEARN_COMMIT, then commit.txt at the tree
-    root, then /root/gemm_leg_out/leg.txt's commit= line are read first,
-    exactly as tools/identity_three_columns_leg.sh resolves it."""
+    root, then /root/gemm_leg_out/leg.txt's commit= line are read first."""
     env = os.environ.get("MOJOLEARN_COMMIT", "").strip()
     if env:
         return env

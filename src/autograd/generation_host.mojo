@@ -5,12 +5,13 @@
 
 A host session (`OpsSession[HostExec]`) runs OPS_LM_PICK and OPS_LM_ALIVE
 through these bodies over host storage (an FP is the floats themselves; the
-int32 words are stored as float bit patterns, as on the device): the order
-key, the lowest index on a tie, the first non-finite token, the one FP32
-sampler `sampling_pick_f32` at (seed, row, position), the row-order commit.
-The rows' picks are independent and run over host tasks; the commit is in
-row order. So the CPU column's `CausalLM.generate` can be the same captured
-`Program.decode` as the GPUs'.
+int32 words are stored as float bit patterns, as on the device). The pick
+runs the policy's units (transformer/generation_sampling_f32.mojo) on the
+host pool, so the rows and, for few rows, the inside of a row spread over
+every core; the publish is generation_ops' `lm_publish_unit` and the commit
+is in row order. The unit bodies are the GPU threads' own, so the CPU
+column's `CausalLM.generate` is the same captured `Program.decode` with the
+same tokens as the GPUs'.
 
 This is a HOST module: no GPU binding imports it. Generic session code
 reaches it through the executor (`Exec.gen_pick`, `Exec.gen_alive`;
@@ -19,22 +20,9 @@ HostExec, sequence/exec.mojo), as the step ops' host arm
 """
 from std.memory import bitcast
 from sequence.ops import FP
-from transformer.generation_sampling_f32 import sampling_pick_f32
+from transformer.generation_sampling_f32 import sampling_pick_rows_host, greedy_pick_rows_host
 from core.host_parallel import host_parallelize
-from autograd.generation_ops import LM_PICK_SAMPLE
-
-comptime _NONE: Int32 = 2147483647
-
-
-@always_inline
-def _order_key(value: Float32) -> UInt32:
-    """generation_ops' order key (by bits; -0.0 keys as +0.0)."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        bits = UInt32(0)
-    if (bits & UInt32(0x80000000)) != UInt32(0):
-        return ~bits
-    return bits | UInt32(0x80000000)
+from autograd.generation_ops import LM_PICK_SAMPLE, lm_pick_scratch_words, lm_publish_unit
 
 
 @always_inline
@@ -49,8 +37,8 @@ def _hput(p: FP, i: Int, v: Int32):
 
 def lm_pick_host(logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[Int], fs: List[Float32],
                  ids: FP) raises:
-    """`lm_pick_run` on a host session: each row's pick (independent rows,
-    host tasks), then the status commit in row order."""
+    """`lm_pick_run` on a host session (the arguments admitted by `generation_op_check`): the policy's units on
+    the host pool, each row's publish, then the status commit in row order."""
     var b = ints[0]
     var v = ints[1]
     if n_logits % (b * v) != 0 or n_logits == 0:
@@ -60,66 +48,28 @@ def lm_pick_host(logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[In
     if n_rows < 3 * b + 4:
         raise Error("ValueError: ops: lm_pick: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
     var pad = Int32(ints[2])
-    var lp = logits.unsafe_origin_cast[MutAnyOrigin]()
+    var words = lm_pick_scratch_words(b, v, ints[3])
+    var keys = List[Float32](length=words[0], fill=Float32(0))
+    var order = List[Float32](length=words[0], fill=Float32(0))
+    var work = List[Float32](length=words[1], fill=Float32(0))
+    var kp = FP(unsafe_from_address=Int(keys.unsafe_ptr()))
+    var op = FP(unsafe_from_address=Int(order.unsafe_ptr()))
+    var wp = FP(unsafe_from_address=Int(work.unsafe_ptr()))
     if ints[3] == LM_PICK_SAMPLE:
-        var temperature = fs[0]
-        var top_p = fs[1]
-        var top_k = ints[4]
-        if not (temperature > 0) or top_p <= 0 or top_p > 1 or top_k < 0 or top_k > v:
-            raise Error("generation: temperature must be finite and positive; top_k must be in [0, vocabulary];"
-                        + " top_p in (0, 1]")
         var seed = (UInt64(ints[6]) << 32) | UInt64(ints[5])
         var position = Int(_hw(rows, 3 * b + 2))
-        var order = List[Int32](length=b * v, fill=Int32(0))
-        var merge = List[Int32](length=b * v, fill=Int32(0))
-        var weights = List[Float32](length=b * v, fill=Float32(0))
-        var op = order.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var mp = merge.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var wp = weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def _sample(r: Int) {imm lp, imm op, imm mp, imm wp, imm rows, imm ids, imm b, imm v, imm l, imm pad,
-                             imm temperature, imm top_k, imm top_p, imm seed, imm position}:
-            if _hw(rows, r) != 0:
-                _hput(ids, r, pad)
-                _hput(rows, 2 * b + r, Int32(-1))
-                return
-            var selected = sampling_pick_f32(
-                lp + (r * l + l - 1) * v, op + r * v, mp + r * v, wp + r * v,
-                v, temperature, top_k, top_p, seed, r, position)
-            _hput(rows, 2 * b + r, Int32(selected[1]))
-            _hput(ids, r, Int32(selected[0]) if selected[1] < 0 else pad)
-
-        host_parallelize(_sample, b)
-        _ = len(order)
-        _ = len(merge)
-        _ = len(weights)
+        sampling_pick_rows_host(logits, b, l, v, fs[0], ints[4], fs[1], seed, 0, position, kp, op, wp)
     else:
+        greedy_pick_rows_host(logits, b, l, v, wp)
 
-        def _greedy(r: Int) {imm lp, imm rows, imm ids, imm b, imm v, imm l, imm pad}:
-            if _hw(rows, r) != 0:
-                _hput(ids, r, pad)
-                _hput(rows, 2 * b + r, Int32(-1))
-                return
-            var base = (r * l + l - 1) * v
-            var best_key = UInt32(0)
-            var best_index = _NONE
-            var first_bad = _NONE
-            for c in range(v):
-                var value = lp[base + c]
-                if (bitcast[DType.uint32](value) & UInt32(0x7F800000)) == UInt32(0x7F800000) and first_bad == _NONE:
-                    first_bad = Int32(c)
-                var key = _order_key(value)
-                if best_index == _NONE or key > best_key:
-                    best_key = key
-                    best_index = Int32(c)
-            if first_bad != _NONE:
-                _hput(rows, 2 * b + r, first_bad)
-                _hput(ids, r, pad)
-            else:
-                _hput(rows, 2 * b + r, Int32(-1))
-                _hput(ids, r, best_index)
+    def _publish(r: Int) {imm rows, imm ids, imm wp, imm b, imm v, imm pad}:
+        lm_publish_unit(r, rows, ids, wp, b, v, pad)
 
-        host_parallelize(_greedy, b)
+    host_parallelize(_publish, b, b)
+    # keep the scratch alive past the last unit that reads it
+    _ = len(keys)
+    _ = len(order)
+    _ = len(work)
     _lm_status_host(rows, ids, b)
 
 

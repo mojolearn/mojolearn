@@ -42,8 +42,8 @@ The `mojolearn.models.tokenizer.pretokenize(device="gpu")` side (lane vdl-pretok
 tokenizer/gpu/pretokenize_gpu.mojo):
 
   TOK_GPU_OP_VOCAB_CUT      addresses [text, bounds_out]        ints [n, pattern]
-      The pre-token boundaries of the n bytes at `text` under the pattern code (0 gpt2, 1 llama3,
-      2 qwen2; any other code is refused): the host `pretokenize_pattern`'s m + 1 offsets (int64,
+      The pre-token boundaries of the n bytes at `text` under the pattern code
+      (tokenizer/impl/pretokenize.mojo PATTERN_*: 0, 1 or 2; any other code is refused): the host `pretokenize_pattern`'s m + 1 offsets (int64,
       room n + 1), offset for offset. The result is the boundary count.
 
 The `mojolearn.tokenizer.BpeTokenizer(device="gpu")` and `BpeVocabularyTrainer(device="gpu")` side

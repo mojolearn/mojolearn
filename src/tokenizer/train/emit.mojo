@@ -29,8 +29,8 @@ of which is a control. One arriving anyway is a table bug, and `json_ascii`
 refuses it by name rather than emitting something a reader would accept.
 
 WHY THE PRE-TOKENIZER IS `Split` AND NOT PLAIN `ByteLevel`. A `tokenizer.json`
-can name Hugging Face's own `ByteLevel(use_regex=true)`, which runs ITS GPT-2
-regex. Ours is the possessive spelling with `\\s++$` read as END OF HAYSTACK,
+can name Hugging Face's own `ByteLevel(use_regex=true)`, which runs ITS built-in
+split regex. Ours is the possessive spelling with `\\s++$` read as END OF HAYSTACK,
 and those two readings could disagree on text ending in a newline. Both were
 measured to reproduce our splits on every sample tried
 (`tools/bpe_trainer_interop.py`), but the `Split` form CARRIES our pattern in
@@ -147,7 +147,7 @@ def render_tokenizer_json(
     """A `tokenizer.json` Hugging Face `tokenizers` loads.
 
     `endoftext` is an added SPECIAL token at id `n_tokens`, the place the
-    GPT-2 format puts it and the place `encoding.mojo::eot_id()` puts it. A
+    two-file encoder.json / vocab.bpe format puts it and the place `encoding.mojo::eot_id()` puts it. A
     special token in `added_tokens` is always split out by Hugging Face,
     which corresponds to our `allow_endoftext=True` reading; the
     `allow_endoftext=False` reading, where the thirteen characters are

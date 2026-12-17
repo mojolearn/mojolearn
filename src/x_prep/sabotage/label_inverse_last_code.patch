@@ -1,0 +1,13 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+index 5c088c98a0..555f9a2b6e 100644
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -6784,7 +6784,7 @@ def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -
+             else:
+                 var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                 code = Int(v) if (v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v) else -1
+-            if code < 0 or code >= K:
++            if code < 0 or code > K:  # SABOTAGE (prep-label-inverse-range): a code equal to K passes
+                 bad += 1
+                 code = 0
+             written[i] = Int32(code)

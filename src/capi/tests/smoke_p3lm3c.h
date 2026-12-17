@@ -5,7 +5,8 @@
  *
  * THE CASES (expectations from the Python source, never from our output):
  *   - THE CHECKPOINT IN THE PYTHON FORM: GenerationStream.state_dict() answers one RESULT field per key of the
- *     Python dict (schema 'mojolearn.generation.v1', a 64-digit checksum, layers.0.k_cache ...); those fields given
+ *     Python dict (schema 'mojolearn.generation.v2', sampling_policy, a 64-digit checksum, layers.0.k_cache ...); those
+ *     fields given
  *     back to CausalLM.resume_generation as a named array block resume the stream: its next read equals the
  *     uninterrupted generate's ids (bindings/mojolearn/models/causal_lm.py: a checkpoint resumes the same stream).
  *     A moved count is refused: 'generation: checkpoint checksum differs'.
@@ -47,12 +48,13 @@ static int64_t p3lm3c_named(int64_t family, int64_t state, int64_t query, int64_
                                        n_dst ? dst_dtypes : NULL, query + 1, NULL, result);
 }
 
-#define P3LM3C_FIELDS 16
+#define P3LM3C_FIELDS 17
 static const char *const p3lm3c_keys[P3LM3C_FIELDS] = {
-    "schema", "model", "maximum", "produced", "positions", "prompt", "current", "lengths", "finished", "text",
-    "pending_bytes", "options", "layers.0.k_cache", "layers.0.v_cache", "layers.0.cached_tokens", "checksum"};
+    "schema", "sampling_policy", "model", "maximum", "produced", "positions", "prompt", "current", "lengths",
+    "finished", "text", "pending_bytes", "options", "layers.0.k_cache", "layers.0.v_cache", "layers.0.cached_tokens",
+    "checksum"};
 /* each key's rank in the Python form (0 a scalar, 2 the (B, L) ids, 1 the rest) */
-static const int64_t p3lm3c_ranks[P3LM3C_FIELDS] = {1, 1, 0, 0, 0, 2, 2, 1, 1, 0, 1, 1, 1, 1, 0, 1};
+static const int64_t p3lm3c_ranks[P3LM3C_FIELDS] = {1, 1, 1, 0, 0, 0, 2, 2, 1, 1, 0, 1, 1, 1, 1, 0, 1};
 
 static void smoke_p3lm3c(void) {
     char dir[] = "/tmp/mojolearn_p3lm3c_XXXXXX";
@@ -125,7 +127,8 @@ static void smoke_p3lm3c(void) {
                 fs[i] = fext[i];
             }
             if (ok) {
-                CHECK(memcmp(store[0], "mojolearn.generation.v1", 23) == 0, "state_dict: schema");
+                CHECK(memcmp(store[0], "mojolearn.generation.v2", 23) == 0, "state_dict: schema");
+                CHECK(memcmp(store[1], "mojolearn.sampling.fp32-tiled.v1", 32) == 0, "state_dict: sampling_policy");
                 if (result) OK(mojolearn_result_free(result));
                 const char *tk[1] = {"tokenizer"};
                 int64_t tkinds[1] = {MOJOLEARN_VALUE_NONE};
@@ -146,7 +149,7 @@ static void smoke_p3lm3c(void) {
                     OK(mojolearn_member_free(resumed[0], resumed[1]));
                 }
                 /* a moved count: the checksum refuses it */
-                int64_t *maximum = (int64_t *)store[2];
+                int64_t *maximum = (int64_t *)store[3];
                 *maximum += 1;
                 int64_t refused[2] = {-1, 0};
                 REFUSED(p3lm3c_named(family, model, 8, 1, tk, tkinds, tint, P3LM3C_FIELDS, p3lm3c_keys, fa, fr, fs,
@@ -214,9 +217,8 @@ static void smoke_p3lm3c(void) {
        the local walk for every case, with the same expectations):
        - two states of one shape: the second forward runs on the set the first kept (the resident route's DECODE_LOAD;
          on the local route the state's own kept plan) and answers the first's logits exactly;
-       - a sampled stream (greedy=False, seed 7: the decode program does not serve policy-0 sampling, so a GPU
-         Transformer reads on the resident route) read 2 + 2 answers the sampled generate's ids (the second read takes
-         the kept set);
+       - a sampled stream (greedy=False, seed 7: the decode program on a GPU column, the host loop on the CPU column,
+         the one FP32 policy on both) read 2 + 2 answers the sampled generate's ids;
        - ParallelCausalLM.load(dir, layer_devices=[0]) (the placed route: the layer walk) forwards the prompt as
          CausalLM.load(dir) does (the resident route on a GPU column; the local walk on the CPU column), to 1e-3 */
     {

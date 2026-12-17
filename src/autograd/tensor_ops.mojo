@@ -634,32 +634,36 @@ def tns_roll[E: Exec & Movable & Deinitable](
 
 def tns_tile[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, reps: List[Int]) raises -> Int:
     """torch.Tensor.repeat / numpy.tile: x repeated reps[k] times along each axis (reps may list more axes than x
-    has: x gains leading axes of length 1). x viewed as (1, d0, 1, d1, ...), expanded to (r0, d0, r1, d1, ...) and
-    viewed as (r0 d0, r1 d1, ...); the gradient sums the copies back. At most 4 axes (twice the axes must fit in
-    a tensor's 8)."""
+    has: x gains leading axes of length 1; fewer: the leading axes take 1, numpy.tile's and torch.tile's rule, a
+    superset of torch.Tensor.repeat, which refuses them). x viewed as (1, d0, 1, d1, ...), expanded to (r0, d0, r1,
+    d1, ...) and viewed as (r0 d0, r1 d1, ...); the gradient sums the copies back. At most 4 axes (twice the axes
+    must fit in a tensor's 8)."""
     var d = _dims(s, x)
-    if len(reps) < len(d):
-        raise Error("ValueError: repeat: give at least one count for each of x's " + String(len(d)) + " axes")
-    if len(reps) > 4:
+    var counts = reps.copy()
+    if len(counts) < len(d):
+        var padded = List[Int](length=len(d) - len(counts), fill=1)
+        padded.extend(counts^)
+        counts = padded^
+    if len(counts) > 4:
         raise Error("ValueError: repeat: at most 4 axes")
     var full_d = List[Int]()
-    for _ in range(len(reps) - len(d)):  # driver-loop: over the added axes
+    for _ in range(len(counts) - len(d)):  # driver-loop: over the added axes
         full_d.append(1)
     for k in range(len(d)):  # driver-loop: over x's axes
         full_d.append(d[k])
     var inter = List[Int]()
     var big = List[Int]()
-    var out = List[Int]()
-    for k in range(len(reps)):  # driver-loop: over the axes
-        if reps[k] < 1:
+    var dims_out = List[Int]()
+    for k in range(len(counts)):  # driver-loop: over the axes
+        if counts[k] < 1:
             raise Error("ValueError: repeat: every count must be at least 1")
         inter.append(1)
         inter.append(full_d[k])
-        big.append(reps[k])
+        big.append(counts[k])
         big.append(full_d[k])
-        out.append(reps[k] * full_d[k])
+        dims_out.append(counts[k] * full_d[k])
     var h = _opk(s, OPS_EXPAND, _reshape(s, x, inter), big)
-    return _reshape(s, h, out)
+    return _reshape(s, h, dims_out)
 
 
 def tns_repeat_interleave[E: Exec & Movable & Deinitable](

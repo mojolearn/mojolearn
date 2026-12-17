@@ -22,6 +22,7 @@ from gemm.checks.gemm_lowbit import LowbitWorkspace, bf16_widen, identical_gemm_
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.checks.gemm_lowbit_check import _upload_f32, _upload_u16, _download_f32, _poisoned
 from std.sys.compile import is_defined
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # Apple fast BF16 (lane py2mojo-D, batch P): the RUN entries of bindings/apple_fast_bf16_public_door.mojo
 # (the constant is in gemm/afn_apple_gate.mojo and the two entries in gemm/afn_apple_entries.mojo, both read by
 # every build; gemm/afn_apple_fast.mojo is fast-only and is not named here)
@@ -346,6 +347,10 @@ def main() raises:
         suite.skip[test_fast_products]()
     comptime if CPU_COLUMN_BUILD:
         suite.test[test_host_fixtures]()
-    else:
+    elif GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         suite.test[test_device_fixtures]()
+    else:
+        # identical bits against the host: a fast build promises none
+        suite.test[test_device_fixtures]()
+        suite.skip[test_device_fixtures]()
     suite^.run()

@@ -18,7 +18,7 @@
     the ensemble: a body's words are the same alone and among others (an item reads only its own words); an
         output time at t0 returns the initial state word for word
 
-    pixi run mojo run -I . astro/checks/astro_checks_main.mojo
+    pixi run check-native-cpu astro_check
 """
 from std.math import sin, cos, sqrt
 from checks.native_tests.testsuite_cases import require

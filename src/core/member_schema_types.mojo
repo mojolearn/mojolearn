@@ -1386,9 +1386,9 @@ struct SchemaMethod(Copyable, Movable):
     # names the defining class: "_GLMBase.fit()", and its argument: 'Y' for _PLS); "" (every other method): the door
     # says "<Estimator>.<method>() missing 1 required positional argument: 'y'". Read only by a fit given no y
     var missing_y: String
-    # audit-p3-m-fcst SN3: the class that DEFINES this method when the estimator inherits it ("" its own): its keyword
-    # view is named by it (Python's "AutoTheta.predict() missing 1 required positional argument: 'h'")
-    var defined_in: String
+    # (2026-12-16: `defined_in` deleted, the class that defined an inherited method, which named its keyword view:
+    # "_Croston.predict() missing ...". Every refusal names the estimator the caller made:
+    # core/member_schema_cache.mojo `schema_method_view`)
     # audit-p3-m-xdec S2: a method reading y with two outputs whose second the member writes into `call.weights` under
     # MEMBER_PAIRED (PLS transform's y_scores): the host door lends the second output there, not in `call.y`
     var second_in_weights: Bool
@@ -1638,7 +1638,6 @@ struct SchemaMethod(Copyable, Movable):
         self.size_rule = SCHEMA_SIZE_UNKNOWN
         self.size_op = -1
         self.missing_y = String("")
-        self.defined_in = String("")
         self.second_in_weights = False
         self.names_attribute = -1
         self.names_axis = 0

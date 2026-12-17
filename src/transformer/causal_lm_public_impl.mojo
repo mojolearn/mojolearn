@@ -6,7 +6,7 @@ Every loop over batch rows, tokens or bytes lives here, over native pointers
 and lists. The shell only unpacks Python objects and calls these functions.
 """
 from std.memory import unsafe_memcpy
-from transformer.generation_policy_impl import generation_pick_row, GenerationSamplingScratch
+from transformer.generation_policy_impl import generation_pick_rows, generation_row_result, GenerationSamplingScratch
 
 
 def causal_lm_rows_done(finished: List[Bool]) -> Bool:
@@ -41,11 +41,17 @@ def causal_lm_pick_step(
     pad: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
     produced: Int, mut tokens: List[Int32], mut workspace: GenerationSamplingScratch,
 ) raises:
-    for r in range(b):
+    # every row's pick at once on the host pool (rows and the inside of a row over every core), then the commit in
+    # row order: rows before the first unfinished row with a non-finite logit commit, that row raises
+    generation_pick_rows(raw, b, l, v, greedy, temperature, top_k, top_p, seed, 0,
+                         produced, workspace)
+    for r in range(b):  # driver-loop: over the batch rows' commit (b words)
         var pick = pad
         if not finished[r]:
-            pick = generation_pick_row(raw + (r * l + l - 1) * v, v, greedy,
-                                       temperature, top_k, top_p, seed, r, produced, workspace)
+            var picked = generation_row_result(workspace, b, v, r)
+            if picked[1] >= 0:
+                raise Error("generation: non-finite logit at token " + String(picked[1]))
+            pick = picked[0]
             lengths[r] += 1
             for i in range(len(eos)):
                 if pick == eos[i]:

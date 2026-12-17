@@ -254,6 +254,7 @@
         },
         {
           "name": "predict_joint_log_proba",
+          "doc": "The joint log-likelihood of each row of X and each class, log P(x | class) + log P(class), before the normalization predict_log_proba applies. X has the fit's n_features columns. Returns a float32 array of shape (n_samples, n_classes), columns in the order of classes_. Raises NotFittedError before fit.",
           "op": "PREDICT",
           "query": 2,
           "inputs": [
@@ -264,6 +265,7 @@
         },
         {
           "name": "decision_function",
+          "doc": "The class scores of each row of X (the joint log-likelihoods, up to a constant per row): with two classes one value per row, the score of the second class minus the first's, so positive favours classes_[1]; otherwise an array of shape (n_samples, n_classes), columns in the order of classes_. Returns float32. Raises NotFittedError before fit.",
           "op": "DECISION",
           "inputs": [
             "X:F32[n,d]"
@@ -272,6 +274,7 @@
         },
         {
           "name": "transform",
+          "doc": "Project the rows of X onto the discriminant directions that best separate the classes: the centred rows times the scalings, keeping n_components columns (at most min(n_classes - 1, n_features)). Served for solver 'svd' and 'eigen'. Returns a float32 array of shape (n_samples, n_components). Raises NotFittedError before fit and NotImplementedError for solver 'lsqr'.",
           "op": "TRANSFORM",
           "inputs": [
             "X:F32[n,d]"
@@ -280,6 +283,7 @@
         },
         {
           "name": "fit_transform",
+          "doc": "Fit as fit does and return transform of the training rows from the same call.",
           "op": "FIT",
           "fit_output": "TRANSFORM",
           "inputs": [
@@ -300,6 +304,7 @@
         },
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "_max_components", "axis": 0},
          "note": "lane lack-a, decision (a): the core's names form (op NAMES, no member call): `lineardiscriminantanalysis<i>` for i below _max_components (old mojolearn._prep_classify names_rule(PREFIXED, \"_max_components\", 0); old door feature_names_pack `_prefixed`); input_features is checked against n_features_in_ and not used",
+         "doc": "The names of the output columns of transform: lineardiscriminantanalysis0, lineardiscriminantanalysis1, ..., one per discriminant direction. input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
@@ -620,6 +625,7 @@
         },
         {
           "name": "predict_joint_log_proba",
+          "doc": "The joint log-likelihood of each row of X and each class, log P(x | class) + log P(class), before the normalization predict_log_proba applies. X has the fit's n_features columns. Returns a float32 array of shape (n_samples, n_classes), columns in the order of classes_. Raises NotFittedError before fit.",
           "op": "PREDICT",
           "query": 2,
           "inputs": [
@@ -630,6 +636,7 @@
         },
         {
           "name": "decision_function",
+          "doc": "The class scores of each row of X (the joint log-likelihoods, up to a constant per row): with two classes one value per row, the score of the second class minus the first's, so positive favours classes_[1]; otherwise an array of shape (n_samples, n_classes), columns in the order of classes_. Returns float32. Raises NotFittedError before fit.",
           "op": "DECISION",
           "inputs": [
             "X:F32[n,d]"

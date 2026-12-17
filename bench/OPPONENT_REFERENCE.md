@@ -409,7 +409,7 @@ The k=15 rows were backfilled from the same archived JSON on 2026-09-10,
 without new opponent runs. All rows use dyadic-v1, two warmups and seven
 timed rounds. Admission compares neighbour indices; it does not assert
 bitwise equality of cuML distances. Request includes host transfers and
-device excludes them, as specified in `tools/knn_cuml_reference.py`.
+device excludes them, as the reference script specified (deleted by c700c46db1).
 
 ### torch byte-LM training step (target shape, enwik8 and Pile GitHub)
 
@@ -638,19 +638,14 @@ actually works, and it is the model for every other cached reference.
 | 400,000 (HIGGS rows 0..399,999) | 4,000 (rows 400,000..403,999) | 10 | 28 | 10.159 | 9.588 | H100 80GB HBM3, 580.126.09, cuML 26.08.00 (cupy 14.2.0, CUDA runtime 12.9) | 17806734cbf7c2b8 | `bench/results/e1g/2026-09-11_063726-nvidia-h100-knn-selection-secondkind/remote/knn-selection/opponent-higgs/cuml-reference-higgs.json` |
 | 400,000 (HIGGS rows 0..399,999) | 4,000 (rows 400,000..403,999) | 15 | 28 | 10.270 | 9.704 | same | same | same |
 
-The invocation that produces the tuple, on the box, after the gate phase
-(`tools/knn_selection_gate.sh` runs it as its optional `opponent` phase
-under `MOJOLEARN_KNN_SELECTION_OPPONENT=1`, in a venv built from
-`numpy==2.4.6 cupy-cuda12x==14.2.0 cuml-cu12==26.8.0` with
-`--extra-index-url https://pypi.nvidia.com`, the recipe of
-`tools/knn_reference_leg.sh`), seven timed rounds after two warmups,
-request and device regions as above.
-
-```
-GBM_BENCH_DATA=$HOME/datasets/gbm-bench python tools/knn_cuml_reference.py --dataset higgs \
-    --index 400000 --queries 4000 --k 10 15 --rounds 7 \
-    --out /root/gemm_leg_out/knn-selection/opponent-higgs
-```
+The tuple was produced on the box after the gate phase (the gate's optional
+`opponent` phase under `MOJOLEARN_KNN_SELECTION_OPPONENT=1`, in a venv built
+from `numpy==2.4.6 cupy-cuda12x==14.2.0 cuml-cu12==26.8.0` with
+`--extra-index-url https://pypi.nvidia.com`), seven timed rounds after two
+warmups, request and device regions as above, with `--dataset higgs --index
+400000 --queries 4000 --k 10 15 --rounds 7`. The gate, the leg and the
+reference script were deleted with HIGGS retired (the reference script by
+c700c46db1, recoverable at c700c46db1^); the stored JSON below is the record.
 
 The JSON (`opponent-higgs/cuml-reference-higgs.json`) names the dataset,
 `sha256_block`, `sha256_index`, `sha256_queries`, `index_rows` and
@@ -1137,8 +1132,7 @@ step on the same VM.
 
 ## How to add a row
 
-Run the opponent through the existing arm in `bench/speed/` or
-`tools/nvidia_public_compare.py --external-mode fast`, on a rented box, 5
+Run the opponent through the existing arm in `bench/speed/`, on a rented box, 5
 rounds minimum, with the versions printed in the log. Commit the log under
 `bench/results/e1g/<stamp>/` (top-level files only) and add the row here
 with the stamp, GPU, driver and versions. Then delete the opponent from the

@@ -27,7 +27,7 @@ slots are the ones each family's Python door fills (cited per family below):
   XCLUSTER 25          entry kmeans_variants_host_v1, flags VARIANTS_CAPABILITIES;   kmeans_variants_device_v1 ...
                        second cluster_centroid_fit_host_v1 (MeanShift, AffinityPropagation);
                        third optics_fit_host_v1 (OPTICS, kind 3) or bgmm_native_host_v1 (BayesianGaussianMixture,
-                       kind 5), harmony_host_v1 (Harmony, kind 6), flowsom_host_v1 (SelfOrganizingMap 7, FlowSOM 8;
+                       kind 5, with fourth gmm_native_host_v1 / gmm_native_device_v1 for its sample), harmony_host_v1 (Harmony, kind 6), flowsom_host_v1 (SelfOrganizingMap 7, FlowSOM 8;
                        lane M-XCL, pass 3: the entries bindings/harmony_native_door.mojo / flowsom_native_door.mojo
                        connect): THE KIND DECIDES THE THIRD SLOT (bindings/member_xcluster_boundary_door.mojo:107-139,
                        :369-373, :469-475)
@@ -331,6 +331,10 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_host_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True
+            # sample(n_samples): GaussianMixture.sample's entry of this column (x_cluster/xcluster_member.mojo
+            # `_bgmm_sample`, one body with GaussianMixture's)
+            route.fourth = EntryRef(gmm_native_host_v1, entry_ref_word(m, v, MIXTURE_NATIVE_COUNT))
+            route.has_fourth = True
         elif kind == _XCLUSTER_KIND_HARMONY:
             route.third = EntryRef(harmony_host_v1, entry_ref_word(m, v, HARMONY_COUNT))
             route.has_third = True
@@ -432,6 +436,9 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_device_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True
+            # sample(n_samples): GaussianMixture.sample's device entry (as the host slots)
+            route.fourth = EntryRef(gmm_native_device_v1, entry_ref_word(m, v, MIXTURE_NATIVE_COUNT))
+            route.has_fourth = True
         elif kind == _XCLUSTER_KIND_HARMONY:
             route.third = EntryRef(harmony_device_v1, entry_ref_word(m, v, HARMONY_COUNT))
             route.has_third = True

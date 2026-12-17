@@ -141,6 +141,9 @@ def main(argv=None):
     # the table strings (patches, drivers) are import-root-relative: compare them with the src/ tree, prefix stripped
     all_paths = frozenset(x[len(SRC_PREFIX):] for x in
                           git(a.root, "ls-tree", "-r", "--name-only", sha, "--", SRC_DIR).stdout.decode().splitlines())
+    # a LINKED driver (tests/native, tools/ops/native_fault_runner.py `_linked`) is named repository-root-relative
+    all_paths |= frozenset(git(a.root, "ls-tree", "-r", "--name-only", sha, "--", "tests/native").stdout.decode()
+                           .splitlines())
     missing = []
     named = named_patches(a.root, sha, tree, missing, all_paths)
     orphans = [p for p in checked if p not in named]

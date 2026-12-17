@@ -116,7 +116,8 @@ ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "cluste
 SPECIAL_VALUES = ("array",)
 NUMBERS = {"inf": "_INF", "-inf": "-_INF", "nan": "_NAN"}
 
-# a method's docstring by its Python name (any other: GENERIC_DOC)
+# a method's docstring by its Python name, for a method without its own "doc" (gen_member_schema.py reads these keys:
+# a method with neither is refused there)
 METHOD_DOCS = {
     "fit": "Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or "
            "class labels `y`. Returns the estimator.",
@@ -134,7 +135,25 @@ METHOD_DOCS = {
     "decision_function": "The decision function of the fitted estimator for the rows of `X`.",
     "score_samples": "The score of each row of `X` under the fitted estimator.",
 }
-GENERIC_DOC = "The fitted estimator's `%s`: the core runs it and returns its output."
+# (2026-12-16: GENERIC_DOC deleted, "The fitted estimator's `<name>`: the core runs it and returns its output.": every
+# method has its own "doc" or a standard name, gen_member_schema.py `check_method` refuses any other)
+
+
+def output_doc_lines(m, indent="        "):
+    """The Returns entries of a method's outputs that carry their own text (the schema's output "doc", 2026-12-16):
+    "name : dtype" and the text below it, one entry per output; [] when no output carries one."""
+    out = []
+    for o in m.get("outputs") or ():  # driver-loop: over the method's outputs (generation time)
+        if o.get("doc"):
+            out.append("%s%s : %s" % (indent, o["name"], o.get("dtype") or o.get("kind_word") or "value"))
+            out += wrap(o["doc"], indent + "    ")
+    return out
+
+
+def method_lead(m, public):
+    """The first paragraph of a method's docstring: the method's own text (the schema's method "doc"), else the text
+    of its standard name (METHOD_DOCS; the generator refuses a method with neither)."""
+    return m.get("doc") or METHOD_DOCS[m.get("public", public)]
 INPUT_DOCS = {
     "X": "X : array-like of shape (n_samples, n_features)\n    Passed to the core as it is when it is a dense float32, "
          "float64, int32 or int64 array (C or Fortran order); anything else is converted once.",
@@ -259,7 +278,7 @@ def label_sets_lines(e, m):
     (core/member_call_forms.mojo `member_call_label_sets`). Replaces the "python_ragged" counts / values layout."""
     slot = slot_name(e, m)
     public = def_name(m)
-    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    doc = wrap(method_lead(m, public), "        ")
     doc += ["", "        Parameters", "        ----------", "        y : iterable of iterables",
             "            The samples' label sets: one collection of labels (numbers or texts) per sample."]
     return (["    def %s(self, y):" % public] + doc_head(doc, 8, public)
@@ -1686,7 +1705,7 @@ def method_lines(e, m):
         # already made the call and answers the object's attribute (G11 W6), which this must not replace with self
         pre.append("        %s" % call)
         call = "self"
-    lead = METHOD_DOCS.get(public, GENERIC_DOC % public)
+    lead = method_lead(m, public)
     if plan.list_form(m):
         lead += " " + plan.split_doc(plan.list_form(m))  # (the list form's words, the same in every language)
     doc = wrap(lead, "        ")
@@ -1732,10 +1751,15 @@ def method_lines(e, m):
                 "rows."]
     elif cform == "result" and len(outs) > 1:
         doc += ["        tuple (%s)" % ", ".join(outs), "            Also readable by name (`result.%s`)." % outs[0]]
+        doc += output_doc_lines(m)  # (2026-12-16) each output's own text, by name
     elif cform == "result":
-        doc += ["        %s" % (outs[0] if outs else "array of shape %s" % m["output"].get("shape"))]
+        doc += output_doc_lines(m) or [
+            "        %s" % (outs[0] if outs else "array of shape %s" % m["output"].get("shape"))]
     else:
         doc += ["        array of shape %s" % m["output"]["shape"]]
+        own = [o["doc"] for o in m.get("outputs") or () if o.get("doc")]
+        if len(own) == 1:
+            doc += wrap(own[0], "            ")  # (2026-12-16) the one output's own text
     if m.get("output_key"):
         doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
     head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
@@ -1991,7 +2015,7 @@ def block_method_lines(e, m):
     for q in m.get("params", []):
         if q.get("python_dict_flatten") and m.get("arrays_named"):
             pre.append("        %s, %s = _flatten_dict(%s)" % (arrays[0], q["name"], q["name"]))
-    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    doc = wrap(method_lead(m, public), "        ")
     if m.get("arrays") or m.get("params"):
         doc += ["", "        Parameters", "        ----------"]
         if dict_of_params(m):
@@ -2001,6 +2025,7 @@ def block_method_lines(e, m):
                 if not a.get("dict_of") and not a.get("held"):
                     doc.append("        %s : array (%s)%s" % (a["name"], "/".join(a.get("dtypes") or ("F32",)),
                                                               ", optional" if a.get("optional") else ""))
+                    doc += wrap(a.get("doc", ""), "            ")  # (2026-12-16) the array's own text
         elif m.get("arrays_named"):
             doc += ["        %s : dict of arrays" % dict_argument(m),
                     "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
@@ -2011,9 +2036,13 @@ def block_method_lines(e, m):
                 doc.append("        %s%s : array (%s)%s" % ("*" if a.get("variadic") else "", a["name"],
                                                            "/".join(a.get("dtypes") or ("F32",)),
                                                            ", optional" if a.get("optional") else ""))
+                doc += wrap(a.get("doc", ""), "            ")  # (2026-12-16) the array's own text
         for p in m.get("params", []):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")
+    if output_doc_lines(m):
+        # (2026-12-16) what the method answers: each output's own text (the schema's output "doc")
+        doc += ["", "        Returns", "        -------"] + output_doc_lines(m)
     head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
     pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("dict_of", "list", "namespace"):  # (lane thin4-core D1 c: "scalar" deleted)
@@ -2084,7 +2113,7 @@ def slot_lines(e, m):
         # lane adopt-py (core-forms B3): the core answers a grid's candidates as their values (`_named` reads every
         # field, an estimator candidate the caller's object; `_shape_result` nests them)
         extra.append("grid=True")
-    if m.get("python_result") in ("list", "lists", "bytes_list"):
+    if m.get("python_result") in ("list", "lists", "bytes_list", "text_list"):
         # (2026-12-16, lane w407a: Python's list as 0.9.0 answered it: a tokenizer's ids, a batch's id lists,
         # pretokenize's pieces; the runtime's `_python_list`; the other languages keep their native arrays)
         extra.append("python_list=%r" % m["python_result"])
@@ -2183,32 +2212,22 @@ def class_lines(e):
     """The class's lines; while the doc table is active (lane thin6-core, item 4) its methods' docs are rows set by one
     `_set_docs` statement after the class body (`_class_body` renders the body)."""
     if _DOCS is None:
-        return _class_body(e) + defined_in_lines(e)
+        return _class_body(e)
     _DOCS.methods = []
     try:
         out = _class_body(e)
         if _DOCS.methods:
             out.append("_set_docs(%s, (%s,), _doc)" % (e["name"], ", ".join(
                 "(%r, %s, %d)" % (public, rows, indent) for public, rows, indent in _DOCS.methods)))
-        return out + defined_in_lines(e)
+        return out
     finally:
         _DOCS.methods = None
 
 
-def defined_in_lines(e):
-    """lane fix-py-conf: a method the schema says an inherited class DEFINES ("defined_in": _Croston, _MetaLearner) is
-    named by it, as Python names a method in its own TypeError ("_Croston.fit() got an unexpected keyword argument"),
-    the words the core's keyword view and the conformance cases use (gen_member_schema.py `conformance_extras`). Set
-    once at import, on the def the class body made."""
-    out = []
-    for m in e.get("methods", ()):  # driver-loop: over the class's methods (generation time)
-        owner = m.get("defined_in")
-        if not owner or m.get("protocol") is not None or "public" not in m:
-            continue
-        name = def_name(m)
-        out.append("if %r in vars(%s):" % (name, e["name"]))
-        out.append("    %s.%s.__qualname__ = %r" % (e["name"], name, "%s.%s" % (owner, name)))
-    return out
+# (2026-12-16: `defined_in_lines` deleted. It set an inherited method's __qualname__ to its defining class,
+# "_Croston.fit", so that Python's own TypeError named it as the core's keyword view did; the core now names the
+# estimator the caller made ("CrostonClassic.fit() ..."), which is the def's own qualname, and the schema's
+# "defined_in" key is gone)
 
 
 def _class_body(e):

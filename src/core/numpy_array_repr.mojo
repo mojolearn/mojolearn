@@ -29,6 +29,7 @@ exact float32 shortest-digit body yet (a doubt in the RESULT).
 Cost: once per refusal text (the elements printed, a handful of classes); never per row. Serial by nature: one
 string.
 """
+from std.math import isfinite
 from core.member_schema_text import schema_float_repr, schema_repr_text
 
 comptime _LINE_WIDTH = 75
@@ -306,3 +307,71 @@ def numpy_text_array_repr(values: List[String]) -> String:
                 points += 1
         widest = max(widest, points)
     return numpy_layout(words, len(values), "dtype='<U" + String(widest) + "'")
+
+
+def numpy_str_layout(words: List[String], count: Int) -> String:
+    """`str` of a vector of `count` elements whose shown elements (`numpy_shown`) print as `words`
+    (numpy/_core/arrayprint.py `_array_str_implementation`: array2string with separator " ", no prefix or suffix):
+    the elements joined by " " and wrapped at 74 columns (the linewidth less max(len(""), len("]"))) under a one-space
+    hanging indent, summarized as `numpy_layout`. scikit-learn's "%s" % ndarray (LabelEncoder.inverse_transform's
+    unseen codes)."""
+    var summary = count > _THRESHOLD
+    var indent = String(" ")
+    var width = _LINE_WIDTH - 1
+    var s = String("")
+    var line = indent.copy()
+    for i in range(len(words)):  # small-loop(the shown elements)
+        if summary and i == _EDGE_ITEMS:
+            _extend(s, line, String("..."), width, indent)
+            line += " "
+        _extend(s, line, words[i], width, indent)
+        if i + 1 < len(words):
+            line += " "
+    s += line
+    return String("[") + String(s.removeprefix(indent)) + "]"
+
+
+def numpy_int_array_str(values: List[Int64]) -> String:
+    """`str` of an integer vector (IntegerFormat, as `numpy_int_array_repr`; module note)."""
+    var at = numpy_shown(len(values))
+    var width = 0
+    for i in range(len(at)):  # small-loop(the shown elements)
+        width = max(width, String(Int(values[at[i]])).byte_length())
+    var words = List[String](capacity=len(at))
+    for i in range(len(at)):  # small-loop(the shown elements)
+        var text = String(Int(values[at[i]]))
+        words.append(numpy_spaces(width - text.byte_length()) + text)
+    return numpy_str_layout(words, len(values))
+
+
+def numpy_float_array_str(values: List[Float64], f32: Bool) -> String:
+    """`str` of a float vector (FloatingFormat over the finite shown values, as `numpy_float_elements`; a NaN or an
+    infinity prints "nan" / "inf" / "-inf" right-aligned to the finite elements' width, as FloatingFormat pads them)."""
+    var at = numpy_shown(len(values))
+    var finite = List[Float64]()
+    for i in range(len(at)):  # small-loop(the shown elements)
+        var v = values[at[i]]
+        if isfinite(v):
+            finite.append(v)
+    var formatted = numpy_float_elements(finite, f32)
+    # FloatingFormat.fillFormat: with a non-finite value shown, pad_left grows so "nan", "inf" (and "-inf") fit, and
+    # every element is right-aligned to the one width
+    var width = 0
+    for i in range(len(formatted)):  # small-loop(the finite shown elements)
+        width = max(width, formatted[i].byte_length())
+    for i in range(len(at)):  # small-loop(the shown elements)
+        var v = values[at[i]]
+        if not isfinite(v):
+            width = max(width, 4 if (v == v and v < 0.0) else 3)
+    var words = List[String](capacity=len(at))
+    var taken = 0
+    for i in range(len(at)):  # small-loop(the shown elements)
+        var v = values[at[i]]
+        var text: String
+        if isfinite(v):
+            text = formatted[taken].copy()
+            taken += 1
+        else:
+            text = String("nan") if v != v else (String("inf") if v > 0.0 else String("-inf"))
+        words.append(numpy_spaces(width - text.byte_length()) + text)
+    return numpy_str_layout(words, len(values))

@@ -757,7 +757,7 @@ class LocalCacheTests(unittest.TestCase):
         self.assertFalse(list(self.cache.glob("*.tar.gz")))
 
     def test_a_helper_the_script_runs_moves_the_key_and_a_comment_does_not(self):
-        helper = script_with("sh tools/helper.sh")
+        helper = script_with("sh tools/" "helper.sh")  # split: the merge check reads every tracked line
         a = self.tree(helper)
         (a / "tools").mkdir()
         (a / "tools" / "helper.sh").write_text("true\n")

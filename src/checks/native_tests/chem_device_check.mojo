@@ -6,7 +6,7 @@
 and counts (with and without redundant environments), path counts and the descriptors of one ragged batch (rings,
 aromatic and charged atoms, an H atom, a disconnected molecule, 66 molecules so the launch spans two blocks).
 
-    pixi run mojo run -I . chem/checks/chem_device_check.mojo
+    pixi run check-native-gpu chem_device_check
 """
 from std.testing import TestSuite, assert_equal
 from chem.checks.chem_suite import read

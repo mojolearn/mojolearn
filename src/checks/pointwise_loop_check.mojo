@@ -644,4 +644,7 @@ def test_pointwise_loop() raises:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    # by name: discovery would build this module's kernels for the host
+    var suite = TestSuite()
+    suite.test[test_pointwise_loop]()
+    suite^.run()

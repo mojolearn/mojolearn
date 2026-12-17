@@ -27,7 +27,7 @@ MOJOLEARN SHIPS NO CORPUS AND NO VOCABULARY. The corpus is yours.
 
 from std.sys import argv
 
-from tokenizer.encoding import GPT2_ENDOFTEXT, GPT2_PAT_STR, string_bytes
+from tokenizer.encoding import END_OF_TEXT, SPACE_LED_PAT_STR, string_bytes
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.train.bpe_train import train_bpe
 from tokenizer.train.emit import (
@@ -86,7 +86,7 @@ def main() raises:
     write_text(
         json_path,
         render_tokenizer_json(
-            vocab, String(GPT2_PAT_STR), String(GPT2_ENDOFTEXT)
+            vocab, String(SPACE_LED_PAT_STR), String(END_OF_TEXT)
         ),
     )
 

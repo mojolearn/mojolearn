@@ -1,0 +1,12 @@
+diff --git a/tokenizer/bpe_model.mojo b/tokenizer/bpe_model.mojo
+--- a/tokenizer/bpe_model.mojo
++++ b/tokenizer/bpe_model.mojo
+@@ -319,7 +319,7 @@
+         var before = w.prev[at]
+         if before >= 0:
+             var new_left = merge_of(m, w.id[before], w.id[at])
+-            if new_left >= 0:
++            if new_left >= 0 and before > 0:  # SABOTAGE faults-bpe-model-first-pair: the pair a merge makes with the first symbol is not a candidate (BPE over spellings, every column)
+                 _heap_push(w.heap, ((new_left >> _PAIR_BITS) << 32) | before)
+     var k = 0
+     while k >= 0:  # small-loop(the symbols left)

@@ -15,7 +15,7 @@ so the entry's size and every field offset need that type; a reader of an entry 
 
 DIRECT CALLS, as before: the same two functions (no lock, one named-slot fetch, the integer compares), now in this
 module; no seam, no table of entries, no late binding. ONE SLOT: `_TABLE` is declared here once and the table module
-takes it from here, so there is one declaration of the process slot `MojolearnMemberStateTableV22` in the tree, with
+takes it from here, so there is one declaration of the process slot `MojolearnMemberStateTableV23` in the tree, with
 the same name, version and layout as before.
 """
 from std.sys.info import size_of
@@ -97,6 +97,9 @@ struct MemberStateTable(Defaultable, Movable):
     var addresses: List[Int]
     var free: List[Int]
     var count: Int
+    # one word, 0 until a RandomStream is first given for a seed parameter in this process (core/seed_stream.mojo
+    # `seed_value_of`, core/member_state_table.mojo `member_state_streams_seen`): every seed step is skipped before it
+    var streams: List[Int64]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION); `addresses` is sized
@@ -106,6 +109,7 @@ struct MemberStateTable(Defaultable, Movable):
         self.addresses = List[Int](length=_CHUNKS, fill=0)
         self.free = List[Int]()
         self.count = 0
+        self.streams = List[Int64](length=1, fill=Int64(0))
 
 
 # V2 (lane CAPI-STATE): MemberStateEntry gained `record`; a new name, so no library built with the V1 entry layout
@@ -129,7 +133,7 @@ struct MemberStateTable(Defaultable, Movable):
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
 # V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
 # plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV22", 22]  # V22: MemberSchemaRecord gained `made_as` (2026-12-15: the class whose construction made another class's state, HostForest); V21: MemberSchemaRecord gained `set_keys` (lane w66-py99, 2026-12-14: the values a set_params changed on a fitted state since its last fit); V20: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f); V19: the layout moved in the 2026-12-11 evening lanes (class-weight plan, labels; check_hand_numbers); V18: the layout moved in lane core12 (check_hand_numbers); V17: the entry gained `state_lock_words` / `state_lock` (lane core10, 2026-12-09); V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV23", 23]  # V23: MemberSchemaRecord gained `seeds` and `seed_runs`, the table `streams` (2026-12-16: a RandomStream given as a seed); V22: MemberSchemaRecord gained `made_as` (2026-12-15: the class whose construction made another class's state, HostForest); V21: MemberSchemaRecord gained `set_keys` (lane w66-py99, 2026-12-14: the values a set_params changed on a fitted state since its last fit); V20: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f); V19: the layout moved in the 2026-12-11 evening lanes (class-weight plan, labels; check_hand_numbers); V18: the layout moved in lane core12 (check_hand_numbers); V17: the entry gained `state_lock_words` / `state_lock` (lane core10, 2026-12-09); V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 

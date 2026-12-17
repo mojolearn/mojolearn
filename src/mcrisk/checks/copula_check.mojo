@@ -4,7 +4,7 @@
 """Copulas (mcrisk/copula.mojo; lane nf-montecarlo, 2026-12-01) against closed forms derived here in float64. No
 external oracle.
 
-    tools/with_identical_mode.sh pixi run mojo run -I . mcrisk/checks/copula_main.mojo
+    pixi run check-native-cpu mcrisk_copula      (pixi run check-native-gpu mcrisk_copula on a GPU box)
 
   1. Sample and fit back: 4000 draws of each family; the fit from Kendall's tau recovers the parameter (Gaussian and
      t rho 0.6 within 0.04; Clayton theta 2 within 0.25; Gumbel theta 2 within 0.2; Frank theta 5 within 0.6), and

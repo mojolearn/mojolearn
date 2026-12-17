@@ -186,15 +186,15 @@ static void w1b_missing_y(void) {
             "LinearRegression.fit without y");
     EXPECT_TEXT("TypeError: LinearRegression.fit() missing 1 required positional argument: 'y'");
     OK(mojolearn_member_free(family, state));
-    /* lane AUDIT-W1B: an INHERITED fit is named by its defining class, as Python's TypeError names it
-       (PoissonRegressor.fit is bindings/mojolearn/_linear_glm.py _GLMBase.fit(self, X, y, sample_weight=None)) */
+    /* an inherited fit is named by the estimator the caller made (2026-12-16; it once named the defining class,
+       _GLMBase) */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_POISSONREGRESSOR, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
                                      &state));
     REFUSED(mojolearn_member_fit(family, state, x, W1B_N, W1B_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
                                  NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
                                  NULL),
             "PoissonRegressor.fit without y");
-    EXPECT_TEXT("TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'");
+    EXPECT_TEXT("TypeError: PoissonRegressor.fit() missing 1 required positional argument: 'y'");
     OK(mojolearn_member_free(family, state));
 }
 

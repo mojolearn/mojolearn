@@ -14,7 +14,7 @@ incumbent's fast default on the same box?
 
 The claim is bit equality of the generated ids and of the first-step logits
 across columns, per prompt and per format, in the words of
-`tools/identity_break.py --diff`: IDENTICAL xN or DIVERGENT. The timing is
+`bench/model/diff.py --diff`: IDENTICAL xN or DIVERGENT. The timing is
 one sentence per phase, the only comparison this repository reports
 (`bench/OPPONENT_REFERENCE.md`, `CONTRIBUTING.md` (Performance claims)): "identical
 mode takes X times the incumbent's time", ours over theirs, where above 1.0
@@ -37,11 +37,9 @@ DEVIATION 2704 (`tools/stage_from_r2.sh`, 2026-09-13): datasets and corpora
 are staged from the R2 store, never downloaded on a rented box. The model
 is held in the store like every corpus, pinned by size and sha256 in
 `bench/results/dataset_store/manifest.tsv`, one key per checkpoint file under
-`models/<name>/`, and staged onto a rented box by the runner right after the
-source is unpacked (`tools/gemm_remote_leg.sh` and `tools/do_extra_leg.sh`
-call `sh tools/stage_from_r2.sh "<ssh target>"` there and read
-`MOJOLEARN_STAGE_KEYS`; the model-leg wrappers export
-`MOJOLEARN_STAGE_KEYS=models/<name>` and `MOJOLEARN_STAGE_STRICT=1`). The
+`models/<name>/`, and staged onto a rented box right after the source is
+unpacked by `sh tools/stage_from_r2.sh "<ssh target>"` with
+`MOJOLEARN_STAGE_KEYS=models/<name>` and `MOJOLEARN_STAGE_STRICT=1`. The
 store presigns on the Mac; the box receives only a short-lived URL inside a
 piped script and refuses any file whose size or sha256 differs from the pin.
 No credential ever reaches a box, and no `R2_*` variable exists in this
@@ -127,12 +125,10 @@ pass through the Mac. Either way the model is pinned in
 `bench/results/dataset_store/manifest.tsv` like every corpus before any leg
 rents a box, and the wrappers refuse to rent without a `models/<name>/` row.
 
-On the M4, `tools/model_leg/run_local_m4.sh` runs `tools/dataset_store.sh
-verify` on every key of the group at `$HOME/models/<name>/` and `pull`s a
-missing one; on the CPU pod, whose runner has no staging hook,
-`run_leg_cpu.sh` writes the store's own `box-cmd` fetch per key, presigned on
-the Mac, into the generated command file (0600, outside the checkout), which
-is the `stage` mechanism spelled out.
+On the Mac, `tools/dataset_store.sh verify` checks every key of the group at
+`$HOME/models/<name>/` and `pull` fetches a missing one; on a box the store's
+own `box-cmd` fetch per key, presigned on the Mac, is the `stage` mechanism
+spelled out.
 
 ## The prompts
 
@@ -237,34 +233,24 @@ Before any column: the store holds the model (the eight lines of
 "The model source" above), and `bench/results/dataset_store/manifest.tsv`
 carries its `models/<name>/` rows; every wrapper refuses to rent without them.
 
-Apple M4 first, on the release Mac, from a clean worktree (it compiles the
-four GPU bindings and four host bindings, verifies the model against the
-store's pins at `$HOME/models/<name>/`, runs the Metal column, the CPU column
-and the incumbent on `mps`):
+The per-column wrappers that built, rented, staged and ran each column
+(the old `tools/model_leg/` scripts) were deleted with the old package. A
+column today is one run of the harness against the installed wheel of that
+column, with the model staged by `sh tools/stage_from_r2.sh`; on a rented
+box it starts only through `tools/nvidia_central.sh submit` or
+`tools/do_amd_steward.sh run` (AGENTS.md, "Box jobs persist from the box"):
 
-    sh tools/model_leg/run_local_m4.sh
+    python3 bench/model/harness.py --model <staged dir> --formats float32,bfloat16,int8 \
+        --prompts bench/model/prompts.txt --max-new 64 --column <column> --out ours.<column>.json
+
+Apple M4 first, on the release Mac (the Metal column, the CPU column and the
+incumbent on `mps`), then its two-column diff and ratio:
+
     python3 bench/model/diff.py --diff ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal.json ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal-cpu.json --require-columns 2
     python3 bench/model/diff.py --ratio ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal.json ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/torch.apple-m4-metal.json
 
-NVIDIA H100 on RunPod (dry run first; `--rent` bills one hour; the runner
-stages `models/<name>` from the store right after the source is unpacked,
-strict; its gemm gate needs an existing Apple card):
-
-    sh tools/model_leg/run_leg.sh
-    MOJOLEARN_RUNPOD_KEY_FILE=$HOME/.mojolearn_runpod_key MOJOLEARN_MODEL_LEG_LOCAL_CARD=bench/results/e1g/<stamp>/local/apple.card sh tools/model_leg/run_leg.sh --rent
-
-AMD MI325X on DigitalOcean (dry run first; `--rent` bills one hour; the same
-staging by the runner):
-
-    sh tools/model_leg/run_leg_amd.sh
-    MOJOLEARN_DO_TOKEN_FILE=$HOME/.mojolearn_do_token sh tools/model_leg/run_leg_amd.sh --rent
-
-The CPU column on a RunPod CPU pod (dry run first; the rate scales with
-`--vcpu`; the wrapper presigns the group's keys on the Mac and the pod fetches
-and verifies them before the body):
-
-    sh tools/model_leg/run_leg_cpu.sh
-    sh tools/model_leg/run_leg_cpu.sh --rent --vcpu 16
+Then the NVIDIA, AMD and CPU columns, each the harness run above on its box
+with `models/<name>` staged from the store first.
 
 Then, on the Mac, with the four records copied into one dated directory:
 

@@ -20,8 +20,6 @@
 #   MGC_DEVICES  comma-separated device indices (default: every GPU found)
 #   MGC_ARGS     extra arguments for the tool (for example "--strict-spread", "--no-fault", "--jobs 8",
 #                "--host-gb-per-job 3", "--gpu-gb-per-job 2")
-#   MGC_MOJO_CHECKS=1  also run tools/two_device_checks.sh afterwards (the Mojo-level *_parallel_check programs;
-#                it builds from source on the box and takes far longer). Default 0.
 #
 # PARALLEL PLAN: the tool runs every (unit, arm) as its own process, as many at once as the allocation's cores and
 # the host and device memory bounds allow, the one-GPU arms spread over the GPUs round robin; this script samples
@@ -121,14 +119,5 @@ grep -E '^MULTIGPU (plan|summary)' "$J/checks.log" || true
 grep -E '^MULTIGPU ' "$J/checks.log" | grep -Ev ' OK$| OK |^MULTIGPU (plan|summary)' | head -n 40 || true
 say "busy cores: $(busy_of "$J/busy.txt") of $CORES"
 say "multi_gpu_checks exited $rc"
-
-if [ "${MGC_MOJO_CHECKS:-0}" = 1 ]; then
-    PHASE=mojo-checks
-    mrc=0
-    MOJOLEARN_RESULTS_DIR="$RES/out/two-device" MOJOLEARN_BUILD_JOBS="$CORES" \
-        bash "$ROOT/tools/two_device_checks.sh" > "$J/two-device.log" 2>&1 || mrc=$?
-    say "two_device_checks exited $mrc: $(tail -n 1 "$RES/out/two-device/summary.txt" 2>/dev/null)"
-    [ "$rc" != 0 ] || rc=$mrc
-fi
 PHASE=done
 exit "$rc"

@@ -5,7 +5,7 @@
 2026-12-01): the tree fold, the empirical variogram (line, directions, Cressie-Hawkins), the variogram models and
 their fit, simple, ordinary, universal and local kriging, on the host column (geostat/run.mojo run_host).
 
-    pixi run mojo run -I . geostat/checks/geostat_check.mojo
+    pixi run check-native-cpu geostat_check
 """
 from std.testing import TestSuite
 from geostat.checks.geostat_suite import (

@@ -1,16 +1,16 @@
 diff --git a/tokenizer/impl/bpe.mojo b/tokenizer/impl/bpe.mojo
-index 2e304574f1..fd4854de36 100644
 --- a/tokenizer/impl/bpe.mojo
 +++ b/tokenizer/impl/bpe.mojo
-@@ -26,6 +26,7 @@ form tiktoken uses is a speed decision and this module makes no speed claim.
+@@ -27,7 +27,8 @@
+ about 3 n probes and n log n compares.
  """
  
  from tokenizer.impl.ranks import RankTable
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the define test below
-
-
- def bpe_append(
-@@ -103,7 +104,10 @@ def _merge_append(
+ 
+ #: The longest pre-token merged by scanning. At 64 bytes the scan asks for up to 64 * 64 / 2 = 2048 ranks and the heap
+ #: for at most 3 * 64, each a hash of a few bytes; far below it the heap's lists cost more than the scan.
+@@ -111,7 +112,10 @@
              var r = ranks.rank(data, bounds[k], bounds[k + 2] - bounds[k])
              if pairs and r >= 0:
                  r = ranks.pair_rank(r, bounds[k + 1] - bounds[k])
@@ -23,10 +23,9 @@ index 2e304574f1..fd4854de36 100644
                  best_at = k
          if best_at < 0:
 diff --git a/tokenizer/train/bpe_train.mojo b/tokenizer/train/bpe_train.mojo
-index a0ff2a19d5..055863caa9 100644
 --- a/tokenizer/train/bpe_train.mojo
 +++ b/tokenizer/train/bpe_train.mojo
-@@ -802,7 +802,7 @@ def train_bpe_text(
+@@ -1065,7 +1065,7 @@
      # 2.  The merge loop. The counts are built ONCE and then maintained: a merge touches only the groups that hold the
      #     merged pair (see `PairTable`, and COST in the module docstring).
      var reverse = break_ties_high

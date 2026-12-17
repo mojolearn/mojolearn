@@ -97,7 +97,7 @@
     },
     {
       "name": "PLSCanonical", "sklearn_tags": {"target_tags.multi_output": true, "regressor_tags.poor_score": true},
-      "fit_missing_y": "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'",
+      "fit_missing_y": "TypeError: PLSCanonical.fit() missing 1 required positional argument: 'Y'",
       "conformance_construct": {"n_components": 1},
       "kind": 1,
       "role": "regressor",
@@ -194,7 +194,7 @@
     },
     {
       "name": "CCA", "sklearn_tags": {"target_tags.multi_output": true, "regressor_tags.poor_score": true},
-      "fit_missing_y": "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'",
+      "fit_missing_y": "TypeError: CCA.fit() missing 1 required positional argument: 'Y'",
       "conformance_construct": {"n_components": 1},
       "kind": 2,
       "role": "regressor",

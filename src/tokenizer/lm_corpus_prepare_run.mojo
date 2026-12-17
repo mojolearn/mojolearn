@@ -504,7 +504,10 @@ def corpus_tokenize_run_on(mut doc: JsonDoc, data: Int, count: Int, source: Int,
     var bounds = List[Int64](length=max(len(points), 1), fill=0)
     var stats = List[Int64](length=3, fill=0)
     var total = 0
-    if gpu:
+    # a table whose merges do not rank above the merges their parts need is encoded on the host's cores: the GPU's
+    # rounds over a long word are bounded only with it (tokenizer/impl/ranks.mojo `ranks_rise`, once per call)
+    var on_device = gpu and handle.tok.value().ranks.ranks_rise()
+    if on_device:
         total = _gpu_encode(entry, data, count, points, width, ranks, Int(ids.unsafe_ptr()),
                             Int(bounds.unsafe_ptr()), Int(stats.unsafe_ptr()))
     else:
@@ -519,7 +522,7 @@ def corpus_tokenize_run_on(mut doc: JsonDoc, data: Int, count: Int, source: Int,
     json_put(doc, manifest, "schema", json_add_string(doc, TOKENS_SCHEMA))
     json_put(doc, manifest, "source", source)
     json_put(doc, manifest, "vocabulary", identity)
-    if gpu:
+    if on_device:
         json_put(doc, manifest, "encoder", json_add_string(doc, "mojolearn.tokenizer.BpeTokenizer.encode_batch on the GPU (binding _mojolearn_x_tokenizer, tokenizer/gpu/corpus_gpu.mojo); integers and tables only, the host column's ids"))
     else:
         json_put(doc, manifest, "encoder", json_add_string(doc, "mojolearn.tokenizer.BpeTokenizer.encode_batch (host binding _mojolearn_tokenizer_host, tokenizer/encoding.mojo); integers and tables only"))

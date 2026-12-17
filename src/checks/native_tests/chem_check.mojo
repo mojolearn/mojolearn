@@ -4,7 +4,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The chem family's host checks, standalone (lane nf-chem, 2026-12-01): chem/checks/chem_suite.mojo `run_checks`.
 
-    pixi run mojo run -I . chem/checks/chem_check.mojo
+    pixi run check-native-cpu chem_check
 """
 from std.testing import TestSuite
 from chem.checks.chem_suite import run_checks
