@@ -1692,3 +1692,6 @@ checks/native_tests/safe_input_models.mojo	scvi/sabotage/layout_wrap_unchecked.p
 # safe-gbdt-ns-walk (walk bound / termination): gbdt/models/non_symmetric_tree.mojo visit_bins pushes a right child past the nodes; GradientBoosting load of a non-symmetric text. Caught by safe_input_models test_ns_walk_bounded
 # C smoke: none
 checks/native_tests/safe_input_models.mojo	gbdt/sabotage/ns_walk_unbounded.patch
+# safe-cagra-graph-import (index range at load; audit w463a, 2026-12-17): cluster/ann_member_form.mojo ann_member_import leaves an imported CAGRA graph's row ids unchecked (no search checks them since w463a; the one check is `_cagra_graph_check` after the build and at the import). Caught by safe_input_models test_cagra_graph
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	cluster/sabotage/cagra_graph_unchecked.patch

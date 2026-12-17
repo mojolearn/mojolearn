@@ -2620,7 +2620,10 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var nbytes = Int(slot[].x_scalars[7])
     if nbytes < 1 or nbytes > len(slot[].x_text) * 4:
         raise Error("member ABI: the Gbdt model text block is shorter than its byte count")
-    slot[].text = gbdt_string_at(Int(slot[].x_text.unsafe_ptr()), nbytes)
+    # (w463a) the text's UTF-8 proven once here, in the same one copy (a model file's reader proved it when it parsed
+    # the text; that parse is now this import's, below)
+    slot[].text = String(from_utf8=Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](
+        unsafe_from_address=Int(slot[].x_text.unsafe_ptr())), length=nbytes))
     # The imported int32 words are dropped once the text is built (audit w7 R1-TREE): kept, they were a second
     # whole-model-text copy in the slot for the state's life. An int32 EXPORT of the text rebuilds them on
     # demand (`_export`, the empty-list test), as after a fit.
@@ -2635,6 +2638,22 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].ordered = slot[].x_scalars[8] != 0.0
     if slot[].features < 1 or slot[].dim < 1:
         raise Error("member ABI: a fitted Gbdt state needs its features and model dimension")
+    # SAFE INPUT (w463a, rule 6): the scalars' approx_dim and features against the model text's own, from ONE parse
+    # here, the one body every import of a GBDT state passes (a raw C import, a model file's load, from_text). The
+    # per-call predict writes rows x the text's dim into a buffer of rows x `dim` words, and the text reads its own
+    # n_input columns of an X admitted at `features` columns: a state whose words disagree with its text wrote and
+    # read past both. A model file's reader parsed the text for its dimension before; it no longer does
+    # (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`), so a load parses once, as before. Once per import.
+    # A text without trees answers its bias in one column, which fits any dim >= 1.
+    var parsed = host_archive_gbdt_text(slot[].text)
+    var text_dim = parsed.metadata["dim"]
+    var text_input = parsed.metadata["n_input_features"]
+    if parsed.metadata["n_trees"] > 0 and text_dim != slot[].dim:
+        raise Error("ValueError: mojolearn: a Gbdt state's approx_dim " + String(slot[].dim)
+                    + " disagrees with its model text's " + String(text_dim) + "; the state is damaged")
+    if text_input > slot[].features:
+        raise Error("ValueError: mojolearn: a Gbdt state's model text reads " + String(text_input)
+                    + " input features and the state says " + String(slot[].features) + "; the state is damaged")
     if len(slot[].imp) != 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the Gbdt feature importances block holds " + String(len(slot[].imp))
                     + " values for " + String(slot[].features) + " features")

@@ -7,7 +7,7 @@ touched, given a small valid input (it still loads), then every damaged case of 
 A damaged case ends in an error or an answer, never a crash; a hand-made case asserts the error.
 
 Readers: the GBDT model text (gbdt/models/model_text.mojo `load_model_text`, both tree shapes, the non-symmetric walk
-gbdt/models/non_symmetric_tree.mojo `visit_bins`); the IVF index import (cluster/ann_member_form.mojo
+gbdt/models/non_symmetric_tree.mojo `visit_bins`); the IVF and CAGRA index imports (cluster/ann_member_form.mojo
 `ann_member_import`); the HDBSCAN imported index words (hdbscan/hdbscan_import_check.mojo); the stored category map
 (core/category_map.mojo `category_block_columns`); the SCVI parameter layout (core/scvi_types.mojo `ScviLayout`).
 The damaged cases are split over the host cores (`check_cases`, one unit a stride of the cases). Light: a few hundred
@@ -25,8 +25,9 @@ from gbdt.gpu_data.gpu_structures import TTreeNode
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS
 from cluster.ann_member_form import (
     AnnFitted, ann_member_import, ANN_FITTED_IVF, ANN_BLOCK_CENTERS, ANN_BLOCK_OFFSETS, ANN_BLOCK_INDICES,
-    ANN_BLOCK_NORMS, ANN_BLOCK_LIST_DATA,
+    ANN_BLOCK_NORMS, ANN_BLOCK_LIST_DATA, ANN_BLOCK_DATASET, ANN_BLOCK_GRAPH,
 )
+from cluster.neighbors_ann_query_run import ANN_SEARCH_CAGRA
 from hdbscan.hdbscan_import_check import hdbscan_owned_indices_check
 
 comptime _UNITS = 16  # the damaged cases' strides, one unit each across the cores
@@ -228,6 +229,40 @@ def _ivf_gap(unit: Int) raises:
 
 def test_ivf_gaps() raises:
     check_cases("ivf_gaps", 4, _ivf_gap)
+
+
+# ---------------------------------------------------------------- the CAGRA graph at import (w463a)
+# Every CAGRA search reads dataset rows at the graph's ids with no bound of its own: the ids are proven once, at the
+# import (and after the build), cluster/ann_member_form.mojo `_cagra_graph_check`.
+
+
+def _cagra_ok(graph: List[Int32]) -> Bool:
+    """A 3-row, 2-feature, degree-2 CAGRA state through the import (scalars, dataset, then the graph completing)."""
+    var f = AnnFitted()
+    var scalars: List[Float64] = [3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0]
+    var data: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    var g = graph.copy()
+    var ok = True
+    try:
+        _ = ann_member_import(f, ANN_SEARCH_CAGRA, -1, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 8, MEMBER_F64), False)
+        _ = ann_member_import(f, ANN_SEARCH_CAGRA, ANN_BLOCK_DATASET, MemberMatrix(Int(data.unsafe_ptr()), 3, 2), False)
+        _ = ann_member_import(f, ANN_SEARCH_CAGRA, ANN_BLOCK_GRAPH,
+                              MemberMatrix(Int(g.unsafe_ptr()), 3, 2, MEMBER_I32), True)
+    except:
+        ok = False
+    _ = len(scalars)
+    _ = len(data)
+    _ = len(g)
+    return ok
+
+
+def test_cagra_graph() raises:
+    var valid: List[Int32] = [1, 2, 0, 2, 0, 1]
+    _require(_cagra_ok(valid), "the valid CAGRA index no longer imports")
+    var past: List[Int32] = [1, 2, 0, 3, 0, 1]  # a row id past the dataset (every search read row 3)
+    _refused(_cagra_ok(past), "a CAGRA graph id past the rows")
+    var negative: List[Int32] = [1, 2, -1, 2, 0, 1]
+    _refused(_cagra_ok(negative), "a CAGRA graph id below 0")
 
 
 # ---------------------------------------------------------------- the HDBSCAN imported index words

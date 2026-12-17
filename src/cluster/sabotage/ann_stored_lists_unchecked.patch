@@ -1,10 +1,9 @@
 diff --git a/cluster/ann_member_form.mojo b/cluster/ann_member_form.mojo
-index 13cef8ac1d..3d84877dd4 100644
 --- a/cluster/ann_member_form.mojo
 +++ b/cluster/ann_member_form.mojo
-@@ -785,9 +785,7 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
-         # by every route that reads them (x_ann/abi_shell_impl.mojo `cagra_check_graph`, x_ann/resident.mojo:145,
-         # x_ann/ops_entry_device.mojo:256), so nothing is added for it.
+@@ -797,9 +797,7 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
+         # code word, with no bound. The stored values are proven once here, the ids and codes in parallel
+         # (`ann_check_stored_lists`, whose door caller was gone: it had no live caller).
          var pq = kind == ANN_SEARCH_PQ
 -        ann_check_stored_lists(Int(f.offsets.unsafe_ptr()), f.n_lists, Int(f.indices.unsafe_ptr()), n,
 -                               Int(f.codes.unsafe_ptr()) if pq else 0, len(f.codes) if pq else 0,

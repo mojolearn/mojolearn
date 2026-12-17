@@ -1,0 +1,12 @@
+diff --git a/cluster/ann_member_form.mojo b/cluster/ann_member_form.mojo
+--- a/cluster/ann_member_form.mojo
++++ b/cluster/ann_member_form.mojo
+@@ -790,7 +790,7 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
+         raise Error("member ABI: a fitted " + owner + " state needs every fitted block of its SAVE walk, of the "
+             + "sizes its scalars give")
+     if kind == ANN_SEARCH_CAGRA:
+-        _cagra_graph_check(f)  # (w463a) the graph's row ids, once per import (no search checks them)
++        pass  # SABOTAGE: the imported CAGRA graph unchecked
+     else:
+         # SAFE INPUT (w463, rule 4): the IVF kinds' searches walk list_offsets_[l] .. [l + 1], read a row id at each
+         # slot (the keep mask and the extend labels are indexed by it) and, for IVF-PQ, a codebook entry by each

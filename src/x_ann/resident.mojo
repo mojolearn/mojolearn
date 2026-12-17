@@ -50,7 +50,6 @@ from core.hostptr import f32_ptr, i32_ptr, read_i32
 from x_ann.abi import check_search, out_f32_to, out_i32_to
 from x_ann.device_ctx import x_ann_ctx
 from x_ann.io import upload_f32, upload_i32, upload_f32_ptr, upload_i32_ptr
-from core.abs_sum_blocked import device_any_index_out_of_range
 from x_ann.ivf_pq_core import F32P, I32P, IvfPqIndex, pq_len_of
 from x_ann.ivf_rabitq_core import rq_pow2
 from x_ann.ivf_pq_device import ivf_pq_search_on, ivf_sq_search_on, ivf_rabitq_search_on
@@ -138,11 +137,9 @@ struct AnnResident(Movable):
             if self.n < 2 or self.dim <= 0 or deg < 1:
                 raise Error("CAGRA: need at least two rows, d >= 1 and graph_degree >= 1")
             self.a = deg
-            # cpu3-neighbors: the graph's row-id refusal is one device pass
-            # over the uploaded graph (one word back), not a host walk
+            # (w463a) the graph's row ids are proven once where it enters a state (cluster/ann_member_form.mojo
+            # `_cagra_graph_check`: after the build, at the import); the device pass at every prepare is gone
             self.i0 = _up_i32(ctx, addrs, 1, self.n * deg)
-            if device_any_index_out_of_range(ctx, self.i0, self.n * deg, self.n):
-                raise Error("CAGRA search: the graph names a row outside the dataset")
             self.f0 = _up_f32(ctx, addrs, 0, self.n * self.dim)
             self.f1 = upload_f32(ctx, empty_f)
             self.f2 = upload_f32(ctx, empty_f)
