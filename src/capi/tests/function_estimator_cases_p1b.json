@@ -31,7 +31,7 @@
      "values": [{"key": "devices", "kind": "integers", "integers": [0]}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}, {"key": "permutation", "fixture": "permutation"}],
      "same_as": {"method": "fit", "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}, {"key": "permutation", "fixture": "permutation"}]}},
     {"function": "parallel_ensemble.fit_feature_freq", "column": "gpu", "fixture": "bindings/mojolearn/parallel_ensemble.py fit_feature_freq (equal to a one-GPU estimator.fit)",
-     "make": {"estimator": "ExperimentalTwoLevelFeatureFreq", "construct": []},
+     "make": {"estimator": "ExperimentalTwoLevelFeatureFreq", "construct": [{"param": "sources", "kind": "numbers", "value": [0, 1]}]},
      "values": [{"key": "devices", "kind": "integers", "integers": [0]}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}],
      "same_as": {"method": "fit", "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}]}},
     {"function": "parallel_forecasting.predict_arima", "column": "any", "fixture": "bindings/mojolearn/parallel_forecasting.py predict_arima (series ranges; the value estimator.predict(start, end) returns)",

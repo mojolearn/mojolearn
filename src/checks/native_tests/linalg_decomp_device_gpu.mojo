@@ -17,13 +17,15 @@ lane vdf-tail-b: `lu_factor` / `lu_solve` of device arrays (bindings/linalg_deco
 (`ld_dev_lu_factor_train_run`) gives the host operand's XD_DEV_LU_FACTOR words (LU and the pivot bits, through
 training handles), its solve (`ld_dev_lu_solve_pair_run`) the host operand's XD_DEV_LU_SOLVE X, with and without
 the refinement; and the kit's own solve on a device LU and device pivots (`ld_train_pivots_down`) equals the host
-operand's on the GPU image and the host column's.
+operand's on the GPU image and the host column's. And the resident factor itself against the host column's kit factor
+(lu_factor's GPU route against its CPU route), LU and pivots, at 3 (a pivot tie), 6 and 40 (past the blocked panel).
 
 A fast build has no host column to match (`fast` promises no bits across columns): there the column is the host
 operand on the GPU image again.
 """
 from std.testing import TestSuite
 from std.math import inf
+from std.memory import bitcast
 from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_call
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -439,6 +441,52 @@ def test_lu_factor_solve_device_operands() raises:
     b.unchanged("lu_solve b")
     a.close()
     b.close()
+
+
+def _column_factor(words: List[Float32], n: Int) raises -> Tuple[List[Float32], List[Float32]]:
+    """(LU, pivot words as float32 bits) of the kit's own factor on the host column (`kit.lu`: what lu_factor runs on
+    the CPU library), for a comparison with the GPU image's resident factor."""
+    var kit = _kit(COLUMN)
+    try:
+        var am = kit.borrow(Int(words.unsafe_ptr()), n, n)
+        var factor = kit.lu(am)
+        if factor[2] != 0:
+            raise Error("the lu_factor fixture must be regular")
+        var lu = _words(kit, factor[0], COLUMN)
+        var piv = List[Float32](length=n, fill=0.0)
+        var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(factor[1]))
+        for i in range(n):  # small-loop: the pivots of a small fixture
+            piv[i] = bitcast[DType.float32](src[i])  # the int32 bits, as the resident factor moves them
+        _ = len(words)  # read by the kit through its address
+        return (lu^, piv^)
+    finally:
+        kit.close()
+
+
+def test_lu_factor_resident_against_the_host_column() raises:
+    """lu_factor's two routes give the same words: the GPU image's resident factor (XD_DEV_LU_FACTOR, what lu_factor
+    runs on a GPU column: IDN_LU_RESIDENT_PAIR) and the host column's kit factor (what it runs on the CPU), LU and
+    pivots bit for bit. Sizes: 3 (a three-way tie in the first column: the first row is the pivot on both), 6, and
+    40 (past the blocked route's panel LU_PANEL_NB = 32: a trailing update across panels). In identical the host
+    column is the CPU library's image; in fast it is the GPU image again (fast promises no bits across columns)."""
+    comptime if LU_RESIDENT_ENTRIES:
+        var tie: List[Float32] = [1.0, 2.0, 3.0, -1.0, 5.0, 6.0, 1.0, 8.0, 10.0]
+        var cases = List[List[Float32]]()
+        cases.append(tie^)
+        cases.append(_fixture(6, 6, 5, 20.0))
+        cases.append(_fixture(40, 40, 9, 30.0))
+        var sizes: List[Int] = [3, 6, 40]
+        for c in range(len(cases)):  # small-loop: three fixtures
+            var n = sizes[c]
+            var a = Operand(cases[c].copy(), n, n)
+            var b = Operand(_fixture(n, 1, 2), n, 1)
+            var resident = _factor_host(a, b, False)
+            var column = _column_factor(a.words, n)
+            var tag = "lu_factor n=" + String(n) + " resident vs host column"
+            _same(tag + ": LU", resident[0], column[0])
+            _same(tag + ": pivot words", resident[1], column[1])
+            a.close()
+            b.close()
 
 
 def test_lstsq_device_operands() raises:

@@ -3758,6 +3758,17 @@ def check_estimator_case(gen, c, w, by_path, named):
             gen.problem(w, "a construct value is {param: a param of %s, kind (%s), value, cols (an array's)}" % (
                 make.get("estimator"), " / ".join(gen.CONSTRUCT_KINDS)))
             return None
+    # a make constructs the estimator by name with exactly these values (no conformance_construct is merged in), so
+    # every REQUIRED constructor parameter is given here; was not checked, and parallel_ensemble.fit_feature_freq's
+    # make of ExperimentalTwoLevelFeatureFreq without its required sources reached the GPU column's verify as
+    # "missing 1 required positional argument: 'sources'" (AMD core verify, 2026-12-17)
+    given = {v.get("param") for v in construct}
+    missing = [p.get("name") for p in est.get("params", [])
+               if isinstance(p, dict) and p.get("required") and p.get("name") not in given]
+    if missing:
+        gen.problem(w, "make.construct gives no value of %s's required %s" % (
+            make.get("estimator"), ", ".join(str(m) for m in missing)))
+        return None
     values = c.get("values", [])
     if not check_case_values(gen, values, w):
         return None

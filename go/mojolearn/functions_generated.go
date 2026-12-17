@@ -2469,7 +2469,7 @@ func LuSolveLuAndPiv(v int64) Option { return With("lu_and_piv", Int(v)) }
 // LuSolveLuAndPivNone sets lu_and_piv to None.
 func LuSolveLuAndPivNone() Option { return With("lu_and_piv", None()) }
 
-// LuSolvePair sets pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own. Default: 0.
+// LuSolvePair sets pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own. Default: 0.
 func LuSolvePair(v int64) Option { return With("pair", Int(v)) }
 
 // LuSolveTrans sets trans (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair. Default: 0.

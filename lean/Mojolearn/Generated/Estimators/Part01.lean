@@ -339,7 +339,7 @@ def modelOwnership (m : ParallelByteLanguageModelTrainer) (kwargs : Kwargs := #[
 
 /-- Save the trainer: {schema, logical_shards, reduction, state}, the state in the portable byte-LM form. With path=None the checkpoint is returned (a dict in Python, canonical JSON text through C); with a path it is written to that file atomically and nothing is returned. from_checkpoint reads either. Raises TypeError for a path that is not a str. Keywords: `path` (default null): The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead. Outputs: `checkpoint`: The checkpoint {schema, logical_shards, reduction, state} as canonical JSON (absent when path is given: then the file holds it). -/
 def checkpoint (m : ParallelByteLanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 142 "checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("checkpoint", 0)]
+  Runtime.callRich m.model 142 "checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("checkpoint", 16)]
 
 /-- Close the GPU session and release the devices' memory. Returns None. A trainer whose session never opened closes without error; a failure to release an open session raises. Outputs: `result`: Nothing (Python's None). -/
 def close (m : ParallelByteLanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do

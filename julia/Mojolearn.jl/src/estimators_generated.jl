@@ -6855,7 +6855,7 @@ const _M_ParallelByteLanguageModelTrainer_optimizer_ownership = _Method("Paralle
 optimizer_ownership(model::ParallelByteLanguageModelTrainer, args...; kwargs...) = _call_rich(model, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, args, kwargs)
 const _M_ParallelByteLanguageModelTrainer_model_ownership = _Method("ParallelByteLanguageModelTrainer", "model_ownership", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("ownership", :data, "", false), ("fields", :data, "", false)], :core, false, Dict{String,String}()))
 model_ownership(model::ParallelByteLanguageModelTrainer, args...; kwargs...) = _call_rich(model, _M_ParallelByteLanguageModelTrainer_model_ownership, args, kwargs)
-const _M_ParallelByteLanguageModelTrainer_checkpoint = _Method("ParallelByteLanguageModelTrainer", "checkpoint", :none; rich = _Rich(String["path"], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("checkpoint", :data, "", false)], :core, false, Dict{String,String}()))
+const _M_ParallelByteLanguageModelTrainer_checkpoint = _Method("ParallelByteLanguageModelTrainer", "checkpoint", :none; rich = _Rich(String["path"], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("checkpoint", :data, "", true)], :core, false, Dict{String,String}()))
 checkpoint(model::ParallelByteLanguageModelTrainer, args...; kwargs...) = _call_rich(model, _M_ParallelByteLanguageModelTrainer_checkpoint, args, kwargs)
 
 """

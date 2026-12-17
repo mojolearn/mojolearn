@@ -48,14 +48,19 @@ the resident solve Python's lu_factor -> lu_solve chain runs, and the bits diffe
 `_LUPair` (bindings/mojolearn/_decomp_linalg.py:84-102) that keeps, beside (lu, piv), the float32 A the factor came from
 (`_qfix_a`, LU_QFIX) or the device A, LU and piv (`_dev`, LU_FAST_RESIDENT / IDN_LU_RESIDENT_PAIR). C's lu_factor
 returns a RESULT holding the same: fields "lu" (float32 (n, n)), "piv" (int32 (n,)), "singular" (int64: 0, or the first
-exactly zero diagonal's number, Python's RuntimeWarning), "pair" (int64 DECOMP_FN_PAIR_*: which of the two Python keeps)
-and, for a QFIX or RESIDENT pair, "a" (the float32 A). lu_solve takes that RESULT as `lu_and_piv` (its handle, an int
-value) and runs what Python's lu_solve runs on that pair: the refinement step on "a" (QFIX), or the resident solve on
-the device factor (RESIDENT: the RESULT OWNS the factor's device A, LU and piv, core/result_store.mojo
-`result_hold_device`, freed with it; lu_solve reads them in place, as Python's pair kept them resident: B up and X
-down only. Lane care-spine, care-classical WIRING W1: was A, LU and piv uploaded into each call's buffers. The host
-fields stay: the public output "a", a transposed solve, a reader of another column). A plain (lu, piv) tuple is also Python's (its lu_solve then refines
-nothing): C takes it as the two arrays lu and piv, the unrefined solve, exactly as Python's plain tuple.
+exactly zero diagonal's number, Python's RuntimeWarning), "pair" (int64 DECOMP_FN_PAIR_*: what lu_solve computes on
+the pair: 0 the plain solve, 1 the solve with one refinement step on A) and, for a refining pair, "a" (the float32 A).
+"pair" and "a" say what the solve computes, never where the factor lives: on a column whose route factors on the
+device (IDN_LU_RESIDENT_PAIR, LU_FAST_RESIDENT) the RESULT also OWNS the factor's device A, LU and piv
+(core/result_store.mojo `result_hold_device`, freed with it), a holding no digest reads, and lu_solve on the handle
+solves on them in place (B up and X down only; lane care-spine, care-classical WIRING W1: was A, LU and piv uploaded
+into each call's buffers). The host fields stay for a transposed solve and a reader of another column. (Was a third
+public kind, 2 RESIDENT, with "a" published: the `identical` GPU columns answered pair 2 and an "a" field where the
+CPU column answered pair 0 and no "a", so lu_factor's RESULT digest differed by column with the same lu and piv: AMD
+MI325X core verify 2026-12-17, digest f30290b1 against the CPU reference 2b8f52a2. The resident solve in `identical`
+does not refine, and it runs launch_lu_solve on the same words as the kit's plain solve, so its math is pair 0.) A
+plain (lu, piv) tuple is also Python's (its lu_solve then refines nothing): C takes it as the two arrays lu and piv,
+the unrefined solve, exactly as Python's plain tuple.
 
 Refusals: the doors' words and order, with the class word their ladders raise (no class word is a ValueError). The
 arrays' ranks and dtypes, the finiteness of the arrays the doors refuse as not finite (finite_text) and the kinds of
@@ -107,10 +112,9 @@ comptime DECOMP_FN_KIT_SHIFT = 8
 # n_iter='auto') are gone: the absent-value flags of ints 18 / 20 / 21 / 22 tell them (module note).
 #: randomized_svd transpose='auto' (the enum's code; else 0 / 1 by truthiness: a code, not a sentinel: no int is taken)
 comptime DECOMP_FN_TRANSPOSE_AUTO = 2
-#: lu_factor's pair (module note, LU_FACTOR'S PAIR): what Python's `_LUPair` keeps beside (lu, piv)
+#: lu_factor's pair (module note, LU_FACTOR'S PAIR): what lu_solve computes on the pair, the same on every column
 comptime DECOMP_FN_PAIR_PLAIN = 0
 comptime DECOMP_FN_PAIR_QFIX = 1
-comptime DECOMP_FN_PAIR_RESIDENT = 2
 #: lstsq's default cutoff: float32 epsilon times max(M, N) (bindings/linalg_decomp_native_pack.mojo:343
 #: LINALG_F32_EPS; the Python pass imports this one and deletes that copy)
 comptime DECOMP_FN_F32_EPS = 1.1920928955078125e-07
@@ -229,7 +233,7 @@ def _int_field(var name: String, value: Int) -> ResultArray:
 def _resident_x(kit: DKit, b_address: Int, b: _Rhs, n: Int, da: Int, dlu: Int, dp: Int, refine: Bool) raises -> ResultArray:
     """`_resident_solve` (bindings/linalg_decomp_native_pack.mojo:147-195) on the device factor da / dlu / dp: b's
     rows rule (a matrix's emptiness first, as `decomp_input`), B up, the solve (LU_FAST_RESIDENT's refinement when
-    `refine`), X down into a new float32 field "x" of b's shape. solve and lu_solve's RESIDENT pair: one body."""
+    `refine`), X down into a new float32 field "x" of b's shape. solve and lu_solve's held device factor: one body."""
     if b.vec:
         if b.rows != n:
             raise Error("b has " + String(b.rows) + " rows, the factorization has " + String(n))
@@ -259,9 +263,10 @@ def _singular_notice(mut fields: List[ResultArray], singular: Int):
 def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
     """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497): the resident route (LU_FAST_RESIDENT /
     IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT keeps what Python's pair keeps
-    (module note, LU_FACTOR'S PAIR): a RESIDENT pair when the device factor is regular, a QFIX pair (the kit's factor
-    regular and LU_QFIX on), else a plain one. One copy of A into the RESULT for a QFIX / RESIDENT pair (Python's pair
-    holds its float32 A, or A on the device), once per call."""
+    (module note, LU_FACTOR'S PAIR): a refining pair (QFIX) when the factor is regular and the column's solve refines
+    (LU_QFIX on the kit's route, LU_FAST_RESIDENT on the resident route), else a plain one; a regular device factor
+    is held by the RESULT whatever the pair. One copy of A into the RESULT for a refining pair (Python's pair holds its
+    float32 A), once per call."""
     var n = q[_I_R0]
     var m = q[_I_C0]
     _nonempty("a", n, m)
@@ -277,6 +282,7 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
         var sf = kit.flags(DK_HAS_S_FLAGS)
         var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
         var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+        var resident = False
         if routed:
             var info = List[Float32](length=1, fill=Float32(0))
             buffers = ld_device_buffers(kit, n)
@@ -286,7 +292,12 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
                 raise Error("a: input must be finite; NaN/inf are unsupported")
             singular = Int(info[0])
             if singular == 0:
-                pair = DECOMP_FN_PAIR_RESIDENT  # Python: `_lu_pair(..., dev)`; a singular factor is a plain tuple
+                # Python: `_lu_pair(..., dev)`; a singular factor is a plain tuple. The device factor is held (below);
+                # the public pair is what the resident solve computes: it refines only under LU_FAST_RESIDENT (S_FLAGS
+                # bit 4), as `_lu_solve` and `_solve` pass `(sf & 4) != 0` to `_resident_x`
+                resident = True
+                if (sf & 4) != 0:
+                    pair = DECOMP_FN_PAIR_QFIX
         else:
             var am = kit.borrow(a[_A_IN0], n, n)
             var factor = kit.lu(am)
@@ -301,17 +312,17 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
         fields.append(ResultArray(String("piv"), MEMBER_I32, 1, n, 0, piv_words^))
         fields.append(_int_field(String("singular"), singular))
         fields.append(_int_field(String("pair"), pair))
-        if pair != DECOMP_FN_PAIR_PLAIN:
+        if pair == DECOMP_FN_PAIR_QFIX:
             # the float32 A the factor came from (the core's admitted words: Python's `_qfix_a`, or the words its
-            # device A holds)
+            # device A holds), which the refinement step reads
             var a_words = List[UInt8](unsafe_uninit_length=max(n * n * 4, 8))
             unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(a_words.unsafe_ptr())),
                           src=_F32P(unsafe_from_address=a[_A_IN0]), count=n * n)
             fields.append(ResultArray(String("a"), MEMBER_F32, 2, n, n, a_words^))
         _singular_notice(fields, singular)  # lane owed-py
         var handle = result_mint(-1, fields^)
-        if pair == DECOMP_FN_PAIR_RESIDENT:
-            # lane care-spine (care-classical WIRING W1): the RESIDENT pair OWNS the factor's three device buffers (A,
+        if resident:
+            # lane care-spine (care-classical WIRING W1): the resident pair OWNS the factor's three device buffers (A,
             # LU, piv: Python's pair held `dev`), freed with the result (core/result_store.mojo `result_hold_device`);
             # they leave this kit's ledger so its close does not return them to the pool. lu_solve solves on them with
             # no upload (`_lu_solve`); the host fields stay for a reader of host words (a transposed or host solve)
@@ -375,9 +386,9 @@ def _pair_words(handle: Int) raises -> Tuple[Int, Int, Int, Int, Int, Int]:
 
 def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`lu_solve_call` (bindings/linalg_decomp_native_pack.mojo:500-561): trans; the pair (lu_factor's RESULT as
-    `lu_and_piv`, or a plain (lu, piv) as the two arrays: module note); the RESIDENT pair's device solve when not
-    transposed and the image routes it; else lu, the pivots, b, the kit's solve with the QFIX pair's refinement step
-    (not transposed, LU_QFIX on); x in b's shape. The RESULT handle is borrowed for the call (the caller does not free
+    `lu_and_piv`, or a plain (lu, piv) as the two arrays: module note); the device solve on the factor the RESULT
+    holds when not transposed and the image routes it; else lu, the pivots, b, the kit's solve with the QFIX pair's
+    refinement step (not transposed, LU_QFIX on); x in b's shape. The RESULT handle is borrowed for the call (the caller does not free
     it concurrently: the result store's contract)."""
     var trans = f[0]
     if not (trans == 0.0 or trans == 1.0 or trans == 2.0):
@@ -397,21 +408,19 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var lu_cols = q[_I_C0]
     var piv_count = q[_I_R1]
     var pair = DECOMP_FN_PAIR_PLAIN
-    var refactor = False  # a RESIDENT pair given as arrays: its device factor is made again from a (below)
     if not by_handle:
         # THE PAIR AS ARRAYS: lu_factor's outputs lu, piv, a and pair, given back by a language that holds the outputs
         # and not the RESULT (every adapter but Python's frees the RESULT when the call returns), solve as the kept
-        # pair does: the QFIX refinement on a, or the RESIDENT device solve on a factor made on the device from a
-        # (the same device factor lu_factor made: the same bits). Was: lu_and_piv, a handle no such language could
-        # hold, so only the plain unrefined solve was reachable from it.
+        # pair does: the refinement on a (pair 1: the kit's QFIX step, or on a column whose resident solve refines,
+        # that solve on a factor made on the device from a, the same device factor lu_factor made: the same bits).
+        # Was: lu_and_piv, a handle no such language could hold, so only the plain unrefined solve was reachable.
         pair = q[_I_P2]
-        if pair != DECOMP_FN_PAIR_PLAIN and pair != DECOMP_FN_PAIR_QFIX and pair != DECOMP_FN_PAIR_RESIDENT:
-            raise Error("ValueError: lu_solve(): pair must be 0, 1 or 2 (lu_factor's pair), got " + String(pair))
-        if pair != DECOMP_FN_PAIR_PLAIN:
+        if pair != DECOMP_FN_PAIR_PLAIN and pair != DECOMP_FN_PAIR_QFIX:
+            raise Error("ValueError: lu_solve(): pair must be 0 or 1 (lu_factor's pair), got " + String(pair))
+        if pair == DECOMP_FN_PAIR_QFIX:
             if a[_A_PAIR_A] == 0:
                 raise Error("TypeError: lu_solve(): pair " + String(pair) + " needs the array a lu_factor answered")
             a_at = a[_A_PAIR_A]
-            refactor = pair == DECOMP_FN_PAIR_RESIDENT
     if by_handle:
         var words = _pair_words(q[_I_P0])
         lu_at = words[0]
@@ -429,17 +438,21 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         var da = -1
         var dlu = -1
         var dp = -1
-        if pair == DECOMP_FN_PAIR_RESIDENT and by_handle:
+        if by_handle:
             # lane care-spine (care-classical WIRING W1): the pair's own device factor, owned by its RESULT
-            # (`_lu_factor`); none on a result read by a library of another column (its host words then serve)
+            # (`_lu_factor`); none on a factor made on the host, or on a result read by a library of another column
+            # (its host words then serve). Three short scans, once per call.
             var r = result_at(q[_I_P0])
             da = result_device(r, String("a"))
             dlu = result_device(r, String("lu"))
             dp = result_device(r, String("piv"))
-        elif refactor and not transposed and (sf & 12) != 0 and lu_cols == n:
-            # the pair given as arrays (above): the device factor lu_factor kept, made again from a into this call's
-            # buffers (on the kit's ledger: freed by its close). Paid only by a caller that gives pair 2 as arrays;
-            # a singular factor leaves the host words to serve, as lu_factor's plain pair
+        elif pair == DECOMP_FN_PAIR_QFIX and not transposed and (sf & 4) != 0 and lu_cols == n:
+            # a refining pair given as arrays (above) on a column whose resident solve refines (LU_FAST_RESIDENT): the
+            # device factor lu_factor kept, made again from a into this call's buffers (on the kit's ledger: freed by
+            # its close), so the arrays solve as the handle does. Paid only by a caller that gives pair 1 as arrays
+            # there; a singular factor leaves the host words to serve, as lu_factor's plain pair. A plain pair given
+            # as arrays takes the kit's solve below: launch_lu_solve on the same words as the resident solve that
+            # does not refine (x_decomp/device.mojo DevExec.lu_solve, s_linalg_fast.mojo `_lu_solve_resident`)
             var buffers = ld_device_buffers(kit, n)
             var lu_scratch = List[UInt8](unsafe_uninit_length=max(n * n * 4, 8))
             var piv_scratch = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
@@ -454,7 +467,7 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 da = buffers[0]
                 dlu = buffers[1]
                 dp = buffers[2]
-        if pair == DECOMP_FN_PAIR_RESIDENT and not transposed and (sf & 12) != 0 and da >= 0 and dlu >= 0 and dp >= 0:
+        if not transposed and (sf & 12) != 0 and da >= 0 and dlu >= 0 and dp >= 0:
             # Python's `lu is dev[3] and piv is dev[4]` branch: `_resident_solve` on the pair's device factor, B up and
             # X down only (was A, LU and piv uploaded into this call's buffers on every solve: 2 n^2 + n words)
             var resident = List[ResultArray]()
@@ -538,7 +551,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
             if singular == 0 and (qf & 4) != 0:
                 qfix_a = am
         if resident and (sf & 12) != 0:
-            # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's RESIDENT pair
+            # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's held device factor
             # runs too)
             fields.append(_resident_x(kit, a[_A_IN1], b, n, da, dlu, dp, (sf & 4) != 0))
             fields.append(_int_field(String("singular"), singular))
