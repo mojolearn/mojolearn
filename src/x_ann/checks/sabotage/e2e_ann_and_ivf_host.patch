@@ -15,14 +15,13 @@ diff --git a/x_ann/ops_entry_host.mojo b/x_ann/ops_entry_host.mojo
 index c678b36d9a..568ede6ecb 100644
 --- a/x_ann/ops_entry_host.mojo
 +++ b/x_ann/ops_entry_host.mojo
-@@ -30,7 +30,8 @@ from x_ann.ops_entry_host_fit import (
+@@ -30,6 +30,7 @@ from x_ann.ops_entry_host_fit import (
      ann_ivf_pq_build_host_run, ann_ivf_sq_build_host_run, ann_ivf_rabitq_build_host_run,
      ann_cagra_build_host_run,
  )
 -from x_ann.abi import check_search, out_f32_to
 +from x_ann.abi import check_search
 +from x_ann.abi import out_f32_to as _out_f32_to
- from x_ann.abi_shell_impl import cagra_check_graph
  from x_ann.filter_topk import filter_topk_host
  from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_first_components, tsne_init_y0
 @@ -39,6 +40,21 @@ from x_ann.host.cagra_host import cagra_search_host

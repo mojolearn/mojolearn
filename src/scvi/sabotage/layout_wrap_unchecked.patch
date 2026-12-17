@@ -1,0 +1,14 @@
+diff --git a/core/scvi_types.mojo b/core/scvi_types.mojo
+index 21f644103f..34e369910b 100644
+--- a/core/scvi_types.mojo
++++ b/core/scvi_types.mojo
+@@ -168,9 +168,6 @@ struct ScviLayout(Movable):
+         self.slots.append(ScviSlot(self.total, rows, cols, kind, fan_in))
+         if self.total < 0:
+             return  # already wrapped: stays -1
+-        if rows < 0 or cols < 0 or (cols > 0 and rows > (Int.MAX - self.total) // cols):
+-            self.total = -1
+-            return
+         self.total += rows * cols
+ 
+     def _linear(mut self, fin: Int, fout: Int):

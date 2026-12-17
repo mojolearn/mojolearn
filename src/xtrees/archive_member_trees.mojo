@@ -38,6 +38,7 @@ from core.archive_member_common import (
     archive_value_text, archive_value_none, archive_classes_member, archive_load_classes, archive_i64_vector,
 )
 from core.native_archive_reader import archive_i64
+from core.checked_size import checked_mul
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 
 
@@ -332,7 +333,7 @@ def _multi_output_counts(member: NativeArchiveDecoded, outputs: Int, saved: Stri
             raise Error("ValueError: mojolearn: the model bytes of a " + saved + " name a class count below 1")
         counts.append(k)
         stride = max(stride, k)
-    if n_out * stride != outputs:
+    if checked_mul(n_out, stride, "forest class counts") != outputs:  # w463: no wrapped product equals the width
         raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold " + String(outputs)
             + " leaf values a node for " + String(n_out) + " outputs of at most " + String(stride) + " classes")
     return counts^

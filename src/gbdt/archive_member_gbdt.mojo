@@ -39,7 +39,6 @@ from core.native_archive_reader import (
     ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES, ARCHIVE_GBDT_SAVED_DIM,
     ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED, archive_f64,
 )
-from gbdt.native_archive_gbdt_text import native_archive_gbdt_dim  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words, archive_add_named
 from core.archive_member_module import archive_params_text_except, archive_put_params
 from core.native_archive_write import NativeArchiveMember, archive_string
@@ -188,19 +187,21 @@ def _text_words(member: NativeArchiveDecoded) raises -> ArchiveBlock:
 
 def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: String) raises -> ArchiveLoad:
     """GradientBoosting.load through C: the reader's checks in their order (its refusals' marks filled for a C caller:
-    the saving class, the mode, the loss, the model text, meta, the dimension check against the text, bias, category
+    the saving class, the mode, the loss, the model text, meta, bias, category
     map, importances), then the state's named values (the saved loss of a GradientBoosting) and blocks."""
     var tables = List[List[String]]()
     var plan = NativeArchivePlan()
-    var dim = 0
     try:
         plan = native_archive_public_gbdt_plan(members, False, 0, saved, String(""))
         native_archive_public_gbdt_meta(members, plan)
         native_archive_public_gbdt_ctr(members, plan)
-        dim = native_archive_gbdt_dim(members)  # the text's own dimension (the Python loader asked the binding)
-        native_archive_public_gbdt_tail(members, plan, dim)
+        native_archive_public_gbdt_tail(members, plan)
     except error:
         raise Error(archive_c_refusal(String(error), members, tables))
+    # (w463a) the saved approx_dim; the model text is parsed ONCE, by the state's import (gbdt/gbdt_member.mojo
+    # `_import`), which proves this dimension and n_features_in_ against the text for a file's load and a raw import
+    # alike (this load parsed the text a second time before, for its dimension, and checked its input width here)
+    var dim = plan.ints[ARCHIVE_GBDT_SAVED_DIM]
     var load = ArchiveLoad(saved.copy())
     var mode = archive_mode_of_plan(plan.flags)
     load.mode = mode if mode >= 0 else 1

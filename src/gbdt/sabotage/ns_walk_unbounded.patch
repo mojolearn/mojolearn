@@ -1,0 +1,12 @@
+diff --git a/gbdt/models/non_symmetric_tree.mojo b/gbdt/models/non_symmetric_tree.mojo
+--- a/gbdt/models/non_symmetric_tree.mojo
++++ b/gbdt/models/non_symmetric_tree.mojo
+@@ -197,8 +197,6 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
+                     else:
+                         var right = current + Int(node.left_subtree)
+                         pushed += 1
+-                        if right >= n_nodes or pushed > n_nodes:
+-                            raise Error(_SUBTREE_REFUSAL)
+                         nodes.append(right)
+                         first_bin.append(bin_cursor)
+                         unwind = False

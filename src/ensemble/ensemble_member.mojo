@@ -219,6 +219,7 @@ from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.seed_u64 import seed_of_word
 from core.host_parallel import host_parallelize
+from core.checked_size import checked_indices  # w463a: the imported held class codes, once per import
 from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero
@@ -9102,6 +9103,22 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 classes = 0  # lane w25-pipeline: a Pipeline's transformer steps take no class count (`_fit_pipe`)
             slot[].plans[u].classes = classes
         _nested_outputs(slot)
+        # SAFE INPUT (w463a, rules 4 and 6): a member's held class codes (Bagging's and CalibratedClassifierCV's
+        # `unit_held`, MultiOutputClassifier's per output) are the file's or the C caller's words, and predict uses
+        # them as columns of its k-wide rows (Bagging's `class_cols` and code gather, the calibrated placement) with no
+        # bound of its own: each code is proven in [0, k) of its output, and a Bagging member's probability columns
+        # within its held list (each column reads one held code). Once per import, over the members.
+        for u in range(len(slot[].unit_held)):  # driver-loop: over the members (once per import)
+            var held = len(slot[].unit_held[u])
+            if held == 0:
+                continue
+            var k = counts[u] if kind == META_MULTI_CLASSIFIER and u < len(counts) else slot[].classes
+            checked_indices[DType.int32](MutPointer[Int32, MutUntrackedOrigin](
+                unsafe_from_address=Int(slot[].unit_held[u].unsafe_ptr())), held, 0, k,
+                "a meta-estimator member's held class codes")
+            if kind == META_BAG_CLASSIFIER and u < len(slot[].proba_cols) and slot[].proba_cols[u] > held:
+                raise Error("ValueError: mojolearn: a Bagging member answers " + String(slot[].proba_cols[u])
+                            + " probability columns and holds " + String(held) + " classes; the state is damaged")
         _unit_views(slot)
         slot[].fitted = True
 

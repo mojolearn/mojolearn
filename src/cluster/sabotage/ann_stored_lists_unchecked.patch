@@ -1,0 +1,14 @@
+diff --git a/cluster/ann_member_form.mojo b/cluster/ann_member_form.mojo
+--- a/cluster/ann_member_form.mojo
++++ b/cluster/ann_member_form.mojo
+@@ -797,9 +797,7 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
+         # code word, with no bound. The stored values are proven once here, the ids and codes in parallel
+         # (`ann_check_stored_lists`, whose door caller was gone: it had no live caller).
+         var pq = kind == ANN_SEARCH_PQ
+-        ann_check_stored_lists(Int(f.offsets.unsafe_ptr()), f.n_lists, Int(f.indices.unsafe_ptr()), n,
+-                               Int(f.codes.unsafe_ptr()) if pq else 0, len(f.codes) if pq else 0,
+-                               (1 << f.pq_bits) if pq else 0)
++        _ = pq  # SABOTAGE: the stored lists unchecked
+         _ = len(f.offsets)  # read through their addresses above
+         _ = len(f.indices)
+         _ = len(f.codes)

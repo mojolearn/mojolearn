@@ -32,7 +32,6 @@ from x_ann.ops_entry_host_fit import (
     ann_cagra_build_host_run,
 )
 from x_ann.abi import check_search, out_f32_to
-from x_ann.abi_shell_impl import cagra_check_graph
 from x_ann.filter_topk import filter_topk_host
 from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_first_components, tsne_init_y0
 from x_ann.ivf_pq_core import F32P, I32P
@@ -167,8 +166,9 @@ def ann_cagra_search_host_run(a: List[Int], p: List[Int]) raises -> Int:
     if m <= 0 or k <= 0 or L < k or width < 1 or max_iter < 1 or n_seeds < 1 or n_seeds > n:
         raise Error("CAGRA search: need k >= 1, itopk_size >= k, search_width >= 1, max_iterations >= 1, 1 <= n_seeds <= n")
     var x = _pf(a[0])
+    # (w463a) the graph's row ids are proven once where it enters a state (cluster/ann_member_form.mojo
+    # `_cagra_graph_check`: after the build, at the import), not on every search
     var g = _pi(a[1])
-    cagra_check_graph(g, n, deg)
     var q = _pf(a[2])
     var od = _pf(a[3])
     var oi = _pi(a[4])

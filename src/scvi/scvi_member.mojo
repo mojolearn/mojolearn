@@ -791,7 +791,9 @@ def _set_state(slot: _SlotP, call: _CallP) raises:
     var cfg = ScviConfig(cw[0], cw[1])
     var p = _array(call, 0)
     var count = scvi_param_count(cfg)
-    if not p.given() or p.rank != 1 or p.rows * p.cols != count:
+    # (w463a) -1: settings whose parameter count does not fit an Int (core/scvi_types.mojo `ScviLayout`); refused
+    # before the caller's rows x cols, which a negative extent could make -1 too
+    if count < 0 or not p.given() or p.rank != 1 or p.rows * p.cols != count:
         raise Error("ValueError: SCVI.set_state: params must hold " + String(count)
                     + " float32 values for these settings")
     var params = _f32_vector_of(p, "params")

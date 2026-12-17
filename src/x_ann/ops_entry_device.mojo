@@ -18,7 +18,6 @@ from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.abs_sum_blocked import device_any_index_out_of_range
 from x_ann.neighbors_entry_table_ann import (
     ANN_OP_INDEX_PREPARE, ANN_OP_INDEX_SEARCH, ANN_OP_INDEX_RELEASE, ANN_OP_INDEX_EXPORT_CODES,
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
@@ -252,8 +251,8 @@ def ann_cagra_search_device_run(a: List[Int], p: List[Int]) raises -> Int:
     var ctx = x_ann_ctx()
     var dx = upload_f32_ptr(ctx, f32_ptr(a[0]), n * d)
     var dg = upload_i32_ptr(ctx, i32_ptr(a[1]), n * deg)
-    if device_any_index_out_of_range(ctx, dg, n * deg, n):
-        raise Error("CAGRA search: the graph names a row outside the dataset")
+    # (w463a) the graph's row ids are proven once where it enters a state (cluster/ann_member_form.mojo
+    # `_cagra_graph_check`: after the build, at the import); the device pass on every search is gone
     cagra_search_on(
         ctx, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, d,
         dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg, f32_ptr(a[2]), m, k, L, width,

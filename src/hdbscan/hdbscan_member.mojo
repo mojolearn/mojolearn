@@ -78,6 +78,7 @@ same requests and the same order as the door: a C fit and a Python fit of the sa
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
 from core.member_walk import walk_take_i32, walk_take_f32  # lane w19-core: the walk's one block copy
+from hdbscan.hdbscan_import_check import hdbscan_owned_indices_check  # w463: the imported index words, once
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_gpu_absent
 from core.function_device import FunctionDevice, function_device_member
 from core.function_device_fitted import function_device_fitted
@@ -1085,6 +1086,11 @@ def _import(slot: _Slot, call: _Call) raises:
             + "every prediction-data block")
     if len(slot[].prediction_plan[0].storage[0].exemplars) != max(slot[].exemplars, 1):
         raise Error("member ABI: a loaded HDBSCAN state's exemplar_idx block does not hold its n_exemplars")
+    # SAFE INPUT (w463): the imported index words the queries use as addresses, proven once here
+    hdbscan_owned_indices_check(Int(slot[].labels.unsafe_ptr()), n,
+        Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), slot[].exemplars,
+        Int(slot[].selected.unsafe_ptr()), sel, Int(slot[].offsets.unsafe_ptr()), Int(slot[].index_into.unsafe_ptr()),
+        Int(fs.tree_parents.unsafe_ptr()), n_edges, n_cond)
     slot[].owned = True
     slot[].fitted = True
 

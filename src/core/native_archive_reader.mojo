@@ -540,22 +540,18 @@ def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan
         plan.flags |= ARCHIVE_GBDT_CTR
 
 
-# `native_archive_gbdt_dim`: core/native_archive_gbdt_text.mojo (lane split-seams-b)
+# (`native_archive_gbdt_dim(s)`, gbdt/native_archive_gbdt_text.mojo, deleted 2026-12-17 by w463a: the model text is
+# parsed once, at the state's import, gbdt/gbdt_member.mojo `_import`)
 
 
-def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan,
-                                    dim: Int) raises:
-    """`GradientBoosting.load`, second part (after the binding's dimension
-    `dim`): the saved approx_dim against it, the remaining meta words, the
-    bias, the category map and the importances. `ints` becomes
-    [n_features_in_, approx_dim, classes, best iteration, stopped early];
-    `reals[0]` the bias."""
+def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan) raises:
+    """`GradientBoosting.load`, second part: the saved approx_dim, the remaining meta words, the bias, the category
+    map and the importances. `ints` becomes [n_features_in_, approx_dim, classes, best iteration, stopped early];
+    `reals[0]` the bias. (w463a) The model text is not parsed here: the state's one import parses it once and
+    proves approx_dim and n_features_in_ against it (gbdt/gbdt_member.mojo `_import`), so a file's load and a raw
+    import of a state take the same one check (this reader parsed the text a second time for its dimension)."""
     ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
     var saved_dim = archive_meta_word(meta, 1)
-    if dim != saved_dim:
-        raise Error(archive_where() + " stores approx_dim " + String(saved_dim) + " but "
-                    + "its model text holds " + String(dim) + "; the file is "
-                    + "corrupt")
     var classes = archive_meta_word(meta, 2)
     var best = archive_meta_word(meta, 3)
     var stopped = archive_meta_word(meta, 4)
@@ -565,7 +561,7 @@ def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut pla
     plan.blocks[ARCHIVE_GBDT_BIAS] = bias
     plan.reals = [archive_f64(members[bias], 0)]
     var features = plan.ints[ARCHIVE_GBDT_FEATURES]
-    plan.ints = [features, dim, classes, best, stopped]
+    plan.ints = [features, saved_dim, classes, best, stopped]
     _gbdt_optional_tail(members, plan, features)
 
 

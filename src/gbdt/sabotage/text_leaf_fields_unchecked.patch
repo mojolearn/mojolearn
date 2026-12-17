@@ -1,0 +1,13 @@
+diff --git a/gbdt/models/model_text.mojo b/gbdt/models/model_text.mojo
+index c02b5e5252..8163abdc4a 100644
+--- a/gbdt/models/model_text.mojo
++++ b/gbdt/models/model_text.mojo
+@@ -1248,8 +1248,6 @@ def load_model_text(text: String) raises -> TrainedModel:
+                 )
+                 splits_seen[ti] += 1
+             elif kind == String("leaf"):
+-                if len(t) != 4:
+-                    raise Error("a `leaf` record has 4 fields")
+                 var ti = Int(t[1])
+                 if ti < 0 or ti >= trees_seen:
+                     raise Error("a `leaf` for tree " + String(ti)

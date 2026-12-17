@@ -601,6 +601,10 @@ def scvi_fit[E: Exec & Movable & Deinitable](
             ints[2] = nl
         var cfg = ScviConfig(ints, cfg_floats)
         var lay = ScviLayout(cfg)
+        if lay.total < 0:
+            # (w463) the settings' parameter count does not fit an Int (core/scvi_types.mojo `ScviLayout`): refused
+            # before it sizes the vector; once per fit
+            raise Error("ValueError: SCVI: these settings make more parameters than a model can hold")
         var G = cfg.genes
         var B = cfg.batches
         var L = cfg.labels

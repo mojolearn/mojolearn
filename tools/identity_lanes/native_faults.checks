@@ -1714,3 +1714,23 @@ tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inferenc
 # byte-inference-cpu-nonfinite-answered (audit w452a, 2026-12-17): training/byte_lm_member.mojo `_inference_query` skips the CPU column's non-finite logit scan, so a for_inference model's logits on the CPU column answer +inf where every GPU route refuses it (CPU column: the GPU's own device scan is unchanged); caught by tests/native/byte_lm_inference_device_check.mojo test_non_finite_logit_refused_on_every_column (logits of an overflowing head refused at flat index 8), a LINKED driver
 # C smoke: none (the verify's models hold no overflowing head)
 tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inference_cpu_nonfinite_answered.patch
+
+# ---- safe input, saved models (lane w463, 2026-12-17): one arm per class of gap fixed
+# safe-ivf-stored-lists (index range at load): cluster/ann_member_form.mojo ann_member_import leaves the IVF list offsets and row ids unchecked; IVFIndex/IVF-PQ load. Caught by safe_input_models test_ivf_gaps
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	cluster/sabotage/ann_stored_lists_unchecked.patch
+# safe-gbdt-text-leaf-fields (span / field count): gbdt/models/model_text.mojo load_model_text reads a `leaf` record's fields without its count; GradientBoosting load. Caught by safe_input_models test_gbdt_text_gaps (a two-field leaf)
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	gbdt/sabotage/text_leaf_fields_unchecked.patch
+# safe-scvi-layout-wrap (size that wraps): core/scvi_types.mojo ScviLayout._slot adds a product that wrapped; SCVI load and fit. Caught by safe_input_models test_scvi_layout
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	scvi/sabotage/layout_wrap_unchecked.patch
+# safe-gbdt-ns-walk (walk bound / termination): gbdt/models/non_symmetric_tree.mojo visit_bins pushes a right child past the nodes; GradientBoosting load of a non-symmetric text. Caught by safe_input_models test_ns_walk_bounded
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	gbdt/sabotage/ns_walk_unbounded.patch
+# safe-cagra-graph-import (index range at load; audit w463a, 2026-12-17): cluster/ann_member_form.mojo ann_member_import leaves an imported CAGRA graph's row ids unchecked (no search checks them since w463a; the one check is `_cagra_graph_check` after the build and at the import). Caught by safe_input_models test_cagra_graph
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	cluster/sabotage/cagra_graph_unchecked.patch
+# safe-gbdt-ns-left-leaves (index range at load; audit w463a, 2026-12-17): gbdt/models/non_symmetric_tree.mojo visit_bins no longer proves a node's left subtree numbers exactly `left_subtree` leaves, so a loaded tree with every node in range sends predict's leaf number (`ns_walk_step` adds left_subtree on a right turn) past the leaf values; GradientBoosting load of a non-symmetric text. Caught by safe_input_models test_ns_left_leaves
+# C smoke: none
+checks/native_tests/safe_input_models.mojo	gbdt/sabotage/ns_left_leaves_unchecked.patch

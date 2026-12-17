@@ -49,8 +49,9 @@ from cluster.neighbors_ann_query_run import (
     ann_handle_addresses, ann_full_addresses, ann_search_operation, ann_check_search_dims,
     ann_check_query_features, cagra_check_search, ivf_check_search, pq_check_search, ann_mask_fill_ones,
     ann_mask_from_bytes, ann_filter_params,
-    ann_search_owner,
+    ann_search_owner, ann_check_stored_lists,
 )
+from core.checked_size import checked_mul, checked_indices
 from x_ann.neighbors_ann_run import (
     pq_fit_plan, ann_check_n_lists, sq_check_train_per_list, rabitq_code_words, cagra_degrees, cagra_copy_dataset,
     ivf_check_n_lists, ivf_fit_plan,
@@ -271,6 +272,7 @@ def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Boo
         var deg = degrees[1]
         fitted.graph = _i32(n * deg)
         ann_cagra_fit_run(entry, AnnCagraFitRequest(x, Int(fitted.graph.unsafe_ptr()), n, dim, kdeg, deg))
+        _cagra_graph_check(fitted)  # (w463a) once per build, as each search did before
         # the index keeps X: an owned snapshot, never the caller's buffer (the door's rule)
         fitted.dataset = _f32(n * dim)
         cagra_copy_dataset(Int(fitted.dataset.unsafe_ptr()), x, n * dim)
@@ -694,6 +696,17 @@ def _take_words_i32(x: MemberMatrix, owner: String, offset: Int) raises -> List[
     return words^
 
 
+def _cagra_graph_check(f: AnnFitted) raises:
+    """SAFE INPUT (w463a, rule 4): every CAGRA search (host walk, device kernel, resident index) reads dataset rows at
+    the graph's ids with no bound. The ids are proven in [0, n) ONCE, where a graph enters a state: after its build
+    and at the completing import, in parallel over the host's cores (core/checked_size.mojo `checked_indices`). The
+    per-search proofs this replaces (a serial host walk over n x graph_degree ids on every host search, a device
+    pass on every device search and at every resident prepare) are gone."""
+    checked_indices[DType.int32](MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(f.graph.unsafe_ptr())),
+                                 len(f.graph), 0, f.n, "a CAGRA index's graph")
+    _ = len(f.graph)  # read through its address above
+
+
 def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix, done: Bool) raises -> Bool:
     """One block of the SAVE walk of a `kind` index into `f` (`offset` as `ann_member_walk`; -1 SCALARS; -2 a bare
     completion, block 0 with MEMBER_IMPORT_DONE), any order; with `done` the state is checked whole and becomes fitted
@@ -752,24 +765,44 @@ def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix,
     var n = f.n
     var d = f.dim
     var whole = n >= 1 and d >= 1
-    if kind == ANN_SEARCH_CAGRA:
-        whole = whole and f.graph_degree >= 1 and len(f.dataset) == n * d and len(f.graph) == n * f.graph_degree
-    else:
-        whole = (whole and f.n_lists >= 1 and len(f.centers) == f.n_lists * d and len(f.offsets) == f.n_lists + 1
-                 and len(f.indices) == n)
+    # SAFE INPUT (w463): the scalars are the file's words; every product of them is formed with the shared no-wrap
+    # helper (a wrapped product could equal a real block length and let n, d or the list count address past it).
+    # Once per import; the blocks are real lists, so any refused product is also a size mismatch.
+    var what: StaticString = "ANN fitted sizes"
+    if whole and kind == ANN_SEARCH_CAGRA:
+        whole = (f.graph_degree >= 1 and len(f.dataset) == checked_mul(n, d, what)
+                 and len(f.graph) == checked_mul(n, f.graph_degree, what))
+    elif whole:
+        whole = (f.n_lists >= 1 and len(f.centers) == checked_mul(f.n_lists, d, what)
+                 and len(f.offsets) == f.n_lists + 1 and len(f.indices) == n)
         if kind == ANN_FITTED_IVF:
-            whole = whole and len(f.norms) == f.n_lists and len(f.dataset) == n * d
+            whole = whole and len(f.norms) == f.n_lists and len(f.dataset) == checked_mul(n, d, what)
         elif kind == ANN_SEARCH_PQ:
             whole = (whole and f.pq_dim >= 1 and f.pq_bits >= 1 and f.pq_bits < 31 and f.pq_len >= 1
-                     and len(f.codebooks) == f.pq_dim * (1 << f.pq_bits) * f.pq_len and len(f.codes) == n * f.pq_dim)
+                     and len(f.codebooks) == checked_mul(checked_mul(f.pq_dim, 1 << f.pq_bits, what), f.pq_len, what)
+                     and len(f.codes) == checked_mul(n, f.pq_dim, what))
         elif kind == ANN_SEARCH_SQ:
-            whole = whole and len(f.vmin) == d and len(f.delta) == d and len(f.codes) == n * d
+            whole = whole and len(f.vmin) == d and len(f.delta) == d and len(f.codes) == checked_mul(n, d, what)
         else:
-            whole = (whole and len(f.codes) == n * rabitq_code_words(d) and len(f.norms) == n
+            whole = (whole and len(f.codes) == checked_mul(n, rabitq_code_words(d), what) and len(f.norms) == n
                      and len(f.ips) == n)
     if not whole:
         raise Error("member ABI: a fitted " + owner + " state needs every fitted block of its SAVE walk, of the "
             + "sizes its scalars give")
+    if kind == ANN_SEARCH_CAGRA:
+        _cagra_graph_check(f)  # (w463a) the graph's row ids, once per import (no search checks them)
+    else:
+        # SAFE INPUT (w463, rule 4): the IVF kinds' searches walk list_offsets_[l] .. [l + 1], read a row id at each
+        # slot (the keep mask and the extend labels are indexed by it) and, for IVF-PQ, a codebook entry by each
+        # code word, with no bound. The stored values are proven once here, the ids and codes in parallel
+        # (`ann_check_stored_lists`, whose door caller was gone: it had no live caller).
+        var pq = kind == ANN_SEARCH_PQ
+        ann_check_stored_lists(Int(f.offsets.unsafe_ptr()), f.n_lists, Int(f.indices.unsafe_ptr()), n,
+                               Int(f.codes.unsafe_ptr()) if pq else 0, len(f.codes) if pq else 0,
+                               (1 << f.pq_bits) if pq else 0)
+        _ = len(f.offsets)  # read through their addresses above
+        _ = len(f.indices)
+        _ = len(f.codes)
     f.kind = kind
     f.device_codes = False
     f.data_on_device = False
