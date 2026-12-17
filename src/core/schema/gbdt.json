@@ -97,7 +97,11 @@
         {"name": "test_loss_curve_", "block": "FAMILY+3", "shape": "[t]", "dtype": "F64", "doc": "The held-out loss after each iteration."},
         {"name": "boosting_type_", "block": "FAMILY+6", "text_codes": ["Plain", "Ordered"], "shape": "scalar", "dtype": "text", "doc": "The boosting type the fit ran.", "note": "audit lane AUDIT-P3-M-GBDT: served: gbdt/gbdt_member.mojo GB_BLOCK_BOOSTING (the fit's resolved type, SCALARS word 8, as one code) printed by SCHEMA_ATTR_TEXT_CODES, as old door member_gbdt_boundary_door writes 'Ordered' if ordered else 'Plain'."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+7", "note": "lane lack-a: gbdt/gbdt_member.mojo GB_BLOCK_FIT_LOOP_MS, by name: [iterations, milliseconds] of the fit's own loop clock (xg_fit's FitLoop), the Python door's tuple (old door trees_public_gbdt_fit_door); refused as Python's missing attribute when the fit recorded none; was c_pending", "shape": "[2]", "dtype": "F64", "doc": "The fit loop's iterations and milliseconds."},
-        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "The fitted model text."}
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "The fitted model text."},
+        {"name": "approx_dim_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of raw outputs per row.", "note": "2026-12-17 (one name per feature): moved from the deleted HostGBDT, the same SCALARS word 1 of every GradientBoosting state"},
+        {"name": "n_classes_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "none_negative": true, "doc": "Number of classes; None for a regression model.", "note": "2026-12-17: moved from the deleted HostGBDT (SCALARS word 2; an export writes -1 for None)"},
+        {"name": "n_trees", "block": "FAMILY+4", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of trees in the model.", "note": "2026-12-17: moved from the deleted HostGBDT: the column count of GB_BLOCK_LEAF_COUNTS (one count per tree of the model text)"},
+        {"name": "model_sha256", "block": "FAMILY+9", "text_block": true, "python_method": true, "shape": "scalar", "dtype": "text", "doc": "The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.", "note": "2026-12-17: moved from the deleted HostGBDT: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_SHA, by name, built at the ask, for any fitted GradientBoosting (fitted, loaded or made by from_text)"}
       ]
     },
     {
@@ -340,15 +344,15 @@
       ]
     },
     {
-      "name": "HostGBDT",
-      "conformance_verify": {"none": "It is made from the model text of a fitted GradientBoosting, which no C entry hands out (its model_ is c_pending), and it is CPU inference only, refused by name on a GPU column, so no lane can hold one reference for every column."},
-      "kind": 6,
+      "name": "GradientBoosting.from_text",
+      "constructs": "GradientBoosting",
+      "kind": 1,
       "role": "regressor",
       "predict_only": true,
-      "doc": "CPU inference for a saved gradient-boosting model.",
-      "signature": ["*", "loss", "text", "n_features_in", "approx_dim", "n_classes", "numeric_mode", "bias", "estimator", "category_map"],
-      "devices": ["cpu"],
-      "note": "lane M-GBDT (pass 3): a predict-only state made from a saved model's fields (old mojolearn._gbdt_host HostGBDT.__init__; its door old door host_tree_native_door host_tree_initialize_gbdt). NEW kind word 6 (gbdt/gbdt_member.mojo _KIND_HOST_MODEL): the member is kind 5 and imports the model its words carry, so the state is fitted at construction; gbdt/gbdt_schema.mojo gbdt_host_hook on `text` checks the fields in the door's order and words and packs them. HostGBDT.from_file (the archive reader) is lane S1's (mojolearn_model_load); digest_ is lane M-DIGEST's.",
+      "doc": "Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model.",
+      "signature": ["*", "loss", "text", "n_features_in", "approx_dim", "n_classes", "numeric_mode", "bias", "estimator", "category_map", "device"],
+      "note": "2026-12-17 (one name per feature; Andrew: 'only difference should be device=gpu device=cpu'): replaces the deleted HostGBDT and HostGBDT.from_file. NEW kind word 6 (gbdt/gbdt_member.mojo _KIND_TEXT_MODEL): the member is the booster (kind 1) and imports the model its words carry, so the state is a fitted GradientBoosting at construction, routed on the column `device` names like any GradientBoosting (gbdt/member_route_rows_p3gbdt.mojo: no CPU forward); gbdt/gbdt_schema.mojo gbdt_text_model_hook on `text` checks the fields in the old door's order and words and packs them. HostGBDT.from_file is load_model of the same file (mojolearn_model_load, whose state is the saving class itself). digest_ is GradientBoosting's.",
+      "conformance_verify": {"construct": {"loss": "RMSE", "text": "PLACEHOLDER_SEE_NOTE", "n_features_in": 2, "approx_dim": 1}, "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}, "note": "see the verify lane identity.gbdt-from-text (core/schema/verify_lanes.d/cover2.json): a literal model text, every column"},
       "words": 1,
       "fixed": {"0": 6.0},
       "params": [
@@ -360,39 +364,8 @@
         {"name": "n_classes", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text."},
         {"name": "numeric_mode", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The numeric mode recorded with the model."},
         {"name": "bias", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|None", "doc": "The starting constant; must agree with the model text when given."},
-        {"name": "category_map", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|tuple|None", "doc": "The model's category_map_ (a model fitted with cat_features).", "note": "an ARRAY of the map's int64 words as float64 (exact below 2**53: doubt D2 of the lane's RESULT)."}
-      ],
-      "methods": [
-        {"name": "predict", "op": "PREDICT", "doc": "The raw scores of the saved model for the rows of `X`, computed on the CPU: float32, one row per row of X and approx_dim columns (one for a single-output loss; for MultiClass one per class but the last, whose score is fixed at zero; for MultiClassOneVsAll one per class; one per target for a multi-target loss). For a classification loss these are the scores before the link (the log-odds of a binary loss, the per-class scores before the softmax or sigmoid). Raises an error when X has another number of features than n_features_in_.", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "doc": "The class probabilities of the saved model for the rows of `X`, computed on the CPU, the same values GradientBoosting.predict_proba gives for the same model. A binary loss (Logloss or CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score). MultiClass gives float32 rows of n_classes_ columns that sum to 1 (the softmax over every class); MultiClassOneVsAll gives float32 rows of n_classes_ columns, each the sigmoid of its own score, so a row need not sum to 1. Any other loss has no probabilities and raises an error; use predict for its raw scores.", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "output_dtype_from_block": true, "note": "audit lane AUDIT-P3-M-GBDT: [n,c] as GradientBoosting's (a MultiClass model gives one column per class; the lane wrote [n,2]). 2026-12-15: its dtype as GradientBoosting's, float32 for a multi-output loss (gbdt/gbdt_member.mojo `_proba`). 2026-12-16: a MultiClass / MultiClassOneVsAll HostGBDT answers (it was refused by a flag no caller set); tests/native/gbdt_host_multiclass_check.mojo."}
-      ],
-      "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."},
-        {"name": "approx_dim_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64","doc": "Number of raw outputs per row."},
-        {"name": "n_classes_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "none_negative": true, "doc": "Number of classes; None for a regression model."},
-        {"name": "bias_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The starting constant."},
-        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "The model text."},
-        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "as": "F64", "doc": "The impurity-based feature importances of the saved model.", "note": "lane parity29: served by its block (it was c_pending): a HostGBDT made by HostGBDT.from_file holds the file's importances (ensemble/host_forest_admit.mojo `host_gbdt_from_file`, set after completion: gbdt/gbdt_member.mojo, the FEATURE_IMPORTANCES import after a fitted HostGBDT); one made from its text has none and the read by name refuses in Python's words, AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit) (gbdt/gbdt_member.mojo, the block read of _KIND_HOST). Was:audit lane AUDIT-P3-M-GBDT: Python's own refusal for a HostGBDT built from its text (old door host_tree_native_door), which every HostGBDT made by name is; the lane's text claimed Python computes them, which it does not (old mojolearn._gbdt_host). A file's importances come with mojolearn_model_load (MERGE NOTE)."},
-        {"name": "n_trees", "block": "FAMILY+4", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of trees in the model.", "note": "audit lane AUDIT-P3-M-GBDT: the column count of GB_BLOCK_LEAF_COUNTS (one count per tree of the model text: the 'trees' line the parse checks, which HostGBDT's `_arrays['n_trees']` reads)."},
-        {"name": "model_sha256", "block": "FAMILY+9", "text_block": true, "python_method": true, "shape": "scalar", "dtype": "text", "doc": "The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.", "note": "lane parity-classic: Python's zero-argument method model_sha256() (old mojolearn._gbdt_host; the door's old door host_tree_native_door `host_tree_hash`) as a python_method attribute: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_SHA, by name, built at the ask (was a c_pending method: a method's text output has no schema form)"},
-        {"name": "inference_engine", "constant_text": "sequential", "shape": "scalar", "dtype": "text", "doc": "Name of the prediction engine, 'sequential'.", "note": "audit lane AUDIT-P3-M-GBDT: old door host_tree_native_door."}
-      ]
-    },
-    {
-      "name": "HostGBDT.from_file",
-      "constructs": "HostGBDT",
-      "kind": 6,
-      "role": "regressor",
-      "predict_only": true,
-      "doc": "Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError.",
-      "devices": ["cpu"],
-      "note": "lane parity29: Python's classmethod HostGBDT.from_file(path) (old mojolearn._gbdt_host; the door's old door host_archive_native_door `host_archive_load`) as a named constructor (C56), as HostForest.from_file (core/schema/trees_extra.json). The core was written by lane parity-classic2 and its schema entry was not: ensemble/host_forest_admit.mojo `host_gbdt_from_file`, reached through `host_forest_serves` (family Gbdt, kind 6, this name; core/member_host_params.mojo `member_host_named_state`): the loss's refusals, the saving class looked up (KeyError for another), the old HostGBDT reader's checks, then a HostGBDT made by name from the file's fields with the file's feature importances set after.",
-      "conformance_verify": {"none": "A named constructor of HostGBDT that reads a model file written by GradientBoosting.save; HostGBDT itself has no lane (its schema entry says why), and this one reads a file no light fixture carries."},
-      "signature": ["path"],
-      "words": 1,
-      "fixed": {"0": 6.0},
-      "params": [
-        {"name": "path", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The saved model file."}
+        {"name": "category_map", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|tuple|None", "doc": "The model's category_map_ (a model fitted with cat_features).", "note": "an ARRAY of the map's int64 words as float64 (exact below 2**53: doubt D2 of the lane's RESULT)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model predicts: the CPU or a GPU (None: this library's own device)."}
       ],
       "methods": [],
       "attributes": []
