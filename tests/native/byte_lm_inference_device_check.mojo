@@ -95,7 +95,8 @@ def _next_after(token: Int) -> Int:
 
 
 def _model(length: Int = _LENGTH) raises -> Member:
-    """SmallByteLanguageModelTrainer.for_inference of the hand model (its shape's `length`), on this library's column."""
+    """SmallByteLanguageModelTrainer.for_inference of the hand model (its shape's `length`), on this library's
+    column."""
     var cfg = _config(length)
     var keys: List[String] = ["parameters", "shape"]
     var values = List[SchemaValue]()
@@ -204,6 +205,18 @@ def _logits_route(mut m: Member, label: String) raises:
                   lengths, label + " ragged logits")
     _check_next(_call(m, MEMBER_OP_TRANSFORM, _Q_NEXT, ids, 2, 4, lengths).ints(String("next")), ids, 2, 4, lengths,
                 label + " ragged next_bytes")
+    # audit w452a: a row of length 1 (its next byte picked at position 0, every later logit +0.0) beside a row that is
+    # whole, at a call length shorter than the shape's; one row alone, ragged at its full length
+    var short_ids = _ids(2, 3, 6)
+    var short_lengths: List[Int64] = [1, 3]
+    _check_logits(_call(m, MEMBER_OP_TRANSFORM, _Q_LOGITS, short_ids, 2, 3, short_lengths).f64(String("logits")),
+                  short_ids, 2, 3, short_lengths, label + " ragged logits, a row of length 1")
+    _check_next(_call(m, MEMBER_OP_TRANSFORM, _Q_NEXT, short_ids, 2, 3, short_lengths).ints(String("next")),
+                short_ids, 2, 3, short_lengths, label + " ragged next_bytes, a row of length 1")
+    var one_ids = _ids(1, 4, 7)
+    var one_length: List[Int64] = [4]
+    _check_next(_call(m, MEMBER_OP_TRANSFORM, _Q_NEXT, one_ids, 1, 4, one_length).ints(String("next")), one_ids, 1, 4,
+                one_length, label + " ragged next_bytes, one row")
     # and the whole batch again after the ragged calls (a mask left in a kept scratch would show here)
     _check_logits(_call(m, MEMBER_OP_TRANSFORM, _Q_LOGITS, ids, 2, 4, none).f64(String("logits")), ids, 2, 4, none,
                   label + " logits after the ragged calls")
@@ -253,7 +266,7 @@ def test_parameters_uploaded_once_per_model() raises:
     for _ in range(3):  # small-loop(three losses)
         _ = _call(m, MEMBER_OP_SCORE, _Q_EVALUATE, ids, _BATCH, _LENGTH + 1, none)
     var after_one = byte_inference_uploads() - before
-    require(after_one == per_model, String(after_one) + " uploads for one model's fourteen calls; want "
+    require(after_one == per_model, String(after_one) + " uploads for one model's calls; want "
             + String(per_model) + " (once per model)")
     var other = _model()
     _ = _call(other, MEMBER_OP_TRANSFORM, _Q_LOGITS, _ids(1, 4, 0), 1, 4, none)
