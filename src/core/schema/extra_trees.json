@@ -172,8 +172,8 @@
             "log_loss": 1
           },
           "refused": {
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented (no cuML counterpart; the exhaustive splitter it serves is the ensemble/ lane); 'gini', 'entropy' and its alias 'log_loss' are.",
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented (NOT_IMPLEMENTED.tsv row 7: MAE needs an order statistic per candidate, a different kernel shape); 'gini', 'entropy' and its alias 'log_loss' are."
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented (it has no cuML counterpart); 'gini', 'entropy' and its alias 'log_loss' are.",
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented (it needs an order statistic per split candidate); 'gini', 'entropy' and its alias 'log_loss' are."
           },
           "enum_text": "NotImplementedError: criterion={repr} is not implemented; 'gini', 'entropy' and its alias 'log_loss' are.",
           "kind_texts": [
@@ -762,8 +762,8 @@
             "inverse_gaussian": 6
           },
           "refused": {
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented (no cuML counterpart; the exhaustive splitter it serves is the ensemble/ lane); 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented (NOT_IMPLEMENTED.tsv row 7: MAE needs an order statistic per candidate, a different kernel shape); 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented (it has no cuML counterpart); 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented (it needs an order statistic per split candidate); 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."
           },
           "enum_text": "NotImplementedError: criterion={repr} is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
           "kind_texts": [
