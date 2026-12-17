@@ -40,6 +40,11 @@ from randstreams.stream import rs_stream, rs_integer_at
 #: address is never this negative); then the number of seeds, then the seeds
 comptime SEED_KEY_MARK: Float64 = -7.0e300
 
+#: the meta member's family query (op PREDICT with MEMBER_FAMILY_QUERY, after its META_QUERY_SET_ESTIMATORS = 40): the
+#: fit that follows is the caller's own, so its nested fits take their seeds from the streams themselves
+#: (`SeedSource.top`); core/member_state_ops.mojo `_seed_fit` asks it, on the calling thread, before that fit
+comptime SEED_QUERY_TOP = 41
+
 
 struct SeedFitWords(Copyable, Movable):
     """THE SEED OF ONE FIT (module note, THE WORDS): the words the nested estimator's plan holds at the places its seeds
