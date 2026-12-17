@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 28452
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_member_abi.mojo 
-    PASS [ 2.840 ] test_member_abi
+    PASS [ 12.354 ] test_member_abi
 --------
-Summary [ 2.840 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

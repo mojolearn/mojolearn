@@ -1,11 +1,11 @@
 check: xtrees_zero_cover_check
 own_sha256: 2fe7cc5745d925fdaea0df3ff9bbdc343f51d77a17d15143d0a43485df05b3d3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 PASS zero-cover TreeSHAP 0 1073741824
 

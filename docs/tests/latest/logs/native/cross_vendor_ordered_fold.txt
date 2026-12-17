@@ -1,15 +1,15 @@
 check: cross_vendor_ordered_fold
 own_sha256: 96296a4a53d286dab778aec7d93c02203a62266aaf918e06d119e78a990242d7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_ordered_fold.mojo 
-    PASS [ 14.799 ] test_cross_vendor_ordered_fold
+    PASS [ 18.098 ] test_cross_vendor_ordered_fold
 --------
-Summary [ 14.799 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.098 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,22 +1,22 @@
 check: linear_boundary_contracts
 own_sha256: 059fdce388938979c18ec13ed0e8747e664c9c38453bc67ea2f4dd95bcdef3e2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_linear_boundary_contracts.mojo 
-    PASS [ 0.996 ] test_prediction_spans
-    PASS [ 10.973 ] test_fit_spans
-    PASS [ 10.971 ] test_ridge_spans
-    PASS [ 2.424 ] test_plans
-    PASS [ 0.566 ] test_host_ownership
-    PASS [ 2.204 ] test_device_ownership
+    PASS [ 4.564 ] test_prediction_spans
+    PASS [ 5.197 ] test_fit_spans
+    PASS [ 6.229 ] test_ridge_spans
+    PASS [ 3.890 ] test_plans
+    PASS [ 0.937 ] test_host_ownership
+    PASS [ 0.475 ] test_device_ownership
     PASS [ 0.008 ] test_upload_failure
-    PASS [ 1.291 ] test_ridge_requests
+    PASS [ 1.302 ] test_ridge_requests
 --------
-Summary [ 29.437 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 22.606 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

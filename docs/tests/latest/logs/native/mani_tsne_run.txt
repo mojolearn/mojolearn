@@ -1,15 +1,15 @@
 check: mani_tsne_run
 own_sha256: f45ebdd05301d77368401428c30b7f1a6cb39500bc49f78feb9c0c2334b8ed68
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mani_tsne_run.mojo 
-    PASS [ 6.415 ] test_fixtures
+    PASS [ 8.246 ] test_fixtures
 --------
-Summary [ 6.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

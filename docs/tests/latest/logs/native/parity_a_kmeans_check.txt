@@ -1,15 +1,15 @@
 check: parity_a_kmeans_check
 own_sha256: afe5b7eeec92f6241f54726e8c1888d2443bda8b337bbcfaa3082e930e9ad5a1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_kmeans_check.mojo 
-    PASS [ 2.891 ] test_kmeans_metric_code_refusal
+    PASS [ 3.394 ] test_kmeans_metric_code_refusal
 --------
-Summary [ 2.891 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

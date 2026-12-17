@@ -1,20 +1,20 @@
 check: survival_cox_check
 own_sha256: 9e212c17022e9814c33c0558e6fae5949721517e47dc68fd9b6705c9de5fe29b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_survival_cox_check.mojo 
-    PASS [ 0.019 ] test_tails
-    PASS [ 0.115 ] test_cox_step_at_zero
-    PASS [ 0.005 ] test_cox_ties
-    PASS [ 0.578 ] test_cox_large_tie_group
-    PASS [ 0.012 ] test_pairs
+    PASS [ 0.022 ] test_tails
+    PASS [ 0.113 ] test_cox_step_at_zero
+    PASS [ 0.004 ] test_cox_ties
+    PASS [ 0.322 ] test_cox_large_tie_group
+    PASS [ 0.014 ] test_pairs
     PASS [ 0.004 ] test_censoring_estimate
 --------
-Summary [ 0.735 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.482 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

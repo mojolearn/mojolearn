@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_transformer_ops_program.mojo 
-    PASS [ 7.084 ] test_transformer_ops_program
+    PASS [ 1.194 ] test_transformer_ops_program
 --------
-Summary [ 7.084 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.194 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

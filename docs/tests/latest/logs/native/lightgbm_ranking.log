@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_lightgbm_ranking.mojo 
-    PASS [ 0.129 ] test_grouped_derivatives_and_query_metric
-    PASS [ 0.005 ] test_perfect_ranking_has_exactly_unit_ndcg
-    PASS [ 0.014 ] test_metric_cutoff_is_independent_of_training_cutoff
-    PASS [ 0.025 ] test_cutoff_and_stable_ties
-    PASS [ 0.005 ] test_saturated_softmax_and_zero_relevance
-    PASS [ 0.017 ] test_query_softmax_weighted_targets_and_empty_query
-    PASS [ 0.010 ] test_query_softmax_large_weights_have_a_finite_normalized_loss
+    PASS [ 0.149 ] test_grouped_derivatives_and_query_metric
+    PASS [ 0.006 ] test_perfect_ranking_has_exactly_unit_ndcg
+    PASS [ 0.017 ] test_metric_cutoff_is_independent_of_training_cutoff
+    PASS [ 0.029 ] test_cutoff_and_stable_ties
+    PASS [ 0.006 ] test_saturated_softmax_and_zero_relevance
+    PASS [ 0.020 ] test_query_softmax_weighted_targets_and_empty_query
+    PASS [ 0.016 ] test_query_softmax_large_weights_have_a_finite_normalized_loss
 --------
-Summary [ 0.208 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.246 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

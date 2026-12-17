@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_residual_dropout.mojo 
-    PASS [ 40.511 ] test_residual_dropout_relations
+    PASS [ 26.067 ] test_residual_dropout_relations
 --------
-Summary [ 40.511 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.067 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

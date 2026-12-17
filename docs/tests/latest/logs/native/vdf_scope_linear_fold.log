@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_linear_fold.mojo 
-    PASS [ 32.536 ] test_host_fixtures
+    PASS [ 6.301 ] test_host_fixtures
 --------
-Summary [ 32.536 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.301 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

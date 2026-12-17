@@ -14,7 +14,7 @@ seed 7, treeid 0, sample_offset 0, 4096 parent nodes per shape
 LIVENESS: k == n == 28 row is exactly 28, the sampler is reached.
 
 Running 1 tests for bin/tsgen/ts_ensemble_sibling_column_overlap_check.mojo 
-    PASS [ 443.903 ] test_sibling_column_overlap_check
+    PASS [ 1570.752 ] test_sibling_column_overlap_check
 --------
-Summary [ 443.903 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1570.752 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

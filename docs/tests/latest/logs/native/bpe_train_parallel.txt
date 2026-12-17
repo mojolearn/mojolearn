@@ -1,20 +1,22 @@
 check: bpe_train_parallel
-own_sha256: 2fe1dbcdf91b27b72d68b25c1b750202357b4182bc32f28929f972835fc88264
+own_sha256: b20dda83597f2efaf10d5881fcc48b02eb4eda5fd60d91677a8b57adab978169
 rc: 0
-seconds: 1
-cases: 6
+seconds: 15
+cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 32768
 --- first error ---
 
-Running 6 tests for bin/tsgen/ts_bpe_train_parallel.mojo 
-    PASS [ 1010.206 ] test_every_split_gives_the_stated_vocabulary
-    PASS [ 52.921 ] test_the_order_of_documents_does_not_matter
-    PASS [ 1.199 ] test_the_reversed_tie_break_changes_a_corpus_that_ties
-    PASS [ 0.861 ] test_a_document_may_be_cut_where_part_cut_says
-    PASS [ 0.092 ] test_no_cut_falls_after_a_whitespace_character
-    PASS [ 1.994 ] test_equal_hashes_do_not_join_two_pre_tokens
+Running 8 tests for bin/tsgen/ts_bpe_train_parallel.mojo 
+    PASS [ 8314.912 ] test_every_split_gives_the_stated_vocabulary
+    PASS [ 274.495 ] test_the_order_of_documents_does_not_matter
+    PASS [ 11.323 ] test_the_reversed_tie_break_changes_a_corpus_that_ties
+    PASS [ 0.872 ] test_a_document_may_be_cut_where_part_cut_says
+    PASS [ 0.097 ] test_no_cut_falls_after_a_whitespace_character
+    PASS [ 1.941 ] test_equal_hashes_do_not_join_two_pre_tokens
+    PASS [ 5627.395 ] test_a_word_in_parts_merges_where_one_walk_merges
+    PASS [ 22.015 ] test_hand_values_of_one_repeated_letter
 --------
-Summary [ 1067.276 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 14253.052 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

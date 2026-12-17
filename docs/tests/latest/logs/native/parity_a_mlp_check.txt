@@ -1,7 +1,7 @@
 check: parity_a_mlp_check
 own_sha256: 133c4371a84737d653ace16235ab98ad206f91631c421f8ec7dd486fdef632b0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_mlp_check.mojo 
-    PASS [ 8.387 ] test_mlp_checkpoint_counters
+    PASS [ 2.641 ] test_mlp_checkpoint_counters
 --------
-Summary [ 8.387 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.641 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,23 +1,23 @@
 check: pkpd_check
 own_sha256: f0eb3f9f38321def2f2b1d545a283414c5e588398e0025e91ddf22471c8edf52
 rc: 0
-seconds: 1
+seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_pkpd_check.mojo 
-    PASS [ 0.034 ] test_expm_rotation_and_nilpotent
-    PASS [ 0.079 ] test_expm_against_float64_taylor
+    PASS [ 0.042 ] test_expm_rotation_and_nilpotent
+    PASS [ 0.077 ] test_expm_against_float64_taylor
     PASS [ 0.007 ] test_expm_affine_scalar
-    PASS [ 0.053 ] test_three_compartment_bolus_matches_exponential
-    PASS [ 7.249 ] test_three_compartment_steady_state_equals_repeated_doses
-    PASS [ 0.006 ] test_lag_and_reset
-    PASS [ 0.495 ] test_ode_solvers_match_exact_linear
-    PASS [ 0.136 ] test_michaelis_menten_rk45_and_bdf_agree
-    PASS [ 0.370 ] test_iterated_steady_state_matches_closed_form
+    PASS [ 0.049 ] test_three_compartment_bolus_matches_exponential
+    PASS [ 0.208 ] test_three_compartment_steady_state_equals_repeated_doses
+    PASS [ 0.004 ] test_lag_and_reset
+    PASS [ 0.462 ] test_ode_solvers_match_exact_linear
+    PASS [ 0.134 ] test_michaelis_menten_rk45_and_bdf_agree
+    PASS [ 0.347 ] test_iterated_steady_state_matches_closed_form
 --------
-Summary [ 8.432 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 1.334 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

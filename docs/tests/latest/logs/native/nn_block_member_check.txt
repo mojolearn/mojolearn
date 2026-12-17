@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_block_member_check.mojo 
-    PASS [ 0.774 ] test_nn_block_member_check
+    PASS [ 10.823 ] test_nn_block_member_check
 --------
-Summary [ 0.774 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.823 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

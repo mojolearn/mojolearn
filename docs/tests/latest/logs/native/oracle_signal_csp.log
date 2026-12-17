@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_oracle_signal_csp.mojo 
-    PASS [ 1.202 ] test_signal_csp_by_hand
-    PASS [ 89.077 ] test_signal_csp_oracle
+    PASS [ 4.594 ] test_signal_csp_by_hand
+    PASS [ 382.502 ] test_signal_csp_oracle
 --------
-Summary [ 90.280 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 387.097 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

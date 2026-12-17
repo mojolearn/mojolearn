@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_native_array_layout_check.mojo 
-    PASS [ 5.540 ] test_layout
-    PASS [ 7.984 ] test_dtype
-    PASS [ 3.395 ] test_dtype_refusal
-    PASS [ 8.383 ] test_layout_refusal
+    PASS [ 16.495 ] test_layout
+    PASS [ 0.747 ] test_dtype
+    PASS [ 0.250 ] test_dtype_refusal
+    PASS [ 0.865 ] test_layout_refusal
 --------
-Summary [ 25.303 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 18.359 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

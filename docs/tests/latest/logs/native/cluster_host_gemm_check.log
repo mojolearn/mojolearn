@@ -10,7 +10,7 @@
 PASS cluster host_gemm_check
 
 Running 1 tests for bin/tsgen/ts_cluster_host_gemm_check.mojo 
-    PASS [ 161.850 ] test_host_gemm
+    PASS [ 452.596 ] test_host_gemm
 --------
-Summary [ 161.850 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 452.596 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gbdt_heldout_loss_bits.mojo 
-    PASS [ 5.435 ] test_gbdt_heldout_loss_bits
+    PASS [ 0.380 ] test_gbdt_heldout_loss_bits
 --------
-Summary [ 5.435 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.380 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

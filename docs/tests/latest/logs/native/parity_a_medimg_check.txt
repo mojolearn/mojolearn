@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_medimg_check.mojo 
-    PASS [ 12.352 ] test_confusion_rates
-    PASS [ 0.019 ] test_metric_names
+    PASS [ 2.720 ] test_confusion_rates
+    PASS [ 0.021 ] test_metric_names
 --------
-Summary [ 12.371 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.742 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

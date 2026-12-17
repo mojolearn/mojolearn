@@ -1,16 +1,16 @@
 check: newton_walker_check
 own_sha256: 7d621958f3c8bf93287ba6b128c9aba32fd96cfe7e959d0a05beecad3ad2cddd
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 newton walker check: quadratic, cliff backtracking, no-backtracking control, shortcut+regularize, BLOCKED Hessian at rowSize 2/3/6 + 2 sabotages -- all match
 
 Running 1 tests for bin/tsgen/ts_newton_walker_check.mojo 
-    PASS [ 0.129 ] test_newton_walker
+    PASS [ 0.138 ] test_newton_walker
 --------
-Summary [ 0.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.138 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

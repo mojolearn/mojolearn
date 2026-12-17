@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_unicode_nfc_check.mojo 
-    PASS [ 19.672 ] test_unicode_nfc
+    PASS [ 13.480 ] test_unicode_nfc
 --------
-Summary [ 19.672 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.480 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

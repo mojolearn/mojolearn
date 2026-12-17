@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_msel_split_stratified_res.mojo 
-    PASS [ 19.410 ] test_stratified_res
+    PASS [ 0.371 ] test_stratified_res
 --------
-Summary [ 19.410 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.371 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

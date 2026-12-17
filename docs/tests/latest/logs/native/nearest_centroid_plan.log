@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_nearest_centroid_plan.mojo 
-    PASS [ 4.634 ] test_offsets
-    PASS [ 2.426 ] test_prior
-    PASS [ 0.873 ] test_refusal
-    PASS [ 0.433 ] test_code_shape_refusal
+    PASS [ 12.990 ] test_offsets
+    PASS [ 6.952 ] test_prior
+    PASS [ 4.003 ] test_refusal
+    PASS [ 4.807 ] test_code_shape_refusal
 --------
-Summary [ 8.367 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 28.753 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

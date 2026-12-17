@@ -1,20 +1,20 @@
 
 Running 15 tests for bin/tslink-inc/native/parity_b_xcluster_check.mojo 
-    PASS [ 1.002 ] test_som_defaults
-    PASS [ 4.294 ] test_som_attributes
-    PASS [ 5.215 ] test_som_options
-    PASS [ 0.425 ] test_som_seed
-    PASS [ 0.717 ] test_som_refusals
-    PASS [ 4.465 ] test_flowsom_planted
-    PASS [ 0.338 ] test_flowsom_options
-    PASS [ 0.092 ] test_harmony_defaults
-    PASS [ 327.921 ] test_harmony_attributes
-    PASS [ 117.405 ] test_harmony_correction
-    PASS [ 50.076 ] test_harmony_covariates
-    PASS [ 202.306 ] test_harmony_seed
-    PASS [ 0.528 ] test_harmony_refusals
-    PASS [ 0.238 ] test_harmony_input_refusals
-    PASS [ 137.565 ] test_harmony_reference
+    PASS [ 1.186 ] test_som_defaults
+    PASS [ 2.383 ] test_som_attributes
+    PASS [ 1.741 ] test_som_options
+    PASS [ 0.417 ] test_som_seed
+    PASS [ 0.272 ] test_som_refusals
+    PASS [ 2.492 ] test_flowsom_planted
+    PASS [ 0.372 ] test_flowsom_options
+    PASS [ 0.118 ] test_harmony_defaults
+    PASS [ 308.681 ] test_harmony_attributes
+    PASS [ 101.863 ] test_harmony_correction
+    PASS [ 46.975 ] test_harmony_covariates
+    PASS [ 152.798 ] test_harmony_seed
+    PASS [ 0.494 ] test_harmony_refusals
+    PASS [ 0.196 ] test_harmony_input_refusals
+    PASS [ 116.110 ] test_harmony_reference
 --------
-Summary [ 852.594 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 736.104 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

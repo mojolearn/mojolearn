@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_labels_accuracy.mojo 
-    PASS [ 9.129 ] test_score
-    PASS [ 1.297 ] test_edge
+    PASS [ 31.012 ] test_score
+    PASS [ 7.755 ] test_edge
 --------
-Summary [ 10.426 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 38.768 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

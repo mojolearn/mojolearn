@@ -1,15 +1,15 @@
 check: conformal_suite_check
 own_sha256: 67a4e9763d85dc0cdb0d025fa59a0d79416605c9c0793e4c020840e8b14a595c
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_conformal_suite_check.mojo 
-    PASS [ 11.681 ] test_conformal
+    PASS [ 35.648 ] test_conformal
 --------
-Summary [ 11.681 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 35.648 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

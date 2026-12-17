@@ -1,15 +1,15 @@
 check: core_stratified_group_fp64
 own_sha256: 206e944bd679f26ac35f4e11654b614d1ceba2bf9e5adfe3d661fe495b39e33f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_stratified_group_fp64.mojo 
-    PASS [ 15.313 ] test_plan
+    PASS [ 7.891 ] test_plan
 --------
-Summary [ 15.313 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.891 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

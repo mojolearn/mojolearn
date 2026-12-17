@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_gp_fingerprint_kernels.mojo 
-    PASS [ 0.005 ] test_cells
-    PASS [ 0.221 ] test_dense_equals_bits
-    PASS [ 4.603 ] test_matrix_diag_gradient
-    PASS [ 0.028 ] test_rebuild_and_refusals
+    PASS [ 0.004 ] test_cells
+    PASS [ 0.222 ] test_dense_equals_bits
+    PASS [ 2.223 ] test_matrix_diag_gradient
+    PASS [ 0.021 ] test_rebuild_and_refusals
 --------
-Summary [ 4.857 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 2.471 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

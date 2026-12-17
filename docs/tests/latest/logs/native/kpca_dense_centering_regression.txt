@@ -1,11 +1,11 @@
 check: kpca_dense_centering_regression
 own_sha256: c6ca995556a8da7a93fa2cebaad4fee086add5f91737d0694218b4fba4d8c6ca
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 KPCA_REGRESSION canaries=pass source=2x2 columns= 1.5 3.0
 KPCA_REGRESSION total_extent=1 observed= 2.25  expected_scalar=2.25
@@ -13,7 +13,7 @@ KPCA_REGRESSION centered= 0.25 -0.25 -0.25 0.25  expected=0.25,-0.25,-0.25,0.25
 KPCA_REGRESSION independent_mean_and_centering=pass
 
 Running 1 tests for bin/tsgen/ts_kpca_dense_centering_regression.mojo 
-    PASS [ 0.210 ] test_kpca_dense_centering_regression
+    PASS [ 0.209 ] test_kpca_dense_centering_regression
 --------
-Summary [ 0.210 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.209 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

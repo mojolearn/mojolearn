@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_pg.mojo 
-    PASS [ 8.001 ] test_nn_pg
+    PASS [ 5.206 ] test_nn_pg
 --------
-Summary [ 8.001 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

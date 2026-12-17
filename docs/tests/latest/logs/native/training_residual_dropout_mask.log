@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_training_residual_dropout_mask.mojo 
-    PASS [ 3.344 ] test_cases
+    PASS [ 19.350 ] test_cases
 --------
-Summary [ 3.344 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.350 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

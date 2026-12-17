@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_stats2_check_suite.mojo 
-    PASS [ 82.658 ] test_conformal_causal_mixed_models
+    PASS [ 137.954 ] test_conformal_causal_mixed_models
 --------
-Summary [ 82.658 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 137.954 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: gp_normalization
 own_sha256: f07b39651aacb3b2be2d545153a621fec1c0aaa00efba2f2eacfb1a547e00084
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 35840
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_normalization.mojo 
-    PASS [ 1.240 ] test_gp_normalization
+    PASS [ 18.287 ] test_gp_normalization
 --------
-Summary [ 1.240 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.287 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

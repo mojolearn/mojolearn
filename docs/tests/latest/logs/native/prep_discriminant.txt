@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_discriminant.mojo 
-    PASS [ 24.752 ] test_lda
-    PASS [ 19.453 ] test_qda
-    PASS [ 7.422 ] test_priors
-    PASS [ 51.599 ] test_solvers_and_shrinkage
+    PASS [ 6.798 ] test_lda
+    PASS [ 4.875 ] test_qda
+    PASS [ 1.222 ] test_priors
+    PASS [ 11.244 ] test_solvers_and_shrinkage
 --------
-Summary [ 103.228 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 24.139 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

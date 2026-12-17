@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_dbscan_state.mojo 
-    PASS [ 1.725 ] test_dbscan_state
+    PASS [ 11.840 ] test_dbscan_state
 --------
-Summary [ 1.725 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.840 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gbdt_tree_metadata.mojo 
-    PASS [ 15.055 ] test_cases
+    PASS [ 3.289 ] test_cases
 --------
-Summary [ 15.055 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.289 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

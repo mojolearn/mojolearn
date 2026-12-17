@@ -1,15 +1,15 @@
 check: arena_state
 own_sha256: 478d62cbc09db5218833255bf28bb9e86aeeb51c2b1a238ba266cf8981ab966e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29516
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_arena_state.mojo 
-    PASS [ 11.006 ] test_arena_state
+    PASS [ 2.115 ] test_arena_state
 --------
-Summary [ 11.006 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.115 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

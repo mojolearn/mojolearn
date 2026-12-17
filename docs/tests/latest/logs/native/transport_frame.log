@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_transport_frame.mojo 
-    PASS [ 1.912 ] test_fixture
-    PASS [ 197.805 ] test_archive
+    PASS [ 3.940 ] test_fixture
+    PASS [ 404.071 ] test_archive
 --------
-Summary [ 199.718 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 408.012 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

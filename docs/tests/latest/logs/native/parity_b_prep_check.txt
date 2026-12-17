@@ -1,24 +1,24 @@
 check: parity_b_prep_check
 own_sha256: 7fb779176c938018bd045da7aa62da2abf8f5a932e02c4d6096c64125700e1d6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 17
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
-    PASS [ 3.906 ] test_variance_threshold
-    PASS [ 1.003 ] test_select_k_best
-    PASS [ 0.433 ] test_spline_partition_of_unity
-    PASS [ 55.827 ] test_power_round_trip
-    PASS [ 0.978 ] test_quantile_unit_interval
-    PASS [ 0.495 ] test_kbins_uniform_ordinal
-    PASS [ 1.013 ] test_simple_imputer_mean
-    PASS [ 22.771 ] test_iterative_imputer
-    PASS [ 1.237 ] test_gaussian_nb
-    PASS [ 4.729 ] test_categorical_nb_partial
-    PASS [ 7.931 ] test_scores_are_accuracy
-    PASS [ 2.442 ] test_lda_fit_transform
+    PASS [ 1.532 ] test_variance_threshold
+    PASS [ 3.425 ] test_select_k_best
+    PASS [ 1.026 ] test_spline_partition_of_unity
+    PASS [ 287.497 ] test_power_round_trip
+    PASS [ 3.746 ] test_quantile_unit_interval
+    PASS [ 1.905 ] test_kbins_uniform_ordinal
+    PASS [ 4.487 ] test_simple_imputer_mean
+    PASS [ 100.611 ] test_iterative_imputer
+    PASS [ 13.728 ] test_gaussian_nb
+    PASS [ 11.910 ] test_categorical_nb_partial
+    PASS [ 21.577 ] test_scores_are_accuracy
+    PASS [ 11.091 ] test_lda_fit_transform
 --------
-Summary [ 106.646 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 469.987 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

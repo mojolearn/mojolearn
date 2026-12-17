@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_linear_owner.mojo 
-    PASS [ 2.165 ] test_fixtures
+    PASS [ 4.981 ] test_fixtures
 --------
-Summary [ 2.165 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.981 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

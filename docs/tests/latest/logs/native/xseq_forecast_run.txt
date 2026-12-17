@@ -1,15 +1,15 @@
 check: xseq_forecast_run
-own_sha256: 1348e2289df9ff06eaec7acef19ebe0fb40e361456eb43215490d420922beb58
+own_sha256: eba2991395a1c80891eab2c5526d051879be83df88f45383f0de77bb4d0afa22
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xseq_forecast_run.mojo 
-    PASS [ 10.745 ] test_cases
+    PASS [ 5.377 ] test_cases
 --------
-Summary [ 10.745 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.377 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

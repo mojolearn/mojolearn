@@ -1,19 +1,19 @@
 check: oracle_tokenizer
 own_sha256: cd0ff2a81b09b1c9f05a0f787a19a787af486a158ccbaaeb7c40a1e724d70ecf
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_oracle_tokenizer.mojo 
-    PASS [ 0.175 ] test_bpe_hand_vocabulary
-    PASS [ 0.398 ] test_bpe_round_trip
-    PASS [ 8.138 ] test_bpe_training_by_hand
-    PASS [ 0.462 ] test_bpe_training_order_free
-    PASS [ 0.501 ] test_bpe_save_load_equals_continue
+    PASS [ 15.384 ] test_bpe_hand_vocabulary
+    PASS [ 0.423 ] test_bpe_round_trip
+    PASS [ 1.509 ] test_bpe_training_by_hand
+    PASS [ 0.764 ] test_bpe_training_order_free
+    PASS [ 11.079 ] test_bpe_save_load_equals_continue
 --------
-Summary [ 9.678 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 29.161 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

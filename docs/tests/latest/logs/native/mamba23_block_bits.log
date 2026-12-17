@@ -6,8 +6,8 @@ MAMBA23_BITS m3_base_b3_l4_d64 digest 6538667904596569363
 MAMBA23_BITS m3_base_b1_l65_d64 digest 3872673350742692436
 
 Running 2 tests for bin/tsgen/ts_mamba23_block_bits.mojo 
-    PASS [ 280.912 ] test_mamba2_block_bits
-    PASS [ 86.448 ] test_mamba3_block_bits
+    PASS [ 185.155 ] test_mamba2_block_bits
+    PASS [ 45.128 ] test_mamba3_block_bits
 --------
-Summary [ 367.360 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 230.283 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

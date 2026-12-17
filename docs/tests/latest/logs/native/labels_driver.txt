@@ -5,20 +5,20 @@ seconds: 0
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
-    PASS [ 22.271 ] test_encode
-    PASS [ 23.987 ] test_refusal
-    PASS [ 1.520 ] test_weights
-    PASS [ 1.689 ] test_stat
-    PASS [ 1.680 ] test_gather
-    PASS [ 0.440 ] test_argmax_f32
-    PASS [ 0.632 ] test_argmax_f64
-    PASS [ 5.792 ] test_ratio
-    PASS [ 4.613 ] test_fsum
-    PASS [ 1.399 ] test_large
-    PASS [ 1.670 ] test_wire
-    PASS [ 7.564 ] test_concurrent
+    PASS [ 7.241 ] test_encode
+    PASS [ 2.608 ] test_refusal
+    PASS [ 3.594 ] test_weights
+    PASS [ 0.827 ] test_stat
+    PASS [ 2.370 ] test_gather
+    PASS [ 0.632 ] test_argmax_f32
+    PASS [ 0.423 ] test_argmax_f64
+    PASS [ 3.735 ] test_ratio
+    PASS [ 3.801 ] test_fsum
+    PASS [ 1.292 ] test_large
+    PASS [ 3.701 ] test_wire
+    PASS [ 4.006 ] test_concurrent
 --------
-Summary [ 73.263 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 34.235 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

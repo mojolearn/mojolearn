@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_sklearn_quality.mojo 
-    PASS [ 34.132 ] test_decision_trees
+    PASS [ 24.829 ] test_decision_trees
 --------
-Summary [ 34.132 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

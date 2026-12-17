@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_neighbors_kde_run.mojo 
-    PASS [ 8.628 ] test_fixtures
+    PASS [ 4.581 ] test_fixtures
 --------
-Summary [ 8.628 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.581 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

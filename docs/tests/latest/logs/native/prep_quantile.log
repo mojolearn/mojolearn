@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_quantile.mojo 
-    PASS [ 21.359 ] test_quantile
+    PASS [ 8.422 ] test_quantile
 --------
-Summary [ 21.359 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.422 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

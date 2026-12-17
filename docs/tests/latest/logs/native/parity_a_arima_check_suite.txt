@@ -1,15 +1,15 @@
 check: parity_a_arima_check_suite
-own_sha256: 160cbac966b3ee2aa00f515b9a453d0f936e9ea6a168e09615c4745f04be60e1
+own_sha256: fa68b8e6b393b46a7f5339fe4597c73b09756e9f6b15c0cce250579b3f92e656
 rc: 0
-seconds: 3
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_arima_check_suite.mojo 
-    PASS [ 2783.404 ] test_arima
+    PASS [ 1174.210 ] test_arima
 --------
-Summary [ 2783.404 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1174.210 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

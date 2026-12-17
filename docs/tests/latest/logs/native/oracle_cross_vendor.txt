@@ -1,16 +1,16 @@
 check: oracle_cross_vendor
 own_sha256: 988ee9ff781cb19046c45cd3940fca71f1ab9027d18a522886b79ed835ab1448
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_oracle_cross_vendor.mojo 
-    PASS [ 0.329 ] test_cross_vendor_oracle
+    PASS [ 0.587 ] test_cross_vendor_oracle
     PASS [ 0.001 ] test_protocol_constant
 --------
-Summary [ 0.329 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.588 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

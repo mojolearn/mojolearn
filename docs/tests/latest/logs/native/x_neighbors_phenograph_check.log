@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_x_neighbors_phenograph_check.mojo 
-    PASS [ 0.135 ] test_jaccard_graph_hand_checked
-    PASS [ 0.016 ] test_size_cut
-    PASS [ 0.262 ] test_fit_two_blobs
+    PASS [ 0.130 ] test_jaccard_graph_hand_checked
+    PASS [ 0.015 ] test_size_cut
+    PASS [ 2.291 ] test_fit_two_blobs
 --------
-Summary [ 0.414 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2.437 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

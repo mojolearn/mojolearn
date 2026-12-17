@@ -1,17 +1,17 @@
 check: x_cnn_gemm_host_check
 own_sha256: 23e72593204a36a9fc793905f15eb0841765bc6346ce5ab1b444be12b85716bc
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 34816
 --- first error ---
   5719 tiny: fixture separates the flushed chain from the unflushed (675 cells)
 gemm_host_check: PASS (648 cases equal gemm_oracle bit for bit)
 
 Running 1 tests for bin/tsgen/ts_x_cnn_gemm_host_check.mojo 
-    PASS [ 692.041 ] test_gemm_host
+    PASS [ 1174.701 ] test_gemm_host
 --------
-Summary [ 692.041 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1174.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

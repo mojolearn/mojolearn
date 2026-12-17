@@ -1,15 +1,15 @@
 check: medimg_registration
-own_sha256: c3aa58f7f7bd0d9d3ca1276f22005d844edd5ac009f75ec4b3cbf5212d45c80b
+own_sha256: 344298111bce41bb7dc9f817eb28fe13e5f8c231f5821bb88b3c28ba54cc9383
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_medimg_registration.mojo 
-    PASS [ 81.417 ] test_medimg_registration
+    PASS [ 124.741 ] test_medimg_registration
 --------
-Summary [ 81.417 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 124.741 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

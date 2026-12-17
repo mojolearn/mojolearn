@@ -1,20 +1,20 @@
 check: x_neighbors_leiden_check
 own_sha256: 09431402a1bff8e75261ac5c8c3e4f7d4f0e9ed74156d3fd97d80bcba38671e9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 33792
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_x_neighbors_leiden_check.mojo 
-    PASS [ 0.131 ] test_leiden_two_triangles
-    PASS [ 23.841 ] test_leiden_modularity_against_louvain
-    PASS [ 9.831 ] test_leiden_cpm_and_csr
-    PASS [ 2.823 ] test_leiden_rber_is_density_scaled_cpm
-    PASS [ 0.074 ] test_leiden_kl_two_triangles
-    PASS [ 11.046 ] test_leiden_kl_quality_of_labels
+    PASS [ 0.135 ] test_leiden_two_triangles
+    PASS [ 46.669 ] test_leiden_modularity_against_louvain
+    PASS [ 13.550 ] test_leiden_cpm_and_csr
+    PASS [ 5.616 ] test_leiden_rber_is_density_scaled_cpm
+    PASS [ 0.086 ] test_leiden_kl_two_triangles
+    PASS [ 30.079 ] test_leiden_kl_quality_of_labels
 --------
-Summary [ 47.748 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 96.137 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

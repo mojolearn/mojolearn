@@ -1,19 +1,19 @@
 check: doors_device_core
 own_sha256: 770080c9139d442fd1cc28946c2ba3f7e86ab2d5c680af4ce042bf5e63294111
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 34816
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_doors_device_core.mojo 
-    PASS [ 22.705 ] test_reduce_extremes
-    PASS [ 0.623 ] test_reduce_sums
-    PASS [ 8.468 ] test_stamp
-    PASS [ 0.274 ] test_sample_stamp
-    PASS [ 0.028 ] test_scope_thread
+    PASS [ 0.571 ] test_reduce_extremes
+    PASS [ 0.441 ] test_reduce_sums
+    PASS [ 6.018 ] test_stamp
+    PASS [ 0.385 ] test_sample_stamp
+    PASS [ 0.030 ] test_scope_thread
 --------
-Summary [ 32.101 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 7.448 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

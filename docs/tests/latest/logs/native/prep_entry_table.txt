@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_entry_table.mojo 
-    PASS [ 7.664 ] test_unpublished_then_published_cases
+    PASS [ 7.489 ] test_unpublished_then_published_cases
 --------
-Summary [ 7.664 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.489 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

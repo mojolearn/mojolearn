@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_logistic_contracts.mojo 
-    PASS [ 4.305 ] test_fold_pointer
-    PASS [ 4.182 ] test_valid_span
-    PASS [ 8.372 ] test_invalid_span
-    PASS [ 4.002 ] test_logistic_driver_fixture
-    PASS [ 3.608 ] test_logistic_fold_fixture
-    PASS [ 0.637 ] test_logistic_fixed_fixture
-    PASS [ 13.753 ] test_logistic_concurrent_fixture
-    PASS [ 1.430 ] test_logistic_route_fixture
+    PASS [ 9.019 ] test_fold_pointer
+    PASS [ 1.953 ] test_valid_span
+    PASS [ 3.229 ] test_invalid_span
+    PASS [ 1.271 ] test_logistic_driver_fixture
+    PASS [ 1.065 ] test_logistic_fold_fixture
+    PASS [ 1.084 ] test_logistic_fixed_fixture
+    PASS [ 6.996 ] test_logistic_concurrent_fixture
+    PASS [ 5.401 ] test_logistic_route_fixture
 --------
-Summary [ 40.293 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 30.022 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

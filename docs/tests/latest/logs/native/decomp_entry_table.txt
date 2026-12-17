@@ -1,15 +1,15 @@
 check: decomp_entry_table
 own_sha256: bcba89bcf7e8ac19f79741a6777b37180935dfa5b5c0f3a1640ac69a43299c51
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_decomp_entry_table.mojo 
-    PASS [ 3.546 ] test_unpublished_then_published_operations
+    PASS [ 9.031 ] test_unpublished_then_published_operations
 --------
-Summary [ 3.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.031 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

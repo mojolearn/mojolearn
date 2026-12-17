@@ -1,16 +1,16 @@
 check: transport_frame
 own_sha256: 5d05556ef67685f376abb60a40064ac186eff509a75fc007cf9b202f49171a1d
 rc: 0
-seconds: 0
+seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 32768
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_transport_frame.mojo 
-    PASS [ 1.912 ] test_fixture
-    PASS [ 197.805 ] test_archive
+    PASS [ 3.940 ] test_fixture
+    PASS [ 404.071 ] test_archive
 --------
-Summary [ 199.718 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 408.012 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

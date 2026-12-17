@@ -9,14 +9,14 @@ maxrss_kb: 34816
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_archive_repr.mojo 
-    PASS [ 7.583 ] test_empty
-    PASS [ 1.075 ] test_single
-    PASS [ 4.254 ] test_graph
-    PASS [ 4.218 ] test_file
-    PASS [ 0.850 ] test_file_cycle
-    PASS [ 0.636 ] test_failure_order
-    PASS [ 1.733 ] test_deep
-    PASS [ 10.563 ] test_invalid
+    PASS [ 3.852 ] test_empty
+    PASS [ 1.121 ] test_single
+    PASS [ 0.860 ] test_graph
+    PASS [ 1.065 ] test_file
+    PASS [ 0.845 ] test_file_cycle
+    PASS [ 0.635 ] test_failure_order
+    PASS [ 1.642 ] test_deep
+    PASS [ 4.805 ] test_invalid
 --------
-Summary [ 30.915 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 14.829 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

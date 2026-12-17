@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_statespace_kalman.mojo 
-    PASS [ 197.592 ] test_statespace_kalman
+    PASS [ 241.015 ] test_statespace_kalman
 --------
-Summary [ 197.592 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 241.015 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

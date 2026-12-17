@@ -1,20 +1,20 @@
 check: survival_check
 own_sha256: f2932f80f39432f8d43e8672356606234951e09c4fb04e110762d78469196404
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_survival_check.mojo 
-    PASS [ 0.001 ] test_normal_quantile
-    PASS [ 0.129 ] test_km_estimate_and_band
+    PASS [ 0.002 ] test_normal_quantile
+    PASS [ 0.147 ] test_km_estimate_and_band
     PASS [ 0.004 ] test_km_left_truncation
-    PASS [ 2.976 ] test_logrank_two_groups
-    PASS [ 4.757 ] test_logrank_three_groups
-    PASS [ 33.478 ] test_blocked_scans_many_times
+    PASS [ 9.197 ] test_logrank_two_groups
+    PASS [ 5.783 ] test_logrank_three_groups
+    PASS [ 22.415 ] test_blocked_scans_many_times
 --------
-Summary [ 41.348 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 37.551 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

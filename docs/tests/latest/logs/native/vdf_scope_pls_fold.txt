@@ -1,16 +1,16 @@
 check: vdf_scope_pls_fold
 own_sha256: 8d674596d113b7ee51342c5c76fa031abb6de9fd0d25222db1607f1b28178f8e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_vdf_scope_pls_fold.mojo 
-    PASS [ 18.619 ] test_host_fixtures
+    PASS [ 67.540 ] test_host_fixtures
     PASS [ 0.001 ] test_device_fixtures
 --------
-Summary [ 18.619 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 67.540 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

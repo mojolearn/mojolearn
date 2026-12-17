@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_kmeans_check.mojo 
-    PASS [ 2.891 ] test_kmeans_metric_code_refusal
+    PASS [ 3.394 ] test_kmeans_metric_code_refusal
 --------
-Summary [ 2.891 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

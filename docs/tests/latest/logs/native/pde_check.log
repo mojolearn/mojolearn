@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_pde_check.mojo 
-    PASS [ 11.496 ] test_pde
+    PASS [ 3.382 ] test_pde
 --------
-Summary [ 11.496 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.382 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

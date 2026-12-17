@@ -7,18 +7,18 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 31744
 --- first error ---
-    PASS [ 46.674 ] test_laplace_closer_than_focei_to_the_exact_marginal
-    PASS [ 27.420 ] test_laplace_tends_to_focei_as_omega_vanishes
+    PASS [ 44.681 ] test_laplace_closer_than_focei_to_the_exact_marginal
+    PASS [ 34.516 ] test_laplace_tends_to_focei_as_omega_vanishes
     PASS [ 0.007 ] test_eta_hessian_rule_pivoted_lu
     PASS [ 0.004 ] test_jacobi_eigenvalues
-    PASS [ 972.217 ] test_covariance_forms_agree_at_a_well_specified_estimate
-    PASS [ 958.640 ] test_laplace_recovers_known_parameters
-    PASS [ 20.630 ] test_three_compartment_values_and_gradients_against_rk4
-    PASS [ 0.229 ] test_three_compartment_hessian
-    PASS [ 888.376 ] test_three_compartment_gradients
-    PASS [ 1250.594 ] test_three_compartment_fit_descends
-    PASS [ 0.020 ] test_three_compartment_parameter_limit_refused
-    PASS [ 0.028 ] test_engine_queue_limit_refused_at_admission
+    PASS [ 1189.990 ] test_covariance_forms_agree_at_a_well_specified_estimate
+    PASS [ 1112.428 ] test_laplace_recovers_known_parameters
+    PASS [ 11.696 ] test_three_compartment_values_and_gradients_against_rk4
+    PASS [ 0.140 ] test_three_compartment_hessian
+    PASS [ 996.527 ] test_three_compartment_gradients
+    PASS [ 1625.833 ] test_three_compartment_fit_descends
+    PASS [ 0.011 ] test_three_compartment_parameter_limit_refused
+    PASS [ 0.033 ] test_engine_queue_limit_refused_at_admission
 --------
-Summary [ 8709.840 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
+Summary [ 8910.459 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
 

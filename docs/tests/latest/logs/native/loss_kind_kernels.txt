@@ -1,0 +1,16 @@
+check: loss_kind_kernels
+own_sha256: 619b7868bbb7ab5a49a7108729b0eef0530a10f8123324fb12c305111ac5b15c
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 32768
+--- first error ---
+PASS LOSS_KIND_KERNELS 14 kinds, six forms each
+
+Running 1 tests for bin/tsgen/ts_loss_kind_kernels.mojo 
+    PASS [ 5.013 ] test_loss_kind_kernels
+--------
+Summary [ 5.013 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

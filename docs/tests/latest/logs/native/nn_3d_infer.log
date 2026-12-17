@@ -1,12 +1,12 @@
-NN3D unit 0 digest 11936465899250676963 seconds 0.00023733800000000002
-NN3D unit 1 digest 1023087491693826531 seconds 7.78e-06
-NN3D unit 2 digest 7702773339363519225 seconds 1.266e-05
-NN3D unit 4 digest 9155055965454677283 seconds 4.8440000000000004e-05
-NN3D unit 3 digest 6171782340427023659 seconds 0.000114469
+NN3D unit 1 digest 1023087491693826531 seconds 1.5729e-05
+NN3D unit 2 digest 7702773339363519225 seconds 1.484e-05
+NN3D unit 0 digest 11936465899250676963 seconds 9.147900000000001e-05
+NN3D unit 3 digest 6171782340427023659 seconds 9.864900000000001e-05
+NN3D unit 4 digest 9155055965454677283 seconds 4.3100000000000004e-05
 PASS NN3D units 5
 
 Running 1 tests for bin/tsgen/ts_nn_3d_infer.mojo 
-    PASS [ 2.976 ] test_nn_3d_infer
+    PASS [ 1.161 ] test_nn_3d_infer
 --------
-Summary [ 2.976 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.161 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mani_decomp_repeat.mojo 
-    PASS [ 409.041 ] test_cases
+    PASS [ 898.851 ] test_cases
 --------
-Summary [ 409.041 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 898.851 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

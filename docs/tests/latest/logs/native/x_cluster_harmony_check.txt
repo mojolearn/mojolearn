@@ -1,19 +1,19 @@
 check: x_cluster_harmony_check
 own_sha256: 6767c1befd54b2b0b141230ff9d6bc6f40a0b25c6d28730dd07f9e86391fbf02
 rc: 0
-seconds: 1
+seconds: 2
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_x_cluster_harmony_check.mojo 
-    PASS [ 0.135 ] test_ridge_correction_by_hand
-    PASS [ 0.004 ] test_update_order_and_blocks
-    PASS [ 89.145 ] test_full_fit_invariants
-    PASS [ 31.149 ] test_lambda_estimation
-    PASS [ 40.057 ] test_reference_batch_stays
+    PASS [ 0.133 ] test_ridge_correction_by_hand
+    PASS [ 0.003 ] test_update_order_and_blocks
+    PASS [ 258.810 ] test_full_fit_invariants
+    PASS [ 129.691 ] test_lambda_estimation
+    PASS [ 121.808 ] test_reference_batch_stays
 --------
-Summary [ 160.492 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 510.447 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

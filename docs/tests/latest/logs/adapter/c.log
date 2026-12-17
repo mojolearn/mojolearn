@@ -39,8 +39,12 @@ src/capi/tests/smoke_p3gbdt.h:225:9: warning: missing initializer for field ‘c
 src/capi/tests/smoke_p3gbdt.h:33:13: note: ‘count’ declared here
    33 |     int64_t count;
       |             ^~~~~
+In file included from src/capi/tests/capi_smoke.c:2018:
+src/capi/tests/smoke_p3digest.h: At top level:
+src/capi/tests/smoke_p3digest.h:30:33: warning: "/*" within comment [-Wcomment]
+   30 |    its default lane (core/schema/*.json conformance_verify, no call: the fitted state through mojolearn_member_digest)
+      |                                  
 In file included from src/capi/tests/capi_smoke.c:2082:
-src/capi/tests/smoke_p3nn3.h: At top level:
 src/capi/tests/smoke_p3nn3.h:20:75: warning: "/*" within comment [-Wcomment]
    20 |  * cases (expectations read at run time from checks/oracle_fixtures/blocks/*.oracle).
       |                                                                            
@@ -50,8 +54,8 @@ src/capi/tests/smoke_p3nncnn.h:7:103: warning: "/*" within comment [-Wcomment]
       |                                                                                                        
 In file included from src/capi/tests/capi_smoke.c:2103:
 src/capi/tests/smoke_p3lm3c.h: In function ‘smoke_p3lm3c’:
-src/capi/tests/smoke_p3lm3c.h:59:10: warning: implicit declaration of function ‘mkdtemp’ [-Wimplicit-function-declaration]
-   59 |     if (!mkdtemp(dir)) {
+src/capi/tests/smoke_p3lm3c.h:61:10: warning: implicit declaration of function ‘mkdtemp’ [-Wimplicit-function-declaration]
+   61 |     if (!mkdtemp(dir)) {
       |          ^~~~~~~
 In file included from src/capi/tests/capi_smoke.c:2097:
 At top level:
@@ -121,8 +125,8 @@ capi_smoke: digest STL 8dfd8a021935a5e76ebd4fa1d71fa01da2a634b3ef1628a8ba7ea59ad
 capi_smoke: digest ExponentialSmoothing ec4432829a1b2849f5e8f4813ffd1340d2a6ee850ce21508467ec7c8cc919a2c
 capi_smoke: digest AutoARIMA fe79d20d1bf922a9d466bcef2ff98b5ee3d47dae36c71fbc9dbe9f4567d6a0c3
 capi_smoke: digest ProphetForecaster 3cdfd43c9aebda26b8290268769a76e8c684320c5e3fdd506bdbe9ade60946a4
-capi_smoke: digest RandomForestClassifier c7697213a3c7dd0dee1bda9143dd0e48d1d9ddf1bca7258c975982bfd8290650
-capi_smoke: digest RandomForestRegressor 4a98248b392b49c587a3b57b8c03b2309f7cdd28ca645c685df3c2e7843b06c3
+capi_smoke: digest RandomForestClassifier bac872677d0b79c115b558f41b8d0a9cd55ad2425951ef7168f1c3b3ee9630a8
+capi_smoke: digest RandomForestRegressor cf4a6baa5ead51e3409b88364ffa498112e4bb1d99b2c91ef0362371e4d2790a
 capi_smoke: digest GradientBoosting d01ec1051ec0250924fc40c2095574dd090fc2c51322d4acdb9aa3d054baf2af
 capi_smoke: digest GradientBoostingClassifier eaeebfc09b07b13f24e38a8dacfc61d2eee0016487ebaf99e0186272d40075d3
 capi_smoke: digest GradientBoostingRegressor a7808bb1b76cea57341c9fe7ff15fef584a3f6994845f45c54f1554f50db66de
@@ -159,7 +163,7 @@ capi_smoke: digest UMAP e07b805006d3831d65ade3a8d96ab8827f05d3e793108810cd004a3a
 capi_smoke: digest GEE 2be6721ed7bc8323e331cfea6c33c117c41d2008503986c3963e96dce10e6f19
 capi_smoke: digest MixedLM a3d07dd0beef8d28c217e8a6872b6a699d5202e44fc5b038b4fa2e3d8175181b
 capi_smoke: digest MixedGLM 793fa4874e92854df5b408c2adf212e69fc7cdb87545a0a474f2509ca2b1c6d7
-capi_smoke: digest GaussianMixture 3fe7642b789011077b8315c311c6665f751572d01406ad2186e21d176880ba14
+capi_smoke: digest GaussianMixture 9db5bca5ebaa1a83b9ad59d76b38f1beb2537431129608b65125eb7cbe992695
 capi_smoke: digest MLPRegressor fa716e1bf66757f14a1edcc848f29e130a0a4e564a8958a36c2bacafc964c459
 capi_smoke: digest MLPClassifier 747eb07718641b0efd6ae639f4aa63aaed20a8192a594ba49d040259ad1beb0c
 capi_smoke: digest GaussianNB fff831c7f4a140ef4113db1e6143e2cc8094ac8e63528d580b2442f2310e0dbf
@@ -238,8 +242,8 @@ capi_smoke: digest ExponentialAFTFitter b0480b544e2827d055c7384a279b4f44bc6da8b0
 capi_smoke: digest LogNormalAFTFitter 0aff11ad101072e52dfa1f5ea0c46925bfb25e8dc95ff2dbbbf78dbb754632fa
 capi_smoke: digest LogLogisticAFTFitter f1ad1dc74d8fb0b0857e81be6283d82cc10d7a6bbecd620b776344af7372bf86
 capi_smoke: digest RandomSurvivalForest e3ea7ffc5b2c5501f6217fdbf079313abd8a4efa6284a5d22589b8e3499d2b97
-capi_smoke: digest DecisionTreeClassifier 5e9ae1c365449f4dd2e0514053a74be2843e54c3c5afe7aa59c774b3cfc83e94
-capi_smoke: digest DecisionTreeRegressor 5ca6ea9c2ba8de41df6d2992d06391712a5b45932fae811af12fc416bc95a704
+capi_smoke: digest DecisionTreeClassifier e105c0e697abe3deb513412c65cef7b48c4ba1af9b631df788840cbc6c438142
+capi_smoke: digest DecisionTreeRegressor 1c516ca008c544a7ebd662d4facc23f5bbe923dcf2d99012778613c1582bfcd7
 capi_smoke: digest RandomTreesEmbedding 6650c231833d6c354cd39b642919b2fec4e274a470bffc2a0267b23b87212942
 capi_smoke: digest TSNE ff9de4745cc8821772594faf99d230fe0e9a29ddf6315289b70f65c31a1ab85c
 capi_smoke: digest MiniBatchKMeans 34586ef9ce0c9178bb61a9986d0bf4cfaa1486ede0c753a404958289fc0cf92c
@@ -247,7 +251,7 @@ capi_smoke: digest BisectingKMeans bb00f9f48671a75bc49dfdda349e35e5372d519d849cb
 capi_smoke: digest MeanShift cbb54a248aee95016aa3b488f96a1eb51c4aaa95f05a533163e0d4aefad9ae88
 capi_smoke: digest OPTICS 9339c05ced7929890f9b9ffb6bc541077d5198458d8b1e43022880114e91c38e
 capi_smoke: digest AffinityPropagation e8dc08d86afc6d02a91c438ef785b180ff21bb5c986d505c5b4c73bedaf114e0
-capi_smoke: digest BayesianGaussianMixture 2c3e03779bb980c9fc07f8c847fdf856a193914f77cfe75471201cec412c5104
+capi_smoke: digest BayesianGaussianMixture 6716f3e55de7c0548d7fabd7469e4db3c6bcc08df9012bf2c669e0cba09ac2da
 capi_smoke: digest Harmony 1148df27d4cca9b79c20f4b7ad546680212ba32992596d3a4b24655e552e2d7f
 capi_smoke: digest SelfOrganizingMap b846b01138780f45fb1b53c4ea3e782d90a7786515c6095473507a8a1e158215
 capi_smoke: digest FlowSOM 77af63dcef014f20b6944d267fe72a1a520a3327d880d624f1ef0c9026c9f87f
@@ -461,7 +465,7 @@ capi_smoke: refused as expected (MultinomialNB): ValueError: device must be 'gpu
 capi_smoke: refused as expected (BernoulliNB): ValueError: device must be 'gpu', 'cpu' or None, got True
 capi_smoke: refused as expected (ComplementNB): ValueError: device must be 'gpu', 'cpu' or None, got True
 capi_smoke: refused as expected (CategoricalNB): ValueError: device must be 'gpu', 'cpu' or None, got True
-capi_smoke: refused as expected (NearestNeighbors): ValueError: mojolearn NearestNeighbors: algorithm=None is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).
+capi_smoke: refused as expected (NearestNeighbors): ValueError: mojolearn NearestNeighbors: algorithm=None is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses.
 capi_smoke: refused as expected (NearestNeighbors): TypeError: NearestNeighbors.fit() got an unexpected keyword argument 'bogus'
 capi_smoke: refused as expected (KNeighborsClassifier): ValueError: mojolearn KNeighborsClassifier: metric must be a name, got None. A callable metric is not implemented: it would have to run inside a GPU kernel.
 capi_smoke: refused as expected (KNeighborsClassifier): TypeError: KNeighborsClassifier.fit() got an unexpected keyword argument 'bogus'
@@ -1162,11 +1166,12 @@ capi_smoke: digest BisectingKMeans 86625811854eb8fd4ea46e006897bbe41bae3ff25f24e
 capi_smoke: digest MeanShift c52142bcc3a4f33cffd973520e6cd9bfd92bc8096b535ae59d132df6f49d2db1
 capi_smoke: digest OPTICS dc115d8222c1a46aae4611a78af9486a683b2699e713f9d1e6b85b42333e3046
 capi_smoke: digest AffinityPropagation 20984aded05afc2c774d4e9249377021d375680e6e13cd70f11726b19d727281
+capi_smoke: fam2d BayesianGaussianMixture.sample not run: TypeError: an x_cluster member writes the sample buffer as a dense host float32 view
 capi_smoke: digest BayesianGaussianMixture faebf276ed21420287b1d391f8bee0bfd865a51c72fbf0766b419f43ed2d25ea
 capi_smoke: fam2d GaussianMixture.sample not run: TypeError: a GaussianMixture member writes the sample buffer as a dense host float32 view
 capi_smoke: fam2d GaussianMixture.log_constants_ not read: AttributeError: 'GaussianMixture' object has no attribute 'log_constants_'
 capi_smoke: digest GaussianMixture 6f3c437bc9d3cc43f0e07fe97d23bc194a6ad89c390042201c9ed39acacd605c
-capi_smoke: fam2d GaussianMixture.sample not run: NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)
+capi_smoke: fam2d GaussianMixture.sample not run: TypeError: a GaussianMixture member writes the sample buffer as a dense host float32 view
 capi_smoke: digest GaussianMixture 4a6b0bef15c44270ddaae4f4c19ab8f70df0d4e9386b90ec3e596c919a89f5e3
 capi_smoke: fam2d KernelDensity.sample not run: ValueError: the sample buffer holds 1 x 3 float32 values
 capi_smoke: digest KernelDensity defdbb44f7eb22e3e0d437b920e4722e071ada47dd8f42bedae6160823af1b52
@@ -1235,13 +1240,13 @@ capi_smoke: refused as expected (TEXT classes out of order): ValueError: mojolea
 capi_smoke: refused as expected (get_param into a short buffer): ValueError: mojolearn core C API: the text 'gini' needs 5 bytes, the buffer holds 2
 capi_smoke: refused as expected (outputs with negative flags): ValueError: mojolearn core C API: mojolearn_member_outputs: flags is a method's query + 1 (0 none, at most 65535) plus MOJOLEARN_X_STEPS(t) for X of rank 3, plus MOJOLEARN_SIZE_FIT_OUTPUT for a fit output, got -1
 capi_smoke: refused as expected (LinearRegression.fit without y): TypeError: LinearRegression.fit() missing 1 required positional argument: 'y'
-capi_smoke: refused as expected (PoissonRegressor.fit without y): TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'
+capi_smoke: refused as expected (PoissonRegressor.fit without y): TypeError: PoissonRegressor.fit() missing 1 required positional argument: 'y'
 capi_smoke: refused as expected (the RESTORE of a fingerprint state without its fitted rows): ValueError: member ABI: a fingerprint-kernel SVC state imports its fitted fingerprint rows (block FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again
 capi_smoke: refused as expected (the RESTORE of a fingerprint state without its fitted rows): ValueError: member ABI: a fingerprint-kernel SVC state imports its fitted fingerprint rows (block FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again
 capi_smoke: refused as expected (category_count_ item past n_features): IndexError: list index out of range (CategoricalNB.category_count_ has 3 items, item 3 was asked)
 capi_smoke: refused as expected (category_count_ read whole): TypeError: mojolearn core C API: CategoricalNB.category_count_ is a list of arrays: read its count with mojolearn_estimator_attribute_info and each item with mojolearn_estimator_attribute_item
 capi_smoke: refused as expected (ARIMA.forecast()): TypeError: ARIMA.forecast() missing 1 required positional argument: 'steps'
-capi_smoke: refused as expected (ARIMA.forecast(0)): ValueError: mojolearn ARIMA: steps must be >= 1
+capi_smoke: refused as expected (ARIMA.forecast(0)): ValueError: ARIMA.forecast: steps must be a whole number of at least 1, got 0
 capi_smoke: refused as expected (ARIMA.predict(5, 5)): ValueError: mojolearn ARIMA: need start < end; end is excluded
 capi_smoke: refused as expected (ARIMA.forecast(3, exog) without regressors): ValueError: mojolearn ARIMA: a value was given for `exog` but the model was fit without any regression component
 capi_smoke: refused as expected (ARIMA.forecast(3) into S x 2): ValueError: ARIMA.forecast writes series x steps = 2 x 3 values; the output buffer is 2 x 2
@@ -1250,14 +1255,14 @@ capi_smoke: refused as expected (ARIMA predict through mojolearn_member_call bef
 capi_smoke: refused as expected (AutoTheta.model_): AttributeError: 'AutoTheta' object has no attribute 'model_'
 capi_smoke: refused as expected (AutoTheta.info_): AttributeError: 'AutoTheta' object has no attribute 'info_'
 capi_smoke: refused as expected (AutoTheta.predict()): TypeError: AutoTheta.predict() missing 1 required positional argument: 'h'
-capi_smoke: refused as expected (AutoTheta.predict(5, level='x')): NotImplementedError: Theta: prediction intervals (level) are not implemented
-capi_smoke: refused as expected (AutoTheta.predict(-1)): ValueError: negative dimensions are not allowed
-capi_smoke: refused as expected (AutoTheta.forecast(y, 5, fitted=True)): NotImplementedError: Theta: fitted values are not implemented
-capi_smoke: refused as expected (Theta.predict()): TypeError: AutoTheta.predict() missing 1 required positional argument: 'h'
+capi_smoke: refused as expected (AutoTheta.predict(5, level='x')): NotImplementedError: AutoTheta: prediction intervals (level) are not implemented
+capi_smoke: refused as expected (AutoTheta.predict(-1)): ValueError: AutoTheta.predict: h must be a whole number of at least 0, got -1
+capi_smoke: refused as expected (AutoTheta.forecast(y, 5, fitted=True)): NotImplementedError: AutoTheta: fitted values are not implemented
+capi_smoke: refused as expected (Theta.predict()): TypeError: Theta.predict() missing 1 required positional argument: 'h'
 capi_smoke: refused as expected (ETS.info_ before predict): AttributeError: 'ETS' object has no attribute 'info_'
 capi_smoke: refused as expected (ETS.seasonal_states_ of a fit with no season): AttributeError: 'ETS' object has no attribute 'seasonal_states_'
 capi_smoke: refused as expected (ETS.predict(4, level=1)): NotImplementedError: ETS: prediction intervals are not implemented
-capi_smoke: refused as expected (DampedETS.predict()): TypeError: ETS.predict() missing 1 required positional argument: 'h'
+capi_smoke: refused as expected (DampedETS.predict()): TypeError: DampedETS.predict() missing 1 required positional argument: 'h'
 capi_smoke: refused as expected (DampedETS.seasonal_states_): AttributeError: 'DampedETS' object has no attribute 'seasonal_states_'
 capi_smoke: refused as expected (metric_kwds {'q': 3}): ValueError: UMAP metric_kwds ['q'] are not used by metric='minkowski'
 capi_smoke: refused as expected (metric_kwds with euclidean): ValueError: UMAP metric_kwds ['p'] are not used by metric='euclidean'
@@ -1269,51 +1274,13 @@ capi_smoke: refused as expected (TSNE init array of 3 columns): ValueError: mojo
 capi_smoke: refused as expected (PLSRegression.fit_transform with one dst): TypeError: mojolearn core C API: PLSRegression.fit_transform answers two arrays (its outputs in order, Python's tuple): call it with mojolearn_member_call_named op FIT and n_dst 2
 capi_smoke: refused as expected (coefs_[2] of a 2-item list): IndexError: list index out of range (MLPRegressor.coefs_ has 2 items, item 2 was asked)
 capi_smoke: p3mlpseq done
-capi_smoke: SKIP save KMeans: fixture src/capi/tests/fixtures/archives/KMeans.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save StandardScaler: fixture src/capi/tests/fixtures/archives/StandardScaler.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save MinMaxScaler: fixture src/capi/tests/fixtures/archives/MinMaxScaler.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save LinearRegression: fixture src/capi/tests/fixtures/archives/LinearRegression.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save Ridge: fixture src/capi/tests/fixtures/archives/Ridge.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save ElasticNet: fixture src/capi/tests/fixtures/archives/ElasticNet.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save Lasso: fixture src/capi/tests/fixtures/archives/Lasso.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save LogisticRegression: fixture src/capi/tests/fixtures/archives/LogisticRegression.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save Cholesky: fixture src/capi/tests/fixtures/archives/Cholesky.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save PCA: fixture src/capi/tests/fixtures/archives/PCA.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save TruncatedSVD: fixture src/capi/tests/fixtures/archives/TruncatedSVD.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save KernelRidge: fixture src/capi/tests/fixtures/archives/KernelRidge.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save Nystroem: fixture src/capi/tests/fixtures/archives/Nystroem.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save RBFSampler: fixture src/capi/tests/fixtures/archives/RBFSampler.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save RandomForestClassifier: fixture src/capi/tests/fixtures/archives/RandomForestClassifier.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save RandomForestRegressor: fixture src/capi/tests/fixtures/archives/RandomForestRegressor.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save DecisionTreeClassifier: fixture src/capi/tests/fixtures/archives/DecisionTreeClassifier.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save DecisionTreeRegressor: fixture src/capi/tests/fixtures/archives/DecisionTreeRegressor.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save ExtraTreesClassifier: fixture src/capi/tests/fixtures/archives/ExtraTreesClassifier.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save ExtraTreesRegressor: fixture src/capi/tests/fixtures/archives/ExtraTreesRegressor.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save IsolationForest: fixture src/capi/tests/fixtures/archives/IsolationForest.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save DBSCAN: fixture src/capi/tests/fixtures/archives/DBSCAN.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save KernelDensity: fixture src/capi/tests/fixtures/archives/KernelDensity.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save GaussianMixture: fixture src/capi/tests/fixtures/archives/GaussianMixture.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save AgglomerativeClustering: fixture src/capi/tests/fixtures/archives/AgglomerativeClustering.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save SpectralClustering: fixture src/capi/tests/fixtures/archives/SpectralClustering.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save NearestNeighbors: fixture src/capi/tests/fixtures/archives/NearestNeighbors.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save KNeighborsClassifier: fixture src/capi/tests/fixtures/archives/KNeighborsClassifier.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save KNeighborsRegressor: fixture src/capi/tests/fixtures/archives/KNeighborsRegressor.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save SVC: fixture src/capi/tests/fixtures/archives/SVC.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save SVC_ovo: fixture src/capi/tests/fixtures/archives/SVC_ovo.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save SVR: fixture src/capi/tests/fixtures/archives/SVR.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save UMAP: fixture src/capi/tests/fixtures/archives/UMAP.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save LogisticRegression: fixture src/capi/tests/fixtures/archives/LogisticRegression.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save LogisticRegression: fixture src/capi/tests/fixtures/archives/LogisticRegression.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save TruncatedSVD: fixture src/capi/tests/fixtures/archives/TruncatedSVD.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save AgglomerativeClustering: fixture src/capi/tests/fixtures/archives/AgglomerativeClustering.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save SpectralClustering: fixture src/capi/tests/fixtures/archives/SpectralClustering.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save RandomForestClassifier: fixture src/capi/tests/fixtures/archives/RandomForestClassifier.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save UMAP: fixture src/capi/tests/fixtures/archives/UMAP.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
-capi_smoke: SKIP save KMeans: fixture src/capi/tests/fixtures/archives/KMeans.npz is absent (written by tools/ops/gen_archive_fixtures.py with the existing Python package installed)
+capi_smoke: refused as expected (a buffer one byte short): ValueError: mojolearn core C API: mojolearn_model_save: the model file needs 2666 bytes, buf holds 2665
+capi_smoke: refused as expected (a model file cut short): ValueError: mojolearn: file is not a ZIP archive
+capi_smoke: refused as expected (bytes that are no ZIP): ValueError: mojolearn: file is not a ZIP archive
+capi_smoke: refused as expected (an empty model file): ValueError: mojolearn: file is not a ZIP archive
+capi_smoke: refused as expected (a model file cut short (format)): ValueError: mojolearn: file is not a ZIP archive
 capi_smoke: refused as expected (NULL model bytes): ValueError: mojolearn core C API: mojolearn_model_load: bytes is NULL with length 4
-capi_smoke: save part SKIPPED 41 fixture cases (their archives are absent)
 capi_smoke: refused as expected (ParameterGrid[6] of six): IndexError: list index out of range
-capi_smoke: p3split SKIPPED the shuffled splitters' stored-rows comparisons (11 cases): capi/tests/smoke_p3split_rows.h is missing: write it with `python -I tools/fixtures/gen_split_rows.py` from the installed Mojolearn wheel (RUN OWED of lane AUDIT-N-SPLIT)
 capi_smoke: p3xcl BayesianGaussianMixture warm_start: n_iter_ 2, then 1 resumed
 capi_smoke: p3digest IVFPQIndex 2bdb0a43d9bf66cea7a690e5745685d889af7ee7770e197b4d4e8862f8f73dc1 d8b7baecd6a4d14193795c0467703ae6a73f8f3a663b75c190aca039a6718688
 capi_smoke: p3digest IVFSQIndex e22ee6f099a36d28045d71099843aea4579e891f9af28c405e0bd14ee8093e6d 9ca9ee1afef2cf78212785ce74b3f597a722a1a2b4368ed5af05cba3796dd562
@@ -1365,8 +1332,8 @@ capi_smoke: p3digest STL 8dfd8a021935a5e76ebd4fa1d71fa01da2a634b3ef1628a8ba7ea59
 capi_smoke: p3digest ExponentialSmoothing ec4432829a1b2849f5e8f4813ffd1340d2a6ee850ce21508467ec7c8cc919a2c aad0a783fa6da4bc0d37c49d26f930da93222b105b058609ec191ecf2f08a499
 capi_smoke: p3digest AutoARIMA fe79d20d1bf922a9d466bcef2ff98b5ee3d47dae36c71fbc9dbe9f4567d6a0c3 e75bca831a2951f347087aaf66930dbb64f40d9fef513e3eb74e9ee4491ada2f
 capi_smoke: p3digest ProphetForecaster 3cdfd43c9aebda26b8290268769a76e8c684320c5e3fdd506bdbe9ade60946a4 29261565f02ce315558f2f263e8e6606b9dd6eed5f58e6d1278312c8bbb9f4ef
-capi_smoke: p3digest RandomForestClassifier c7697213a3c7dd0dee1bda9143dd0e48d1d9ddf1bca7258c975982bfd8290650 2108646ab39a8bc7ae0bf3a080e381478954fdf9a8a4d0818e62c8e1c65d23e4
-capi_smoke: p3digest RandomForestRegressor 4a98248b392b49c587a3b57b8c03b2309f7cdd28ca645c685df3c2e7843b06c3 6c1ba4592f9d696db32969356aa15ed51d6364c670c5ebd261617cee0c88b558
+capi_smoke: p3digest RandomForestClassifier bac872677d0b79c115b558f41b8d0a9cd55ad2425951ef7168f1c3b3ee9630a8 2108646ab39a8bc7ae0bf3a080e381478954fdf9a8a4d0818e62c8e1c65d23e4
+capi_smoke: p3digest RandomForestRegressor cf4a6baa5ead51e3409b88364ffa498112e4bb1d99b2c91ef0362371e4d2790a 6c1ba4592f9d696db32969356aa15ed51d6364c670c5ebd261617cee0c88b558
 capi_smoke: p3digest GradientBoosting d01ec1051ec0250924fc40c2095574dd090fc2c51322d4acdb9aa3d054baf2af 440cad9fb179908399f12c6b226fb46cafa3d7c9857e5e7a75b2147c8f57a10a
 capi_smoke: p3digest GradientBoostingClassifier eaeebfc09b07b13f24e38a8dacfc61d2eee0016487ebaf99e0186272d40075d3 45fa812dfba2cd654ba3a3d246f8e94b8e6f02caa9c632cff292f18f94295317
 capi_smoke: p3digest GradientBoostingRegressor a7808bb1b76cea57341c9fe7ff15fef584a3f6994845f45c54f1554f50db66de f4dc6dbb1796c809a378fea1677f8a9d6abb9ee3dae99be19f3f0804cc499b47
@@ -1403,7 +1370,7 @@ capi_smoke: p3digest UMAP e07b805006d3831d65ade3a8d96ab8827f05d3e793108810cd004a
 capi_smoke: p3digest GEE 2be6721ed7bc8323e331cfea6c33c117c41d2008503986c3963e96dce10e6f19 a4bea2e33f27c8cb49b95a1b8347d604c4dfc1c5efe969ff04c95251027e3c50
 capi_smoke: p3digest MixedLM a3d07dd0beef8d28c217e8a6872b6a699d5202e44fc5b038b4fa2e3d8175181b 8a746c360496929cc03d21fd28215dbb3d19fe2e2f73c46a5d744dc9a36bd7d5
 capi_smoke: p3digest MixedGLM 793fa4874e92854df5b408c2adf212e69fc7cdb87545a0a474f2509ca2b1c6d7 6413036b5403c4e8ed3d5546e111f04b575bcc9dd3044c0cdc142daa5a5afaf1
-capi_smoke: p3digest GaussianMixture 3fe7642b789011077b8315c311c6665f751572d01406ad2186e21d176880ba14 7212234de50291ebfca7928084dcd2dfdfae56dc8ca383cf51aa6341cfb2e899
+capi_smoke: p3digest GaussianMixture 9db5bca5ebaa1a83b9ad59d76b38f1beb2537431129608b65125eb7cbe992695 7212234de50291ebfca7928084dcd2dfdfae56dc8ca383cf51aa6341cfb2e899
 capi_smoke: p3digest MLPRegressor fa716e1bf66757f14a1edcc848f29e130a0a4e564a8958a36c2bacafc964c459 205aae274328e00cd7bbb84802442e5f40eb6ff5ece91d2776be488df254c5b1
 capi_smoke: p3digest MLPClassifier 747eb07718641b0efd6ae639f4aa63aaed20a8192a594ba49d040259ad1beb0c 99060efe48eb032eea94f6af075709a19d1cf3463a6e0bf587457b795b52fcf8
 capi_smoke: p3digest GaussianNB fff831c7f4a140ef4113db1e6143e2cc8094ac8e63528d580b2442f2310e0dbf 736544d2cf7fafb091ee5793a59799ff16dfc2fcdd498067a7996ecbd23407ef
@@ -1482,8 +1449,8 @@ capi_smoke: p3digest ExponentialAFTFitter b0480b544e2827d055c7384a279b4f44bc6da8
 capi_smoke: p3digest LogNormalAFTFitter 0aff11ad101072e52dfa1f5ea0c46925bfb25e8dc95ff2dbbbf78dbb754632fa 0bb9f714df88971719345bb27b64ed8c8d6352504e0697bfa4ca3f8cea92a9c2
 capi_smoke: p3digest LogLogisticAFTFitter f1ad1dc74d8fb0b0857e81be6283d82cc10d7a6bbecd620b776344af7372bf86 dfbe4f531c2f21a7825e1d0226f2efb57632320f2ec04b442a3730993326750c
 capi_smoke: p3digest RandomSurvivalForest e3ea7ffc5b2c5501f6217fdbf079313abd8a4efa6284a5d22589b8e3499d2b97 90210a648654c47699eddb4832537b0c2e67a6180819340138aeeedf56bbd093
-capi_smoke: p3digest DecisionTreeClassifier 5e9ae1c365449f4dd2e0514053a74be2843e54c3c5afe7aa59c774b3cfc83e94 072749b81761e7c3b13e39f651513696f6ff35373d31f6e6b56a74977dfa2ef9
-capi_smoke: p3digest DecisionTreeRegressor 5ca6ea9c2ba8de41df6d2992d06391712a5b45932fae811af12fc416bc95a704 7e0d5b8fa027453fe6a855e64dca59214896ad314b563dd51e9049065a1e96e3
+capi_smoke: p3digest DecisionTreeClassifier e105c0e697abe3deb513412c65cef7b48c4ba1af9b631df788840cbc6c438142 072749b81761e7c3b13e39f651513696f6ff35373d31f6e6b56a74977dfa2ef9
+capi_smoke: p3digest DecisionTreeRegressor 1c516ca008c544a7ebd662d4facc23f5bbe923dcf2d99012778613c1582bfcd7 7e0d5b8fa027453fe6a855e64dca59214896ad314b563dd51e9049065a1e96e3
 capi_smoke: p3digest RandomTreesEmbedding 6650c231833d6c354cd39b642919b2fec4e274a470bffc2a0267b23b87212942 893791687b4a9f0952025fcf6778d3e79ae54f6651064ac4261c76a78c14c912
 capi_smoke: p3digest TSNE ff9de4745cc8821772594faf99d230fe0e9a29ddf6315289b70f65c31a1ab85c ded853fb7c938fbd6a2ad866d4c133d3efe35d947cab19d0b8fe1d4494d1a852
 capi_smoke: p3digest MiniBatchKMeans 34586ef9ce0c9178bb61a9986d0bf4cfaa1486ede0c753a404958289fc0cf92c beeea3680ccfdb13d1e04a9050895804dfc7e3e84ab405b7e00db19ab535d224
@@ -1491,7 +1458,7 @@ capi_smoke: p3digest BisectingKMeans bb00f9f48671a75bc49dfdda349e35e5372d519d849
 capi_smoke: p3digest MeanShift cbb54a248aee95016aa3b488f96a1eb51c4aaa95f05a533163e0d4aefad9ae88 d32dad20b85356a7feeb8fde9c68c3b2d267afb021a5081c0bb74dffd96bb5f8
 capi_smoke: p3digest OPTICS 9339c05ced7929890f9b9ffb6bc541077d5198458d8b1e43022880114e91c38e e48afa1a5458f0b8cf581de1b33deadb7126d22405c3775bdb5d14e3d26c4bc7
 capi_smoke: p3digest AffinityPropagation e8dc08d86afc6d02a91c438ef785b180ff21bb5c986d505c5b4c73bedaf114e0 0a0e67e2b6cf1147b6d55c5f9901e3231eeb08998dbce44f6f00732fab9d4e7b
-capi_smoke: p3digest BayesianGaussianMixture 2c3e03779bb980c9fc07f8c847fdf856a193914f77cfe75471201cec412c5104 75897f405c32543eef9e423e4f1bd72c863c48285cc92580b09bd8b44f19e722
+capi_smoke: p3digest BayesianGaussianMixture 6716f3e55de7c0548d7fabd7469e4db3c6bcc08df9012bf2c669e0cba09ac2da 75897f405c32543eef9e423e4f1bd72c863c48285cc92580b09bd8b44f19e722
 capi_smoke: p3digest Harmony 1148df27d4cca9b79c20f4b7ad546680212ba32992596d3a4b24655e552e2d7f 2af3fe8222e7ad4077e00253be08c943ea808ea1c3edf64a9abb75a9596c16c1
 capi_smoke: p3digest SelfOrganizingMap b846b01138780f45fb1b53c4ea3e782d90a7786515c6095473507a8a1e158215 a0fedc2bd9ed05723f1d715061be57764d1e5255f4ded2852e6b25f892f79916
 capi_smoke: p3digest FlowSOM 77af63dcef014f20b6944d267fe72a1a520a3327d880d624f1ef0c9026c9f87f a507d410e56f2283b28b04efd58d258e44ff74825fb11236517e681b1ec19aa5
@@ -1540,7 +1507,7 @@ capi_smoke: p3digest LabelPropagation 22c7782e4c2dfeb9f4e5a94606a8428b271bbdb86a
 capi_smoke: p3digest LabelSpreading 03bc50d99b46a054ac2f80c5b0d0ea3d0a827ec8010dafbd2de63580fde031fd 13070354e40f8a22850abf462985a80917367f2016059b16358c2112c78ee7fa
 capi_smoke: p3digest KNNImputer e7c36af4904365386239ec7a306b532b9e400285b373fb8a56a16d1157770435 0f084f9332ecc06c3c20b585cd094aff64c5676874a3dfe49d2893059668a799
 capi_smoke: p3digest SVGP 1b49498feb86deb319e457fe6111f6895f18f4951868824ff522ee178095cd24 7076f873b79c1df914a393a3546d981be1f5a6e5d476f5d79266097bb1da3f17
-capi_smoke: p3digest served 225 estimators (stored rows: none yet)
+capi_smoke: p3digest served 225 estimators
 capi_smoke: refused as expected (the training digest of an unfitted state): NotFittedError: this StandardScaler member is not fitted yet
 capi_smoke: refused as expected (a short training digest buffer): ValueError: mojolearn core C API: the training digest 'b917576106b1c514d17c9075811ebf43bc615a44f0dc794c556d8782bac323e3' needs 65 bytes, the buffer holds 8
 capi_smoke: refused as expected (a raw state's digest): AttributeError: StandardScaler has no digest_ through the C library yet: a state made by mojolearn_member_new has no schema estimator, whose fitted attributes the digest hashes; make it with mojolearn_estimator_new_named
@@ -1575,9 +1542,8 @@ capi_smoke: refused as expected (the clone is unfitted): NotFittedError: this St
 capi_smoke: refused as expected (mean_ is not handle-valued): ValueError: mojolearn core C API: StandardScaler.mean_ is not a handle-valued attribute: read it with mojolearn_estimator_attribute
 capi_smoke: refused as expected (a numbers buffer of one double): ValueError: mojolearn core C API: mojolearn_estimator_get_param_items: the value holds 2 doubles, numbers holds 1
 capi_smoke: refused as expected (bytes that are no model file): ValueError: mojolearn: file is not a ZIP archive
-capi_smoke: refused as expected (a freed nested handle): ValueError: mojolearn core C API: state 7340099108865 is not a live member state
+capi_smoke: refused as expected (a freed nested handle): ValueError: mojolearn core C API: state 7344394076161 is not a live member state
 capi_smoke: refused as expected (a fold row outside the fit's rows): ValueError: a cv index is outside [0, 8)
-capi_smoke: p3search SKIP: Python's cv_results_ rows (capi/tests/fixtures/p3search_cv_results.h) are not generated yet (RUN OWED); the properties above ran
 capi_smoke: refused as expected (refit=True with several metrics): ValueError: For multi-metric scoring, refit must be False or a scorer key.
 capi_smoke: refused as expected (groups of 3 for 12 rows): ValueError: groups has 3 labels for 12 samples
 capi_smoke: refused as expected (best_estimator_ with refit=False): AttributeError: 'GridSearchCV' object has no attribute 'best_estimator_'
@@ -1628,17 +1594,20 @@ capi_smoke: refused as expected (variogram_parameters '1a2'): ValueError: could 
 capi_smoke: refused as expected (a scalar x): ValueError: mojolearn: x must be 1-D, got 0-D shape ()
 capi_smoke: refused as expected (a 2-D x): ValueError: mojolearn: x must be 1-D, got 2-D shape (12, 2)
 capi_smoke: refused as expected (no specified_drift_arrays): ValueError: UniversalKriging.execute: give one specified_drift_arrays entry per specified drift (1)
-capi_smoke: refused as expected (CrostonClassic.fit(y, X)): NotImplementedError: Croston: exogenous regressors are not supported (nor in the reference)
+capi_smoke: refused as expected (CrostonClassic.fit(y, X)): NotImplementedError: CrostonClassic: exogenous regressors are not supported
+capi_smoke: refused as expected (GARCH.forecast(0)): ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 0
 capi_smoke: refused as expected (GARCH.fit of 5 observations): ValueError: GARCH: each series needs at least 10 observations
 capi_smoke: refused as expected (GARCH.fit of a NaN): ValueError: GARCH: y holds a non-finite value
 capi_smoke: refused as expected (GARCH.simulate()): TypeError: GARCH.simulate() missing 1 required positional argument: 'nobs'
 capi_smoke: refused as expected (GARCH.forecast(method='bootstrap')): NotImplementedError: GARCH: forecast method='bootstrap' is not implemented (served: 'analytic', 'simulation')
-capi_smoke: refused as expected (GARCH.forecast(0, method='simulation')): ValueError: horizon must be an integer >= 1.
-capi_smoke: refused as expected (VAR forecast before fit): AttributeError: 'VAR' object has no attribute 'forecast'
+capi_smoke: refused as expected (GARCH.forecast(0, method='simulation')): ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 0
+capi_smoke: refused as expected (VAR forecast before fit): NotFittedError: This VAR instance is not fitted yet. Call 'fit' with appropriate arguments before using forecast.
 capi_smoke: refused as expected (VAR.params before fit): AttributeError: 'VAR' object has no attribute 'params'
 capi_smoke: refused as expected (VAR(vector endog)): ValueError: VAR: endog must be (n_obs, n_variables)
-capi_smoke: refused as expected (VAR.forecast(y)): TypeError: VARResults.forecast() missing 1 required positional argument: 'steps'
-capi_smoke: refused as expected (VAR.forecast of 1 history row): ValueError: VAR forecast requires nonnegative steps and sufficient history columns/rows
+capi_smoke: refused as expected (VAR.forecast(y)): TypeError: VAR.forecast() missing 1 required positional argument: 'steps'
+capi_smoke: refused as expected (VAR.forecast of 1 history row): ValueError: VAR.forecast: y must hold 2 columns and at least 2 rows (k_ar), got 1 x 2
+capi_smoke: refused as expected (VAR.forecast(y, 2.5)): ValueError: VAR.forecast: steps must be a whole number of at least 0, got 2.5
+capi_smoke: refused as expected (VAR.forecast(y, -1)): ValueError: VAR.forecast: steps must be a whole number of at least 0, got -1
 capi_smoke: refused as expected (VAR.fit(maxlags=40)): ValueError: VAR.fit needs a matrix with 0 <= maxlags < observations
 capi_smoke: refused as expected (VAR.fit(trend='ct')): NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented
 capi_smoke: refused as expected (VAR.fit(method='gls')): ValueError: VAR.fit: method must be 'ols'
@@ -1653,7 +1622,7 @@ capi_smoke: refused as expected (STL(seasonal=1.5)): ZeroDivisionError: STL defa
 capi_smoke: refused as expected (ExponentialSmoothing.forecast(6) before fit): ValueError: mojolearn ExponentialSmoothing: fit() the model before forecast()
 capi_smoke: refused as expected (ExponentialSmoothing.level_ before fit): AttributeError: ExponentialSmoothing has no fitted component
 capi_smoke: refused as expected (ExponentialSmoothing.sse_ before fit): AttributeError: ExponentialSmoothing has no such attribute
-capi_smoke: refused as expected (ExponentialSmoothing.forecast(0)): ValueError: mojolearn ExponentialSmoothing: h must be > 0
+capi_smoke: refused as expected (ExponentialSmoothing.forecast(0)): ValueError: ExponentialSmoothing.forecast: h must be a whole number of at least 1, got 0
 capi_smoke: refused as expected (ExponentialSmoothing.forecast(6, index=2)): IndexError: mojolearn ExponentialSmoothing: index outside series range
 capi_smoke: refused as expected (ExponentialSmoothing.predict(5, 5)): ValueError: mojolearn ExponentialSmoothing: need 0 <= start < end (start=5, end=5)
 capi_smoke: refused as expected (ExponentialSmoothing(ts_num=3).fit()): ValueError: mojolearn ExponentialSmoothing: initialized series count disagrees with data
@@ -1702,9 +1671,9 @@ capi_smoke: refused as expected (LinearRegression.fit with no y): TypeError: Lin
 capi_smoke: refused as expected (LinearRegression.fit with a given empty y): TypeError: a LinearRegression member reads y as a dense host float32 view
 capi_smoke: refused as expected (an unknown verify lane name): ValueError: mojolearn core verify: no lane named 'NoSuchEstimatorOrFunction' (mojolearn_verify_count and mojolearn_verify_name list the lanes)
 capi_smoke: refused as expected (a NULL verify lane name): ValueError: mojolearn core C API: mojolearn_verify_find: name and lane must not be NULL
-capi_smoke: refused as expected (a verify lane past the end): ValueError: mojolearn core verify: lane 3657 is not 0 .. 3656
-capi_smoke: refused as expected (a negative verify lane): ValueError: mojolearn core verify: lane -1 is not 0 .. 3656
-capi_smoke: refused as expected (a verify run of a lane past the end): ValueError: mojolearn core verify: lane 3657 is not 0 .. 3656
+capi_smoke: refused as expected (a verify lane past the end): ValueError: mojolearn core verify: lane 3706 is not 0 .. 3705
+capi_smoke: refused as expected (a negative verify lane): ValueError: mojolearn core verify: lane -1 is not 0 .. 3705
+capi_smoke: refused as expected (a verify run of a lane past the end): ValueError: mojolearn core verify: lane 3706 is not 0 .. 3705
 capi_smoke: refused as expected (a verify run with an unknown flag): ValueError: mojolearn core verify: flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with 2 for the activity record; the known bits are 7), got 8
 capi_smoke: refused as expected (a verify run with both tampers): ValueError: mojolearn core verify: MOJOLEARN_VERIFY_FLAG_TAMPER and MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER are two runs (the first moves an input and judges no answer, the second moves an answer and no input), got both
 capi_smoke: refused as expected (a verify run with a negative flag word): ValueError: mojolearn core verify: flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with 2 for the activity record; the known bits are 7), got -1
@@ -1968,12 +1937,12 @@ capi_smoke: index_base OPTICS.ordering_ (as stored): 12 positions plus one at ba
 capi_smoke: index_base OPTICS.predecessor_ (as stored): 12 positions plus one at base 1 (1 none kept -1)
 capi_smoke: index_base OPTICS.ordering_ (I64): 12 positions plus one at base 1 (0 none kept -1)
 capi_smoke: index_base OPTICS.predecessor_ (I64): 12 positions plus one at base 1 (1 none kept -1)
-capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 382252089348, 2
+capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 395136991240, 2
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT
-capi_smoke: member cases: 4001 replayed, 79 of another column skipped
-CONFORMANCE replayed 4001 failed 0
+capi_smoke: member cases: 4011 replayed, 79 of another column skipped
+CONFORMANCE replayed 4011 failed 0
 capi_smoke: PASS
 In file included from src/capi/tests/function_cases_load.h:26,
                  from src/capi/tests/function_smoke.c:229:
@@ -2757,8 +2726,6 @@ function_smoke: case 777 parallel_classical.apply_kernel_method
 function_smoke: case 778 parallel_classical.transform_rbf_sampler
 function_smoke: case 779 parallel_ensemble.fit_boosting
 function_smoke: case 780 parallel_ensemble.fit_forest
-function_smoke: case 781 parallel_ensemble.fit_isolation_forest
-function_smoke: case 782 parallel_ensemble.score_isolation_forest
 function_smoke: case 783 parallel_ensemble.fit_ordered_rmse
 function_smoke: case 784 parallel_ensemble.fit_feature_freq
 function_smoke: case 785 parallel_forecasting.predict_arima
@@ -3232,7 +3199,7 @@ function_smoke: case 1254 verify_partitioned_program
 function_smoke: case 1255 conformance_export
 function_smoke: case 1256 conformance_validate
 function_smoke: case 1257 conformance_diff
-function_smoke: 9 GPU-only cases skipped on the CPU library
+function_smoke: 11 GPU-only cases skipped on the CPU library
 function_smoke: replayed 1258 generated cases
 function_smoke: estimator case 0 parallel_classical.fit_logistic
 function_smoke: estimator case 1 parallel_classical.fit_exponential_smoothing
@@ -3273,5 +3240,5 @@ function_smoke: estimator case 35 parallel_preprocessing.fit_scaler
 function_smoke: estimator case 36 parallel_preprocessing.transform_scaler
 function_smoke: estimator case 37 parallel_preprocessing.transform_scaler
 function_smoke: replayed 38 estimator cases (23 of another column, mode or vendor skipped)
-CONFORMANCE replayed 1264 failed 0
+CONFORMANCE replayed 1262 failed 0
 function_smoke: PASS

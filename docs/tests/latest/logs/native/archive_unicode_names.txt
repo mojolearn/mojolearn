@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_archive_unicode_names.mojo 
-    PASS [ 6.439 ] test_version
-    PASS [ 5.946 ] test_profile
-    PASS [ 0.854 ] test_refusal
+    PASS [ 5.907 ] test_version
+    PASS [ 0.940 ] test_profile
+    PASS [ 0.855 ] test_refusal
 --------
-Summary [ 13.240 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 7.703 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

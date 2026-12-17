@@ -1,7 +1,7 @@
 check: nn_losses3
-own_sha256: d13725cec1b77cb548257ffc768eb70d6365a7d0fe0cf59b9ee5180a22c28de8
+own_sha256: f2e0507f572cbd29cc3448f9ee58a3701d4790ed9c21ad2681c8b4250807f3f7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -10,7 +10,7 @@ maxrss_kb: 33792
 PASS NN_LOSSES3 8 kinds
 
 Running 1 tests for bin/tsgen/ts_nn_losses3.mojo 
-    PASS [ 3.930 ] test_nn_losses3_terms_and_gradients
+    PASS [ 9.747 ] test_nn_losses3_terms_and_gradients
 --------
-Summary [ 3.930 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.747 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

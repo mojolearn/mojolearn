@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_oracle_conformal.mojo 
-    PASS [ 8.423 ] test_conformal_oracle
-    PASS [ 8.546 ] test_conformal_folds_invariant
+    PASS [ 5.290 ] test_conformal_oracle
+    PASS [ 4.772 ] test_conformal_folds_invariant
 --------
-Summary [ 16.969 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.063 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

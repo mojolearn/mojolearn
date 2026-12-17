@@ -1,15 +1,15 @@
 check: oracle_lowbit
 own_sha256: d184de881fbe3a3ef6d39412bbeb5727230adf0ba322990d080c33e45a416e1a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 35840
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_lowbit.mojo 
-    PASS [ 1.701 ] test_lowbit_oracle
+    PASS [ 12.099 ] test_lowbit_oracle
 --------
-Summary [ 1.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.099 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

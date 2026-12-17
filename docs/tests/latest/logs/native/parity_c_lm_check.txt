@@ -1,22 +1,22 @@
 check: parity_c_lm_check
 own_sha256: b303dbf2e1b6024611de86d47eb89da3d18bcaa0f16043b0edd4f9eec128d479
 rc: 0
-seconds: 0
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/parity_c_lm_check.mojo 
-    PASS [ 3.787 ] test_counts
-    PASS [ 3.380 ] test_eos
-    PASS [ 1.875 ] test_failed_read
-    PASS [ 0.845 ] test_positions
-    PASS [ 5.595 ] test_checkpoint_policy
-    PASS [ 1.530 ] test_fingerprint
-    PASS [ 0.251 ] test_tokenizer_devices
-    PASS [ 0.622 ] test_bpe_devices
+    PASS [ 4.812 ] test_counts
+    PASS [ 2.548 ] test_eos
+    PASS [ 1.302 ] test_failed_read
+    PASS [ 0.826 ] test_positions
+    PASS [ 8.574 ] test_checkpoint_policy
+    PASS [ 1.985 ] test_fingerprint
+    PASS [ 0.228 ] test_tokenizer_devices
+    PASS [ 0.676 ] test_bpe_devices
 --------
-Summary [ 17.889 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 20.955 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

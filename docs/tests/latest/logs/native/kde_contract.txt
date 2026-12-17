@@ -1,15 +1,15 @@
 check: kde_contract
 own_sha256: ef6139b94c582bdfab96f66966612a95f79ade75894d848d798b9d8cef252d8c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 35840
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kde_contract.mojo 
-    PASS [ 12.982 ] test_fixture
+    PASS [ 12.108 ] test_fixture
 --------
-Summary [ 12.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.108 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

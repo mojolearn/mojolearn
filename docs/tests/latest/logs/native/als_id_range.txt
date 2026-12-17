@@ -1,0 +1,18 @@
+check: als_id_range
+own_sha256: 5961c0e657fcb9ac49f54d4f4cde19c508c736b1b34bc58528d208c4b0102b84
+rc: 0
+seconds: 1
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 32768
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_als_id_range.mojo 
+    PASS [ 0.001 ] test_ids_in_range_pass
+    PASS [ 0.020 ] test_ids_out_of_range_refused
+    PASS [ 0.020 ] test_filter_items_row
+    PASS [ 16.123 ] test_batch_rows
+--------
+Summary [ 16.165 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

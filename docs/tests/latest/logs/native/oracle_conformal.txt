@@ -1,16 +1,16 @@
 check: oracle_conformal
 own_sha256: f0e66740ad01515c4b214ac31edc9c5149b8d3295a54ac628ae7b21f6c2e7d84
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_oracle_conformal.mojo 
-    PASS [ 8.423 ] test_conformal_oracle
-    PASS [ 8.546 ] test_conformal_folds_invariant
+    PASS [ 5.290 ] test_conformal_oracle
+    PASS [ 4.772 ] test_conformal_folds_invariant
 --------
-Summary [ 16.969 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.063 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 32768
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_fresh_state_zeros.mojo 
-    PASS [ 0.028 ] test_fresh_slot
+    PASS [ 0.035 ] test_fresh_slot
     PASS [ 0.004 ] test_reopened_slot
     PASS [ 0.004 ] test_grown_slot
 --------
-Summary [ 0.037 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.044 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

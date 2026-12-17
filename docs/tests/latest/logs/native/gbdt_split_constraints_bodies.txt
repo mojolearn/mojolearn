@@ -5,7 +5,7 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_gbdt_split_constraints_bodies.mojo 
@@ -14,10 +14,10 @@ Running 9 tests for bin/tsgen/ts_gbdt_split_constraints_bodies.mojo
     PASS [ 0.001 ] test_gain_where_the_two_libraries_differ
     PASS [ 0.001 ] test_monotone_order_and_bounds
     PASS [ 0.001 ] test_monotone_gain_factor
-    PASS [ 0.011 ] test_interaction_rows
+    PASS [ 0.010 ] test_interaction_rows
     PASS [ 0.010 ] test_variant_and_refusals
     PASS [ 0.001 ] test_fit_admission_is_one_body
-    PASS [ 0.009 ] test_host_walk_passes
+    PASS [ 0.014 ] test_host_walk_passes
 --------
-Summary [ 0.034 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 0.037 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

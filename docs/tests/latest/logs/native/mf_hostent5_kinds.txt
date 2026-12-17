@@ -1,15 +1,15 @@
 check: mf_hostent5_kinds
-own_sha256: d4f9f63c7398a1bce5aaf570ef346712113979a7642e5bb9a0a0b2a213c81275
+own_sha256: df3390b119ecdf0ba921ae91f2d2ef3df39dcc8ab2a5e0a1b6461ee5c7728ba0
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_hostent5_kinds.mojo 
-    PASS [ 2.996 ] test_mf_hostent5_kinds
+    PASS [ 1.011 ] test_mf_hostent5_kinds
 --------
-Summary [ 2.996 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.011 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

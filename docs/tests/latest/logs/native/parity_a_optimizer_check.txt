@@ -1,7 +1,7 @@
 check: parity_a_optimizer_check
 own_sha256: 7b1074918500e69ad2dc1f525a55e1b1c0af1e2f742b4958c267d652419eb841
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_optimizer_check.mojo 
-    PASS [ 14.620 ] test_optimizer_settings_refused
+    PASS [ 4.510 ] test_optimizer_settings_refused
 --------
-Summary [ 14.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.510 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

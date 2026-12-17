@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sgd_fit_loop.mojo 
-    PASS [ 0.971 ] test_sgd_fit_loop_host
+    PASS [ 17.130 ] test_sgd_fit_loop_host
 --------
-Summary [ 0.971 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.130 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

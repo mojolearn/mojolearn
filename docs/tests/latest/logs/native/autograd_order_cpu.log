@@ -23,7 +23,7 @@ PASS after_mark_mutated elements 2 digest 15737926035469547771
 PASS alias refusals=13 seed_in_place=2 shared=1
 
 Running 1 tests for bin/tsgen/ts_autograd_order_cpu.mojo 
-    PASS [ 0.416 ] test_order_cpu
+    PASS [ 0.691 ] test_order_cpu
 --------
-Summary [ 0.416 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.691 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

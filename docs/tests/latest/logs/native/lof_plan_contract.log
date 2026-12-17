@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_lof_plan_contract.mojo 
-    PASS [ 6.627 ] test_fixtures
+    PASS [ 15.413 ] test_fixtures
 --------
-Summary [ 6.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.413 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

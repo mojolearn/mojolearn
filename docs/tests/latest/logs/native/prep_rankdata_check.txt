@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_rankdata_check.mojo 
-    PASS [ 0.361 ] test_methods
-    PASS [ 0.305 ] test_axes
-    PASS [ 0.298 ] test_nan_policies
-    PASS [ 7.868 ] test_ties_across_chunks
+    PASS [ 3.042 ] test_methods
+    PASS [ 3.652 ] test_axes
+    PASS [ 2.291 ] test_nan_policies
+    PASS [ 8.637 ] test_ties_across_chunks
 --------
-Summary [ 8.833 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 17.623 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_finance_garch_t.mojo 
-    PASS [ 0.187 ] test_term
-    PASS [ 0.008 ] test_nu_start
-    PASS [ 52.660 ] test_host_t_fit
+    PASS [ 0.190 ] test_term
+    PASS [ 0.009 ] test_nu_start
+    PASS [ 99.625 ] test_host_t_fit
 --------
-Summary [ 52.856 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 99.825 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

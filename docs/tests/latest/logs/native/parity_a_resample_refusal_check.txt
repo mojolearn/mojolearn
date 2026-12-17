@@ -1,15 +1,15 @@
 check: parity_a_resample_refusal_check
 own_sha256: c43128244923c846ac5709eb8600f62daade523339e2466cc2d84d1e22d6c775
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_refusal_check.mojo 
-    PASS [ 13.939 ] test_permutation_refusals
+    PASS [ 3.823 ] test_permutation_refusals
 --------
-Summary [ 13.939 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.823 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

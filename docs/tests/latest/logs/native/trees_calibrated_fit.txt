@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_calibrated_fit.mojo 
-    PASS [ 45.058 ] test_trees_calibrated_fit
+    PASS [ 5.572 ] test_trees_calibrated_fit
 --------
-Summary [ 45.058 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.572 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_lm_corpus_prepare.mojo 
-    PASS [ 9.963 ] test_cases
+    PASS [ 23.127 ] test_cases
 --------
-Summary [ 9.963 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

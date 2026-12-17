@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kpca_state.mojo 
-    PASS [ 1.921 ] test_fixture
+    PASS [ 27.862 ] test_fixture
 --------
-Summary [ 1.921 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.862 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

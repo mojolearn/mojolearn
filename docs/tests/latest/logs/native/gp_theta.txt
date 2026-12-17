@@ -1,15 +1,15 @@
 check: gp_theta
 own_sha256: 15f3fd8e166a74e6faef15636bb918bf6faa06ab3c07fc1f7c633762f2916690
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_theta.mojo 
-    PASS [ 4.682 ] test_gp_theta
+    PASS [ 0.819 ] test_gp_theta
 --------
-Summary [ 4.682 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.819 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

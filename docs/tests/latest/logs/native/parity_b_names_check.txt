@@ -9,14 +9,14 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/parity_b_names_check.mojo 
-    PASS [ 1.194 ] test_one_to_one_names
-    PASS [ 1.739 ] test_class_prefixed_names
-    PASS [ 0.480 ] test_polynomial_names
-    PASS [ 3.292 ] test_selected_names
-    PASS [ 0.170 ] test_spline_names
-    PASS [ 0.154 ] test_isotonic_name
-    PASS [ 1.161 ] test_imputer_drops_empty
-    PASS [ 0.180 ] test_not_fitted
+    PASS [ 1.207 ] test_one_to_one_names
+    PASS [ 2.167 ] test_class_prefixed_names
+    PASS [ 0.328 ] test_polynomial_names
+    PASS [ 14.294 ] test_selected_names
+    PASS [ 0.335 ] test_spline_names
+    PASS [ 0.158 ] test_isotonic_name
+    PASS [ 1.372 ] test_imputer_drops_empty
+    PASS [ 0.188 ] test_not_fitted
 --------
-Summary [ 8.372 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 20.050 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

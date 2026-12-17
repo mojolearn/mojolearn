@@ -9,7 +9,7 @@ maxrss_kb: 106496
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_rnn.mojo 
-    PASS [ 26.741 ] test_rnn
+    PASS [ 16.228 ] test_rnn
 --------
-Summary [ 26.741 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.228 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

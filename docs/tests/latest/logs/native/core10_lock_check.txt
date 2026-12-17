@@ -1,7 +1,7 @@
 check: core10_lock_check
 own_sha256: a5645b26bf97f764415a60814a7a1aeeebfc7392c5f5252b7b40fe55a736c918
 rc: 0
-seconds: 0
+seconds: 2
 cases: 6
 failed_cases: 0
 skipped: 0
@@ -10,11 +10,11 @@ maxrss_kb: 32768
 
 Running 6 tests for bin/tsgen/ts_core10_lock_check.mojo 
     PASS [ 0.001 ] test_the_bits_mirror
-    PASS [ 0.234 ] test_minted_state_has_its_own_lock
-    PASS [ 7.546 ] test_one_state_holds_run_at_once
+    PASS [ 0.239 ] test_minted_state_has_its_own_lock
+    PASS [ 5.656 ] test_one_state_holds_run_at_once
     PASS [ 0.005 ] test_two_state_hold_takes_the_process_lock_first
-    PASS [ 0.745 ] test_two_threads_on_one_state_lock
+    PASS [ 3.167 ] test_two_threads_on_one_state_lock
     PASS [ 0.006 ] test_three_state_call_in_both_orders
 --------
-Summary [ 8.538 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 9.076 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

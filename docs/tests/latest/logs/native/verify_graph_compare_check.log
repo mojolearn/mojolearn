@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_verify_graph_compare_check.mojo 
-    PASS [ 0.093 ] test_a_case_one_column_cannot_run_is_left_out
+    PASS [ 0.094 ] test_a_case_one_column_cannot_run_is_left_out
     PASS [ 0.011 ] test_a_real_difference_is_still_an_error
     PASS [ 0.011 ] test_a_failed_case_is_incomplete
     PASS [ 0.011 ] test_nothing_run_on_both_sides_is_an_error
 --------
-Summary [ 0.128 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.129 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_entry_table_contract.mojo 
-    PASS [ 12.404 ] test_contracts
+    PASS [ 8.603 ] test_contracts
 --------
-Summary [ 12.404 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.603 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

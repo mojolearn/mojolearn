@@ -1,15 +1,15 @@
 check: resample_bca_interval
 own_sha256: 9fbc9e9875128a15c1aec88cffffa269b829a8c132de19d03601086e5f251b31
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_resample_bca_interval.mojo 
-    PASS [ 464.483 ] test_bca_interval
+    PASS [ 642.303 ] test_bca_interval
 --------
-Summary [ 464.483 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 642.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

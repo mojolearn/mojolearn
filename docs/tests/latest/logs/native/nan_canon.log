@@ -3,7 +3,7 @@ NANCANON host-gemm 640x512x40 arm=on cells=327680 oracle_nan=95040 oracle_inf=12
 NANCANON host-gemm 2112x2048x2 arm=on cells=4325376 oracle_nan=1257696 oracle_inf=1633770 first_nan_word=0x7fc00000
 
 Running 1 tests for bin/tsgen/ts_nan_canon.mojo 
-    PASS [ 189.338 ] test_host_fixtures
+    PASS [ 466.744 ] test_host_fixtures
 --------
-Summary [ 189.338 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 466.744 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

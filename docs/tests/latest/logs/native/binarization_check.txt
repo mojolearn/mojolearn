@@ -1,11 +1,11 @@
 check: binarization_check
 own_sha256: cb5e10a9a24aa7ee49f1249699cb25433870597bb822b721754d854d094db124
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 border selection (host, as theirs is):
     uniform 10000 values, budget 15 -> 15 borders
@@ -16,7 +16,7 @@ border selection (host, as theirs is):
   border selection behaves like GreedyLogSum
 
 Running 1 tests for bin/tsgen/ts_binarization_check.mojo 
-    PASS [ 0.454 ] test_binarization
+    PASS [ 0.655 ] test_binarization
 --------
-Summary [ 0.454 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.655 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

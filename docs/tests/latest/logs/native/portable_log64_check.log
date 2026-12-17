@@ -3,7 +3,7 @@ portable_log64 device-independent hash: 10715400535331654200
 portable log64 check OK
 
 Running 1 tests for bin/tsgen/ts_portable_log64_check.mojo 
-    PASS [ 4.808 ] test_portable_log64
+    PASS [ 18.966 ] test_portable_log64
 --------
-Summary [ 4.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.966 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

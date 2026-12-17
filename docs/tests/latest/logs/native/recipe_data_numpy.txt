@@ -1,21 +1,21 @@
 check: recipe_data_numpy
 own_sha256: fff6638c06bb3e937c755a43c8398a2ec7c4fb9f66fdfb54f7c618528a2311f8
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_recipe_data_numpy.mojo 
-    PASS [ 3.073 ] test_raw_words
-    PASS [ 0.008 ] test_standard_normal_bits
+    PASS [ 0.044 ] test_raw_words
+    PASS [ 0.007 ] test_standard_normal_bits
     PASS [ 0.005 ] test_integers
-    PASS [ 9.282 ] test_shipped_generator_data
-    PASS [ 0.038 ] test_recipe_sha256
-    PASS [ 0.020 ] test_check_refuses_fast
-    PASS [ 0.248 ] test_compare_divergent
+    PASS [ 4.514 ] test_shipped_generator_data
+    PASS [ 0.041 ] test_recipe_sha256
+    PASS [ 0.023 ] test_check_refuses_fast
+    PASS [ 0.277 ] test_compare_divergent
 --------
-Summary [ 12.677 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 4.913 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

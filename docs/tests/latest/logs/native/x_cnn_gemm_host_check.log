@@ -2,7 +2,7 @@
 gemm_host_check: PASS (648 cases equal gemm_oracle bit for bit)
 
 Running 1 tests for bin/tsgen/ts_x_cnn_gemm_host_check.mojo 
-    PASS [ 692.041 ] test_gemm_host
+    PASS [ 1174.701 ] test_gemm_host
 --------
-Summary [ 692.041 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1174.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: rp_inverse_pinv
 own_sha256: 1fd529bd4a6ac58a06bc137d5e6b9fdd01e6ef8cc83888fe3171f5c317b79b80
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_rp_inverse_pinv.mojo 
-    PASS [ 1.050 ] test_fixtures
+    PASS [ 18.111 ] test_fixtures
 --------
-Summary [ 1.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.111 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

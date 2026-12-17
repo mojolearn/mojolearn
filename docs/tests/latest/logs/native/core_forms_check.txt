@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_core_forms_check.mojo 
-    PASS [ 0.045 ] test_b3_grid_candidates_are_their_values
-    PASS [ 0.020 ] test_b5_untyped_containers_read_by_the_stated_type
-    PASS [ 0.078 ] test_b7_complex_two_planes_in_and_out
-    PASS [ 6.847 ] test_t1_row_independence_is_stated_only_where_proven
+    PASS [ 0.047 ] test_b3_grid_candidates_are_their_values
+    PASS [ 0.022 ] test_b5_untyped_containers_read_by_the_stated_type
+    PASS [ 0.090 ] test_b7_complex_two_planes_in_and_out
+    PASS [ 1.531 ] test_t1_row_independence_is_stated_only_where_proven
     PASS [ 0.008 ] test_r17_the_given_handle_is_marked
-    PASS [ 0.013 ] test_key_segments_and_the_empty_mapping
+    PASS [ 0.014 ] test_key_segments_and_the_empty_mapping
 --------
-Summary [ 7.014 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 1.715 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

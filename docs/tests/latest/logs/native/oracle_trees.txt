@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_trees.mojo 
-    PASS [ 842.066 ] test_trees_oracle
+    PASS [ 841.506 ] test_trees_oracle
 --------
-Summary [ 842.066 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 841.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

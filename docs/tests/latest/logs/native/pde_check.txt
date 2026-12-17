@@ -1,7 +1,7 @@
 check: pde_check
 own_sha256: a11e90c69c18070af387088f78b4dea89051277b85dac472abf23639ff91d9cb
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_pde_check.mojo 
-    PASS [ 11.496 ] test_pde
+    PASS [ 3.382 ] test_pde
 --------
-Summary [ 11.496 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.382 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

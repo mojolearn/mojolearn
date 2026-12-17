@@ -1,19 +1,19 @@
 check: bayes_check
 own_sha256: 2f2054017d77a455753b480b284e5132e2524b5818f2d6b20640e8563d71c6f7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 hmc adapted: steps 0.7550238 0.74872506 0.83753646 0.75787366 0.72046727 0.65100557 0.94379175 0.8124578 inverse mass (0.86662614, 1.889037) mean acceptance 0.9699306545481086
 bayes samplers: all checks passed
 bayes diagnostics: all checks passed
 
 Running 2 tests for bin/tsgen/ts_bayes_check.mojo 
-    PASS [ 270.832 ] test_bayes_samplers
-    PASS [ 6.178 ] test_bayes_diagnostics
+    PASS [ 219.722 ] test_bayes_samplers
+    PASS [ 3.665 ] test_bayes_diagnostics
 --------
-Summary [ 277.011 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 223.388 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

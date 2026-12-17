@@ -3,8 +3,8 @@ bayes samplers: all checks passed
 bayes diagnostics: all checks passed
 
 Running 2 tests for bin/tsgen/ts_bayes_check.mojo 
-    PASS [ 270.832 ] test_bayes_samplers
-    PASS [ 6.178 ] test_bayes_diagnostics
+    PASS [ 219.722 ] test_bayes_samplers
+    PASS [ 3.665 ] test_bayes_diagnostics
 --------
-Summary [ 277.011 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 223.388 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

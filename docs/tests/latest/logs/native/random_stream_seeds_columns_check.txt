@@ -1,0 +1,17 @@
+check: random_stream_seeds_columns_check
+own_sha256: 3d21d53cf2c252e7b1d920481ea7c6d5269d81b0c67ec54b0295b5fc5177ba26
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+
+Running 3 tests for bin/tslink-inc/native/random_stream_seeds_columns_check.mojo 
+    PASS [ 3.360 ] test_cpu_estimator_in_a_search
+    PASS [ 0.431 ] test_cpu_stream_seeds_this_column
+    PASS [ 0.162 ] test_cpu_splitter_this_stream
+--------
+Summary [ 3.954 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

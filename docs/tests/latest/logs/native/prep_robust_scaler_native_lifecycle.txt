@@ -1,15 +1,15 @@
 check: prep_robust_scaler_native_lifecycle
 own_sha256: ae5ac5e1a5ae6d335ee22815df7d228cb1e9ec79c9b6436f51e406b66784aefa
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_robust_scaler_native_lifecycle.mojo 
-    PASS [ 27.165 ] test_fixtures
+    PASS [ 24.561 ] test_fixtures
 --------
-Summary [ 27.165 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.561 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,12 +1,12 @@
 SPECIAL_FN unit 0 digest 7995485261433345752
 SPECIAL_FN unit 1 digest 17737817027070593045
 SPECIAL_FN unit 2 digest 14097345603847675754
-SPECIAL_FN unit 3 digest 16915453666996170717
 SPECIAL_FN unit 4 digest 14176535105233549209
+SPECIAL_FN unit 3 digest 16915453666996170717
 PASS SPECIAL_FN units 5
 
 Running 1 tests for bin/tsgen/ts_special_fn.mojo 
-    PASS [ 9.302 ] test_special_fn
+    PASS [ 7.450 ] test_special_fn
 --------
-Summary [ 9.302 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.450 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

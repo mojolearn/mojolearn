@@ -1,19 +1,19 @@
 check: archive_standard
 own_sha256: c194d09e08a83d41be36416aefd006bfc984c3f4878808c96df7681fcaec36c8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_archive_standard.mojo 
-    PASS [ 4.541 ] test_valid
-    PASS [ 7.522 ] test_refusal
-    PASS [ 4.883 ] test_statistic_refusal
-    PASS [ 0.943 ] test_saved
-    PASS [ 0.446 ] test_view
+    PASS [ 6.954 ] test_valid
+    PASS [ 4.386 ] test_refusal
+    PASS [ 1.338 ] test_statistic_refusal
+    PASS [ 3.036 ] test_saved
+    PASS [ 0.669 ] test_view
 --------
-Summary [ 18.338 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 16.384 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

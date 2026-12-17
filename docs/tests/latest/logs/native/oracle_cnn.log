@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_cnn.mojo 
-    PASS [ 4.482 ] test_cnn_oracle
+    PASS [ 15.892 ] test_cnn_oracle
 --------
-Summary [ 4.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

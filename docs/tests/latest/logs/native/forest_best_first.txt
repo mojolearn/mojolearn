@@ -1,0 +1,15 @@
+check: forest_best_first
+own_sha256: eb972fd5ef0552abdd04eb470540f3973b02fa134163e46240a84769f3ea598c
+rc: 0
+seconds: 0
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27648
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_forest_best_first.mojo 
+    PASS [ 4.748 ] test_forest_best_first
+--------
+Summary [ 4.748 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_pcs_contract.mojo 
-    PASS [ 2.998 ] test_pcs_contract
+    PASS [ 20.317 ] test_pcs_contract
 --------
-Summary [ 2.998 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.317 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

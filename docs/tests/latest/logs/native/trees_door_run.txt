@@ -1,5 +1,5 @@
 check: trees_door_run
-own_sha256: b7e434de505fde079029ae2bef68ee32702eaa4ba037d98e630d37d3e19dc9f2
+own_sha256: a9b2d7b5192e5174716ad7631134b47851571f4e3e358a55374391ba508fa722
 rc: 0
 seconds: 0
 cases: 1
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_door_run.mojo 
-    PASS [ 2.611 ] test_case
+    PASS [ 0.765 ] test_case
 --------
-Summary [ 2.611 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.765 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

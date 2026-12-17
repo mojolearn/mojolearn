@@ -9,11 +9,11 @@ maxrss_kb: 27648
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/lock_device_decomp_check.mojo 
-    PASS [ 12.650 ] test_pca_threads
-    PASS [ 10.074 ] test_truncated_svd_threads
-    PASS [ 1244.416 ] test_nmf_threads
-    PASS [ 19.625 ] test_factor_analysis_threads
-    PASS [ 5.969 ] test_gaussian_random_projection_threads
+    PASS [ 7.240 ] test_pca_threads
+    PASS [ 7.162 ] test_truncated_svd_threads
+    PASS [ 1402.348 ] test_nmf_threads
+    PASS [ 14.583 ] test_factor_analysis_threads
+    PASS [ 7.865 ] test_gaussian_random_projection_threads
 --------
-Summary [ 1292.737 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1439.200 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

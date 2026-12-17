@@ -1,21 +1,21 @@
 check: parity_b_models_check
 own_sha256: fea4f5295e999e959945de7bc6c0de9137a56861cdf457afc914cd6cb3e0f29d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 7 tests for bin/tslink-inc/native/parity_b_models_check.mojo 
-    PASS [ 1.035 ] test_pca_refusals
-    PASS [ 0.139 ] test_truncated_svd_refusals
-    PASS [ 0.276 ] test_spectral_embedding_size
-    PASS [ 0.185 ] test_nmf_refusals
-    PASS [ 1.009 ] test_svc_refusals
-    PASS [ 0.348 ] test_svc_precomputed_is_linear
-    PASS [ 3.079 ] test_tree_nonfinite_refusals
+    PASS [ 2.368 ] test_pca_refusals
+    PASS [ 0.197 ] test_truncated_svd_refusals
+    PASS [ 0.368 ] test_spectral_embedding_size
+    PASS [ 0.243 ] test_nmf_refusals
+    PASS [ 1.162 ] test_svc_refusals
+    PASS [ 0.459 ] test_svc_precomputed_is_linear
+    PASS [ 4.195 ] test_tree_nonfinite_refusals
 --------
-Summary [ 6.074 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 8.995 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

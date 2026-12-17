@@ -5,7 +5,7 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 PASS pass1/core/bias elements 4 digest 6174848324179253994
 PASS pass1/core/unreached elements 4 bits equal, digest 3554543661169652019
@@ -18,7 +18,7 @@ PASS pass1/core/accumulate/reshape_operand elements 12 digest 399904006550703507
 PASS pass1_cases 5
 
 Running 1 tests for bin/tsgen/ts_autograd_pass1_cpu.mojo 
-    PASS [ 3.920 ] test_pass1_cpu
+    PASS [ 0.368 ] test_pass1_cpu
 --------
-Summary [ 3.920 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.368 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

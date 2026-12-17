@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 34816
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_oracle_linalg_dense.mojo 
-    PASS [ 13.438 ] test_linalg_dense_oracle
-    PASS [ 0.460 ] test_qr_r_householder_sign
+    PASS [ 15.739 ] test_linalg_dense_oracle
+    PASS [ 0.453 ] test_qr_r_householder_sign
 --------
-Summary [ 13.899 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.192 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_label_binarizer_inverse_window.mojo 
-    PASS [ 0.224 ] test_fixtures
+    PASS [ 1.098 ] test_fixtures
 --------
-Summary [ 0.224 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.098 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

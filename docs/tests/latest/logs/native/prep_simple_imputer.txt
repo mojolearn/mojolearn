@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_prep_simple_imputer.mojo 
-    PASS [ 19.582 ] test_simple_imputer_strategies
-    PASS [ 13.983 ] test_simple_imputer_numeric_missing
+    PASS [ 7.610 ] test_simple_imputer_strategies
+    PASS [ 23.302 ] test_simple_imputer_numeric_missing
 --------
-Summary [ 33.566 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 30.912 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

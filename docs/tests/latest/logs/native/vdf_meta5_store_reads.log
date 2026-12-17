@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_vdf_meta5_store_reads.mojo 
-    PASS [ 0.014 ] test_host_fixtures
+    PASS [ 7.034 ] test_host_fixtures
 --------
-Summary [ 0.014 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.034 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

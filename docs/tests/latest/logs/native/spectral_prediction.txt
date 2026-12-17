@@ -1,15 +1,15 @@
 check: spectral_prediction
-own_sha256: c6b0baed4f1bd0adbe5008875d7c27b70783dbb9458a9bdf0eac7d5eae543418
+own_sha256: 49f2edf91006fe0e909094a5916388669f89487c373be9be902caa24341a873f
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_spectral_prediction.mojo 
-    PASS [ 15.516 ] test_prediction
+    PASS [ 32.170 ] test_prediction
 --------
-Summary [ 15.516 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 32.170 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

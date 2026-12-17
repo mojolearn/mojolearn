@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_idna_host_check.mojo 
-    PASS [ 0.013 ] test_ascii_hosts_are_as_given
-    PASS [ 1.210 ] test_punycode_labels
-    PASS [ 4.752 ] test_nameprep_maps
-    PASS [ 0.347 ] test_separators_and_trailing_dot
-    PASS [ 0.373 ] test_japanese_labels
-    PASS [ 0.776 ] test_refusals
+    PASS [ 0.016 ] test_ascii_hosts_are_as_given
+    PASS [ 12.019 ] test_punycode_labels
+    PASS [ 0.751 ] test_nameprep_maps
+    PASS [ 0.329 ] test_separators_and_trailing_dot
+    PASS [ 0.315 ] test_japanese_labels
+    PASS [ 0.630 ] test_refusals
 --------
-Summary [ 7.473 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 14.063 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

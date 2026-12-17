@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_training_neural_inference.mojo 
-    PASS [ 0.802 ] test_neural_inference
+    PASS [ 1.016 ] test_neural_inference
 --------
-Summary [ 0.802 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.016 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tslink-inc/native/parity_b_svc_check.mojo 
-    PASS [ 9.157 ] test_ovo_pairs
-    PASS [ 0.267 ] test_gamma_scale
-    PASS [ 14.633 ] test_layout
-    PASS [ 1.244 ] test_linear_coef_shape
-    PASS [ 10.449 ] test_labels_and_weights
-    PASS [ 18.324 ] test_repeat_and_save_load
-    PASS [ 21.656 ] test_precomputed_save_load
-    PASS [ 3.595 ] test_poly_repeat
-    PASS [ 14.617 ] test_poly_save_load
-    PASS [ 0.154 ] test_random_state_rule
-    PASS [ 21.538 ] test_probability_save_load
-    PASS [ 10.669 ] test_ovo_save_load
+    PASS [ 5.805 ] test_ovo_pairs
+    PASS [ 0.268 ] test_gamma_scale
+    PASS [ 5.919 ] test_layout
+    PASS [ 0.897 ] test_linear_coef_shape
+    PASS [ 9.416 ] test_labels_and_weights
+    PASS [ 14.031 ] test_repeat_and_save_load
+    PASS [ 20.049 ] test_precomputed_save_load
+    PASS [ 3.823 ] test_poly_repeat
+    PASS [ 12.830 ] test_poly_save_load
+    PASS [ 0.112 ] test_random_state_rule
+    PASS [ 17.798 ] test_probability_save_load
+    PASS [ 10.383 ] test_ovo_save_load
 --------
-Summary [ 126.309 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 101.336 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

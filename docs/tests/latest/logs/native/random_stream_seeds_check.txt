@@ -1,0 +1,24 @@
+check: random_stream_seeds_check
+own_sha256: 0aebd86a557675d96d77dc7eb5c623fe4b9b2c83a3d4f0ef2f873243d332efc0
+rc: 0
+seconds: 1
+cases: 22
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29696
+--- first error ---
+    PASS [ 2.112 ] test_stream_outlives_its_handle
+    PASS [ 1.111 ] test_two_threads_two_places
+    PASS [ 2.835 ] test_three_rows
+    PASS [ 0.435 ] test_mixture_sample_draws
+    PASS [ 3.634 ] test_conformal_draws
+    PASS [ 9.098 ] test_explainer_draws
+    PASS [ 0.719 ] test_match_draws
+    PASS [ 7.137 ] test_stream_as_grid_value
+    PASS [ 0.815 ] test_clone_of_three_nested_metas
+    PASS [ 0.618 ] test_nested_handles_freed_before_the_fit
+    PASS [ 4.538 ] test_set_params_keeps_explicit_folds
+    PASS [ 0.049 ] test_freed_stream_refused_in_words
+--------
+Summary [ 145.394 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+

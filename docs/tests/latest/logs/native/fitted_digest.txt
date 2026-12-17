@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_fitted_digest.mojo 
-    PASS [ 1.062 ] test_same
-    PASS [ 8.618 ] test_changes
-    PASS [ 0.843 ] test_layout
-    PASS [ 104.290 ] test_by_hand
-    PASS [ 612.627 ] test_layouts
-    PASS [ 7.612 ] test_pooled_prepare
+    PASS [ 4.220 ] test_same
+    PASS [ 5.103 ] test_changes
+    PASS [ 0.023 ] test_layout
+    PASS [ 105.407 ] test_by_hand
+    PASS [ 376.974 ] test_layouts
+    PASS [ 7.471 ] test_pooled_prepare
 --------
-Summary [ 735.054 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 499.202 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

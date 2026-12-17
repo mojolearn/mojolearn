@@ -1,7 +1,7 @@
 PASS ridge multi entry (not carried by this build: unpublished)
 
 Running 1 tests for bin/tsgen/ts_ridge_multi_entry.mojo 
-    PASS [ 0.059 ] test_unpublished_then_published_cases
+    PASS [ 0.048 ] test_unpublished_then_published_cases
 --------
-Summary [ 0.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.048 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

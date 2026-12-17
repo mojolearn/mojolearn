@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kde_state.mojo 
-    PASS [ 9.480 ] test_fixture
+    PASS [ 4.735 ] test_fixture
 --------
-Summary [ 9.480 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.735 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

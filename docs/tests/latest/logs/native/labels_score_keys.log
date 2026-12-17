@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_labels_score_keys.mojo 
-    PASS [ 241.436 ] test_integer_index
-    PASS [ 9.982 ] test_unicode_pair
-    PASS [ 0.507 ] test_bigint_index
-    PASS [ 0.661 ] test_join_codes
+    PASS [ 325.633 ] test_integer_index
+    PASS [ 16.195 ] test_unicode_pair
+    PASS [ 4.990 ] test_bigint_index
+    PASS [ 6.783 ] test_join_codes
 --------
-Summary [ 252.588 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 353.603 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

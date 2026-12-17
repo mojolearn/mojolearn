@@ -1,7 +1,7 @@
 check: kpca_state
 own_sha256: bd140b18d0302dbf8318e812e1c460b6fd00d9c3256b2c9b5b8284ecbaf9389b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kpca_state.mojo 
-    PASS [ 1.921 ] test_fixture
+    PASS [ 27.862 ] test_fixture
 --------
-Summary [ 1.921 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.862 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -334,8 +334,8 @@ PASS higher refusals=7
 PASS higher-order cases=50
 
 Running 2 tests for bin/tsgen/ts_autograd_gradients.mojo 
-    PASS [ 0.737 ] test_gradients_then_lifecycle
-    PASS [ 1.429 ] test_higher
+    PASS [ 0.560 ] test_gradients_then_lifecycle
+    PASS [ 1.451 ] test_higher
 --------
-Summary [ 2.167 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.011 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

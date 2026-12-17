@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/w22_bagging_general.mojo 
-    PASS [ 11.509 ] test_general_bagging
+    PASS [ 4.433 ] test_general_bagging
 --------
-Summary [ 11.509 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.433 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

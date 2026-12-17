@@ -1,15 +1,15 @@
 check: trees_entry_forest
-own_sha256: 49cb0d6b52130ed7d6280c42ddff02024f0f469d6a7f10d8bacd7cd5bb608533
+own_sha256: 8bd32abe1d648045bd6c63087dbc9682ba20aa85a9b37daa7067fb56bce31fbd
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_entry_forest.mojo 
-    PASS [ 4.376 ] test_unpublished_then_published_operations
+    PASS [ 0.721 ] test_unpublished_then_published_operations
 --------
-Summary [ 4.376 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.721 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

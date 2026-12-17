@@ -1,24 +1,24 @@
 check: parity_b_survival2_check
 own_sha256: abf79e5da7001f4cae1982ec18c8e3e6b146ed94e0e33fb11be2250d09076e36
 rc: 0
-seconds: 0
+seconds: 1
 cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
-    PASS [ 0.105 ] test_aj_refusals
-    PASS [ 0.304 ] test_cause_specific
-    PASS [ 0.145 ] test_finegray_fit_predict
-    PASS [ 0.054 ] test_finegray_refusals
-    PASS [ 0.540 ] test_aft_attributes
-    PASS [ 0.189 ] test_aft_refusals
-    PASS [ 1.011 ] test_rsf_shapes
-    PASS [ 0.166 ] test_rsf_params
-    PASS [ 2.518 ] test_rsf_refit_device
-    PASS [ 0.463 ] test_rsf_refused_data
-    PASS [ 0.135 ] test_rsf_refused_settings
-    PASS [ 2.566 ] test_rsf_refit_and_clone
+    PASS [ 0.113 ] test_aj_refusals
+    PASS [ 0.327 ] test_cause_specific
+    PASS [ 0.175 ] test_finegray_fit_predict
+    PASS [ 0.073 ] test_finegray_refusals
+    PASS [ 0.748 ] test_aft_attributes
+    PASS [ 0.198 ] test_aft_refusals
+    PASS [ 3.035 ] test_rsf_shapes
+    PASS [ 0.136 ] test_rsf_params
+    PASS [ 7.467 ] test_rsf_refit_device
+    PASS [ 0.981 ] test_rsf_refused_data
+    PASS [ 0.140 ] test_rsf_refused_settings
+    PASS [ 9.600 ] test_rsf_refit_and_clone
 --------
-Summary [ 10.501 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 27.880 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

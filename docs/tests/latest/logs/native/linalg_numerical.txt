@@ -1,15 +1,15 @@
 check: linalg_numerical
 own_sha256: f42428c1ecabcb20aee49b63088b3baf909dbaa9d0e805e1ef07e5351d973578
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_linalg_numerical.mojo 
-    PASS [ 3.226 ] test_fixtures
+    PASS [ 13.544 ] test_fixtures
 --------
-Summary [ 3.226 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.544 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

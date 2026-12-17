@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_var.mojo 
-    PASS [ 1.364 ] test_var
+    PASS [ 3.864 ] test_var
 --------
-Summary [ 1.364 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.864 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

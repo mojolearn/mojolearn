@@ -1,0 +1,7 @@
+
+Running 2 tests for bin/tsgen/ts_tokenizer_pipeline_check.mojo 
+    PASS [ 209.974 ] test_composed_files
+    PASS [ 578.003 ] test_pipeline_units
+--------
+Summary [ 787.977 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

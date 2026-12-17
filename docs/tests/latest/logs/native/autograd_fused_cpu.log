@@ -71,7 +71,7 @@ PASS fused/linear_into/value elements 20 digest 10818046645160360518
 PASS fused_cases 54
 
 Running 1 tests for bin/tsgen/ts_autograd_fused_cpu.mojo 
-    PASS [ 0.892 ] test_fused_cpu
+    PASS [ 1.106 ] test_fused_cpu
 --------
-Summary [ 0.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.106 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_admission_check.mojo 
     PASS [ 0.008 ] test_x_shape_status
-    PASS [ 3.243 ] test_x_shape_words
+    PASS [ 3.062 ] test_x_shape_words
 --------
-Summary [ 3.251 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.070 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

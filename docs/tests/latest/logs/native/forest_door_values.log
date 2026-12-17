@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_forest_door_values.mojo 
-    PASS [ 0.015 ] test_features_fraction
-    PASS [ 0.014 ] test_rf_request
-    PASS [ 0.008 ] test_et_request
-    PASS [ 0.007 ] test_target_check
-    PASS [ 0.002 ] test_routes
+    PASS [ 0.023 ] test_features_fraction
+    PASS [ 0.018 ] test_rf_request
+    PASS [ 0.007 ] test_et_request
+    PASS [ 0.006 ] test_target_check
+    PASS [ 0.003 ] test_routes
 --------
-Summary [ 0.049 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.059 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

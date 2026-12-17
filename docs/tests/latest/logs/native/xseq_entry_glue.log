@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xseq_entry_glue.mojo 
-    PASS [ 10.290 ] test_unpublished_then_published_cases
+    PASS [ 4.667 ] test_unpublished_then_published_cases
 --------
-Summary [ 10.290 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.667 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

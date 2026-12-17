@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/lock_device_mlp_check.mojo 
-    PASS [ 27.716 ] test_mlp_regressor_threads
+    PASS [ 24.406 ] test_mlp_regressor_threads
 --------
-Summary [ 27.716 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.406 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,18 @@
 check: oracle_model_selection
 own_sha256: 20f1991e6c7ee5a7d770571c5c255a05dc2a1ad75eb62899ecaf127f74b326d5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_oracle_model_selection.mojo 
-    PASS [ 5.426 ] test_model_selection_oracle
-    PASS [ 0.167 ] test_shuffled_kfold_invariants
-    PASS [ 0.220 ] test_shuffled_stratified_invariants
-    PASS [ 0.032 ] test_shuffle_split_invariants
+    PASS [ 4.723 ] test_model_selection_oracle
+    PASS [ 0.143 ] test_shuffled_kfold_invariants
+    PASS [ 0.144 ] test_shuffled_stratified_invariants
+    PASS [ 0.024 ] test_shuffle_split_invariants
 --------
-Summary [ 5.847 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 5.035 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: labels_threshold
 own_sha256: 669cfeac4f48f49141f2fa99533041a10e5d98cf5af152bfa83c7885e513a307
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_labels_threshold.mojo 
-    PASS [ 3.538 ] test_threshold
+    PASS [ 3.039 ] test_threshold
 --------
-Summary [ 3.538 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

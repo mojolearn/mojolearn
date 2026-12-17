@@ -1,7 +1,7 @@
 check: base_helpers_entry
 own_sha256: 50ae19e328efe6c2bb9797f2be0db4f5efe52b1f7b94ec9d822a027af1ec4ca1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_base_helpers_entry.mojo 
-    PASS [ 6.705 ] test_unpublished_then_published_cases
+    PASS [ 1.278 ] test_unpublished_then_published_cases
 --------
-Summary [ 6.705 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.278 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

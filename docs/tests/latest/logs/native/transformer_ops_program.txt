@@ -1,7 +1,7 @@
 check: transformer_ops_program
 own_sha256: a0e69141af3681a3e4f195864861998ea07cc42f87491e5e5a355a339c5b839c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_transformer_ops_program.mojo 
-    PASS [ 7.084 ] test_transformer_ops_program
+    PASS [ 1.194 ] test_transformer_ops_program
 --------
-Summary [ 7.084 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.194 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

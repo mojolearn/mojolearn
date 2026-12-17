@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_distributed_program.mojo 
-    PASS [ 72.866 ] test_distributed_program
+    PASS [ 17.407 ] test_distributed_program
 --------
-Summary [ 72.866 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.407 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

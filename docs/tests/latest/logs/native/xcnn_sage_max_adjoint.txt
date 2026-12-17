@@ -1,15 +1,15 @@
 check: xcnn_sage_max_adjoint
 own_sha256: 06480bf827829533e5235bf1327d97e5aad199fcace18af557eecbfd2bd66e74
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xcnn_sage_max_adjoint.mojo 
-    PASS [ 3.958 ] test_case
+    PASS [ 2.906 ] test_case
 --------
-Summary [ 3.958 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.906 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

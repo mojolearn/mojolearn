@@ -1,24 +1,24 @@
 check: x_neighbors_spatial_stats_check
 own_sha256: f091732cfa70d70314c2c248e64624d800ac52cc189551f515f57b50d6827a9f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 27648
 --- first error ---
-    PASS [ 0.020 ] test_order_and_correction
-    PASS [ 0.096 ] test_permutations
-    PASS [ 0.012 ] test_refusals
-    PASS [ 0.063 ] test_ripley_k_corrections_hand_checked
-    PASS [ 1.533 ] test_ripley_g_and_f
-    PASS [ 0.049 ] test_nhood_enrichment
-    PASS [ 0.024 ] test_co_occurrence_hand_checked
-    PASS [ 6.844 ] test_ripley_edge_weights
-    PASS [ 2.846 ] test_ripley_grid_pairs
-    PASS [ 1.792 ] test_co_occurrence_grid
-    PASS [ 4.887 ] test_ripley_fg_grid
-    PASS [ 6.564 ] test_ripley_hull_blocks
+    PASS [ 0.021 ] test_order_and_correction
+    PASS [ 0.095 ] test_permutations
+    PASS [ 0.017 ] test_refusals
+    PASS [ 0.069 ] test_ripley_k_corrections_hand_checked
+    PASS [ 0.364 ] test_ripley_g_and_f
+    PASS [ 0.055 ] test_nhood_enrichment
+    PASS [ 0.025 ] test_co_occurrence_hand_checked
+    PASS [ 6.433 ] test_ripley_edge_weights
+    PASS [ 2.876 ] test_ripley_grid_pairs
+    PASS [ 1.795 ] test_co_occurrence_grid
+    PASS [ 5.084 ] test_ripley_fg_grid
+    PASS [ 6.500 ] test_ripley_hull_blocks
 --------
-Summary [ 24.842 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 23.455 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

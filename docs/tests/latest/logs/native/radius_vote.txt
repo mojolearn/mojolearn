@@ -1,19 +1,19 @@
 check: radius_vote
 own_sha256: 239b7c99251d8dd3da346302206cc89b7e58f2907979d9a8edabaf2fe0446900
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_radius_vote.mojo 
-    PASS [ 0.098 ] test_classifier_uniform
+    PASS [ 0.101 ] test_classifier_uniform
     PASS [ 0.002 ] test_classifier_distance
     PASS [ 0.003 ] test_regressor
-    PASS [ 0.010 ] test_compaction
+    PASS [ 0.011 ] test_compaction
     PASS [ 0.001 ] test_weight_refusals_and_mode
 --------
-Summary [ 0.115 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.119 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

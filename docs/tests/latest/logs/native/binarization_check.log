@@ -7,7 +7,7 @@ border selection (host, as theirs is):
   border selection behaves like GreedyLogSum
 
 Running 1 tests for bin/tsgen/ts_binarization_check.mojo 
-    PASS [ 0.454 ] test_binarization
+    PASS [ 0.655 ] test_binarization
 --------
-Summary [ 0.454 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.655 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

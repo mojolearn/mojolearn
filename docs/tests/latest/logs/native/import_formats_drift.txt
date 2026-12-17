@@ -1,17 +1,17 @@
 check: import_formats_drift
-own_sha256: e610b47f89327f4e724a14ccf34f5de6c0a73723e7fe4bc15cab1c2ef39e032d
+own_sha256: ccde7f692d4025920d07607fd1cd6af05ef4159ed1c3c8c6aa352471a781c498
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_import_formats_drift.mojo 
-    PASS [ 9.598 ] test_onnx_rows_and_the_gate
-    PASS [ 2.873 ] test_tokenizer_rows_and_the_core_codes
-    PASS [ 2.113 ] test_lookups_invert_the_rows
+    PASS [ 1.033 ] test_onnx_rows_and_the_gate
+    PASS [ 0.189 ] test_tokenizer_rows_and_the_core_codes
+    PASS [ 1.071 ] test_lookups_invert_the_rows
 --------
-Summary [ 14.586 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2.295 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

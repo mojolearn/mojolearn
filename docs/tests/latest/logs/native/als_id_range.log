@@ -1,0 +1,9 @@
+
+Running 4 tests for bin/tsgen/ts_als_id_range.mojo 
+    PASS [ 0.001 ] test_ids_in_range_pass
+    PASS [ 0.020 ] test_ids_out_of_range_refused
+    PASS [ 0.020 ] test_filter_items_row
+    PASS [ 16.123 ] test_batch_rows
+--------
+Summary [ 16.165 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

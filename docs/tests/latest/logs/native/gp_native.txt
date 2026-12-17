@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_native.mojo 
-    PASS [ 86.913 ] test_gp_native
+    PASS [ 49.429 ] test_gp_native
 --------
-Summary [ 86.913 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 49.429 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

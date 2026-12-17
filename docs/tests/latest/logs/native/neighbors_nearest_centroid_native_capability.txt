@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neighbors_nearest_centroid_native_capability.mojo 
-    PASS [ 0.493 ] test_fixtures
+    PASS [ 11.547 ] test_fixtures
 --------
-Summary [ 0.493 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.547 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -10,7 +10,7 @@ maxrss_kb: 33792
 HOLTWINTERS PACKED POINTER PREDICT PASS
 
 Running 1 tests for bin/tsgen/ts_holtwinters_hw_predict_ptr_check.mojo 
-    PASS [ 0.264 ] test_hw_predict_ptr
+    PASS [ 0.205 ] test_hw_predict_ptr
 --------
-Summary [ 0.264 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.205 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

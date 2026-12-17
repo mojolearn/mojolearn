@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_select_rows.mojo 
-    PASS [ 126.140 ] test_vdf_scope_select_rows
+    PASS [ 42.777 ] test_vdf_scope_select_rows
 --------
-Summary [ 126.140 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 42.777 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

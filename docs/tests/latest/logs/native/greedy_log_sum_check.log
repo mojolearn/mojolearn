@@ -127,7 +127,7 @@
   all 126 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_greedy_log_sum_check.mojo 
-    PASS [ 2.948 ] test_greedy_log_sum
+    PASS [ 10.942 ] test_greedy_log_sum
 --------
-Summary [ 2.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

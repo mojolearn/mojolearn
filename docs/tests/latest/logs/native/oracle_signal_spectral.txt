@@ -1,15 +1,15 @@
 check: oracle_signal_spectral
 own_sha256: af94dd93c3b2ed8e747dafd9bcacbcdbe30dc17104699eaca451636c9bc959b4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_signal_spectral.mojo 
-    PASS [ 39.530 ] test_signal_spectral_oracle
+    PASS [ 31.046 ] test_signal_spectral_oracle
 --------
-Summary [ 39.530 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 31.046 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

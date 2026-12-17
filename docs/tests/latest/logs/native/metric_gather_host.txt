@@ -1,7 +1,7 @@
 check: metric_gather_host
 own_sha256: 129ed0a6af8088b8b1d2f16102f66a880505912eb0f956757002a9598861f403
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_metric_gather_host.mojo 
-    PASS [ 180.624 ] test_metric_gather_host
+    PASS [ 175.858 ] test_metric_gather_host
 --------
-Summary [ 180.624 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 175.858 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

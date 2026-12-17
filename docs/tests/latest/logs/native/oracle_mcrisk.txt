@@ -1,15 +1,15 @@
 check: oracle_mcrisk
-own_sha256: 6a8d60011502bcb22a9fcfd676622bed5821f8e1c176268307757b91750d515e
+own_sha256: c250c978035241b03b40c520da6b94f5aad1e98f23d0e442b20c85e19b2c8282
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_mcrisk.mojo 
-    PASS [ 23.065 ] test_mcrisk_oracle
+    PASS [ 9.319 ] test_mcrisk_oracle
 --------
-Summary [ 23.065 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.319 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

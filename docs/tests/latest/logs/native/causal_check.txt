@@ -1,18 +1,18 @@
 check: causal_check
-own_sha256: 6f64350a8c7aecff254c4753e4efee67de7cb2beae33b235d7fdc6487457c400
+own_sha256: 2fee370e2f0900aaf4cfa07998b9ac588b36dbaa1adf4a1b563593e08361cc94
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_causal_check.mojo 
-    PASS [ 0.247 ] test_ipw
-    PASS [ 1.304 ] test_dr
-    PASS [ 0.038 ] test_match
-    PASS [ 0.061 ] test_uplift
+    PASS [ 0.194 ] test_ipw
+    PASS [ 10.198 ] test_dr
+    PASS [ 0.030 ] test_match
+    PASS [ 0.053 ] test_uplift
 --------
-Summary [ 1.652 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 10.476 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

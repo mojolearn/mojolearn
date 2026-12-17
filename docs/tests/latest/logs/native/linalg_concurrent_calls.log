@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_linalg_concurrent_calls.mojo 
-    PASS [ 542.521 ] test_qr_svd_concurrent
-    PASS [ 139.207 ] test_owners_interleaved
+    PASS [ 1392.161 ] test_qr_svd_concurrent
+    PASS [ 382.709 ] test_owners_interleaved
 --------
-Summary [ 681.729 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1774.870 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

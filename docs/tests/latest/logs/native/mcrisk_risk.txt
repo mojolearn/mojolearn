@@ -1,17 +1,17 @@
 check: mcrisk_risk
 own_sha256: df97fcf6ac78690b76bd57d4b649c26582257b574ad8075981ff2a4f9adc61e6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 29696
 --- first error ---
 MCRISK_RISK digest 14092130147588340331
 PASS mcrisk risk_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_risk.mojo 
-    PASS [ 218.176 ] test_mcrisk_risk
+    PASS [ 367.195 ] test_mcrisk_risk
 --------
-Summary [ 218.176 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 367.195 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: parity_c_program_check
 own_sha256: 05faba5741283c8eebfe551266f8806fa823e4f2fe056e4419125d1e2d7c4413
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
@@ -9,15 +9,15 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/parity_c_program_check.mojo 
-    PASS [ 38.958 ] test_round_trips
-    PASS [ 1.322 ] test_pool_scan_custom
-    PASS [ 0.096 ] test_create_graph
-    PASS [ 1.642 ] test_custom_op
-    PASS [ 1.221 ] test_checkpoint
-    PASS [ 0.494 ] test_scan
-    PASS [ 6.596 ] test_projected_lstm
-    PASS [ 0.112 ] test_mask_kinds
-    PASS [ 4.540 ] test_onnx_import
+    PASS [ 42.559 ] test_round_trips
+    PASS [ 0.946 ] test_pool_scan_custom
+    PASS [ 0.120 ] test_create_graph
+    PASS [ 1.702 ] test_custom_op
+    PASS [ 0.978 ] test_checkpoint
+    PASS [ 0.577 ] test_scan
+    PASS [ 7.965 ] test_projected_lstm
+    PASS [ 0.155 ] test_mask_kinds
+    PASS [ 2.545 ] test_onnx_import
 --------
-Summary [ 54.985 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 57.551 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

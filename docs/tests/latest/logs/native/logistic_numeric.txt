@@ -1,7 +1,7 @@
 check: logistic_numeric
 own_sha256: aa436d9ef09ac81f5e563f312ddcbe922972b9faf4fc67ce45fe0e8f4edc7f0d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_logistic_numeric.mojo 
-    PASS [ 5.840 ] test_logistic_numeric
+    PASS [ 12.314 ] test_logistic_numeric
 --------
-Summary [ 5.840 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.314 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

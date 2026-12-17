@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_sequence_garch.mojo 
-    PASS [ 16.284 ] test_host_fixtures
-    PASS [ 16.069 ] test_host_arch
+    PASS [ 16.322 ] test_host_fixtures
+    PASS [ 15.191 ] test_host_arch
 --------
-Summary [ 32.354 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 31.513 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

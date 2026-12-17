@@ -1,15 +1,15 @@
 check: core_ops_session
 own_sha256: 101852a072d181a2691dc1169ece7115dc6e3385378b04c0eabbc85d4a59577e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_ops_session.mojo 
-    PASS [ 5.110 ] test_ops_session
+    PASS [ 0.490 ] test_ops_session
 --------
-Summary [ 5.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.490 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

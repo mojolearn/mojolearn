@@ -1,17 +1,17 @@
 check: archive_path
 own_sha256: f1181bb53fe2b3b5890754909745e3d767b92f602b2b86fdb4e3c410fb5ce926
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_archive_path.mojo 
-    PASS [ 7.199 ] test_decode
-    PASS [ 5.025 ] test_join
-    PASS [ 4.169 ] test_normalize
+    PASS [ 2.329 ] test_decode
+    PASS [ 2.605 ] test_join
+    PASS [ 3.392 ] test_normalize
 --------
-Summary [ 16.394 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 8.327 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

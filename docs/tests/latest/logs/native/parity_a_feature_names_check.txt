@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31412
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_feature_names_check.mojo 
-    PASS [ 4.522 ] test_feature_name_notices
+    PASS [ 18.938 ] test_feature_name_notices
 --------
-Summary [ 4.522 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.938 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

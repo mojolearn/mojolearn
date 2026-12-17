@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_fingerprint_check.mojo 
-    PASS [ 9.187 ] test_fingerprint_words
+    PASS [ 8.794 ] test_fingerprint_words
 --------
-Summary [ 9.187 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.794 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

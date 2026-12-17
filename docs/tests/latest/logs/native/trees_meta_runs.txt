@@ -1,7 +1,7 @@
 check: trees_meta_runs
 own_sha256: 7b9419f3b858e20bd4d03a1e42f42fe14c7922a9d99f7dc0555bdac95a997eca
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_meta_runs.mojo 
-    PASS [ 41.231 ] test_meta_runs
+    PASS [ 0.620 ] test_meta_runs
 --------
-Summary [ 41.231 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

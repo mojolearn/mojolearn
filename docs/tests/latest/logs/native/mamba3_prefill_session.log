@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mamba3_prefill_session.mojo 
-    PASS [ 0.057 ] test_prefill_session
+    PASS [ 0.052 ] test_prefill_session
 --------
-Summary [ 0.057 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.052 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

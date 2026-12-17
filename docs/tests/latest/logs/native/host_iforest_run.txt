@@ -1,17 +1,17 @@
 check: host_iforest_run
 own_sha256: 3db089a52c5c759af440a552d3cf15f5434021c07674fc4fbd8915f805833a71
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 27648
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_host_iforest_run.mojo 
     PASS [ 0.007 ] test_codes_and_routes
     PASS [ 0.003 ] test_knobs
-    PASS [ 0.006 ] test_checks_and_reports
+    PASS [ 0.007 ] test_checks_and_reports
 --------
 Summary [ 0.017 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

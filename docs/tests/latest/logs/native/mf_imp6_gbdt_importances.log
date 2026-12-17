@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_imp6_gbdt_importances.mojo 
-    PASS [ 3.133 ] test_mf_imp6_gbdt_importances
+    PASS [ 1.039 ] test_mf_imp6_gbdt_importances
 --------
-Summary [ 3.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

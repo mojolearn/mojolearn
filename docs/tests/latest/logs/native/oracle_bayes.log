@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_bayes.mojo 
-    PASS [ 38.514 ] test_bayes_oracle
+    PASS [ 14.893 ] test_bayes_oracle
 --------
-Summary [ 38.514 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.893 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

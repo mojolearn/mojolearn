@@ -1,16 +1,16 @@
 check: mamba3_prefix_step
 own_sha256: 6307779e5c95f8e9e9f093e749d2f19760a11b5fbf4078a7ee019cf9e25a6854
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 27648
 --- first error ---
 PASS Mamba-3 prefix + step (CPU) 1
 
 Running 1 tests for bin/tsgen/ts_mamba3_prefix_step.mojo 
-    PASS [ 10.250 ] test_prefix_step
+    PASS [ 5.220 ] test_prefix_step
 --------
-Summary [ 10.250 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.220 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

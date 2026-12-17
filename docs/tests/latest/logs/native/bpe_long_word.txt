@@ -1,0 +1,18 @@
+check: bpe_long_word
+own_sha256: 1cf47929c35f1ca7ad10d8472d4a34c62c9046c1a8dbe21231d01ab8fada38f9
+rc: 0
+seconds: 4
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 75776
+--- first error ---
+
+Running 4 tests for bin/tsgen/ts_bpe_long_word.mojo 
+    PASS [ 457.684 ] test_every_vocabulary_encodes_every_long_word_as_the_plain_scan
+    PASS [ 1.520 ] test_ids_worked_by_hand
+    PASS [ 2848.489 ] test_a_word_of_a_million_bytes_is_not_quadratic
+    PASS [ 0.302 ] test_ranks_rise_is_read_from_the_merges
+--------
+Summary [ 3307.998 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

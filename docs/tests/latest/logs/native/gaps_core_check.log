@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_gaps_core_check.mojo 
-    PASS [ 0.017 ] test_refusal_field_round_trip
-    PASS [ 0.010 ] test_import_problems_refusal_carries_its_source
+    PASS [ 0.014 ] test_refusal_field_round_trip
+    PASS [ 0.014 ] test_import_problems_refusal_carries_its_source
     PASS [ 0.012 ] test_shared_admission_refusals_are_value_errors
-    PASS [ 0.009 ] test_gbdt_refusal_is_a_value_error
-    PASS [ 0.014 ] test_causal_lm_load_reads_the_profile_first
+    PASS [ 0.010 ] test_gbdt_refusal_is_a_value_error
+    PASS [ 0.012 ] test_causal_lm_load_reads_the_profile_first
 --------
 Summary [ 0.063 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

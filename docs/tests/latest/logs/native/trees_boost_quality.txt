@@ -1,17 +1,17 @@
 check: trees_boost_quality
 own_sha256: ea2776f5d851ea5f40144413bf03eefc8f841b760ba9fd998ff5dbbe26082dac
 rc: 0
-seconds: 4
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_trees_boost_quality.mojo 
-    PASS [ 163.802 ] test_random_trees_embedding
-    PASS [ 705.915 ] test_dart
-    PASS [ 2208.859 ] test_dart_options
+    PASS [ 104.433 ] test_random_trees_embedding
+    PASS [ 290.583 ] test_dart
+    PASS [ 686.244 ] test_dart_options
 --------
-Summary [ 3078.577 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1081.261 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

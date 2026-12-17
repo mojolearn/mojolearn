@@ -1,15 +1,15 @@
 check: oracle_finance
 own_sha256: 9ca058fbdc78cefbb389b955bf252f9e84d2005c68bc4be726e1f391b97e3b5c
 rc: 0
-seconds: 26
+seconds: 36
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_finance.mojo 
-    PASS [ 25984.701 ] test_finance_oracle
+    PASS [ 36116.821 ] test_finance_oracle
 --------
-Summary [ 25984.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 36116.821 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

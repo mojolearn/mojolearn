@@ -1,24 +1,24 @@
 check: amp_ops
 own_sha256: 3ce366765fa381f169f40183bf737ded93eb810e6042a6ba3dde484e0b369352
 rc: 0
-seconds: 0
+seconds: 1
 cases: 11
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 Running 11 tests for bin/tsgen/ts_amp_ops.mojo 
     PASS [ 0.009 ] test_round_bf16
-    PASS [ 0.009 ] test_round_fp16
+    PASS [ 0.006 ] test_round_fp16
     PASS [ 0.002 ] test_unscale
     PASS [ 0.001 ] test_update
-    PASS [ 0.003 ] test_sgd_step_and_skip
-    PASS [ 0.001 ] test_adam_prepare
+    PASS [ 0.002 ] test_sgd_step_and_skip
+    PASS [ 0.002 ] test_adam_prepare
     PASS [ 0.001 ] test_half_encodings
-    PASS [ 0.007 ] test_prepare_lamb_radam_adafactor_nadam
+    PASS [ 0.006 ] test_prepare_lamb_radam_adafactor_nadam
     PASS [ 0.002 ] test_radam_gated
-    PASS [ 0.099 ] test_grad_scaler_protocol
+    PASS [ 0.087 ] test_grad_scaler_protocol
     PASS [ 0.002 ] test_groups_prepare_and_step
 --------
-Summary [ 0.140 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 0.123 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

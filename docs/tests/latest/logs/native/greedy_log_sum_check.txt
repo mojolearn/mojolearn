@@ -1,11 +1,11 @@
 check: greedy_log_sum_check
 own_sha256: 3e7a2e4e4d3eb0ed4c20328a44cb57ae215fe58ffc9216ff1edcb65a82a3711f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
   col 118 budget 8 : 8 borders exact
   col 119 budget 11 : 11 borders exact
@@ -18,7 +18,7 @@ maxrss_kb: 30720
   all 126 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_greedy_log_sum_check.mojo 
-    PASS [ 2.948 ] test_greedy_log_sum
+    PASS [ 10.942 ] test_greedy_log_sum
 --------
-Summary [ 2.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

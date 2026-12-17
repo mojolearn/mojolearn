@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_pkpd_expm_check.mojo 
-    PASS [ 14.460 ] test_expm_against_float64_taylor_at_six_scales
+    PASS [ 5.103 ] test_expm_against_float64_taylor_at_six_scales
 --------
-Summary [ 14.460 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.103 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

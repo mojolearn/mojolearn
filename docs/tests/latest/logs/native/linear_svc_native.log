@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_linear_svc_native.mojo 
-    PASS [ 11.919 ] test_fixtures
-    PASS [ 4.638 ] test_class_and_sample_weight_product
+    PASS [ 1.667 ] test_fixtures
+    PASS [ 1.860 ] test_class_and_sample_weight_product
 --------
-Summary [ 16.557 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.528 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

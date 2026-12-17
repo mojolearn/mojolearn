@@ -5,7 +5,7 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 2. GetHash: 0 wrong
 2. Size/Complexity/IsSimple/IsEmpty: 0 wrong
@@ -18,7 +18,7 @@ maxrss_kb: 30720
 feature tensor check OK
 
 Running 1 tests for bin/tsgen/ts_feature_tensor_check.mojo 
-    PASS [ 1.365 ] test_feature_tensor
+    PASS [ 2.061 ] test_feature_tensor
 --------
-Summary [ 1.365 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.061 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

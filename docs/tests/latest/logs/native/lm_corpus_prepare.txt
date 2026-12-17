@@ -1,15 +1,15 @@
 check: lm_corpus_prepare
 own_sha256: fbc67fc7e6b747a074ae486bccef4616144577f32ad5c44c40206f9eb2913963
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32032
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_lm_corpus_prepare.mojo 
-    PASS [ 9.963 ] test_cases
+    PASS [ 23.127 ] test_cases
 --------
-Summary [ 9.963 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

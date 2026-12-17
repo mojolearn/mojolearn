@@ -5,17 +5,17 @@ seconds: 3
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 53248
+maxrss_kb: 54272
 --- first error ---
 
 Running 7 tests for bin/tslink-inc/native/verify_commands_public_check.mojo 
-    PASS [ 9.040 ] test_commitment_challenge_compare
-    PASS [ 2514.344 ] test_check_fixture_and_export
-    PASS [ 2.608 ] test_install_reference
-    PASS [ 4.259 ] test_show_paths
-    PASS [ 171.807 ] test_program_profiles
-    PASS [ 264.835 ] test_generation
-    PASS [ 84.755 ] test_causal_lm
+    PASS [ 31.403 ] test_commitment_challenge_compare
+    PASS [ 2783.807 ] test_check_fixture_and_export
+    PASS [ 2.295 ] test_install_reference
+    PASS [ 2.592 ] test_show_paths
+    PASS [ 174.815 ] test_program_profiles
+    PASS [ 203.146 ] test_generation
+    PASS [ 54.006 ] test_causal_lm
 --------
-Summary [ 3051.652 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 3252.068 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

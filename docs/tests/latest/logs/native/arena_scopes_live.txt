@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_arena_scopes_live.mojo 
-    PASS [ 0.026 ] test_scopes_live_count
+    PASS [ 0.028 ] test_scopes_live_count
 --------
-Summary [ 0.026 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.028 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

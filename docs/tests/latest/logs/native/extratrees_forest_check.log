@@ -12,7 +12,7 @@ forest:  218 cells
 forest_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_forest_check.mojo 
-    PASS [ 17.241 ] test_forest_check
+    PASS [ 25.518 ] test_forest_check
 --------
-Summary [ 17.241 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 25.518 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

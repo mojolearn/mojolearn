@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xcnn_graph_run.mojo 
-    PASS [ 5.917 ] test_case
+    PASS [ 12.221 ] test_case
 --------
-Summary [ 5.917 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.221 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

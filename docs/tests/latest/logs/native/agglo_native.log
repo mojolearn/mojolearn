@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_agglo_native.mojo 
-    PASS [ 53.284 ] test_agglo_native
+    PASS [ 42.238 ] test_agglo_native
 --------
-Summary [ 53.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 42.238 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

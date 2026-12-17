@@ -1,23 +1,23 @@
-RNN_PARITY gru bidirectional (b) h_n, c_n, head and valid outputs of both directions within 1e-4 of float64
-RNN_PARITY lstm bidirectional (b) h_n, c_n, head and valid outputs of both directions within 1e-4 of float64
-RNN_PARITY (f) EpochMonitor: improvements, stalls, stops and best epochs as scikit-learn's rule
 RNN_PARITY gru streaming (e) one step at a time is the whole sequence's words
+RNN_PARITY (f) EpochMonitor: improvements, stalls, stops and best epochs as scikit-learn's rule
 RNN_PARITY lstm streaming (e) one step at a time is the whole sequence's words
+RNN_PARITY lstm bidirectional (b) h_n, c_n, head and valid outputs of both directions within 1e-4 of float64
 RNN_PARITY gru h_0 tail (d) the run from the state at step 4 is the whole run's words
-RNN_PARITY lstm regression weighted steps (c) loss 1.0289195 vs loop 1.028919588476452 ; gradient within 1e-4 of the seeded loop
-RNN_PARITY lstm streaming, 65 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY lstm h_0 tail (d) the run from the state at step 4 is the whole run's words
-RNN_PARITY gru classification weighted steps (c) loss 1.1082256 vs loop 1.10822543827317 ; gradient within 1e-4 of the seeded loop
+RNN_PARITY lstm regression weighted steps (c) loss 1.0289195 vs loop 1.028919588476452 ; gradient within 1e-4 of the seeded loop
+RNN_PARITY gru bidirectional (b) h_n, c_n, head and valid outputs of both directions within 1e-4 of float64
 RNN_PARITY lstm streaming, 8 inputs (h) one step at a time is the whole sequence's words
+RNN_PARITY gru classification weighted steps (c) loss 1.1082256 vs loop 1.10822543827317 ; gradient within 1e-4 of the seeded loop
+RNN_PARITY lstm streaming, 65 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY gru clip_grad_norm (g) step norm 0.4435666102347873 <= max_norm 0.44356685876846313 (raw 1.7742674747301976 ); loose clip = no clip
+RNN_PARITY lstm streaming, 64 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY lstm streaming, 300 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY lstm (a) options form off, options loop and resumed epochs: the plain words
-RNN_PARITY lstm streaming, 64 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY gru (a) options form off, options loop and resumed epochs: the plain words
 PASS RNN_PARITY 16
 
 Running 1 tests for bin/tsgen/ts_rnn_parity.mojo 
-    PASS [ 72.127 ] test_rnn_parity
+    PASS [ 27.615 ] test_rnn_parity
 --------
-Summary [ 72.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.615 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

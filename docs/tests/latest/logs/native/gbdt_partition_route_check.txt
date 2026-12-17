@@ -1,16 +1,16 @@
 check: gbdt_partition_route_check
 own_sha256: 1db0df08bde8540d81e41d5dc6703d959c2459a5968b764a6277578071444e00
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
 PARTITION ROUTES GREEN; opt_in False disabled False
 
 Running 1 tests for bin/tsgen/ts_gbdt_partition_route_check.mojo 
-    PASS [ 0.044 ] test_gbdt_partition_route
+    PASS [ 0.037 ] test_gbdt_partition_route
 --------
-Summary [ 0.044 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.037 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

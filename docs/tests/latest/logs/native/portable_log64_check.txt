@@ -5,14 +5,14 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 portable_log64: 262144 hashed doubles; worst 1 ulp from this host's libm at x = 2.608929202292873 ; 0 beyond 2 ulp; edges exact
 portable_log64 device-independent hash: 10715400535331654200
 portable log64 check OK
 
 Running 1 tests for bin/tsgen/ts_portable_log64_check.mojo 
-    PASS [ 4.808 ] test_portable_log64
+    PASS [ 18.966 ] test_portable_log64
 --------
-Summary [ 4.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.966 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: admission_check
 own_sha256: 5adfd1d8acfa6ceacecef43d82d18e19f8bb6e9e3943098dc3466a2f96c93d88
 rc: 0
-seconds: 1
+seconds: 0
 cases: 19
 failed_cases: 0
 skipped: 0
 maxrss_kb: 32768
 --- first error ---
-    PASS [ 0.007 ] test_int_na_as_integers
-    PASS [ 0.004 ] test_datetime_units
+    PASS [ 0.008 ] test_int_na_as_integers
+    PASS [ 0.005 ] test_datetime_units
     PASS [ 0.003 ] test_datetime_rata_die_epoch
-    PASS [ 0.009 ] test_datetime_f64_seconds
+    PASS [ 0.008 ] test_datetime_f64_seconds
     PASS [ 0.002 ] test_kind_refusals
-    PASS [ 6.547 ] test_digest_record
-    PASS [ 0.003 ] test_device_word
-    PASS [ 0.009 ] test_result_object_check
-    PASS [ 0.015 ] test_names_order
+    PASS [ 4.019 ] test_digest_record
+    PASS [ 0.006 ] test_device_word
+    PASS [ 0.018 ] test_result_object_check
+    PASS [ 0.016 ] test_names_order
     PASS [ 0.002 ] test_names_exact
     PASS [ 0.001 ] test_names_reorder
-    PASS [ 0.005 ] test_densify_limit_words
+    PASS [ 0.006 ] test_densify_limit_words
 --------
-Summary [ 6.712 ] 19 tests run: 19 passed , 0 failed , 0 skipped 
+Summary [ 4.214 ] 19 tests run: 19 passed , 0 failed , 0 skipped 
 

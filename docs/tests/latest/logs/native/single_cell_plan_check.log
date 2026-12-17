@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_single_cell_plan_check.mojo 
-    PASS [ 0.798 ] test_plan_pca
-    PASS [ 1.888 ] test_plan_leiden_refusals
-    PASS [ 1.058 ] test_plan_codes_refusals
-    PASS [ 1.155 ] test_plan_paga_and_umap
-    PASS [ 1.084 ] test_plan_mudata_joint
-    PASS [ 2.649 ] test_plan_sce
+    PASS [ 1.086 ] test_plan_pca
+    PASS [ 1.515 ] test_plan_leiden_refusals
+    PASS [ 0.972 ] test_plan_codes_refusals
+    PASS [ 1.046 ] test_plan_paga_and_umap
+    PASS [ 1.844 ] test_plan_mudata_joint
+    PASS [ 2.492 ] test_plan_sce
 --------
-Summary [ 8.634 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 8.958 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

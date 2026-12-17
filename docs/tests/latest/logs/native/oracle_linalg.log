@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_linalg.mojo 
-    PASS [ 12.942 ] test_linalg_oracle
+    PASS [ 22.497 ] test_linalg_oracle
 --------
-Summary [ 12.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

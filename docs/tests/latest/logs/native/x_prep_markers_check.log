@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_x_prep_markers_check.mojo 
     PASS [ 0.026 ] test_float64_adjust
-    PASS [ 6.353 ] test_wilcoxon_hand_case
-    PASS [ 4.225 ] test_wilcoxon_tie_correction
-    PASS [ 1.728 ] test_wilcoxon_reference_group
-    PASS [ 1.756 ] test_welch_hand_case
-    PASS [ 3.467 ] test_benjamini_hochberg_and_bonferroni
-    PASS [ 0.820 ] test_sorted_layout
-    PASS [ 19.225 ] test_sorted_layout_total_order_on_ties
+    PASS [ 9.658 ] test_wilcoxon_hand_case
+    PASS [ 12.327 ] test_wilcoxon_tie_correction
+    PASS [ 3.410 ] test_wilcoxon_reference_group
+    PASS [ 12.334 ] test_welch_hand_case
+    PASS [ 3.394 ] test_benjamini_hochberg_and_bonferroni
+    PASS [ 4.380 ] test_sorted_layout
+    PASS [ 13.522 ] test_sorted_layout_total_order_on_ties
 --------
-Summary [ 37.603 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 59.054 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

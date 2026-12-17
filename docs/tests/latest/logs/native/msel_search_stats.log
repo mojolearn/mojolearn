@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_msel_search_stats.mojo 
-    PASS [ 0.016 ] test_means_and_deviations
+    PASS [ 0.017 ] test_means_and_deviations
     PASS [ 0.001 ] test_column
-    PASS [ 0.001 ] test_ranks
-    PASS [ 0.008 ] test_nan_ranks
+    PASS [ 0.003 ] test_ranks
+    PASS [ 0.009 ] test_nan_ranks
     PASS [ 0.001 ] test_pvalue
 --------
-Summary [ 0.026 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.031 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 
 Running 10 tests for bin/tsgen/ts_geostat_check.mojo 
-    PASS [ 0.013 ] test_tree_fold
-    PASS [ 0.127 ] test_variogram_line
-    PASS [ 0.005 ] test_variogram_directions
-    PASS [ 0.002 ] test_pair_range
+    PASS [ 0.014 ] test_tree_fold
+    PASS [ 0.090 ] test_variogram_line
+    PASS [ 0.006 ] test_variogram_directions
+    PASS [ 0.004 ] test_pair_range
     PASS [ 0.001 ] test_models
-    PASS [ 0.051 ] test_fit_recovers
-    PASS [ 0.037 ] test_ordinary_exact_and_far
-    PASS [ 0.014 ] test_simple_far_and_nugget
-    PASS [ 0.010 ] test_universal_linear
-    PASS [ 0.037 ] test_local_equals_global
+    PASS [ 0.061 ] test_fit_recovers
+    PASS [ 0.042 ] test_ordinary_exact_and_far
+    PASS [ 0.017 ] test_simple_far_and_nugget
+    PASS [ 0.013 ] test_universal_linear
+    PASS [ 0.040 ] test_local_equals_global
 --------
-Summary [ 0.300 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 0.290 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

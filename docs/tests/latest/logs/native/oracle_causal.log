@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_causal.mojo 
-    PASS [ 11.546 ] test_causal_oracle
+    PASS [ 0.425 ] test_causal_oracle
 --------
-Summary [ 11.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.425 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

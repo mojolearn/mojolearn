@@ -21,7 +21,7 @@ tree:  2321 cells
 tree_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_tree_check.mojo 
-    PASS [ 5.259 ] test_tree_check
+    PASS [ 7.465 ] test_tree_check
 --------
-Summary [ 5.259 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.465 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

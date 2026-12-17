@@ -1,0 +1,16 @@
+check: tokenizer_pipeline_check
+own_sha256: 502a50e6a32a87a8475ce143427c1429ecfb04cb72d0d3d9b34310363f7770d7
+rc: 0
+seconds: 2
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 74536
+--- first error ---
+
+Running 2 tests for bin/tsgen/ts_tokenizer_pipeline_check.mojo 
+    PASS [ 209.974 ] test_composed_files
+    PASS [ 578.003 ] test_pipeline_units
+--------
+Summary [ 787.977 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

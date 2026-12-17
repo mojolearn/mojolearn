@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_solver_estimators_ops.mojo 
-    PASS [ 14.126 ] test_cases
+    PASS [ 2.870 ] test_cases
 --------
-Summary [ 14.126 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.870 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

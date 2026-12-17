@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_scalers_sklearn.mojo 
-    PASS [ 17.239 ] test_robust_scaler
-    PASS [ 11.181 ] test_maxabs_scaler
-    PASS [ 0.979 ] test_normalizer
-    PASS [ 0.541 ] test_binarizer
+    PASS [ 12.369 ] test_robust_scaler
+    PASS [ 28.875 ] test_maxabs_scaler
+    PASS [ 5.369 ] test_normalizer
+    PASS [ 1.093 ] test_binarizer
 --------
-Summary [ 29.941 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 47.708 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tsgen/ts_archive_minmax.mojo 
-    PASS [ 9.087 ] test_valid_direct
-    PASS [ 3.042 ] test_refusal
-    PASS [ 5.361 ] test_direct_statistic_refusal
-    PASS [ 0.028 ] test_saved_members
-    PASS [ 4.746 ] test_save_refusal
-    PASS [ 0.462 ] test_view
-    PASS [ 1.064 ] test_valid_generic
-    PASS [ 2.356 ] test_generic_refusal
-    PASS [ 5.744 ] test_generic_statistic_refusal
+    PASS [ 3.452 ] test_valid_direct
+    PASS [ 3.584 ] test_refusal
+    PASS [ 9.173 ] test_direct_statistic_refusal
+    PASS [ 0.031 ] test_saved_members
+    PASS [ 5.965 ] test_save_refusal
+    PASS [ 0.672 ] test_view
+    PASS [ 0.251 ] test_valid_generic
+    PASS [ 1.121 ] test_generic_refusal
+    PASS [ 3.779 ] test_generic_statistic_refusal
 --------
-Summary [ 31.893 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 28.032 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

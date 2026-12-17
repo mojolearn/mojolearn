@@ -4,11 +4,11 @@ sub_byte_layout_gate: column cpu, hardware lanes 32, logical replica lanes 32
   half-byte fold stride: shipped 512 keeps 16/16 replicas; re-coupled 1024 keeps 8/16 (must differ)
   one-byte replica occupancy: shipped 32 gives 0 colliding pairs; re-coupled 64 gives 128 (must be 0 and non-zero)
   hist_2 shared allocation: needs 8192 slots, shipped gives 8192, re-coupled gives 4096 (shipped must cover, re-coupled must not)
-sub_byte_layout_gate OK: four arms live, three sabotage arms failed as required (DEVIATION 1947)
+sub_byte_layout_gate OK: four arms live, three sabotage arms failed as required
 
 Running 2 tests for bin/tsgen/ts_hardware_matrix_check.mojo 
-    PASS [ 0.062 ] test_hardware_matrix
-    PASS [ 0.078 ] test_sub_byte_layout
+    PASS [ 0.144 ] test_hardware_matrix
+    PASS [ 0.106 ] test_sub_byte_layout
 --------
-Summary [ 0.140 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.251 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

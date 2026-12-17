@@ -9,7 +9,7 @@ PASS schedules 60
 PASS optim_cases 7
 
 Running 1 tests for bin/tsgen/ts_autograd_optim_cpu.mojo 
-    PASS [ 0.180 ] test_optim_cpu
+    PASS [ 0.268 ] test_optim_cpu
 --------
-Summary [ 0.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.268 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

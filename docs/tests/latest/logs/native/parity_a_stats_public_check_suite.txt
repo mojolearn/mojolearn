@@ -1,15 +1,15 @@
 check: parity_a_stats_public_check_suite
 own_sha256: 05e705a8664ab4b4638ccb91ca4ec221f16a0b69522bb9774a072c2cb16cebfc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_stats_public_check_suite.mojo 
-    PASS [ 5.734 ] test_stats_public
+    PASS [ 4.388 ] test_stats_public
 --------
-Summary [ 5.734 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.388 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

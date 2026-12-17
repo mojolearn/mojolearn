@@ -85,7 +85,7 @@ PASS svr_signed_zero_from_ordinary_input R6.zero [IDENTICAL]
 == svm/svc_main.mojo [IDENTICAL] 35/35 gates passed ==
 
 Running 1 tests for bin/tsgen/ts_svc_oracle_check.mojo 
-    PASS [ 90.676 ] test_svc_oracle_gates
+    PASS [ 1059.649 ] test_svc_oracle_gates
 --------
-Summary [ 90.676 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1059.649 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,16 @@
 check: labels_encode_columns
 own_sha256: 2bf2652a17153c673e686df54b6b66385fd74ffebbfca264a96e6a0c84d38b15
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 35840
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_labels_encode_columns.mojo 
-    PASS [ 15.206 ] test_encode_columns
-    PASS [ 240.994 ] test_encode_columns_split
+    PASS [ 4.472 ] test_encode_columns
+    PASS [ 118.683 ] test_encode_columns_split
 --------
-Summary [ 256.201 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 123.156 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

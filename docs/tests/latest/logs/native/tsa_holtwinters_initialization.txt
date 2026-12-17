@@ -1,15 +1,15 @@
 check: tsa_holtwinters_initialization
 own_sha256: 177c36402d6281fc44b571cb4684458fe126bcd4517ab51637e4c83d10684ce6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_tsa_holtwinters_initialization.mojo 
-    PASS [ 17.931 ] test_fits_then_records
+    PASS [ 10.449 ] test_fits_then_records
 --------
-Summary [ 17.931 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.449 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

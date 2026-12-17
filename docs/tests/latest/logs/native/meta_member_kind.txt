@@ -1,15 +1,15 @@
 check: meta_member_kind
 own_sha256: 121d494db436c2db610901e841edc7a37a7c28d00f0e9604e60c1d0134d56593
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_meta_member_kind.mojo 
-    PASS [ 25.464 ] test_meta_member_kind
+    PASS [ 21.652 ] test_meta_member_kind
 --------
-Summary [ 25.464 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.652 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

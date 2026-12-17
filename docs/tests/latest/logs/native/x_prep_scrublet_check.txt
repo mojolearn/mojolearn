@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_x_prep_scrublet_check.mojo 
-    PASS [ 0.008 ] test_draws_are_the_serial_stream
+    PASS [ 0.004 ] test_draws_are_the_serial_stream
     PASS [ 0.001 ] test_round_half_even
-    PASS [ 5.150 ] test_dense_and_csr_embeddings_agree
-    PASS [ 0.006 ] test_score_by_hand
-    PASS [ 0.014 ] test_threshold_two_modes
-    PASS [ 0.012 ] test_table_layouts
+    PASS [ 1.996 ] test_dense_and_csr_embeddings_agree
+    PASS [ 0.008 ] test_score_by_hand
+    PASS [ 0.018 ] test_threshold_two_modes
+    PASS [ 0.014 ] test_table_layouts
 --------
-Summary [ 5.192 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 2.042 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

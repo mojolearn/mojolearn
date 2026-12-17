@@ -1,15 +1,15 @@
 check: xneighbors_member_lp_rows
 own_sha256: f39bf9b76dc576ca72a0a3e2c6f5fed3cfae86249fc4dbc66c2036a0d3132690
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_lp_rows.mojo 
-    PASS [ 1.892 ] test_host_fixtures
+    PASS [ 0.844 ] test_host_fixtures
 --------
-Summary [ 1.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.844 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

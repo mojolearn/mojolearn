@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_column_forward_check.mojo 
-    PASS [ 0.002 ] test_marker_inside_text
-    PASS [ 0.003 ] test_route_device_words
+    PASS [ 0.003 ] test_marker_inside_text
+    PASS [ 0.002 ] test_route_device_words
     PASS [ 0.001 ] test_owner
     PASS [ 0.001 ] test_identical_target
-    PASS [ 0.006 ] test_named_device
-    PASS [ 0.009 ] test_entry_number_refused
+    PASS [ 0.004 ] test_named_device
+    PASS [ 0.010 ] test_entry_number_refused
 --------
 Summary [ 0.021 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

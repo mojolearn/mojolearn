@@ -1,16 +1,16 @@
 check: loss_fold
 own_sha256: e9696e8277a31f05aa3170cad8d081fb8663441faa2ac67601570d62e400a5a3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 PASS LOSS_FOLD 2
 
 Running 1 tests for bin/tsgen/ts_loss_fold.mojo 
-    PASS [ 0.986 ] test_loss_fold
+    PASS [ 3.181 ] test_loss_fold
 --------
-Summary [ 0.986 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.181 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

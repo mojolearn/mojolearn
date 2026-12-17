@@ -5,7 +5,7 @@ seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
 NN_CONV model all-codes-2d loss 1.324464 -> 1.1058329 params 153
 NN_CONV model all-codes-2d digest 166064140317302937
@@ -18,7 +18,7 @@ NN_CONV decoder digest 15320939220376713660
 PASS NN_CONV units 31
 
 Running 1 tests for bin/tsgen/ts_nn_conv.mojo 
-    PASS [ 892.310 ] test_nn_conv
+    PASS [ 1584.124 ] test_nn_conv
 --------
-Summary [ 892.310 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1584.124 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

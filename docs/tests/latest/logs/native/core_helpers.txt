@@ -1,15 +1,15 @@
 check: core_helpers
 own_sha256: 30c5f59da05ae9ce0f1fac95573b5be6d8ac8e0c4aaeb2f20cfb202da40fd348
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_helpers.mojo 
-    PASS [ 8.474 ] test_gather
+    PASS [ 3.623 ] test_gather
 --------
-Summary [ 8.474 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.623 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

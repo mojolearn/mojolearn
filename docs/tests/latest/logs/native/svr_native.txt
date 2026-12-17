@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 35840
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_svr_native.mojo 
-    PASS [ 259.647 ] test_svr_native
-    PASS [ 0.042 ] test_svr_refit
+    PASS [ 990.649 ] test_svr_native
+    PASS [ 0.044 ] test_svr_refit
 --------
-Summary [ 259.689 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 990.694 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

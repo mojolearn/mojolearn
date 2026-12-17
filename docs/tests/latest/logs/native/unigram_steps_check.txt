@@ -1,0 +1,15 @@
+check: unigram_steps_check
+own_sha256: 63b3409e4a2b0cfd3b2e4a2076ec110bda3eadaf7597e31f803688d6474c5c21
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 31708
+--- first error ---
+
+Running 1 tests for bin/tsgen/ts_unigram_steps_check.mojo 
+    PASS [ 12.603 ] test_unigram_steps
+--------
+Summary [ 12.603 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

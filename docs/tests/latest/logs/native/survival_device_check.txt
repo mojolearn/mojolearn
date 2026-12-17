@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_survival_device_check.mojo 
-    PASS [ 11.399 ] test_cox_fit_columns
-    PASS [ 18.468 ] test_entry_zero_is_untruncated
-    PASS [ 0.051 ] test_entry_by_hand
-    PASS [ 0.661 ] test_rank_counts_against_pairs
-    PASS [ 0.535 ] test_metric_columns
-    PASS [ 0.547 ] test_predict_columns
+    PASS [ 9.550 ] test_cox_fit_columns
+    PASS [ 37.119 ] test_entry_zero_is_untruncated
+    PASS [ 0.043 ] test_entry_by_hand
+    PASS [ 0.622 ] test_rank_counts_against_pairs
+    PASS [ 0.492 ] test_metric_columns
+    PASS [ 0.502 ] test_predict_columns
 --------
-Summary [ 31.663 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 48.329 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

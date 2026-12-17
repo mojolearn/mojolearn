@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kernel_methods_krr_options.mojo 
-    PASS [ 6.476 ] test_host_fixtures
+    PASS [ 53.833 ] test_host_fixtures
 --------
-Summary [ 6.476 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 53.833 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

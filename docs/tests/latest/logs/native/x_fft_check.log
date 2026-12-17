@@ -1,19 +1,19 @@
 
 Running 14 tests for bin/tsgen/ts_x_fft_check.mojo 
-    PASS [ 0.098 ] test_twiddle_rule
-    PASS [ 0.003 ] test_radix_rule
-    PASS [ 5.273 ] test_fft_lengths_against_dft
-    PASS [ 2.466 ] test_roundtrip_and_ortho
-    PASS [ 10.994 ] test_real_forms
-    PASS [ 0.010 ] test_inner_axis
-    PASS [ 3.082 ] test_shift
-    PASS [ 1.642 ] test_freq
-    PASS [ 7.642 ] test_sht_grids
-    PASS [ 6.811 ] test_sht_constant_and_roundtrip
-    PASS [ 7.671 ] test_vsht_table_closed_forms
-    PASS [ 13.337 ] test_vsht_roundtrip
-    PASS [ 9.884 ] test_tables_kept
+    PASS [ 0.129 ] test_twiddle_rule
+    PASS [ 0.004 ] test_radix_rule
+    PASS [ 3.821 ] test_fft_lengths_against_dft
+    PASS [ 2.422 ] test_roundtrip_and_ortho
+    PASS [ 8.417 ] test_real_forms
+    PASS [ 0.018 ] test_inner_axis
+    PASS [ 3.204 ] test_shift
+    PASS [ 1.296 ] test_freq
+    PASS [ 6.568 ] test_sht_grids
+    PASS [ 9.035 ] test_sht_constant_and_roundtrip
+    PASS [ 5.083 ] test_vsht_table_closed_forms
+    PASS [ 7.403 ] test_vsht_roundtrip
+    PASS [ 14.490 ] test_tables_kept
     PASS [ 0.001 ] test_sht_resident_table
 --------
-Summary [ 68.919 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 61.897 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

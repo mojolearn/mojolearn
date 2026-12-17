@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_neural_rng_slices.mojo 
-    PASS [ 1.351 ] test_cases
+    PASS [ 6.158 ] test_cases
 --------
-Summary [ 1.351 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

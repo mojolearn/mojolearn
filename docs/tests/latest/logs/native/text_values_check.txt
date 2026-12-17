@@ -1,7 +1,7 @@
 check: text_values_check
 own_sha256: b45fe5595ea1c9a16fb3daaf670ea611465b02b39d291d84035a67ec1e06cc2b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
@@ -9,10 +9,10 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_text_values_check.mojo 
-    PASS [ 0.007 ] test_extent_stops_at_the_count_th_nul
-    PASS [ 0.106 ] test_longest_counts_the_nul_and_empty_values
+    PASS [ 0.008 ] test_extent_stops_at_the_count_th_nul
+    PASS [ 0.098 ] test_longest_counts_the_nul_and_empty_values
     PASS [ 0.013 ] test_starts_mark_each_value_and_the_end
-    PASS [ 0.004 ] test_gather_writes_the_drawn_rows_in_order
+    PASS [ 0.006 ] test_gather_writes_the_drawn_rows_in_order
 --------
-Summary [ 0.132 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.126 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

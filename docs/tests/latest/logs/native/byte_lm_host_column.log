@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_byte_lm_host_column.mojo 
-    PASS [ 3.128 ] test_cases
-    PASS [ 23.962 ] test_routes
+    PASS [ 21.690 ] test_cases
+    PASS [ 24.505 ] test_routes
 --------
-Summary [ 27.091 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 46.196 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -3,7 +3,7 @@ PASS arima route refused before publication
 PASS arima published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_arima_route.mojo 
-    PASS [ 74.064 ] test_unpublished_then_published_route
+    PASS [ 40.079 ] test_unpublished_then_published_route
 --------
-Summary [ 74.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 40.079 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

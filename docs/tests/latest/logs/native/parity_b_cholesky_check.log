@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/parity_b_cholesky_check.mojo 
-    PASS [ 7.145 ] test_failed_factor
-    PASS [ 3.910 ] test_loaded_solves
-    PASS [ 1.548 ] test_load_refusals
-    PASS [ 8.002 ] test_round_trip
+    PASS [ 4.820 ] test_failed_factor
+    PASS [ 2.916 ] test_loaded_solves
+    PASS [ 1.109 ] test_load_refusals
+    PASS [ 5.218 ] test_round_trip
 --------
-Summary [ 20.607 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 14.065 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_verifier_gap_methods.mojo 
-    PASS [ 1.555 ] test_sparse_encode
+    PASS [ 4.830 ] test_sparse_encode
 --------
-Summary [ 1.555 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.830 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

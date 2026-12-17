@@ -1,7 +1,7 @@
 check: xcnn_tensor_run
 own_sha256: dfd15db55e0c1fa23450b9ccd4fe5fd01f1e604376008fdefe02e745fe867959
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xcnn_tensor_run.mojo 
-    PASS [ 6.174 ] test_case
+    PASS [ 9.180 ] test_case
 --------
-Summary [ 6.174 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

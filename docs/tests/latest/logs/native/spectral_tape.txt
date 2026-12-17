@@ -1,11 +1,11 @@
 check: spectral_tape
 own_sha256: 4ba965b765f362462998722a5afa4a2dc1064eec33acb72587595670b546f2fc
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 SPECTRAL_TAPE unit 0 digest 7046982800221810705
 SPECTRAL_TAPE unit 1 digest 9605099027271077648
@@ -13,7 +13,7 @@ SPECTRAL_TAPE unit 2 digest 5959163932431259092
 PASS SPECTRAL_TAPE units 3
 
 Running 1 tests for bin/tsgen/ts_spectral_tape.mojo 
-    PASS [ 14.902 ] test_spectral_tape
+    PASS [ 7.690 ] test_spectral_tape
 --------
-Summary [ 14.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.690 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_boundary_layout.mojo 
-    PASS [ 47.249 ] test_fixtures
-    PASS [ 11.492 ] test_last_fixture
-    PASS [ 0.011 ] test_text
+    PASS [ 2.031 ] test_fixtures
+    PASS [ 3.200 ] test_last_fixture
+    PASS [ 0.005 ] test_text
 --------
-Summary [ 58.753 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 5.238 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

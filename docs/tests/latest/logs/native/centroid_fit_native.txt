@@ -1,15 +1,15 @@
 check: centroid_fit_native
 own_sha256: d818786d2e705b21ea554c8971f7d52dade7ea63ddcd565090d25c7f809cde78
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_centroid_fit_native.mojo 
-    PASS [ 6.870 ] test_fixtures
+    PASS [ 7.743 ] test_fixtures
 --------
-Summary [ 6.870 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.743 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

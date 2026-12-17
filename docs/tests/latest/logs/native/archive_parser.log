@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_archive_parser.mojo 
-    PASS [ 4.658 ] test_numeric
-    PASS [ 4.830 ] test_metadata
-    PASS [ 1.998 ] test_npy_refusal
-    PASS [ 2.700 ] test_unicode
-    PASS [ 2.421 ] test_zip
+    PASS [ 6.238 ] test_numeric
+    PASS [ 1.159 ] test_metadata
+    PASS [ 1.468 ] test_npy_refusal
+    PASS [ 2.505 ] test_unicode
+    PASS [ 2.933 ] test_zip
 --------
-Summary [ 16.610 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 14.305 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 
