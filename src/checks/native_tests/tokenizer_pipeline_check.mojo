@@ -35,6 +35,8 @@ names and the directory lacks fails.
             Latin-1 table's superscripts, \\d, \\s, \\p{L} at Unicode 16.0, [[:punct:]], case folding with long
             foldings, \\b, \\h, \\R, line anchors, \\p{P}, \\p{Alphabetic}), and Oniguruma's [\\w], [[:punct:]]
             against \\p{Punct}, \\G and \\X worked from its source
+    unit 9  encode_batch / decode_batch against one call per item (tables and pipeline, every flag), an empty batch,
+            a refusal naming the sequence's index
 
 PARALLEL PLAN: the composed files are independent, one case each; the nine units too; both across the host cores with
 `check_cases`.
@@ -54,9 +56,10 @@ from tokenizer.post_process import post_encode
 from tokenizer.token_model import TokenModel, SpellingTable, MODEL_BPE
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_decode, hf_tok_encode, hf_tok_from_json, hf_tok_pipeline_from_json, hf_tok_release,
+    hf_tok_encode_batch, hf_tok_decode_batch,
 )
 
-comptime PIPELINE_UNITS = 9
+comptime PIPELINE_UNITS = 10
 comptime STEP_FAMILY = "tokenizer_steps"
 
 
@@ -584,6 +587,75 @@ def _unit_merges() raises:
     require(len(ids) == 100000 and ids[0] == 5 and ids[99999] == 5, "200,000 a: " + String(len(ids)) + " ids")
 
 
+def _unit_batch() raises:
+    """encode_batch / decode_batch against one call per item, on the byte-level tables and on the pipeline: the same
+    ids and texts in the items' order (texts on both sides of the pipeline's long-text split, an empty one, an added
+    token), an empty batch, and a refusal naming the item's index."""
+    var model = ("{\"type\":\"BPE\",\"vocab\":" + _byte_vocab(String(",\"he\":256,\"th\":257,\"the\":258"))
+                 + ",\"merges\":[[\"h\",\"e\"],[\"t\",\"h\"],[\"t\",\"he\"]]}")
+    var json = _file(String("{\"type\":\"NFC\"}"), String(_BYTES_CUT), String(_BYTES_DECODER),
+                     _token(259, String("<s>"), True, False), model)
+    var words: List[String] = [
+        String("the then"), String(""), String("<s>the</s>"), String("e") + chr(0x301) + " caf" + chr(0xE9),
+        String("the ") * 6000, String(" 日本 🙂 ½"), String("x"), String("he he he"),
+    ]
+    var texts = List[List[UInt8]]()
+    for k in range(len(words)):  # small-loop(the texts)
+        texts.append(string_bytes(words[k]))
+    for form in range(2):  # small-loop(the tables, the pipeline)
+        var t = _load(json, form == 1)
+        for flags in range(4):  # small-loop(add_special_tokens x allow_special)
+            var add = flags % 2 == 1
+            var allow = flags >= 2
+            var counts = List[Int]()
+            var ids = hf_tok_encode_batch(t, texts, True, add, allow, counts)
+            require(len(counts) == len(texts), "form " + String(form) + ": " + String(len(counts)) + " counts")
+            var at = 0
+            var flat = List[Int]()
+            for k in range(len(texts)):  # small-loop(the texts)
+                var one = hf_tok_encode(t, texts[k], True, add, allow)
+                require(counts[k] == len(one), "form " + String(form) + ", text " + String(k) + ": count "
+                        + String(counts[k]) + ", one call " + String(len(one)))
+                for i in range(len(one)):  # small-loop(one text's ids)
+                    require(at + i < len(ids) and ids[at + i] == one[i], "form " + String(form) + ", text "
+                            + String(k) + ": the batch's ids differ from one call's")
+                    flat.append(one[i])
+                at += len(one)
+            require(at == len(ids), "form " + String(form) + ": the batch has " + String(len(ids)) + " ids")
+            var sizes = List[Int]()
+            var joined = hf_tok_decode_batch(t, flat, counts, String("replace"), sizes)
+            var start = 0
+            var place = 0
+            for k in range(len(texts)):  # small-loop(the sequences)
+                var piece = List[Int]()
+                for i in range(counts[k]):  # small-loop(one sequence's ids)
+                    piece.append(flat[place + i])
+                place += counts[k]
+                var want = hf_tok_decode(t, piece, String("replace"))
+                require(sizes[k] == len(want), "form " + String(form) + ", sequence " + String(k) + ": size")
+                for i in range(len(want)):  # small-loop(one text's bytes)
+                    require(joined[start + i] == want[i], "form " + String(form) + ", sequence " + String(k)
+                            + ": the batch's text differs from one call's")
+                start += len(want)
+            require(start == len(joined), "form " + String(form) + ": the decoded batch's size")
+        var none = List[List[UInt8]]()
+        var counts = List[Int]()
+        require(len(hf_tok_encode_batch(t, none, True, True, True, counts)) == 0 and len(counts) == 0,
+                "an empty batch gives no ids")
+        if form == 0:
+            var bad: List[Int] = [104, 101, 104, -3]
+            var lengths: List[Int] = [1, 1, 2]
+            var sizes = List[Int]()
+            var said = String()
+            try:
+                _ = hf_tok_decode_batch(t, bad, lengths, String("replace"), sizes)
+            except error:
+                said = String(error)
+            require(said.find("sequence 2 of the batch") >= 0 and said.find("negative") >= 0,
+                    "the refusal names the sequence: " + said)
+        hf_tok_release(t)
+
+
 def _unit(unit: Int) raises:
     if unit == 0:
         _unit_regex()
@@ -601,6 +673,8 @@ def _unit(unit: Int) raises:
         _unit_composed()
     elif unit == 7:
         _unit_merges()
+    elif unit == 9:
+        _unit_batch()
     else:
         _unit_library()
 
