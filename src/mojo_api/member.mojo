@@ -905,10 +905,13 @@ struct NamedOutputs(Movable):
         var rank = self.dir.word(k, 2) if k >= 0 else result_rank(self.result, name)
         if size[2] != CAPI_DTYPE_TEXT or rank != 0:
             raise mojo_api_error("field '" + name + "' is not one text: read it with texts() or f64()")
-        var values = text_values(self._text_bytes(name))
-        if len(values) == 0:
-            return String("")
-        return values[0].copy()
+        # ONE value: its bytes up to the one NUL that ends it, a NUL inside kept (a decoded text may hold one: split at
+        # the first NUL it was cut there in silence)
+        var raw = self._text_bytes(name)
+        var n = len(raw) - 1 if len(raw) > 0 and raw[len(raw) - 1] == 0 else len(raw)
+        var text = String(StringSlice(unsafe_from_utf8=Span(raw)[:n]))
+        _ = len(raw)
+        return text^
 
     # ---- the core's NESTED RESULT read by name (a typed wrapper's fixed types)
 

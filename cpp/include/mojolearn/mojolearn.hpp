@@ -480,14 +480,14 @@ struct ResultRead {
             std::memcpy(dst, reinterpret_cast<const void *>(static_cast<std::intptr_t>(w[12])), static_cast<std::size_t>(n));
         }
     }
-    /// A TEXT field as one string (up to its first NUL), "" when the read does not list it or it is not TEXT
-    /// (no C call).
+    /// A TEXT field as one string, "" when the read does not list it or it is not TEXT (no C call): a rank-0 field
+    /// whole, less the one NUL that ends it (a NUL inside kept); a list's first value (up to its NUL).
     std::string text(const std::string &name) const {
         const std::int64_t k = index_of(name);
         if (k < 0 || at(k)[1] != MOJOLEARN_DTYPE_TEXT || at(k)[11] <= 0) return std::string();
         std::string t(static_cast<std::size_t>(at(k)[11]), '\0');
         copy_to(k, &t[0], at(k)[11]);
-        const std::size_t nul = t.find('\0');
+        const std::size_t nul = at(k)[2] == 0 ? (t.back() == '\0' ? t.size() - 1 : std::string::npos) : t.find('\0');
         if (nul != std::string::npos) t.resize(nul);
         return t;
     }
@@ -3527,10 +3527,11 @@ inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles
                 e.texts.emplace_back(raw, start, end - start);
                 start = end + 1;
             }
-            // (adapters3, wire6 W6-3: a TEXT field of rank 0 is one string)
+            // (adapters3, wire6 W6-3: a TEXT field of rank 0 is one string): its stored bytes less the one NUL that
+            // ends it, a NUL inside kept (a decoded text may hold one; the first value alone was cut there)
             if (rank == 0) {
                 e.is_text = true;
-                e.text = e.texts.empty() ? std::string() : e.texts.front();
+                e.text = raw.substr(0, !raw.empty() && raw.back() == '\0' ? raw.size() - 1 : raw.size());
             }
             entries.push_back(std::move(e));
             continue;
