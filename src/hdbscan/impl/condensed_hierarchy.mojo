@@ -183,8 +183,8 @@ struct CondensedHierarchy(Copyable, Movable):
                     + String(i) + " is negative (parent="
                     + String(Int(parents[i])) + ", child="
                     + String(Int(children[i]))
-                    + "); the packed (parent, child) sort key of DEVIATION"
-                    " 1611 is only order-preserving on non-negative ids"
+                    + "); the packed (parent, child) sort key is only"
+                    " order-preserving on non-negative ids"
                 )
             keys.append(pack_parent_child(parents[i], children[i]))
             idx.append(i)

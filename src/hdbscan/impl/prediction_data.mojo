@@ -689,13 +689,13 @@ def refuse_soft_clustering_inputs(
         if not isfinite(lambdas[e]):
             raise Error(
                 where + ": condensed lambda " + String(e) + " is not finite;"
-                " refused by name (DEVIATION 1607)"
+                " refit on finite data"
             )
     for c in range(nc):
         if not isfinite(pd.deaths[c]):
             raise Error(
-                where + ": death " + String(c) + " is not finite; refused by"
-                " name (DEVIATION 1607)"
+                where + ": death " + String(c) + " is not finite; refit on"
+                " finite data"
             )
     for x in range(ne + 1):
         if x == nl:
@@ -726,5 +726,5 @@ def refuse_nonfinite_queries(q: List[Float32], n_q: Int, d: Int) raises:
     raise Error(
         "hdbscan.approximate_predict: points_to_predict has a NaN or"
         " infinite value at row " + String(i // d) + ", column "
-        + String(i % d) + "; refused by name (DEVIATION 1607)"
+        + String(i % d) + "; remove or impute it first"
     )

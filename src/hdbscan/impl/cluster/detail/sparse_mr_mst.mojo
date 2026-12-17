@@ -1251,8 +1251,8 @@ def _read_status(
             "hdbscan.build_mr_linkage: a mutual reachability weight from row "
             + String(Int(st_h.unsafe_ptr().unsafe_load(SMR_ST_ERR_ROW)))
             + " is NaN or infinite (a non-finite input row, or rows whose"
-            " squared difference overflows Float32); refused by name"
-            " (DEVIATION 623 / 1607, IDENTITY_PATHS row 39)"
+            " squared difference overflows Float32); remove the non-finite"
+            " rows or rescale the data"
         )
 
 

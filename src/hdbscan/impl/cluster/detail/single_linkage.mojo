@@ -254,8 +254,7 @@ def build_mr_linkage(
             + "; the dense mutual reachability graph is m * m cells and"
             " hierarchy's PAIRWISE connectivity refuses past that bound"
             " (their value_idx overflows). The dense arm was asked for by"
-            " name; the default (graph=0) takes the sparse arm here"
-            " (DEVIATION 1620)"
+            " name; pass graph=0 (the default), which takes the sparse arm"
         )
     if metric != DISTANCE_L2_SQRT_EXPANDED:
         raise Error(

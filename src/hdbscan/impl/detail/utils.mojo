@@ -54,7 +54,7 @@ def sorted_rows_to_indptr(rows: List[Int32], n_rows: Int) raises -> List[Int32]:
                 "hdbscan.sorted_rows_to_indptr: row " + String(r) + " at"
                 " position " + String(i) + " is outside [0, "
                 + String(n_rows) + "); the CSR segment boundaries index"
-                " every per-cluster array in this lane, so an out-of-range"
+                " every per-cluster array, so an out-of-range"
                 " row is refused rather than dropped"
             )
         counts[r] += Int32(1)

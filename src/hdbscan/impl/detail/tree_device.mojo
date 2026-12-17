@@ -665,10 +665,9 @@ def _refuse_nonfinite_device(
     if first >= 0:
         raise Error(
             "hdbscan.build_condensed_hierarchy: " + what + " hold a NaN or"
-            " infinity, first at index " + String(first) + "; refused by"
-            " name (DEVIATION 1607, IDENTITY_PATHS row 39). Note that"
-            " lambda = FLT_MAX at delta == 0 is THEIR rule (condense.cuh"
-            ":149) and is finite, so it is not what this refusal is about"
+            " infinity, first at index " + String(first) + "; remove the"
+            " non-finite rows or rescale the data. (lambda = FLT_MAX at a zero"
+            " distance is finite and is not what this refusal is about)"
         )
 
 
@@ -841,10 +840,9 @@ def _condensed_two_reads(
     if sabotage != HDB_SAB_SKIP_GUARDS and first_bad_delta != Int(CDF_NONE):
         raise Error(
             "hdbscan.build_condensed_hierarchy: dendrogram deltas hold a NaN or"
-            " infinity, first at index " + String(first_bad_delta) + "; refused by"
-            " name (DEVIATION 1607, IDENTITY_PATHS row 39). Note that"
-            " lambda = FLT_MAX at delta == 0 is THEIR rule (condense.cuh"
-            ":149) and is finite, so it is not what this refusal is about"
+            " infinity, first at index " + String(first_bad_delta) + "; remove the"
+            " non-finite rows or rescale the data. (lambda = FLT_MAX at a zero"
+            " distance is finite and is not what this refusal is about)"
         )
     var n_vertices = Int(h1.unsafe_ptr()[0]) + 1
     var n_bad = Int(h1.unsafe_ptr()[1])
@@ -978,10 +976,9 @@ def _condensed_two_reads(
     if sabotage != HDB_SAB_SKIP_GUARDS and first_bad_lam != Int(CDF_NONE):
         raise Error(
             "hdbscan.build_condensed_hierarchy: condensed tree lambdas hold a NaN or"
-            " infinity, first at index " + String(first_bad_lam) + "; refused by"
-            " name (DEVIATION 1607, IDENTITY_PATHS row 39). Note that"
-            " lambda = FLT_MAX at delta == 0 is THEIR rule (condense.cuh"
-            ":149) and is finite, so it is not what this refusal is about"
+            " infinity, first at index " + String(first_bad_lam) + "; remove the"
+            " non-finite rows or rescale the data. (lambda = FLT_MAX at a zero"
+            " distance is finite and is not what this refusal is about)"
         )
     _ = par^
     _ = wdep^
