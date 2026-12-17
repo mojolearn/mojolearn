@@ -30,6 +30,7 @@ from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_repr_text
+from core.checked_size import checked_mul
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_word_int, archive_word_bits, archive_is_fast, archive_f64_at, archive_fitted, archive_enum_table,
@@ -365,8 +366,9 @@ def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
     load.put(String("random_state"), archive_value_none() if plan.ints[5] < 0 else archive_value_int(plan.ints[5]))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], 1, k))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[1]], k, d))
-    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[2]], k, d * d))
-    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], k, d * d))
+    var dd = checked_mul(d, d, "GaussianMixture covariance words")  # w463: the file's d, no wrapped product
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[2]], k, dd))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], k, dd))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[4]], 1, k))
     var scalars: List[Float64] = [Float64(plan.ints[2]), Float64(plan.ints[3]), plan.reals[0]]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))

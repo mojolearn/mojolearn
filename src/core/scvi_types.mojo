@@ -126,7 +126,10 @@ struct ScviSlot(ImplicitlyCopyable, Movable):
 
 
 struct ScviLayout(Movable):
-    """The flat vector's slots, in the order `_ScviGraph` reads them (module docstring)."""
+    """The flat vector's slots, in the order `_ScviGraph` reads them (module docstring). SAFE INPUT (w463): a loaded
+    model's counts and settings are the file's words; a slot whose size or end does not fit an Int (a product that
+    wrapped round could equal the saved vector's length) makes `total` -1, which no vector length equals and every
+    caller refuses (one compare per slot, once per layout; nothing per element)."""
     var slots: List[ScviSlot]
     var total: Int
 
@@ -163,6 +166,11 @@ struct ScviLayout(Movable):
 
     def _slot(mut self, rows: Int, cols: Int, kind: Int, fan_in: Int):
         self.slots.append(ScviSlot(self.total, rows, cols, kind, fan_in))
+        if self.total < 0:
+            return  # already wrapped: stays -1
+        if rows < 0 or cols < 0 or (cols > 0 and rows > (Int.MAX - self.total) // cols):
+            self.total = -1
+            return
         self.total += rows * cols
 
     def _linear(mut self, fin: Int, fout: Int):
