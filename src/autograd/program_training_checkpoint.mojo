@@ -339,6 +339,16 @@ def _extras(g: _Group) -> OpsOptimizerExtras:
     return OpsOptimizerExtras(g.floats[8], g.ints[4] != 0, g.floats[9], g.floats[10], g.floats[11], g.floats[12])
 
 
+def program_training_array_position_ok(epoch: Int, batch: Int, rows: Int, batch_size: Int, shuffled: Int,
+                                       saved_epoch: Int) -> Bool:
+    """A saved array position (module note) names a batch inside its epoch: once per load. lane w464 (2026-12-17):
+    "batch * m >= rows" is tested as "batch > (rows - 1) // m" (the same for positive numbers), without the product
+    that a huge saved batch wrapped; lane w464a: one function, so the native check states the refusal itself."""
+    return not (epoch < 0 or rows < 1 or batch_size < 1 or batch < 1
+                or batch > (rows - 1) // min(batch_size, rows)
+                or (shuffled != 0 and shuffled != 1) or epoch != saved_epoch)
+
+
 def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, file: String, expect: ProgramTrainingSource,
 ) raises -> ProgramTrainingLoad:
@@ -497,11 +507,8 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
             var seed_hi = r.take(ck.ext_ints, what)
             out.array.seed = _word(seed_hi, r.take(ck.ext_ints, what))
             out.array.shuffle = shuffled == 1
-            # lane w464 (2026-12-17): "batch * m >= rows" is tested as "batch > (rows - 1) // m" (the same for positive
-            # numbers), without the product that a huge saved batch wrapped
-            if (out.array.epoch < 0 or out.array.rows < 1 or out.array.batch_size < 1 or out.array.batch < 1
-                    or out.array.batch > (out.array.rows - 1) // min(out.array.batch_size, out.array.rows)
-                    or (shuffled != 0 and shuffled != 1) or out.array.epoch != epoch):
+            if not program_training_array_position_ok(out.array.epoch, out.array.batch, out.array.rows,
+                                                      out.array.batch_size, shuffled, epoch):
                 raise Error(what + ": invalid array position")
     if r.at != len(ck.ext_ints) or float_at != len(ck.ext_floats):
         raise Error(what + ": trailing records")

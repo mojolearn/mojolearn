@@ -19,6 +19,10 @@ each ends in an answer or an error, never a crash. The readers:
   6 checkpoint file    training/checkpoint.mojo `read_checkpoint_bytes`
 
 then one hand-made case per gap the lane fixed, each asserting the refusal (or, for the JSON exponent, the answer).
+Hand cases 20-25 (audit lane w464a): a Reshape whose other axes' product wraps, a training array position whose
+batch * batch size wraps, added token ids far past the vocabulary (kept in a sorted list: decoded, no 16 GB table), an
+integer ConstantOfShape far larger than its file (left unfolded, never allocated at import), an integer Range whose
+bounds' difference wraps, and safetensors layouts of other writers (zero-size tensors at one offset, an unsorted header).
 The units are independent (each writes its own files) and run across the host cores (`check_cases`); the whole check
 is a few hundred small reads.
 """
@@ -32,10 +36,12 @@ from tokenizer.encoding import string_bytes
 from core.text_utf8 import text_of_file_replaced
 from core.native_json_value import JsonDoc, JSON_NUMBER, json_parse, json_number_int
 from core.onnx_proto_writer import (
-    OnnxAttr, onnx_tensor_f32, onnx_node, onnx_value_info, onnx_graph, onnx_model, pbw_int, pbw_text, pbw_bytes,
+    OnnxAttr, onnx_tensor_f32, onnx_tensor_i64, onnx_node, onnx_value_info, onnx_graph, onnx_model, pbw_int, pbw_text, pbw_bytes,
 )
 from core.onnx_model_proto import RawTensor, onnx_raw_model, onnx_tensor_reals
-from autograd.import_reader import onnx_read_file, ONNX_OK
+from autograd.import_reader import onnx_read_file, onnx_read, onnx_close, ONNX_OK
+from autograd.import_resolve import onnx_resolve
+from autograd.program_training_checkpoint import program_training_array_position_ok
 from transformer.safetensors_core import st_file_open, st_file_read
 from transformer.hf_tokenizer_core import hf_tok_merge_pairs
 from tokenizer.impl.pretokenize import PATTERN_SPACE_LED
@@ -59,7 +65,7 @@ from autograd.weight_import import wi_record_starts, wi_source
 comptime _READERS = 7
 comptime _DAMAGED = 32
 comptime _PER_READER = _DAMAGED + 1  # unit 0 of each reader: the valid input
-comptime _HAND = 20
+comptime _HAND = 26
 comptime SAFE_INPUT_IMPORT_UNITS = _READERS * _PER_READER + _HAND
 comptime _SEED = 464
 comptime _BIG = 9223372036854775807
@@ -170,6 +176,39 @@ def _onnx_bytes(var init: List[UInt8]) raises -> List[UInt8]:
     var domains: List[String] = [""]
     var versions: List[Int] = [17]
     return onnx_model(8, domains, versions, String("w464"), String("1"), graph, List[String](), List[String]())
+
+
+def _onnx_one_node(op: String, var inputs: List[String], attrs: List[OnnxAttr], var inits: List[List[UInt8]],
+                   in_dims: List[Int]) raises -> List[UInt8]:
+    """A model of one node `op` (opset 17) from `inputs` to y: a float graph input x of `in_dims` when `inputs` names
+    it, the given initializers, y declared an int64 of one axis."""
+    var nodes = List[List[UInt8]]()
+    var outs: List[String] = ["y"]
+    nodes.append(onnx_node(op, String(""), String("n"), inputs, outs, attrs))
+    var graph_inputs = List[List[UInt8]]()
+    for k in range(len(inputs)):  # small-loop(the node's inputs)
+        if inputs[k] == "x":
+            graph_inputs.append(onnx_value_info(String("x"), 1, in_dims))
+    var one: List[Int] = [1]
+    var outputs = List[List[UInt8]]()
+    outputs.append(onnx_value_info(String("y"), 7, one))
+    var graph = onnx_graph(String("g"), nodes, inits, graph_inputs, outputs)
+    var domains: List[String] = [""]
+    var versions: List[Int] = [17]
+    return onnx_model(8, domains, versions, String("w464a"), String("1"), graph, List[String](), List[String]())
+
+
+def _resolve_text(path: String, var model: List[UInt8]) raises -> String:
+    """Resolve the model's shapes (autograd/import_resolve.mojo `onnx_resolve`): "fatal" or "ok", then every string
+    the resolution holds (its problems' words among them)."""
+    corpus_run_write_bytes(path, model)
+    var h = onnx_read(path)
+    var r = onnx_resolve(h, List[String](), List[Int]())
+    onnx_close(h)
+    var text = String("fatal") if r.words[2] != 0 else String("ok")
+    for i in range(len(r.strs)):  # small-loop(the resolution's strings)
+        text += " | " + r.strs[i]
+    return text^
 
 
 def _onnx_valid() raises -> List[UInt8]:
@@ -517,6 +556,9 @@ def _hand(index: Int) raises:
             got = String(e)
         _refused("a record rank past its words", "runs past its words", got)
         return
+    if index >= 20:
+        _hand_audit(index, dir)
+        return
     # 19: added tokens (tokenizer/vocab.mojo `set_specials`) and merge parts (transformer/hf_tokenizer_core.mojo)
     var arena = List[UInt8]()
     var lengths = List[Int]()
@@ -552,6 +594,109 @@ def _hand(index: Int) raises:
     except e:
         got = String(e)
     _refused("a merge part longer than its bytes", "declares more bytes than it holds", got)
+
+
+def _byte_tokenizer() raises -> VocabTokenizer:
+    var arena = List[UInt8]()
+    var lengths = List[Int]()
+    for b in range(256):  # small-loop(the byte tokens)
+        arena.append(UInt8(b))
+        lengths.append(1)
+    return VocabTokenizer(table_from_tokens(arena, lengths), builtin_unicode_classes(), PATTERN_SPACE_LED)
+
+
+def _hand_audit(index: Int, dir: String) raises:
+    """The cases of the audit lane w464a (module note)."""
+    var got = String("<no refusal>")
+    if index == 20:
+        # Reshape(x, (-1, 2**32, 2**32)): the other axes' product wraps (autograd/import_resolve.mojo `_r_reshape`)
+        var inits = List[List[UInt8]]()
+        var tdims: List[Int] = [3]
+        var target: List[Int] = [-1, 4294967296, 4294967296]
+        inits.append(onnx_tensor_i64(String("t"), tdims, target))
+        var ins: List[String] = ["x", "t"]
+        var xdims: List[Int] = [2]
+        got = _resolve_text(dir + "/reshape.onnx", _onnx_one_node(String("Reshape"), ins^, List[OnnxAttr](), inits^,
+                                                                   xdims))
+        _refused("a Reshape whose other axes wrap", "larger than any memory", got)
+        return
+    if index == 21:
+        # a training array position (autograd/program_training_checkpoint.mojo): batch 2**62 of 4 rows wraps to 0
+        require(program_training_array_position_ok(0, 1, 5, 4, 0, 0), "batch 1 of 5 rows by 4 is a position")
+        require(not program_training_array_position_ok(0, 2, 5, 4, 0, 0), "batch 2 of 5 rows by 4 is past the epoch")
+        require(not program_training_array_position_ok(0, 4611686018427387904, 5, 4, 0, 0),
+                "a batch whose product with the batch size wraps is refused")
+        return
+    if index == 22:
+        # added ids past the vocabulary (tokenizer/vocab.mojo `added_far`): kept, decoded, no table to the largest id
+        var tok = _byte_tokenizer()
+        var sp_arena: List[UInt8] = [60, 97, 62, 60, 98, 62]  # "<a>" "<b>"
+        var lengths: List[Int] = [3, 3]
+        var ids: List[Int] = [300, 2147483647]
+        var special: List[Bool] = [True, True]
+        tok.set_specials(sp_arena, lengths, ids, special, List[Int]())
+        require(tok.n_vocab() == 2147483648, "n_vocab is one past the largest added id")
+        require(len(tok.added_of) <= 256 + 2 + 2 * 2, "the id table follows the tokens given")
+        var out = List[UInt8]()
+        tok.append_decoded(out, 2147483647, 0)
+        tok.append_decoded(out, 97, 1)
+        tok.append_decoded(out, 300, 2)
+        tok.append_decoded(out, 299, 3)  # no token: nothing
+        var want: List[UInt8] = [60, 98, 62, 97, 60, 97, 62]
+        require(out == want, "far added ids decode to their contents")
+        var text: List[UInt8] = [60, 98, 62, 120, 60, 97, 62]  # "<b>x<a>"
+        var enc = tok.encode(text, True)
+        require(len(enc) == 3 and enc[0] == 2147483647 and enc[2] == 300, "far added ids encode")
+        var dup = _byte_tokenizer()
+        var same: List[Int] = [400, 400]
+        try:
+            dup.set_specials(sp_arena, lengths, same, special, List[Int]())
+        except e:
+            got = String(e)
+        _refused("two far added tokens on one id", "two added tokens share id 400", got)
+        return
+    if index == 23:
+        # an integer ConstantOfShape of (10**12,) in a file of a few bytes: resolved, never folded at import
+        var inits = List[List[UInt8]]()
+        var one: List[Int] = [1]
+        var big: List[Int] = [1000000000000]
+        inits.append(onnx_tensor_i64(String("s"), one, big))
+        var seven: List[Int] = [7]
+        var attrs = List[OnnxAttr]()
+        attrs.append(OnnxAttr.of_tensor(String("value"), onnx_tensor_i64(String("v"), one, seven)))
+        var ins: List[String] = ["s"]
+        got = _resolve_text(dir + "/cos.onnx", _onnx_one_node(String("ConstantOfShape"), ins^, attrs, inits^, one))
+        require(got.startswith("ok"), "a ConstantOfShape far larger than its file resolves: " + got)
+        return
+    if index == 24:
+        # an integer Range from the least to the largest Int64: the bounds' difference wraps (`_r_range`)
+        var inits = List[List[UInt8]]()
+        var scalar = List[Int]()
+        var lo: List[Int] = [-9223372036854775807 - 1]
+        var hi: List[Int] = [_BIG]
+        var step: List[Int] = [1]
+        inits.append(onnx_tensor_i64(String("a"), scalar, lo))
+        inits.append(onnx_tensor_i64(String("b"), scalar, hi))
+        inits.append(onnx_tensor_i64(String("d"), scalar, step))
+        var ins: List[String] = ["a", "b", "d"]
+        got = _resolve_text(dir + "/range.onnx", _onnx_one_node(String("Range"), ins^, List[OnnxAttr](), inits^,
+                                                                scalar))
+        _refused("an integer Range whose bounds' difference wraps", "folded values can hold", got)
+        return
+    # 25: safetensors as other writers lay them out: zero-size tensors at one offset (inside another's range and at the
+    # end), entries out of offset order; they load (transformer/safetensors_core.mojo `_st_spans_disjoint`)
+    var path = dir + "/layouts.safetensors"
+    corpus_run_write_bytes(path, _st_bytes('{"d":{"dtype":"I64","shape":[1],"data_offsets":[16,24]},'
+                                           '"e":{"dtype":"F32","shape":[0],"data_offsets":[4,4]},'
+                                           '"f":{"dtype":"F32","shape":[0,3],"data_offsets":[4,4]},'
+                                           '"a":{"dtype":"F32","shape":[2],"data_offsets":[0,8]},'
+                                           '"g":{"dtype":"F32","shape":[0],"data_offsets":[24,24]},'
+                                           '"b":{"dtype":"F16","shape":[2],"data_offsets":[8,12]},'
+                                           '"c":{"dtype":"BF16","shape":[1,2],"data_offsets":[12,16]}}'))
+    var f = st_file_open(path)
+    require(len(f.infos) == 7, "every tensor of the layout is admitted")
+    for i in range(len(f.infos)):  # small-loop(the file's tensors)
+        _ = st_file_read(f, f.infos[i].name, String("widen"))
 
 
 def run_case(unit: Int) raises:
