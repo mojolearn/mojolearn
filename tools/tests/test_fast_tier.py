@@ -225,6 +225,21 @@ def test_the_release_build_compiles_the_programs_and_the_gate_only_places_them()
     assert "COLUMN=${COLUMN}_fast" in device and 'native_testsuite.sh place gpu "$BIN_DIR"' in device
 
 
+def test_nvidias_fast_checks_are_of_the_sm_80_library_on_every_card():
+    # (2026-12-16) the release ships no sm_89 fast library (tools/ops/capi_wheel.py MODES_OF): the build compiles the
+    # programs for sm_80 and gfx942, and the gate runs them beside the one *_fast library of its CAPI_COLUMNS, never
+    # beside the target of the identical library it expects to be chosen (sm_89 on the L40S)
+    build, gate = _text("tools/ops/capi_release_build_job.sh"), _text("tools/ops/capi_gpu_gate_job.sh")
+    assert 'case "$t,$MODES" in sm_80,*fast*|gfx942,*fast*) FAST_CHECKS+=("$t") ;; esac' in build
+    assert 'T_MODES=$(python3 "$TOOLS/tools/ops/capi_wheel.py" modes "$t")' in build
+    assert "ftarget=$(printf '%s\\n' \"${CS[@]}\" | sed -n 's/^mojolearn_core_\\(.*\\)_fast$/\\1/p')" in gate
+    assert "CAPI_EXPECT_AUTO:-}\" | sed" not in gate
+    import release_capi as RC
+    for vendor, target in (("nvidia", "sm_80"), ("amd", "gfx942")):
+        fast = [c for c in RC.GATE_COLUMNS[vendor] if c.endswith("_fast")]
+        assert fast == ["mojolearn_core_%s_fast" % target] and target in CT.FAST_TARGETS
+
+
 def test_programs_built_elsewhere_get_their_run_directories_beside_this_machines_library(tmp_path):
     bindir, lib = tmp_path / "bin", tmp_path / "lib"
     (bindir / "ts").mkdir(parents=True)
