@@ -460,3 +460,86 @@ def sampling_row_result(work: FP, b: Int, v: Int, r: Int) -> Tuple[Int, Int]:
     if bad != SAMPLE_NONE:
         return (-1, bad)
     return (_ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_TOKEN)), -1)
+
+
+# ---------------------------------------------------------------- greedy: the lowest-index maximum
+# The greedy pick of a row is the lowest id among the largest logits by `_sampling_key` (raw bits; -0.0 and +0.0
+# one key), and any non-finite logit refuses the row with its lowest non-finite id. Lane g of row r reads ids g,
+# g + nt, g + 2 nt, ... (nt = sampling_tiles(V) lanes a row, so neighbouring lanes read neighbouring words); a lane's
+# (key, id, bad) goes to the work buffer's tile words; the row's minimum over its lanes is exact, so the pick is the
+# same at any split. The lane words reuse the sampler's tile regions (tile totals: the key bits, TE: the id, tile bad
+# ids: the bad id).
+
+@always_inline
+def greedy_lane_unit(t: Int, logits: FP, work: FP, b: Int, v: Int, l: Int):
+    """Lane g of row r (t = r nt + g): its (key, lowest id of the key, lowest non-finite id)."""
+    var nt = sampling_tiles(v)
+    var r = t // nt
+    var g = t - r * nt
+    var base = (r * l + l - 1) * v
+    var best_key = UInt32(0)
+    var best = SAMPLE_NONE
+    var bad = SAMPLE_NONE
+    var i = g
+    while i < v:  # small-loop(V / nt = 64 ids of one lane)
+        var value = logits[base + i]
+        if _nonfinite(value):
+            bad = min(bad, i)
+        var key = _sampling_key(value)
+        if best == SAMPLE_NONE or key > best_key:
+            best_key = key
+            best = i
+        i += nt
+    work[_o_tsum(b, v) + r * nt + g] = bitcast[DType.float32](best_key)
+    _sti(work, _o_texcl(b, v) + r * nt + g, best)
+    _sti(work, _o_tbad(b, v) + r * nt + g, bad)
+
+
+@always_inline
+def greedy_lane_key(work: FP, b: Int, v: Int, r: Int, g: Int) -> UInt32:
+    return bitcast[DType.uint32](work[_o_tsum(b, v) + r * sampling_tiles(v) + g])
+
+
+@always_inline
+def greedy_lane_index(work: FP, b: Int, v: Int, r: Int, g: Int) -> Int:
+    return _ldi(work, _o_texcl(b, v) + r * sampling_tiles(v) + g)
+
+
+@always_inline
+def greedy_replaces(key_a: UInt32, index_a: Int, key_b: UInt32, index_b: Int) -> Bool:
+    """True when candidate b replaces candidate a: a larger key, or the same key at a lower id (SAMPLE_NONE is no
+    candidate)."""
+    if index_b == SAMPLE_NONE:
+        return False
+    return index_a == SAMPLE_NONE or key_b > key_a or (key_b == key_a and index_b < index_a)
+
+
+@always_inline
+def greedy_row_finish(r: Int, work: FP, b: Int, v: Int, best: Int, first_bad: Int):
+    """Row r's result words after the reduction over its lanes."""
+    _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_TOKEN), best)
+    _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_BAD), first_bad)
+
+
+def greedy_pick_rows_host(logits: FP, b: Int, l: Int, v: Int, work: FP):
+    """The greedy pick of b rows on the host pool: the lanes of every row across the cores, then one unit a row
+    over its V / 64 lane words. The result is the row words SAMPLE_RW_TOKEN and SAMPLE_RW_BAD."""
+    var nt = sampling_tiles(v)
+
+    def _lane(t: Int) {imm logits, imm work, imm b, imm v, imm l}:
+        greedy_lane_unit(t, logits, work, b, v, l)
+
+    host_parallelize(_lane, b * nt, b * v)
+
+    def _row(r: Int) {imm work, imm b, imm v, imm nt}:
+        var key = UInt32(0)
+        var best = SAMPLE_NONE
+        for g in range(nt):  # small-loop(V / 64 lane words of one row: an exact reduction)
+            var kg = greedy_lane_key(work, b, v, r, g)
+            var ig = greedy_lane_index(work, b, v, r, g)
+            if greedy_replaces(key, best, kg, ig):
+                key = kg
+                best = ig
+        greedy_row_finish(r, work, b, v, best, sampling_tile_min(work, b, v, r, True))
+
+    host_parallelize(_row, b, b * nt)
