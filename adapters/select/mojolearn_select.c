@@ -5,7 +5,9 @@
  * THE ONE PLACE THE CHOICE IS MADE, for all ten adapters (tools/ops/adapter_templates/plan.py COLUMN_CHOICE names this
  * file and its words). An installed Mojolearn holds one core library per column and mode in one directory, listed in
  * that directory's columns.json (written by tools/ops/capi_wheel.py `columns`, which tools/ops/capi_build.sh and the
- * release's packer call). The rule, in order:
+ * release's packer call). A library counts as installed when its file is there, or, for a packed set (its row's
+ * "packed" field, tools/ops/packed_sets.py), when its archive is (the Python adapter unpacks it at its first use). The
+ * rule, in order:
  *
  *   1. AN EXPLICIT CHOICE WINS: the name the caller passes (the adapter's argument, else MOJOLEARN_LIB_NAME), e.g.
  *      mojolearn_core_sm_80_fast. It must be a library of columns.json; otherwise an error naming the installed ones.
@@ -110,6 +112,14 @@ static int sel_read(const char *libdir, sel_column *cols, char *err, size_t cap)
             continue;
         snprintf(path, sizeof path, "%s/%s", libdir, file);
         FILE *g = fopen(path, "rb");
+        /* a PACKED set (tools/ops/packed_sets.py): its front travels in one archive beside the libraries, named by the
+         * row's "packed" field, and the adapter unpacks it at its first use; the column is installed when the archive
+         * is (python_capi/mojolearn_capi/_packed.py) */
+        char packed[SEL_TEXT];
+        if (!g && sel_field(line, "packed", packed)) {
+            snprintf(path, sizeof path, "%s/%s", libdir, packed);
+            g = fopen(path, "rb");
+        }
         if (!g) continue; /* listed but not installed (a vendor package not installed) */
         fclose(g);
         cols[n++] = c;
