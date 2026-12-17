@@ -359,7 +359,7 @@ def _publish_ready(tmp_path, monkeypatch, publish):
                         r.gated.append(devices) or (True, []))
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
     r.uploads = []
-    monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: r.uploads.append(cmd) or 0)
+    r.seal_candidate = lambda tables: r.uploads.append(tables)
     return r
 
 
@@ -370,15 +370,11 @@ def test_the_gated_verdict_table_goes_with_the_candidate_before_any_publish(tmp_
     order = []
     r.gh_run = lambda workflow, inputs, log: order.append(("dispatch", len(r.uploads))) or "1"
     r.step_publish()
-    up = [c for c in r.uploads if c[:3] == ["gh", "release", "upload"]]
-    assert len(up) == 1 and up[0][3] == r.candidate_tag
-    assert up[0][4:7] == ["--repo", RC.REPO, "--clobber"]
-    assert [x for x in up[0][7:] if x.endswith("docs/tests/latest/verdicts.tsv")]
-    # (2026-12-15) the publish gate reads the device tables' release-check rows too, and they go with the candidate
+    assert len(r.uploads) == 1
+    directory = RC.ROOT / RC.LATEST_DIR
+    assert r.uploads[0] == [directory / "verdicts.tsv", directory / RC.VT.INSTALL_TABLE,
+                            *(directory / RC.VT.column_table(c) for c in RC.VT.device_columns_in(directory))]
     assert r.gated == [True]
-    assert all(Path(x).name == "verdicts.tsv" or Path(x).name.startswith("verdicts-") for x in up[0][7:])
-    # (the byte-LM receipt is no longer uploaded, 2026-12-15: the byte LM is the release check release_byte_lm_check)
-    assert not any(str(x).endswith("byte-lm.json") for x in up[0])
     assert order == [("dispatch", 1)]
 
 
@@ -1118,3 +1114,141 @@ def test_the_record_step_tags_the_go_module_on_the_frozen_commit_with_the_releas
     record = src[src.index("    def step_record(self):"):src.index("    def evidence_context(self):")]
     assert 'git("tag", go_tag, self.commit)' in record
     assert 'git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)' in record
+
+
+def _immutable(tmp_path, monkeypatch):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path)
+    r = RC.Release(argparse.Namespace(version=VERSION))
+    r.state["commit"] = COMMIT
+    r.rel.mkdir(parents=True)
+    return r
+
+
+def test_draft_upload_resume_and_sealed_retry(tmp_path, monkeypatch):
+    r = _immutable(tmp_path, monkeypatch)
+    assets = [r.rel / "wheel.whl", r.rel / "SHA256SUMS"]
+    for p in assets:
+        p.write_text(p.name)
+    hashes = RC.asset_hashes(assets)
+    tag = r.gate_tag
+    assert tag != r.candidate_tag
+    draft = dict(tag_name=tag, id=55, draft=True, target_commitish=COMMIT, assets=[])
+    events = []
+
+    def api(endpoint, *args):
+        if endpoint == "immutable-releases":
+            return dict(enabled=True)
+        if endpoint.startswith("git/matching-refs/"):
+            return [] if draft["draft"] else [dict(ref="refs/tags/" + tag, object=dict(sha=COMMIT))]
+        if endpoint.startswith("releases?"):
+            return [[draft]] if events else [[]]
+        if endpoint == "releases":
+            assert "draft=true" in args and "target_commitish=" + COMMIT in args
+            events.append("created")
+        else:
+            assert endpoint == "releases/55"
+            if "PATCH" in args:
+                assert "draft=false" in args and "prerelease=true" in args
+                assert len(draft["assets"]) == 2
+                draft.update(draft=False, immutable=True)
+                events.append("published")
+        return draft
+
+    def upload(cmd, log):
+        assert cmd[:4] == ["gh", "release", "upload", tag] and "--clobber" not in cmd
+        expected = assets[len(draft["assets"]):]
+        assert cmd[6:] == expected and draft["draft"]
+        p = expected[0]
+        draft["assets"].append(dict(name=p.name, state="uploaded", digest="sha256:" + hashes[p]))
+        events.append(p.name)
+
+    monkeypatch.setattr(RC, "run", upload)
+    r.github = api
+    with pytest.raises(RC.Failed, match="incomplete"):
+        r.seal_release(tag, assets, hashes, "test")
+    r.seal_release(tag, assets, hashes, "test")
+    r.seal_release(tag, assets, hashes, "test")
+    assert events == ["created", "wheel.whl", "SHA256SUMS", "published"]
+    draft["assets"][0]["digest"] = "sha256:" + "0" * 64
+    with pytest.raises(RC.Failed, match="changed asset"):
+        r.seal_release(tag, assets, hashes, "test")
+
+
+def test_off_switch_and_wrong_commit_block_upload(tmp_path, monkeypatch):
+    r = _immutable(tmp_path, monkeypatch)
+    r.github = lambda *args: dict(enabled=False)
+    with pytest.raises(RC.Failed, match="enable immutable"):
+        r.seal_release(r.gate_tag, [], {}, "test")
+    r.github = lambda *args: [dict(ref="refs/tags/" + r.gate_tag, object=dict(sha="wrong"))]
+    with pytest.raises(RC.Failed, match="frozen commit"):
+        r.check_tag(r.gate_tag, required=False)
+
+
+def test_candidate_rejects_changed_gate_input_and_wrong_matlab_run(tmp_path, monkeypatch):
+    r = _immutable(tmp_path, monkeypatch)
+    r.state["gate_assets"] = {"wheel.whl": "0" * 64}
+    (r.rel / "wheel.whl").write_text("changed")
+    monkeypatch.setattr(RC.VT, "read_table", lambda *a: ({}, {("install", RC.VT.MLTBX): {"job": "gh-12"}}))
+    info = dict(head_sha=COMMIT, head_branch="other-tag", path=".github/workflows/matlab-toolbox.yml",
+                conclusion="success")
+    r.github = lambda endpoint: info
+    with pytest.raises(RC.Failed, match="wrong MATLAB"):
+        r.toolbox_assets()
+    info["head_branch"] = r.gate_tag
+
+    def download(cmd, log):
+        assert cmd[:4] == ["gh", "run", "download", "12"]
+        folder = Path(cmd[-1])
+        p = folder / ("mojolearn-%s.mltbx" % VERSION)
+        p.write_text("toolbox")
+        (folder / "MLTBX-SHA256SUMS").write_text(RC.sha256(p) + "  " + p.name + "\n")
+
+    monkeypatch.setattr(RC, "run", download)
+    with pytest.raises(RC.Failed, match="changed after"):
+        r.seal_candidate([])
+    package, _ = r.toolbox_assets()
+    package.write_text("changed")
+    with pytest.raises(RC.Failed, match="checksum mismatch"):
+        r.toolbox_assets()
+
+
+def test_inbox_refresh_only_for_local_freeze_and_publication(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path)
+    monkeypatch.setattr(RC, "REPO", RC.security_inbox.REPO)
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(RC.security_inbox, "release_notice", lambda: calls.append("refresh"))
+    monkeypatch.setattr(RC.Release, "go", lambda self: 0)
+    monkeypatch.setattr(RC, "git", lambda *a: COMMIT)
+    monkeypatch.setattr(RC, "read_versions", lambda: {"adapter": VERSION})
+    RC.main([VERSION, "--plan"])
+    RC.main([VERSION, "--only", "build-linux"])
+    RC.main(["candidate", "--commit", COMMIT])
+    assert calls == []
+    RC.main([VERSION])
+    RC.main([VERSION, "--only", "publish", "--publish", "pypi"])
+    assert calls == ["refresh", "refresh"]
+    monkeypatch.setenv("CI", "true")
+    RC.main([VERSION])
+    assert calls == ["refresh", "refresh"]
+
+
+def test_owed_publication_does_not_fall_through_to_version_tags(tmp_path, monkeypatch):
+    r = _publish_ready(tmp_path, monkeypatch, "pypi")
+    del r.state["steps"]["admit"]
+    r.args.only = "publish,published,record"
+    r.step_record = lambda: pytest.fail("must not tag")
+    r.step_published = lambda: pytest.fail("must not test a missing package")
+    assert r.go() == 1
+    assert r.state["steps"]["publish"]["status"] == "owed"
+
+
+def test_publish_workflow_requires_the_dispatched_immutable_tag_before_downloading():
+    import yaml
+    directory = TOOLS.parent / ".github" / "workflows"
+    wf = yaml.safe_load((directory / "release-provenance.yml").read_text())
+    download = wf["jobs"]["candidate"]["steps"][1]["run"]
+    assert download.index('test "$GITHUB_REF" = "refs/tags/$TAG"') < download.index("gh release download")
+    assert download.index("--jq .immutable)") < download.index("gh release download")
+    matlab = yaml.safe_load((directory / "matlab-toolbox.yml").read_text())
+    assert "gate-inputs-" in matlab[True]["workflow_dispatch"]["inputs"]["tag"]["description"]

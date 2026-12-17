@@ -81,11 +81,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     THE BREW ROW: tools/ops/install_checks.sh brew over dist/macos and native/macos (the Homebrew
                     formula from a local tap, brew install, brew test), written by tools/ops/verdict_table.py brew;
                     the publish gate wants it (docs/release/HOMEBREW.md)
-  candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
-                    wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads; beside them
-                    the native archives of both platforms, NATIVE-SHA256SUMS and the Homebrew formula over them,
-                    mojolearn.rb (tools/ops/native_archive.py formula; its URLs this prerelease's downloads), the file the
-                    tap repository receives (docs/release/HOMEBREW.md)
+  candidate         Stage the frozen wheels, keys, native archives, formula and fast checks on an immutable
+                    gate-inputs-<version>-<commit12> prerelease. Its downloads need no credentials.
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
                     to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
                     (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
@@ -108,9 +105,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
                     ptx, hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
-                    run on the candidate tag, its result written by `verdict_table.py install --unit mltbx`:
-                    docs/release/MATLAB.md), before any external action; then .github/workflows/release-provenance.yml dispatched with
-                    the candidate tag
+                    run on the gate-inputs tag, its result written by `verdict_table.py install --unit mltbx`:
+                    docs/release/MATLAB.md). Seal release-candidate-<version>-<commit12> with the same assets, the
+                    verdicts and the toolbox. Dispatch release-provenance.yml with that immutable tag
                     and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
                     environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
@@ -160,6 +157,7 @@ are independent once their inputs exist: a run launches every box job that is ow
 """
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import hashlib
 import json
@@ -168,6 +166,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 from pathlib import Path
@@ -187,6 +186,7 @@ import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which veri
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
+import security_inbox  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
@@ -245,6 +245,12 @@ def sha256(path):
         for block in iter(lambda: fh.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def asset_hashes(paths):
+    # sha256 reads at most 1 MiB per worker, regardless of archive size.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(paths), os.cpu_count() or 1)) as pool:
+        return dict(zip(paths, pool.map(sha256, paths)))
 
 
 #: the Go module (go/mojolearn/go.mod: module mojolearn.org/go/mojolearn) is the repository's subdirectory go/mojolearn
@@ -936,6 +942,101 @@ class Release:
         self.state["native_sha256"] = sha256(path)
         return [lines[n][1] for n in sorted(lines)] + [path, formula]
 
+    @property
+    def gate_tag(self):
+        # The rented machines download public assets without GitHub credentials.
+        return "gate-inputs-%s-%s" % (self.version, self.commit[:12])
+
+    def github(self, endpoint, *args):
+        log = self.rel / "logs" / "release-api.log"
+        run(["gh", "api", "repos/%s/%s" % (REPO, endpoint), *args], log)
+        return json.loads(log.read_text())
+
+    def check_tag(self, tag, required):
+        refs = self.github("git/matching-refs/tags/" + tag)
+        targets = [r["object"]["sha"] for r in refs if r["ref"] == "refs/tags/" + tag]
+        if (required or targets) and targets != [self.commit]:
+            raise Failed("%s must point at frozen commit %s" % (tag, self.commit))
+
+    def seal_release(self, tag, assets, hashes, title):
+        """Resume only an exact published release or a matching, possibly partial draft."""
+        if self.github("immutable-releases").get("enabled") is not True:
+            raise Failed("enable immutable releases in the repository before staging this release")
+        expected = {p.name: "sha256:" + hashes[p] for p in assets}
+        if len(expected) != len(assets) or not expected:
+            raise Failed("empty or duplicate release asset names")
+
+        self.check_tag(tag, required=False)
+        # A tag lookup alone cannot distinguish a draft from a missing release.
+        pages = self.github("releases?per_page=100", "--paginate", "--slurp")
+        matches = [r for page in pages for r in page if r["tag_name"] == tag]
+        if len(matches) > 1:
+            raise Failed("multiple releases for " + tag)
+        release = matches[0] if matches else self.github(
+            "releases", "-X", "POST", "-f", "tag_name=" + tag, "-f", "target_commitish=" + self.commit,
+            "-F", "draft=true", "-F", "prerelease=true", "-f", "name=" + title)
+        endpoint = "releases/%d" % release["id"]
+
+        def missing(doc):
+            if doc["tag_name"] != tag or doc["target_commitish"] != self.commit:
+                raise Failed("wrong tag or commit for " + tag)
+            have = set()
+            for asset in doc["assets"]:
+                name = asset["name"]
+                if (name in have or name not in expected or asset["state"] != "uploaded"
+                        or asset.get("digest") != expected[name]):
+                    raise Failed("unexpected or changed asset on %s: %s" % (tag, name))
+                have.add(name)
+            return [p for p in assets if p.name not in have]
+
+        pending = missing(release)
+        if release["draft"]:
+            if pending:
+                run(["gh", "release", "upload", tag, "--repo", REPO, *pending],
+                    self.rel / "logs" / ("upload-%s.log" % tag))
+            draft = self.github(endpoint)
+            if missing(draft) or not draft["draft"]:
+                raise Failed("draft incomplete or changed during upload: " + tag)
+            self.check_tag(tag, required=False)
+            release = self.github(endpoint, "-X", "PATCH", "-F", "draft=false", "-F", "prerelease=true")
+        if missing(release) or release["draft"] or release.get("immutable") is not True:
+            raise Failed("expected a complete immutable release for " + tag)
+        self.check_tag(tag, required=True)
+
+    def toolbox_assets(self):
+        """Use the artifact of the exact MATLAB run that supplied the passed install row."""
+        _, rows = VT.read_table(ROOT / LATEST_DIR, VT.INSTALL_TABLE)
+        match = re.fullmatch(r"gh-([0-9]+)", rows.get(("install", VT.MLTBX), {}).get("job", ""))
+        if not match:
+            raise Failed("the MATLAB install row needs its gh-<run id>")
+        job = match.group(1)
+        info = self.github("actions/runs/" + job)
+        if (info["head_sha"] != self.commit or info["head_branch"] != self.gate_tag
+                or info["path"] != ".github/workflows/matlab-toolbox.yml" or info["conclusion"] != "success"):
+            raise Failed("wrong MATLAB workflow, tag, commit or conclusion for run " + job)
+        dest = self.rel / ("mltbx-" + job)
+        if not dest.exists():
+            with tempfile.TemporaryDirectory(dir=self.rel) as folder:
+                run(["gh", "run", "download", job, "--repo", REPO, "-n", "mltbx", "-D", folder],
+                    self.rel / "logs" / "mltbx-download.log")
+                Path(folder).rename(dest)
+        package = dest / ("mojolearn-%s.mltbx" % self.version)
+        sums = dest / "MLTBX-SHA256SUMS"
+        if sums.read_text().split() != [sha256(package), package.name]:
+            raise Failed("MATLAB toolbox checksum mismatch")
+        return [package, sums]
+
+    def seal_candidate(self, tables):
+        manifest = self.state.get("gate_assets")
+        if not manifest:
+            raise Owed("stage immutable gate inputs before publication")
+        inputs = [self.rel / n for n in manifest]
+        assets = [*inputs, *tables, *self.toolbox_assets()]
+        hashes = asset_hashes(assets)
+        if any(hashes[self.rel / n] != digest for n, digest in manifest.items()):
+            raise Failed("a staged input changed after the gates")
+        self.seal_release(self.candidate_tag, assets, hashes, "Mojolearn %s" % self.version)
+
     def step_candidate(self):
         if not self.done("audit"):
             raise Owed("the audit has not passed")
@@ -943,27 +1044,14 @@ class Release:
         keys = self.keys_bundle()
         native = self.native_assets()
         fast = self.fast_assets()
-        logs = self.rel / "logs"
-        rc = run(["gh", "release", "view", self.candidate_tag, "--repo", REPO, "--json", "assets"],
-                 logs / "candidate-view.log", check=False)
-        if rc != 0:
-            run(["gh", "release", "create", self.candidate_tag, "--repo", REPO, "--prerelease", "--target", self.commit,
-                 "--title", "Release candidate %s (%s)" % (self.version, self.commit[:12]),
-                 "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS); "
-                            "the native archives of the same library files and the Homebrew formula over them "
-                            "(NATIVE-SHA256SUMS, mojolearn.rb); the programs of the checks the GPU gates run over the "
-                            "fast libraries (FAST-SHA256SUMS).",
-                 *self.wheels(), sums, keys, *native, *fast], logs / "candidate-create.log")
-        else:
-            have = {a["name"] for a in json.loads((logs / "candidate-view.log").read_text()).get("assets", [])}
-            missing = [p for p in [*self.wheels(), sums, keys, *native, *fast] if p.name not in have]
-            if missing:
-                run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber", *missing],
-                    logs / "candidate-upload.log")
+        assets = [*self.wheels(), sums, keys, *native, *fast]
+        hashes = asset_hashes(assets)
+        self.seal_release(self.gate_tag, assets, hashes, "Gate inputs for Mojolearn %s" % self.version)
+        self.state["gate_assets"] = {str(p.relative_to(self.rel)): hashes[p] for p in assets}
         self.state["manifest_sha256"] = sha256(sums)
         self.save()
         return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s" % (
-            self.candidate_tag, len(self.wheels()), self.state["manifest_sha256"][:12], len(native) - 2, native[-1])
+            self.gate_tag, len(self.wheels()), self.state["manifest_sha256"][:12], len(native) - 2, native[-1])
 
     def taken_by_content(self, vendor):
         """Every identical column of `vendor` already recorded for these library bytes: the gate is not run again."""
@@ -1104,7 +1192,7 @@ class Release:
         # THE BOX JOB (tools/release_core_columns.py job): the vendor's GPU columns through
         # tools/ops/core_verify_column.sh over the candidate's own library bytes, then the installed-wheel smoke
         # (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full verify ran once, in the columns)
-        env = ["CAPI_CANDIDATE_TAG=" + self.candidate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
+        env = ["CAPI_CANDIDATE_TAG=" + self.gate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
                "CAPI_REPO=" + REPO, "CORE_COLUMNS=" + ",".join(cols), "CORE_THEN_GATE=1",
                # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
                "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0],
@@ -1270,10 +1358,9 @@ class Release:
         # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
         # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
         # (with the device tables the gate read: release-provenance.yml gates them again, --devices)
-        run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber",
-             str(ROOT / LATEST_DIR / "verdicts.tsv")]
-            + [str(ROOT / LATEST_DIR / VT.column_table(c)) for c in VT.device_columns_in(ROOT / LATEST_DIR)],
-            self.rel / "logs" / "publish-verdicts-upload.log")
+        directory = ROOT / LATEST_DIR
+        self.seal_candidate([directory / "verdicts.tsv", directory / VT.INSTALL_TABLE,
+                             *(directory / VT.column_table(c) for c in VT.device_columns_in(directory))])
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
@@ -1296,6 +1383,8 @@ class Release:
     def step_published(self):
         if self.args.publish != "pypi":
             return "skipped (not published to PyPI)"
+        if not self.done("publish") or self.state["steps"]["publish"].get("publish") != "pypi":
+            raise Owed("PyPI publication has not passed")
         run_id = self.gh_run("published-check.yml", {"version": self.version, "candidate_tag": self.candidate_tag},
                              self.rel / "logs" / "published.log")
         return "published check passed (run %s)" % run_id
@@ -1384,6 +1473,8 @@ class Release:
     def step_record(self):
         if self.args.publish != "pypi":
             return "skipped (not published to PyPI)"
+        if not self.done("published") or self.state["steps"]["published"].get("publish") != "pypi":
+            raise Owed("the PyPI installation check has not passed")
         # THE RELEASE EVIDENCE SET (tools/release_evidence_set.py): the core records of the one verification (every
         # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
         # the steps, at the one fixed directory, written only when the records still pass the ledger
@@ -1410,12 +1501,12 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        # the GitHub release that holds the published files was created as a prerelease while it was a candidate (before
-        # the gates); it is the release now, and no public text states a stage (AGENTS.md part 7): clear the flag and
-        # retitle it. Its tag name stays: the Homebrew formula's URLs point at it. A failure here is reported, not fatal:
-        # the publication is already done and recorded
-        run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
+        # Only release metadata changes here. Homebrew URLs keep the sealed candidate tag.
+        rc = run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
              "--title", "Mojolearn %s" % self.version], self.rel / "logs" / "release-final.log", check=False)
+        if rc:
+            raise Failed("tags pushed, but promotion failed. See release-final.log and retry only gh release edit "
+                         + self.candidate_tag + " --repo " + REPO + " --prerelease=false --latest")
         return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
                                                                           go_tag, self.commit[:12])
 
@@ -1485,12 +1576,16 @@ class Release:
                 prev = self.state["steps"].get(s) or {}
                 self.mark(s, "owed", str(e), **{k: v for k, v in prev.items() if k in KEPT})
                 print("== %s: owed (%s)" % (s, e))
+                if s == "publish":
+                    # No published checks, crate uploads or version tags until publication succeeds.
+                    bad = 1
+                    break
             except Failed as e:
                 prev = self.state["steps"].get(s) or {}
                 self.mark(s, "failed", str(e), **{k: v for k, v in prev.items() if k in KEPT})
                 print("== %s: FAILED (%s)" % (s, e))
                 bad = 1
-                if s.startswith("freeze") or s in ("publish", "published"):
+                if s.startswith("freeze") or s in ("candidate", "publish", "published"):
                     break
         return bad
 
@@ -1549,6 +1644,12 @@ def main(argv=None):
     if args.refreeze:
         r.state.pop("commit", None)
         r.state["steps"] = {}
+    # Only a real release on the maintainer's machine. Keep inbox data out of the evidence and CI.
+    selected = args.only.split(",") if args.only else STEPS
+    starting = "freeze-commit" in selected and not r.commit
+    publishing = "publish" in selected and args.publish
+    if (starting or publishing) and not args.plan and not os.environ.get("CI") and REPO == security_inbox.REPO:
+        security_inbox.release_notice()
     return r.go()
 
 
