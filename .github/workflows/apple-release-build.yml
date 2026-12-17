@@ -1,9 +1,8 @@
 name: Apple release build
 
 # THE macOS (APPLE) WHEEL OF THE CORE'S C LIBRARY ON GITHUB'S FREE STANDARD macOS RUNNERS (lane mac-speed-1,
-# 2026-11-27; converted by lane old-python-core r3, 2026-12-08: the old package's per-merged-file binding groups,
-# bindings/macos/build_release_wheel.sh and tools/apple_github_build.py are deleted with the old package, recoverable at
-# 59f6732427). What the macOS wheel holds is the Python adapter and the core libraries (tools/ops/capi_wheel.py: the
+# 2026-11-27; converted by lane old-python-core r3, 2026-12-08: the old package's per-merged-file binding groups and
+# their build scripts are deleted with the old package, recoverable at 59f6732427). What the macOS wheel holds is the Python adapter and the core libraries (tools/ops/capi_wheel.py: the
 # CPU column libmojolearn_core and libmojolearn_core_metal_<mode> per mode):
 #   guard  (ubuntu) refuses any runner label but the free standard ones; the build matrix (host + metal per mode);
 #   build  (macOS, one job per library, all at once) tools/ops/capi_build.sh --target host | metal --mode <mode>

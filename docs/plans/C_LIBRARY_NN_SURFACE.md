@@ -18,7 +18,8 @@ store, `op_packed`, `capture`, `step`), autograd/autograd_ops_frontend_run.mojo,
 (whole), autograd/model.mojo:150-530, sequence/model_host_dispatch.mojo:1-140, the Python files of every NN / LM
 name (structure by rg), bindings/autograd_ops_frontend_pyapi_door.mojo:1473-1514, bindings/sequential_description_
 pack.mojo (function list), the core entries named in section 2, checks/oracle_fixtures/{blocks,cnn,sequence,training,
-generator}, tools/oracle/endpoint_map.tsv (NN / LM rows).
+generator}, the 0.9.1 table of public names (NN / LM rows; deleted 2026-12-16, in git at
+7a341c3efd:tools/oracle/endpoint_map.tsv).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -69,7 +70,7 @@ bodies exist but the sequence that calls them lives in the door (the door's logi
 | Sequential | NM | _x_sequence_model.py:145 (layer methods :311-2385, compile :2393, fit :2747, train_step :2861, train_steps :2910, loss_and_grads :2955, apply_gradients :2992, forward :3022, evaluate :3055, next_tokens :3085, state_dict / load_state_dict :3183 / :3121, save_checkpoint :3251, export :3286, from_checkpoint :3318, load :3344, sliding_window_inference :3370, predict :3516, predict_proba :3581) | `_SEQUENTIAL_ENTRY` :3761; the description is BUILT in the door: bindings/sequential_description_pack.mojo (1,942 lines, Python objects: `sequential_add` :363, `_sequential_add_named` :374, containers :1328-1424, `sequential_compile` :1424, `sequential_native_description` :1556), sequential_description_unpack.mojo `SequentialDescription` :34 | R for the description (the words' validator is core: autograd/model.mojo:378 `parse_model`, :476 `parse_model_v2`); E for fit / predict / step: sequence/model_host_dispatch.mojo:24 `model_native_v1` -> autograd/model_descriptor.mojo:290 `model_request_execute` (fit :303, step :316, predict :322); checkpoint autograd/model_checkpoint.mojo:359 / :561 | 63.0 NN_SEQUENTIAL | NN2a |
 | UNet | NM | _x_sequence_unet.py:13 (a function returning a Sequential) | as Sequential (bindings/sequential_unet_unpack.mojo) | as Sequential | named constructor `UNet` of 63.0 | NN2a |
 | LanguageModel | NM | _x_sequence_language_model.py:17 (as UNet) | as Sequential (bindings/sequential_language_model_unpack.mojo) | as Sequential | named constructor `LanguageModel` of 63.0 | NN2a |
-| Conv3d | NM | _x_sequence_layers.py:14 | a layer object given to `Sequential.add` (endpoint_map.tsv row 354: `_SEQUENTIAL...`) | layer code 73 (_x_sequence_model.py:48), autograd/nn_conv3d_layers.mojo | 64.17 layer spec | NN2a |
+| Conv3d | NM | _x_sequence_layers.py:14 | a layer object given to `Sequential.add` (its native entry was `_SEQUENTIAL_ENTRY`; its invariant check checks/native_tests/nn_conv3d.mojo, reference torch 2.15.0 torch.nn.Conv3d) | layer code 73 (_x_sequence_model.py:48), autograd/nn_conv3d_layers.mojo | 64.17 layer spec | NN2a |
 | ConvTranspose2d | NM | _x_sequence_layers.py:59 | as Conv3d | layer code 57 (_x_sequence_model.py:31) | 64.18 layer spec | NN2a |
 | ConvTranspose3d | NM | _x_sequence_layers.py:105 | as Conv3d | layer code 79 (:51), autograd/nn_layers3d.mojo | 64.19 layer spec | NN2a |
 | Upsample | NM | _x_sequence_layers.py:151 | as Conv3d | layer code 65 / 80 (:35, :51) | 64.20 layer spec | NN2a |
@@ -82,7 +83,7 @@ bodies exist but the sequence that calls them lives in the door (the door's logi
 | AvgPool1d | NM | _cnn_layers.py:336 | as MaxPool2d | as Conv2d | 64.5 | NN2a |
 | BatchNorm2d | NM | _cnn_layers.py:377 | bindings/xcnn_bn_native_door.mojo | as Conv2d | 64.6 | NN2a |
 | BatchNorm1d | NM | _cnn_layers.py:509 | as BatchNorm2d | as Conv2d | 64.7 | NN2a |
-| Dropout2d | NM | _cnn_layers.py:521 | bindings/xcnn_common_door.mojo (endpoint_map.tsv row 389 `_XCNN`) | as Conv2d | 64.8 | NN2a |
+| Dropout2d | NM | _cnn_layers.py:521 | bindings/xcnn_common_door.mojo (native entry `_XCNN`; its invariant check checks/native_tests/cnn_blocks.mojo, reference torch 2.15.0 torch.nn.Dropout2d) | as Conv2d | 64.8 | NN2a |
 | AdaptiveAvgPool2d | NM | _cnn_layers.py:630 | xcnn_pool_native_door.mojo | as Conv2d | 64.9 | NN2a |
 | AdaptiveMaxPool2d | NM | _cnn_layers.py:650 | as above | as Conv2d | 64.10 | NN2a |
 | BasicBlock | NM | _cnn_layers.py:672 | bindings/xcnn_*_door.mojo (which file: not traced) | as Conv2d | 64.11 | NN2a |
@@ -181,7 +182,7 @@ bodies exist but the sequence that calls them lives in the door (the door's logi
 | models.CausalLM | NM | models/causal_lm.py:121 (init :137, load :150, forward :238, step :257, allocate_state :249, reset_state :253, generate :261, stream :287, generate_text :299, stream_text :311, resume_generation :323, check :327, state_dict :199, load_state_dict :226, digest_ :208) | `_NATIVE` (bindings/causal_lm_public_door.mojo 4,906 lines, causal_lm_construct_door.mojo 1,377, causal_lm_construct_run.mojo) | transformer/causal_session_entry.mojo:235 (LM sessions :40-41), mamba/causal_session_entry.mojo:21; the generation driver: which part is in the door and which in core is NOT established by reading (LM3's first item) | 72.0 LM_CAUSAL | LM3 |
 | models.CausalLMState | CU | models/causal_lm.py:108 | `causal_state_init` | as CausalLM | 72.1 state record | LM3 |
 | models.GenerationStream | NM | models/causal_lm.py:388 (read :391, info :395) | `causal_lm_read` | as CausalLM | 72.2 | LM3 |
-| models.Checkpoint | NM | models/safetensors.py:128 (open :137, names :146, info :149, read :155) | `_NATIVE` models/safetensors.py:15 | the safetensors reader (file not traced; endpoint_map.tsv row 728) | 72.3 | LM3 |
+| models.Checkpoint | NM | models/safetensors.py:128 (open :137, names :146, info :149, read :155) | `_NATIVE` models/safetensors.py:15 | the safetensors reader (file not traced; its native entries were checkpoint_open, checkpoint_read, checkpoint_close and the rest of checkpoint_*, with no outside reference and no invariant check in 0.9.1) | 72.3 | LM3 |
 | models.SafetensorsFile | NM | models/safetensors.py:86 (names :95, info :98, read :108) | as Checkpoint | as Checkpoint | 72.4 | LM3 |
 | models.Tokenizer | NM | models/tokenizer.py:71 (from_pretrained :100, encode :141, decode :153, pretokenize :124) | `_NATIVE` models/tokenizer.py:15 | tokenizer/ bodies (R) | 72.5 | LM3 |
 | models.HFConfig | CU | models/config.py:76 | Python class holding the JSON dict | - (a config record) | 72.6 record | LM3 |

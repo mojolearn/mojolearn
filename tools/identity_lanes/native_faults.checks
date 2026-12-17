@@ -1,13 +1,13 @@
 # The second-batch C names' fault arms (lane faults, 2026-12-06; Andrew: the new algorithms get fault injections in
 # this release). One row per arm: `<native check driver>\t<sabotage patch>` (the .checks format of
-# tools/algos_lane_check.py `prove_arm`: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
+# tools/ops/native_fault_runner.py: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
 # the patch, and PASSES after `git apply -R`). The comment lines above each row name the arm, the line it changes,
 # the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, conformance.cases, function_conformance_<lane>.json)
 # that runs the same names, and whether that part would also catch it (most check properties only).
 # The drivers are native checks (checks/native_tests/*.mojo and family checks), not identity lanes: these names have
-# no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3 tools/algos_lane_check.py
-# --native-faults [--column cpu|gpu] [--jobs N]` does (THE NATIVE FAULT ARMS in its docstring); a row whose driver is
-# marked `# native-check: gpu` runs with `--column gpu` on a GPU box.
+# no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3
+# tools/ops/native_fault_runner.py --checks tools/identity_lanes/native_faults.checks [--column cpu|gpu] [--jobs N]`
+# does; a row whose driver is marked `# native-check: gpu` runs with `--column gpu` on a GPU box.
 # A patch that only a GPU build can show is registered against the device-equals-host driver of its family.
 
 # ---- g1-biomed-survival (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g1-biomed-survival.md)

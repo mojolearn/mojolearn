@@ -95,8 +95,7 @@ CONF="${MOJOLEARN_NVC_CONF:-$HOME/mojolearn-evidence/nvidia_central.env}"
 [ ! -f "$CONF" ] || . "$CONF"
 NVC_MAX_PODS=3                                        # the account cap (tools/dev_pod.sh MAX_RUNPOD_PODS)
 NVC_PODS=${NVC_PODS:-1}                               # `up` with no N brings the set to this many
-# The GPU types and counts live in tools/runpod_nvidia_sm89.env (one constant file, shared with
-# tools/prebuild_changed.py --rent).
+# The GPU types and counts live in tools/runpod_nvidia_sm89.env (one constant file).
 # shellcheck disable=SC1091
 . "$ROOT/tools/runpod_nvidia_sm89.env"
 NVC_GPU_COUNTS=${NVC_GPU_COUNTS:-$NVIDIA_MEASURE_GPU_COUNTS}  # GPUs per pod, tried in order (1 = the plain dev_pod fallback)

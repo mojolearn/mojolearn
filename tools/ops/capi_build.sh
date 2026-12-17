@@ -10,7 +10,7 @@
 #       build/capi/libmojolearn_core.{dylib,so}
 #   target metal (macOS) | sm_80 | sm_89 | gfx942 (Linux): one GPU column, in one mode (identical: -D
 #       MOJOLEARN_NUMERIC_IDENTICAL=1; fast: no mode define), build/capi/libmojolearn_core_<target>_<mode>.{dylib,so}:
-#       the flags bindings/merged_build.sh gives a GPU tier set (one --target-accelerator; the Linux CPU pinned to
+#       the flags the old merged-group build (deleted) gave a GPU tier set (one --target-accelerator; the Linux CPU pinned to
 #       x86-64-v3 with its features, so the host bytes do not follow the runner; macOS --target-cpu apple-m1 and the
 #       builder's Metal GPU, or MOJOLEARN_APPLE_ACCELERATOR).
 #   An adapter loads the library of the column and mode it wants (mojolearn_core_column answers which a loaded library
@@ -119,7 +119,7 @@ case "$target" in
     *) echo "capi_build: --target is host, metal, sm_80, sm_89 or gfx942, got '$target'" >&2; exit 2 ;;
 esac
 if [ "$target" = host ] && [ "$plat" = darwin ]; then
-    # the host library on macOS: the wheel's minimum macOS too (bindings/merged_build.sh link flags, MACOS_FLOOR)
+    # the host library on macOS: the wheel's minimum macOS too (MACOS_FLOOR, as the deleted merged-group build linked)
     unset MACOSX_DEPLOYMENT_TARGET
     flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $(xcrun --sdk macosx --show-sdk-version)"
 fi

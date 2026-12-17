@@ -13,8 +13,9 @@ unit therefore compiles with one thread (WORKERS_PER_JOB = 1) and the cores of
 a rented box are filled by compiling that many units at once.
 
 THE RULE (rented hosts are paid for whole, Andrew 2026-11-05; first
-written by lane/build-parallelism, 2026-09-25). bindings/linux/build_sets.sh
-runs MOJOLEARN_BUILD_JOBS units at a time, each with WORKERS_PER_JOB (one)
+written by lane/build-parallelism, 2026-09-25). A caller (a workflow's
+`--jobs auto --shell`, .github/workflows/parse-each.yml) runs
+MOJOLEARN_BUILD_JOBS units at a time, each with WORKERS_PER_JOB (one)
 compiler thread. On a Linux build box every core works and only the memory the
 units measurably need lowers the count:
 

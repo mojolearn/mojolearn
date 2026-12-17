@@ -1160,8 +1160,8 @@ def _host_fit_coefs(
 #       Gram matrix is singular up to rounding: exactly one direction must
 #       be dropped, read off the device's own QS. Gates the RELATIVE CUTOFF.
 #
-# SABOTAGES (tools/ols_illconditioned_leg.sh applies each to lstsq.mojo in a
-# copy of the tree on the box, keeps the diff, and runs these three):
+# SABOTAGES (the leg script that applied each to lstsq.mojo in a copy of the
+# tree on the box, kept the diff and ran these three was deleted since):
 #   (f) `ols_equilibration_scale` returns 1.0 for every column
 #   (g) `ols_pinv_threshold` returns the absolute OLS_NONZERO_THRESH
 #   (f+g) both, which is the pre-2026-09-11 arithmetic

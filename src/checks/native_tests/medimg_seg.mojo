@@ -5,7 +5,7 @@
 """The standalone wrapper of medimg/checks/seg_suite.mojo (a module with `main()` cannot be imported, AGENTS.md
 part 6):
 
-    pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU medimg/checks/seg_check.mojo
+    pixi run check-native-cpu medimg_seg      (pixi run check-native-gpu medimg_seg on a GPU box)
 """
 from std.testing import TestSuite
 from medimg.checks.seg_suite import run_checks

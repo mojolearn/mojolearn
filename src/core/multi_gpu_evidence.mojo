@@ -23,7 +23,16 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
     restores a checkpoint (a `load_distributed` / `load_partitioned` call) also runs saved on N and restored on 1, and
     saved on 1 and restored on N (N = the largest count): the restored run must give its same_as lane's digest (the
     uninterrupted fit: parameters, optimizer state and data position). A lane with a same_as partner must give the
-    partner's digest at every N; a lane with a recorded reference must give it at N = 1.
+    partner's digest at every N; a lane with a recorded reference must give it at N = 1. THE DRIVER LANES
+    (2026-12-16): the lanes "distributed.driver_*" of core/schema/verify_lanes.json call the cooperative multi-GPU
+    functions (parallel_classical / parallel_ensemble: the row, tree, leaf, block and resample splits of
+    svm/multi_gpu.mojo, gemm/gram_multi_gpu.mojo, x_decomp/tsqr_multi_gpu.mojo, cholesky/multi_gpu.mojo,
+    mixture/multi_gpu.mojo, resample/multi_gpu.mojo, gbdt/methods/pointwise_multi_gpu.mojo and the others) on
+    fixtures sized from each dispatcher's split, so this part holds every operation-level driver to one device too;
+    they replace the eleven standalone two-device programs training/checks/*_parallel_check.mojo (deleted 2026-11-21
+    by 405df25d67) and their gate tools/two_device_checks.sh. THE SPREAD RULE (`_spread_refusal`): a count above one
+    whose variant bound a device plan must have reached two or more ranks, else the case is REFUSED (equal digests of
+    work that stayed on one rank prove nothing); a lane that names no devices value is SKIPPED in words, never a MATCH.
   2 PROCESSES. (b) The DistributedProgram lanes `_JOINED_LANE` and `_JOINED_TWO_OUTPUT_LANE` (a two-output program,
     loss="output": genfix6, lane driver-gaps W-DG7), each trained by P workers joined to one Coordinator on
     127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it, owning a
@@ -72,6 +81,8 @@ from core.verify_profiles import (
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
 )
+# THE SPREAD WITNESS (part 1): the plans bound and the ranks that received work during one variant
+from core.device_plan import device_plan_log_take, device_plan_ranks_take
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_add_bool, json_put, json_push,
     json_parse, json_member, json_string, json_number_int, json_count, json_item,
@@ -117,11 +128,20 @@ def _device_value(first: Int, count: Int) -> SchemaValue:
 
 
 def _set_devices(keys: List[String], mut values: List[SchemaValue], first: Int, count: Int) -> Int:
-    """Every value named "devices" among `keys` / `values` set to [first .. first + count - 1]; the number set."""
+    """Every value named "devices" among `keys` / `values` set to [first .. first + count - 1]; the number set. A value
+    given as INTEGERS (the function lanes' `"kind": "integers"`: exact int64 words beside the float views) stays
+    INTEGERS, so the reader that wants exact words still gets them."""
     var n = 0
     for k in range(min(len(keys), len(values))):  # small-loop(one call's values: a handful)
         if keys[k] == "devices":
-            values[k] = _device_value(first, count)
+            var integral = len(values[k].exact) > 0
+            var v = _device_value(first, count)
+            if integral:
+                var words = List[Int64](capacity=count)
+                for d in range(count):  # small-loop(the device ids: a few)
+                    words.append(Int64(first + d))
+                v.exact = words^
+            values[k] = v^
             n += 1
     return n
 
@@ -199,24 +219,60 @@ def _joined_words(lane: VerifyLane) raises -> Tuple[Int, Int]:
 
 
 struct _Run(Copyable, Movable):
-    """One variant's answer: its digest ("" none) and the words of its refusal ("" none)."""
+    """One variant's answer: its digest ("" none) and the words of its refusal ("" none); THE SPREAD WITNESS: `plans`
+    the device plans bound during it, `wide` those of two or more devices, `ranks` the distinct ranks whose device an
+    owner loop opened (core/device_plan.mojo `used`; -1: not read)."""
     var digest: String
     var error: String
+    var plans: Int
+    var wide: Int
+    var ranks: Int
 
     def __init__(out self, var digest: String, var error: String):
         self.digest = digest^
         self.error = error^
+        self.plans = 0
+        self.wide = 0
+        self.ranks = -1
 
 
 def _variant(which: Int, before: Int, after: Int) -> _Run:
     """Lane `which` built afresh, its devices rewritten (before / after), run by the core verify's `_lane_digest`
-    (never tampered)."""
+    (never tampered), with THE SPREAD WITNESS read around it: the plan log and the rank record are cleared before the
+    run and read after it (the parts run their lanes one at a time on the calling thread: module PARALLEL PLAN)."""
     try:
         var lane = verify_lane(which)
         _ = _with_devices(lane, before, after, 0)
-        return _Run(_lane_digest(lane, False, 0), String(""))
+        _ = device_plan_log_take()
+        _ = device_plan_ranks_take()
+        var run = _Run(_lane_digest(lane, False, 0), String(""))
+        var logged = device_plan_log_take()
+        run.plans = len(logged)
+        for p in range(len(logged)):  # small-loop(the plans one variant bound: a few)
+            if len(logged[p]) > 1:
+                run.wide += 1
+        run.ranks = device_plan_ranks_take()
+        return run^
     except error:
         return _Run(String(""), String(error))
+
+
+def _spread_refusal(run: _Run, n: Int) -> String:
+    """THE SPREAD RULE (2026-12-16; the rule of the deleted one-card gate, tools/logical_shard_identity.py SPREAD): equal
+    digests at N devices prove nothing when the work stayed on one rank (a fixture under the dispatcher's split, or an
+    entry that routes a small input to its one-device path). A variant at N > 1 that bound a device plan must have
+    bound one of two or more devices and given work to two or more ranks; the words of the refusal, else "". A lane
+    that binds no plan (the composed models open DeviceContext(device_id=rank) without one) has no witness here: its
+    proof is the digest of each count."""
+    if n < 2 or run.error.byte_length() > 0 or run.plans == 0:
+        return String("")
+    if run.wide == 0:
+        return (String("devices=") + String(n) + ": every device plan it bound (" + String(run.plans)
+                + ") held one device: the device rewrite did not reach the dispatcher")
+    if run.ranks < 2:
+        return (String("devices=") + String(n) + ": the work reached " + String(run.ranks) + " rank(s) of " + String(n)
+                + ": the fixture is under the dispatcher's split, so equal digests would prove nothing")
+    return String("")
 
 
 # ---------------------------------------------------------------- the record
@@ -226,6 +282,11 @@ def _run_node(mut doc: JsonDoc, label: String, count: Int, run: _Run) -> Int:
     var node = json_add_object(doc)
     json_put(doc, node, label, json_add_int(doc, count))
     json_put(doc, node, String("digest"), json_add_string(doc, run.digest))
+    if run.ranks >= 0:
+        # THE SPREAD WITNESS of the variant (`_variant`)
+        json_put(doc, node, String("plans"), json_add_int(doc, run.plans))
+        json_put(doc, node, String("wide_plans"), json_add_int(doc, run.wide))
+        json_put(doc, node, String("ranks"), json_add_int(doc, run.ranks))
     if run.error.byte_length() > 0:
         json_put(doc, node, String("error"), json_add_string(doc, run.error))
     return node
@@ -256,6 +317,12 @@ def _devices_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool
     var more = profile_lanes(String("partitioned."), family_p)
     for i in range(len(more)):  # small-loop(the partitioned lanes)
         lanes.append(more[i])
+    if len(lanes) == 0:
+        # an empty part tests nothing: never a PASS (2026-12-16, the empty-list rule of the deleted two-device gate)
+        json_push(doc, cases, _case(doc, String("devices"), String("(none)"), String("REFUSED"),
+                                    String("this library's verify table holds no lane of the distributed or "
+                                           + "partitioned profile")))
+        return False
     var names = verify_lane_names()
     # each lane's digest at N = 1, for the same_as comparisons after every lane ran
     var single = List[String](length=len(lanes), fill=String(""))
@@ -271,6 +338,15 @@ def _devices_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool
         if _is_gpu_only_here(probe):
             nodes[i] = _case(doc, String("devices"), name, String("SKIPPED"),
                              String("its kernels exist on a GPU column only"))
+            verdicts[i] = String("SKIPPED")
+            continue
+        var named = verify_lane(k)
+        if _with_devices(named, 1, 1, 0) == 0:
+            # a lane that names no `devices` value: the rewrite changes nothing in it, so every count would give the
+            # same digest and prove nothing (before 2026-12-16 such a lane was a MATCH here). Said, never counted.
+            nodes[i] = _case(doc, String("devices"), name, String("SKIPPED"),
+                             String("it names no devices value: the device count does not reach it here (the "
+                                    + "optimizer lanes' count is part 4's)"))
             verdicts[i] = String("SKIPPED")
             continue
         var bound = _logical_bound(probe)
@@ -289,9 +365,13 @@ def _devices_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool
         while n >= 1:  # driver-loop: over the device counts, the largest first
             var got = _variant(k, n, n)
             json_push(doc, runs, _run_node(doc, String("devices"), n, got))
+            var spread = _spread_refusal(got, n)
             if got.error.byte_length() > 0:
                 verdict = String("REFUSED")
                 why = String("devices=") + String(n) + ": " + got.error
+            elif spread.byte_length() > 0:
+                verdict = String("REFUSED")
+                why = spread^
             elif first.byte_length() == 0:
                 first = got.digest.copy()
             elif got.digest != first and verdict == "MATCH":

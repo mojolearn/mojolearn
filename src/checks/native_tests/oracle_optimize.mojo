@@ -11,7 +11,7 @@ problem. This check hands the case's float64 operands and the door's words (bind
 `_opt_linprog`: n, m_ub, m_eq, one problem, maxiter, five zero batch strides, two zero words; tol) to the host table
 (optimize/host/native.mojo `optimize_native_operation`, OPT_OP_SIMPLEX) and compares x, the status and fun.
 `solve_qp`, `minimize` and the result classes' closed forms are optimize/checks/optimize_suite.mojo's
-(tools/oracle/invariant_checks.tsv).
+(run by checks/native_tests/optimize_check.mojo).
 
     pixi run mojo run -I . checks/native_tests/oracle_optimize.mojo
 """

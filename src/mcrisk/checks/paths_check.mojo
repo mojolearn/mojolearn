@@ -4,7 +4,7 @@
 """SDE paths and Monte Carlo prices (mcrisk/paths.mojo, mcrisk/pricing.mojo; lane nf-montecarlo, 2026-12-01), against
 closed forms derived here in float64. No external oracle.
 
-    tools/with_identical_mode.sh pixi run mojo run -I . mcrisk/checks/paths_main.mojo
+    pixi run check-native-cpu mcrisk_paths      (pixi run check-native-gpu mcrisk_paths on a GPU box)
 
   1. GBM, exact scheme, 4096 paths of 8 steps: the mean of S_T within 4 standard errors of S0 e^{mu T}; the same
      random_state gives the same words, another gives other words. Euler and Milstein on the same draws: Milstein's

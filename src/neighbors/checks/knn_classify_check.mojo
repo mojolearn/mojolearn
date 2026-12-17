@@ -37,8 +37,9 @@ ramp fixture hides a permutation -- `uniform-test-data-hides-permutation`):
 6. `check_knn_classify_run_twice_identical`: two predicts, same bits.
 
 The scikit-learn comparison is NOT here: a Mojo check cannot import numpy.
-It is `tools/knn_sklearn_oracle.py`, run under `pixi run -e gbmbench
-python3`, in both numeric modes. Cited so it is not assumed to be missing.
+It was a separate oracle script, deleted since; the scikit-learn reference of
+the kNN classifier is the oracle fixture checks/oracle_fixtures/neighbors/
+KNeighborsClassifier.oracle (checks/native_tests/oracle_neighbors.mojo).
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer

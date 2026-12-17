@@ -40,7 +40,7 @@ Lane bm-rest-sel (2026-11-23) adds `test_mutual_info`, `test_mutual_info_discret
                        final estimator's predict on the selected block more than 99% equal
 
 Lane mf-shaprfe (2026-11-23) adds `test_rfe_lda` and `test_rfe_refusals`, inputs and references in
-`fixtures/prep_sel_mf/` written by `tools/py2mojo_native_fixtures_mf_shaprfe.py` (the references are the door's
+`fixtures/prep_sel_mf/` (stored as fixtures/prep_sel_mf.tar), written once by a fixture writer deleted since (the references are the door's
 answers at the base commit, when RFE fitted every round's LDA clone through its own door and read coef_):
 
     RFE over LDA       RFE(LinearDiscriminantAnalysis(solver), n_features_to_select, step) for solver svd / lsqr,
@@ -660,7 +660,7 @@ struct RfeLdaCase(ImplicitlyCopyable, Movable):
 
 
 def rfe_lda_case(unit: Int) -> RfeLdaCase:
-    """`tools/py2mojo_native_fixtures_mf_shaprfe.py` CASES, in its order."""
+    """The fixture writer's CASES (fixtures/prep_sel_mf.tar), in its order."""
     if unit == 0:
         return RfeLdaCase(0, 1, -1, 3)
     if unit == 1:

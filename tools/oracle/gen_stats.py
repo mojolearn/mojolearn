@@ -14,7 +14,7 @@ References: scipy.stats (the version on each file's `reference` line) for the se
 false_discovery_control of the same p-values (statsmodels' fdrcorrection is the same formula), and for bonferroni,
 sidak, holm, holm-sidak and simes-hochberg the float64 closed forms of statsmodels 0.14 `multipletests`
 (stats/multitest.py) transcribed below; the remaining methods (hommel, the two-stage and gbs procedures) wait for an
-environment with statsmodels (tools/oracle/endpoint_map.tsv says so).
+environment with statsmodels.
 
 The fixture's words are this family's (the check checks/native_tests/oracle_stats.mojo maps them onto the door's
 flags): ALTERNATIVE 0 two-sided, 1 less, 2 greater; METHOD 0 asymptotic, 1 exact, 2 auto; POLICY 0 propagate,

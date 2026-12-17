@@ -7807,7 +7807,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if (kind == PREP_KIND_SC_ROWTOTAL and call[].param_count > PREP_SC_ROWTOTAL_PARAM_COUNT
                 and source[PREP_SC_ROWTOTAL_PARAM_COUNT] >= 0.0):
             # lane wiring-rows (parity-main G06 W-G06-1): the given columns' words after the eight (`_SC_ROWTOTAL_TAIL`:
-            # their count m, then m words; written by core/prep_schema_hooks.mojo `rowtotal_columns_hook`)
+            # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
             expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)

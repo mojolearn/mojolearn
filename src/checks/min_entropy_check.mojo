@@ -6,8 +6,9 @@
 
     pixi run check-native-cpu min_entropy_check
 
-Reads `bench/minentropy_oracle.txt`, written by `tools/minentropy_oracle.py`
-from CatBoost itself. This is one of the few checks in this repository that
+Reads `bench/minentropy_oracle.txt`, written once from CatBoost itself (its
+writer was deleted by c700c46db1, recoverable at c700c46db1^; the file is
+the pinned reference). This is one of the few checks in this repository that
 compares against CatBoost rather than against a host tally we wrote, which
 matters more here than usual: our MinEntropy is a statement-for-statement match of their
 exact dynamic program, and a tally would just be the same reading twice.

@@ -89,7 +89,7 @@ comptime PREP2_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_
 #: then a tree (`te_global_fast_kernel`), in place of ONE thread per (fold,
 #: target) walking every row twice ((F + 1) T = 5 threads on a 1M-row fit).
 #: Source lane/apple-fast-prep2@8762eb33f. Prior M3: both arms of the
-#: env-form line (tools/afc_ab.sh ... MOJOLEARN_X_PREP_FAST_TE_GLOBAL=1,
+#: env-form line (the A/B script, deleted since, ... MOJOLEARN_X_PREP_FAST_TE_GLOBAL=1,
 #: prep2-te-global-taxi) ended status=error, the A arm too, so the line
 #: failed, not the kernel (later logged as ENSURE-SO); never timed. Fixed
 #: 2026-10-04 (lane/apple-fast-rec-fa-robust): a build define instead of the

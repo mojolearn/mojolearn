@@ -30,12 +30,13 @@ fewer than 2 ranks is a FAIL ("spread"), and so is a binding that does not repor
 counter). The fixtures are sized from the dispatchers' split rules (see THE LIST) so that every logical device
 of the largest arm receives a shard.
 
-UNCONDITIONAL: the release's one verification round runs it every time, on the NVIDIA and AMD boxes, against the
-exact wheel bytes (the old release gate job's phase `shardcheck`, deleted in lane verify-in-core round 3 with no runner
-since; the old tools/release_identity_wheels.py
-`single_gate_ok`, deleted with the old Python verify at 838ad63a2e, refused a box job without a passing
-shardcheck.json). There is no change detection, no selector,
-no closure or identity-table planner here, by design: the list is the list.
+NO RUNNER CALLS IT (2026-12-16): the release gate job's phase `shardcheck` that ran it on the NVIDIA and AMD boxes
+was deleted in lane verify-in-core round 3, and the old tools/release_identity_wheels.py `single_gate_ok` that
+required its shardcheck.json went with the old Python verify at 838ad63a2e. It is run by hand only. The release's
+multi-GPU proof of these drivers is the release check tests/native/release_multi_gpu_check.mojo (its
+distributed.driver_* lanes, the same lanes as THE LIST below, with the same SPREAD rule, on a two-GPU machine).
+There is no change detection, no selector, no closure or identity-table planner here, by design: the list is the
+list.
 
 A part's digest is `part_digest` (sha256 of the raw C-order bytes with shape and dtype; the rule of the old
 tools/multi_gpu/verify_distributed.py `digest`, deleted; at 838ad63a2e); an arm's short digest is sha256 over its
@@ -51,8 +52,7 @@ WHAT THIS DOES NOT COVER (say it plainly):
     has no cooperative multi-device plan (the same door refuses it), so there is nothing to check there;
   * the families not on the list (QR panels, hierarchy and neighbors kNN rows, the optimizer / training and
     autograd distributed programs, which open DeviceContext(device_id=rank) without a plan).
-tools/two_device_checks.sh remains THE real two-GPU check (2x L40S; run it after any multi_gpu.mojo or device plan
-change).
+The real two-GPU check is the release check tests/native/release_multi_gpu_check.mojo (2x L40S at the release).
 
 Parallel: lanes are independent processes, run at once up to --jobs (default: every lane, capped at the host's
 cores). They share the one GPU, which serialises their kernels; each process holds its own runtime context

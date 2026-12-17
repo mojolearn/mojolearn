@@ -13,7 +13,7 @@
         the angles back; in gimbal lock the third angle is 0 and the angles still make the same rotation
     slerp: halfway from the identity to a quarter turn about z is an eighth turn; t = 0 and 1 give the ends
 
-    pixi run mojo run -I . astro/checks/astro_checks_main.mojo
+    pixi run check-native-cpu astro_check
 """
 from std.math import sin, cos, sqrt
 from checks.native_tests.testsuite_cases import require

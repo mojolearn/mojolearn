@@ -27,7 +27,7 @@ def test_the_core_library_build_defaults_to_one_thread():
 # and no `-j` at all IS the defect (mojo's default is every thread). The scan covers EVERY tracked .sh, .py and
 # workflow file and pixi.toml (git ls-files: bench/, ensemble/, extratrees/, packaging/, sequence/, gemm/ ... as well
 # as tools/ and bindings/; 2026-12-06 audit: tools/native_only_smoke.py built at mojo's default and
-# bench/x_metrics_apple_ab.sh at -j 2, both outside the first version's globs), except the historical records
+# the Apple metrics A/B script (deleted since) at -j 2, both outside the first version's globs), except the historical records
 # (verification/, experiments/, docs/, bench/results/) and the test files themselves.
 TOOLING_SUFFIXES = (".sh", ".py", ".yml")
 TOOLING_SKIP = re.compile(r"(^(verification|experiments|docs|bench/results)/|(^|/)test_[^/]*\.py$|(^|/)tests/)")

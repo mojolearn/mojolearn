@@ -4,7 +4,7 @@
 """The closed-form Black-Scholes(-Merton) prices, Greeks and implied volatility (mcrisk/bs.mojo; lane nf-montecarlo,
 2026-12-01). No external oracle: the values are the closed form's, derived in float64 here.
 
-    tools/with_identical_mode.sh pixi run mojo run -I . mcrisk/checks/bs_main.mojo
+    pixi run check-native-cpu mcrisk_bs      (pixi run check-native-gpu mcrisk_bs on a GPU box)
 
   1. The textbook case S = K = 100, t = 1, r = 0.05, sigma = 0.2: call 10.450583572185565, put 5.573526022256971,
      call delta 0.6368306511756191, gamma 0.018762017345846895, vega per point 0.3752403469169379, call theta per day

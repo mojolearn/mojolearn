@@ -195,8 +195,8 @@ def policy_row_default(row: Int, build: Int, column: Int) -> Bool:
     # decision there.
     # MATRIX_UNITS (lane fast-2-neural, 2026-12-02, wave-d-todo "TF32 matrix
     # units in the shipped fast wheel"): the shipped NVIDIA and AMD `fast`
-    # sets are this legacy form (bindings/linux/build_sets.sh MOJOLEARN_NUMERIC_MODE=fast ->
-    # bindings/merged_build.sh: no numeric define), so the measured default of
+    # sets were this legacy form (the old package's Linux build sets, deleted
+    # with it: no numeric define), so the measured default of
     # the fast-rows set (A/B abf2, above) never reached a shipped wheel. It is
     # on here on the same two columns: every `fast` build takes the measured
     # fast-rows defaults. Apple keeps its own matrix-unit gates (the afn route);
