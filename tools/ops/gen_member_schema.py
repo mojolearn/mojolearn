@@ -1559,7 +1559,9 @@ def numbers_text(p):
             set(str(p.get("value", "")).split("|")) & {"tuple", "list"}:
         return ""  # a reading that takes any kind: its own reading decides (as `kind_texts` for array / dict)
     t = p["kind_texts"][3] if "kind_texts" in p else ""
-    if t and "str" not in t:
+    # int()'s / float()'s failure on an unparsable str names no type but is no tuple's refusal (a tuple given to a
+    # text_read param was refused "invalid literal for int() ...": the derived TypeError naming the param instead)
+    if t and "str" not in t and t not in TEXT_READ_TEXTS.values():
         return t
     return "TypeError: {estimator}: %s takes %s, not a tuple of numbers; got {repr}" % (
         p["name"], " or ".join(str(p.get("value", "")).split("|")))

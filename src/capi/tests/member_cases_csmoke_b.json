@@ -296,7 +296,9 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}]},
        {"method": "predict", "refusal": {"text": "TypeError: CrostonClassic.predict() missing 1 required positional argument: 'h'"}},
-       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": -1}], "refusal": {"text": "Croston: h must be >= 0"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": -1}], "refusal": {"text": "ValueError: CrostonClassic.predict: h must be a whole number of at least 0, got -1"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "float", "number": 2.5}], "refusal": {"text": "ValueError: CrostonClassic.predict: h must be a whole number of at least 0, got 2.5"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "float", "number": 3.0}], "expect": [{"shape": [2, 3]}]},
        {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "level", "kind": "int", "integer": 90}],
         "refusal": {"text": "NotImplementedError: CrostonClassic: prediction intervals are not implemented"}}
      ]},
@@ -314,7 +316,7 @@
         "expect": [{"same_as": "$fc"}]},
        {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": -1}],
         "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [2, 0, 0, 8, 0, 0, 4, 0, 0, 10, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0, 0, 4, 0, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0, 0, 4, 0, 0, 10, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0]}],
-        "refusal": {"text": "Croston: h must be >= 0"}},
+        "refusal": {"text": "ValueError: CrostonClassic.forecast: h must be a whole number of at least 0, got -1"}},
        {"method": "predict", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"same_as": "$fc"}]},
        {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "fitted", "kind": "bool", "integer": 1}],
         "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}],
@@ -327,7 +329,7 @@
      "construct": [{"param": "mean", "kind": "str", "value": "Zero"}],
      "calls": [
        {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 1}],
-        "refusal": {"text": "AttributeError: GARCH: call fit() before forecast()"}}
+        "refusal": {"text": "NotFittedError: This GARCH instance is not fitted yet. Call 'fit' with appropriate arguments before using forecast."}}
      ]},
 
     {"name": "p3fcstx_garch_case_no_term",
@@ -383,6 +385,7 @@
        {"method": "fit", "values": [{"key": "horizon", "kind": "int", "integer": 2}],
         "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9]}]},
        {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 2}], "expect": [{"finite": true}]},
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "float", "number": 2.0}], "expect": [{"finite": true}]},
        {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 0}],
         "refusal": {"text": "ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 0"}},
        {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": -1}],
