@@ -15,10 +15,10 @@ draw (`pseudo`) where the old test drew NumPy normals (inputs only; nothing is c
     0  oR319 test_exog_fit_forecast_and_refusals + test_exog_and_plain_models_save_their_two_formats: ARIMA(1, 0, 0),
        trend 'c' with two regressors: n_exog_ 2, beta_ 3 x 2, params_ 3 x 5; forecast(h, exog) has the bytes of
        predict(n_obs, n_obs + h, exog) and is finite; the refusals ("future values must be provided", "only in-sample",
-       "regressor column", "dimensions mismatch", "non-finite value at series 1, row 2, regressor 1", "EXOG_MAX",
-       "without any regression component", "without exogenous regressors"); the regressor model's file is
-       mojolearn-arima-2 with an exog member, the plain one mojolearn-arima-1 without; a loaded model keeps n_exog_,
-       beta_'s bytes and the forecast's
+       "regressor column", "dimensions mismatch", "non-finite value at series 1, row 2, regressor 1",
+       "above the limit of 17", "without any regression component", "without exogenous regressors"); the regressor
+       model's file is mojolearn-arima-2 with an exog member, the plain one mojolearn-arima-1 without; a loaded model
+       keeps n_exog_, beta_'s bytes and the forecast's
     1  oR320 test_save_load_round_trip_over_every_input_kind: three orders, with and without regressors, float32 and
        float64 series: a loaded model has the fitted one's params_, x_, x0_, fx_, n_iter_, retcode_, llf_, aic_, bic_
        and forecast bytes, and saves again to the same bytes (Fortran / Array / nested-list / 1-D inputs are Python
@@ -193,7 +193,8 @@ def _exog() raises:
                  "a NaN future regressor")
     var wide = pseudo(3 * 96 * 18, 135)
     var w = _arima(1, 0, 0, Optional[String](String("c")))
-    expect_words(_fit_refusal(w, series, 3, 96, wide, 18), "EXOG_MAX", "18 regressors")
+    expect_words(_fit_refusal(w, series, 3, 96, wide, 18), "n_exog=18 exogenous regressors is above the limit of 17",
+                 "18 regressors")
     var plain = _arima(1, 0, 0, Optional[String](String("c")))
     _fit(plain, series, 3, 96, _none(), 0)
     expect_words(_forecast_refusal(plain, 3, 8, fut, 24, 2), "without any regression component",
