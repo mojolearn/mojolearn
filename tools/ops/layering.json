@@ -649,6 +649,7 @@
     {"module": "autograd/nn_3d_infer_sabotage.mojo", "reason": "words: the 3-D inference arms' sabotage switches (comptime only) the tape API reads; imports only std (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/nn_activations.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the activation layers' words and per-op forward / backward on the tape (a layer call: never seamed); imports only the floor and leaves"},
     {"module": "autograd/nn_attention.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the classic attention layers' words and per-op forward / backward on the tape; imports only the floor and leaves"},
+    {"module": "autograd/nn_qkv.mojo", "reason": "THE TAPE API: attention over q, k, v and the masked row softmax multi_head_attention's attn_mask records per op (2026-12-16); imports only the floor and leaves (tape, rankn, rankn_api, rankn_bmm, nn_qkv_rules, import_api, nn_qkv_ops)"},
     {"module": "autograd/nn_conv.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the convolution nodes' descriptors and per-op tape bodies; imports only the floor and leaves"},
     {"module": "autograd/nn_conv_blocks.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the convolution and shape layers' words and per-op tape bodies; imports only the floor and leaves"},
     {"module": "autograd/nn_log_softmax.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the log_softmax layer's word and per-op tape body (log_softmax_axis); imports only the floor and leaves"},
