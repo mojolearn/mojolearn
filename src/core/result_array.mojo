@@ -184,6 +184,11 @@ struct ResultArray(Copyable, Movable):
     # lane w8-core: the TIME UNIT WORD of a DATETIME / TIMEDELTA field (core/function_call.mojo `function_unit_word`:
     # numpy's unit number | its multiplier << 8; capi mojolearn_result_fields word 14), -1 for every other field
     var unit: Int
+    # 2026-12-17 (lane w451a-audit): True once the field's words went through the publishing pass (core/nan_canon.mojo:
+    # every NaN word its format's one word): set by core/result_store.mojo `result_fields_publish`, or by a producer
+    # that published the bytes itself (a core-held member output, core/member_host_door.mojo), so a mint never reads a
+    # field twice. False for every new field
+    var published: Bool
 
     def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
         self.name = name^
@@ -194,6 +199,7 @@ struct ResultArray(Copyable, Movable):
         self.data = data^
         self.shape = List[Int]()
         self.unit = -1
+        self.published = False
 
     @always_inline
     def is_zero_width(self) -> Bool:

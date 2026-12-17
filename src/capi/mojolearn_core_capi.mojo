@@ -2828,6 +2828,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         call.dst_ranks = Int(ranks.unsafe_ptr())
         call.dst_shapes = Int(shapes.unsafe_ptr())
         call.dst_dtypes = Int(dtypes.unsafe_ptr())
+        call.dst_minted = True  # both buffers are RESULT fields: published once at their mint, not by the door first
         try:
             member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
         finally:
@@ -2836,6 +2837,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             call.dst_ranks = 0
             call.dst_shapes = 0
             call.dst_dtypes = 0
+            call.dst_minted = False
         _ = len(ptrs)  # read through call.dsts during the fit
         _ = len(ranks)
         _ = len(shape0)
@@ -2845,7 +2847,13 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         kept.append(ResultArray(name^, dtype, 2, out_rows, out_cols, bytes^))
         kept.append(ResultArray(m.out_names[1].copy(), MEMBER_F32, 2, out_rows, out_cols, second^))
         return
-    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    # `bytes` is a RESULT field (the caller's mint publishes it once, core/result_store.mojo): the door does not read it
+    # first (lane w451a-audit: it was read twice)
+    call.dst_minted = True
+    try:
+        member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    finally:
+        call.dst_minted = False
     var rank = form[3]
     if rank == 3:
         var three = ResultArray(name^, dtype, 3, out_rows, out_cols, bytes^)

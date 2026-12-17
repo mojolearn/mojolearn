@@ -274,25 +274,28 @@ def result_fields_publish(mut arrays: List[ResultArray]):
     float64, float16, bfloat16, complex) becomes its format's one word, in place, before any reader sees it (a read
     into the caller's buffer, mojolearn_result_read, a DLPack / Arrow export of the bytes in place, a digest of the
     fields). Integer, bool, text and handle fields pay one dtype compare. `identical` only. Once per result, the
-    fields' words over the host's cores; a store only where a NaN is."""
+    fields' words over the host's cores; a store only where a NaN is. A field already published (its `published`
+    mark: by an earlier call of this, or by the producer that wrote it, core/member_host_door.mojo) is not read again,
+    one Bool test; every field leaves marked."""
     comptime if NAN_CANON_ON:
         for i in range(len(arrays)):  # small-loop(the fields of one result, once at mint)
+            if arrays[i].published:
+                continue
             if nan_canon_dtype(arrays[i].dtype):
                 var item = member_dtype_bytes(arrays[i].dtype)
                 var n = min(arrays[i].count(), len(arrays[i].data) // max(item, 1))
                 _ = nan_canon_words(Int(arrays[i].data.unsafe_ptr()), arrays[i].dtype, n)
+            arrays[i].published = True
 
 
-def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE,
-                published: Bool = False) raises -> Int:
+def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE) raises -> Int:
     """Keep `arrays` (moved, never copied) as a result of `function` and return its handle (never 0). Once per call
     that keeps a result. A mapping producer sets single_form to RESULT_ANSWER_FIELDS so its sole key is retained.
     Every float field leaves with the one NaN word of its format (`result_fields_publish`, here, so every producer's
-    RESULT is covered: the C functions', the function call's, every image entry's own mint); `published` is a
-    producer that ran that pass itself already (core/function_call.mojo, before its digest outputs), so the words
-    are not read twice."""
-    if not published:
-        result_fields_publish(arrays)
+    RESULT is covered: the C functions', the function call's, every image entry's own mint); a field its producer
+    published already (core/function_call.mojo before its digest outputs, a core-held member output) carries the
+    `published` mark and is not read twice."""
+    result_fields_publish(arrays)
     var kept = alloc[FunctionResult](1)
     kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()

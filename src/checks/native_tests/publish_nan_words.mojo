@@ -303,8 +303,10 @@ def _result_case() raises:
     for b in range(48):
         require(kept[].arrays[3].data[b] == UInt8(0xFF), "RESULT int32 field: byte " + String(b) + " moved")
     result_release(handle)
-    # the planted fault: a mint told the fields were published already reads nothing
-    var skipped = result_mint(-1, faulty^, published=True)
+    # the planted fault: fields wrongly marked published already are read by nothing
+    for i in range(len(faulty)):
+        faulty[i].published = True
+    var skipped = result_mint(-1, faulty^)
     var held = result_at(skipped)
     _fault_caught(_K32, Int(held[].arrays[0].data.unsafe_ptr()), raw32, 12, "RESULT minted unpublished")
     result_release(skipped)
