@@ -7,7 +7,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 ### Every language, one library
 
 - **One core library behind a C interface.** Every estimator and function runs in one library written in Mojo,
-  `libmojolearn_core`, reached through a plain C header (`src/capi/mojolearn_core.h`): 445 estimators and 559 functions,
+  `libmojolearn_core`, reached through a plain C header (`src/capi/mojolearn_core.h`): 443 estimators and 559 functions,
   with their parameters, defaults, methods, fitted attributes and error messages described by the library itself
   (`capi/mojolearn_api.json`).
 - **Packages for C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave, and Python over C.** Each is generated
