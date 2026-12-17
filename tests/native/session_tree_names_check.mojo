@@ -54,7 +54,7 @@ def test_tree_of_tuples() raises:
     var want: List[String] = [String("3") + sep + "w", String("4") + sep + "b" + sep + "transpose", String("plain")]
     require(len(got) == len(want), "names read: " + String(len(got)) + ", want 3")
     for k in range(len(want)):  # small-loop(three names)
-        require(got[k] == want[k], "name " + String(k) + " read as " + repr(got[k]) + ", want " + repr(want[k]))
+        require(got[k] == want[k], "name " + String(k) + " read as " + got[k] + ", want " + want[k])
 
 
 def test_unreadable_tree() raises:

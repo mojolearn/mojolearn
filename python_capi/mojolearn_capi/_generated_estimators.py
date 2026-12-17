@@ -9573,7 +9573,7 @@ _DOC_LINES = (
     "        or with `mode` 'reflect', 'replicate' or 'circular'. Returns a new tensor. A 5-D reflection or replication",
     '        raises.',
     '        pads : list',
-    "            Two counts per axis, as ONNX Pad lists them: every axis's count before its first element, then every",
+    "            Two counts per axis, as ONNX Pad lists them:every axis's count before its first element, then every",
     "            axis's count after its last one (2 * ndim ints, at most 16).",
     '        value : float, default=0.0',
     "            The fill value of the 'constant' mode; the other modes take none (a nonzero value with them raises).",
@@ -10235,7 +10235,7 @@ _DOC_LINES = (
     "            one incoming gradient per result; its outputs are the gradients of the forward's float inputs, in order",
     '            and of their shapes.',
     '        saved : list, default=[]',
-    "            The indices of the forward outputs passed to backward, in backward's input order; every forward output",
+    "            The indices of the forward outputs passed tobackward, in backward's input order; every forward output",
     '            must be a result or saved.',
     '        outputs : int or None, default=None',
     "            How many leading forward outputs are the operation's results, from 1 to the forward's output count;",
@@ -30249,7 +30249,7 @@ _S_M_Session_load_state = ((b'path', '', 'path'), (b'optimizer', '', None), (b'r
 _M_Session_load_weights = _Method('Session', 'load_weights', 0, outputs=('handles',), admit=True, out_specs=(('handles', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_load_weights = (_REQUIRED, _REQUIRED, None)
 _K_M_Session_load_weights = ((b'path', ''), (b'names', ''), (b'source', ''))
-_S_M_Session_load_weights = ((b'path', '', 'path'), (b'names', '', None), (b'source', '', None))
+_S_M_Session_load_weights = ((b'path', '', 'path'), (b'names', '', 'tuple_texts'), (b'source', '', None))
 _M_Session_zero_grad = _Method('Session', 'zero_grad', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_zero_grad = ()
 _K_M_Session_zero_grad = ()

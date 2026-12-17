@@ -13732,9 +13732,9 @@ pub mod adapters {
         /// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
         ///
         /// Its outputs: `positions` (data). Optional arguments through [`NamePositions`].
-        pub fn name_positions<'a>(index: &[f64]) -> NamePositions<'a> {
+        pub fn name_positions<'a>(index: &[&str]) -> NamePositions<'a> {
             let mut call = FunctionCall::new();
-            call.value(c"index", Value::Numbers(index.to_vec()));
+            call.value(c"index", Value::texts(index));
             NamePositions { call }
         }
 
@@ -13783,9 +13783,9 @@ pub mod adapters {
         /// The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
         ///
         /// Its outputs: `codes` (data). Optional arguments through [`CategoryCodes`].
-        pub fn category_codes<'a>(index: &[f64]) -> CategoryCodes<'a> {
+        pub fn category_codes<'a>(index: &[&str]) -> CategoryCodes<'a> {
             let mut call = FunctionCall::new();
-            call.value(c"index", Value::Numbers(index.to_vec()));
+            call.value(c"index", Value::texts(index));
             CategoryCodes { call }
         }
 
@@ -13827,9 +13827,9 @@ pub mod adapters {
         /// The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
         ///
         /// Its outputs: `keep` (data), `starts` (data), `subset` (data). Optional arguments through [`IntersectNames`].
-        pub fn intersect_names<'a>(names: &[f64], counts: impl Into<ArrayRef<'a>>) -> IntersectNames<'a> {
+        pub fn intersect_names<'a>(names: &[&str], counts: impl Into<ArrayRef<'a>>) -> IntersectNames<'a> {
             let mut call = FunctionCall::new();
-            call.value(c"names", Value::Numbers(names.to_vec()));
+            call.value(c"names", Value::texts(names));
             call.array(c"counts", counts.into());
             IntersectNames { call }
         }
@@ -29280,9 +29280,9 @@ pub mod pharmacometrics {
         }
 
         /// The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's () (default `None`).
-        pub fn terms(mut self, terms: &[f64]) -> Self {
+        pub fn terms(mut self, terms: &[&str]) -> Self {
             let call = &mut self.call;
-            call.value(c"terms", Value::Numbers(terms.to_vec()));
+            call.value(c"terms", Value::texts(terms));
             self
         }
 

@@ -3808,7 +3808,7 @@ func AdaptersH5adReadH5ad(opts ...Option) (Outputs, error) {
 func AdaptersH5adReadH5adPath(v string) Option { return With("path", Str(v)) }
 
 // AdaptersH5adReadH5adKeys sets keys: The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members. Default: None.
-func AdaptersH5adReadH5adKeys(v ...float64) Option { return With("keys", Numbers(v...)) }
+func AdaptersH5adReadH5adKeys(v ...string) Option { return With("keys", Texts(v...)) }
 
 // AdaptersH5adReadH5adKeysNone sets keys to None.
 func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
@@ -11366,7 +11366,7 @@ func PharmacometricsSimulateModel(v string) Option { return With("model", Str(v)
 func PharmacometricsSimulateRoute(v string) Option { return With("route", Str(v)) }
 
 // PharmacometricsSimulateTerms sets terms: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's (). Default: None.
-func PharmacometricsSimulateTerms(v ...float64) Option { return With("terms", Numbers(v...)) }
+func PharmacometricsSimulateTerms(v ...string) Option { return With("terms", Texts(v...)) }
 
 // PharmacometricsSimulateMethod sets method: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method. Default: None.
 func PharmacometricsSimulateMethod(v string) Option { return With("method", Str(v)) }
@@ -14081,7 +14081,7 @@ func SignalCsdArrayMultitaperTmax(v float64) Option { return With("tmax", Float(
 func SignalCsdArrayMultitaperTmaxNone() Option { return With("tmax", None()) }
 
 // SignalCsdArrayMultitaperChNames sets ch_names: MNE's channel names of the returned object; only None through C. Default: None.
-func SignalCsdArrayMultitaperChNames(v ...float64) Option { return With("ch_names", Numbers(v...)) }
+func SignalCsdArrayMultitaperChNames(v ...string) Option { return With("ch_names", Texts(v...)) }
 
 // SignalCsdArrayMultitaperChNamesNone sets ch_names to None.
 func SignalCsdArrayMultitaperChNamesNone() Option { return With("ch_names", None()) }
@@ -14104,11 +14104,8 @@ func SignalCsdArrayMultitaperAdaptive(v bool) Option { return With("adaptive", B
 // SignalCsdArrayMultitaperLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
 func SignalCsdArrayMultitaperLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
-// SignalCsdArrayMultitaperProjs sets projs: MNE's projectors of the returned object; only None through C. Default: None.
-func SignalCsdArrayMultitaperProjs(v ...float64) Option { return With("projs", Numbers(v...)) }
-
-// SignalCsdArrayMultitaperProjsNone sets projs to None.
-func SignalCsdArrayMultitaperProjsNone() Option { return With("projs", None()) }
+// SignalCsdArrayMultitaperProjs sets projs (list|None: give a Value, such as Int, Float, Str, Dict or None): MNE's projectors of the returned object; only None through C. Default: None.
+func SignalCsdArrayMultitaperProjs(v Value) Option { return With("projs", v) }
 
 // SignalCsdArrayMultitaperNJobs sets n_jobs: Accepted for MNE compatibility; the work always runs across every core (or on the device). Default: None.
 func SignalCsdArrayMultitaperNJobs(v int64) Option { return With("n_jobs", Int(v)) }
@@ -14537,14 +14534,10 @@ func AdaptersSingleCellNamePositions(mask Array, opts ...Option) (Outputs, error
 }
 
 // AdaptersSingleCellNamePositionsIndex sets index: The index's names, in order (var_names, or a categorical column's categories). Required.
-func AdaptersSingleCellNamePositionsIndex(v ...float64) Option {
-	return With("index", Numbers(v...))
-}
+func AdaptersSingleCellNamePositionsIndex(v ...string) Option { return With("index", Texts(v...)) }
 
 // AdaptersSingleCellNamePositionsNames sets names: The names to find (None: the mask's set entries, or every position). Default: None.
-func AdaptersSingleCellNamePositionsNames(v ...float64) Option {
-	return With("names", Numbers(v...))
-}
+func AdaptersSingleCellNamePositionsNames(v ...string) Option { return With("names", Texts(v...)) }
 
 // AdaptersSingleCellNamePositionsNamesNone sets names to None.
 func AdaptersSingleCellNamePositionsNamesNone() Option { return With("names", None()) }
@@ -14567,14 +14560,10 @@ func AdaptersSingleCellCategoryCodes(opts ...Option) (Outputs, error) {
 }
 
 // AdaptersSingleCellCategoryCodesIndex sets index: The categories' names, in order (a categorical column's categories, or a factor's levels). Required.
-func AdaptersSingleCellCategoryCodesIndex(v ...float64) Option {
-	return With("index", Numbers(v...))
-}
+func AdaptersSingleCellCategoryCodesIndex(v ...string) Option { return With("index", Texts(v...)) }
 
 // AdaptersSingleCellCategoryCodesNames sets names: The category names to find (None: every category). Default: None.
-func AdaptersSingleCellCategoryCodesNames(v ...float64) Option {
-	return With("names", Numbers(v...))
-}
+func AdaptersSingleCellCategoryCodesNames(v ...string) Option { return With("names", Texts(v...)) }
 
 // AdaptersSingleCellCategoryCodesNamesNone sets names to None.
 func AdaptersSingleCellCategoryCodesNamesNone() Option { return With("names", None()) }
@@ -14598,9 +14587,7 @@ func AdaptersSingleCellIntersectNames(counts Array, opts ...Option) (Outputs, er
 }
 
 // AdaptersSingleCellIntersectNamesNames sets names: Every list's names, one list after another (each modality's obs_names). Required.
-func AdaptersSingleCellIntersectNamesNames(v ...float64) Option {
-	return With("names", Numbers(v...))
-}
+func AdaptersSingleCellIntersectNamesNames(v ...string) Option { return With("names", Texts(v...)) }
 
 var fnAdaptersSingleCellLongFrame = &function{path: "adapters.single_cell.long_frame"}
 

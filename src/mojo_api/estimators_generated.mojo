@@ -105,7 +105,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MCMC.extra_potential_energy_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    MCMC.extra_num_steps_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    MCMC.extra_tree_depth_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   CoxTimeVaryingFitter.fit: the keywords fit_options have no Mojo form here
    LogisticRegressionPropensityModel.fit_predict: call form "result" (p): takes y: the Mojo call_named wrapper passes X only
    IPWEstimator.estimate_ate: call form "result" (effect, lower, upper): takes y: the Mojo call_named wrapper passes X only
    DRLearner.fit: the keywords groups have no Mojo form here
@@ -261,12 +260,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GradientBoostingRegressor: the aliases its Python **kwargs take: Mojo offers the named parameters only
    OrderedRMSE.predict_classes: an output of dtype I64 has no Mojo form here
    ExperimentalTwoLevelFeatureFreq.predict_classes: an output of dtype I64 has no Mojo form here
-   SimpleKriging.execute: its keywords xpoints, ypoints, mask have no Mojo form here (the core's defaults hold)
-   OrdinaryKriging.execute: its keywords xpoints, ypoints, mask have no Mojo form here (the core's defaults hold)
-   UniversalKriging.execute: its keywords xpoints, ypoints, mask, specified_drift_arrays have no Mojo form here (the core's defaults hold)
-   OrdinaryKriging3D.execute: its keywords xpoints, ypoints, zpoints, mask have no Mojo form here (the core's defaults hold)
    GaussianProcessRegressor.sample_y: its keywords n_samples, random_state are not offered (the core's defaults hold)
-   GaussianProcessClassifier.log_marginal_likelihood: its keywords theta have no Mojo form here (the core's defaults hold)
    HDBSCAN.membership_vector: its keywords batch_size, device are not offered (the core's defaults hold)
    ByteLanguageModelConfig.parameter_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
    LanguageModelConfig.parameter_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -299,13 +293,9 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GPT2Tokenizer.decode_bytes_batch: call form "result" (bytes, lengths): takes y: the Mojo call_named wrapper passes X only
    GPT2Tokenizer.decode_batch: call form "result" (text, lengths): takes y: the Mojo call_named wrapper passes X only
    BpeVocabularyTrainer.train: call form "result" (vocabulary): takes y: the Mojo call_named wrapper passes X only
-   TokenBatches.data_schedule: its keywords extra have no Mojo form here (the core's defaults hold)
    LogisticRegression.predict: an output of dtype I64 has no Mojo form here
-   GEE.predict: its keywords exog, offset, exposure have no Mojo form here (the core's defaults hold)
    GEE.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   MixedLM.predict: its keywords exog, offset, exposure have no Mojo form here (the core's defaults hold)
    MixedLM.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   MixedGLM.predict: its keywords exog, offset, exposure have no Mojo form here (the core's defaults hold)
    MixedGLM.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GaussianMixture.bic: a scalar query: no Member call for it
    GaussianMixture.aic: a scalar query: no Member call for it
@@ -342,7 +332,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TransformerDecodeSession.close: a method without X: Mojo's method forms take X (List[Float32])
    TransformerDecodeSession.discard: a method without X: Mojo's method forms take X (List[Float32])
    Mamba3State.set_input_states: a method without X: Mojo's method forms take X (List[Float32])
-   Generator.dropout_backward: its keywords key have no Mojo form here (the core's defaults hold)
    ParamGroup: the aliases its Python **kwargs take: Mojo offers the named parameters only
    Sequential.linear: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.relu: a method without X: Mojo's method forms take X (List[Float32])
@@ -476,21 +465,16 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LabelBinarizer.transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.inverse_transform: its keywords threshold are not offered (the core's defaults hold)
-   RandomStream.integers: its keywords dtype have no Mojo form here (the core's defaults hold)
    StandardScaler.transform: its keywords copy are not offered (the core's defaults hold)
    StandardScaler.inverse_transform: its keywords copy are not offered (the core's defaults hold)
    StandardScaler.n_samples_seen_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    make_scorer: the aliases its Python **kwargs take: Mojo offers the named parameters only
    CategoricalHMM.score: its keywords lengths are not offered (the core's defaults hold)
-   CategoricalHMM.score_samples: its keywords lengths have no Mojo form here (the core's defaults hold)
    CategoricalHMM.predict_proba: its keywords lengths are not offered (the core's defaults hold)
    CategoricalHMM.predict: an output of dtype I64 has no Mojo form here
-   CategoricalHMM.decode: its keywords lengths have no Mojo form here (the core's defaults hold)
    GaussianHMM.score: its keywords lengths are not offered (the core's defaults hold)
-   GaussianHMM.score_samples: its keywords lengths have no Mojo form here (the core's defaults hold)
    GaussianHMM.predict_proba: its keywords lengths are not offered (the core's defaults hold)
    GaussianHMM.predict: an output of dtype I64 has no Mojo form here
-   GaussianHMM.decode: its keywords lengths have no Mojo form here (the core's defaults hold)
    LSTMRegressor.load_state_dict: a method without X: Mojo's method forms take X (List[Float32])
    LSTMClassifier.load_state_dict: a method without X: Mojo's method forms take X (List[Float32])
    GRURegressor.load_state_dict: a method without X: Mojo's method forms take X (List[Float32])
@@ -499,7 +483,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RNNClassifier.load_state_dict: a method without X: Mojo's method forms take X (List[Float32])
    Pelt.fit: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
    Pelt.fit_predict: call form "result" (breakpoints): a fit through call_named (Member.fit_result): no generated wrapper yet
-   WaveletPacket.__setitem__: its keywords data have no Mojo form here (the core's defaults hold)
    KFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    KFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    StratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
@@ -531,29 +514,14 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RepeatedKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    RepeatedStratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    RepeatedStratifiedKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
-   KalmanFilter.filter_information: its keywords initial_information_vector, initial_information_matrix have no Mojo form here (the core's defaults hold)
    UnobservedComponents.fit: the keywords callback have no Mojo form here
    UnobservedComponents.param_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
    UnobservedComponents.model: the estimator itself (misc-b W5): the struct is that object
    KaplanMeierFitter.ci_labels_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   CoxPHFitter.fit: the keywords fit_options have no Mojo form here
-   CoxPHFitter.predict_partial_hazard: its keywords strata have no Mojo form here (the core's defaults hold)
-   CoxPHFitter.predict_log_partial_hazard: its keywords strata have no Mojo form here (the core's defaults hold)
-   CoxPHFitter.predict_cumulative_hazard: its keywords strata have no Mojo form here (the core's defaults hold)
-   CoxPHFitter.predict_survival_function: its keywords strata have no Mojo form here (the core's defaults hold)
-   CoxPHFitter.predict_median: its keywords strata have no Mojo form here (the core's defaults hold)
-   CoxPHFitter.predict_percentile: its keywords strata have no Mojo form here (the core's defaults hold)
-   CoxPHFitter.predict_expectation: its keywords strata have no Mojo form here (the core's defaults hold)
    AalenJohansenFitter.ci_labels_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   FineGrayFitter.fit: the keywords fit_options have no Mojo form here
-   CauseSpecificCoxFitter.fit: the keywords fit_options have no Mojo form here
-   WeibullAFTFitter.fit: the keywords fit_options have no Mojo form here
    WeibullAFTFitter.param_names_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   ExponentialAFTFitter.fit: the keywords fit_options have no Mojo form here
    ExponentialAFTFitter.param_names_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   LogNormalAFTFitter.fit: the keywords fit_options have no Mojo form here
    LogNormalAFTFitter.param_names_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   LogLogisticAFTFitter.fit: the keywords fit_options have no Mojo form here
    LogLogisticAFTFitter.param_names_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    DecisionTreeClassifier.apply: an output of dtype I64 has no Mojo form here
    DecisionTreeRegressor.apply: an output of dtype I64 has no Mojo form here
@@ -565,22 +533,11 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LatentDirichletAllocation.transform: its keywords normalize are not offered (the core's defaults hold)
    LatentDirichletAllocation.perplexity: a scalar query: no Member call for it
    MDS.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
-   AlternatingLeastSquares.recommend: its keywords user_items have no Mojo form here (the core's defaults hold)
    BayesianRidge.predict: its keywords return_std are not offered (the core's defaults hold)
    LocalOutlierFactor.fit_predict: an output of dtype I64 has no Mojo form here
    LocalOutlierFactor.predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.fit_predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.predict: an output of dtype I64 has no Mojo form here
-   SimpleKriging: its conformance construct values x, y, z have no Mojo argument here
-   OrdinaryKriging: its conformance construct values x, y, z have no Mojo argument here
-   UniversalKriging: its conformance construct values x, y, z have no Mojo argument here
-   OrdinaryKriging3D: its conformance construct values x, y, z, val have no Mojo argument here
-   GEE: its conformance construct values endog, exog, groups have no Mojo argument here
-   MixedLM: its conformance construct values endog, exog, groups have no Mojo argument here
-   MixedGLM: its conformance construct values endog, exog, groups have no Mojo argument here
-   NonlinearMixedEffects: its conformance construct values omega, sigma have no Mojo argument here
-   PredefinedSplit: its conformance construct values test_fold have no Mojo argument here
-   _IterableCV: its conformance construct values cv have no Mojo argument here
    MCMC: save / load: the model file does not serve this class
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
@@ -930,6 +887,7 @@ from mojo_api.member import (
     named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,
     named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,
     named_tensors, named_bytes,
+    named_integer_lists,
     named_none, named_tuple_texts, SparseInput, CSRAnswer,
     lend_f32,
     Table,
@@ -938,7 +896,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 956269862765834048
+comptime MOJO_API_SCHEMA_HASH = 995309779197692004
 
 
 trait MojolearnModel:
@@ -1821,7 +1779,7 @@ struct CoxTimeVaryingFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, event_col: Optional[Int] = None, start_col: Optional[Int] = None, stop_col: Optional[Int] = None, id_col: Optional[Int] = None, weights_col: Optional[Int] = None, show_progress: Optional[Bool] = None, robust: Optional[Bool] = None, strata: Optional[Int] = None, initial_point: Optional[List[Float64]] = None, formula: Optional[String] = None, step_size: Optional[Float64] = None, precision: Optional[Float64] = None, r_precision: Optional[Float64] = None, max_steps: Optional[Int] = None) raises:
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, event_col: Optional[Int] = None, start_col: Optional[Int] = None, stop_col: Optional[Int] = None, id_col: Optional[Int] = None, weights_col: Optional[Int] = None, show_progress: Optional[Bool] = None, robust: Optional[Bool] = None, strata: Optional[Int] = None, initial_point: Optional[List[Float64]] = None, formula: Optional[String] = None, fit_options: Optional[Value] = None, step_size: Optional[Float64] = None, precision: Optional[Float64] = None, r_precision: Optional[Float64] = None, max_steps: Optional[Int] = None) raises:
         """`fit`: X -> self. Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Must be False; read iterations_ and converged_ after the fit; `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps'])."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -1855,6 +1813,9 @@ struct CoxTimeVaryingFitter(MojolearnModel, Movable):
         if formula:
             fit_keys.append(String("formula"))
             fit_values.append(named_text(formula.value()))
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         if step_size:
             fit_keys.append(String("step_size"))
             fit_values.append(named_float(step_size.value()))
@@ -3673,12 +3634,15 @@ struct SplitConformalClassifier(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def predict_set(mut self, X: MemberMatrix) raises -> NamedOutputs:
+    def predict_set(mut self, X: MemberMatrix, *, conformity_score_params: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_set` (the Python method predict_set): a typed core admission. Outputs: y_pred (data), y_pred_set (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X)
+        if conformity_score_params:
+            keys.append(String("conformity_score_params"))
+            values.append(conformity_score_params.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         flags_.append(False)
@@ -3798,12 +3762,15 @@ struct CrossConformalRegressor(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def predict_interval(mut self, X: MemberMatrix, *, minimize_interval_width: Optional[Bool] = None, allow_infinite_bounds: Optional[Bool] = None) raises -> NamedOutputs:
+    def predict_interval(mut self, X: MemberMatrix, *, aggregate_predictions: Optional[Value] = None, minimize_interval_width: Optional[Bool] = None, allow_infinite_bounds: Optional[Bool] = None) raises -> NamedOutputs:
         """`predict_interval` (the Python method predict_interval): a typed core admission. Outputs: y_pred (data), y_pred_intervals (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X)
+        if aggregate_predictions:
+            keys.append(String("aggregate_predictions"))
+            values.append(aggregate_predictions.value().named())
         if minimize_interval_width:
             keys.append(String("minimize_interval_width"))
             values.append(named_bool(minimize_interval_width.value()))
@@ -3816,12 +3783,15 @@ struct CrossConformalRegressor(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def predict(mut self, X: MemberMatrix) raises -> NamedOutputs:
+    def predict(mut self, X: MemberMatrix, *, aggregate_predictions: Optional[Value] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): a typed core admission. Outputs: y_pred (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X)
+        if aggregate_predictions:
+            keys.append(String("aggregate_predictions"))
+            values.append(aggregate_predictions.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -4865,7 +4835,7 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 40, keys, values, arrays_, flags_, words_)
 
-    def train_step_from(mut self, *, batches: Optional[Value] = None) raises -> NamedOutputs:
+    def train_step_from(mut self, steps: List[Float64], *, batches: Optional[Value] = None) raises -> NamedOutputs:
         """`train_step_from` (the Python method train_step_from): a typed core admission. Outputs: losses (data), completed_steps (data), logical_shards (data), reduction (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -4873,6 +4843,8 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         if batches:
             keys.append(String("batches"))
             values.append(batches.value().named())
+        keys.append(String("steps"))
+        values.append(named_numbers(steps))
         var flags_ = List[Bool]()
         flags_.append(False)
         flags_.append(False)
@@ -4898,7 +4870,7 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 42, keys, values, arrays_, flags_, words_)
 
-    def export_raw(mut self, *, rank: Optional[Int] = None) raises -> NamedOutputs:
+    def export_raw(mut self, *, rank: Optional[Int] = None, into: Optional[Value] = None) raises -> NamedOutputs:
         """`export_raw` (the Python method export_raw): a typed core admission. Outputs: parameters (data), m (data), v (data), flags (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -4906,6 +4878,9 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         if rank:
             keys.append(String("rank"))
             values.append(named_int(rank.value()))
+        if into:
+            keys.append(String("into"))
+            values.append(into.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         flags_.append(False)
@@ -4927,7 +4902,7 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
 
-    def export_gradients(mut self, *, rank: Optional[Int] = None) raises -> NamedOutputs:
+    def export_gradients(mut self, *, rank: Optional[Int] = None, into: Optional[Value] = None) raises -> NamedOutputs:
         """`export_gradients` (the Python method export_gradients): a typed core admission. Outputs: gradients (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -4935,6 +4910,9 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         if rank:
             keys.append(String("rank"))
             values.append(named_int(rank.value()))
+        if into:
+            keys.append(String("into"))
+            values.append(into.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -4996,11 +4974,14 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 50, keys, values, arrays_, flags_, words_)
 
-    def fold_export(mut self) raises -> NamedOutputs:
+    def fold_export(mut self, *, into: Optional[Value] = None) raises -> NamedOutputs:
         """`fold_export` (the Python method fold_export): a typed core admission. Outputs: total (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if into:
+            keys.append(String("into"))
+            values.append(into.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -5382,13 +5363,13 @@ struct Xdawn(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, nfilter: Int = 4, classes: Optional[List[Float64]] = None, estimator: String = "scm", baseline_cov: Optional[List[Float64]] = None, baseline_cov_cols: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: classes=None, baseline_cov=None)."""
+    def __init__(out self, nfilter: Int = 4, classes: Optional[Value] = None, estimator: String = "scm", baseline_cov: Optional[List[Float64]] = None, baseline_cov_cols: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: classes=None, baseline_cov=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "nfilter", named_int(nfilter))
         if classes:
-            put(keys, values, "classes", named_numbers(classes.value()))
+            put(keys, values, "classes", classes.value().named())
         put(keys, values, "estimator", named_text(estimator))
         if baseline_cov:
             put(keys, values, "baseline_cov", named_array(baseline_cov.value(), baseline_cov_cols))
@@ -8600,7 +8581,7 @@ struct TreeExplainer(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, model: Optional[Value] = None, data: Optional[List[Float64]] = None, data_cols: Int = 0, model_output: String = "raw", feature_perturbation: String = "tree_path_dependent", feature_names: Optional[List[Float64]] = None, approximate: Optional[Value] = None, link: Optional[String] = None, linearize_link: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, model: Optional[Value] = None, data: Optional[List[Float64]] = None, data_cols: Int = 0, model_output: String = "raw", feature_perturbation: String = "tree_path_dependent", feature_names: Optional[List[String]] = None, approximate: Optional[Value] = None, link: Optional[String] = None, linearize_link: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Exact SHAP values for mojolearn tree models (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, data=None, feature_names=None, approximate=False, linearize_link=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8611,7 +8592,7 @@ struct TreeExplainer(MojolearnModelFile, Movable):
         put(keys, values, "model_output", named_text(model_output))
         put(keys, values, "feature_perturbation", named_text(feature_perturbation))
         if feature_names:
-            put(keys, values, "feature_names", named_numbers(feature_names.value()))
+            put(keys, values, "feature_names", named_texts(feature_names.value()))
         if approximate:
             put(keys, values, "approximate", approximate.value().named())
         put(keys, values, "link", named_opt_text(link))
@@ -12449,10 +12430,16 @@ struct SimpleKriging(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, mean: Float64 = 0.0, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling: Float64 = 1.0, anisotropy_angle: Float64 = 0.0, verbose: Bool = False, enable_plotting: Bool = False, enable_statistics: Bool = False, coordinates_type: String = "euclidean", exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
-        """Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, x: Optional[Value] = None, y: Optional[Value] = None, z: Optional[Value] = None, mean: Float64 = 0.0, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling: Float64 = 1.0, anisotropy_angle: Float64 = 0.0, verbose: Bool = False, enable_plotting: Bool = False, enable_statistics: Bool = False, coordinates_type: String = "euclidean", exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
+        """Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: x=None, y=None, z=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if x:
+            put(keys, values, "x", x.value().named())
+        if y:
+            put(keys, values, "y", y.value().named())
+        if z:
+            put(keys, values, "z", z.value().named())
         put(keys, values, "mean", named_float(mean))
         put(keys, values, "variogram_model", named_text(variogram_model))
         put(keys, values, "variogram_parameters", named_opt_text(variogram_parameters))
@@ -12481,13 +12468,22 @@ struct SimpleKriging(MojolearnModel, Movable):
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None, n_closest_points: Optional[Int] = None) raises -> NamedOutputs:
+    def execute(mut self, *, style: Optional[String] = None, xpoints: Optional[Value] = None, ypoints: Optional[Value] = None, mask: Optional[Value] = None, backend: Optional[String] = None, n_closest_points: Optional[Int] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if style:
             keys.append(String("style"))
             values.append(named_text(style.value()))
+        if xpoints:
+            keys.append(String("xpoints"))
+            values.append(xpoints.value().named())
+        if ypoints:
+            keys.append(String("ypoints"))
+            values.append(ypoints.value().named())
+        if mask:
+            keys.append(String("mask"))
+            values.append(mask.value().named())
         if backend:
             keys.append(String("backend"))
             values.append(named_text(backend.value()))
@@ -12554,10 +12550,16 @@ struct OrdinaryKriging(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling: Float64 = 1.0, anisotropy_angle: Float64 = 0.0, verbose: Bool = False, enable_plotting: Bool = False, enable_statistics: Bool = False, coordinates_type: String = "euclidean", exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
-        """Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, x: Optional[Value] = None, y: Optional[Value] = None, z: Optional[Value] = None, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling: Float64 = 1.0, anisotropy_angle: Float64 = 0.0, verbose: Bool = False, enable_plotting: Bool = False, enable_statistics: Bool = False, coordinates_type: String = "euclidean", exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
+        """Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: x=None, y=None, z=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if x:
+            put(keys, values, "x", x.value().named())
+        if y:
+            put(keys, values, "y", y.value().named())
+        if z:
+            put(keys, values, "z", z.value().named())
         put(keys, values, "variogram_model", named_text(variogram_model))
         put(keys, values, "variogram_parameters", named_opt_text(variogram_parameters))
         put(keys, values, "nlags", named_int(nlags))
@@ -12585,13 +12587,22 @@ struct OrdinaryKriging(MojolearnModel, Movable):
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None, n_closest_points: Optional[Int] = None) raises -> NamedOutputs:
+    def execute(mut self, *, style: Optional[String] = None, xpoints: Optional[Value] = None, ypoints: Optional[Value] = None, mask: Optional[Value] = None, backend: Optional[String] = None, n_closest_points: Optional[Int] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if style:
             keys.append(String("style"))
             values.append(named_text(style.value()))
+        if xpoints:
+            keys.append(String("xpoints"))
+            values.append(xpoints.value().named())
+        if ypoints:
+            keys.append(String("ypoints"))
+            values.append(ypoints.value().named())
+        if mask:
+            keys.append(String("mask"))
+            values.append(mask.value().named())
         if backend:
             keys.append(String("backend"))
             values.append(named_text(backend.value()))
@@ -12658,10 +12669,16 @@ struct UniversalKriging(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling: Float64 = 1.0, anisotropy_angle: Float64 = 0.0, drift_terms: Optional[String] = None, point_drift: Optional[List[Float64]] = None, point_drift_cols: Int = 0, external_drift: Optional[List[Float64]] = None, external_drift_cols: Int = 0, external_drift_x: Optional[List[Float64]] = None, external_drift_x_cols: Int = 0, external_drift_y: Optional[List[Float64]] = None, external_drift_y_cols: Int = 0, functional_drift: Optional[List[Float64]] = None, verbose: Bool = False, enable_plotting: Bool = False, exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
-        """Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: point_drift=None, external_drift=None, external_drift_x=None, external_drift_y=None, functional_drift=None)."""
+    def __init__(out self, x: Optional[Value] = None, y: Optional[Value] = None, z: Optional[Value] = None, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling: Float64 = 1.0, anisotropy_angle: Float64 = 0.0, drift_terms: Optional[String] = None, point_drift: Optional[List[Float64]] = None, point_drift_cols: Int = 0, external_drift: Optional[List[Float64]] = None, external_drift_cols: Int = 0, external_drift_x: Optional[List[Float64]] = None, external_drift_x_cols: Int = 0, external_drift_y: Optional[List[Float64]] = None, external_drift_y_cols: Int = 0, specified_drift: Optional[Value] = None, functional_drift: Optional[Value] = None, verbose: Bool = False, enable_plotting: Bool = False, exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
+        """Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: x=None, y=None, z=None, point_drift=None, external_drift=None, external_drift_x=None, external_drift_y=None, specified_drift=None, functional_drift=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if x:
+            put(keys, values, "x", x.value().named())
+        if y:
+            put(keys, values, "y", y.value().named())
+        if z:
+            put(keys, values, "z", z.value().named())
         put(keys, values, "variogram_model", named_text(variogram_model))
         put(keys, values, "variogram_parameters", named_opt_text(variogram_parameters))
         put(keys, values, "nlags", named_int(nlags))
@@ -12677,8 +12694,10 @@ struct UniversalKriging(MojolearnModel, Movable):
             put(keys, values, "external_drift_x", named_array(external_drift_x.value(), external_drift_x_cols))
         if external_drift_y:
             put(keys, values, "external_drift_y", named_array(external_drift_y.value(), external_drift_y_cols))
+        if specified_drift:
+            put(keys, values, "specified_drift", specified_drift.value().named())
         if functional_drift:
-            put(keys, values, "functional_drift", named_numbers(functional_drift.value()))
+            put(keys, values, "functional_drift", functional_drift.value().named())
         put(keys, values, "verbose", named_bool(verbose))
         put(keys, values, "enable_plotting", named_bool(enable_plotting))
         put(keys, values, "exact_values", named_bool(exact_values))
@@ -12698,16 +12717,28 @@ struct UniversalKriging(MojolearnModel, Movable):
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None) raises -> NamedOutputs:
+    def execute(mut self, *, style: Optional[String] = None, xpoints: Optional[Value] = None, ypoints: Optional[Value] = None, mask: Optional[Value] = None, backend: Optional[String] = None, specified_drift_arrays: Optional[Value] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if style:
             keys.append(String("style"))
             values.append(named_text(style.value()))
+        if xpoints:
+            keys.append(String("xpoints"))
+            values.append(xpoints.value().named())
+        if ypoints:
+            keys.append(String("ypoints"))
+            values.append(ypoints.value().named())
+        if mask:
+            keys.append(String("mask"))
+            values.append(mask.value().named())
         if backend:
             keys.append(String("backend"))
             values.append(named_text(backend.value()))
+        if specified_drift_arrays:
+            keys.append(String("specified_drift_arrays"))
+            values.append(specified_drift_arrays.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def lags(self) raises -> List[Float32]:
@@ -12768,10 +12799,18 @@ struct OrdinaryKriging3D(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling_y: Float64 = 1.0, anisotropy_scaling_z: Float64 = 1.0, anisotropy_angle_x: Float64 = 0.0, anisotropy_angle_y: Float64 = 0.0, anisotropy_angle_z: Float64 = 0.0, verbose: Bool = False, enable_plotting: Bool = False, exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
-        """Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, x: Optional[Value] = None, y: Optional[Value] = None, z: Optional[Value] = None, val: Optional[Value] = None, variogram_model: String = "spherical", variogram_parameters: Optional[String] = None, nlags: Int = 6, weight: Bool = False, anisotropy_scaling_y: Float64 = 1.0, anisotropy_scaling_z: Float64 = 1.0, anisotropy_angle_x: Float64 = 0.0, anisotropy_angle_y: Float64 = 0.0, anisotropy_angle_z: Float64 = 0.0, verbose: Bool = False, enable_plotting: Bool = False, exact_values: Bool = True, pseudo_inv: Bool = False, pseudo_inv_type: String = "pinv", *, device: Optional[String] = None) raises:
+        """Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: x=None, y=None, z=None, val=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if x:
+            put(keys, values, "x", x.value().named())
+        if y:
+            put(keys, values, "y", y.value().named())
+        if z:
+            put(keys, values, "z", z.value().named())
+        if val:
+            put(keys, values, "val", val.value().named())
         put(keys, values, "variogram_model", named_text(variogram_model))
         put(keys, values, "variogram_parameters", named_opt_text(variogram_parameters))
         put(keys, values, "nlags", named_int(nlags))
@@ -12800,13 +12839,25 @@ struct OrdinaryKriging3D(MojolearnModel, Movable):
         """`fit`: X, y -> self. Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None, n_closest_points: Optional[Int] = None) raises -> NamedOutputs:
+    def execute(mut self, *, style: Optional[String] = None, xpoints: Optional[Value] = None, ypoints: Optional[Value] = None, zpoints: Optional[Value] = None, mask: Optional[Value] = None, backend: Optional[String] = None, n_closest_points: Optional[Int] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if style:
             keys.append(String("style"))
             values.append(named_text(style.value()))
+        if xpoints:
+            keys.append(String("xpoints"))
+            values.append(xpoints.value().named())
+        if ypoints:
+            keys.append(String("ypoints"))
+            values.append(ypoints.value().named())
+        if zpoints:
+            keys.append(String("zpoints"))
+            values.append(zpoints.value().named())
+        if mask:
+            keys.append(String("mask"))
+            values.append(mask.value().named())
         if backend:
             keys.append(String("backend"))
             values.append(named_text(backend.value()))
@@ -13111,10 +13162,13 @@ struct GaussianProcessClassifier(MojolearnModelFile, Movable):
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def log_marginal_likelihood(mut self, *, eval_gradient: Optional[Bool] = None, clone_kernel: Optional[Bool] = None) raises -> NamedOutputs:
+    def log_marginal_likelihood(mut self, *, theta: Optional[List[Float64]] = None, eval_gradient: Optional[Bool] = None, clone_kernel: Optional[Bool] = None) raises -> NamedOutputs:
         """`log_marginal_likelihood` (the Python method log_marginal_likelihood) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if theta:
+            keys.append(String("theta"))
+            values.append(named_numbers(theta.value()))
         if eval_gradient:
             keys.append(String("eval_gradient"))
             values.append(named_bool(eval_gradient.value()))
@@ -13572,15 +13626,21 @@ struct PageRank(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 0.85, *, max_iter: Int = 100, tol: Float64 = 1e-06, weight: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """PageRank scores of a directed graph by power iteration (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: weight=True; `Value.none()` is Python's None)."""
+    def __init__(out self, alpha: Float64 = 0.85, *, personalization: Optional[Value] = None, max_iter: Int = 100, tol: Float64 = 1e-06, nstart: Optional[Value] = None, weight: Optional[Value] = None, dangling: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """PageRank scores of a directed graph by power iteration (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: personalization=None, nstart=None, weight=True, dangling=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
+        if personalization:
+            put(keys, values, "personalization", personalization.value().named())
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "tol", named_float(tol))
+        if nstart:
+            put(keys, values, "nstart", nstart.value().named())
         if weight:
             put(keys, values, "weight", weight.value().named())
+        if dangling:
+            put(keys, values, "dangling", dangling.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("PageRank"), keys^, values^)
@@ -15954,7 +16014,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None) raises -> NamedOutputs:
+    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None) raises -> NamedOutputs:
         """`generate` (the Python method generate): a typed core admission. Outputs: ids (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -15980,7 +16040,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
@@ -15992,7 +16052,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None) raises -> Member:
+    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
         """`stream` (the Python method stream): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16018,13 +16078,13 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 5, keys, values, arrays_, String("GenerationStream"))
 
-    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
+    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
         """`generate_text` (the Python method generate_text): a typed core admission. Outputs: text (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16055,7 +16115,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
@@ -16064,7 +16124,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None) raises -> Member:
+    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
         """`stream_text` (the Python method stream_text): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16095,7 +16155,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
@@ -16344,7 +16404,7 @@ struct ParallelCausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None) raises -> NamedOutputs:
+    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None) raises -> NamedOutputs:
         """`generate` (the Python method generate): a typed core admission. Outputs: ids (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16370,7 +16430,7 @@ struct ParallelCausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
@@ -16382,7 +16442,7 @@ struct ParallelCausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None) raises -> Member:
+    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
         """`stream` (the Python method stream): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16408,13 +16468,13 @@ struct ParallelCausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 5, keys, values, arrays_, String("GenerationStream"))
 
-    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
+    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
         """`generate_text` (the Python method generate_text): a typed core admission. Outputs: text (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16445,7 +16505,7 @@ struct ParallelCausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
@@ -16454,7 +16514,7 @@ struct ParallelCausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Int] = None, pad_token_id: Optional[Int] = None) raises -> Member:
+    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, greedy: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
         """`stream_text` (the Python method stream_text): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16485,7 +16545,7 @@ struct ParallelCausalLM(MojolearnModel, Movable):
             values.append(named_float(top_p.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         if pad_token_id:
             keys.append(String("pad_token_id"))
             values.append(named_int(pad_token_id.value()))
@@ -17024,12 +17084,12 @@ struct Tokenizer(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, tokens: List[Float64], *, merges: List[Float64], pattern: Optional[Value] = None, added_keys: Optional[List[String]] = None, added_values: Optional[List[Float64]] = None, normalizer: Optional[String] = None, bos_ids: Optional[List[Float64]] = None, eos_ids: Optional[List[Float64]] = None, ignore_merges: Bool = False, source: String = "<tokens>", device: Optional[String] = None) raises:
+    def __init__(out self, tokens: List[List[UInt8]], *, merges: List[List[UInt8]], pattern: Optional[Value] = None, added_keys: Optional[List[String]] = None, added_values: Optional[List[Float64]] = None, normalizer: Optional[String] = None, bos_ids: Optional[List[Float64]] = None, eos_ids: Optional[List[Float64]] = None, ignore_merges: Bool = False, source: String = "<tokens>", device: Optional[String] = None) raises:
         """A tokenizer read from a Hugging Face tokenizer.json: its normalizer, added tokens, pre-tokenizer, model (BPE, WordPiece, Unigram or WordLevel), post-processor and decoder, run in the file's order with the ids and text of the Hugging Face tokenizers library: encode, decode, pretokenize. Where it runs: on a GPU library, a byte-level BPE file and a WordPiece file run their pre-tokenizer and model on the GPU, and the text cleaning before them (normalizer, added tokens) on the computer's processor cores. Every other file runs on the processor cores in every library, all of them: a text's pieces are shared among the cores, and so is one long text, cut where its first pre-tokenizer step ends a piece; Unigram files do so too, since some GPUs cannot add their scores exactly; and a BPE vocabulary whose merges do not each come after the merges that make their two parts runs there as well, so a very long word cannot take one GPU round per merge (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: pattern=None, added=None, bos_ids=None, eos_ids=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        put(keys, values, "tokens", named_numbers(tokens))
-        put(keys, values, "merges", named_numbers(merges))
+        put(keys, values, "tokens", named_bytes(tokens))
+        put(keys, values, "merges", named_bytes(merges))
         if pattern:
             put(keys, values, "pattern", pattern.value().named())
         if added_keys and added_values:
@@ -17132,11 +17192,13 @@ struct Tokenizer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def encode_batch(mut self, *, add_special_tokens: Optional[Bool] = None, allow_special: Optional[Bool] = None) raises -> NamedOutputs:
+    def encode_batch(mut self, texts: List[String], *, add_special_tokens: Optional[Bool] = None, allow_special: Optional[Bool] = None) raises -> NamedOutputs:
         """`encode_batch` (the Python method encode_batch): a typed core admission. Outputs: ids (data), counts (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        keys.append(String("texts"))
+        values.append(named_texts(texts))
         if add_special_tokens:
             keys.append(String("add_special_tokens"))
             values.append(named_bool(add_special_tokens.value()))
@@ -17149,11 +17211,13 @@ struct Tokenizer(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 5, keys, values, arrays_, flags_, words_)
 
-    def decode_batch(mut self, *, errors: Optional[String] = None) raises -> NamedOutputs:
+    def decode_batch(mut self, batch: List[List[Int64]], *, errors: Optional[String] = None) raises -> NamedOutputs:
         """`decode_batch` (the Python method decode_batch): a typed core admission. Outputs: data (data), lengths (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        keys.append(String("batch"))
+        values.append(named_integer_lists(batch))
         if errors:
             keys.append(String("errors"))
             values.append(named_text(errors.value()))
@@ -17751,11 +17815,13 @@ struct TrainedBpeVocabulary(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, tokens: List[Float64], stats: Optional[Value] = None) raises:
-        """A vocabulary trained by BpeVocabularyTrainer.train (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: stats=None; `Value.none()` is Python's None)."""
+    def __init__(out self, tokens: List[List[UInt8]], merges: Optional[Value] = None, stats: Optional[Value] = None) raises:
+        """A vocabulary trained by BpeVocabularyTrainer.train (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: merges=None, stats=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        put(keys, values, "tokens", named_numbers(tokens))
+        put(keys, values, "tokens", named_bytes(tokens))
+        if merges:
+            put(keys, values, "merges", merges.value().named())
         if stats:
             put(keys, values, "stats", stats.value().named())
         self.member = Member(String("TrainedBpeVocabulary"), keys^, values^)
@@ -17982,10 +18048,13 @@ struct TokenBatches(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def data_schedule(mut self) raises -> NamedOutputs:
+    def data_schedule(mut self, *, extra: Optional[Value] = None) raises -> NamedOutputs:
         """`data_schedule` (the Python method data_schedule) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if extra:
+            keys.append(String("extra"))
+            values.append(extra.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def vocabulary(self) raises -> String:
@@ -18398,15 +18467,27 @@ struct GEE(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, family: Optional[Value] = None, cov_struct: Optional[Value] = None, missing: String = "none", dep_data: Optional[Value] = None, constraint: Optional[Value] = None, update_dep: Bool = True, weights: Optional[Value] = None, *, device: Optional[String] = None) raises:
-        """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: family=None, cov_struct=None, dep_data=None, constraint=None, weights=None; `Value.none()` is Python's None)."""
+    def __init__(out self, endog: Optional[Value] = None, exog: Optional[Value] = None, groups: Optional[Value] = None, time: Optional[Value] = None, family: Optional[Value] = None, cov_struct: Optional[Value] = None, missing: String = "none", offset: Optional[Value] = None, exposure: Optional[Value] = None, dep_data: Optional[Value] = None, constraint: Optional[Value] = None, update_dep: Bool = True, weights: Optional[Value] = None, *, device: Optional[String] = None) raises:
+        """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, time=None, family=None, cov_struct=None, offset=None, exposure=None, dep_data=None, constraint=None, weights=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if endog:
+            put(keys, values, "endog", endog.value().named())
+        if exog:
+            put(keys, values, "exog", exog.value().named())
+        if groups:
+            put(keys, values, "groups", groups.value().named())
+        if time:
+            put(keys, values, "time", time.value().named())
         if family:
             put(keys, values, "family", family.value().named())
         if cov_struct:
             put(keys, values, "cov_struct", cov_struct.value().named())
         put(keys, values, "missing", named_text(missing))
+        if offset:
+            put(keys, values, "offset", offset.value().named())
+        if exposure:
+            put(keys, values, "exposure", exposure.value().named())
         if dep_data:
             put(keys, values, "dep_data", dep_data.value().named())
         if constraint:
@@ -18472,10 +18553,19 @@ struct GEE(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict(mut self) raises -> NamedOutputs:
+    def predict(mut self, *, exog: Optional[Value] = None, offset: Optional[Value] = None, exposure: Optional[Value] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if exog:
+            keys.append(String("exog"))
+            values.append(exog.value().named())
+        if offset:
+            keys.append(String("offset"))
+            values.append(offset.value().named())
+        if exposure:
+            keys.append(String("exposure"))
+            values.append(exposure.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def params(self) raises -> List[Float64]:
@@ -18572,10 +18662,18 @@ struct MixedLM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, exog_vc: Optional[Value] = None, use_sqrt: Bool = True, missing: String = "none", *, device: Optional[String] = None) raises:
-        """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: exog_vc=None; `Value.none()` is Python's None)."""
+    def __init__(out self, endog: Optional[Value] = None, exog: Optional[Value] = None, groups: Optional[Value] = None, exog_re: Optional[Value] = None, exog_vc: Optional[Value] = None, use_sqrt: Bool = True, missing: String = "none", *, device: Optional[String] = None) raises:
+        """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, exog_re=None, exog_vc=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if endog:
+            put(keys, values, "endog", endog.value().named())
+        if exog:
+            put(keys, values, "exog", exog.value().named())
+        if groups:
+            put(keys, values, "groups", groups.value().named())
+        if exog_re:
+            put(keys, values, "exog_re", exog_re.value().named())
         if exog_vc:
             put(keys, values, "exog_vc", exog_vc.value().named())
         put(keys, values, "use_sqrt", named_bool(use_sqrt))
@@ -18647,10 +18745,19 @@ struct MixedLM(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict(mut self) raises -> NamedOutputs:
+    def predict(mut self, *, exog: Optional[Value] = None, offset: Optional[Value] = None, exposure: Optional[Value] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if exog:
+            keys.append(String("exog"))
+            values.append(exog.value().named())
+        if offset:
+            keys.append(String("offset"))
+            values.append(offset.value().named())
+        if exposure:
+            keys.append(String("exposure"))
+            values.append(exposure.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def fe_params(self) raises -> List[Float64]:
@@ -18779,10 +18886,18 @@ struct MixedGLM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, family: Optional[Value] = None, missing: String = "none", *, device: Optional[String] = None) raises:
-        """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: family=None; `Value.none()` is Python's None)."""
+    def __init__(out self, endog: Optional[Value] = None, exog: Optional[Value] = None, groups: Optional[Value] = None, exog_re: Optional[Value] = None, family: Optional[Value] = None, missing: String = "none", *, device: Optional[String] = None) raises:
+        """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, exog_re=None, family=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if endog:
+            put(keys, values, "endog", endog.value().named())
+        if exog:
+            put(keys, values, "exog", exog.value().named())
+        if groups:
+            put(keys, values, "groups", groups.value().named())
+        if exog_re:
+            put(keys, values, "exog_re", exog_re.value().named())
         if family:
             put(keys, values, "family", family.value().named())
         put(keys, values, "missing", named_text(missing))
@@ -18829,10 +18944,19 @@ struct MixedGLM(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict(mut self) raises -> NamedOutputs:
+    def predict(mut self, *, exog: Optional[Value] = None, offset: Optional[Value] = None, exposure: Optional[Value] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if exog:
+            keys.append(String("exog"))
+            values.append(exog.value().named())
+        if offset:
+            keys.append(String("offset"))
+            values.append(offset.value().named())
+        if exposure:
+            keys.append(String("exposure"))
+            values.append(exposure.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def fe_params(self) raises -> List[Float64]:
@@ -21361,13 +21485,17 @@ struct NonlinearMixedEffects(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, model: String = "one_compartment", *, method: String = "focei", theta: Optional[Float64] = None, eta: Optional[String] = None, eta_model: String = "exponential", error: String = "proportional", covariates: Optional[String] = None, max_iter: Int = 200, tol: Float64 = 1e-06, max_inner_iter: Int = 50, covariance: Bool = True, covariance_matrix: String = "sandwich", device: Optional[String] = None, n_burn: Int = 5, n_exploratory: Int = 300, n_smoothing: Int = 100, exploratory_alpha: Float64 = 0.0, smoothing_alpha: Float64 = 1.0, simulated_annealing: Bool = True, n_annealing: Optional[Int] = None, annealing_factor: Float64 = 0.97, n_chains: Int = 1, n_kernel_iter: Optional[List[Float64]] = None, target_acceptance: Float64 = 0.4, rw_step: Float64 = 0.4, rw_init: Float64 = 0.5, optimization_iter: Int = 20, optimization_tol: Float64 = 0.0001, n_fim_iter: Int = 200, n_is_samples: Int = 5000, is_df: Int = 4, seed: Seed = None, theta_bounds: Optional[List[Float64]] = None, theta_bounds_cols: Int = 0, theta_fixed: Optional[List[Float64]] = None, covariate_bounds: Optional[List[Float64]] = None, covariate_bounds_cols: Int = 0, covariate_fixed: Optional[List[Float64]] = None, omega_fixed: Optional[Value] = None, sigma_fixed: Optional[Value] = None, parameterization: String = "clearance", dose_parameters: Optional[String] = None) raises:
-        """Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_kernel_iter=(2, 2, 2), seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None; `Value.none()` is Python's None)."""
+    def __init__(out self, model: String = "one_compartment", *, method: String = "focei", theta: Optional[Float64] = None, omega: Optional[Value] = None, sigma: Optional[Value] = None, eta: Optional[String] = None, eta_model: String = "exponential", error: String = "proportional", covariates: Optional[String] = None, max_iter: Int = 200, tol: Float64 = 1e-06, max_inner_iter: Int = 50, covariance: Bool = True, covariance_matrix: String = "sandwich", device: Optional[String] = None, n_burn: Int = 5, n_exploratory: Int = 300, n_smoothing: Int = 100, exploratory_alpha: Float64 = 0.0, smoothing_alpha: Float64 = 1.0, simulated_annealing: Bool = True, n_annealing: Optional[Int] = None, annealing_factor: Float64 = 0.97, n_chains: Int = 1, n_kernel_iter: Optional[List[Float64]] = None, target_acceptance: Float64 = 0.4, rw_step: Float64 = 0.4, rw_init: Float64 = 0.5, optimization_iter: Int = 20, optimization_tol: Float64 = 0.0001, n_fim_iter: Int = 200, n_is_samples: Int = 5000, is_df: Int = 4, seed: Seed = None, theta_bounds: Optional[List[Float64]] = None, theta_bounds_cols: Int = 0, theta_fixed: Optional[List[Float64]] = None, covariate_bounds: Optional[List[Float64]] = None, covariate_bounds_cols: Int = 0, covariate_fixed: Optional[List[Float64]] = None, omega_fixed: Optional[Value] = None, sigma_fixed: Optional[Value] = None, parameterization: String = "clearance", dose_parameters: Optional[String] = None) raises:
+        """Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: omega=None, sigma=None, n_kernel_iter=(2, 2, 2), seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "model", named_text(model))
         put(keys, values, "method", named_text(method))
         put(keys, values, "theta", named_opt_float(theta))
+        if omega:
+            put(keys, values, "omega", omega.value().named())
+        if sigma:
+            put(keys, values, "sigma", sigma.value().named())
         put(keys, values, "eta", named_opt_text(eta))
         put(keys, values, "eta_model", named_text(eta_model))
         put(keys, values, "error", named_text(error))
@@ -25065,10 +25193,13 @@ struct Generator(MojolearnModel, Movable):
             values.append(named_int(stream.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def dropout_backward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def dropout_backward(mut self, x: List[Float32], rows: Int, cols: Int, *, key: Optional[Value] = None) raises -> NamedOutputs:
         """`dropout_backward` (the Python method dropout_backward) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if key:
+            keys.append(String("key"))
+            values.append(key.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 7, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -26263,11 +26394,14 @@ struct SGD(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, state: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if state:
+            keys.append(String("state"))
+            values.append(state.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -26450,7 +26584,7 @@ struct SGD(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -26462,7 +26596,7 @@ struct SGD(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -26693,11 +26827,14 @@ struct Adam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, state: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if state:
+            keys.append(String("state"))
+            values.append(state.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -26880,7 +27017,7 @@ struct Adam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -26892,7 +27029,7 @@ struct Adam(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -27119,11 +27256,14 @@ struct AdamW(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, state: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if state:
+            keys.append(String("state"))
+            values.append(state.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -27306,7 +27446,7 @@ struct AdamW(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -27318,7 +27458,7 @@ struct AdamW(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -27501,11 +27641,14 @@ struct RMSprop(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -27580,7 +27723,7 @@ struct RMSprop(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -27592,7 +27735,7 @@ struct RMSprop(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -27730,11 +27873,14 @@ struct Adagrad(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -27809,7 +27955,7 @@ struct Adagrad(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -27821,7 +27967,7 @@ struct Adagrad(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -27955,11 +28101,14 @@ struct Lion(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28034,7 +28183,7 @@ struct Lion(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28046,7 +28195,7 @@ struct Lion(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -28234,11 +28383,14 @@ struct Adafactor(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28271,7 +28423,7 @@ struct Adafactor(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28283,7 +28435,7 @@ struct Adafactor(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -28419,11 +28571,14 @@ struct LAMB(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28511,7 +28666,7 @@ struct LAMB(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28523,7 +28678,7 @@ struct LAMB(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -28658,11 +28813,14 @@ struct Adamax(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28737,7 +28895,7 @@ struct Adamax(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28749,7 +28907,7 @@ struct Adamax(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -28882,11 +29040,14 @@ struct NAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, sd: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if sd:
+            keys.append(String("sd"))
+            values.append(sd.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28961,7 +29122,7 @@ struct NAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Value] = None, world_size: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28973,7 +29134,7 @@ struct NAdam(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if ranks:
             keys.append(String("ranks"))
-            values.append(named_int(ranks.value()))
+            values.append(ranks.value().named())
         if world_size:
             keys.append(String("world_size"))
             values.append(named_int(world_size.value()))
@@ -29225,11 +29386,14 @@ struct GradScaler(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], *, state: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if state:
+            keys.append(String("state"))
+            values.append(state.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -30171,7 +30335,7 @@ struct SCVI(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 8, keys, values, arrays_, flags_, words_)
 
-    def set_state(mut self, params: MemberMatrix, loss_curve: MemberMatrix, validation_curve: MemberMatrix, *, n_genes: Optional[Value] = None, n_batch: Optional[Value] = None, n_labels: Optional[Value] = None, n_epochs: Optional[Value] = None) raises -> NamedOutputs:
+    def set_state(mut self, params: MemberMatrix, loss_curve: MemberMatrix, validation_curve: MemberMatrix, *, n_genes: Optional[Value] = None, n_batch: Optional[Value] = None, n_labels: Optional[Value] = None, n_epochs: Optional[Value] = None, init_params: Optional[Value] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30191,6 +30355,9 @@ struct SCVI(MojolearnModel, Movable):
         if n_epochs:
             keys.append(String("n_epochs"))
             values.append(n_epochs.value().named())
+        if init_params:
+            keys.append(String("init_params"))
+            values.append(init_params.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -30459,7 +30626,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 89, keys, values, arrays_, flags_, words_)
 
-    def train_step(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
+    def train_step(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, devices: Optional[Value] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
         """`train_step` (the Python method train_step): a typed core admission. Outputs: loss (scalar)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30473,7 +30640,7 @@ struct Sequential(MojolearnModelFile, Movable):
             values.append(seed.value().named())
         if devices:
             keys.append(String("devices"))
-            values.append(named_int(devices.value()))
+            values.append(devices.value().named())
         if logical_shards:
             keys.append(String("logical_shards"))
             values.append(named_int(logical_shards.value()))
@@ -30482,7 +30649,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 122, keys, values, arrays_, flags_, words_)
 
-    def train_steps(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
+    def train_steps(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, devices: Optional[Value] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
         """`train_steps` (the Python method train_steps): a typed core admission. Outputs: losses (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30496,7 +30663,7 @@ struct Sequential(MojolearnModelFile, Movable):
             values.append(seed.value().named())
         if devices:
             keys.append(String("devices"))
-            values.append(named_int(devices.value()))
+            values.append(devices.value().named())
         if logical_shards:
             keys.append(String("logical_shards"))
             values.append(named_int(logical_shards.value()))
@@ -30599,7 +30766,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 114, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, array_keys_: List[String], state: List[MemberMatrix], *, state_value: Optional[String] = None, source: Optional[String] = None, prefix: Optional[String] = None, strict: Optional[Bool] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String], state: List[MemberMatrix], *, state_value: Optional[String] = None, source: Optional[String] = None, names: Optional[Value] = None, prefix: Optional[String] = None, strict: Optional[Bool] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30612,6 +30779,9 @@ struct Sequential(MojolearnModelFile, Movable):
         if source:
             keys.append(String("source"))
             values.append(named_text(source.value()))
+        if names:
+            keys.append(String("names"))
+            values.append(names.value().named())
         if prefix:
             keys.append(String("prefix"))
             values.append(named_text(prefix.value()))
@@ -31002,14 +31172,14 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 26, keys, values, arrays_, flags_, words_)
 
-    def full(mut self, mut words_: List[Int64], *, shape: Optional[Int] = None, value: Optional[Float64] = None) raises -> NamedOutputs:
+    def full(mut self, mut words_: List[Int64], *, shape: Optional[Value] = None, value: Optional[Float64] = None) raises -> NamedOutputs:
         """`full` (the Python method full): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         if shape:
             keys.append(String("shape"))
-            values.append(named_int(shape.value()))
+            values.append(shape.value().named())
         if value:
             keys.append(String("value"))
             values.append(named_float(value.value()))
@@ -31221,7 +31391,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 81, keys, values, arrays_, flags_, words_)
 
-    def permute(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def permute(mut self, mut words_: List[Int64], axes: List[Float64], *, x: Optional[Int] = None) raises -> NamedOutputs:
         """`permute` (the Python method permute): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31229,11 +31399,13 @@ struct Session(MojolearnModel, Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        keys.append(String("axes"))
+        values.append(named_numbers(axes))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 82, keys, values, arrays_, flags_, words_)
 
-    def reshape(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def reshape(mut self, mut words_: List[Int64], shape: List[Float64], *, x: Optional[Int] = None) raises -> NamedOutputs:
         """`reshape` (the Python method reshape): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31241,6 +31413,8 @@ struct Session(MojolearnModel, Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        keys.append(String("shape"))
+        values.append(named_numbers(shape))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 83, keys, values, arrays_, flags_, words_)
@@ -31263,7 +31437,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 84, keys, values, arrays_, flags_, words_)
 
-    def squeeze(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None) raises -> NamedOutputs:
+    def squeeze(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None) raises -> NamedOutputs:
         """`squeeze` (the Python method squeeze): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31273,7 +31447,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 85, keys, values, arrays_, flags_, words_)
@@ -31293,7 +31467,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 86, keys, values, arrays_, flags_, words_)
 
-    def sum(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def sum(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`sum` (the Python method sum): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31303,7 +31477,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if keepdims:
             keys.append(String("keepdims"))
             values.append(keepdims.value().named())
@@ -31311,7 +31485,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 87, keys, values, arrays_, flags_, words_)
 
-    def mean(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def mean(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`mean` (the Python method mean): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31321,7 +31495,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if keepdims:
             keys.append(String("keepdims"))
             values.append(keepdims.value().named())
@@ -31329,7 +31503,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 88, keys, values, arrays_, flags_, words_)
 
-    def max(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def max(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`max` (the Python method max): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31339,7 +31513,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if keepdims:
             keys.append(String("keepdims"))
             values.append(keepdims.value().named())
@@ -31392,7 +31566,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 94, keys, values, arrays_, flags_, words_)
 
-    def split(mut self, *, x: Optional[Int] = None, sizes_or_sections: Optional[Int] = None, axis: Optional[Int] = None) raises -> NamedOutputs:
+    def split(mut self, *, x: Optional[Int] = None, sizes_or_sections: Optional[Value] = None, axis: Optional[Int] = None) raises -> NamedOutputs:
         """`split` (the Python method split): a typed core admission. Outputs: views (tensors)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31402,7 +31576,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if sizes_or_sections:
             keys.append(String("sizes_or_sections"))
-            values.append(named_int(sizes_or_sections.value()))
+            values.append(sizes_or_sections.value().named())
         if axis:
             keys.append(String("axis"))
             values.append(named_int(axis.value()))
@@ -31430,7 +31604,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 97, keys, values, arrays_, flags_, words_)
 
-    def conv2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Value] = None, dilation: Optional[Int] = None, groups: Optional[Int] = None) raises -> NamedOutputs:
+    def conv2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Int] = None) raises -> NamedOutputs:
         """`conv2d` (the Python method conv2d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31446,13 +31620,13 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(bias.value()))
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
             values.append(padding.value().named())
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         if groups:
             keys.append(String("groups"))
             values.append(named_int(groups.value()))
@@ -31460,7 +31634,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 98, keys, values, arrays_, flags_, words_)
 
-    def max_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, dilation: Optional[Int] = None, ceil_mode: Optional[Bool] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
+    def max_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, ceil_mode: Optional[Bool] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
         """`max_pool2d` (the Python method max_pool2d): a typed core admission. Outputs: result (tensor), indices (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31470,16 +31644,16 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if kernel_size:
             keys.append(String("kernel_size"))
-            values.append(named_int(kernel_size.value()))
+            values.append(kernel_size.value().named())
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         if ceil_mode:
             keys.append(String("ceil_mode"))
             values.append(named_bool(ceil_mode.value()))
@@ -31491,7 +31665,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 100, keys, values, arrays_, flags_, words_)
 
-    def avg_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, ceil_mode: Optional[Bool] = None, count_include_pad: Optional[Bool] = None, divisor_override: Optional[Int] = None) raises -> NamedOutputs:
+    def avg_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Optional[Bool] = None, count_include_pad: Optional[Bool] = None, divisor_override: Optional[Int] = None) raises -> NamedOutputs:
         """`avg_pool2d` (the Python method avg_pool2d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31501,13 +31675,13 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if kernel_size:
             keys.append(String("kernel_size"))
-            values.append(named_int(kernel_size.value()))
+            values.append(kernel_size.value().named())
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if ceil_mode:
             keys.append(String("ceil_mode"))
             values.append(named_bool(ceil_mode.value()))
@@ -31956,7 +32130,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 112, keys, values, arrays_, flags_, words_)
 
-    def expand(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def expand(mut self, mut words_: List[Int64], shape: List[Float64], *, x: Optional[Int] = None) raises -> NamedOutputs:
         """`expand` (the Python method expand): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31964,6 +32138,8 @@ struct Session(MojolearnModel, Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        keys.append(String("shape"))
+        values.append(named_numbers(shape))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 75, keys, values, arrays_, flags_, words_)
@@ -31989,7 +32165,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 113, keys, values, arrays_, flags_, words_)
 
-    def pad(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, value: Optional[Float64] = None, mode: Optional[String] = None) raises -> NamedOutputs:
+    def pad(mut self, mut words_: List[Int64], pads: List[Float64], *, x: Optional[Int] = None, value: Optional[Float64] = None, mode: Optional[String] = None) raises -> NamedOutputs:
         """`pad` (the Python method pad): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -31997,6 +32173,8 @@ struct Session(MojolearnModel, Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        keys.append(String("pads"))
+        values.append(named_numbers(pads))
         if value:
             keys.append(String("value"))
             values.append(named_float(value.value()))
@@ -32007,7 +32185,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 114, keys, values, arrays_, flags_, words_)
 
-    def any(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def any(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`any` (the Python method any): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32017,7 +32195,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if keepdims:
             keys.append(String("keepdims"))
             values.append(keepdims.value().named())
@@ -32025,7 +32203,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 90, keys, values, arrays_, flags_, words_)
 
-    def all(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def all(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`all` (the Python method all): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32035,7 +32213,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if keepdims:
             keys.append(String("keepdims"))
             values.append(keepdims.value().named())
@@ -32064,7 +32242,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 115, keys, values, arrays_, flags_, words_)
 
-    def index(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, indices: Optional[List[Int64]] = None) raises -> NamedOutputs:
+    def index(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, indices: Optional[List[Int64]] = None, axes: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`index` (the Python method index): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32075,6 +32253,9 @@ struct Session(MojolearnModel, Movable):
         if indices:
             keys.append(String("indices"))
             values.append(named_tensors(indices.value()))
+        if axes:
+            keys.append(String("axes"))
+            values.append(named_numbers(axes.value()))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 116, keys, values, arrays_, flags_, words_)
@@ -32181,7 +32362,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 121, keys, values, arrays_, flags_, words_)
 
-    def mamba_block(mut self, weights: List[MemberMatrix], *, version: Optional[Int] = None, batch_size: Optional[Int] = None, requires_grad: Optional[Bool] = None) raises -> NamedOutputs:
+    def mamba_block(mut self, weights: List[MemberMatrix], *, version: Optional[Int] = None, batch_size: Optional[Int] = None, dt_limit: Optional[List[Float64]] = None, requires_grad: Optional[Bool] = None) raises -> NamedOutputs:
         """`mamba_block` (the Python method mamba_block): a typed core admission. Outputs: block (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32194,6 +32375,9 @@ struct Session(MojolearnModel, Movable):
         if batch_size:
             keys.append(String("batch_size"))
             values.append(named_int(batch_size.value()))
+        if dt_limit:
+            keys.append(String("dt_limit"))
+            values.append(named_numbers(dt_limit.value()))
         if requires_grad:
             keys.append(String("requires_grad"))
             values.append(named_bool(requires_grad.value()))
@@ -32202,7 +32386,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 134, keys, values, arrays_, flags_, words_)
 
-    def mamba_step(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def mamba_step(mut self, mut words_: List[Int64], block: List[Float64], *, x: Optional[Int] = None) raises -> NamedOutputs:
         """`mamba_step` (the Python method mamba_step): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32210,6 +32394,8 @@ struct Session(MojolearnModel, Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        keys.append(String("block"))
+        values.append(named_numbers(block))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 136, keys, values, arrays_, flags_, words_)
@@ -32280,7 +32466,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 135, keys, values, arrays_, flags_, words_)
 
-    def attention_step(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def attention_step(mut self, mut words_: List[Int64], block: List[Float64], *, x: Optional[Int] = None) raises -> NamedOutputs:
         """`attention_step` (the Python method attention_step): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32288,6 +32474,8 @@ struct Session(MojolearnModel, Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        keys.append(String("block"))
+        values.append(named_numbers(block))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 137, keys, values, arrays_, flags_, words_)
@@ -32514,7 +32702,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 143, keys, values, arrays_, flags_, words_)
 
-    def lm_rows(mut self, mut words_: List[Int64], *, batch_size: Optional[Int] = None, eos_token_id: Optional[Int] = None) raises -> NamedOutputs:
+    def lm_rows(mut self, mut words_: List[Int64], *, batch_size: Optional[Int] = None, eos_token_id: Optional[Value] = None) raises -> NamedOutputs:
         """`lm_rows` (the Python method lm_rows): a typed core admission. Outputs: rows (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32524,7 +32712,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(batch_size.value()))
         if eos_token_id:
             keys.append(String("eos_token_id"))
-            values.append(named_int(eos_token_id.value()))
+            values.append(eos_token_id.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 140, keys, values, arrays_, flags_, words_)
@@ -33049,7 +33237,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_text(path.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 28, keys, values, arrays_, String("Program"))
 
-    def load_partitioned(mut self, *, path: Optional[String] = None) raises -> Member:
+    def load_partitioned(mut self, *, path: Optional[String] = None, devices: Optional[List[Float64]] = None) raises -> Member:
         """`load_partitioned` (the Python method load_partitioned): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33057,9 +33245,12 @@ struct Session(MojolearnModel, Movable):
         if path:
             keys.append(String("path"))
             values.append(named_text(path.value()))
+        if devices:
+            keys.append(String("devices"))
+            values.append(named_numbers(devices.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 9, keys, values, arrays_, String("PartitionedProgram"))
 
-    def load_distributed(mut self, *, path: Optional[String] = None) raises -> Member:
+    def load_distributed(mut self, *, path: Optional[String] = None, devices: Optional[List[Float64]] = None) raises -> Member:
         """`load_distributed` (the Python method load_distributed): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33067,6 +33258,9 @@ struct Session(MojolearnModel, Movable):
         if path:
             keys.append(String("path"))
             values.append(named_text(path.value()))
+        if devices:
+            keys.append(String("devices"))
+            values.append(named_numbers(devices.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 10, keys, values, arrays_, String("DistributedProgram"))
 
     def save_state(mut self, *, path: Optional[String] = None, params: Optional[List[Int64]] = None, optimizer: Optional[Int] = None, seed: Seed = None, epoch: Optional[Int] = None, step: Optional[Int] = None) raises -> NamedOutputs:
@@ -33117,7 +33311,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
-    def load_weights(mut self, array_keys_: List[String], *, path: Optional[String] = None, source: Optional[String] = None) raises -> NamedOutputs:
+    def load_weights(mut self, array_keys_: List[String], *, path: Optional[String] = None, names: Optional[List[List[String]]] = None, source: Optional[String] = None) raises -> NamedOutputs:
         """`load_weights` (the Python method load_weights): a typed core admission. Outputs: handles (tensors)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33125,6 +33319,9 @@ struct Session(MojolearnModel, Movable):
         if path:
             keys.append(String("path"))
             values.append(named_text(path.value()))
+        if names:
+            keys.append(String("names"))
+            values.append(named_tuple_texts(names.value()))
         if source:
             keys.append(String("source"))
             values.append(named_text(source.value()))
@@ -33258,7 +33455,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 43, keys, values, arrays_, flags_, words_)
 
-    def load_optimizer_state(mut self, *, optimizer: Optional[Int] = None, param: Optional[Int] = None) raises -> NamedOutputs:
+    def load_optimizer_state(mut self, *, optimizer: Optional[Int] = None, param: Optional[Int] = None, state: Optional[Value] = None) raises -> NamedOutputs:
         """`load_optimizer_state` (the Python method load_optimizer_state): a typed core admission. Outputs: none."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33269,6 +33466,9 @@ struct Session(MojolearnModel, Movable):
         if param:
             keys.append(String("param"))
             values.append(named_int(param.value()))
+        if state:
+            keys.append(String("state"))
+            values.append(state.value().named())
         var flags_ = List[Bool]()
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
@@ -33389,7 +33589,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1192, keys, values, arrays_, flags_, words_)
 
-    def load_optimizer_state_dict(mut self, *, optimizer: Optional[Int] = None) raises -> NamedOutputs:
+    def load_optimizer_state_dict(mut self, *, optimizer: Optional[Int] = None, state_dict: Optional[Value] = None) raises -> NamedOutputs:
         """`load_optimizer_state_dict` (the Python method load_optimizer_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33397,6 +33597,9 @@ struct Session(MojolearnModel, Movable):
         if optimizer:
             keys.append(String("optimizer"))
             values.append(named_int(optimizer.value()))
+        if state_dict:
+            keys.append(String("state_dict"))
+            values.append(state_dict.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33477,7 +33680,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1116, keys, values, arrays_, flags_, words_)
 
-    def custom_op(mut self, mut words_: List[Int64], *, forward: Optional[Value] = None, backward: Optional[Value] = None, outputs: Optional[Int] = None) raises -> NamedOutputs:
+    def custom_op(mut self, mut words_: List[Int64], *, forward: Optional[Value] = None, backward: Optional[Value] = None, saved: Optional[List[Float64]] = None, outputs: Optional[Int] = None) raises -> NamedOutputs:
         """`custom_op` (the Python method custom_op): a typed core admission. Outputs: op (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33488,6 +33691,9 @@ struct Session(MojolearnModel, Movable):
         if backward:
             keys.append(String("backward"))
             values.append(backward.value().named())
+        if saved:
+            keys.append(String("saved"))
+            values.append(named_numbers(saved.value()))
         if outputs:
             keys.append(String("outputs"))
             values.append(named_int(outputs.value()))
@@ -33511,7 +33717,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1261, keys, values, arrays_, flags_, words_)
 
-    def interpolate(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, size: Optional[Int] = None, scale_factor: Optional[Float64] = None, mode: Optional[String] = None, align_corners: Optional[Value] = None, recompute_scale_factor: Optional[Value] = None, antialias: Optional[Bool] = None) raises -> NamedOutputs:
+    def interpolate(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, size: Optional[Value] = None, scale_factor: Optional[Value] = None, mode: Optional[String] = None, align_corners: Optional[Value] = None, recompute_scale_factor: Optional[Value] = None, antialias: Optional[Bool] = None) raises -> NamedOutputs:
         """`interpolate` (the Python method interpolate): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33521,10 +33727,10 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if size:
             keys.append(String("size"))
-            values.append(named_int(size.value()))
+            values.append(size.value().named())
         if scale_factor:
             keys.append(String("scale_factor"))
-            values.append(named_float(scale_factor.value()))
+            values.append(scale_factor.value().named())
         if mode:
             keys.append(String("mode"))
             values.append(named_text(mode.value()))
@@ -33571,7 +33777,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1152, keys, values, arrays_, flags_, words_)
 
-    def conv1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Value] = None, dilation: Optional[Int] = None, groups: Optional[Int] = None) raises -> NamedOutputs:
+    def conv1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Int] = None) raises -> NamedOutputs:
         """`conv1d` (the Python method conv1d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33587,13 +33793,13 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(bias.value()))
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
             values.append(padding.value().named())
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         if groups:
             keys.append(String("groups"))
             values.append(named_int(groups.value()))
@@ -33601,7 +33807,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1130, keys, values, arrays_, flags_, words_)
 
-    def conv3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Value] = None, dilation: Optional[Int] = None, groups: Optional[Int] = None) raises -> NamedOutputs:
+    def conv3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Int] = None) raises -> NamedOutputs:
         """`conv3d` (the Python method conv3d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33617,13 +33823,13 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(bias.value()))
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
             values.append(padding.value().named())
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         if groups:
             keys.append(String("groups"))
             values.append(named_int(groups.value()))
@@ -33631,7 +33837,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1132, keys, values, arrays_, flags_, words_)
 
-    def conv_transpose1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, output_padding: Optional[Int] = None, groups: Optional[Int] = None, dilation: Optional[Int] = None) raises -> NamedOutputs:
+    def conv_transpose1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, output_padding: Optional[Value] = None, groups: Optional[Int] = None, dilation: Optional[Value] = None) raises -> NamedOutputs:
         """`conv_transpose1d` (the Python method conv_transpose1d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33647,24 +33853,24 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(bias.value()))
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if output_padding:
             keys.append(String("output_padding"))
-            values.append(named_int(output_padding.value()))
+            values.append(output_padding.value().named())
         if groups:
             keys.append(String("groups"))
             values.append(named_int(groups.value()))
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1133, keys, values, arrays_, flags_, words_)
 
-    def conv_transpose2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, output_padding: Optional[Int] = None, groups: Optional[Int] = None, dilation: Optional[Int] = None) raises -> NamedOutputs:
+    def conv_transpose2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, output_padding: Optional[Value] = None, groups: Optional[Int] = None, dilation: Optional[Value] = None) raises -> NamedOutputs:
         """`conv_transpose2d` (the Python method conv_transpose2d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33680,24 +33886,24 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(bias.value()))
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if output_padding:
             keys.append(String("output_padding"))
-            values.append(named_int(output_padding.value()))
+            values.append(output_padding.value().named())
         if groups:
             keys.append(String("groups"))
             values.append(named_int(groups.value()))
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1134, keys, values, arrays_, flags_, words_)
 
-    def conv_transpose3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, output_padding: Optional[Int] = None, groups: Optional[Int] = None, dilation: Optional[Int] = None) raises -> NamedOutputs:
+    def conv_transpose3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, weight: Optional[Int] = None, bias: Optional[Int] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, output_padding: Optional[Value] = None, groups: Optional[Int] = None, dilation: Optional[Value] = None) raises -> NamedOutputs:
         """`conv_transpose3d` (the Python method conv_transpose3d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33713,24 +33919,24 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(bias.value()))
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if output_padding:
             keys.append(String("output_padding"))
-            values.append(named_int(output_padding.value()))
+            values.append(output_padding.value().named())
         if groups:
             keys.append(String("groups"))
             values.append(named_int(groups.value()))
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1135, keys, values, arrays_, flags_, words_)
 
-    def max_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, dilation: Optional[Int] = None, ceil_mode: Optional[Bool] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
+    def max_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, ceil_mode: Optional[Bool] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
         """`max_pool1d` (the Python method max_pool1d): a typed core admission. Outputs: result (tensor), indices (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33740,16 +33946,16 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if kernel_size:
             keys.append(String("kernel_size"))
-            values.append(named_int(kernel_size.value()))
+            values.append(kernel_size.value().named())
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         if ceil_mode:
             keys.append(String("ceil_mode"))
             values.append(named_bool(ceil_mode.value()))
@@ -33761,7 +33967,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1140, keys, values, arrays_, flags_, words_)
 
-    def avg_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, ceil_mode: Optional[Bool] = None, count_include_pad: Optional[Bool] = None) raises -> NamedOutputs:
+    def avg_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Optional[Bool] = None, count_include_pad: Optional[Bool] = None) raises -> NamedOutputs:
         """`avg_pool1d` (the Python method avg_pool1d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33771,13 +33977,13 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if kernel_size:
             keys.append(String("kernel_size"))
-            values.append(named_int(kernel_size.value()))
+            values.append(kernel_size.value().named())
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if ceil_mode:
             keys.append(String("ceil_mode"))
             values.append(named_bool(ceil_mode.value()))
@@ -33788,7 +33994,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1141, keys, values, arrays_, flags_, words_)
 
-    def max_pool3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, dilation: Optional[Int] = None, ceil_mode: Optional[Bool] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
+    def max_pool3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, ceil_mode: Optional[Bool] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
         """`max_pool3d` (the Python method max_pool3d): a typed core admission. Outputs: result (tensor), indices (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33798,16 +34004,16 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if kernel_size:
             keys.append(String("kernel_size"))
-            values.append(named_int(kernel_size.value()))
+            values.append(kernel_size.value().named())
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if dilation:
             keys.append(String("dilation"))
-            values.append(named_int(dilation.value()))
+            values.append(dilation.value().named())
         if ceil_mode:
             keys.append(String("ceil_mode"))
             values.append(named_bool(ceil_mode.value()))
@@ -33819,7 +34025,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1144, keys, values, arrays_, flags_, words_)
 
-    def avg_pool3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Int] = None, stride: Optional[Int] = None, padding: Optional[Int] = None, ceil_mode: Optional[Bool] = None, count_include_pad: Optional[Bool] = None, divisor_override: Optional[Int] = None) raises -> NamedOutputs:
+    def avg_pool3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, ceil_mode: Optional[Bool] = None, count_include_pad: Optional[Bool] = None, divisor_override: Optional[Int] = None) raises -> NamedOutputs:
         """`avg_pool3d` (the Python method avg_pool3d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33829,13 +34035,13 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if kernel_size:
             keys.append(String("kernel_size"))
-            values.append(named_int(kernel_size.value()))
+            values.append(kernel_size.value().named())
         if stride:
             keys.append(String("stride"))
-            values.append(named_int(stride.value()))
+            values.append(stride.value().named())
         if padding:
             keys.append(String("padding"))
-            values.append(named_int(padding.value()))
+            values.append(padding.value().named())
         if ceil_mode:
             keys.append(String("ceil_mode"))
             values.append(named_bool(ceil_mode.value()))
@@ -33849,7 +34055,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1145, keys, values, arrays_, flags_, words_)
 
-    def adaptive_avg_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Int] = None) raises -> NamedOutputs:
+    def adaptive_avg_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Value] = None) raises -> NamedOutputs:
         """`adaptive_avg_pool1d` (the Python method adaptive_avg_pool1d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33859,12 +34065,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if output_size:
             keys.append(String("output_size"))
-            values.append(named_int(output_size.value()))
+            values.append(output_size.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1147, keys, values, arrays_, flags_, words_)
 
-    def adaptive_avg_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Int] = None) raises -> NamedOutputs:
+    def adaptive_avg_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Value] = None) raises -> NamedOutputs:
         """`adaptive_avg_pool2d` (the Python method adaptive_avg_pool2d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33874,12 +34080,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if output_size:
             keys.append(String("output_size"))
-            values.append(named_int(output_size.value()))
+            values.append(output_size.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1142, keys, values, arrays_, flags_, words_)
 
-    def adaptive_avg_pool3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Int] = None) raises -> NamedOutputs:
+    def adaptive_avg_pool3d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Value] = None) raises -> NamedOutputs:
         """`adaptive_avg_pool3d` (the Python method adaptive_avg_pool3d): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33889,12 +34095,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if output_size:
             keys.append(String("output_size"))
-            values.append(named_int(output_size.value()))
+            values.append(output_size.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1146, keys, values, arrays_, flags_, words_)
 
-    def adaptive_max_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Int] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
+    def adaptive_max_pool1d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Value] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
         """`adaptive_max_pool1d` (the Python method adaptive_max_pool1d): a typed core admission. Outputs: result (tensor), indices (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33904,7 +34110,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if output_size:
             keys.append(String("output_size"))
-            values.append(named_int(output_size.value()))
+            values.append(output_size.value().named())
         if return_indices:
             keys.append(String("return_indices"))
             values.append(named_bool(return_indices.value()))
@@ -33913,7 +34119,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1148, keys, values, arrays_, flags_, words_)
 
-    def adaptive_max_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Int] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
+    def adaptive_max_pool2d(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, output_size: Optional[Value] = None, return_indices: Optional[Bool] = None) raises -> NamedOutputs:
         """`adaptive_max_pool2d` (the Python method adaptive_max_pool2d): a typed core admission. Outputs: result (tensor), indices (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33923,7 +34129,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if output_size:
             keys.append(String("output_size"))
-            values.append(named_int(output_size.value()))
+            values.append(output_size.value().named())
         if return_indices:
             keys.append(String("return_indices"))
             values.append(named_bool(return_indices.value()))
@@ -34008,7 +34214,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1183, keys, values, arrays_, flags_, words_)
 
-    def flip(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, dims: Optional[Int] = None) raises -> NamedOutputs:
+    def flip(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, dims: Optional[Value] = None) raises -> NamedOutputs:
         """`flip` (the Python method flip): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34018,7 +34224,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if dims:
             keys.append(String("dims"))
-            values.append(named_int(dims.value()))
+            values.append(dims.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1189, keys, values, arrays_, flags_, words_)
@@ -34095,7 +34301,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1403, keys, values, arrays_, flags_, words_)
 
-    def roll(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, shifts: Optional[Int] = None, dims: Optional[Int] = None) raises -> NamedOutputs:
+    def roll(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, shifts: Optional[Value] = None, dims: Optional[Value] = None) raises -> NamedOutputs:
         """`roll` (the Python method roll): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34105,15 +34311,15 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if shifts:
             keys.append(String("shifts"))
-            values.append(named_int(shifts.value()))
+            values.append(shifts.value().named())
         if dims:
             keys.append(String("dims"))
-            values.append(named_int(dims.value()))
+            values.append(dims.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1404, keys, values, arrays_, flags_, words_)
 
-    def tile(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, reps: Optional[Int] = None) raises -> NamedOutputs:
+    def tile(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, reps: Optional[Value] = None) raises -> NamedOutputs:
         """`tile` (the Python method tile): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34123,12 +34329,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if reps:
             keys.append(String("reps"))
-            values.append(named_int(reps.value()))
+            values.append(reps.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1405, keys, values, arrays_, flags_, words_)
 
-    def repeat(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, sizes: Optional[Int] = None) raises -> NamedOutputs:
+    def repeat(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, sizes: Optional[Value] = None) raises -> NamedOutputs:
         """`repeat` (the Python method repeat): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34138,7 +34344,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if sizes:
             keys.append(String("sizes"))
-            values.append(named_int(sizes.value()))
+            values.append(sizes.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 11405, keys, values, arrays_, flags_, words_)
@@ -34257,7 +34463,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1412, keys, values, arrays_, flags_, words_)
 
-    def min(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def min(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`min` (the Python method min): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34267,7 +34473,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if keepdims:
             keys.append(String("keepdims"))
             values.append(keepdims.value().named())
@@ -34296,7 +34502,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1414, keys, values, arrays_, flags_, words_)
 
-    def var_value(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, correction: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def var_value(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, correction: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`var_value` (the Python method var): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]. Its core name is `var`."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34306,7 +34512,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if correction:
             keys.append(String("correction"))
             values.append(named_int(correction.value()))
@@ -34317,7 +34523,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1415, keys, values, arrays_, flags_, words_)
 
-    def std(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, correction: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
+    def std(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Value] = None, correction: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
         """`std` (the Python method std): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34327,7 +34533,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(x.value()))
         if axis:
             keys.append(String("axis"))
-            values.append(named_int(axis.value()))
+            values.append(axis.value().named())
         if correction:
             keys.append(String("correction"))
             values.append(named_int(correction.value()))
@@ -34838,7 +35044,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1283, keys, values, arrays_, flags_, words_)
 
-    def fftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def fftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`fftn` (the Python method fftn): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34846,6 +35052,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34853,7 +35065,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1285, keys, values, arrays_, flags_, words_)
 
-    def ifftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def ifftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`ifftn` (the Python method ifftn): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34861,6 +35073,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34868,7 +35086,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1286, keys, values, arrays_, flags_, words_)
 
-    def rfftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def rfftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`rfftn` (the Python method rfftn): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34876,6 +35094,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34883,7 +35107,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1287, keys, values, arrays_, flags_, words_)
 
-    def irfftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def irfftn(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`irfftn` (the Python method irfftn): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34891,6 +35115,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34898,7 +35128,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1288, keys, values, arrays_, flags_, words_)
 
-    def fft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def fft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`fft2` (the Python method fft2): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34906,6 +35136,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34913,7 +35149,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 11285, keys, values, arrays_, flags_, words_)
 
-    def ifft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def ifft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`ifft2` (the Python method ifft2): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34921,6 +35157,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34928,7 +35170,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 11286, keys, values, arrays_, flags_, words_)
 
-    def rfft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def rfft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`rfft2` (the Python method rfft2): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34936,6 +35178,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -34943,7 +35191,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 11287, keys, values, arrays_, flags_, words_)
 
-    def irfft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, norm: Optional[String] = None) raises -> NamedOutputs:
+    def irfft2(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, s: Optional[List[Float64]] = None, dim: Optional[List[Float64]] = None, norm: Optional[String] = None) raises -> NamedOutputs:
         """`irfft2` (the Python method irfft2): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34951,6 +35199,12 @@ struct Session(MojolearnModel, Movable):
         if input:
             keys.append(String("input"))
             values.append(named_int(input.value()))
+        if s:
+            keys.append(String("s"))
+            values.append(named_numbers(s.value()))
+        if dim:
+            keys.append(String("dim"))
+            values.append(named_numbers(dim.value()))
         if norm:
             keys.append(String("norm"))
             values.append(named_text(norm.value()))
@@ -35108,7 +35362,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1164, keys, values, arrays_, flags_, words_)
 
-    def multi_head_attention(mut self, mut words_: List[Int64], *, query: Optional[Int] = None, key: Optional[Int] = None, value: Optional[Int] = None, num_heads: Optional[Int] = None, in_proj_weight: Optional[Int] = None, in_proj_bias: Optional[Int] = None, out_proj_weight: Optional[Int] = None, out_proj_bias: Optional[Int] = None, key_lengths: Optional[Int] = None, attn_mask: Optional[Int] = None, is_causal: Optional[Bool] = None, dropout_p: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def multi_head_attention(mut self, mut words_: List[Int64], *, query: Optional[Int] = None, key: Optional[Int] = None, value: Optional[Int] = None, num_heads: Optional[Int] = None, in_proj_weight: Optional[Value] = None, in_proj_bias: Optional[Value] = None, out_proj_weight: Optional[Int] = None, out_proj_bias: Optional[Int] = None, key_lengths: Optional[Int] = None, attn_mask: Optional[Int] = None, is_causal: Optional[Bool] = None, dropout_p: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`multi_head_attention` (the Python method multi_head_attention): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35127,10 +35381,10 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(num_heads.value()))
         if in_proj_weight:
             keys.append(String("in_proj_weight"))
-            values.append(named_int(in_proj_weight.value()))
+            values.append(in_proj_weight.value().named())
         if in_proj_bias:
             keys.append(String("in_proj_bias"))
-            values.append(named_int(in_proj_bias.value()))
+            values.append(in_proj_bias.value().named())
         if out_proj_weight:
             keys.append(String("out_proj_weight"))
             values.append(named_int(out_proj_weight.value()))
@@ -35387,14 +35641,14 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1174, keys, values, arrays_, flags_, words_)
 
-    def nn_conv(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, src: Optional[Int] = None, dst: Optional[Int] = None, weight: Optional[Int] = None, aggr: Optional[String] = None, root_weight: Optional[Int] = None, bias: Optional[Int] = None) raises -> NamedOutputs:
+    def nn_conv(mut self, mut words_: List[Int64], *, x: Optional[Value] = None, src: Optional[Int] = None, dst: Optional[Int] = None, weight: Optional[Int] = None, aggr: Optional[String] = None, root_weight: Optional[Int] = None, bias: Optional[Int] = None) raises -> NamedOutputs:
         """`nn_conv` (the Python method nn_conv): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         if x:
             keys.append(String("x"))
-            values.append(named_int(x.value()))
+            values.append(x.value().named())
         if src:
             keys.append(String("src"))
             values.append(named_int(src.value()))
@@ -35417,7 +35671,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1300, keys, values, arrays_, flags_, words_)
 
-    def dmpnn(mut self, mut words_: List[Int64], *, atom_features: Optional[Int] = None, bond_features: Optional[Int] = None, src: Optional[Int] = None, dst: Optional[Int] = None, rev: Optional[Int] = None, batch: Optional[Int] = None, num_molecules: Optional[Int] = None, W_i: Optional[Int] = None, W_h: Optional[Int] = None, W_o: Optional[Int] = None, b_o: Optional[Int] = None, b_i: Optional[Int] = None, b_h: Optional[Int] = None, depth: Optional[Int] = None, activation: Optional[String] = None, aggregation: Optional[String] = None, aggregation_norm: Optional[Float64] = None, atom_messages: Optional[Bool] = None, undirected: Optional[Bool] = None, dropout: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None, ffn_activation: Optional[String] = None, V_d: Optional[Int] = None, W_d: Optional[Int] = None, b_d: Optional[Int] = None, X_d: Optional[Int] = None, batch_norm: Optional[Bool] = None, ffn_dropout: Optional[Float64] = None, bn_weight: Optional[Int] = None, bn_bias: Optional[Int] = None, bn_running_mean: Optional[Int] = None, bn_running_var: Optional[Int] = None, bn_momentum: Optional[Float64] = None, bn_eps: Optional[Float64] = None) raises -> NamedOutputs:
+    def dmpnn(mut self, mut words_: List[Int64], *, atom_features: Optional[Int] = None, bond_features: Optional[Int] = None, src: Optional[Int] = None, dst: Optional[Int] = None, rev: Optional[Int] = None, batch: Optional[Int] = None, num_molecules: Optional[Int] = None, W_i: Optional[Int] = None, W_h: Optional[Int] = None, W_o: Optional[Int] = None, b_o: Optional[Int] = None, b_i: Optional[Int] = None, b_h: Optional[Int] = None, depth: Optional[Int] = None, activation: Optional[String] = None, aggregation: Optional[String] = None, aggregation_norm: Optional[Float64] = None, atom_messages: Optional[Bool] = None, undirected: Optional[Bool] = None, dropout: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None, ffn: Optional[Value] = None, ffn_activation: Optional[String] = None, V_d: Optional[Int] = None, W_d: Optional[Int] = None, b_d: Optional[Int] = None, X_d: Optional[Int] = None, batch_norm: Optional[Bool] = None, ffn_dropout: Optional[Float64] = None, bn_weight: Optional[Int] = None, bn_bias: Optional[Int] = None, bn_running_mean: Optional[Int] = None, bn_running_var: Optional[Int] = None, bn_momentum: Optional[Float64] = None, bn_eps: Optional[Float64] = None) raises -> NamedOutputs:
         """`dmpnn` (the Python method dmpnn): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35491,6 +35745,9 @@ struct Session(MojolearnModel, Movable):
         if counter:
             keys.append(String("counter"))
             values.append(named_int(counter.value()))
+        if ffn:
+            keys.append(String("ffn"))
+            values.append(ffn.value().named())
         if ffn_activation:
             keys.append(String("ffn_activation"))
             values.append(named_text(ffn_activation.value()))
@@ -35534,7 +35791,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1301, keys, values, arrays_, flags_, words_)
 
-    def mesh_block(mut self, mut words_: List[Int64], *, grid_nodes: Optional[Int] = None, mesh_nodes: Optional[Int] = None, weights: Optional[List[Int64]] = None, activation: Optional[String] = None, eps: Optional[Float64] = None, gnn_msg_steps: Optional[Int] = None) raises -> NamedOutputs:
+    def mesh_block(mut self, mut words_: List[Int64], grid2mesh: List[Float64], mesh: List[Float64], mesh2grid: List[Float64], *, grid_nodes: Optional[Int] = None, mesh_nodes: Optional[Int] = None, weights: Optional[List[Int64]] = None, activation: Optional[String] = None, eps: Optional[Float64] = None, gnn_msg_steps: Optional[Int] = None) raises -> NamedOutputs:
         """`mesh_block` (the Python method mesh_block): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35545,6 +35802,12 @@ struct Session(MojolearnModel, Movable):
         if mesh_nodes:
             keys.append(String("mesh_nodes"))
             values.append(named_int(mesh_nodes.value()))
+        keys.append(String("grid2mesh"))
+        values.append(named_numbers(grid2mesh))
+        keys.append(String("mesh"))
+        values.append(named_numbers(mesh))
+        keys.append(String("mesh2grid"))
+        values.append(named_numbers(mesh2grid))
         if weights:
             keys.append(String("weights"))
             values.append(named_tensors(weights.value()))
@@ -35783,7 +36046,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
-    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35795,7 +36058,7 @@ struct Program(MojolearnModel, Movable):
             values.append(named_int(optimizer.value()))
         if parameters:
             keys.append(String("parameters"))
-            values.append(named_int(parameters.value()))
+            values.append(parameters.value().named())
         if loss:
             keys.append(String("loss"))
             values.append(named_text(loss.value()))
@@ -35856,7 +36119,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
 
-    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
+    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
         """`fit_if` (the Python method fit_if): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35874,7 +36137,7 @@ struct Program(MojolearnModel, Movable):
             values.append(named_int(optimizer.value()))
         if parameters:
             keys.append(String("parameters"))
-            values.append(named_int(parameters.value()))
+            values.append(parameters.value().named())
         if loss:
             keys.append(String("loss"))
             values.append(named_text(loss.value()))
@@ -35908,11 +36171,14 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2010, keys, values, arrays_, flags_, words_)
 
-    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
+    def partition(mut self, *, devices: Optional[List[Float64]] = None, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, parameters: Optional[List[Float64]] = None, seed: Seed = None) raises -> Member:
         """`partition` (the Python method partition): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if devices:
+            keys.append(String("devices"))
+            values.append(named_numbers(devices.value()))
         if stages:
             keys.append(String("stages"))
             values.append(named_int(stages.value()))
@@ -35925,22 +36191,31 @@ struct Program(MojolearnModel, Movable):
         if optimizer:
             keys.append(String("optimizer"))
             values.append(named_int(optimizer.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_numbers(parameters.value()))
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
 
-    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
+    def distribute(mut self, *, devices: Optional[List[Float64]] = None, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, parameters: Optional[List[Float64]] = None, seed: Seed = None) raises -> Member:
         """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if devices:
+            keys.append(String("devices"))
+            values.append(named_numbers(devices.value()))
         if logical_shards:
             keys.append(String("logical_shards"))
             values.append(named_int(logical_shards.value()))
         if optimizer:
             keys.append(String("optimizer"))
             values.append(named_int(optimizer.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_numbers(parameters.value()))
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
@@ -36339,7 +36614,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
-    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36351,7 +36626,7 @@ struct ImportedProgram(MojolearnModel, Movable):
             values.append(named_int(optimizer.value()))
         if parameters:
             keys.append(String("parameters"))
-            values.append(named_int(parameters.value()))
+            values.append(parameters.value().named())
         if loss:
             keys.append(String("loss"))
             values.append(named_text(loss.value()))
@@ -36412,7 +36687,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
 
-    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
+    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
         """`fit_if` (the Python method fit_if): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36430,7 +36705,7 @@ struct ImportedProgram(MojolearnModel, Movable):
             values.append(named_int(optimizer.value()))
         if parameters:
             keys.append(String("parameters"))
-            values.append(named_int(parameters.value()))
+            values.append(parameters.value().named())
         if loss:
             keys.append(String("loss"))
             values.append(named_text(loss.value()))
@@ -36464,11 +36739,14 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2010, keys, values, arrays_, flags_, words_)
 
-    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
+    def partition(mut self, *, devices: Optional[List[Float64]] = None, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, parameters: Optional[List[Float64]] = None, seed: Seed = None) raises -> Member:
         """`partition` (the Python method partition): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if devices:
+            keys.append(String("devices"))
+            values.append(named_numbers(devices.value()))
         if stages:
             keys.append(String("stages"))
             values.append(named_int(stages.value()))
@@ -36481,22 +36759,31 @@ struct ImportedProgram(MojolearnModel, Movable):
         if optimizer:
             keys.append(String("optimizer"))
             values.append(named_int(optimizer.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_numbers(parameters.value()))
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
 
-    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
+    def distribute(mut self, *, devices: Optional[List[Float64]] = None, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, parameters: Optional[List[Float64]] = None, seed: Seed = None) raises -> Member:
         """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if devices:
+            keys.append(String("devices"))
+            values.append(named_numbers(devices.value()))
         if logical_shards:
             keys.append(String("logical_shards"))
             values.append(named_int(logical_shards.value()))
         if optimizer:
             keys.append(String("optimizer"))
             values.append(named_int(optimizer.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_numbers(parameters.value()))
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
@@ -36776,7 +37063,7 @@ struct DistributedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2202, keys, values, arrays_, flags_, words_)
 
-    def join(mut self, *, address: Optional[String] = None, shards: Optional[Int] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+    def join(mut self, *, address: Optional[String] = None, shards: Optional[Value] = None, name: Optional[String] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
         """`join` (the Python method join): a typed core admission. Outputs: none."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36786,7 +37073,7 @@ struct DistributedProgram(MojolearnModel, Movable):
             values.append(named_text(address.value()))
         if shards:
             keys.append(String("shards"))
-            values.append(named_int(shards.value()))
+            values.append(shards.value().named())
         if name:
             keys.append(String("name"))
             values.append(named_text(name.value()))
@@ -37180,14 +37467,14 @@ struct BatchSource(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2100, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, *, state: Optional[String] = None) raises -> NamedOutputs:
+    def load_state_dict(mut self, *, state: Optional[Value] = None) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         if state:
             keys.append(String("state"))
-            values.append(named_text(state.value()))
+            values.append(state.value().named())
         var flags_ = List[Bool]()
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2101, keys, values, arrays_, flags_, words_)
@@ -37554,14 +37841,14 @@ struct Pipeline(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, steps: Optional[Value] = None, *, transform_input: Optional[List[Float64]] = None, memory: Optional[String] = None, verbose: Bool = False) raises:
+    def __init__(out self, steps: Optional[Value] = None, *, transform_input: Optional[List[String]] = None, memory: Optional[String] = None, verbose: Bool = False) raises:
         """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: steps=None, transform_input=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if steps:
             put(keys, values, "steps", steps.value().named())
         if transform_input:
-            put(keys, values, "transform_input", named_numbers(transform_input.value()))
+            put(keys, values, "transform_input", named_texts(transform_input.value()))
         put(keys, values, "memory", named_opt_text(memory))
         put(keys, values, "verbose", named_bool(verbose))
         self.member = Member(String("Pipeline"), keys^, values^)
@@ -40093,7 +40380,7 @@ struct RandomStream(MojolearnModel, Movable):
             values.append(size.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 7, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def integers(mut self, *, low: Optional[Int] = None, high: Optional[Int] = None, size: Optional[Value] = None, endpoint: Optional[Bool] = None) raises -> NamedOutputs:
+    def integers(mut self, *, low: Optional[Int] = None, high: Optional[Int] = None, size: Optional[Value] = None, dtype: Optional[Value] = None, endpoint: Optional[Bool] = None) raises -> NamedOutputs:
         """`integers` (the Python method integers) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -40106,6 +40393,9 @@ struct RandomStream(MojolearnModel, Movable):
         if size:
             keys.append(String("size"))
             values.append(size.value().named())
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(dtype.value().named())
         if endpoint:
             keys.append(String("endpoint"))
             values.append(named_bool(endpoint.value()))
@@ -40524,8 +40814,8 @@ struct make_scorer(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, score_func: Optional[Value] = None, *, response_method: Optional[Value] = None, greater_is_better: Bool = True, average: Optional[String] = None, multi_class: Optional[Value] = None, normalize: Optional[Value] = None, k: Optional[Value] = None, zero_division: Optional[Value] = None, beta: Optional[Value] = None, pos_label: Optional[Value] = None, numeric_mode: Optional[String] = None, sample_weight: Optional[List[Float64]] = None, sample_weight_cols: Int = 0, multioutput: Optional[Value] = None, alpha: Optional[Value] = None, power: Optional[Value] = None, force_finite: Optional[Value] = None, scale_by_half: Optional[Value] = None, adjusted: Optional[Value] = None, weights: Optional[String] = None, replace_undefined_by: Optional[Value] = None) raises:
-        """Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: score_func=None, response_method='predict', multi_class=None, normalize=None, k=None, zero_division=None, beta=None, pos_label=None, sample_weight=None, multioutput=None, alpha=None, power=None, force_finite=None, scale_by_half=None, adjusted=None, replace_undefined_by=None; `Value.none()` is Python's None)."""
+    def __init__(out self, score_func: Optional[Value] = None, *, response_method: Optional[Value] = None, greater_is_better: Bool = True, average: Optional[String] = None, multi_class: Optional[Value] = None, normalize: Optional[Value] = None, k: Optional[Value] = None, zero_division: Optional[Value] = None, beta: Optional[Value] = None, pos_label: Optional[Value] = None, numeric_mode: Optional[String] = None, sample_weight: Optional[List[Float64]] = None, sample_weight_cols: Int = 0, labels: Optional[Value] = None, multioutput: Optional[Value] = None, alpha: Optional[Value] = None, power: Optional[Value] = None, force_finite: Optional[Value] = None, scale_by_half: Optional[Value] = None, adjusted: Optional[Value] = None, weights: Optional[String] = None, replace_undefined_by: Optional[Value] = None) raises:
+        """Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: score_func=None, response_method='predict', multi_class=None, normalize=None, k=None, zero_division=None, beta=None, pos_label=None, sample_weight=None, labels=None, multioutput=None, alpha=None, power=None, force_finite=None, scale_by_half=None, adjusted=None, replace_undefined_by=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if score_func:
@@ -40549,6 +40839,8 @@ struct make_scorer(MojolearnModel, Movable):
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         if sample_weight:
             put(keys, values, "sample_weight", named_array(sample_weight.value(), sample_weight_cols))
+        if labels:
+            put(keys, values, "labels", labels.value().named())
         if multioutput:
             put(keys, values, "multioutput", multioutput.value().named())
         if alpha:
@@ -40796,16 +41088,22 @@ struct CategoricalHMM(MojolearnModel, Movable):
         """`predict_proba`: X -> F64[n,k]. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score_samples` (the Python method score_samples) through the core's call_named: its number."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if lengths:
+            keys.append(String("lengths"))
+            values.append(named_numbers(lengths.value()))
         return Float64(self.member.call_named(MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).value)
 
-    def decode(mut self, x: List[Float32], rows: Int, cols: Int, *, algorithm: Optional[String] = None) raises -> Float64:
+    def decode(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None, algorithm: Optional[String] = None) raises -> Float64:
         """`decode` (the Python method decode) through the core's call_named: its number."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if lengths:
+            keys.append(String("lengths"))
+            values.append(named_numbers(lengths.value()))
         if algorithm:
             keys.append(String("algorithm"))
             values.append(named_text(algorithm.value()))
@@ -40907,16 +41205,22 @@ struct GaussianHMM(MojolearnModel, Movable):
         """`predict_proba`: X -> F64[n,k]. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score_samples` (the Python method score_samples) through the core's call_named: its number."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if lengths:
+            keys.append(String("lengths"))
+            values.append(named_numbers(lengths.value()))
         return Float64(self.member.call_named(MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).value)
 
-    def decode(mut self, x: List[Float32], rows: Int, cols: Int, *, algorithm: Optional[String] = None) raises -> Float64:
+    def decode(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None, algorithm: Optional[String] = None) raises -> Float64:
         """`decode` (the Python method decode) through the core's call_named: its number."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if lengths:
+            keys.append(String("lengths"))
+            values.append(named_numbers(lengths.value()))
         if algorithm:
             keys.append(String("algorithm"))
             values.append(named_text(algorithm.value()))
@@ -42686,13 +42990,16 @@ struct WaveletPacket(MojolearnModel, Movable):
             values.append(named_bool(update.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 82, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def set_item(mut self, *, path: Optional[String] = None) raises -> NamedOutputs:
+    def set_item(mut self, *, path: Optional[String] = None, data: Optional[Value] = None) raises -> NamedOutputs:
         """`set_item` (the Python method __setitem__) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if path:
             keys.append(String("path"))
             values.append(named_text(path.value()))
+        if data:
+            keys.append(String("data"))
+            values.append(data.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 83, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def maxlevel(self) raises -> Int:
@@ -43302,10 +43609,12 @@ struct PredefinedSplit(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, device: Optional[String] = None) raises:
-        """Cross-validator with user-defined folds (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, test_fold: Optional[Value] = None, *, device: Optional[String] = None) raises:
+        """Cross-validator with user-defined folds (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: test_fold=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if test_fold:
+            put(keys, values, "test_fold", test_fold.value().named())
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("PredefinedSplit"), keys^, values^)
 
@@ -43334,10 +43643,12 @@ struct _IterableCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, device: Optional[String] = None) raises:
-        """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, cv: Optional[Value] = None, *, device: Optional[String] = None) raises:
+        """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if cv:
+            put(keys, values, "cv", cv.value().named())
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("_IterableCV"), keys^, values^)
 
@@ -43783,10 +44094,16 @@ struct KalmanFilter(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def filter_information(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def filter_information(mut self, x: List[Float32], rows: Int, cols: Int, *, initial_information_vector: Optional[Value] = None, initial_information_matrix: Optional[Value] = None) raises -> NamedOutputs:
         """`filter_information` (the Python method filter_information) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if initial_information_vector:
+            keys.append(String("initial_information_vector"))
+            values.append(initial_information_vector.value().named())
+        if initial_information_matrix:
+            keys.append(String("initial_information_matrix"))
+            values.append(initial_information_matrix.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 3, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -43926,7 +44243,7 @@ struct UnobservedComponents(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, endog: List[Float64], endog_cols: Int, level: Optional[Value] = None, trend: Bool = False, seasonal: Optional[Int] = None, freq_seasonal: Optional[List[Float64]] = None, cycle: Bool = False, autoregressive: Optional[Int] = None, exog: Optional[List[Float64]] = None, exog_cols: Int = 0, irregular: Bool = False, stochastic_level: Bool = False, stochastic_trend: Bool = False, stochastic_seasonal: Bool = True, stochastic_freq_seasonal: Optional[List[Float64]] = None, stochastic_cycle: Bool = False, damped_cycle: Bool = False, cycle_period_bounds: Optional[Value] = None, mle_regression: Bool = True, use_exact_diffuse: Bool = False, *, device: Optional[String] = None) raises:
+    def __init__(out self, endog: List[Float64], endog_cols: Int, level: Optional[Value] = None, trend: Bool = False, seasonal: Optional[Int] = None, freq_seasonal: Optional[Value] = None, cycle: Bool = False, autoregressive: Optional[Int] = None, exog: Optional[List[Float64]] = None, exog_cols: Int = 0, irregular: Bool = False, stochastic_level: Bool = False, stochastic_trend: Bool = False, stochastic_seasonal: Bool = True, stochastic_freq_seasonal: Optional[Value] = None, stochastic_cycle: Bool = False, damped_cycle: Bool = False, cycle_period_bounds: Optional[Value] = None, mle_regression: Bool = True, use_exact_diffuse: Bool = False, *, device: Optional[String] = None) raises:
         """Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: level=False, freq_seasonal=None, exog=None, stochastic_freq_seasonal=None, cycle_period_bounds=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43936,7 +44253,7 @@ struct UnobservedComponents(MojolearnModel, Movable):
         put(keys, values, "trend", named_bool(trend))
         put(keys, values, "seasonal", named_opt_int(seasonal))
         if freq_seasonal:
-            put(keys, values, "freq_seasonal", named_numbers(freq_seasonal.value()))
+            put(keys, values, "freq_seasonal", freq_seasonal.value().named())
         put(keys, values, "cycle", named_bool(cycle))
         put(keys, values, "autoregressive", named_opt_int(autoregressive))
         if exog:
@@ -43946,7 +44263,7 @@ struct UnobservedComponents(MojolearnModel, Movable):
         put(keys, values, "stochastic_trend", named_bool(stochastic_trend))
         put(keys, values, "stochastic_seasonal", named_bool(stochastic_seasonal))
         if stochastic_freq_seasonal:
-            put(keys, values, "stochastic_freq_seasonal", named_numbers(stochastic_freq_seasonal.value()))
+            put(keys, values, "stochastic_freq_seasonal", stochastic_freq_seasonal.value().named())
         put(keys, values, "stochastic_cycle", named_bool(stochastic_cycle))
         put(keys, values, "damped_cycle", named_bool(damped_cycle))
         if cycle_period_bounds:
@@ -44288,7 +44605,7 @@ struct CoxPHFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, strata: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None, cluster: Optional[List[Float64]] = None, robust: Optional[Bool] = None, initial_point: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, show_progress: Optional[Bool] = None, batch_mode: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, strata: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None, cluster: Optional[List[Float64]] = None, robust: Optional[Bool] = None, initial_point: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, fit_options: Optional[Value] = None, show_progress: Optional[Bool] = None, batch_mode: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `strata` (default null): Stratum label of each subject; give strata here or to the constructor, not both; `weights` (default null): Positive weight of each subject; `cluster` (default null): Cluster label of each subject: the robust variance with the score residuals summed within clusters; `robust` (default false): Use the robust (sandwich) variance; `initial_point` (default null): Starting coefficients on the standardized covariates (zeros when None); `timeline` (default null): Times at which predictions are reported (sorted); None uses the unique durations; `entry` (default null): Time each subject entered the study (left truncation): at risk on (entry, duration]; `fit_options` (default null): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations; `show_progress` (default false): Must be False; read iterations_ and converged_ after the fit; `batch_mode` (default null): Accepted for lifelines compatibility and fixed: every value gives the same fit."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -44316,6 +44633,9 @@ struct CoxPHFitter(MojolearnModel, Movable):
         if entry:
             fit_keys.append(String("entry"))
             fit_values.append(named_array(entry.value(), 0))
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         if show_progress:
             fit_keys.append(String("show_progress"))
             fit_values.append(named_bool(show_progress.value()))
@@ -44324,55 +44644,76 @@ struct CoxPHFitter(MojolearnModel, Movable):
             fit_values.append(batch_mode.value().named())
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict_partial_hazard(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def predict_partial_hazard(mut self, x: List[Float32], rows: Int, cols: Int, *, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_partial_hazard` (the Python method predict_partial_hazard) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict_log_partial_hazard(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def predict_log_partial_hazard(mut self, x: List[Float32], rows: Int, cols: Int, *, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_log_partial_hazard` (the Python method predict_log_partial_hazard) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict_cumulative_hazard(mut self, x: List[Float32], rows: Int, cols: Int, *, times: Optional[Float64] = None) raises -> NamedOutputs:
+    def predict_cumulative_hazard(mut self, x: List[Float32], rows: Int, cols: Int, *, times: Optional[Float64] = None, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_cumulative_hazard` (the Python method predict_cumulative_hazard) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if times:
             keys.append(String("times"))
             values.append(named_float(times.value()))
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict_survival_function(mut self, x: List[Float32], rows: Int, cols: Int, *, times: Optional[Float64] = None) raises -> NamedOutputs:
+    def predict_survival_function(mut self, x: List[Float32], rows: Int, cols: Int, *, times: Optional[Float64] = None, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_survival_function` (the Python method predict_survival_function) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if times:
             keys.append(String("times"))
             values.append(named_float(times.value()))
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 3, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict_median(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def predict_median(mut self, x: List[Float32], rows: Int, cols: Int, *, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_median` (the Python method predict_median) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict_percentile(mut self, x: List[Float32], rows: Int, cols: Int, *, p: Optional[Float64] = None) raises -> NamedOutputs:
+    def predict_percentile(mut self, x: List[Float32], rows: Int, cols: Int, *, p: Optional[Float64] = None, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_percentile` (the Python method predict_percentile) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if p:
             keys.append(String("p"))
             values.append(named_float(p.value()))
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def predict_expectation(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def predict_expectation(mut self, x: List[Float32], rows: Int, cols: Int, *, strata: Optional[Value] = None) raises -> NamedOutputs:
         """`predict_expectation` (the Python method predict_expectation) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if strata:
+            keys.append(String("strata"))
+            values.append(strata.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 6, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def log_likelihood_ratio_test(mut self) raises -> NamedOutputs:
@@ -44649,7 +44990,7 @@ struct FineGrayFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, event_of_interest: Optional[Int] = None, *, weights: Optional[List[Float64]] = None, robust: Optional[Bool] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, event_of_interest: Optional[Int] = None, *, weights: Optional[List[Float64]] = None, robust: Optional[Bool] = None, fit_options: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Fit the Fine-Gray subdistribution hazards model for the cause `event_of_interest`: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), with optional case `weights` and `robust` sandwich standard errors. Subjects who had a competing event stay in the risk set with censoring weights. Sets params_, standard_errors_, the baseline cumulative subdistribution hazard and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers); `event_of_interest` (required): The cause to model; it must be one of the codes in event_observed; `weights` (default null): Positive weight of each subject; `robust` (default true): Standard errors from the sandwich estimate with each subject's rows as one cluster; `fit_options` (default null): step_size, precision, r_precision and max_steps of the iterations, as in CoxPHFitter."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -44665,6 +45006,9 @@ struct FineGrayFitter(MojolearnModel, Movable):
         if robust:
             fit_keys.append(String("robust"))
             fit_values.append(named_bool(robust.value()))
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_cumulative_incidence(mut self, x: List[Float32], rows: Int, cols: Int, *, times: Optional[Float64] = None) raises -> NamedOutputs:
@@ -44828,7 +45172,7 @@ struct CauseSpecificCoxFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, robust: Optional[Bool] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, robust: Optional[Bool] = None, fit_options: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Fit one Cox proportional hazards model per cause: covariates X (one row per subject), `durations` and `event_observed` (0 censored, k for an event of cause k), each cause's model treating the other causes' events as censored. Takes optional case `weights`, left-truncation `entry` times and `robust` sandwich variances. Sets causes_ and the per-cause models, and returns the fitter. Keywords: `event_observed` (required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers); `weights` (default null): Positive weight of each subject; `entry` (default null): Time each subject entered the study (left truncation); each before its duration; `robust` (default false): Use the robust (sandwich) variance in every model; `fit_options` (default null): As in CoxPHFitter.fit."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -44844,6 +45188,9 @@ struct CauseSpecificCoxFitter(MojolearnModel, Movable):
         if robust:
             fit_keys.append(String("robust"))
             fit_values.append(named_bool(robust.value()))
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_cumulative_incidence(mut self, x: List[Float32], rows: Int, cols: Int, *, times: Optional[Float64] = None, event_of_interest: Optional[Int] = None) raises -> NamedOutputs:
@@ -44923,7 +45270,7 @@ struct WeibullAFTFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None): the scale parameter has an intercept only; `fit_options` (default null): precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -44936,6 +45283,9 @@ struct WeibullAFTFitter(MojolearnModel, Movable):
         if ancillary:
             fit_keys.append(String("ancillary"))
             fit_values.append(ancillary.value().named())
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
@@ -45085,7 +45435,7 @@ struct ExponentialAFTFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None); `fit_options` (default null): precision, r_precision and max_steps of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -45098,6 +45448,9 @@ struct ExponentialAFTFitter(MojolearnModel, Movable):
         if ancillary:
             fit_keys.append(String("ancillary"))
             fit_values.append(ancillary.value().named())
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
@@ -45247,7 +45600,7 @@ struct LogNormalAFTFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None); `fit_options` (default null): precision, r_precision and max_steps of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -45260,6 +45613,9 @@ struct LogNormalAFTFitter(MojolearnModel, Movable):
         if ancillary:
             fit_keys.append(String("ancillary"))
             fit_values.append(ancillary.value().named())
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
@@ -45409,7 +45765,7 @@ struct LogLogisticAFTFitter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, fit_options: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self. Fit the accelerated failure time model by maximum likelihood: covariates X (one row per subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0 right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary` must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; `weights` (default null): Positive weight of each subject; `ancillary` (default false): Must be False (or None); `fit_options` (default null): precision, r_precision and max_steps of the Newton iterations; `initial_point` (default null): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -45422,6 +45778,9 @@ struct LogLogisticAFTFitter(MojolearnModel, Movable):
         if ancillary:
             fit_keys.append(String("ancillary"))
             fit_values.append(ancillary.value().named())
+        if fit_options:
+            fit_keys.append(String("fit_options"))
+            fit_values.append(fit_options.value().named())
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
@@ -47772,14 +48131,16 @@ struct FactorAnalysis(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
+    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, noise_variance_init: Optional[Value] = None, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: noise_variance_init=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_components", named_opt_int(n_components))
         put(keys, values, "tol", named_float(tol))
         put(keys, values, "copy", named_bool(copy))
         put(keys, values, "max_iter", named_int(max_iter))
+        if noise_variance_init:
+            put(keys, values, "noise_variance_init", noise_variance_init.value().named())
         put(keys, values, "svd_method", named_text(svd_method))
         put(keys, values, "iterated_power", named_int(iterated_power))
         put(keys, values, "rotation", named_opt_text(rotation))
@@ -49029,13 +49390,16 @@ struct AlternatingLeastSquares(MojolearnModel, Movable):
             fit_values.append(named_bool(show_progress.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def recommend(mut self, *, userid: Optional[Int] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, filter_items: Optional[Value] = None) raises -> NamedOutputs:
+    def recommend(mut self, *, userid: Optional[Int] = None, user_items: Optional[Value] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, filter_items: Optional[Value] = None) raises -> NamedOutputs:
         """`recommend` (the Python method recommend) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if userid:
             keys.append(String("userid"))
             values.append(named_int(userid.value()))
+        if user_items:
+            keys.append(String("user_items"))
+            values.append(user_items.value().named())
         if N:
             keys.append(String("N"))
             values.append(named_int(N.value()))

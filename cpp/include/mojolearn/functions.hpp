@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(956269862765834048LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(995309779197692004LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3368,7 +3368,7 @@ namespace h5ad {
 /// The parameters of read_h5ad (Python's names); a field left unset is not sent: the core's default applies.
 struct read_h5ad_params {
     std::optional<Value> path;  ///< str, required: The .h5ad file.
-    std::optional<Value> keys;  ///< list of numbers or None, default None: The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members.
+    std::optional<Value> keys;  ///< list of texts (Value::texts) or None, default None: The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members.
     detail::Pack pack() const { return detail::pack_fields<read_h5ad_params>(*this, false, {{"path", &read_h5ad_params::path}, {"keys", &read_h5ad_params::keys}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -8583,7 +8583,7 @@ namespace ops {
 struct gradcheck_params {
     std::optional<Value> forward;  ///< estimator, required: The forward Program, as passed to Session.custom_op.
     std::optional<Value> backward;  ///< estimator, required: The backward Program, as passed to Session.custom_op.
-    std::optional<Value> saved;  ///< list of numbers, default (): As in Session.custom_op: the forward outputs kept for the backward.
+    std::optional<Value> saved;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer), default (): As in Session.custom_op: the forward outputs kept for the backward.
     std::optional<Value> outputs;  ///< int or None, default None: As in Session.custom_op: how many of the forward's outputs the operation returns (None: all).
     std::optional<Value> expected;  ///< estimator or None, default None: (x_0, ..., x_{n-1}, grad_y_0, ..., grad_y_{m-1}) -> (grad_x, ...): the rule you intend, compared elementwise; None checks against the finite difference.
     std::optional<Value> eps;  ///< float, default 0.005: The finite-difference step; it must be positive.
@@ -10128,7 +10128,7 @@ namespace parallel_training {
 /// The parameters of ordered_sum_gradients (Python's names); a field left unset is not sent: the core's default applies.
 struct ordered_sum_gradients_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column; every column returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    std::optional<Value> shard_tensors;  ///< list of numbers or None, default None: The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor.
+    std::optional<Value> shard_tensors;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor.
     detail::Pack pack() const { return detail::pack_fields<ordered_sum_gradients_params>(*this, false, {{"device", &ordered_sum_gradients_params::device}, {"shard_tensors", &ordered_sum_gradients_params::shard_tensors}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -10351,7 +10351,7 @@ namespace pharmacometrics {
 struct simulate_params {
     std::optional<Value> model;  ///< str, default 'linear': 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral'.
     std::optional<Value> route;  ///< str, default 'iv': 'iv' or 'oral' (three-compartment models).
-    std::optional<Value> terms;  ///< list of numbers, default None: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's ().
+    std::optional<Value> terms;  ///< list of texts (Value::texts), default None: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's ().
     std::optional<Value> method;  ///< str or None, default None: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method.
     std::optional<Value> rtol;  ///< float, default 0.001: Relative tolerance, positive.
     std::optional<Value> atol;  ///< float, default 1e-06: Absolute tolerance, non-negative.
@@ -12596,12 +12596,12 @@ struct csd_array_multitaper_params {
     std::optional<Value> fmax;  ///< float, default inf: The highest frequency kept (default: all).
     std::optional<Value> tmin;  ///< float or None, default None: The start of the time window in seconds (None: the first sample).
     std::optional<Value> tmax;  ///< float or None, default None: The end of the time window in seconds, included (None: the last sample).
-    std::optional<Value> ch_names;  ///< list of numbers or None, default None: MNE's channel names of the returned object; only None through C.
+    std::optional<Value> ch_names;  ///< list of texts (Value::texts) or None, default None: MNE's channel names of the returned object; only None through C.
     std::optional<Value> n_fft;  ///< int or None, default None: The FFT length (the tapered window cropped or zero-padded to it; the frequencies are rfftfreq(n_fft)); None: the window's sample count.
     std::optional<Value> bandwidth;  ///< float or None, default None: The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
     std::optional<Value> adaptive;  ///< bool, default False: Weigh each signal's tapers by Thomson's adaptive weights (at least 3 tapers; fewer keep the fixed weights with MNE's warning).
     std::optional<Value> low_bias;  ///< bool, default True: Keep only the tapers with a concentration ratio above 0.9.
-    std::optional<Value> projs;  ///< list of numbers or None, default None: MNE's projectors of the returned object; only None through C.
+    std::optional<Value> projs;  ///< list (any Value: Value::list, Value::tuple, Value::integers, ...) or None, default None: MNE's projectors of the returned object; only None through C.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for MNE compatibility; the work always runs across every core (or on the device).
     std::optional<Value> max_iter;  ///< int, default 250: The most iterations of the adaptive weights (read with adaptive=True).
     std::optional<Value> verbose;  ///< bool or int or str or None, default None: Accepted for MNE compatibility; nothing is logged.
@@ -12932,8 +12932,8 @@ namespace single_cell {
 
 /// The parameters of name_positions (Python's names); a field left unset is not sent: the core's default applies.
 struct name_positions_params {
-    std::optional<Value> index;  ///< list of numbers, required: The index's names, in order (var_names, or a categorical column's categories).
-    std::optional<Value> names;  ///< list of numbers or None, default None: The names to find (None: the mask's set entries, or every position).
+    std::optional<Value> index;  ///< list of texts (Value::texts), required: The index's names, in order (var_names, or a categorical column's categories).
+    std::optional<Value> names;  ///< list of texts (Value::texts) or None, default None: The names to find (None: the mask's set entries, or every position).
     std::optional<Value> missing_text;  ///< str or None, default None: The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}').
     detail::Pack pack() const { return detail::pack_fields<name_positions_params>(*this, false, {{"index", &name_positions_params::index}, {"names", &name_positions_params::names}, {"missing_text", &name_positions_params::missing_text}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -12958,8 +12958,8 @@ namespace single_cell {
 
 /// The parameters of category_codes (Python's names); a field left unset is not sent: the core's default applies.
 struct category_codes_params {
-    std::optional<Value> index;  ///< list of numbers, required: The categories' names, in order (a categorical column's categories, or a factor's levels).
-    std::optional<Value> names;  ///< list of numbers or None, default None: The category names to find (None: every category).
+    std::optional<Value> index;  ///< list of texts (Value::texts), required: The categories' names, in order (a categorical column's categories, or a factor's levels).
+    std::optional<Value> names;  ///< list of texts (Value::texts) or None, default None: The category names to find (None: every category).
     std::optional<Value> missing_text;  ///< str or None, default None: The words of the refusal of a name that is not a category: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}').
     detail::Pack pack() const { return detail::pack_fields<category_codes_params>(*this, false, {{"index", &category_codes_params::index}, {"names", &category_codes_params::names}, {"missing_text", &category_codes_params::missing_text}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -12982,7 +12982,7 @@ namespace single_cell {
 
 /// The parameters of intersect_names (Python's names); a field left unset is not sent: the core's default applies.
 struct intersect_names_params {
-    std::optional<Value> names;  ///< list of numbers, required: Every list's names, one list after another (each modality's obs_names).
+    std::optional<Value> names;  ///< list of texts (Value::texts), required: Every list's names, one list after another (each modality's obs_names).
     detail::Pack pack() const { return detail::pack_fields<intersect_names_params>(*this, false, {{"names", &intersect_names_params::names}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 

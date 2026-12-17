@@ -709,7 +709,7 @@ classdef Session < mojolearn.Model
         function varargout = pad(obj, varargin)
             %PAD  The Python method pad (keywords: x, pads, value, mode). x padded by `pads`, every axis's count before and then every axis's count after, with the constant `value`, or with `mode` 'reflect', 'replicate' or 'circular'. Returns a new tensor. A 5-D reflection or replication raises.
             %   x: The input tensor, a tensor of this session (int, required).
-            %   pads: Two counts per axis, as ONNX Pad lists them: every axis's count before its first element, then
+            %   pads: Two counts per axis, as ONNX Pad lists them:every axis's count before its first element, then
             %     every axis's count after its last one (2 * ndim ints, at most 16) (list, required).
             %   value: The fill value of the 'constant' mode; the other modes take none (a nonzero value with them
             %     raises) (float, default 0.0).
@@ -1684,7 +1684,7 @@ classdef Session < mojolearn.Model
             %   backward: The backward computation, a captured Program without parameters: its inputs are the saved
             %     tensors, then one incoming gradient per result; its outputs are the gradients of the forward's float
             %     inputs, in order and of their shapes (estimator, required).
-            %   saved: The indices of the forward outputs passed to backward, in backward's input order; every forward
+            %   saved: The indices of the forward outputs passed tobackward, in backward's input order; every forward
             %     output must be a result or saved (list, default []).
             %   outputs: How many leading forward outputs are the operation's results, from 1 to the forward's output
             %     count; None: all of them (int|None, default null).

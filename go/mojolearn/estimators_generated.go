@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 956269862765834048
+const schemaHash int64 = 995309779197692004
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4845,7 +4845,8 @@ var parallelByteLanguageModelTrainerTrainStepFromMethod = &methodInfo{name: "tra
 //
 // Keyword options (Keyword(name, value)):
 //   - batches: Batches whose batch and length match this trainer's (required).
-//   - steps: One step index per logical shard, each at least 0 (required).
+//   - steps: One step index per logical shard, each at least 0 (required; a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - losses: One loss per logical shard, in logical order.
@@ -5514,7 +5515,7 @@ type Xdawn struct {
 }
 type XdawnParams struct {
 	Nfilter     Opt[int]              `ml:"nfilter"`      // The number of filters per class (at most the channel count). Default: 4.
-	Classes     Opt[[]float64]        `ml:"classes"`      // The classes to filter; only None (every class) through C. Default: None.
+	Classes     Opt[Value]            `ml:"classes"`      // The classes to filter; only None (every class) through C. Default: None.
 	Estimator   Opt[string]           `ml:"estimator"`    // The covariance estimator: 'scm' (X X' / times, not centred) through C. One of 'scm'. Default: 'scm'.
 	BaselineCov Opt[*Matrix[float64]] `ml:"baseline_cov"` // The baseline covariance; only None (the covariance of all the epochs) through C. Default: None.
 	NumericMode Opt[string]           `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -7987,7 +7988,7 @@ type TreeExplainerParams struct {
 	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. For a RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) the covers are each node's summed sample weight. A HostForest made from arrays needs its n_node_samples argument to be explained without data. Default: None.
 	ModelOutput         Opt[string]           `ml:"model_output"`         // Only 'raw' (the raw model output is explained). One of 'raw'. Default: 'raw'.
 	FeaturePerturbation Opt[string]           `ml:"feature_perturbation"` // 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). One of 'tree_path_dependent', 'auto'. Default: 'tree_path_dependent'.
-	FeatureNames        Opt[[]float64]        `ml:"feature_names"`        // Kept as the feature_names parameter. Default: None.
+	FeatureNames        Opt[[]string]         `ml:"feature_names"`        // Kept as the feature_names parameter. Default: None.
 	Approximate         Opt[bool]             `ml:"approximate"`          // Must be False (Saabas' approximation is not available). Default: False.
 	Link                Opt[string]           `ml:"link"`                 // None or 'identity' (the raw output is explained). One of 'identity'. Default: None.
 	LinearizeLink       Opt[bool]             `ml:"linearize_link"`       // Accepted; it only matters for a non-identity link. Default: None.
@@ -12517,7 +12518,7 @@ type UniversalKrigingParams struct {
 	ExternalDriftX      Opt[*Matrix[float64]] `ml:"external_drift_x"`     // Parameter of the unavailable 'external_Z' drift; must be None. Default: None.
 	ExternalDriftY      Opt[*Matrix[float64]] `ml:"external_drift_y"`     // Parameter of the unavailable 'external_Z' drift; must be None. Default: None.
 	SpecifiedDrift      Opt[Value]            `ml:"specified_drift"`      // Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift). Default: None.
-	FunctionalDrift     Opt[[]float64]        `ml:"functional_drift"`     // Python drift functions are not available; must be None. Default: None.
+	FunctionalDrift     Opt[Value]            `ml:"functional_drift"`     // Python drift functions are not available; must be None. Default: None.
 	Verbose             Opt[bool]             `ml:"verbose"`              // Must be False. Default: False.
 	EnablePlotting      Opt[bool]             `ml:"enable_plotting"`      // Must be False. Default: False.
 	ExactValues         Opt[bool]             `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
@@ -13102,7 +13103,8 @@ var gaussianProcessClassifierLogMarginalLikelihoodMethod = &methodInfo{name: "lo
 // an error. Raises an error before fit.
 //
 // Keyword options (Keyword(name, value)):
-//   - theta: Only None is accepted: the value computed during fit (default None).
+//   - theta: Only None is accepted: the value computed during fit (default None; a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - eval_gradient: Only False is accepted (a gradient needs a theta) (default False).
 //   - clone_kernel: Accepted for scikit-learn compatibility; ignored (default True).
 //
@@ -15180,7 +15182,8 @@ var smallByteLanguageModelTrainerLogitsMethod = &methodInfo{name: "logits", op: 
 //
 // Keyword options (Keyword(name, value)):
 //   - lengths: Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions
-//     get +0.0 (default None).
+//     get +0.0 (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //
 // Outputs:
 //   - logits: Float32 logits (batch, length, vocab_size).
@@ -15198,7 +15201,8 @@ var smallByteLanguageModelTrainerNextBytesMethod = &methodInfo{name: "next_bytes
 // changes.
 //
 // Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths, as for logits (default None).
+//   - lengths: Ragged row lengths, as for logits (default None; a list of numbers, Numbers(v...): a
+//     whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - next: One token id per row (the greedy pick, ties to the lowest id).
@@ -15555,7 +15559,8 @@ var languageModelTrainerLogitsMethod = &methodInfo{name: "logits", op: opTransfo
 //
 // Keyword options (Keyword(name, value)):
 //   - lengths: Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions
-//     get +0.0 (default None).
+//     get +0.0 (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //
 // Outputs:
 //   - logits: Float32 logits (batch, length, vocab_size).
@@ -15573,7 +15578,8 @@ var languageModelTrainerNextBytesMethod = &methodInfo{name: "next_bytes", op: op
 // changes.
 //
 // Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths, as for logits (default None).
+//   - lengths: Ragged row lengths, as for logits (default None; a list of numbers, Numbers(v...): a
+//     whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - next: One token id per row (the greedy pick, ties to the lowest id).
@@ -15878,7 +15884,8 @@ var languageModelInferenceLogitsMethod = &methodInfo{name: "logits", op: opTrans
 // shape or a length outside [1, length].
 //
 // Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths: padding positions get +0.0 (default None).
+//   - lengths: Ragged row lengths: padding positions get +0.0 (default None; a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - threaded: Override the instance setting (default None).
 //   - threads: Override the instance setting (default None).
 //
@@ -15933,7 +15940,8 @@ var languageModelInferenceNextBytesMethod = &methodInfo{name: "next_bytes", op: 
 // and threads override the instance settings for this call only.
 //
 // Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths, as for logits (default None).
+//   - lengths: Ragged row lengths, as for logits (default None; a list of numbers, Numbers(v...): a
+//     whole-number list takes each whole double as that integer).
 //   - threaded: Override the instance setting (default None).
 //   - threads: Override the instance setting (default None).
 //
@@ -17925,7 +17933,7 @@ var tokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opPredict
 //
 // Keyword options (Keyword(name, value)):
 //   - texts: The texts: a list of str (each normalized as encode normalizes a str) or a list of
-//     bytes (each read as encode_bytes reads it) (required).
+//     bytes (each read as encode_bytes reads it) (required; a list of texts, Texts(v...)).
 //   - add_special_tokens: The template's BOS / EOS ids around each text (default True).
 //   - allow_special: Match the special added tokens in each text (default True, as encode does)
 //     (default True).
@@ -17936,9 +17944,9 @@ var tokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opPredict
 //   - counts: Each text's id count.
 //
 // EncodeBatch runs the Python method encode_batch (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(TokenizerEncodeBatchArgs{...}), or Arg(name, v) by name; its outputs (ids (data), counts (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Tokenizer) EncodeBatch(texts []float64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Tokenizer) EncodeBatch(texts []string, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(tokenizerEncodeBatchMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("texts", VectorValue(texts))}, opts...))
+	return modelOf(e).callAdmit(tokenizerEncodeBatchMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("texts", Texts(texts...))}, opts...))
 }
 
 var tokenizerDecodeBatchMethod = &methodInfo{name: "decode_batch", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false, args: argsOf[TokenizerDecodeBatchArgs]}
@@ -17949,7 +17957,7 @@ var tokenizerDecodeBatchMethod = &methodInfo{name: "decode_batch", op: opPredict
 //
 // Keyword options (Keyword(name, value)):
 //   - batch: The id sequences: a list of lists of ints, or a 2-D integer array (each row one
-//     sequence) (required).
+//     sequence) (required; lists of whole numbers, IntegerLists(v...) ([]int64 each, exact)).
 //   - errors: The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace), for
 //     every sequence (default 'replace').
 //
@@ -17959,9 +17967,9 @@ var tokenizerDecodeBatchMethod = &methodInfo{name: "decode_batch", op: opPredict
 //   - lengths: Each text's byte count.
 //
 // DecodeBatch runs the Python method decode_batch (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(TokenizerDecodeBatchArgs{...}), or Arg(name, v) by name; its outputs (data (data), lengths (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Tokenizer) DecodeBatch(batch []float64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Tokenizer) DecodeBatch(batch [][]int64, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(tokenizerDecodeBatchMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("batch", VectorValue(batch))}, opts...))
+	return modelOf(e).callAdmit(tokenizerDecodeBatchMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("batch", IntegerLists(batch...))}, opts...))
 }
 
 // Pattern returns the fitted attribute pattern: The pre-tokenization pattern's name.
@@ -35277,80 +35285,80 @@ type SequentialUpsampleArgs struct {
 	AlignCorners Opt[Value] `ml:"align_corners"` // With a linear mode: align the corner positions. Default: None.
 }
 type SequentialCompileArgs struct {
-	Loss                    Opt[Value]     `ml:"loss"`                      // The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1', 'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin'. Default: 'mse'.
-	Optimizer               Opt[Value]     `ml:"optimizer"`                 // 'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax', 'nadam', 'radam' or 'adadelta'. Default: 'adam'.
-	Lr                      Opt[Value]     `ml:"lr"`                        // The learning rate. Default: 0.001.
-	Momentum                Opt[Value]     `ml:"momentum"`                  // 'momentum' and 'rmsprop': the momentum (None: 0.9 and 0). Default: None.
-	Nesterov                Opt[Value]     `ml:"nesterov"`                  // 'momentum': Nesterov momentum. Default: False.
-	Beta1                   Opt[Value]     `ml:"beta1"`                     // Adam's first-moment decay. Default: 0.9.
-	Beta2                   Opt[Value]     `ml:"beta2"`                     // Adam's second-moment decay. Default: 0.999.
-	Eps                     Opt[Value]     `ml:"eps"`                       // The optimizer's epsilon; None is its PyTorch default. Default: None.
-	WeightDecay             Opt[Value]     `ml:"weight_decay"`              // Weight decay; None is the optimizer's default. Default: None.
-	Schedule                Opt[Value]     `ml:"schedule"`                  // The learning-rate schedule. Default: 'constant'.
-	StepSize                Opt[Value]     `ml:"step_size"`                 // 'step': epochs between decays. Default: 1.
-	Gamma                   Opt[Value]     `ml:"gamma"`                     // The decay factor (None: 0.1). Default: None.
-	HuberDelta              Opt[Value]     `ml:"huber_delta"`               // 'huber': the delta. Default: 1.0.
-	Tol                     Opt[Value]     `ml:"tol"`                       // Early stopping's improvement threshold. Default: 0.0001.
-	NIterNoChange           Opt[Value]     `ml:"n_iter_no_change"`          // Epochs without improvement before stopping (0: never). Default: 0.
-	Reduction               Opt[Value]     `ml:"reduction"`                 // 'mean', 'sum' or 'batchmean'. Default: 'mean'.
-	PosWeight               Opt[Value]     `ml:"pos_weight"`                // 'bce_with_logits': the positive class weight. Default: 1.0.
-	Beta                    Opt[Value]     `ml:"beta"`                      // 'smooth_l1': the beta. Default: 1.0.
-	Blank                   Opt[Value]     `ml:"blank"`                     // 'ctc': the blank class. Default: 0.
-	ZeroInfinity            Opt[Value]     `ml:"zero_infinity"`             // 'ctc': zero the infinite losses. Default: False.
-	Alpha                   Opt[Value]     `ml:"alpha"`                     // 'rmsprop': the smoothing constant. Default: 0.99.
-	Centered                Opt[Value]     `ml:"centered"`                  // 'rmsprop': centered. Default: False.
-	LrDecay                 Opt[Value]     `ml:"lr_decay"`                  // 'adagrad': the learning-rate decay. Default: 0.0.
-	InitialAccumulatorValue Opt[Value]     `ml:"initial_accumulator_value"` // 'adagrad': the accumulators' start. Default: 0.0.
-	MaxGradNorm             Opt[Value]     `ml:"max_grad_norm"`             // The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise. Default: 'auto'.
-	TrustClip               Opt[Value]     `ml:"trust_clip"`                // 'lamb': clip the trust ratio. Default: False.
-	AlwaysAdapt             Opt[Value]     `ml:"always_adapt"`              // 'lamb': adapt every parameter. Default: False.
-	Milestones              Opt[Value]     `ml:"milestones"`                // 'multi_step': 1 to 8 rising epochs. Default: None.
-	TMax                    Opt[Value]     `ml:"T_max"`                     // 'cosine': the epochs of one half cycle. Default: None.
-	EtaMin                  Opt[Value]     `ml:"eta_min"`                   // The schedule's lowest rate. Default: 0.0.
-	T0                      Opt[Value]     `ml:"T_0"`                       // 'cosine_warm_restarts': the first cycle's epochs. Default: None.
-	TMult                   Opt[Value]     `ml:"T_mult"`                    // 'cosine_warm_restarts': the cycle growth. Default: 1.
-	WarmupSteps             Opt[Value]     `ml:"warmup_steps"`              // The warmup's optimizer steps. Default: 0.
-	TotalSteps              Opt[Value]     `ml:"total_steps"`               // The schedule's optimizer steps. Default: None.
-	PctStart                Opt[Value]     `ml:"pct_start"`                 // 'one_cycle': the rising fraction. Default: 0.3.
-	AnnealStrategy          Opt[Value]     `ml:"anneal_strategy"`           // 'one_cycle': 'cos' or 'linear'. Default: 'cos'.
-	DivFactor               Opt[Value]     `ml:"div_factor"`                // 'one_cycle': the initial rate's divisor. Default: 25.0.
-	FinalDivFactor          Opt[Value]     `ml:"final_div_factor"`          // 'one_cycle': the final rate's divisor. Default: 10000.0.
-	ThreePhase              Opt[Value]     `ml:"three_phase"`               // 'one_cycle': three phases. Default: False.
-	Factor                  Opt[Value]     `ml:"factor"`                    // 'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3). Default: None.
-	Patience                Opt[Value]     `ml:"patience"`                  // 'reduce_on_plateau': epochs without improvement. Default: 10.
-	Threshold               Opt[Value]     `ml:"threshold"`                 // 'reduce_on_plateau': the improvement threshold. Default: 0.0001.
-	Cooldown                Opt[Value]     `ml:"cooldown"`                  // 'reduce_on_plateau': epochs after a reduction. Default: 0.
-	MinLr                   Opt[Value]     `ml:"min_lr"`                    // 'reduce_on_plateau': the lowest rate. Default: 0.0.
-	CycleMomentum           Opt[Value]     `ml:"cycle_momentum"`            // 'one_cycle' and 'cyclic': must be False (the rate only cycles). Default: True.
-	ParamGroups             Opt[[]float64] `ml:"param_groups"`              // Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings. Default: None.
-	NoDecay                 Opt[Value]     `ml:"no_decay"`                  // Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0. Default: None.
-	StartFactor             Opt[Value]     `ml:"start_factor"`              // 'linear': the first factor. Default: 0.3333333333333333.
-	EndFactor               Opt[Value]     `ml:"end_factor"`                // 'linear': the last factor. Default: 1.0.
-	TotalIters              Opt[Value]     `ml:"total_iters"`               // 'linear', 'constant_factor', 'polynomial': the epochs. Default: 5.
-	Power                   Opt[Value]     `ml:"power"`                     // 'polynomial': the exponent. Default: 1.0.
-	BaseLr                  Opt[Value]     `ml:"base_lr"`                   // 'cyclic': the lower rate (None: lr). Default: None.
-	MaxLr                   Opt[Value]     `ml:"max_lr"`                    // 'cyclic': the upper rate. Default: None.
-	StepSizeUp              Opt[Value]     `ml:"step_size_up"`              // 'cyclic': optimizer steps up. Default: 2000.
-	StepSizeDown            Opt[Value]     `ml:"step_size_down"`            // 'cyclic': optimizer steps down (None: step_size_up). Default: None.
-	Mode                    Opt[Value]     `ml:"mode"`                      // 'cyclic': 'triangular', 'triangular2' or 'exp_range'. Default: 'triangular'.
-	ScaleFn                 Opt[Value]     `ml:"scale_fn"`                  // 'cyclic': must be None (a Python function cannot run in a fit). Default: None.
-	ScaleMode               Opt[Value]     `ml:"scale_mode"`                // 'cyclic': 'cycle' or 'iterations'. Default: 'cycle'.
-	MomentumDecay           Opt[Value]     `ml:"momentum_decay"`            // 'nadam': the momentum decay. Default: 0.004.
-	DecoupledWeightDecay    Opt[Value]     `ml:"decoupled_weight_decay"`    // 'nadam' and 'radam': AdamW-style weight decay. Default: False.
-	Rho                     Opt[Value]     `ml:"rho"`                       // 'adadelta': the running averages' decay. Default: 0.9.
-	ClipGradValue           Opt[Value]     `ml:"clip_grad_value"`           // Clip every gradient value to this bound. Default: None.
-	AccumulationSteps       Opt[Value]     `ml:"accumulation_steps"`        // Batches whose gradients are summed per optimizer step. Default: 1.
-	LogInput                Opt[Value]     `ml:"log_input"`                 // 'poisson_nll': the input is a log rate. Default: True.
-	Full                    Opt[Value]     `ml:"full"`                      // 'poisson_nll': add the Stirling term. Default: False.
-	Margin                  Opt[Value]     `ml:"margin"`                    // 'hinge_embedding' and 'multi_margin': the margin. Default: 1.0.
-	IgnoreIndex             Opt[Value]     `ml:"ignore_index"`              // 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing. Default: None.
-	P                       Opt[Value]     `ml:"p"`                         // 'multi_margin': 1 or 2. Default: 1.
-	Autocast                Opt[Value]     `ml:"autocast"`                  // Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32. Default: None.
-	GradScaler              Opt[Value]     `ml:"grad_scaler"`               // Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax). Default: False.
-	InitScale               Opt[Value]     `ml:"init_scale"`                // grad_scaler: the starting loss scale. Default: 65536.0.
-	GrowthFactor            Opt[Value]     `ml:"growth_factor"`             // grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1). Default: 2.0.
-	BackoffFactor           Opt[Value]     `ml:"backoff_factor"`            // grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (< 1). Default: 0.5.
-	GrowthInterval          Opt[Value]     `ml:"growth_interval"`           // grad_scaler: consecutive finite steps before the scale grows. Default: 2000.
+	Loss                    Opt[Value] `ml:"loss"`                      // The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1', 'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin'. Default: 'mse'.
+	Optimizer               Opt[Value] `ml:"optimizer"`                 // 'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax', 'nadam', 'radam' or 'adadelta'. Default: 'adam'.
+	Lr                      Opt[Value] `ml:"lr"`                        // The learning rate. Default: 0.001.
+	Momentum                Opt[Value] `ml:"momentum"`                  // 'momentum' and 'rmsprop': the momentum (None: 0.9 and 0). Default: None.
+	Nesterov                Opt[Value] `ml:"nesterov"`                  // 'momentum': Nesterov momentum. Default: False.
+	Beta1                   Opt[Value] `ml:"beta1"`                     // Adam's first-moment decay. Default: 0.9.
+	Beta2                   Opt[Value] `ml:"beta2"`                     // Adam's second-moment decay. Default: 0.999.
+	Eps                     Opt[Value] `ml:"eps"`                       // The optimizer's epsilon; None is its PyTorch default. Default: None.
+	WeightDecay             Opt[Value] `ml:"weight_decay"`              // Weight decay; None is the optimizer's default. Default: None.
+	Schedule                Opt[Value] `ml:"schedule"`                  // The learning-rate schedule. Default: 'constant'.
+	StepSize                Opt[Value] `ml:"step_size"`                 // 'step': epochs between decays. Default: 1.
+	Gamma                   Opt[Value] `ml:"gamma"`                     // The decay factor (None: 0.1). Default: None.
+	HuberDelta              Opt[Value] `ml:"huber_delta"`               // 'huber': the delta. Default: 1.0.
+	Tol                     Opt[Value] `ml:"tol"`                       // Early stopping's improvement threshold. Default: 0.0001.
+	NIterNoChange           Opt[Value] `ml:"n_iter_no_change"`          // Epochs without improvement before stopping (0: never). Default: 0.
+	Reduction               Opt[Value] `ml:"reduction"`                 // 'mean', 'sum' or 'batchmean'. Default: 'mean'.
+	PosWeight               Opt[Value] `ml:"pos_weight"`                // 'bce_with_logits': the positive class weight. Default: 1.0.
+	Beta                    Opt[Value] `ml:"beta"`                      // 'smooth_l1': the beta. Default: 1.0.
+	Blank                   Opt[Value] `ml:"blank"`                     // 'ctc': the blank class. Default: 0.
+	ZeroInfinity            Opt[Value] `ml:"zero_infinity"`             // 'ctc': zero the infinite losses. Default: False.
+	Alpha                   Opt[Value] `ml:"alpha"`                     // 'rmsprop': the smoothing constant. Default: 0.99.
+	Centered                Opt[Value] `ml:"centered"`                  // 'rmsprop': centered. Default: False.
+	LrDecay                 Opt[Value] `ml:"lr_decay"`                  // 'adagrad': the learning-rate decay. Default: 0.0.
+	InitialAccumulatorValue Opt[Value] `ml:"initial_accumulator_value"` // 'adagrad': the accumulators' start. Default: 0.0.
+	MaxGradNorm             Opt[Value] `ml:"max_grad_norm"`             // The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise. Default: 'auto'.
+	TrustClip               Opt[Value] `ml:"trust_clip"`                // 'lamb': clip the trust ratio. Default: False.
+	AlwaysAdapt             Opt[Value] `ml:"always_adapt"`              // 'lamb': adapt every parameter. Default: False.
+	Milestones              Opt[Value] `ml:"milestones"`                // 'multi_step': 1 to 8 rising epochs. Default: None.
+	TMax                    Opt[Value] `ml:"T_max"`                     // 'cosine': the epochs of one half cycle. Default: None.
+	EtaMin                  Opt[Value] `ml:"eta_min"`                   // The schedule's lowest rate. Default: 0.0.
+	T0                      Opt[Value] `ml:"T_0"`                       // 'cosine_warm_restarts': the first cycle's epochs. Default: None.
+	TMult                   Opt[Value] `ml:"T_mult"`                    // 'cosine_warm_restarts': the cycle growth. Default: 1.
+	WarmupSteps             Opt[Value] `ml:"warmup_steps"`              // The warmup's optimizer steps. Default: 0.
+	TotalSteps              Opt[Value] `ml:"total_steps"`               // The schedule's optimizer steps. Default: None.
+	PctStart                Opt[Value] `ml:"pct_start"`                 // 'one_cycle': the rising fraction. Default: 0.3.
+	AnnealStrategy          Opt[Value] `ml:"anneal_strategy"`           // 'one_cycle': 'cos' or 'linear'. Default: 'cos'.
+	DivFactor               Opt[Value] `ml:"div_factor"`                // 'one_cycle': the initial rate's divisor. Default: 25.0.
+	FinalDivFactor          Opt[Value] `ml:"final_div_factor"`          // 'one_cycle': the final rate's divisor. Default: 10000.0.
+	ThreePhase              Opt[Value] `ml:"three_phase"`               // 'one_cycle': three phases. Default: False.
+	Factor                  Opt[Value] `ml:"factor"`                    // 'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3). Default: None.
+	Patience                Opt[Value] `ml:"patience"`                  // 'reduce_on_plateau': epochs without improvement. Default: 10.
+	Threshold               Opt[Value] `ml:"threshold"`                 // 'reduce_on_plateau': the improvement threshold. Default: 0.0001.
+	Cooldown                Opt[Value] `ml:"cooldown"`                  // 'reduce_on_plateau': epochs after a reduction. Default: 0.
+	MinLr                   Opt[Value] `ml:"min_lr"`                    // 'reduce_on_plateau': the lowest rate. Default: 0.0.
+	CycleMomentum           Opt[Value] `ml:"cycle_momentum"`            // 'one_cycle' and 'cyclic': must be False (the rate only cycles). Default: True.
+	ParamGroups             Opt[Value] `ml:"param_groups"`              // Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings. Default: None.
+	NoDecay                 Opt[Value] `ml:"no_decay"`                  // Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0. Default: None.
+	StartFactor             Opt[Value] `ml:"start_factor"`              // 'linear': the first factor. Default: 0.3333333333333333.
+	EndFactor               Opt[Value] `ml:"end_factor"`                // 'linear': the last factor. Default: 1.0.
+	TotalIters              Opt[Value] `ml:"total_iters"`               // 'linear', 'constant_factor', 'polynomial': the epochs. Default: 5.
+	Power                   Opt[Value] `ml:"power"`                     // 'polynomial': the exponent. Default: 1.0.
+	BaseLr                  Opt[Value] `ml:"base_lr"`                   // 'cyclic': the lower rate (None: lr). Default: None.
+	MaxLr                   Opt[Value] `ml:"max_lr"`                    // 'cyclic': the upper rate. Default: None.
+	StepSizeUp              Opt[Value] `ml:"step_size_up"`              // 'cyclic': optimizer steps up. Default: 2000.
+	StepSizeDown            Opt[Value] `ml:"step_size_down"`            // 'cyclic': optimizer steps down (None: step_size_up). Default: None.
+	Mode                    Opt[Value] `ml:"mode"`                      // 'cyclic': 'triangular', 'triangular2' or 'exp_range'. Default: 'triangular'.
+	ScaleFn                 Opt[Value] `ml:"scale_fn"`                  // 'cyclic': must be None (a Python function cannot run in a fit). Default: None.
+	ScaleMode               Opt[Value] `ml:"scale_mode"`                // 'cyclic': 'cycle' or 'iterations'. Default: 'cycle'.
+	MomentumDecay           Opt[Value] `ml:"momentum_decay"`            // 'nadam': the momentum decay. Default: 0.004.
+	DecoupledWeightDecay    Opt[Value] `ml:"decoupled_weight_decay"`    // 'nadam' and 'radam': AdamW-style weight decay. Default: False.
+	Rho                     Opt[Value] `ml:"rho"`                       // 'adadelta': the running averages' decay. Default: 0.9.
+	ClipGradValue           Opt[Value] `ml:"clip_grad_value"`           // Clip every gradient value to this bound. Default: None.
+	AccumulationSteps       Opt[Value] `ml:"accumulation_steps"`        // Batches whose gradients are summed per optimizer step. Default: 1.
+	LogInput                Opt[Value] `ml:"log_input"`                 // 'poisson_nll': the input is a log rate. Default: True.
+	Full                    Opt[Value] `ml:"full"`                      // 'poisson_nll': add the Stirling term. Default: False.
+	Margin                  Opt[Value] `ml:"margin"`                    // 'hinge_embedding' and 'multi_margin': the margin. Default: 1.0.
+	IgnoreIndex             Opt[Value] `ml:"ignore_index"`              // 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing. Default: None.
+	P                       Opt[Value] `ml:"p"`                         // 'multi_margin': 1 or 2. Default: 1.
+	Autocast                Opt[Value] `ml:"autocast"`                  // Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32. Default: None.
+	GradScaler              Opt[Value] `ml:"grad_scaler"`               // Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax). Default: False.
+	InitScale               Opt[Value] `ml:"init_scale"`                // grad_scaler: the starting loss scale. Default: 65536.0.
+	GrowthFactor            Opt[Value] `ml:"growth_factor"`             // grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1). Default: 2.0.
+	BackoffFactor           Opt[Value] `ml:"backoff_factor"`            // grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (< 1). Default: 0.5.
+	GrowthInterval          Opt[Value] `ml:"growth_interval"`           // grad_scaler: consecutive finite steps before the scale grows. Default: 2000.
 }
 type SequentialFitArgs struct {
 	Epochs             Opt[int]       `ml:"epochs"`               // Passes over the training data. Default: 10.
@@ -36896,7 +36904,8 @@ func (e *Sequential) Layers(opts ...CallOption) (Outputs, error) {
 //     True).
 //   - param_groups: Optimizer settings per group of parameters, as PyTorch's param_groups: each
 //     names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set
-//     lr, weight_decay and the optimizer's own settings (default None).
+//     lr, weight_decay and the optimizer's own settings (default None; a Value (ValueList,
+//     ValueTuple, IntegerMatrix, ...)).
 //   - no_decay: Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0
 //     (default None).
 //   - start_factor: 'linear': the first factor (default 0.3333333333333333).
@@ -37983,7 +37992,7 @@ type SessionParamGroupOptimizerArgs struct {
 	ClipGradValue           Opt[float64] `ml:"clip_grad_value"`           // A positive bound on each gradient element: elements are clipped to [-bound, bound] before the update, as torch.nn.utils.clip_grad_value_; None does not clip. Default: None.
 }
 type SessionCustomOpArgs struct {
-	Saved   Opt[[]float64] `ml:"saved"`   // The indices of the forward outputs passed to backward, in backward's input order; every forward output must be a result or saved. Default: ().
+	Saved   Opt[[]float64] `ml:"saved"`   // The indices of the forward outputs passed tobackward, in backward's input order; every forward output must be a result or saved. Default: ().
 	Outputs Opt[int]       `ml:"outputs"` // How many leading forward outputs are the operation's results, from 1 to the forward's output count; None: all of them. Default: None.
 }
 type SessionInterpolateArgs struct {
@@ -38300,32 +38309,32 @@ type SessionNnConvArgs struct {
 	Bias       Opt[int64]  `ml:"bias"`        // An optional bias tensor of this session, added to the result; None adds none. Default: None.
 }
 type SessionDmpnnArgs struct {
-	BI              Opt[int64]     `ml:"b_i"`              // The input layer's optional bias, (1, hidden); None adds none (chemprop's bias=False). Default: None.
-	BH              Opt[int64]     `ml:"b_h"`              // The message update's optional bias, (1, hidden); None adds none. Default: None.
-	Depth           Opt[int]       `ml:"depth"`            // The number of message-passing steps, at least 1 (depth - 1 updates after the input layer). Default: 3.
-	Activation      Opt[string]    `ml:"activation"`       // The activation: 'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'silu' ('swish'), 'gelu' or 'sigmoid'; 'prelu' raises. Default: 'relu'.
-	Aggregation     Opt[string]    `ml:"aggregation"`      // How a molecule combines its atoms' vectors: 'mean', 'sum' or 'norm' (the sum divided by aggregation_norm). Default: 'mean'.
-	AggregationNorm Opt[float64]   `ml:"aggregation_norm"` // The divisor of the 'norm' aggregation, positive. Default: 100.0.
-	AtomMessages    Opt[bool]      `ml:"atom_messages"`    // Pass messages between atoms (chemprop's AtomMessagePassing) instead of between bonds. Default: False.
-	Undirected      Opt[bool]      `ml:"undirected"`       // Average each bond's message with its reverse's at every step. Default: False.
-	Dropout         Opt[float64]   `ml:"dropout"`          // The message passing's dropout probability, in [0, 1); it applies only with training=True. Default: 0.0.
-	Training        Opt[bool]      `ml:"training"`         // Apply dropout, with the mask of seed and counter (use a new counter every step); False applies none. Default: False.
-	Seed            Opt[Value]     `ml:"seed"`             // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-	Counter         Opt[int]       `ml:"counter"`          // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
-	Ffn             Opt[[]float64] `ml:"ffn"`              // The feed-forward head as (weight, bias) pairs, weights (in, out): a linear layer, then activation, dropout and a linear layer for each further pair (chemprop's default head is two pairs); empty returns the fingerprints. Default: ().
-	FfnActivation   Opt[string]    `ml:"ffn_activation"`   // The head's activation, one of activation's words; None uses activation. Default: None.
-	VD              Opt[int64]     `ml:"V_d"`              // Optional atom descriptors, (atoms, descriptor width), joined to each atom's vector after the output layer; needs W_d and b_d. Default: None.
-	WD              Opt[int64]     `ml:"W_d"`              // The atom-descriptor layer's weight, (hidden + descriptor width, hidden); only with V_d. Default: None.
-	BD              Opt[int64]     `ml:"b_d"`              // The atom-descriptor layer's bias, (1, hidden); only with V_d. Default: None.
-	XD              Opt[int64]     `ml:"X_d"`              // Optional molecule descriptors, (num_molecules, width), joined to each fingerprint before the head. Default: None.
-	BatchNorm       Opt[bool]      `ml:"batch_norm"`       // Batch-normalize each fingerprint after the readout and before X_d is joined, as chemprop's MPNN(batch_norm=True) (torch.nn.BatchNorm1d over the hidden width): with training=True the batch's statistics are used and bn_running_mean and bn_running_var updated in place, else the running ones. Needs bn_weight, bn_bias, bn_running_mean and bn_running_var. Default: False.
-	FfnDropout      Opt[float64]   `ml:"ffn_dropout"`      // The head's dropout probability, in [0, 1); None uses dropout. Default: None.
-	BnWeight        Opt[int64]     `ml:"bn_weight"`        // With batch_norm=True: the per-channel scale applied after normalizing, one value per hidden unit (W_o's width). Default: None.
-	BnBias          Opt[int64]     `ml:"bn_bias"`          // With batch_norm=True: the per-channel shift added after scaling, one value per hidden unit. Default: None.
-	BnRunningMean   Opt[int64]     `ml:"bn_running_mean"`  // With batch_norm=True: the running mean, one value per hidden unit, a state tensor made with state (updated in place with training=True). Default: None.
-	BnRunningVar    Opt[int64]     `ml:"bn_running_var"`   // With batch_norm=True: the running variance, one value per hidden unit, a state tensor made with state; updated in place with the unbiased batch variance when training. Default: None.
-	BnMomentum      Opt[float64]   `ml:"bn_momentum"`      // The running statistics' update weight in [0, 1]: running = (1 - bn_momentum) * running + bn_momentum * statistic. Default: 0.1.
-	BnEps           Opt[float64]   `ml:"bn_eps"`           // A small positive number added to the variance before its square root, for numerical stability. Default: 1e-05.
+	BI              Opt[int64]   `ml:"b_i"`              // The input layer's optional bias, (1, hidden); None adds none (chemprop's bias=False). Default: None.
+	BH              Opt[int64]   `ml:"b_h"`              // The message update's optional bias, (1, hidden); None adds none. Default: None.
+	Depth           Opt[int]     `ml:"depth"`            // The number of message-passing steps, at least 1 (depth - 1 updates after the input layer). Default: 3.
+	Activation      Opt[string]  `ml:"activation"`       // The activation: 'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'silu' ('swish'), 'gelu' or 'sigmoid'; 'prelu' raises. Default: 'relu'.
+	Aggregation     Opt[string]  `ml:"aggregation"`      // How a molecule combines its atoms' vectors: 'mean', 'sum' or 'norm' (the sum divided by aggregation_norm). Default: 'mean'.
+	AggregationNorm Opt[float64] `ml:"aggregation_norm"` // The divisor of the 'norm' aggregation, positive. Default: 100.0.
+	AtomMessages    Opt[bool]    `ml:"atom_messages"`    // Pass messages between atoms (chemprop's AtomMessagePassing) instead of between bonds. Default: False.
+	Undirected      Opt[bool]    `ml:"undirected"`       // Average each bond's message with its reverse's at every step. Default: False.
+	Dropout         Opt[float64] `ml:"dropout"`          // The message passing's dropout probability, in [0, 1); it applies only with training=True. Default: 0.0.
+	Training        Opt[bool]    `ml:"training"`         // Apply dropout, with the mask of seed and counter (use a new counter every step); False applies none. Default: False.
+	Seed            Opt[Value]   `ml:"seed"`             // The seed of the random draws; the same seed and counter give the same draws on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+	Counter         Opt[int]     `ml:"counter"`          // The draw counter: with the same seed, another counter gives fresh draws and the same counter repeats them. Default: 0.
+	Ffn             Opt[Value]   `ml:"ffn"`              // The feed-forward head as (weight, bias) pairs, weights (in, out): a linear layer, then activation, dropout and a linear layer for each further pair (chemprop's default head is two pairs); empty returns the fingerprints. Default: ().
+	FfnActivation   Opt[string]  `ml:"ffn_activation"`   // The head's activation, one of activation's words; None uses activation. Default: None.
+	VD              Opt[int64]   `ml:"V_d"`              // Optional atom descriptors, (atoms, descriptor width), joined to each atom's vector after the output layer; needs W_d and b_d. Default: None.
+	WD              Opt[int64]   `ml:"W_d"`              // The atom-descriptor layer's weight, (hidden + descriptor width, hidden); only with V_d. Default: None.
+	BD              Opt[int64]   `ml:"b_d"`              // The atom-descriptor layer's bias, (1, hidden); only with V_d. Default: None.
+	XD              Opt[int64]   `ml:"X_d"`              // Optional molecule descriptors, (num_molecules, width), joined to each fingerprint before the head. Default: None.
+	BatchNorm       Opt[bool]    `ml:"batch_norm"`       // Batch-normalize each fingerprint after the readout and before X_d is joined, as chemprop's MPNN(batch_norm=True) (torch.nn.BatchNorm1d over the hidden width): with training=True the batch's statistics are used and bn_running_mean and bn_running_var updated in place, else the running ones. Needs bn_weight, bn_bias, bn_running_mean and bn_running_var. Default: False.
+	FfnDropout      Opt[float64] `ml:"ffn_dropout"`      // The head's dropout probability, in [0, 1); None uses dropout. Default: None.
+	BnWeight        Opt[int64]   `ml:"bn_weight"`        // With batch_norm=True: the per-channel scale applied after normalizing, one value per hidden unit (W_o's width). Default: None.
+	BnBias          Opt[int64]   `ml:"bn_bias"`          // With batch_norm=True: the per-channel shift added after scaling, one value per hidden unit. Default: None.
+	BnRunningMean   Opt[int64]   `ml:"bn_running_mean"`  // With batch_norm=True: the running mean, one value per hidden unit, a state tensor made with state (updated in place with training=True). Default: None.
+	BnRunningVar    Opt[int64]   `ml:"bn_running_var"`   // With batch_norm=True: the running variance, one value per hidden unit, a state tensor made with state; updated in place with the unbiased batch variance when training. Default: None.
+	BnMomentum      Opt[float64] `ml:"bn_momentum"`      // The running statistics' update weight in [0, 1]: running = (1 - bn_momentum) * running + bn_momentum * statistic. Default: 0.1.
+	BnEps           Opt[float64] `ml:"bn_eps"`           // A small positive number added to the variance before its square root, for numerical stability. Default: 1e-05.
 }
 type SessionMeshBlockArgs struct {
 	Activation  Opt[string]  `ml:"activation"`    // The MLPs' activation: 'swish' ('silu'), 'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'gelu' or 'sigmoid'; 'prelu' raises. Default: 'swish'.
@@ -38987,7 +38996,8 @@ var sessionPermuteMethod = &methodInfo{name: "permute", op: opPredict, fitOutput
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - axes: The new order of the axes, one entry per axis of x (negative counts from the end):
-//     output axis k is input axis axes[k] (required).
+//     output axis k is input axis axes[k] (required; a list of numbers, Numbers(v...): a
+//     whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -39010,7 +39020,8 @@ var sessionReshapeMethod = &methodInfo{name: "reshape", op: opPredict, fitOutput
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - shape: The new shape, one to eight ints whose product is x's element count; one entry may be
-//     -1, worked out from the others (required).
+//     -1, worked out from the others (required; a list of numbers, Numbers(v...): a whole-number
+//     list takes each whole double as that integer).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -40053,7 +40064,8 @@ var sessionExpandMethod = &methodInfo{name: "expand", op: opPredict, fitOutput: 
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - shape: The target shape, one to eight positive ints; each axis of x must have that length or
-//     length 1 (repeated to it), as NumPy broadcasting aligns them from the last axis (required).
+//     length 1 (repeated to it), as NumPy broadcasting aligns them from the last axis (required; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -40104,8 +40116,9 @@ var sessionPadMethod = &methodInfo{name: "pad", op: opPredict, fitOutput: 0, que
 //
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
-//   - pads: Two counts per axis, as ONNX Pad lists them: every axis's count before its first
-//     element, then every axis's count after its last one (2 * ndim ints, at most 16) (required).
+//   - pads: Two counts per axis, as ONNX Pad lists them:every axis's count before its first
+//     element, then every axis's count after its last one (2 * ndim ints, at most 16) (required; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - value: The fill value of the 'constant' mode; the other modes take none (a nonzero value with
 //     them raises) (default 0.0).
 //   - mode: 'constant' (None: the default), 'reflect' (mirrored without repeating the edge)
@@ -40213,7 +40226,8 @@ var sessionIndexMethod = &methodInfo{name: "index", op: opPredict, fitOutput: 0,
 //     the end of its axis), one per indexed axis; they broadcast together as NumPy's advanced
 //     indexing does (required).
 //   - axes: The axis each index tensor indexes, one per tensor, in ascending order; None indexes
-//     the leading axes (default None).
+//     the leading axes (default None; a list of numbers, Numbers(v...): a whole-number list takes
+//     each whole double as that integer).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -40409,7 +40423,8 @@ var sessionMambaStepMethod = &methodInfo{name: "mamba_step", op: opPredict, fitO
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - block: The block mamba_block returned, unchanged; its state advances in place with each step
-//     (required).
+//     (required; a list of numbers, Numbers(v...): a whole-number list takes each whole double as
+//     that integer).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -40502,7 +40517,8 @@ var sessionAttentionStepMethod = &methodInfo{name: "attention_step", op: opPredi
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
 //   - block: The block attention_block returned, unchanged; its key and value cache grows in place
-//     with each step (required).
+//     with each step (required; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -41514,7 +41530,8 @@ var sessionLoadPartitionedMethod = &methodInfo{name: "load_partitioned", op: opP
 //   - path: The file to read, as the matching save wrote it (required).
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0)).
+//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
+//     a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - program: The PartitionedProgram, its stages running on devices.
@@ -41537,7 +41554,8 @@ var sessionLoadDistributedMethod = &methodInfo{name: "load_distributed", op: opP
 //   - path: The file to read, as the matching save wrote it (required).
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0)).
+//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
+//     a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - program: The DistributedProgram, its workers running on devices.
@@ -41625,9 +41643,9 @@ var sessionLoadWeightsMethod = &methodInfo{name: "load_weights", op: opPredict, 
 //   - handles: The filled tensors' handles, in the order of names.
 //
 // LoadWeights runs the Python method load_weights (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionLoadWeightsArgs{...}), or Arg(name, v) by name; its outputs (handles (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *Session) LoadWeights(path string, names []float64, opts ...CallOption) (*AdmitResult, error) {
+func (e *Session) LoadWeights(path string, names [][]string, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(sessionLoadWeightsMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("path", Str(path)), Keyword("names", VectorValue(names))}, opts...))
+	return modelOf(e).callAdmit(sessionLoadWeightsMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("path", Str(path)), Keyword("names", TupleTexts(names...))}, opts...))
 }
 
 var sessionZeroGradMethod = &methodInfo{name: "zero_grad", op: opPredict, fitOutput: 0, query: 38, takesY: false, noX: true, result: false}
@@ -42071,8 +42089,9 @@ var sessionCustomOpMethod = &methodInfo{name: "custom_op", op: opPredict, fitOut
 //   - backward: The backward computation, a captured Program without parameters: its inputs are the
 //     saved tensors, then one incoming gradient per result; its outputs are the gradients of the
 //     forward's float inputs, in order and of their shapes (required).
-//   - saved: The indices of the forward outputs passed to backward, in backward's input order;
-//     every forward output must be a result or saved (default ()).
+//   - saved: The indices of the forward outputs passed tobackward, in backward's input order; every
+//     forward output must be a result or saved (default (); a list of numbers, Numbers(v...): a
+//     whole-number list takes each whole double as that integer).
 //   - outputs: How many leading forward outputs are the operation's results, from 1 to the
 //     forward's output count; None: all of them (default None).
 //
@@ -43860,10 +43879,12 @@ var sessionFftnMethod = &methodInfo{name: "fftn", op: opPredict, fitOutput: 0, q
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The axes to transform, at most three (negative counts from the end, a complex tensor's
 //     last axis of 2 not counted); None transforms the last len(s) axes, or every axis when s is
-//     None too (default None).
+//     None too (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -43888,10 +43909,12 @@ var sessionIfftnMethod = &methodInfo{name: "ifftn", op: opPredict, fitOutput: 0,
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The axes to transform, at most three (negative counts from the end, a complex tensor's
 //     last axis of 2 not counted); None transforms the last len(s) axes, or every axis when s is
-//     None too (default None).
+//     None too (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -43916,10 +43939,12 @@ var sessionRfftnMethod = &methodInfo{name: "rfftn", op: opPredict, fitOutput: 0,
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The axes to transform, at most three (negative counts from the end, a complex tensor's
 //     last axis of 2 not counted); None transforms the last len(s) axes, or every axis when s is
-//     None too (default None).
+//     None too (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -43944,10 +43969,12 @@ var sessionIrfftnMethod = &methodInfo{name: "irfftn", op: opPredict, fitOutput: 
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The axes to transform, at most three (negative counts from the end, a complex tensor's
 //     last axis of 2 not counted); None transforms the last len(s) axes, or every axis when s is
-//     None too (default None).
+//     None too (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -43971,9 +43998,11 @@ var sessionFft2Method = &methodInfo{name: "fft2", op: opPredict, fitOutput: 0, q
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The two axes to transform, the last two by default (negative counts from the end, a
-//     complex tensor's last axis of 2 not counted) (default (-2, -1)).
+//     complex tensor's last axis of 2 not counted) (default (-2, -1); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -43998,9 +44027,11 @@ var sessionIfft2Method = &methodInfo{name: "ifft2", op: opPredict, fitOutput: 0,
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The two axes to transform, the last two by default (negative counts from the end, a
-//     complex tensor's last axis of 2 not counted) (default (-2, -1)).
+//     complex tensor's last axis of 2 not counted) (default (-2, -1); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -44025,9 +44056,11 @@ var sessionRfft2Method = &methodInfo{name: "rfft2", op: opPredict, fitOutput: 0,
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The two axes to transform, the last two by default (negative counts from the end, a
-//     complex tensor's last axis of 2 not counted) (default (-2, -1)).
+//     complex tensor's last axis of 2 not counted) (default (-2, -1); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -44051,9 +44084,11 @@ var sessionIrfft2Method = &methodInfo{name: "irfft2", op: opPredict, fitOutput: 
 // Keyword options (Keyword(name, value)):
 //   - input: The input tensor, a tensor of this session (required).
 //   - s: The signal size along each transformed axis (the input is zero-padded or cut to it; for
-//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None).
+//     the inverse real transforms, the output sizes); None keeps the input's sizes (default None; a
+//     list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - dim: The two axes to transform, the last two by default (negative counts from the end, a
-//     complex tensor's last axis of 2 not counted) (default (-2, -1)).
+//     complex tensor's last axis of 2 not counted) (default (-2, -1); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - norm: The scaling, as torch.fft: 'backward' (None; the inverse divides by the size), 'ortho'
 //     (both divide by its square root) or 'forward' (the forward divides) (default None).
 //
@@ -44663,7 +44698,8 @@ var sessionDmpnnMethod = &methodInfo{name: "dmpnn", op: opPredict, fitOutput: 0,
 //     counter repeats them (default 0).
 //   - ffn: The feed-forward head as (weight, bias) pairs, weights (in, out): a linear layer, then
 //     activation, dropout and a linear layer for each further pair (chemprop's default head is two
-//     pairs); empty returns the fingerprints (default ()).
+//     pairs); empty returns the fingerprints (default (); a Value (ValueList, ValueTuple,
+//     IntegerMatrix, ...)).
 //   - ffn_activation: The head's activation, one of activation's words; None uses activation
 //     (default None).
 //   - V_d: Optional atom descriptors, (atoms, descriptor width), joined to each atom's vector after
@@ -44717,9 +44753,12 @@ var sessionMeshBlockMethod = &methodInfo{name: "mesh_block", op: opPredict, fitO
 //   - grid_nodes: The grid node features, (grid nodes, width) (required).
 //   - mesh_nodes: The mesh node features, (mesh nodes, width) (required).
 //   - grid2mesh: The grid-to-mesh edges as a (features, src, dst) triple: an edge feature tensor
-//     and the ids tensors of each edge's grid source and mesh target (required).
-//   - mesh: The mesh-to-mesh edges as a (features, src, dst) triple (required).
-//   - mesh2grid: The mesh-to-grid edges as a (features, src, dst) triple (required).
+//     and the ids tensors of each edge's grid source and mesh target (required; a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
+//   - mesh: The mesh-to-mesh edges as a (features, src, dst) triple (required; a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
+//   - mesh2grid: The mesh-to-grid edges as a (features, src, dst) triple (required; a list of
+//     numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - weights: The block's weight tensors in order: six per MLP (W1, b1, W2, b2, layer-norm weight,
 //     layer-norm bias) for the five embedders, the three grid-to-mesh MLPs, two per processor step
 //     and the two mesh-to-grid MLPs, then the output MLP's W1, b1, W2 and b2; weights (in, out)
@@ -45267,7 +45306,8 @@ var programPartitionMethod = &methodInfo{name: "partition", op: opPredict, fitOu
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0)).
+//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
+//     a whole-number list takes each whole double as that integer).
 //   - stages: The number of pipeline stages the graph is cut into, at least 1 and at least the
 //     number of devices; part of the logical layout that fixes the results (default 2).
 //   - tensor_shards: The number of shards each matrix product's weight is split into (tensor
@@ -45277,7 +45317,8 @@ var programPartitionMethod = &methodInfo{name: "partition", op: opPredict, fitOu
 //   - optimizer: A session optimizer ('sgd', 'adam' or 'adamw', without gradient clipping); its
 //     settings and state are moved to the stages that own each parameter (required).
 //   - parameters: The parameter tensors to train, a list of handles of the program's float
-//     parameters; empty trains every floating-point parameter (default ()).
+//     parameters; empty trains every floating-point parameter (default (); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - seed: The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the
 //     same order on every device. Also takes a `RandomStream`: each call draws its next seed from
 //     the stream, so repeated calls differ in a reproducible sequence (default 0).
@@ -45303,14 +45344,16 @@ var programDistributeMethod = &methodInfo{name: "distribute", op: opPredict, fit
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0)).
+//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
+//     a whole-number list takes each whole double as that integer).
 //   - logical_shards: The number of data-parallel shards the optimizer state and each minibatch are
 //     split into, at least the number of devices; the results depend on it, not on the devices, so
 //     keep it fixed when comparing hardware (default 2).
 //   - optimizer: A session optimizer ('sgd', 'adam' or 'adamw', without gradient clipping); its
 //     settings and state are copied into the workers (required).
 //   - parameters: The parameter tensors to train, a list of handles of the program's float
-//     parameters; empty trains every floating-point parameter (default ()).
+//     parameters; empty trains every floating-point parameter (default (); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - seed: The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the
 //     same order on every device. Also takes a `RandomStream`: each call draws its next seed from
 //     the stream, so repeated calls differ in a reproducible sequence (default 0).
@@ -46078,7 +46121,8 @@ var importedProgramPartitionMethod = &methodInfo{name: "partition", op: opPredic
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0)).
+//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
+//     a whole-number list takes each whole double as that integer).
 //   - stages: The number of pipeline stages the graph is cut into, at least 1 and at least the
 //     number of devices; part of the logical layout that fixes the results (default 2).
 //   - tensor_shards: The number of shards each matrix product's weight is split into (tensor
@@ -46088,7 +46132,8 @@ var importedProgramPartitionMethod = &methodInfo{name: "partition", op: opPredic
 //   - optimizer: A session optimizer ('sgd', 'adam' or 'adamw', without gradient clipping); its
 //     settings and state are moved to the stages that own each parameter (required).
 //   - parameters: The parameter tensors to train, a list of handles of the program's float
-//     parameters; empty trains every floating-point parameter (default ()).
+//     parameters; empty trains every floating-point parameter (default (); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - seed: The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the
 //     same order on every device. Also takes a `RandomStream`: each call draws its next seed from
 //     the stream, so repeated calls differ in a reproducible sequence (default 0).
@@ -46114,14 +46159,16 @@ var importedProgramDistributeMethod = &methodInfo{name: "distribute", op: opPred
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0)).
+//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
+//     a whole-number list takes each whole double as that integer).
 //   - logical_shards: The number of data-parallel shards the optimizer state and each minibatch are
 //     split into, at least the number of devices; the results depend on it, not on the devices, so
 //     keep it fixed when comparing hardware (default 2).
 //   - optimizer: A session optimizer ('sgd', 'adam' or 'adamw', without gradient clipping); its
 //     settings and state are copied into the workers (required).
 //   - parameters: The parameter tensors to train, a list of handles of the program's float
-//     parameters; empty trains every floating-point parameter (default ()).
+//     parameters; empty trains every floating-point parameter (default (); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - seed: The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the
 //     same order on every device. Also takes a `RandomStream`: each call draws its next seed from
 //     the stream, so repeated calls differ in a reproducible sequence (default 0).
@@ -47324,9 +47371,9 @@ type Pipeline struct {
 	nFeaturesInScalar[int64]
 }
 type PipelineParams struct {
-	TransformInput Opt[[]float64] `ml:"transform_input"` // Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have. Default: None.
-	Memory         Opt[string]    `ml:"memory"`          // Only None is accepted: no fitted transformer is cached. Default: None.
-	Verbose        Opt[bool]      `ml:"verbose"`         // Only False is accepted. Default: False.
+	TransformInput Opt[[]string] `ml:"transform_input"` // Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have. Default: None.
+	Memory         Opt[string]   `ml:"memory"`          // Only None is accepted: no fitted transformer is cached. Default: None.
+	Verbose        Opt[bool]     `ml:"verbose"`         // Only False is accepted. Default: False.
 }
 type PipelineGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // The input feature names (checked against feature_names_in_ and n_features_in_); None: feature_names_in_, else x0 .. x{n-1}. Default: None.
@@ -50342,7 +50389,8 @@ var categoricalHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, 
 //
 // Keyword options (Keyword(name, value)):
 //   - lengths: Length of each sequence in X; they must sum to n_samples. None means X is one
-//     sequence (default None).
+//     sequence (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //
 // Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(CategoricalHMMFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) Fit(x Array, opts ...CallOption) error {
@@ -50353,7 +50401,8 @@ func (e *CategoricalHMM) Fit(x Array, opts ...CallOption) error {
 var categoricalHMMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "posteriors"}, args: argsOf[CategoricalHMMScoreSamplesArgs]}
 
 // Keyword options (Keyword(name, value)):
-//   - lengths: Length of each sequence in X; None means one sequence (default None).
+//   - lengths: Length of each sequence in X; None means one sequence (default None; a list of
+//     numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - log_prob: The log-likelihood of X (the sum over the sequences).
@@ -50381,7 +50430,8 @@ var categoricalHMMDecodeMethod = &methodInfo{name: "decode", op: opPredict, fitO
 // Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit.
 //
 // Keyword options (Keyword(name, value)):
-//   - lengths: Length of each sequence in X; None means one sequence (default None).
+//   - lengths: Length of each sequence in X; None means one sequence (default None; a list of
+//     numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - algorithm: 'viterbi' or 'map'; None uses the model's algorithm (default None).
 //
 // Outputs:
@@ -50538,7 +50588,8 @@ var gaussianHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, que
 //
 // Keyword options (Keyword(name, value)):
 //   - lengths: Length of each sequence in X; they must sum to n_samples. None means X is one
-//     sequence (default None).
+//     sequence (default None; a list of numbers, Numbers(v...): a whole-number list takes each
+//     whole double as that integer).
 //
 // Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(GaussianHMMFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) Fit(x Array, opts ...CallOption) error {
@@ -50549,7 +50600,8 @@ func (e *GaussianHMM) Fit(x Array, opts ...CallOption) error {
 var gaussianHMMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "posteriors"}, args: argsOf[GaussianHMMScoreSamplesArgs]}
 
 // Keyword options (Keyword(name, value)):
-//   - lengths: Length of each sequence in X; None means one sequence (default None).
+//   - lengths: Length of each sequence in X; None means one sequence (default None; a list of
+//     numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - log_prob: The log-likelihood of X (the sum over the sequences).
@@ -50577,7 +50629,8 @@ var gaussianHMMDecodeMethod = &methodInfo{name: "decode", op: opPredict, fitOutp
 // Returns (log_prob, state_sequence): a float and int64 of shape (n,). Raises before fit.
 //
 // Keyword options (Keyword(name, value)):
-//   - lengths: Length of each sequence in X; None means one sequence (default None).
+//   - lengths: Length of each sequence in X; None means one sequence (default None; a list of
+//     numbers, Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - algorithm: 'viterbi' or 'map'; None uses the model's algorithm (default None).
 //
 // Outputs:
@@ -54543,7 +54596,7 @@ type UnobservedComponentsParams struct {
 	Level                  Opt[Value]            `ml:"level"`                    // A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does. One of 'local level', 'llevel', 'local linear trend', 'lltrend', 'smooth trend', 'strend', 'deterministic constant', 'dconstant', 'deterministic trend', 'dtrend', 'local linear deterministic trend', 'lldtrend', 'random walk', 'rwalk', 'random trend', 'rtrend', 'fixed intercept', 'fixed slope', 'random walk with drift', 'rwdrift', 'ntrend', 'irregular'. Default: False.
 	Trend                  Opt[bool]             `ml:"trend"`                    // Include a trend (with level=False a deterministic level is added, as statsmodels adds it). Default: False.
 	Seasonal               Opt[int]              `ml:"seasonal"`                 // The seasonal period (at least 2); the state has at most 16 entries. Default: None.
-	FreqSeasonal           Opt[[]float64]        `ml:"freq_seasonal"`            // statsmodels' frequency-domain seasonal; not supported (leave None). Default: None.
+	FreqSeasonal           Opt[Value]            `ml:"freq_seasonal"`            // statsmodels' frequency-domain seasonal; not supported (leave None). Default: None.
 	Cycle                  Opt[bool]             `ml:"cycle"`                    // statsmodels' cycle component; not supported (leave False). Default: False.
 	Autoregressive         Opt[int]              `ml:"autoregressive"`           // statsmodels' autoregressive component; not supported (leave None). Default: None.
 	Exog                   Opt[*Matrix[float64]] `ml:"exog"`                     // Exogenous regressors; not supported (leave None). Default: None.
@@ -54551,7 +54604,7 @@ type UnobservedComponentsParams struct {
 	StochasticLevel        Opt[bool]             `ml:"stochastic_level"`         // Whether the level has its own noise (with level=True). Default: False.
 	StochasticTrend        Opt[bool]             `ml:"stochastic_trend"`         // Whether the trend has its own noise (with level=True). Default: False.
 	StochasticSeasonal     Opt[bool]             `ml:"stochastic_seasonal"`      // Whether the seasonal has its own noise. Default: True.
-	StochasticFreqSeasonal Opt[[]float64]        `ml:"stochastic_freq_seasonal"` // statsmodels' switch for freq_seasonal; not supported (leave None). Default: None.
+	StochasticFreqSeasonal Opt[Value]            `ml:"stochastic_freq_seasonal"` // statsmodels' switch for freq_seasonal; not supported (leave None). Default: None.
 	StochasticCycle        Opt[bool]             `ml:"stochastic_cycle"`         // statsmodels' switch for cycle; not supported (leave False). Default: False.
 	DampedCycle            Opt[bool]             `ml:"damped_cycle"`             // statsmodels' switch for cycle; not supported (leave False). Default: False.
 	CyclePeriodBounds      Opt[[]float64]        `ml:"cycle_period_bounds"`      // statsmodels' bounds of the cycle's period; not supported (leave None). Default: None.
@@ -62012,9 +62065,9 @@ func NewPipelineMakePipeline(steps []ListItem, p PipelineMakePipelineParams, mor
 }
 
 type PipelineMakePipelineParams struct {
-	Memory         Opt[string]    `ml:"memory"`          // As Pipeline's memory (only None is accepted, at fit). Default: None.
-	TransformInput Opt[[]float64] `ml:"transform_input"` // As Pipeline's transform_input (only None is accepted, at fit). Default: None.
-	Verbose        Opt[bool]      `ml:"verbose"`         // As Pipeline's verbose (only False is accepted, at fit). Default: False.
+	Memory         Opt[string]   `ml:"memory"`          // As Pipeline's memory (only None is accepted, at fit). Default: None.
+	TransformInput Opt[[]string] `ml:"transform_input"` // As Pipeline's transform_input (only None is accepted, at fit). Default: None.
+	Verbose        Opt[bool]     `ml:"verbose"`         // As Pipeline's verbose (only False is accepted, at fit). Default: False.
 }
 
 // NewFeatureUnionMakeUnion is Python's FeatureUnion.make_union(...): Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of FeatureUnionMakeUnionParams.
