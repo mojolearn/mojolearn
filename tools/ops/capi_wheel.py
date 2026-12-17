@@ -563,6 +563,15 @@ def runtime_files(platform, runtime, stage, tools, hm_py, rows):
     return {LIBDIR + "/" + d.name: d.read_bytes() for d in dsts}
 
 
+def project_extras(role, version, extras):
+    """The extras of a wheel. The file-free Linux `mojolearn` forwards every extra of mojolearn-core, so that
+    `pip install "mojolearn[torch]"`, which the docs give, installs torch there as on a Mac (the 0.9.1 builds before
+    2026-12-17 had none). The vendor wheels have none."""
+    if role == "meta":
+        return {name: ["mojolearn-core[%s]==%s" % (name, version)] for name in extras}
+    return extras if role in ("full", "core") else {}
+
+
 def metadata(project, version, role, meta, requires, extras):
     lines = ["Metadata-Version: 2.1", "Name: " + project, "Version: " + version,
              "Summary: " + meta["description"]]
@@ -920,7 +929,7 @@ def pack(args):
                 requires = ["mojolearn-core==" + version]
             elif role == "meta":
                 requires = ["mojolearn-core==" + version, "mojolearn-nvidia==" + version, "mojolearn-amd==" + version]
-            text = metadata(project, version, role, meta, requires, extras if role in ("full", "core") else {})
+            text = metadata(project, version, role, meta, requires, project_extras(role, version, extras))
             return write_wheel(out, project, version, tag, files, text, script if role in ("full", "core") else "")
 
         if platform == "macos":
@@ -1030,6 +1039,16 @@ def audit_one(path, version):
             "meta": ["mojolearn-core==" + wver, "mojolearn-nvidia==" + wver, "mojolearn-amd==" + wver]}.get(role, [])
     if sorted(requires) != sorted(want):
         problems.append("%s: Requires-Dist %s, expected %s" % (path.name, requires, want))
+    # the extras: the package's own on the wheel that holds it, the same names forwarded by the file-free one
+    heads = meta.split("\n\n", 1)[0].splitlines()
+    given = {name: [] for name in (line.split(": ", 1)[1] for line in heads if line.startswith("Provides-Extra: "))}
+    for line in heads:
+        found = re.match(r'Requires-Dist: (.+); extra == "([^"]+)"$', line)
+        if found:
+            given.setdefault(found.group(2), []).append(found.group(1))
+    stated = project_extras(role, wver, pyproject().get("optional-dependencies", {}))
+    if given != stated:
+        problems.append("%s: extras %s, expected %s" % (path.name, given, stated))
     # contents: the package and the libraries only; nothing of the old package
     # the package's own files: the adapter's modules (adapters/ included), its data files, the diagnostics module
     allowed = set(package_files())
