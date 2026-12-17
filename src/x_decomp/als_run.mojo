@@ -243,6 +243,7 @@ def als_recommend_rows_run(mut kit: DKit, users: Int, items: Int, userids: List[
         ip[i] = Float32(userids[i])
     var u = kit.take_rows(users, idx)
     var s = kit.mm(u, items, tb=True)
+    var n_items = kit.nrows(items)
     var skip = -1
     var mode = 0
     if r >= 0:
@@ -254,10 +255,11 @@ def als_recommend_rows_run(mut kit: DKit, users: Int, items: Int, userids: List[
         mode = 1
         if filter_row != 0:
             # |liked| + filter (`als_skip_with_filter`'s rule), the filter row broadcast over the rows
-            var f = kit.borrow(filter_row, 1, kit.nrows(items))
-            skip = kit.ew(DK_ADD, kit.ew(DK_ABS, skip), f)
+            var f = kit.borrow(filter_row, 1, n_items)
+            var liked = kit.ew(DK_ABS, skip)
+            skip = kit.ew(DK_ADD, liked, f)
     elif filter_row != 0:
-        skip = kit.borrow(filter_row, 1, kit.nrows(items))
+        skip = kit.borrow(filter_row, 1, n_items)
         mode = 2
     als_topn_rows_run(kit, s, w, skip, mode, ids_at, scores_at)
 
@@ -273,10 +275,11 @@ def als_similar_rows_run(mut kit: DKit, unit: Int, itemids: List[Int], w: Int, f
         ip[i] = Float32(itemids[i])
     var rows = kit.take_rows(unit, idx)
     var s = kit.mm(rows, unit, tb=True)
+    var n_items = kit.nrows(unit)
     var skip = -1
     var mode = 0
     if filter_row != 0:
-        skip = kit.borrow(filter_row, 1, kit.nrows(unit))
+        skip = kit.borrow(filter_row, 1, n_items)
         mode = 2
     als_topn_rows_run(kit, s, w, skip, mode, ids_at, scores_at)
 
