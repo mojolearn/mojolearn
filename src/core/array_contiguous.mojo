@@ -17,6 +17,7 @@ its stride. A copy has no order to keep, so the bits never depend on the split. 
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.admission_array import admission_item_bytes
+from core.checked_size import checked_mul  # lane w461 (safe input): the copy's size cannot wrap
 
 comptime _WordsPtr = MutPointer[Int64, MutUntrackedOrigin]
 comptime _BytesPtr = MutPointer[UInt8, MutUntrackedOrigin]
@@ -38,8 +39,10 @@ def array_contiguous_bytes(desc: Int) raises -> Int:
         var extent = Int(words[6 + axis])
         if extent < 0:
             raise Error("ValueError: mojolearn_array_contiguous: extent " + String(axis) + " is negative")
-        n *= extent
-    return n * item
+        # lane w461 (safe input): a wrapped count made `need` small, the dst test passed, and the rows wrote past the
+        # dst; the product and its bytes are checked (once per copy, the same loop over the axes)
+        n = checked_mul(n, extent, "mojolearn_array_contiguous: the array's extents")
+    return checked_mul(n, item, "mojolearn_array_contiguous: the array's bytes")
 
 
 def array_contiguous(desc: Int, dst: Int, dst_bytes: Int) raises:
