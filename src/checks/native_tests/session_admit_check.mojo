@@ -10,8 +10,9 @@ test_session_admit_linear: the network of checks/oracle_fixtures/blocks/Sequenti
   bias) built with two `Session.linear` admissions (activation 'relu', then None) against the fixture's float64
   predictions at its rtol / atol (torch.nn.Sequential in float64, tools/oracle/gen_blocks.py).
 test_session_admit_refusals: the door's words for linear's activation 'gelu' (bindings/autograd_ops_frontend_pyapi_
-  door.mojo:1502), mse's reduction 'none' (:1661), dropout's p 1.0 (:1643), a tensor id given as a float
-  (bindings/autograd_program_pyapi_door.mojo:481 `_integer`).
+  door.mojo:1502), mse's reduction 'max' (torch's three words are served), dropout's p 1.0 (:1643), a tensor id
+  given as a float (bindings/autograd_program_pyapi_door.mojo:481 `_integer`).
+test_session_admit_mse_values: mse's reduction='none' and one tensor as prediction and target, values by hand.
 test_session_sink_no_dst_output_beside_a_dst_block: an output written with no dst (`put_int(-1, ...)`) while the
   caller gave a dst block lands in the RESULT and writes nothing outside the block (the word before it is planted).
 
@@ -179,11 +180,13 @@ def test_session_admit_refusals() raises:
         lin.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
         lin.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gelu")))
         _refused(s[], sid, _SOP_LINEAR, lin^, "ValueError: activation must be None, 'relu', 'sigmoid', 'tanh' or 'softmax'")
+        # a reduction word outside torch's three is refused at admission, before any tensor is read (one tensor as
+        # both operands is valid, so the word is the only fault the caller can be told about)
         var mse = List[SchemaValue]()
         mse.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
         mse.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
-        mse.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("none")))
-        _refused(s[], sid, _SOP_MSE, mse^, "ValueError: reduction must be 'mean' or 'sum'")
+        mse.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("max")))
+        _refused(s[], sid, _SOP_MSE, mse^, "ValueError: reduction must be 'mean', 'sum' or 'none'")
         var drop = List[SchemaValue]()
         drop.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(x), String("")))
         drop.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
@@ -195,6 +198,59 @@ def test_session_admit_refusals() raises:
         bad.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
         _refused(s[], sid, _SOP_LINEAR, bad^, "TypeError: input must be an integer")
         _ = len(one)
+    except error:
+        ops_session_close[HostExec, OPS_HOST](sid)
+        raise error^
+    ops_session_close[HostExec, OPS_HOST](sid)
+
+
+def _mse(mut s: OpsSession[HostExec], sid: Int, p: Int, t: Int, reduction: String) raises -> Int:
+    """`Session.mse(prediction, target, reduction)` through the core admission (finals in the Python order)."""
+    var finals = List[SchemaValue]()
+    finals.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(p), String("")))
+    finals.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(t), String("")))
+    finals.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, reduction.copy()))
+    var made = Int64(0)
+    var dsts: List[Int] = [Int(UnsafePointer(to=made))]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64)]
+    var sink = SessionSink(Int(dsts.unsafe_ptr()), 1, 0, 0, Int(dtypes.unsafe_ptr()), 0)
+    var hs = List[Int]()
+    var ints = List[Int]()
+    var fs = List[Float32]()
+    var a = SessionArgs(Int(finals.unsafe_ptr()), len(finals))
+    assert_true(session_eager[HostExec, OPS_HOST](s, sid, _SOP_MSE, a, hs, ints, fs, sink), "mse is eager")
+    _ = len(finals)
+    _ = len(dsts)
+    _ = len(dtypes)
+    return Int(made)
+
+
+def test_session_admit_mse_values() raises:
+    """mse's reduction='none' (the per-element squares, torch's) and one tensor as prediction and target (torch's
+    zeros: the loss node reads the target from a copy), worked out by hand: x = [[1, 2], [3, 4]],
+    y = [[0.5, 2], [1, 6]] -> (x - y)^2 = [[0.25, 0], [4, 4]]; mse(x, x) = 0 for 'none' and 'mean'."""
+    var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
+    var s = ops_session[HostExec, OPS_HOST](sid)
+    try:
+        var xv: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+        var yv: List[Float32] = [0.5, 2.0, 1.0, 6.0]
+        var x = _upload(s[], xv, 0, 2, 2)
+        var y = _upload(s[], yv, 0, 2, 2)
+        var got = List[Float32](length=4, fill=Float32(-1))
+        s[].download(_mse(s[], sid, x, y, "none"), FP(unsafe_from_address=Int(got.unsafe_ptr())))
+        var want: List[Float32] = [0.25, 0.0, 4.0, 4.0]
+        for i in range(4):  # small-loop(four elements)
+            assert_true(got[i] == want[i], "mse 'none'[" + String(i) + "]: " + String(got[i]) + ", want "
+                        + String(want[i]))
+        var same = List[Float32](length=4, fill=Float32(-1))
+        s[].download(_mse(s[], sid, x, x, "none"), FP(unsafe_from_address=Int(same.unsafe_ptr())))
+        for i in range(4):  # small-loop(four elements)
+            assert_true(same[i] == Float32(0), "mse(x, x, 'none')[" + String(i) + "]: " + String(same[i]))
+        var one = List[Float32](length=1, fill=Float32(-1))
+        s[].download(_mse(s[], sid, x, x, "mean"), FP(unsafe_from_address=Int(one.unsafe_ptr())))
+        assert_true(one[0] == Float32(0), "mse(x, x): " + String(one[0]))
+        _ = len(xv)
+        _ = len(yv)
     except error:
         ops_session_close[HostExec, OPS_HOST](sid)
         raise error^
