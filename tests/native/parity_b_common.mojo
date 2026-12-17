@@ -729,6 +729,24 @@ def pb_call_y(handle: Int, method: String, x: List[Float32], rows: Int, cols: In
     return out^
 
 
+def pb_admit_xy(handle: Int, query: Int, x_name: String, x: List[Float32], rows: Int, cols: Int, y_name: String,
+                y: List[Float32]) raises:
+    """The method of query word `query` whose schema names its own arrays (SplitConformalRegressor.fit's X_train and
+    y_train), on a float32 matrix and a float32 column; the answer (the estimator itself) is not read."""
+    var m = _adopt(handle)
+    try:
+        var arrays: List[MemberMatrix] = [MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32),
+                                          MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32)]
+        var names: List[String] = [x_name, y_name]
+        var flags: List[Bool] = [False]
+        var words = List[Int64]()
+        _ = m.call_admit_named(MEMBER_OP_PREDICT, query, List[String](), List[SchemaValue](), arrays, names, flags, words)
+    finally:
+        _give_back(m)
+    _ = len(x)
+    _ = len(y)
+
+
 struct Sparse(Movable):
     """A compressed X of a dense fixture (CSR: pointers per row, indices the columns; CSC: pointers per column,
     indices the rows), float32 values, int32 indices, int64 pointers: the arrays of the C library's twelve-word

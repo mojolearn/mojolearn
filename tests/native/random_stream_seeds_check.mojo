@@ -59,9 +59,10 @@ from checks.native_tests.testsuite_base import check_cases_threads, require
 from mojo_api.capi_extern import SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from mojo_api.values import SchemaValue
 from native.parity_b_common import (
+    pb_admit_xy,
     Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_call_kw, pb_call_refusal, pb_attr, pb_param,
     pb_set_params, pb_field, pb_test_rows, pb_clone, pb_grid, pb_result, pb_state_save, pb_state_load, f64s, same_values, det_x,
-    pb_call, pb_call_y, pb_new_refusal, pb_set_params_refusal,
+    pb_call, pb_new_refusal, pb_set_params_refusal,
 )
 from mojo_api.member import TreeValue
 from native.parity_c_common import Block
@@ -758,9 +759,10 @@ def test_conformal_draws() raises:
     var x = det_x(40, 2, 7)
     var y = _ramp(40)
     try:
-        _ = pb_call_y(scr, String("fit"), x, 40, 2, y, Kw())  # (its fit is a method of the schema, not the FIT op)
+        # (queries 1 and 2 of src/core/schema/conformal.json: fit and conformalize name their arrays themselves)
+        pb_admit_xy(scr, 1, String("X_train"), x, 40, 2, String("y_train"), y)
         require(_counter(rng) == 1, "a conformal fit is not one draw: " + String(_counter(rng)))
-        _ = pb_call_y(scr, String("conformalize"), x, 40, 2, y, Kw())
+        pb_admit_xy(scr, 2, String("X_conformalize"), x, 40, 2, String("y_conformalize"), y)
         require(_counter(rng) == 2, "conformalize is not one draw: " + String(_counter(rng)))
         var interval = Kw()
         _ = pb_call_kw(scr, String("predict"), x, 40, 2, interval)
