@@ -292,7 +292,7 @@ def gp_validate_alpha(alpha: Float32) raises:
     """
     if alpha != alpha:
         raise Error(
-            "gpr_fit_host: alpha is NaN; it must be a finite non-negative number"
+            "GaussianProcessRegressor: alpha is NaN; pass a finite non-negative number"
         )
     if alpha < Float32(0.0):
         raise Error(

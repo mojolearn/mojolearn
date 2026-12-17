@@ -402,7 +402,7 @@ def gpc_fit_all_device(
         var bad = Int(hbad.unsafe_ptr().unsafe_load(0))
         if bad >= 0:
             raise Error(
-                "gpc_fit_host: a binary Laplace fit requires 2 classes; got 1"
+                "GaussianProcessClassifier: a binary fit requires 2 classes; got 1"
                 " (one-vs-rest class "
                 + String(class_ks[j0 + bad])
                 + ")"
