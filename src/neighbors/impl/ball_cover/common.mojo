@@ -232,20 +232,20 @@ def rbc_validate_metric(metric: Int, metric_arg: Float32) raises:
         if metric_arg != metric_arg:
             raise Error(
                 "mojolearn ball cover: metric='minkowski' needs a finite p >="
-                " 1, got NaN (DEVIATION 552)"
+                " 1, got NaN"
             )
         if metric_arg == bitcast[DType.float32](UInt32(0x7F800000)):
             raise Error(
                 "mojolearn ball cover: metric='minkowski' needs a finite p; p"
-                " = infinity is Chebyshev, which is metric='chebyshev' and IS"
-                " admitted here (DEVIATION 552)"
+                " = infinity is Chebyshev: pass metric='chebyshev', which IS"
+                " admitted here"
             )
         if metric_arg < Float32(1.0):
             raise Error(
                 "mojolearn ball cover: metric='minkowski' with p = "
                 + String(metric_arg)
                 + " is REFUSED. The pruning in this index IS the triangle"
-                " inequality on the landmark radii (DEVIATION 564), and"
+                " inequality on the landmark radii, and"
                 " |x|^p is not subadditive below p = 1, so Lp at p < 1 is"
                 " not a metric at all: in two dimensions at p = 1/2 the"
                 " points (0,0), (1,0), (1,1) give a direct distance of 4"
@@ -261,8 +261,8 @@ def rbc_validate_metric(metric: Int, metric_arg: Float32) raises:
     if metric == DIST_COSINE_EXPANDED:
         raise Error(
             "mojolearn ball cover: metric='cosine' is REFUSED. The pruning"
-            " in this index IS the triangle inequality on the landmark radii"
-            " (DEVIATION 564). The ANGLE between two vectors is a metric;"
+            " in this index IS the triangle inequality on the landmark radii."
+            " The ANGLE between two vectors is a metric;"
             " `1 - cos` of it is not: three unit vectors at 0, 60 and 120"
             " degrees give 1.5 against 0.5 + 0.5. So a cover built on it"
             " would prune away true neighbours SILENTLY rather than return"
@@ -273,8 +273,8 @@ def rbc_validate_metric(metric: Int, metric_arg: Float32) raises:
         )
     if metric == DIST_L2_EXPANDED or metric == DIST_L2_UNEXPANDED:
         raise Error(
-            "mojolearn ball cover: metric='sqeuclidean' is REFUSED"
-            " (DEVIATION 565). SQUARED Euclidean distance is not a metric"
+            "mojolearn ball cover: metric='sqeuclidean' is REFUSED."
+            " SQUARED Euclidean distance is not a metric"
             " even though Euclidean distance is: on three collinear points"
             " at unit spacing it gives 4 against 1 + 1, so it fails the"
             " triangle inequality the pruning rests on. Ask for"
@@ -285,8 +285,7 @@ def rbc_validate_metric(metric: Int, metric_arg: Float32) raises:
         raise Error(
             "mojolearn ball cover: the EXPANDED Euclidean tag is refused on"
             " this index. The value is a metric but the FORMULA is not the"
-            " one the index is built with: DEVIATION 2 in ball_cover.mojo"
-            " records that the build and the query must compute the"
+            " one the index is built with: the build and the query must compute the"
             " compared quantities the same way, and the expanded identity"
             " ||a||^2 + ||b||^2 - 2ab loses the closest pair to"
             " cancellation. Ask for metric='euclidean', which routes to"
@@ -300,7 +299,7 @@ def rbc_validate_metric(metric: Int, metric_arg: Float32) raises:
         + ") is not a metric this index admits. Admitted:"
         " L2SqrtUnexpanded (euclidean), L1 (manhattan), Linf (chebyshev),"
         " LpUnexpanded at p >= 1 (minkowski). The pruning IS the triangle"
-        " inequality (DEVIATION 564)."
+        " inequality; use NearestNeighbors (exact brute force) for other metrics."
     )
 
 
