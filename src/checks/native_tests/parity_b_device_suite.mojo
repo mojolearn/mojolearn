@@ -83,10 +83,8 @@ def _has_device_param(index: Int) raises -> Bool:
         if e.params[p].name == "device":
             # a construct-stage device (265 of the schema's 312 device parameters, 2026-12-09); a fit- or call-stage
             # device (Binarizer, Normalizer, ...) is refused at that stage, which this walk does not reach
-            # an ALIAS's fixed device (HostStandardScaler's 'cpu', spec C9: not a keyword of the alias) is no device
-            # parameter of the alias
-            return (e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
-                    and not e.params[p].alias_fixed)
+            # (w470, 2026-12-17: no alias fixes a device any more; HostStandardScaler's fixed 'cpu' was the last)
+            return e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
     return False
 
 

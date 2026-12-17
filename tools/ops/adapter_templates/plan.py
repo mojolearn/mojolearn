@@ -220,12 +220,8 @@ def estimator_reason(e):
     # entry is a whole entry under its own name (gen_member_schema copies the target's params and methods), which the
     # C library constructs by that name (C9), so it is offered as any estimator is (judged by the rules below).
     # Python's template lays it out as `<alias> = <target>` (python_template.python_offered skips it before this rule)
-    if e.get("alias_of") and not e.get("public_alias"):
-        # spec C9 / Q3 (SCHEMA-GEN by reading: the Host* classes are published in the private module
-        # mojolearn._classical_host, bindings/mojolearn/_host_common.py:335): a private Python twin is no public
-        # name of another language either; the C library serves it by name (lane AUDIT-GEN)
-        return "an alias of %s (a private Python twin, spec C9 / Q3): reached by name through the C library only" % (
-            e["alias_of"])
+    # (w470, 2026-12-17: the private-twin rule, "an alias of X (a private Python twin, spec C9 / Q3)", went with its
+    # only users HostStandardScaler and HostMinMaxScaler; gen_member_schema.py resolve_aliases refuses a private alias)
     if not e.get("routed", True):
         return "its family has no core route yet"
     if e.get("role") in ("spec", "splitter"):
@@ -1790,9 +1786,7 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
     `method_left_reason` by the same rules)."""
     if ep["c_pending"]:
         return "C path: %s" % ep["c_pending"]
-    if ep["alias_of"] and not ep["public_alias"]:
-        return "an alias of %s (a private Python twin, spec C9 / Q3): reached by name through the C library only" % (
-            ep["alias_of"])
+    # (w470, 2026-12-17: the private-twin reason went with HostStandardScaler / HostMinMaxScaler; every alias is public)
     if not ep["routed"]:
         return "its family has no core route yet"
     if ep["role"] in ("spec", "splitter"):

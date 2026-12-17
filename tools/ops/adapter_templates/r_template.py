@@ -833,7 +833,7 @@ def r_estimator_reason(e):
     """offer.estimator_reason, with the fit method judged by R's rule (`r_method_reason`): a fit without X (a
     forecaster, a label transformer) or of a rank-3 X (a sequence model) is offered."""
     why = e["reason"]
-    if why is None or e["c_pending"] or (e["alias_of"] and not e["public_alias"]) or not e[
+    if why is None or e["c_pending"] or not e[
             "routed"]:  # (lane parity29: a PUBLIC alias is judged as its target is)
         return why
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
