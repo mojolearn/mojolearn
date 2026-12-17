@@ -3400,6 +3400,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
                 0,
                 List[SplitSummary[Self.O.DataT]](),
                 List[Int](),
+                False,
             ),
             TreeMetaDataNode[Self.O.DataT](
                 Int32(-1),

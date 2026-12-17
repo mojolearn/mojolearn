@@ -87,7 +87,7 @@ def bestfirst_order(
     return node_a < node_b
 
 
-trait BestFirstRecord(ImplicitlyCopyable, Movable):
+trait BestFirstRecord(Deinitable, ImplicitlyCopyable, Movable):
     """One searched, splittable node waiting on a frontier: what the heap reads of a builder's record."""
 
     def bf_key(self) -> Float32:
