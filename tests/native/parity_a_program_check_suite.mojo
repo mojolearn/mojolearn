@@ -66,6 +66,7 @@ from native.parity_a_graphs import (
 )
 from mojo_api.member import (
     Member, NamedOutputs, named_int, named_float, named_bool, named_text, named_tensors, named_integers, named_texts,
+    Value,
 )
 from mojo_api.estimators_generated import Session, Program, ImportedProgram, BatchSource, Sequential, DistributedProgram
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -846,14 +847,14 @@ def _load_state_settings(directory: String) raises:
     var other = _source(root, one_key(String("seed")), one_value(named_int(2)))
     var problem = String("")
     try:
-        _ = other.load_state_dict(state=Optional[String](state))
+        _ = other.load_state_dict(state=Optional[Value](Value.text(state)))
     except error:
         problem = String(error)
     _refused_with(problem, "not the one", "a state of another seed")
     var bad = state.replace("mojolearn-batch-shards v1", "other")
     problem = String("")
     try:
-        _ = src.load_state_dict(state=Optional[String](bad))
+        _ = src.load_state_dict(state=Optional[Value](Value.text(bad)))
     except error:
         problem = String(error)
     _refused_with(problem, "format words", "a state of other format words")
@@ -879,7 +880,7 @@ def _unsealed(directory: String) raises:
     _refused_with(problem, "BatchSource.seal", "save_training of unsealed shards")
     problem = String("")
     try:
-        _ = src.load_state_dict(state=Optional[String](_state_text(src)))
+        _ = src.load_state_dict(state=Optional[Value](Value.text(_state_text(src))))
     except error:
         problem = String(error)
     _refused_with(problem, "records no content digest", "load_state_dict of unsealed shards")
@@ -909,7 +910,7 @@ def _replacement(directory: String) raises:
     require(_consumed(replaced) == 0, "a refused load moved the replacement source")
     var problem = String("")
     try:
-        _ = replaced.load_state_dict(state=Optional[String](state))
+        _ = replaced.load_state_dict(state=Optional[Value](Value.text(state)))
     except error:
         problem = String(error)
     _refused_with(problem, "not the data", "load_state_dict of replacement shards")
@@ -933,7 +934,7 @@ def _mapping(directory: String) raises:
     var again = _source(root, one_key(String("inputs")), one_value(named_texts(masked_fields)))
     var problem = String("")
     try:
-        _ = again.load_state_dict(state=Optional[String](_state_text(src)))
+        _ = again.load_state_dict(state=Optional[Value](Value.text(_state_text(src))))
     except error:
         problem = String(error)
     _refused_with(problem, "are not the fields", "load_state_dict under inputs (steps, mask)")
