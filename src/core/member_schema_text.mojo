@@ -268,7 +268,9 @@ def schema_parse_float(text: String) -> SchemaParsed:
         return parsed^
     if word == "nan":
         parsed.ok = True
-        parsed.number = schema_infinity() - schema_infinity()
+        # the one float64 NaN word, a bitcast constant (core/nan_canon.mojo `nan_f64`; was inf - inf, which run on the
+        # host is the hardware's word: x86-64 0xFFF8000000000000), so a 'nan' parameter reads back one word everywhere
+        parsed.number = bitcast[DType.float64](UInt64(0x7FF8000000000000))
         return parsed^
     var kept = String("-") if negative else String("")
     var whole = _digits(bytes, at, kept)
