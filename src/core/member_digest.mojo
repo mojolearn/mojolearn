@@ -186,7 +186,11 @@ def _run_names() -> String:
         # of the forests and of GradientBoosting, are computed from members digest_ already hashes (the model arrays,
         # the model text): model_sha256 (their SHA-256), n_trees (their tree count), approx_dim_ (the text's width).
         # Hashing them again would add nothing and move every fitted forest's and GradientBoosting's digest_
-        + "|model_sha256|n_trees|approx_dim_|")
+        + "|model_sha256|n_trees|approx_dim_|"
+        # audit post091a (2026-12-17): GradientBoosting's n_classes_ (moved from HostGBDT, SCALARS word 2) is the loss
+        # and the model text's (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll, two for a binary
+        # loss), both already hashed: by class, since n_classes_ is a fitted answer of other classes (trees, GP, ...)
+        + "|GradientBoosting.n_classes_|")
 
 
 def _query_names() -> String:
@@ -212,9 +216,11 @@ def _refused(est: String, why: String) -> Error:
 
 def _class_of(name: String, est: String, training: String, run: String, query: String) -> Int:
     """_ANSWER, _TRAINING or _RUN for the attribute named `name` of class `est` (one search of each short name text;
-    a query-time record, `_query_names`, is hashed by neither digest, as a run record)."""
+    a query-time record, `_query_names`, is hashed by neither digest, as a run record; a run record named by class,
+    "<class>.<name>", is one for that class only)."""
     var bounded = "|" + name + "|"
-    if run.find(bounded) >= 0 or query.find(bounded) >= 0 or query.find("|" + est + "." + name + "|") >= 0:
+    var qualified = "|" + est + "." + name + "|"
+    if run.find(bounded) >= 0 or query.find(bounded) >= 0 or query.find(qualified) >= 0 or run.find(qualified) >= 0:
         return _RUN
     if training.find(bounded) >= 0:
         return _TRAINING
