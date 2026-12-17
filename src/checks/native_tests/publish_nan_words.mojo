@@ -386,6 +386,7 @@ def _dst_block_case() raises:
     call.dst_dtypes = Int(dtypes.unsafe_ptr())
     member_publish_dst_block(call)
     var v = _judge(_K32, Int(a.unsafe_ptr()), raw32, 12, "dst block float32")
+    _ = len(a)  # (read through its address above)
     require(v.byte_length() == 0, v)
     v = _judge(_K64, Int(b.unsafe_ptr()), raw64, 12, "dst block float64 column-major")
     _ = len(b)  # (read through its address above)
