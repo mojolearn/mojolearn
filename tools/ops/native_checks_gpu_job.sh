@@ -466,7 +466,7 @@ elif [ "$brc" -eq 0 ]; then
             mv "$RES/logs/$c.log" "$RES/logs/$c.parallel.log" 2> /dev/null
             say "$c: a device out-of-memory or out-of-resources while $K checks ran at once: run again alone"
             # serial by nature: alone on the device is the point of this run
-            bash "$SELF" --one "$c" "$RES" "$BIN_DIR" >> "$RES/progress.log" 2>&1
+            bash "$SELF" --one "$c" "$RES" "$BIN_DIR" < /dev/null >> "$RES/progress.log" 2>&1   # (stdin is the list)
             reruns="$reruns $c=rc$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" 2> /dev/null | head -n 1)"
         done < "$RUN_LIST"
     fi
