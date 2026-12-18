@@ -333,6 +333,26 @@ def main : IO UInt32 := do
       2, 2, 2, 0, 0, -1, -1, 3, 3, 0, 1, 2, 97, 98]
     if w != want then IO.println s!"  the table's words {w}"
     return w == want
+  -- audit w481a: a sparse X of a method that keeps its form (the slot's ML_SLOT_SPARSE_SAME bit, as the generated
+  -- Log1pTransformer.fitTransform / transform carry it) is ONE call with no dst and a RESULT ("out dst=0 result=1" in
+  -- the stub's record), op FIT then op TRANSFORM, answered as the CSR NDArray of the stub's canned group "sparse_same".
+  -- Was DENSIFY and a dense dst, which the core refuses. (Slots 900001 / 900002: the method resolved by name and kept
+  -- there, far above the generated ones.)
+  case "a sparse X's fit_transform and transform: no dst, a RESULT, the sparse answer" do
+    let est ← Estimator.make "Log1pTransformer"
+    let i64 (xs : List UInt8) : NDArray := bytesOf .i64 xs #[3]
+    let indices := i64 [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+    let indptr := i64 [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]
+    let x := NDArray.csr 2 3 (some (NDArray.vector #[1, 2, 3])) indices indptr
+    let sparseAnswer (v : Value) : Bool := match v with
+      | .array a => a.isSparse && a.shape == #[2, 3]
+      | _ => false
+    let fitted ← Runtime.call est (0x80000000 ||| 900001) "fit_transform" (some x) none none #[]
+    let r1 := textOf (output (← stub "stub.last") "call")
+    let out ← Runtime.call est (0x80000000 ||| 900002) "transform" (some x) none none #[]
+    let r2 := textOf (output (← stub "stub.last") "call")
+    return sparseAnswer fitted && r1.startsWith "member op=3\n" && lineOf r1 "out" == "out dst=0 result=1"
+      && sparseAnswer out && r2.startsWith "member op=9\n" && lineOf r2 "out" == "out dst=0 result=1"
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1
