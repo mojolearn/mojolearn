@@ -68,6 +68,21 @@
 # 2026-12-16), 15 minutes of 32 cores for the two; when one fast-only file moved: the front and the units whose closure
 # holds it, about 480 core seconds each a target (14,000 over 29 libraries). What RUNS that code is a small cover of the
 # native checks at the release's GPU gates (tools/ops/check_tiers.py THE FAST CHECKS).
+# THE FAST CHECKS' PROGRAMS (lane w503, 2026-12-18; Andrew: "are we doing things redundantly that we should change for the
+# next release?"). At 0.9.1 the `release` tier was green at a commit whose fast check program gbdt_ordered_ctr_host_check
+# did not compile for sm_80 or gfx942; the release's build found it one step later, after the freeze. Now the programs
+# of that cover are compiled HERE, before any freeze, for both fast GPU targets (units fastchecks-sm_80 and
+# fastchecks-gfx942: tools/ops/fast_checks_build.sh, the release build's own compile and pack): `release` always,
+# `affected` and `main` when the change since SINCE reaches one (check_tiers.py fast --sha --since: a fast check's import
+# closure, its data, its library, or a build input of every fast program, FAST_BUILD_INPUTS), every tier with
+# CPU_CHECK_FAST_PASS=1 (tools/cpu_central.sh check ... --fast-pass). A program that does not compile makes the job red
+# with its first error (verdict compile). The packed set is stored on the box by key ($CPU_CHECKS_HOME/fast-check-sets:
+# the commit, the target, the cover, the flags, the compiler; tools/ops/fast_check_sets.py) and the release build of the
+# same commit takes it ("reused"), compiling nothing again; it also leaves the box with the results (fast-checks/,
+# FAST-SHA256SUMS) for THE PRE-FREEZE GPU PASS (tools/ops/fast_pass.sh). CPU_CHECK_FAST_PASS=1 also builds and stores the
+# two fast libraries and the CPU column's library (units fastlib-<target>, lib-cpu), which that pass assembles on the GPU
+# from the unit store by key. Cost when the programs' keys moved: the cover is about 30 checks a target, compiled side
+# by side across the cores (busy cores of total in the summary, as every unit's); a set stored for the commit: seconds.
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (comma separated globs over check names, `%` reads as `*`) and NC_TIMEOUT (seconds per check, default 900).
 #
@@ -317,6 +332,7 @@ export NC_TS_FORM=${NC_TS_FORM:-front}
 case "$NC_TS_FORM" in front|core) ;; *) say "NC_TS_FORM=$NC_TS_FORM is neither front nor core"; exit 2 ;; esac
 say "check programs: form $NC_TS_FORM (decided once, before the evidence keys; the build uses the same)"
 TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
+BUILD_SOURCES_OK=0   # tools/ops/write_build_sources.sh wrote the build's generated sources (a tier; THE FAST CHECKS' PROGRAMS)
 PLAN_OK=0; PLAN_ADAPTERS=""   # the first evidence plan succeeded; the adapters it considered
 BUILT_BYTES=""                # the built library's record, once lib-cpu is done (THE SECOND PLAN)
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
@@ -332,8 +348,11 @@ if [ "$TIER" != suite ]; then
     # the keys stage the source closure, so the sources a build writes exist first (2026-12-13, job cpc1-0001 on a new
     # box: "unresolved import ... core.unicode_printable_generated", no keys and no library). A failure here shows as
     # the keys' failure below, with its line in logs/build-sources.log.
-    bash tools/ops/write_build_sources.sh cpu_box_checks_job > "$RES/logs/build-sources.log" 2>&1 \
-        || say "the build-written sources failed (logs/build-sources.log)"
+    if bash tools/ops/write_build_sources.sh cpu_box_checks_job > "$RES/logs/build-sources.log" 2>&1; then
+        BUILD_SOURCES_OK=1
+    else
+        say "the build-written sources failed (logs/build-sources.log)"
+    fi
     ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
     if python3 tools/ops/verdict_table.py keys --sha "$SHA" --tier "$TIER" --names "$RES/plan/planned.txt" \
             --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \
@@ -461,9 +480,47 @@ fi
 # box's cores and memory (tools/ops/capi_split.py BoxLedger). With no unit store every unit would compile in every job:
 # then none is queued, and it is said
 FAST_LIBS=()
-if [ "$TIER" = main ] && [ -n "$MOJOLEARN_UNIT_STORE" ]; then FAST_LIBS=(sm_80 gfx942)  # the release's fast sets (capi_wheel.py MODES_OF)
-elif [ "$TIER" = main ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
+# (CPU_CHECK_FAST_PASS=1, THE FAST CHECKS' PROGRAMS below: any tier stores the fast libraries the pre-freeze GPU pass
+# assembles from the unit store by key)
+FAST_PASS=${CPU_CHECK_FAST_PASS:-0}
+if { [ "$TIER" = main ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then
+    FAST_LIBS=(sm_80 gfx942)  # the release's fast sets (capi_wheel.py MODES_OF)
+elif [ "$TIER" = main ] || [ "$FAST_PASS" = 1 ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
 for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(peak_of fastlib $(( 24 * GIB )))	lock"); done
+# THE FAST CHECKS' PROGRAMS (lane w503, 2026-12-18; header): units fastchecks-<target>, tools/ops/fast_checks_build.sh,
+# the release build's own compile and pack. `release` always; `affected` and `main` when the change since SINCE reaches
+# a fast program (tools/ops/check_tiers.py fast --sha --since: fast-reach.txt); every tier with CPU_CHECK_FAST_PASS=1
+# (tools/cpu_central.sh check ... --fast-pass: the set the pre-freeze GPU pass runs, tools/ops/fast_pass.sh). They are
+# lock units beside the others, their compiles admitted by memory within the same ledger; their sets go to the box's
+# store ($BASE/fast-check-sets), from which the release build of the same commit takes them
+FAST_PROGS=(); FAST_RED=""; FAST_NOTE=""
+fast_want=none
+case "$TIER" in release) fast_want=all ;; affected|main) fast_want=reach ;; esac
+[ "$FAST_PASS" != 1 ] || [ "$TIER" = suite ] || fast_want=all
+if [ "$fast_want" != none ]; then
+    mkdir -p "$RES/fast-checks"
+    if ! python3 tools/ops/check_tiers.py fast --out "$RES/fast-checks" \
+            $([ "$fast_want" = reach ] && echo "--sha $SHA${SINCE:+ --since $SINCE}") > "$RES/logs/fast-select.log" 2>&1; then
+        FAST_RED="the fast checks could not be selected (logs/fast-select.log): $(tail -n 1 "$RES/logs/fast-select.log" | cut -c1-200)"
+    elif [ "$fast_want" = reach ] && ! grep -qx 'reached: yes' "$RES/fast-checks/fast-reach.txt" 2> /dev/null; then
+        FAST_NOTE="not compiled: $(sed -n 's/^why: //p' "$RES/fast-checks/fast-reach.txt" 2> /dev/null | cut -c1-240)"
+    elif ! grep -q . "$RES/fast-checks/fast-run.txt" 2> /dev/null; then
+        FAST_NOTE="not compiled: the cover names no check (logs/fast-select.log)"
+    elif [ "$BUILD_SOURCES_OK" != 1 ]; then
+        FAST_RED="the build-written sources failed (logs/build-sources.log): no fast program can compile"
+    else
+        FAST_PROGS=(sm_80 gfx942)   # tools/ops/check_tiers.py FAST_TARGETS
+        FAST_NOTE="$(grep -m 1 '^FAST CHECKS: ' "$RES/logs/fast-select.log" | cut -c1-200)$([ "$fast_want" = reach ] \
+            && echo "; $(grep -m 1 '^FAST REACH: ' "$RES/logs/fast-select.log" | cut -c1-200)")"
+    fi
+    say "fast check programs: ${FAST_RED:-$FAST_NOTE}"
+fi
+for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock"); done
+# the pre-freeze GPU pass opens the CPU column's library beside the fast one (device='cpu'): built and stored here too
+if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ "$LIB_QUEUED" = 0 ]; then
+    LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
+    QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
+fi
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
 VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
@@ -486,6 +543,14 @@ run_unit() {
             cmd=(bash -c 'ulimit -s unlimited 2> /dev/null
                  python3 tools/ops/unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate; rc=$?
                  rm -rf "$1"; exit $rc' "${name#fastlib-}" "$WT/build/capi-${name#fastlib-}-fast") ;;
+        fastchecks-*)
+            # THE FAST CHECKS' PROGRAMS (QUEUE note): the release build's compile and pack (one implementation), the
+            # set stored by key for that build; planned against a directory of its own (NC_TS_LIB_LATER: no library is
+            # needed to compile, and the fastlib unit removes its directory when it is done)
+            cmd=(env FC_SHA="$SHA" FC_LIST="$RES/fast-checks/fast-run.txt" FC_OUT="$RES/fast-checks"
+                 FC_BIN="$WT/bin-fast-${name#fastchecks-}" FC_LIB_DIR="$WT/build/fastchecks-lib-${name#fastchecks-}"
+                 FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG" NC_TS_CACHE="$TSC"
+                 bash tools/ops/fast_checks_build.sh "${name#fastchecks-}") ;;
         build-cpu)
             # NC_TS_CACHE: a group program whose inputs did not change since an earlier job on this box is copied,
             # not compiled (tools/ops/native_testsuite_cache.py); NC_TS_CACHE= (empty) compiles everything.
@@ -781,7 +846,7 @@ for t in "$RES"/time/*.txt; do
     [ -f "$t" ] || continue
     name=$(basename "$t" .txt); kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$t")
     [[ "$kb" =~ ^[0-9]+$ ]] || continue
-    case "$name" in shard-*) class=check ;; tools) class=tool-test-file ;; fastlib-*) class=fastlib ;; *) class=$name ;; esac
+    case "$name" in shard-*) class=check ;; tools) class=tool-test-file ;; fastlib-*) class=fastlib ;; fastchecks-*) class=fastchecks ;; *) class=$name ;; esac
     printf '%s\t%s\n' "$class" "$kb"
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
@@ -909,6 +974,35 @@ for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do
     esac
     PARTS+=("fast library $t: $(grep -a "^unit_store: $t fast: " "$RES/logs/$u.log" 2> /dev/null | tail -n 1 | cut -c1-240 || true)")
 done
+# THE FAST CHECKS' PROGRAMS (QUEUE note): one compile unit per target, red when a program of the cover does not compile
+# (its first error named), with what tools/ops/fast_checks_build.sh says it reused or compiled; the sets and their
+# digests leave the box with the results (fast-checks/, FAST-SHA256SUMS: what tools/ops/fast_pass.sh stages on a GPU)
+if [ -n "$FAST_RED" ]; then
+    TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 )); CT=$(( ${CT:-0} + 1 )); CF=$(( CF + 1 ))
+    FIRST+=("- fast check programs: $FAST_RED")
+elif [ ${#FAST_PROGS[@]} -eq 0 ] && [ -n "$FAST_NOTE" ]; then
+    PARTS+=("fast check programs: $FAST_NOTE")
+fi
+for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do
+    u="fastchecks-$t"; frc=$(cat "$RES/rc/$u" 2> /dev/null || echo none)
+    TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
+    case "$frc" in
+        0) PASSED=$(( PASSED + 1 )) ;;
+        none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- $u: $(why_not_run "$u")") ;;
+        *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 ))
+           fwhy=$(grep -a -m 1 -e '^fast checks with no program' -e 'REFUSED' "$RES/logs/$u.log" 2> /dev/null | cut -c1-240)
+           FIRST+=("- $u (rc $frc): ${fwhy:-$(unit_error "$u" "$RES/logs/$u.log")}")
+           while IFS= read -r l; do FIRST+=("  - $l"); done < <(grep -a '^fast check [^ ]* (' "$RES/logs/$u.log" 2> /dev/null | head -n 10 | cut -c1-240) ;;
+    esac
+    PARTS+=("fast check programs $t: $(grep -a -m 1 "FAST CHECKS $t: " "$RES/logs/$u.log" 2> /dev/null | sed 's/^\[[^]]*\] //' | cut -c1-240)")
+done
+if [ ${#FAST_PROGS[@]} -gt 0 ]; then
+    [ -z "$FAST_NOTE" ] || PARTS+=("fast check programs: $FAST_NOTE")
+    ( cd "$RES/fast-checks" && ls fast-checks-*.tar.gz > /dev/null 2>&1 && sha256sum fast-checks-*.tar.gz > FAST-SHA256SUMS ) \
+        || PARTS+=("fast check programs: no set packed (no FAST-SHA256SUMS)")
+    printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \
+        'fast-checks/*/logs/*' >> "$RES/persist-keep.txt"
+fi
 if [ "$DO_TOOLS" = 1 ]; then
     tt=$(grep -m 1 '^TOOL-TESTS ' "$RES/logs/tools.log" 2> /dev/null)
     if [ -n "$tt" ]; then
