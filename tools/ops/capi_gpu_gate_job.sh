@@ -5,8 +5,9 @@
 # that vendor run through the core verify. Launched by tools/release_capi.py gate-nvidia (tools/nvidia_central.sh submit)
 # or gate-amd (tools/do_amd_steward.sh run); results persist to R2 from the box (tools/box_persist_run.sh).
 #
-#   env CAPI_CANDIDATE_TAG  the GitHub release holding the candidate wheels and SHA256SUMS (tools/release_capi.py
-#                           candidate); every file is checked against SHA256SUMS before it is installed
+#   env CAPI_CANDIDATE_TAG  the GitHub release holding the Linux wheels and SHA256SUMS (tools/release_capi.py
+#                           stage-linux's gate-linux-<version>-<commit12>, staged before the Mac build: lane w501); every
+#                           file is checked against SHA256SUMS before it is installed
 #       CAPI_COLUMNS        comma list of core library names to verify (mojolearn_core_sm_89_identical, ...); its one
 #                           *_fast name is the library the fast checks run beside (NVIDIA: mojolearn_core_sm_80_fast)
 #       CAPI_VERIFY         full (default: every lane, the release's one verification) or quick

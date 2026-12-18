@@ -1337,7 +1337,8 @@ class Release:
         """THE KEYS BUNDLE (release_core_columns.KEYS_BUNDLE; lane changed-only): {library file: its SHIPPED keys} of
         every Linux library the build-linux job packed (tools/ops/capi_wheel.py pack wrote them into dist/unit-keys/
         AFTER relocating the libraries: audit changed-only D3; the built keys in libs/ name bytes no wheel carries and
-        are never bundled), as one file the candidate carries beside its wheels. The gates unpack the Linux wheels
+        are never bundled), as one file stage-linux stages beside the Linux wheels (and the candidate carries again,
+        the same bytes: lane w501). The gates unpack the Linux wheels
         only, so no Apple keys belong here (the Apple column binds the keys beside --macos-libs itself). It ships
         nothing (no wheel, no SHA256SUMS line); its own sha256 is kept in the state, given to the gates
         (CORE_KEYS_SHA256: a fetched bundle of other bytes is not used) and committed with the evidence set. A gate
