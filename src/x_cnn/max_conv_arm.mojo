@@ -47,7 +47,9 @@ from x_cnn.ops import FP
 #: END-TO-END MEASUREMENT OWED AFTER THE FACT (L40S, quality beside time): algos/conv2d fit and infer,
 #: algos/resnet-block fit and infer, algos/cnn-clf infer and fit. NVIDIA only (AMD would take MIOpen through the
 #: same call: not enabled, untimed).
-comptime CNN_FAST_MAX_CONV = FAST_BUILD and POLICY_COLUMN == POLICY_COLUMN_NVIDIA and not is_defined["MOJOLEARN_CNN_FAST_MAX_CONV_OFF"]()
+comptime CNN_FAST_MAX_CONV = (
+    not is_defined["MOJOLEARN_CNN_FAST_MAX_CONV_OFF"]() and FAST_BUILD and POLICY_COLUMN == POLICY_COLUMN_NVIDIA
+)
 
 comptime _MC_TPB = 256
 
