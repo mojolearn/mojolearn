@@ -50,7 +50,7 @@ def main():
         report["torch"] = torch.__version__
         report["hip"] = torch.version.hip
         report["device"] = args.device
-        import mojolearn_capi as mojolearn
+        import mojolearn  # the installed name (mojolearn_capi is the source tree's name only; lane w483)
         report["mojolearn"] = getattr(mojolearn, "__version__", None)
         device = torch.device(args.device)
         if device.type == "cuda":
@@ -93,18 +93,23 @@ def main():
         checked("no_registered_operator", no_registered_operator)
 
         import numpy as np
-        # (lane w482: was `from mojolearn_capi import import_model`, the source tree's name; the package is installed
-        # as mojolearn)
-        import_model = mojolearn.import_model
+        from mojolearn import import_model
 
         def outputs(answer):
-            # run_torch answers one tensor for a one-output model, else a tuple; run answers the program's outputs as
-            # a list (one array per output): both as a tuple here
-            return tuple(answer) if isinstance(answer, (tuple, list)) else (answer,)
+            # run_torch and run answer one array for a one-output model, else a tuple (lane w481, as eager PyTorch and
+            # the docs' `y = program.run(x)`); a list is never their answer
+            assert not isinstance(answer, list), "a program's run answered a list: %r" % (type(answer),)
+            return answer if isinstance(answer, tuple) else (answer,)
 
         def run_host(program, x):
-            # ImportedProgram.run takes the inputs by name (a dict of the exported input names: INPUT, below)
-            return outputs(program.run({INPUT: x}))
+            # ImportedProgram.run as the docs call it, the one input as a bare array (audit w481a); the same inputs by
+            # name (a dict of the exported input names: INPUT, below) must answer the same words
+            bare = outputs(program.run(x))
+            named = outputs(program.run({INPUT: x}))
+            assert len(bare) == len(named), (len(bare), len(named))
+            for k, (b, n) in enumerate(zip(bare, named)):
+                same_bits(b, n, "run output %d: a bare array vs by name" % k)
+            return bare
 
         def words(t):
             # Test oracle/inspection only: the raw 32-bit words of a result.
