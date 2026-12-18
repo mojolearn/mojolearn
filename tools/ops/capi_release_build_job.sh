@@ -541,7 +541,7 @@ if [ "$PACK" = 1 ]; then
                     reuse=()
                     if [ "${CAPI_RECORD_ALL:-0}" != 1 ]; then
                         while IFS= read -r p; do [ -n "$p" ] && reuse+=(--reuse-unchanged "$p"); done \
-                            < <(python3 tools/release_changed.py priors --column cpu 2> /dev/null)
+                            < <(python3 tools/column_records.py priors --column cpu 2>> "$RES/logs/cpu-column.priors.log")
                     fi
                     if python3 tools/release_core_columns.py unpack --wheels "$RES/dist" --match 'mojolearn_core-*.whl' \
                             --out "$CV/lib" --keys-from "$RES/dist/unit-keys" > "$RES/logs/cpu-column-unpack.log" 2>&1; then
@@ -551,7 +551,10 @@ if [ "$PACK" = 1 ]; then
                         PYTHON="$ENV_DIR/bin/python3" bash tools/ops/core_verify_column.sh --target host --mode identical \
                             --allow-owed --version-probe --lib-dir "$CV/lib" ${reuse[@]+"${reuse[@]}"} "$CV/cpu" > "$RES/logs/cpu-column.log" 2>&1
                         CRC=$?
-                        python3 tools/release_changed.py store "$CV/cpu" --column cpu >> "$RES/logs/cpu-column.log" 2>&1
+                        # this box's record of the column and, when the job holds the R2 map (CORE_RECORDS_R2 names its
+                        # 0600 file: tools/cpu_central.sh build --records-r2) and the column is green, the record put in
+                        # R2 for the next box of the version (tools/column_records.py: never over other bytes)
+                        python3 tools/column_records.py store "$CV/cpu" --column cpu --rc "$CRC" >> "$RES/logs/cpu-column.log" 2>&1
                     else
                         CRC=2
                     fi
