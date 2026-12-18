@@ -17,8 +17,14 @@ closed forms derived here in float64. No external oracle.
      up-and-out plus an up-and-in call on the same paths equal the vanilla on those paths (a barrier never reached)
      within 1e-4; the American put S = 36, K = 40, r = 0.06, sigma = 0.2, T = 1 (Longstaff-Schwartz table 1: 4.478)
      within 0.08, and not below the European put minus 4 standard errors.
-  5. THE COLUMNS: every operation above gives the same words on the host table and (on a GPU build) the device
-     table.
+  5. THE COLUMNS: in an `identical` build every operation above gives the same words on the host table and (on a GPU
+     build) the device table. In a `fast` build (lane w490a, 2026-12-18) the arithmetic seams of mcrisk/arith.mojo are
+     the vendor's (checks/numerics.mojo `identical_mul` :283 contract-free, `identical_exp` / `identical_log` /
+     `identical_sqrt` / `identical_div` :468, :477, :980, :1123 libdevice, OCML or the host libm), so a word moves by
+     ulps and `fast` does not promise the host's bits. There the GBM and OU paths are held word by word within the
+     bound the arithmetic gives (stated at each call), the Heston paths by the mean move of S_T (`_pair_heston`: sqrt
+     at the truncation v = 0 is not Lipschitz), and each price within one of the host's standard errors
+     (`_pair_price`: a barrier touch or an exercise decision an ulp flips moves the price by one payoff / units).
 """
 from std.math import exp, log, sqrt, erf
 from mcrisk.bs import bs_value, BS_PRICE
@@ -26,6 +32,7 @@ from mcrisk.host_run import mcrisk_sde_host, mcrisk_price_host, mcrisk_american_
 from mcrisk.device_run import mcrisk_sde_device, mcrisk_price_device, mcrisk_american_device
 from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 comptime _S = "MCRISK_PATHS"
 
@@ -117,10 +124,69 @@ def _within(name: String, got: Float64, want: Float64, var_: Float64, n: Int) ra
         mc_fail(_S, name + ": got " + String(got) + ", want " + String(want) + " (4 se = " + String(4.0 * se) + ")")
 
 
-def _pair(name: String, host: List[Float32], device: Bool, other: List[Float32]) raises:
+def _pair(name: String, host: List[Float32], other: List[Float32], abs_tol: Float64, rel_tol: Float64) raises:
+    """A path block of the device column. `identical`: the host's words. `fast` (module docstring 5): every word
+    within abs_tol + rel_tol |host word| (the caller states the bound)."""
     comptime if not CPU_COLUMN_BUILD:
-        if device:
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
             mc_same_words(_S, name, host, other)
+        else:
+            mc_require(_S, len(other) == len(host), name + ": word counts differ")
+            for i in range(len(host)):  # small-loop(check words)
+                var h = Float64(host[i])
+                var d = Float64(other[i])
+                if not (abs(d - h) <= abs_tol + rel_tol * abs(h)):
+                    mc_fail(_S, name + " (device, fast): word " + String(i) + " " + String(d) + " against the host's "
+                            + String(h) + ", beyond " + String(abs_tol) + " + " + String(rel_tol) + " relative")
+
+
+def _pair_heston(name: String, host: List[Float32], other: List[Float32], n: Int, steps: Int) raises:
+    """A Heston block (S and v interleaved) of the device column. `identical`: the host's words. `fast`: every word is
+    finite where the host's is, and the mean over paths of |S_T device - S_T host| is within 1e-3 S0 = 0.1. The paths
+    are continuous in the draws, so away from v = 0 a word moves by ulps per step as in GBM (1e-4 relative); where a
+    step starts at the truncation v = 0, sqrt is only Holder-1/2 there and an ulp-level move delta of v (8 eps32 x 0.1
+    = 1e-7) can move S by S sqrt(dt) |z| sqrt(delta) <= 100 x 0.25 x 5.8 x 3.2e-4 = 0.046, so the mean holds even if
+    every path started two steps at the boundary. Dropping the correlation rho moves S_T by a share of S sigma sqrt(T)
+    on every path, a mean of several units, and fails."""
+    comptime if not CPU_COLUMN_BUILD:
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            mc_same_words(_S, name, host, other)
+        else:
+            mc_require(_S, len(other) == len(host), name + ": word counts differ")
+            for i in range(len(host)):  # small-loop(check words)
+                if host[i] == host[i]:
+                    mc_require(_S, other[i] == other[i] and abs(Float64(other[i])) < 1.0e30,
+                               name + " (device, fast): word " + String(i) + " is not finite")
+            var width = 2 * (steps + 1)
+            var moved = 0.0
+            for p in range(n):  # small-loop(check paths)
+                moved += abs(Float64(other[p * width + 2 * steps]) - Float64(host[p * width + 2 * steps]))
+            mc_close(_S, name + " (device, fast) mean |S_T device - S_T host|", moved / Float64(n), 0.0, 0.1, 0.0)
+
+
+def _pair_price(name: String, host: List[Float32], other: List[Float32]) raises:
+    """A price's four words [price, standard error, payoff sum, payoff square sum] of the device column. `identical`:
+    the host's words. `fast`: the price within one standard error of the host's (both columns use the same draws;
+    each path's payoff moves by ulps, 1e-4 relative at most as in GBM, and a path whose payoff decision (a barrier
+    touch, an exercise) an ulp flips moves the price by at most its payoff / units, 2.5e-3 for a payoff of 50 against
+    a standard error near 0.1, so one standard error allows some 40 flips; the float32 folds differ by at most
+    (units - 1) u, 1.2e-3 relative), the standard error within 1 % (each flip moves the variance by payoff^2 / units,
+    5e-4 of it), and the two sums by the price's relative bound (the square sum twice it). Dropping the discount
+    e^{-rT} moves a price by 4 % (about 0.4 here, four standard errors) and fails."""
+    comptime if not CPU_COLUMN_BUILD:
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            mc_same_words(_S, name, host, other)
+        else:
+            mc_require(_S, len(other) == 4 and len(host) == 4, name + ": word counts differ")
+            var price = Float64(host[0])
+            var se = Float64(host[1])
+            var tol = max(se, 4.0 * 1.1920928955078125e-07 * abs(price))
+            mc_close(_S, name + " (device, fast) price", Float64(other[0]), price, tol, 0.0)
+            mc_close(_S, name + " (device, fast) standard error", Float64(other[1]), se, 0.0, 0.01)
+            var rel = tol / abs(price) if price != 0.0 else 0.0
+            mc_close(_S, name + " (device, fast) payoff sum", Float64(other[2]), Float64(host[2]), 0.0, rel)
+            mc_close(_S, name + " (device, fast) payoff square sum", Float64(other[3]), Float64(host[3]), 0.0,
+                     2.0 * rel)
 
 
 def check_gbm(mut words: List[Float32]) raises:
@@ -142,9 +208,17 @@ def check_gbm(mut words: List[Float32]) raises:
         de += abs(Float64(eu[at]) - Float64(ex[at]))
         dm += abs(Float64(mi[at]) - Float64(ex[at]))
     mc_require(_S, dm < de, "Milstein is not closer to the exact path than Euler: " + String(dm) + " vs " + String(de))
-    _pair("gbm exact", ex, True, _sde(0, 2, n, steps, 11, 100.0, 0.0, 0.05, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, True))
-    _pair("gbm euler", eu, True, _sde(0, 0, n, steps, 11, 100.0, 0.0, 0.05, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, True))
-    _pair("gbm milstein", mi, True, _sde(0, 1, n, steps, 11, 100.0, 0.0, 0.05, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, True))
+    # `fast` bound: each step multiplies by exp(a + b z) (exact) or 1 + a + b z (+ the Milstein term), |b z| <= 0.53
+    # for the 24-bit uniform's |z| <= 5.8, so the factor, at least 0.49, moves by at most about 8 ulps a step through
+    # the vendor exp / log / sqrt / cos of the draw and the contracted products: 8 steps, 64 ulps, 7.6e-6 relative.
+    # 1e-4 holds that with room, and a wrong drift (mu for mu - sigma^2 / 2) moves every path by 3 % and fails.
+    var gbm_rel = 1.0e-4
+    var dex = _sde(0, 2, n, steps, 11, 100.0, 0.0, 0.05, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, True)
+    _pair("gbm exact", ex, dex, 0.0, gbm_rel)
+    var deu = _sde(0, 0, n, steps, 11, 100.0, 0.0, 0.05, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, True)
+    _pair("gbm euler", eu, deu, 0.0, gbm_rel)
+    var dmi = _sde(0, 1, n, steps, 11, 100.0, 0.0, 0.05, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0, True)
+    _pair("gbm milstein", mi, dmi, 0.0, gbm_rel)
     for i in range(64):  # small-loop(digest words)
         words.append(ex[i])
         words.append(eu[i])
@@ -167,8 +241,16 @@ def check_ou(mut words: List[Float32]) raises:
     if not (abs(mv[1] - var_) <= 4.0 * var_ * sqrt(2.0 / Float64(n - 1))):
         mc_fail(_S, "ou exact variance: got " + String(mv[1]) + ", want " + String(var_))
     var eu = _sde(1, 0, n, steps, 21, x0, 0.0, 0.0, sigma, kappa, theta, 0.0, 0.0, 2.0, False)
-    _pair("ou exact", w, True, _sde(1, 2, n, steps, 21, x0, 0.0, 0.0, sigma, kappa, theta, 0.0, 0.0, 2.0, True))
-    _pair("ou euler", eu, True, _sde(1, 0, n, steps, 21, x0, 0.0, 0.0, sigma, kappa, theta, 0.0, 0.0, 2.0, True))
+    # `fast` bound: each step is theta + (X - theta) e^{-kappa dt} + c z (or the Euler form), three terms of at most
+    # x0 + theta + 6 sigma in size, moving by at most 16 eps32 of that a step (vendor exp / sqrt / log of the draw and
+    # the contracted products), and the steps damp (e^{-kappa dt} < 1), so 16 steps eps32 (x0 + theta + 6 sigma) =
+    # 2.5e-6 bounds a word. Dropping the mean reversion moves X by (X - theta)(1 - e^{-kappa dt}), about 0.03, and
+    # fails.
+    var ou_abs = Float64(16 * steps) * 1.1920928955078125e-07 * (x0 + theta + 6.0 * sigma)
+    var dw = _sde(1, 2, n, steps, 21, x0, 0.0, 0.0, sigma, kappa, theta, 0.0, 0.0, 2.0, True)
+    _pair("ou exact", w, dw, ou_abs, 0.0)
+    var deu = _sde(1, 0, n, steps, 21, x0, 0.0, 0.0, sigma, kappa, theta, 0.0, 0.0, 2.0, True)
+    _pair("ou euler", eu, deu, ou_abs, 0.0)
     for i in range(32):  # small-loop(digest words)
         words.append(w[i])
         words.append(eu[i])
@@ -181,8 +263,8 @@ def check_heston(mut words: List[Float32]) raises:
         var w = _sde(2, method, n, steps, 31, 100.0, 0.04, 0.03, 0.0, 2.0, 0.04, 0.3, -0.7, 1.0, False)
         var mv = _col_moments(w, n, 2 * (steps + 1), 2 * steps)
         _within("heston mean, method " + String(method), mv[0], 100.0 * exp(0.03), mv[1], n)
-        _pair("heston " + String(method), w, True,
-              _sde(2, method, n, steps, 31, 100.0, 0.04, 0.03, 0.0, 2.0, 0.04, 0.3, -0.7, 1.0, True))
+        var dw = _sde(2, method, n, steps, 31, 100.0, 0.04, 0.03, 0.0, 2.0, 0.04, 0.3, -0.7, 1.0, True)
+        _pair_heston("heston " + String(method), w, dw, n, steps)
         for i in range(32):  # small-loop(digest words)
             words.append(w[i])
 
@@ -220,13 +302,13 @@ def check_prices(mut words: List[Float32]) raises:
     mc_close(_S, "american put (Longstaff-Schwartz 4.478)", Float64(am[0]), 4.478, 0.08, 0.0)
     var eu_p = Float64(bs_value(BS_PRICE, -1.0, 36.0, 40.0, 1.0, 0.06, 0.2, 0.0))
     mc_require(_S, Float64(am[0]) >= eu_p - 4.0 * Float64(am[1]), "the American put is below the European put")
-    _pair("european call", ec, True, _price(0, 1.0, 100.0, 105.0, 1.0, 0.04, 0.3, 1, n, False, 0, 0.0, 41, True))
-    _pair("european put", ep, True, _price(0, -1.0, 100.0, 105.0, 1.0, 0.04, 0.3, 1, n, True, 0, 0.0, 42, True))
-    _pair("geometric asian", ga, True, _price(2, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 0, 0.0, 43, True))
-    _pair("arithmetic asian", aa, True, _price(1, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 0, 0.0, 43, True))
-    _pair("up-and-out", uo, True, _price(3, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 0, 125.0, 44, True))
-    _pair("up-and-in", ui, True, _price(3, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 1, 125.0, 44, True))
-    _pair("american", am, True, _american(-1.0, 36.0, 40.0, 1.0, 0.06, 0.2, 50, n, True, 45, True))
+    _pair_price("european call", ec, _price(0, 1.0, 100.0, 105.0, 1.0, 0.04, 0.3, 1, n, False, 0, 0.0, 41, True))
+    _pair_price("european put", ep, _price(0, -1.0, 100.0, 105.0, 1.0, 0.04, 0.3, 1, n, True, 0, 0.0, 42, True))
+    _pair_price("geometric asian", ga, _price(2, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 0, 0.0, 43, True))
+    _pair_price("arithmetic asian", aa, _price(1, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 0, 0.0, 43, True))
+    _pair_price("up-and-out", uo, _price(3, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 0, 125.0, 44, True))
+    _pair_price("up-and-in", ui, _price(3, 1.0, 100.0, 100.0, 1.0, 0.05, 0.2, 12, n, False, 1, 125.0, 44, True))
+    _pair_price("american", am, _american(-1.0, 36.0, 40.0, 1.0, 0.06, 0.2, 50, n, True, 45, True))
     for i in range(4):  # small-loop(digest words)
         words.append(ec[i])
         words.append(ep[i])
