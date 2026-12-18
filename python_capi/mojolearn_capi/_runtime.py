@@ -6160,6 +6160,12 @@ class _Estimator:
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
+        if slot.sparse_out and slot.fit_output and _sparse_layout(X) is not None:
+            # lane w481: a fit output of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
+            # TotalCountNormalizer, HighlyVariableGenes, ...) is the sparse matrix `transform` answers, from ONE fit
+            # call with no dst and a RESULT (`_sparse_call`); it was sized here as a dense dst, which the core refuses.
+            # One attribute test for every other fit
+            return self._sparse_call(slot, X, kw, y, w, inputs, fit=True)
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
         # (w2-python: X None is NO X (NULL), as the C runner passes it, whether or not the method takes one: the core
@@ -6970,25 +6976,39 @@ class _Estimator:
         verdict = fn(self, X, method=method, fit=fit, fit_both=fit_both, max_rows=max_rows, library=library)
         return _json.loads(verdict) if isinstance(verdict, (str, bytes, bytearray)) else verdict
 
-    def _sparse_call(self, slot, X, kw):
+    def _sparse_call(self, slot, X, kw, y=None, w=None, inputs=None, fit=False):
         """sparse W.4 / wire-core contract A3.6: a method whose result keeps a sparse X's form (the manifest's method
         "sparse" "output" "same" / "csr": ClippedStandardScaler, HighlyVariableGenes.transform of a sparse X): the
         call kept in a RESULT, its fields data / indices / indptr / shape (absent structure fields: X's own, the
         result shares X's structure), returned as X's own sparse class (duck typed: no SciPy import), else a
-        SparseOutput."""
+        SparseOutput. `fit` (lane w481): the fit method's own form of it (fit_transform of a sparse X:
+        Log1pTransformer, TotalCountNormalizer, HighlyVariableGenes): ONE mojolearn_member_call_named of op FIT with
+        the fit output in the flags' query field, y, the weights and the fit's named values as `_fit` sends them, no
+        dst and a RESULT (the C root's sparse RESULT fit, src/capi/mojolearn_core_capi.mojo `member_state_fit_result`
+        with sparse True); the estimator is left fitted. Was: `_fit` sized and sent a DENSE dst, which the core refuses
+        for a sparse X (core/sparse_admit.mojo `sparse_same_open`)."""
         X = _sparse_native(X)  # (F14) a BSR / DIA / DOK / LIL X as its own CSR, once: the result takes CSR's class
         x = _x_in(X)
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_keywords(kw) or _EMPTY).c()
         d = self.__dict__
+        if fit:
+            ya, wa = self._call_y(slot, y), _w_in(w)
+            yw = (ya.addr, ya.rows, ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype)
+            named = _call_values(kw, inputs, None, None, X)  # (as `_fit`: the core forgets the old feature names)
+            op, flags = OP_FIT, slot.fit_output | CALL_NOTICES
+        else:
+            yw = (None, 0, 0, 0, None, 0, 0)
+            named = _keywords(kw)
+            op, flags = slot.op, slot.flags | CALL_NOTICES
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
         value = c_double(0.0)
         result = c_int64(0)
+        found = ()
         with d["_lock"]:
             h = self._live()
-            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0,
-                                    0, None, 0, 0, n, keys, kinds, numbers, integers, texts, tuples, handles, 0, None,
-                                    None, None, None, None, 0, None, None, None, None, slot.flags | CALL_NOTICES,
-                                    byref(value), byref(result))
-            if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
+            rc = _member_call_named(d["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, *yw, n, keys, kinds, numbers,
+                                    integers, texts, tuples, handles, 0, None, None, None, None, None, 0, None, None,
+                                    None, None, flags, byref(value), byref(result))
+            if fit or slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
                 self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (wire6 W6-2: MOJOLEARN_NOTICED is success; its warnings read below)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
@@ -7004,7 +7024,12 @@ class _Estimator:
             finally:
                 if result.value:
                     _result_free(result.value)
-            self._warn_noticed(h, rc, 4)  # (the user's line: _sparse_call <- _apply <- the method)
+            if fit:
+                self._fit_done()
+                found = self._call_notices(h, rc)  # (as `_fit`: a kind that keeps notices, or MOJOLEARN_NOTICED)
+            else:
+                self._warn_noticed(h, rc, 4)  # (the user's line: _sparse_call <- _apply <- the method)
+        _warn(found, 4)  # (a fit's: _warn <- _sparse_call <- _fit <- the method <- the user)
         # ABI 14 (core-labels-out row 25): the RESULT always answers its structure (a result sharing X's structure
         # carries X's indices / indptr itself); nothing is taken from X here
         data, indices, indptr = fields.get("data"), fields.get("indices"), fields.get("indptr")
