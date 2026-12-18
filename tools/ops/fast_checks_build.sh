@@ -9,9 +9,11 @@
 #   tools/ops/capi_release_build_job.sh   units fastchecks-<target> of the release's Linux build (CAPI_FAST_CHECKS)
 # WHY (0.9.1): the `release` tier was green at a commit whose fast program gbdt_ordered_ctr_host_check did not compile
 # for sm_80 or gfx942 (`len(String)` in a function only a fast build compiles); the release's build found it after the
-# freeze. Now the tier that runs before the freeze is red when a fast program does not compile, and the build of the
-# same commit takes the set that tier packed (tools/ops/fast_check_sets.py: keyed by the commit, the target, the cover,
-# the flags and the compiler) and compiles nothing again ("fast checks <target>: reused the set").
+# freeze. Now the tier that runs before the freeze is red when a fast program does not compile, and a later build of
+# the same program inputs (the release build of that commit, or of a re-freeze that changed no input of the programs)
+# takes the set that tier packed (tools/ops/fast_check_sets.py: keyed by every cover check's program inputs, the
+# machinery that compiles them, the target, the cover, the flags and the compiler; never by the commit, audit w503a) and
+# compiles nothing again ("FAST CHECKS <target>: reused the set"); its `commit` member is stamped with FC_SHA.
 #
 # Run from the commit's worktree with the build's generated sources already written (the callers run
 # tools/ops/write_build_sources.sh or the same generators first: NC_TS_PREPARED=1 below, two builds side by side in one
@@ -33,13 +35,15 @@
 # Prints `FAST CHECKS <target>: reused ...` or `FAST CHECKS <target>: compiled ...`; on a program that did not compile
 # the line `fast checks with no program for <target>: <names>` and one `fast check <name> (<target>): <first error>` each.
 # Exit 0 green; 1 a check has no program; 2 a setup refusal; 3 the pack could not be written.
+# SHELL DISCIPLINE: `set -u -o pipefail`, not -e: every step's status is read where it is decided (the build's rc, the
+# missing programs, the pack), so a red step is never skipped past and never ends the script before its lines are said.
 #
 # PARALLEL PLAN (AGENTS.md hard rules): the programs compile side by side through tools/ops/native_testsuite.sh build
 # (native_testsuite_groups.py compile: up to the allocation's cores, each admitted by its measured peak within the box's
 # ledger, `-j 1` each; busy cores of total every minute in FC_OUT/<target>/logs). The callers run the two targets as two
 # units at once (their scheduler admits both by memory). The key, the store and the pack are serial by nature (one key,
 # one tarball, seconds).
-set -u
+set -u -o pipefail
 t=${1:-}
 case "$t" in
     sm_80|gfx942) ;;
@@ -49,7 +53,7 @@ say() { echo "[$(date -u +%H:%M:%S) fast-checks $t] $*"; }
 SHA=${FC_SHA:-}
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { say "REFUSED: FC_SHA is the worktree's 40-hex commit, not '$SHA'"; exit 2; }
 head=$(git rev-parse HEAD 2> /dev/null || true)
-[ "$head" = "$SHA" ] || { say "REFUSED: this tree is at ${head:-no commit}, not FC_SHA $SHA: a set records the commit it was compiled from"; exit 2; }
+[ "$head" = "$SHA" ] || { say "REFUSED: this tree is at ${head:-no commit}, not FC_SHA $SHA: a set is packed and stamped for the commit of the tree it is keyed in"; exit 2; }
 LIST=${FC_LIST:-}
 [ -n "$LIST" ] && [ -f "$LIST" ] || { say "REFUSED: no cover at FC_LIST='$LIST' (tools/ops/check_tiers.py fast --out DIR: DIR/fast-run.txt)"; exit 2; }
 grep -q . "$LIST" || { say "REFUSED: the cover $LIST names no check (an empty filter file would build every check of the column)"; exit 2; }
@@ -72,14 +76,15 @@ if [ -n "$SETS" ]; then
     flags=$(NC_MODE=fast NC_LIB_TARGET="$t" bash tools/ops/native_testsuite.sh flags gpu 2> "$OUT/$t/logs/set-flags.log") || flags=""
     if [ -z "$flags" ]; then
         say "no set key: the fast flags of $t could not be read ($OUT/$t/logs/set-flags.log): the programs compile"
-    elif ! key=$(python3 tools/ops/fast_check_sets.py key --sha "$SHA" --target "$t" --list "$LIST" --flags "$flags" \
+    elif ! key=$(python3 tools/ops/fast_check_sets.py key --target "$t" --list "$LIST" --flags "$flags" \
             --fields "$OUT/$t/logs/set-key.json" 2> "$OUT/$t/logs/set-key.log"); then
         key=""
         say "no set key ($(tail -n 1 "$OUT/$t/logs/set-key.log" | cut -c1-200)): the programs compile"
     fi
 fi
 
-# ---- a set this commit's programs were packed into by an earlier job on this box: taken, nothing compiled ----
+# ---- a set of the same program inputs packed by an earlier job on this box: taken (its `commit` member stamped with
+# this commit), nothing compiled ----
 if [ -n "$key" ]; then
     if python3 tools/ops/fast_check_sets.py get --store "$SETS" --key "$key" --sha "$SHA" --dest "$PACK" \
             > "$OUT/$t/logs/set-get.log" 2>&1; then
@@ -92,6 +97,8 @@ fi
 # ---- the compile: the device column's build step in the fast mode (native_testsuite.sh THE FAST MODE), the unit
 # front without its library (NC_TS_LIB_LATER=1: the GPU places the programs beside its own); no program goes to R2 ----
 say "compiling the $n fast check programs of $t$([ -n "$key" ] && echo " (set key ${key:0:12})")"
+# (a program left in FC_BIN by an earlier build is never counted as this build's: the check below reads FC_BIN/ts)
+rm -rf "$BIN/ts" "$BIN/tsg" "$BIN/commit" "$BIN/fast-run.txt"
 env NC_MODE=fast NC_LIB_TARGET="$t" NC_TS_PREPARED=1 NC_TS_FORM=front NC_TS_LIB_LATER=1 NC_LINK_BUILD_LIB=0 \
     NC_LINK_IN_BUILD=0 IN_FILTER='*' IN_FILTER_FILE="$LIST" \
     NC_TS_CACHE="${NC_TS_CACHE-${CPU_CHECKS_HOME:-/root/cpu-checks}/ts-cache}" NC_TS_URLS= \
@@ -103,7 +110,9 @@ if [ -n "$lost" ]; then
     # (the line the release build's summary reads, verbatim)
     echo "fast checks with no program for $t: $lost"
     for c in $lost; do
-        e=$(grep -m 1 -iE 'error' "$OUT/$t/results/$c.txt" 2> /dev/null | cut -c1-240)
+        # the compiler's first `<file>:<line>:<col>: error:` line, else the first line naming an error
+        e=$(grep -m 1 -E ':[0-9]+:[0-9]+: error:' "$OUT/$t/results/$c.txt" 2> /dev/null | cut -c1-240)
+        [ -n "$e" ] || e=$(grep -m 1 -iE 'error' "$OUT/$t/results/$c.txt" 2> /dev/null | cut -c1-240)
         echo "fast check $c ($t): ${e:-no compile error recorded ($OUT/$t/results/$c.txt)}"
     done
     [ "$rc" != 0 ] || rc=1
