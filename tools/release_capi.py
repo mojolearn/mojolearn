@@ -528,6 +528,14 @@ class Release:
         again. When it is made or moved, its evidence table is seeded from the release checkout's (freeze-commit wrote
         the release run's table there, for exactly this commit). FAILS when the tree is not exactly the commit after
         that. Returns the tree."""
+        try:
+            return self._ensure_tree()
+        except subprocess.CalledProcessError as e:
+            raise Failed("the frozen tree %s could not be made at %s: %s" % (
+                self.tree_path, (self.commit or "?")[:12], ((e.stderr or "") if isinstance(e.stderr, str)
+                                                            else "").strip()[-300:] or e))
+
+    def _ensure_tree(self):
         tree = self.tree_path
         want = git("rev-parse", self.commit + "^{commit}")
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
@@ -598,7 +606,7 @@ class Release:
     # ---- THE CARRY (lane w501; the module note): a green part of a freeze, kept under the content key it consumed
     @property
     def redo_steps(self):
-        return set(s for s in (getattr(self.args, "redo", "") or "").split(",") if s)
+        return set(s for s in (getattr(getattr(self, "args", None), "redo", "") or "").split(",") if s)
 
     def carried(self, name, key, step):
         """(entry, why): the carried green part NAME of an earlier freeze of this version whose key is KEY, or (None,
@@ -1702,6 +1710,51 @@ class Release:
         plan["fast"] = forced or self.fast_owed(vendor)
         return plan
 
+    def carry_plan(self):
+        """`--plan`'s lines on THE CARRY of the current freeze (lane w501): for every column and part, carried from
+        which freeze or run, and why; the freezes set aside before this one. Reads local files only (the wheels'
+        library digests, the state, the evidence table); runs and submits nothing."""
+        lines = ["", "THE CARRY of %s %s (state %s):" % (self.version, (self.commit or "unfrozen")[:12],
+                                                       self.state_path)]
+        for f in self.state.get("freezes") or []:
+            lines.append("  earlier freeze %s at %s: %s" % (str(f.get("commit"))[:12], f.get("at"), ", ".join(
+                "%s %s" % (s, st.get("status")) for s, st in sorted((f.get("steps") or {}).items())) or "no step"))
+        if not self.commit:
+            return lines + ["  not frozen: nothing to plan"]
+        lines.append("  cpu column          runs in build-linux's box job (units copied from the box's store, "
+                     "changed-only priors: tools/ops/capi_release_build_job.sh)")
+
+        def say(what, entry, why):
+            lines.append("  %-19s %s" % (what, ("CARRIED: " + why) if entry else ("RUNS: " + why)))
+        try:
+            for vendor in GATE_COLUMNS:
+                if not self.dist("linux").is_dir():
+                    lines.append("  gate-%-14s RUNS: the Linux wheels are not built yet" % vendor)
+                    continue
+                plan = self.gate_plan(vendor)
+                for c, (key, entry, why) in plan["columns"].items():
+                    say("%s column" % c, entry, why)
+                say("%s smoke" % vendor, plan["smoke"][1], plan["smoke"][2])
+                for part in ("linked", "fast"):
+                    owed = plan[part]
+                    lines.append("  %-19s %s" % ("%s %s" % (vendor, part), ("RUNS: " + "; ".join(owed[:2])) if owed
+                                                 else "in the evidence table for this commit"))
+                runs = any(not e for _k, e, _w in plan["columns"].values()) or not plan["smoke"][1] \
+                    or plan["linked"] or plan["fast"]
+                lines.append("  %-19s %s" % ("gate-" + vendor, "a box job is submitted" if runs
+                                             else "NO box job: every part carried"))
+            if self.dist("macos").is_dir():
+                key = self.column_key("metal")
+                say("metal column", *self.carried("column:metal", key, "smoke-macos"))
+                say("macos smoke", *self.carried("smoke:macos", self.macos_artifacts(), "smoke-macos"))
+            else:
+                lines.append("  %-19s RUNS: the macOS wheel is not built yet" % "metal column")
+        except (Owed, Failed, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:
+            lines.append("  (the plan could not read this freeze's files: %s)" % e)
+        lines.append("  brew, install rows  run at every freeze (verdict_table.py keeps install rows of the frozen "
+                     "commit only)")
+        return lines
+
     def take_carried(self, column, entry):
         """A carried column's evidence document and record kept as this freeze's (keep_report, keep_record)."""
         self.keep_report(column, Path(entry["report"]))
@@ -2125,19 +2178,24 @@ class Release:
         # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
         # the steps, at the one fixed directory, written only when the records still pass the ledger
         import release_evidence_set as ES
-        out = ROOT / ES.EVIDENCE_DIR
+        # (lane w501) in THE FROZEN TREE, on the freeze branch: the evidence commit's parent is the frozen commit, and a
+        # commit on the release checkout's branch meanwhile changes nothing here; merge the branch into main after
+        out = self.repo / ES.EVIDENCE_DIR
         try:
-            manifest = ES.write_set(self.evidence_context(), ROOT)
+            manifest = ES.write_set(self.evidence_context(), self.repo)
         except ES.EvidenceError as e:
             raise Failed(str(e))
-        git("add", "-A", str(out))
+        self.repo_git("add", "-A", str(out))
         # the release run's logs and verdict table (docs/tests/latest/, written after the freeze: AGENTS.md "Test
         # results in the repository: the latest release run only"), committed with the evidence
-        git("add", "-A", LATEST_DIR)
+        self.repo_git("add", "-A", LATEST_DIR)
         # (the byte-LM record's re-check went 2026-12-15 with verification/records/byte_lm: its run is the release
         # check release_byte_lm_check, a row of docs/tests/latest/ added above)
-        git("commit", "-q", "-m", "Release evidence for %s" % self.version)
-        git("push", "-q", "origin", "HEAD")
+        self.repo_git("commit", "-q", "-m", "Release evidence for %s" % self.version)
+        if self.repo == ROOT:
+            git("push", "-q", "origin", "HEAD")
+        else:
+            self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)
         # the release's tag and THE GO MODULE's (docs/release/GO.md: github.com/mojolearn/mojolearn/go/mojolearn lives
         # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen
         # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
@@ -2147,8 +2205,8 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
-                                                                          go_tag, self.commit[:12])
+        return "evidence committed (%d items, branch %s: merge it into main); tagged v%s and %s at %s" % (
+            len(manifest["items"]), self.freeze_branch, self.version, go_tag, self.commit[:12])
 
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
@@ -2184,6 +2242,8 @@ class Release:
             for s in STEPS:
                 st = self.state["steps"].get(s) or {}
                 print("%-17s %-6s %s" % (s, st.get("status", "owed"), st.get("line", "")))
+            for line in self.carry_plan():
+                print(line)
             return 0
         bad = 0
         # AUDIT cicd-eval (2026-12-10): publish, published and record are done FOR ONE --publish target. They were done
@@ -2205,6 +2265,10 @@ class Release:
                 print("== %s: owed (not frozen)" % s)
                 continue
             try:
+                if needs_commit and self.uses_tree:
+                    # THE FROZEN TREE (lane w501): every step after the freeze reads and writes a clean worktree of
+                    # exactly the frozen commit (made once, then reused)
+                    self.ensure_tree()
                 line = getattr(self, "step_" + s.replace("-", "_"))()
                 prev = self.state["steps"].get(s) or {}
                 kept = {k: v for k, v in prev.items() if k in KEPT}
@@ -2235,6 +2299,9 @@ class Candidate(Release):
     runs build-linux only, in its own state directory, and touches no tag, no main and no index. (Its native-checks
     step went with tools/release_native_checks.py: a commit's checks are the `affected` tier,
     tools/cpu_central.sh check <sha>, and the release's are the release tier the freeze gates.)"""
+
+    #: (lane w501) a measurement build works in the checkout: it has no freeze, no freeze branch and no frozen tree
+    uses_tree = False
 
     def __init__(self, args):
         super().__init__(args)
@@ -2282,8 +2349,8 @@ def main(argv=None):
         ap.error("version must look like 0.9.2 (or 0.9.2a1)")
     r = Release(args)
     if args.refreeze:
-        r.state.pop("commit", None)
-        r.state["steps"] = {}
+        # the old freeze set aside (refreeze); THE CARRY stays: a later freeze takes its green parts by their keys
+        r.refreeze()
     # Only a real release on the maintainer's machine. Keep inbox data out of the evidence and CI.
     selected = args.only.split(",") if args.only else STEPS
     starting = "freeze-commit" in selected and not r.commit
