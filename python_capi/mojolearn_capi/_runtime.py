@@ -1251,7 +1251,8 @@ def _x_in(X, arg="X", xdtype=None):
     descriptor too, never a table: the core admits it by pointer, a rank-1 X as one column n x 1
     (core/admission_array.mojo `admission_x_ranks`). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64
     branch deleted; lane last-py, core11 R2: `_x_given_in`, its dense-pointer path and `_GIVEN_CODES` deleted.)"""
-    if type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not _is_int(X[0]) and not _is_int(X[1]):
+    if (type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not (_is_int(X[0]) or _is_real(X[0]))
+            and not (_is_int(X[1]) or _is_real(X[1]))):
         # lane w481 (w480 row G): Python's unweighted graph (indptr, indices, n), Louvain / Leiden / PageRank's fit(A),
         # as the core's pattern form (`_pattern_in`); it was laid out by numpy ("inhomogeneous shape"). One type test
         # for every other X
