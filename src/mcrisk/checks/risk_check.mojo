@@ -15,7 +15,15 @@ nf-montecarlo, 2026-12-01), against hand values and a sort done here. No externa
      -(w.mu) + z_c s and -(w.mu) + s phi(z_c) / (1 - c), s^2 = w' Sigma w; a covariance that is not positive definite
      answers 1. Student t (df 5): the VaR is above the normal one at the same seed.
   4. Stress: the hand P&L of two scenarios.
-  5. THE COLUMNS: every operation above gives the same words on the host table and (on a GPU build) the device table.
+  5. THE COLUMNS: in an `identical` build every operation above gives the same words on the host table and (on a GPU
+     build) the device table. In a `fast` build (lane w490a, 2026-12-18) the arithmetic seams of mcrisk/arith.mojo are
+     the vendor's (checks/numerics.mojo `identical_mul` :283 contract-free, `identical_div` / `identical_log` /
+     `identical_sqrt` :1123, :477, :980 libdevice, OCML or the host libm) and the folds may take the hardware's order,
+     so a word moves by ulps and `fast` does not promise the host's bits. There the VaR words, which are SELECTED
+     words, stay equal; the ES words are held within the fold bound (`_fast_var_words`); the Monte Carlo VaR and ES
+     pass the closed forms and the Student t ordering of 3 on the device's own words (the t mixing draw is the gamma
+     sampler's accept / reject step, mcrisk/sampling.mojo:40, which an ulp can flip, so no word bound holds for it);
+     the stress P&L passes 4's hand values.
 """
 from std.math import exp, sqrt
 from std.memory import bitcast
@@ -24,8 +32,30 @@ from mcrisk.host_run import mcrisk_var_host, mcrisk_mcvar_host, mcrisk_stress_ho
 from mcrisk.device_run import mcrisk_var_device, mcrisk_mcvar_device, mcrisk_stress_device
 from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 comptime _S = "MCRISK_RISK"
+comptime _EPS32 = 1.1920928955078125e-07  # 2^-23
+
+
+def _columns_var(name: String, host: List[Float32], dev: List[Float32], m: Int, k: Int) raises:
+    """[VaR(m), ES(m)] of the device column against the host's. `identical`: bit for bit. `fast` (module docstring 5):
+    the VaR words are selected words, equal in any arithmetic, so they stay equal; each ES word is minus the mean of
+    the k tail words, a float32 sum of k words of one sign (every tail here is negative), so any fold order is within
+    (k - 1) u |sum| (u = 2^-24) of the exact sum, two folds within (k - 1) eps32 |sum| of each other, and the division
+    adds 2 ulps a column: (k + 4) eps32 |ES|. A dropped or doubled tail word moves the ES by about 1/k of itself, far
+    above that."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        mc_same_words(_S, name, host, dev)
+    else:
+        mc_require(_S, len(dev) == len(host) and len(host) == 2 * m, name + ": word counts differ")
+        for c in range(m):  # small-loop(check columns)
+            mc_require(_S, bitcast[DType.uint32](host[c]) == bitcast[DType.uint32](dev[c]),
+                       name + " (fast): column " + String(c) + " VaR " + String(dev[c]) + " vs the host's "
+                       + String(host[c]) + " (a selected word)")
+            var h = Float64(host[m + c])
+            mc_close(_S, name + " (device, fast) column " + String(c) + " ES", Float64(dev[m + c]), h,
+                     Float64(k + 4) * _EPS32 * abs(h), 0.0)
 
 
 def _var(x: List[Float32], n: Int, m: Int, k: Int, device: Bool) raises -> List[Float32]:
@@ -70,8 +100,8 @@ def check_hand(mut words: List[Float32]) raises:
     var f3 = _var(flat, 7, 1, 3, False)
     mc_require(_S, f3[0] == Float32(-2.5) and f3[1] == Float32(-2.5), "a flat column: VaR = ES = -2.5")
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "hand k = 2", k2, _var(x, 5, 1, 2, True))
-        mc_same_words(_S, "ties", t2, _var(ties, 5, 1, 2, True))
+        _columns_var("hand k = 2", k2, _var(x, 5, 1, 2, True), 1, 2)
+        _columns_var("ties", t2, _var(ties, 5, 1, 2, True), 1, 2)
     for i in range(2):  # small-loop(digest words)
         words.append(k1[i])
         words.append(k2[i])
@@ -102,7 +132,7 @@ def check_sorted(mut words: List[Float32]) raises:
             tail += Float64(col[i])
         mc_close(_S, "column " + String(c) + " ES", Float64(got[m + c]), -tail / Float64(k), 1e-5, 1e-5)
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "sorted columns", got, _var(x, n, m, k, True))
+        _columns_var("sorted columns", got, _var(x, n, m, k, True), m, k)
     for i in range(len(got)):  # small-loop(digest words)
         words.append(got[i])
 
@@ -146,8 +176,20 @@ def check_mcvar(mut words: List[Float32]) raises:
     var t = _mcvar(n, k, 1, 5.0, Float32(0.01), False)
     mc_require(_S, t[1][1] > r[1][1], "the Student t ES is not above the normal ES")
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "mc normal", r[1], _mcvar(n, k, 0, 0.0, Float32(0.01), True)[1])
-        mc_same_words(_S, "mc t", t[1], _mcvar(n, k, 1, 5.0, Float32(0.01), True)[1])
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            mc_same_words(_S, "mc normal", r[1], _mcvar(n, k, 0, 0.0, Float32(0.01), True)[1])
+            mc_same_words(_S, "mc t", t[1], _mcvar(n, k, 1, 5.0, Float32(0.01), True)[1])
+        else:
+            # `fast` (module docstring 5): the device's own VaR and ES pass the closed forms the host passes (2 % is
+            # about 3.3 standard errors of the 0.975 quantile of 200000 scenarios), and its t ES is above its normal
+            # ES. Dropping the covariance term from s (0.25 against 0.269) moves both by 7 %, and fails.
+            var dr = _mcvar(n, k, 0, 0.0, Float32(0.01), True)
+            mc_require(_S, dr[0] == 0, "a positive-definite covariance was refused (device, fast)")
+            mc_close(_S, "mc VaR (device, fast)", Float64(dr[1][0]), -mean + zc * s, 0.0, 0.02)
+            mc_close(_S, "mc ES (device, fast)", Float64(dr[1][1]), -mean + s * phi / 0.025, 0.0, 0.02)
+            var dt = _mcvar(n, k, 1, 5.0, Float32(0.01), True)
+            mc_require(_S, dt[0] == 0, "a positive-definite covariance was refused (device t, fast)")
+            mc_require(_S, dt[1][1] > dr[1][1], "the Student t ES is not above the normal ES (device, fast)")
     for i in range(2):  # small-loop(digest words)
         words.append(r[1][i])
         words.append(t[1][i])
@@ -178,7 +220,15 @@ def check_stress(mut words: List[Float32]) raises:
     mc_close(_S, "stress 0", Float64(got[0]), -0.1, 1e-6, 0.0)
     mc_close(_S, "stress 1", Float64(got[1]), 0.0, 1e-6, 0.0)
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "stress", got, _stress(True))
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            mc_same_words(_S, "stress", got, _stress(True))
+        else:
+            # `fast` (module docstring 5): the device P&L passes the hand values the host passes. Three products and
+            # two sums of words below 1 move by at most 3 eps32 x 0.4, far inside 1e-6; reading the shocks
+            # transposed (asset-major) gives -0.5 for scenario 0 and fails.
+            var dg = _stress(True)
+            mc_close(_S, "stress 0 (device, fast)", Float64(dg[0]), -0.1, 1e-6, 0.0)
+            mc_close(_S, "stress 1 (device, fast)", Float64(dg[1]), 0.0, 1e-6, 0.0)
     words.append(got[0])
     words.append(got[1])
 
