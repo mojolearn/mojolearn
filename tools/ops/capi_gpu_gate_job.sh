@@ -200,7 +200,10 @@ if [ -n "${CAPI_FAST_CHECKS:-}" ]; then
     elif ! FAST_RED=$(fast_programs "$ftarget" "$RES.work/fast-bin"); then
         :   # (its words are the reason)
     else
+        # (lane w505) CAPI_FAST_CARRY=0 (tools/release_capi.py: the pre-freeze pass's library bytes are not shown to be
+        # the release build's): no row is carried into this run, every planned fast check runs (NC_CARRY=0)
         env NC_MODE=fast NC_LIB_TARGET="$ftarget" NC_TREE="$TREE" NC_EXPECT_COMMIT="$CAPI_FAST_CHECKS" \
+            NC_CARRY="${CAPI_FAST_CARRY:-1}" \
             NC_TS_LIB_COMMIT="$CAPI_FAST_CHECKS" NC_LINK_BUILD_LIB=0 MOJOLEARN_LIB_DIR="$RES.work/fast-lib" \
             NC_PROGRAMS="$RES.work/fast-bin" NC_FAST_LIST="$RES.work/fast-bin/fast-run.txt" \
             NC_BIN_DIR="$RES.work/fast-none" MOJOLEARN_RESULTS_DIR="$RES/fast-checks" \

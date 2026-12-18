@@ -544,7 +544,10 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         # column's table (sm_80_fast: tools/ops/check_tiers.py FAST_TARGETS, NVIDIA's one fast library) beside job.sh as
         # NC_FAST_TABLE_SEED, which the gate's fast part (tools/ops/native_checks_gpu_job.sh, NC_MODE=fast) merges, so a
         # fresh pod carries every row the pass proved at the same key ("reused: N") instead of running it again
+        # (lane w505) not when the release carries no row into the gate's fast checks (CAPI_FAST_CARRY=0: the pass's
+        # library bytes are not shown to be the release build's): nothing is staged and every fast check runs
         case "$jobenv " in
+            *" CAPI_FAST_CARRY=0 "*) say "evidence table of sm_80_fast: not staged (CAPI_FAST_CARRY=0: the gate's fast checks carry no row)" >&2 ;;
             *" CAPI_FAST_CHECKS="*)
                 fsrc=$NVC_HOME/tables/sm_80_fast
                 if [ -f "$fsrc/table/verdicts.tsv" ]; then
