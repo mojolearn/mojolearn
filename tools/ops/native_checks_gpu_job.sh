@@ -24,6 +24,16 @@
 #                         placed beside this machine's library (native_testsuite.sh place)
 #   NC_FAST_LIST=<file>   the cover those programs were built for, in place of one computed here
 # Each check asserts its own values; nothing is compared with another vendor. On a Mac it builds for Metal.
+# THE PRE-FREEZE GPU PASS (lane w503, 2026-12-18; tools/ops/fast_pass.sh, orchestrator only) runs exactly this part with
+# the programs a CPU check job compiled for a commit (its fast-checks/fast-checks-<target>.tar.gz, staged on this box) and
+# NC_LINK_BUILD_LIB=1: the target's fast library and the CPU column's beside it are assembled here from the unit store
+# by key (native_testsuite.sh place: link_prepare), as that CPU job stored them. Same runner limits (THE DEVICE'S SHARE OF
+# K) and rerun-alone rule, same REPORT.txt; no identical verify, no smoke, no linked languages; no verify column and no
+# admit row is written. Its rows land in the fast column's table on this machine and, through `tools/nvidia_central.sh
+# evidence` (fast_pass.sh read), in the Mac's copy and docs/tests/latest/verdicts-<target>_fast.tsv: the release gate's
+# fast part (tools/ops/capi_gpu_gate_job.sh) then CARRIES every row whose key is unchanged (the check's program inputs,
+# the fast and CPU libraries' build keys, the GPU model and driver: verdict_table.py keys) instead of running it again,
+# and its SUMMARY says "reused: N" (native_checks_report.py summary: the results written `reused:` by the plan).
 #
 # THE EVIDENCE TABLE OF THE DEVICE COLUMN (lane w100-gpu-evidence, 2026-12-14; tools/ops/verdict_table.py THE DEVICE
 # COLUMNS; Andrew: a GPU run must not redo checks whose inputs did not change). The column is the library target
@@ -315,7 +325,9 @@ if [ "$nrun" -gt 0 ]; then
     # libraries are built only when one of them needs them (native_testsuite.sh link_prepare)
     if [ -n "${NC_PROGRAMS:-}" ]; then   # (header) compiled on the CPU box: a check with no program there reads red
         BIN_DIR=$NC_PROGRAMS
-        bash tools/ops/native_testsuite.sh place gpu "$BIN_DIR" > "$RES/logs/build-gpu.log" 2>&1
+        # (NC_LINK_BUILD_LIB=1, THE PRE-FREEZE GPU PASS: the column's library assembled first from the unit store when
+        # it is not there; the gate gives its candidate's and 0)
+        bash tools/ops/native_testsuite.sh place gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
         brc=$?
         say "$(tail -n 1 "$RES/logs/build-gpu.log")"
     else

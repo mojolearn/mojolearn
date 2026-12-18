@@ -85,9 +85,11 @@
 #                           against the release's SHA256SUMS by the caller (tools/ops/capi_gpu_gate_job.sh): it is this
 #                           checkout's when the tree is that commit, unchanged, and its keys record is not compared (the
 #                           record holds the build machine's C compiler, which a GPU box does not have)
-#   place <column> <bindir>  programs built on ANOTHER machine (a <bindir> holding its ts/ and tsg/ only) made runnable on
+#   place <column> <bindir> [<outdir>]
+#                           programs built on ANOTHER machine (a <bindir> holding its ts/ and tsg/ only) made runnable on
 #                           this one: each program that opens the built units gets its run directory here, its links
-#                           into this machine's library (MOJOLEARN_LIB_DIR). A program needs nothing else of the machine
+#                           into this machine's library (MOJOLEARN_LIB_DIR; with NC_LINK_BUILD_LIB=1 assembled first when it
+#                           is not there, as `build` does: link_prepare, logs in <outdir>). A program needs nothing else of the machine
 #                           that runs it: it was linked against the toolchain's own runtime, which `run` names first from
 #                           this checkout's environment, and it finds the units in its run directory
 #
@@ -729,8 +731,17 @@ build)
     exit 0 ;;
 place)
     # (header) the run directories of programs built elsewhere; seconds: one hard link and a few symbolic links each
-    column=${2:?place <column> <bindir>}; bindir=${3:?}
+    column=${2:?place <column> <bindir> [<outdir>]}; bindir=${3:?}
     case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
+    # THE PRE-FREEZE GPU PASS (lane w503; tools/ops/fast_pass.sh): programs compiled on the CPU box, and the column's
+    # library (with the CPU column's beside it, for device='cpu') assembled here from the unit store by key when it is not
+    # in MOJOLEARN_LIB_DIR and NC_LINK_BUILD_LIB=1 (link_prepare: tools/ops/unit_store.py build, a miss compiled; its
+    # log in <outdir>/logs, default <bindir>/logs). The gate passes its candidate's library and NC_LINK_BUILD_LIB=0
+    if [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then
+        TS_OUT=${4:-$bindir}; mkdir -p "$TS_OUT/logs"; export TS_OUT
+        column_flags "$column" || exit 2   # (link_prepare's linker words name the column's target)
+        link_prepare "$column" "$bindir" || echo "testsuite place: no lib$LNK_NAME in $LNK_DIR after assembling it (logs/link-library-$column-*.log)"
+    fi
     front_lib "$column"
     [ -n "$LNK_LIB" ] || { echo "testsuite place: no lib$LNK_NAME in $LNK_DIR for the programs of $bindir to run beside"; exit 2; }
     placed=" "; bad=0
