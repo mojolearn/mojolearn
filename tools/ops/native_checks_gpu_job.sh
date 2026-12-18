@@ -56,8 +56,8 @@
 # independent processes, run K at once with xargs -P; each check splits its own host work across the cores, and the
 # device parts share the one GPU. K = min(cgroup cores, memory available x 0.8 / the largest check's peak RSS
 # (NC_CHECK_PEAK_MB, default 2048: the largest of 269 checks was 1.64 GB on 2026-11-18), device memory x 0.8 / one
-check's device memory, the device's limit on processes at once), unless NC_JOBS (THE DEVICE'S SHARE OF K, below: on
-AMD each check gets the product's 1 GiB memory manager bound; a device out-of-memory while others ran is rerun alone). Each check
+# check's device memory, NVIDIA's limit on processes at once), unless NC_JOBS (THE DEVICE'S SHARE OF K, below: on
+# AMD each check gets the product's 1 GiB memory manager bound; a device out-of-memory while others ran is rerun alone). Each check
 # runs under /usr/bin/time -v; SUMMARY.md states the peak RSS of the largest check, the memory available, the K memory
 # alone would allow, and the busy cores of total of the build and of the checks (cgroup CPU time, else /proc/stat).
 #
