@@ -189,6 +189,8 @@ CONDITIONS = [
     # lane w491 (2026-12-18): Nystroem's fp32 products on a TF32 column, and the MAX convolution's cuDNN probe
     *_derived("NYS_FAST_FP32_PRODUCTS", "kernel_methods/estimator.mojo"),
     *_derived("CNN_FAST_MAX_CONV", "x_cnn/max_conv_arm.mojo"),
+    # lane w495, audit w495a (2026-12-18): the Lanczos solver's fp32 products on a TF32 column
+    *_derived("LZ_FAST_FP32_PRODUCTS", "spectral/impl/sparse/solver/detail/lanczos.mojo"),
 ]
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
