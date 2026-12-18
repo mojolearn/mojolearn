@@ -87,7 +87,7 @@ fail() { status "FAILED: $1"; echo "FAILED $1" >> "$out/builds.txt"; die "$1" "$
 # ---- 1. the clean worktree of the commit
 if [ -e "$TREE" ]; then
     [ -f "$TREE/$MARK" ] || fail "$TREE exists and is not this tool's tree (no $MARK): it is never touched; set APPLE_RELEASE_TREE" 2
-    common_root=$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)" && pwd -P)
+    common_root=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
     common_tree=$(cd "$TREE" && cd "$(git rev-parse --git-common-dir)" 2> /dev/null && pwd -P)
     [ "$common_root" = "$common_tree" ] || fail "$TREE is not a worktree of $ROOT" 2
     git -C "$TREE" checkout -q --force --detach "$sha" > "$out/tree.log" 2>&1 || fail "cannot move $TREE to $sha ($out/tree.log)"
