@@ -3,8 +3,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The FAST Jacobi optimizer over a CSR graph: the fast-only bodies cut from
-`umap/sparse_optimizer.mojo` (`_fused_epoch`, `optimize_sparse_layout_fast`),
-unchanged. `optimize_sparse_layout` imports them inside its fast branch.
+`umap/sparse_optimizer.mojo` (`optimize_sparse_layout_fast`), unchanged; its epoch helper `_fused_epoch` is in
+`umap/optimizer_fast.mojo` since lane w491 (2026-12-18), where the dense FAST optimizer calls it too. `optimize_sparse_layout` imports them inside its fast branch.
 """
 
 from std.math import isfinite
@@ -13,49 +13,10 @@ from umap.optimizer_identical_device import umap_sparse_graph_to_device
 from umap.optimizer_fast import (
     FAST_OPT_TPB,
     UMAP_FUSED_EPOCH,
-    umap_jacobi_epoch_fused_kernel,
+    _fused_epoch,
     umap_jacobi_epoch_kernel,
 )
 from umap.sparse_graph import SparseFuzzySimplicialGraph
-
-
-def _fused_epoch[C: Int](
-    ctx: DeviceContext,
-    mut first: DeviceBuffer[DType.float32],
-    mut second: DeviceBuffer[DType.float32],
-    mut d_offsets: DeviceBuffer[DType.uint32],
-    mut d_tails: DeviceBuffer[DType.uint32],
-    mut d_weights: DeviceBuffer[DType.float32],
-    epoch: Int,
-    n_samples: Int,
-    n_epochs: Int,
-    learning_rate: Float32,
-    negative_rate: Int,
-    repulsion: Float32,
-    a: Float32,
-    b: Float32,
-    max_weight: Float32,
-    seed: UInt64,
-) raises:
-    """One FAST epoch through `umap_jacobi_epoch_fused_kernel`, ping-ponging
-    `first` and `second` exactly as the per-component loop does."""
-    var grid = (n_samples + FAST_OPT_TPB - 1) // FAST_OPT_TPB
-    if epoch % 2 == 0:
-        ctx.enqueue_function[umap_jacobi_epoch_fused_kernel[C]](
-            first.unsafe_ptr(), d_offsets.unsafe_ptr(), d_tails.unsafe_ptr(),
-            d_weights.unsafe_ptr(), second.unsafe_ptr(), Int32(n_samples),
-            Int32(epoch), Int32(n_epochs), learning_rate, Int32(negative_rate),
-            repulsion, a, b, max_weight, seed,
-            grid_dim=(grid, 1, 1), block_dim=(FAST_OPT_TPB, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[umap_jacobi_epoch_fused_kernel[C]](
-            second.unsafe_ptr(), d_offsets.unsafe_ptr(), d_tails.unsafe_ptr(),
-            d_weights.unsafe_ptr(), first.unsafe_ptr(), Int32(n_samples),
-            Int32(epoch), Int32(n_epochs), learning_rate, Int32(negative_rate),
-            repulsion, a, b, max_weight, seed,
-            grid_dim=(grid, 1, 1), block_dim=(FAST_OPT_TPB, 1, 1),
-        )
 
 
 def optimize_sparse_layout_fast(
