@@ -1,7 +1,7 @@
 STREAM_FITS2 ALIAS denormal seed: dL/du words differing only by a flushed denormal: 0 of 6 (leaves and parameters equal)
 
 Running 1 tests for bin/tsgen/ts_nn_ckpt.mojo 
-    PASS [ 5.193 ] test_nn_ckpt
+    PASS [ 9.993 ] test_nn_ckpt
 --------
-Summary [ 5.193 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.993 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -9,10 +9,10 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/tokenizer_nul_text_check.mojo 
-    PASS [ 4.948 ] test_encode_nul
-    PASS [ 7.333 ] test_encode_batch_nul
-    PASS [ 3.224 ] test_decode_empty_and_hole
-    PASS [ 3.315 ] test_decode_batch_empty
+    PASS [ 4.236 ] test_encode_nul
+    PASS [ 5.131 ] test_encode_batch_nul
+    PASS [ 2.634 ] test_decode_empty_and_hole
+    PASS [ 2.610 ] test_decode_batch_empty
 --------
-Summary [ 18.820 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 14.612 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xcnn_entry_table.mojo 
-    PASS [ 0.663 ] test_unpublished_then_published_operations
+    PASS [ 1.084 ] test_unpublished_then_published_operations
 --------
-Summary [ 0.663 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.084 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

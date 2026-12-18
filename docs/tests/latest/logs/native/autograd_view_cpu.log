@@ -58,7 +58,7 @@ VIEW curve_word 70 x 130 digest 16291345476788927548
 PASS view cases 57 summary 429823989816210751
 
 Running 1 tests for bin/tsgen/ts_autograd_view_cpu.mojo 
-    PASS [ 3.859 ] test_view_cpu
+    PASS [ 6.867 ] test_view_cpu
 --------
-Summary [ 3.859 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.867 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

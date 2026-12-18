@@ -1,15 +1,15 @@
 check: prep_standard_scaler
 own_sha256: 9e25a189cad6a2030610ceca2661eab2c662be20728ca5ba882a62273f300800
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_standard_scaler.mojo 
-    PASS [ 30.195 ] test_standard_scaler_smoke
+    PASS [ 16.364 ] test_standard_scaler_smoke
 --------
-Summary [ 30.195 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.364 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

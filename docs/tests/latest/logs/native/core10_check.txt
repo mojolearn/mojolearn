@@ -1,18 +1,18 @@
 check: core10_check
 own_sha256: 4cc2ab64abec9e72653fb160650b10b31e148b6e067c6e89f80097114cf5f329
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30516
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_core10_check.mojo 
-    PASS [ 0.025 ] test_import_problems_are_field_lines
-    PASS [ 0.010 ] test_item_numbers_read_from_a_tree
-    PASS [ 0.011 ] test_ids_given_as_float64_cast_once
-    PASS [ 0.004 ] test_ids_edge_cases
+    PASS [ 0.040 ] test_import_problems_are_field_lines
+    PASS [ 0.016 ] test_item_numbers_read_from_a_tree
+    PASS [ 0.017 ] test_ids_given_as_float64_cast_once
+    PASS [ 0.005 ] test_ids_edge_cases
 --------
-Summary [ 0.051 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.079 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,14 +1,14 @@
 check: ops_per_step
 own_sha256: 44f06caca6ed1662b285ea8bb3b648336ed293f5e48577739efd7121ce3f8599
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 263496
+maxrss_kb: 356840
 --- first error ---
-OPS_PER_STEP weighted mae per-row sum : loss and gradient vs float64
-OPS_PER_STEP weighted mae per-element mean : loss and gradient vs float64
+OPS_PER_STEP weighted huber per-element mean : loss and gradient vs float64
+OPS_PER_STEP weighted cross_entropy per-element mean : loss and gradient vs float64
 OPS_PER_STEP initial state: cell 1 forward and reverse, the first state vs float64
 OPS_PER_STEP initial state: cell 0 forward and reverse, the first state vs float64
 OPS_PER_STEP initial state: cell 2 forward and reverse, the first state vs float64
@@ -18,7 +18,7 @@ OPS_PER_STEP streaming: cell 1 , 6 one-step calls carrying the state equal one 6
 PASS OPS_PER_STEP 19
 
 Running 1 tests for bin/tsgen/ts_ops_per_step.mojo 
-    PASS [ 80.225 ] test_ops_per_step
+    PASS [ 38.279 ] test_ops_per_step
 --------
-Summary [ 80.225 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 38.279 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

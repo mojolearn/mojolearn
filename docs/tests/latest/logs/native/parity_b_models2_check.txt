@@ -5,20 +5,20 @@ seconds: 0
 cases: 16
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-    PASS [ 0.190 ] test_pca_full_wide_fast
-    PASS [ 0.871 ] test_ann_search_stable
-    PASS [ 0.116 ] test_ivf_extend_appends
-    PASS [ 0.049 ] test_ivf_extend_refused_unchanged
-    PASS [ 0.264 ] test_kernel_ridge_column_target
-    PASS [ 3.134 ] test_phenograph_graph
-    PASS [ 0.903 ] test_phenograph_labels_and_cut
-    PASS [ 2.112 ] test_phenograph_leiden_forms
-    PASS [ 0.154 ] test_phenograph_refusals
-    PASS [ 0.014 ] test_phenograph_non_finite
-    PASS [ 0.336 ] test_rp_inverse_gaussian
-    PASS [ 0.114 ] test_rp_inverse_sparse
+    PASS [ 0.141 ] test_pca_full_wide_fast
+    PASS [ 0.664 ] test_ann_search_stable
+    PASS [ 0.099 ] test_ivf_extend_appends
+    PASS [ 0.044 ] test_ivf_extend_refused_unchanged
+    PASS [ 0.189 ] test_kernel_ridge_column_target
+    PASS [ 2.388 ] test_phenograph_graph
+    PASS [ 0.754 ] test_phenograph_labels_and_cut
+    PASS [ 1.989 ] test_phenograph_leiden_forms
+    PASS [ 0.137 ] test_phenograph_refusals
+    PASS [ 0.012 ] test_phenograph_non_finite
+    PASS [ 0.221 ] test_rp_inverse_gaussian
+    PASS [ 0.109 ] test_rp_inverse_sparse
 --------
-Summary [ 12.224 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 10.465 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

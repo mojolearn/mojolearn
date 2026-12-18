@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_gbdt_defaults_check_suite.mojo 
-    PASS [ 633.076 ] test_gbdt_catboost_defaults
+    PASS [ 426.473 ] test_gbdt_catboost_defaults
 --------
-Summary [ 633.076 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 426.473 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

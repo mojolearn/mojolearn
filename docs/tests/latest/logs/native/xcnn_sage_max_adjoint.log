@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xcnn_sage_max_adjoint.mojo 
-    PASS [ 0.517 ] test_case
+    PASS [ 1.620 ] test_case
 --------
-Summary [ 0.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

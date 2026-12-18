@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_prep_scalers.mojo 
-    PASS [ 30.982 ] test_minmax_scaler_smoke
-    PASS [ 4.197 ] test_scalers_host_e2
+    PASS [ 10.418 ] test_minmax_scaler_smoke
+    PASS [ 0.545 ] test_scalers_host_e2
 --------
-Summary [ 35.180 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.963 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

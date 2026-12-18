@@ -1,7 +1,7 @@
 check: session_ops_rest
 own_sha256: 87632d27fa59d76bda71afcfac7aa9844d901fe2cfc35a7aff6ca1b1b4668232
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
@@ -9,9 +9,9 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_session_ops_rest.mojo 
-    PASS [ 34.845 ] test_session_ops_rest_layers
-    PASS [ 0.787 ] test_session_ops_rest_reference
-    PASS [ 0.024 ] test_session_ops_rest_ctc_admission
+    PASS [ 33.663 ] test_session_ops_rest_layers
+    PASS [ 0.674 ] test_session_ops_rest_reference
+    PASS [ 0.037 ] test_session_ops_rest_ctc_admission
 --------
-Summary [ 35.657 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 34.375 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

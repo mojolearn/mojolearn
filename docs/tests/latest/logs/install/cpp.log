@@ -5,7 +5,7 @@ INSTALL_CHECK from the release's native archive alone: its C++ headers and CMake
 -- Check for working CXX compiler: /usr/bin/c++ - skipped
 -- Detecting CXX compile features
 -- Detecting CXX compile features - done
--- mojolearn C++: core library mojolearn_core (chosen by /tmp/mojolearn-install-checks.dEmgyu/native/mojolearn-0.9.1/lib/mojolearn_select for this machine)
+-- mojolearn C++: core library mojolearn_core (chosen by /tmp/mojolearn-install-checks.voDQDl/native/mojolearn-0.9.1/lib/mojolearn_select for this machine)
 -- Looking for C++ include pthread.h
 -- Looking for C++ include pthread.h - found
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
@@ -13,11 +13,11 @@ INSTALL_CHECK from the release's native archive alone: its C++ headers and CMake
 -- Found Threads: TRUE  
 -- Configuring done
 -- Generating done
--- Build files have been written to: /tmp/mojolearn-install-checks.dEmgyu/cpp/build
+-- Build files have been written to: /tmp/mojolearn-install-checks.voDQDl/cpp/build
 [ 50%] Building CXX object CMakeFiles/install_check.dir/install_check.cpp.o
 [100%] Linking CXX executable install_check
 [100%] Built target install_check
-INSTALL_CHECK cpp package /tmp/mojolearn-install-checks.dEmgyu/native/mojolearn-0.9.1/lib/cmake/mojolearn, library mojolearn_core
+INSTALL_CHECK cpp package /tmp/mojolearn-install-checks.voDQDl/native/mojolearn-0.9.1/lib/cmake/mojolearn, library mojolearn_core
 INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930}
 INSTALL_CHECK column device=cpu vendor=cpu numeric_mode=identical
 INSTALL_CHECK rows 6

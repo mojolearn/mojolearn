@@ -1,15 +1,15 @@
 check: umap_ops
 own_sha256: 0f7559d9b5f0a84d6cf1caf03fe8019304eb0f6f438059ade96add0fec717051
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_umap_ops.mojo 
-    PASS [ 6.692 ] test_cases
+    PASS [ 6.707 ] test_cases
 --------
-Summary [ 6.692 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.707 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

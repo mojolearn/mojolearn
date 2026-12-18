@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_safe_input_import.mojo 
-    PASS [ 309.531 ] test_safe_input_import
+    PASS [ 242.983 ] test_safe_input_import
 --------
-Summary [ 309.531 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 242.983 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

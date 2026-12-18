@@ -1,15 +1,15 @@
 check: catalog_entry_check
 own_sha256: 6b287aa91fe20dda9522eea1b1982e1161375231e2bc85cfbdf71d6692482162
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/catalog_entry_check.mojo 
-    PASS [ 70.708 ] test_catalog_entry_by_name
+    PASS [ 73.117 ] test_catalog_entry_by_name
 --------
-Summary [ 70.708 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 73.117 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

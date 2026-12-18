@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/lock_device_manifold_check.mojo 
-    PASS [ 70.185 ] test_umap_threads
+    PASS [ 61.679 ] test_umap_threads
 --------
-Summary [ 70.185 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 61.679 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: training_autograd_model
 own_sha256: 3e577cca50bc4dcdd5b95da5ccc2f420bce8cc164a18dadfe588b7f44764ed20
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_autograd_model.mojo 
-    PASS [ 48.456 ] test_autograd_model
+    PASS [ 48.852 ] test_autograd_model
 --------
-Summary [ 48.456 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 48.852 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

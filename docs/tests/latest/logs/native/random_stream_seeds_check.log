@@ -1,27 +1,27 @@
 
 Running 22 tests for bin/tslink-inc/native/random_stream_seeds_check.mojo 
-    PASS [ 3.713 ] test_the_first_seed_by_hand
-    PASS [ 8.806 ] test_splits_are_a_sequence
-    PASS [ 13.174 ] test_every_splitter_draws
-    PASS [ 5.656 ] test_integer_and_none_unchanged
-    PASS [ 1.146 ] test_fits_draw_one_seed
-    PASS [ 4.143 ] test_clone_shares_the_stream
-    PASS [ 131.638 ] test_search_order_and_workers
-    PASS [ 53.798 ] test_integer_seed_every_fit_the_same
-    PASS [ 15.974 ] test_functions
-    PASS [ 0.101 ] test_child_stream
-    PASS [ 5.780 ] test_stream_outlives_its_handle
-    PASS [ 9.362 ] test_two_threads_two_places
-    PASS [ 17.497 ] test_three_rows
-    PASS [ 0.539 ] test_mixture_sample_draws
-    PASS [ 4.356 ] test_conformal_draws
-    PASS [ 8.719 ] test_explainer_draws
-    PASS [ 0.934 ] test_match_draws
-    PASS [ 6.752 ] test_stream_as_grid_value
-    PASS [ 0.861 ] test_clone_of_three_nested_metas
-    PASS [ 0.610 ] test_nested_handles_freed_before_the_fit
-    PASS [ 6.190 ] test_set_params_keeps_explicit_folds
-    PASS [ 0.066 ] test_freed_stream_refused_in_words
+    PASS [ 4.464 ] test_the_first_seed_by_hand
+    PASS [ 6.490 ] test_splits_are_a_sequence
+    PASS [ 20.062 ] test_every_splitter_draws
+    PASS [ 5.528 ] test_integer_and_none_unchanged
+    PASS [ 0.562 ] test_fits_draw_one_seed
+    PASS [ 3.595 ] test_clone_shares_the_stream
+    PASS [ 180.070 ] test_search_order_and_workers
+    PASS [ 15.354 ] test_integer_seed_every_fit_the_same
+    PASS [ 10.824 ] test_functions
+    PASS [ 0.087 ] test_child_stream
+    PASS [ 5.134 ] test_stream_outlives_its_handle
+    PASS [ 9.816 ] test_two_threads_two_places
+    PASS [ 14.012 ] test_three_rows
+    PASS [ 0.478 ] test_mixture_sample_draws
+    PASS [ 5.109 ] test_conformal_draws
+    PASS [ 5.309 ] test_explainer_draws
+    PASS [ 0.671 ] test_match_draws
+    PASS [ 9.670 ] test_stream_as_grid_value
+    PASS [ 0.929 ] test_clone_of_three_nested_metas
+    PASS [ 0.581 ] test_nested_handles_freed_before_the_fit
+    PASS [ 4.727 ] test_set_params_keeps_explicit_folds
+    PASS [ 0.051 ] test_freed_stream_refused_in_words
 --------
-Summary [ 299.826 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+Summary [ 303.532 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
 

@@ -1,30 +1,30 @@
 INSTALL_CHECK from a copy of the checkout's matlab/mojolearn, its MEX built here (no toolbox file), the release's native archive (library, header)
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fft.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fft2.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fftn.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifft.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifft2.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifftn.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+image/resize.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+linalg/qr.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+linalg/svd.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+mcrisk/gamma.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fft.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fft2.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fftn.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifft.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifft2.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifftn.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+image/resize.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+linalg/qr.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+linalg/svd.m shadows a built-in function
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+mcrisk/gamma.m shadows a built-in function
-/tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/private/mojolearn_mex.c: In function ‘ml_load.part.0’:
-/tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/private/mojolearn_mex.c:533:40: warning: ‘%s’ directive output may be truncated writing up to 4095 bytes into a region of size between 4029 and 4092 [-Wformat-truncation=]
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fft.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fft2.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fftn.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifft.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifft2.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifftn.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+image/resize.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+linalg/qr.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+linalg/svd.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+mcrisk/gamma.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fft.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fft2.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fftn.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifft.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifft2.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifftn.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+image/resize.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+linalg/qr.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+linalg/svd.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+mcrisk/gamma.m shadows a built-in function
+/tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/private/mojolearn_mex.c: In function ‘ml_load.part.0’:
+/tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/private/mojolearn_mex.c:533:40: warning: ‘%s’ directive output may be truncated writing up to 4095 bytes into a region of size between 4029 and 4092 [-Wformat-truncation=]
   533 |     snprintf(path, sizeof path, "%s/lib%s%s", libdir, name, ML_EXT);
       |                                        ^~
 In file included from /usr/include/stdio.h:894,
-                 from /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/private/mojolearn_mex.c:67:
+                 from /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/private/mojolearn_mex.c:67:
 /usr/include/x86_64-linux-gnu/bits/stdio2.h:71:10: note: ‘__snprintf_chk’ output 8 or more bytes (assuming 4166) into a destination of size 4096
    71 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
       |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -32,14 +32,14 @@ In file included from /usr/include/stdio.h:894,
       |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    73 |                                    __va_arg_pack ());
       |                                    ~~~~~~~~~~~~~~~~~
-/tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/private/mojolearn_mex.c:536:50: warning: ‘%s’ directive output may be truncated writing likely 63 or more bytes into a region of size between 52 and 4147 [-Wformat-truncation=]
+/tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/private/mojolearn_mex.c:536:50: warning: ‘%s’ directive output may be truncated writing likely 63 or more bytes into a region of size between 52 and 4147 [-Wformat-truncation=]
   536 |         snprintf(why, sizeof why, "no lib%s%s in %s", name, ML_EXT, libdir);
       |                                                  ^~
-/tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/private/mojolearn_mex.c:536:35: note: assuming directive output of 63 bytes
+/tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/private/mojolearn_mex.c:536:35: note: assuming directive output of 63 bytes
   536 |         snprintf(why, sizeof why, "no lib%s%s in %s", name, ML_EXT, libdir);
       |                                   ^~~~~~~~~~~~~~~~~~
 In file included from /usr/include/stdio.h:894,
-                 from /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/private/mojolearn_mex.c:67:
+                 from /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/private/mojolearn_mex.c:67:
 /usr/include/x86_64-linux-gnu/bits/stdio2.h:71:10: note: ‘__snprintf_chk’ output 14 or more bytes (assuming 4172) into a destination of size 4160
    71 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
       |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -47,44 +47,44 @@ In file included from /usr/include/stdio.h:894,
       |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    73 |                                    __va_arg_pack ());
       |                                    ~~~~~~~~~~~~~~~~~
-build_mojolearn: built /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mex (header /tmp/mojolearn-install-checks.dEmgyu/native/mojolearn-0.9.1/include, library /tmp/mojolearn-install-checks.dEmgyu/native/mojolearn-0.9.1/lib, runtime /tmp/mojolearn-install-checks.dEmgyu/native/mojolearn-0.9.1/lib)
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fft.m shadows a built-in function
+build_mojolearn: built /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mex (header /tmp/mojolearn-install-checks.voDQDl/native/mojolearn-0.9.1/include, library /tmp/mojolearn-install-checks.voDQDl/native/mojolearn-0.9.1/lib, runtime /tmp/mojolearn-install-checks.voDQDl/native/mojolearn-0.9.1/lib)
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fft.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fft2.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fft2.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/fftn.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/fftn.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifft.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifft.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifft2.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifft2.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+fft/ifftn.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+fft/ifftn.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+image/resize.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+image/resize.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+linalg/qr.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+linalg/qr.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+linalg/svd.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+linalg/svd.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 
-warning: function /tmp/mojolearn-install-checks.dEmgyu/matlab/mojolearn/+mojolearn/+mcrisk/gamma.m shadows a built-in function
+warning: function /tmp/mojolearn-install-checks.voDQDl/matlab/mojolearn/+mojolearn/+mcrisk/gamma.m shadows a built-in function
 warning: called from
     build_mojolearn at line 113 column 1
 

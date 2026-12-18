@@ -9,7 +9,7 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_cluster.mojo 
-    PASS [ 9.619 ] test_cluster_oracle
+    PASS [ 7.192 ] test_cluster_oracle
 --------
-Summary [ 9.619 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.192 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

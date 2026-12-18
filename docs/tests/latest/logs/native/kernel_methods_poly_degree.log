@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kernel_methods_poly_degree.mojo 
-    PASS [ 0.304 ] test_host_fixtures
+    PASS [ 0.338 ] test_host_fixtures
 --------
-Summary [ 0.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.338 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: autograd_order_cpu
 own_sha256: cd1f95cfa4f0edd65e23e15cbf78110c4885a966b8d1b07add0f1e78af27a2b0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 ORDER order/5/40615 digest 1758876053679997557
 PASS order cases 15 order-sensitive columns 7 summary 3670492567485748724
@@ -18,7 +18,7 @@ PASS after_mark_mutated elements 2 digest 15737926035469547771
 PASS alias refusals=13 seed_in_place=2 shared=1
 
 Running 1 tests for bin/tsgen/ts_autograd_order_cpu.mojo 
-    PASS [ 0.368 ] test_order_cpu
+    PASS [ 0.656 ] test_order_cpu
 --------
-Summary [ 0.368 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.656 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

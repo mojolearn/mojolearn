@@ -5,20 +5,20 @@ seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 142380
+maxrss_kb: 151460
 --- first error ---
-SEQ_FINITE trapezoid_scan loss 1.7870159 7.7832346 max|param| 0.9935158 max|pred| 1.4930357
+SEQ_FINITE avg_pool1d loss 1.4360182 1.2780036 max|param| 0.49034384 max|pred| 0.7437556
 SEQ_FINITE rnn_lengths loss 2.2673476 2.1226618 max|param| 0.9350802 max|pred| 1.8121145
-SEQ_FINITE lstm_lengths loss 0.9345783 0.9295802 max|param| 0.501688 max|pred| 0.10084014
 SEQ_FINITE gru_lengths loss 1.0984504 1.0957791 max|param| 0.7254442 max|pred| 0.5206329
-SEQ_FINITE ssd_scan_h1 loss 1.7330809 1.3571903 max|param| 1.0003672 max|pred| 0.13469121
+SEQ_FINITE lstm_lengths loss 0.9345783 0.9295802 max|param| 0.501688 max|pred| 0.10084014
 SEQ_FINITE ssd_scan_h1_rms_adam loss 0.9900763 0.83287245 max|param| 1.0024985 max|pred| 0.8862265
+SEQ_FINITE ssd_scan_h1 loss 1.7330809 1.3571903 max|param| 1.0003672 max|pred| 0.13469121
 SEQ_FINITE ssd_scan_h1_adam loss 3788.0913 219.95059 max|param| 0.9968917 max|pred| 28.778387
 SEQ_FINITE ssd_scan_h2 loss 1.3555772 1.3917785 max|param| 1.0002561 max|pred| 0.36393073
 PASS SEQ_FINITE 21
 
 Running 1 tests for bin/tsgen/ts_sequential_finite_fit.mojo 
-    PASS [ 1774.472 ] test_sequential_finite_fit
+    PASS [ 1798.734 ] test_sequential_finite_fit
 --------
-Summary [ 1774.472 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1798.734 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

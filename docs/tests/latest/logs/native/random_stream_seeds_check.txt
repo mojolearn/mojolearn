@@ -1,24 +1,24 @@
 check: random_stream_seeds_check
 own_sha256: 0aebd86a557675d96d77dc7eb5c623fe4b9b2c83a3d4f0ef2f873243d332efc0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 22
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
-    PASS [ 5.780 ] test_stream_outlives_its_handle
-    PASS [ 9.362 ] test_two_threads_two_places
-    PASS [ 17.497 ] test_three_rows
-    PASS [ 0.539 ] test_mixture_sample_draws
-    PASS [ 4.356 ] test_conformal_draws
-    PASS [ 8.719 ] test_explainer_draws
-    PASS [ 0.934 ] test_match_draws
-    PASS [ 6.752 ] test_stream_as_grid_value
-    PASS [ 0.861 ] test_clone_of_three_nested_metas
-    PASS [ 0.610 ] test_nested_handles_freed_before_the_fit
-    PASS [ 6.190 ] test_set_params_keeps_explicit_folds
-    PASS [ 0.066 ] test_freed_stream_refused_in_words
+    PASS [ 5.134 ] test_stream_outlives_its_handle
+    PASS [ 9.816 ] test_two_threads_two_places
+    PASS [ 14.012 ] test_three_rows
+    PASS [ 0.478 ] test_mixture_sample_draws
+    PASS [ 5.109 ] test_conformal_draws
+    PASS [ 5.309 ] test_explainer_draws
+    PASS [ 0.671 ] test_match_draws
+    PASS [ 9.670 ] test_stream_as_grid_value
+    PASS [ 0.929 ] test_clone_of_three_nested_metas
+    PASS [ 0.581 ] test_nested_handles_freed_before_the_fit
+    PASS [ 4.727 ] test_set_params_keeps_explicit_folds
+    PASS [ 0.051 ] test_freed_stream_refused_in_words
 --------
-Summary [ 299.826 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+Summary [ 303.532 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
 

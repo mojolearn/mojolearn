@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_nn_qkv.mojo 
-    PASS [ 8.999 ] test_nn_qkv_cases
-    PASS [ 0.018 ] test_nn_qkv_refusals
+    PASS [ 28.116 ] test_nn_qkv_cases
+    PASS [ 0.035 ] test_nn_qkv_refusals
 --------
-Summary [ 9.017 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 28.151 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

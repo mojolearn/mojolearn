@@ -1,18 +1,16 @@
 INSTALL_CHECK from the commit's lean/ required as a user requires it (git, tag v0.9.1, subDir lean) from a local git repository (file://), the release's native archive in a user directory named by MOJOLEARN_LIB_DIR at build time only
-info: downloading https://releases.lean-lang.org/lean4/v4.29.1/lean-4.29.1-linux.tar.zst
-info: installing /root/.cache/mojolearn-toolchains/elan/toolchains/leanprover--lean4---v4.29.1
 info: install_check: no previous manifest, creating one from scratch
-info: mojolearn: cloning file:///tmp/mojolearn-install-checks.dEmgyu/lean/repo
-info: mojolearn: checking out revision 'a4d36bbe80b2fb87d124a2a5a8c253b78b07aee5'
+info: mojolearn: cloning file:///tmp/mojolearn-install-checks.voDQDl/lean/repo
+info: mojolearn: checking out revision '585210003ab2b8f48c3282fd821347b949cd86de'
 info: toolchain not updated; already up-to-date
-ℹ [3/54] Built mojolearn/mojolearn_lean_o (1.1s)
+ℹ [3/54] Built mojolearn/mojolearn_lean_o (1.5s)
 info: stderr:
-/tmp/mojolearn-install-checks.dEmgyu/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c: In function ‘ml_load_locked’:
-/tmp/mojolearn-install-checks.dEmgyu/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:428:40: warning: ‘%s’ directive output may be truncated writing up to 4095 bytes into a region of size between 4032 and 4092 [-Wformat-truncation=]
+/tmp/mojolearn-install-checks.voDQDl/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c: In function ‘ml_load_locked’:
+/tmp/mojolearn-install-checks.voDQDl/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:428:40: warning: ‘%s’ directive output may be truncated writing up to 4095 bytes into a region of size between 4032 and 4092 [-Wformat-truncation=]
   428 |     snprintf(path, sizeof path, "%s/lib%s%s", libdir, name, ML_EXT);
       |                                        ^~
 In file included from /usr/include/stdio.h:894,
-                 from /tmp/mojolearn-install-checks.dEmgyu/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:90:
+                 from /tmp/mojolearn-install-checks.voDQDl/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:90:
 /usr/include/x86_64-linux-gnu/bits/stdio2.h:71:10: note: ‘__builtin___snprintf_chk’ output 8 or more bytes (assuming 4163) into a destination of size 4096
    71 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
       |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -20,14 +18,14 @@ In file included from /usr/include/stdio.h:894,
       |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    73 |                                    __va_arg_pack ());
       |                                    ~~~~~~~~~~~~~~~~~
-/tmp/mojolearn-install-checks.dEmgyu/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:431:50: warning: ‘%s’ directive output may be truncated writing likely 60 or more bytes into a region of size between 52 and 4147 [-Wformat-truncation=]
+/tmp/mojolearn-install-checks.voDQDl/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:431:50: warning: ‘%s’ directive output may be truncated writing likely 60 or more bytes into a region of size between 52 and 4147 [-Wformat-truncation=]
   431 |         snprintf(why, sizeof why, "no lib%s%s in %s", name, ML_EXT, libdir);
       |                                                  ^~
-/tmp/mojolearn-install-checks.dEmgyu/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:431:35: note: assuming directive output of 60 bytes
+/tmp/mojolearn-install-checks.voDQDl/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:431:35: note: assuming directive output of 60 bytes
   431 |         snprintf(why, sizeof why, "no lib%s%s in %s", name, ML_EXT, libdir);
       |                                   ^~~~~~~~~~~~~~~~~~
 In file included from /usr/include/stdio.h:894,
-                 from /tmp/mojolearn-install-checks.dEmgyu/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:90:
+                 from /tmp/mojolearn-install-checks.voDQDl/lean/app/.lake/packages/mojolearn/lean/c/mojolearn_lean.c:90:
 /usr/include/x86_64-linux-gnu/bits/stdio2.h:71:10: note: ‘__builtin___snprintf_chk’ output 14 or more bytes (assuming 4169) into a destination of size 4160
    71 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
       |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -35,59 +33,59 @@ In file included from /usr/include/stdio.h:894,
       |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    73 |                                    __va_arg_pack ());
       |                                    ~~~~~~~~~~~~~~~~~
-✔ [4/54] Built Mojolearn.Runtime (1.7s)
-✔ [5/54] Built Mojolearn.Generated.Verify (400ms)
-✔ [6/54] Built Mojolearn.Generated.Functions.Part04 (515ms)
-✔ [7/54] Built Mojolearn.Generated.Functions.Part05 (560ms)
-✔ [8/54] Built Mojolearn.Generated.Functions.Part06 (632ms)
-✔ [9/54] Built Mojolearn.Generated.Functions.Part03 (556ms)
-✔ [10/54] Built Mojolearn.Generated.Functions.Part01 (549ms)
-✔ [11/54] Built Mojolearn.Generated.Functions.Part02 (657ms)
-✔ [12/54] Built Mojolearn.Generated.Functions.Part00 (613ms)
-✔ [13/54] Built Mojolearn.Generated.Estimators.Part10 (684ms)
-✔ [14/54] Built Mojolearn.Generated.Constants (338ms)
-✔ [15/54] Built Mojolearn.Runtime:c.o (1.5s)
-✔ [16/54] Built Mojolearn.Generated.Verify:c.o (215ms)
-✔ [17/54] Built Mojolearn.Generated.Functions.Part04:c.o (469ms)
-✔ [18/54] Built Mojolearn.Generated.Functions.Part06:c.o (535ms)
-✔ [19/54] Built Mojolearn.Generated.Functions.Part01:c.o (548ms)
-✔ [20/54] Built Mojolearn.Generated.Functions.Part02:c.o (557ms)
-✔ [21/54] Built Mojolearn.Generated.Functions.Part05:c.o (631ms)
-✔ [22/54] Built Mojolearn.Generated.Functions.Part03:c.o (676ms)
-✔ [23/54] Built Mojolearn.Generated.Constants:c.o (322ms)
-✔ [24/54] Built Mojolearn.Generated.Functions.Part00:c.o (664ms)
-✔ [25/54] Built Mojolearn.Generated.Estimators.Part10:c.o (711ms)
-✔ [26/54] Built Mojolearn.Generated.Estimators.Part08 (2.7s)
-✔ [27/54] Built Mojolearn.Generated.Estimators.Part09 (2.0s)
-✔ [28/54] Built Mojolearn.Generated.Estimators.Part07 (3.0s)
-✔ [29/54] Built Mojolearn.Generated.Estimators.Part00 (2.8s)
-✔ [30/54] Built Mojolearn.Generated.Estimators.Part01 (3.0s)
-✔ [31/54] Built Mojolearn.Generated.Estimators.Part04 (3.1s)
-✔ [32/54] Built Mojolearn.Generated.Estimators.Part02 (3.2s)
-✔ [33/54] Built Mojolearn.Generated.Estimators.Part05 (3.5s)
-✔ [34/54] Built Mojolearn.Generated.Estimators.Part03 (3.4s)
-✔ [35/54] Built Mojolearn.Generated.Estimators.Part06 (4.6s)
-✔ [36/54] Built Mojolearn.Generated.Estimators.Part08:c.o (2.4s)
-✔ [37/54] Built Mojolearn.Generated.Estimators.Part09:c.o (2.2s)
-✔ [38/54] Built Mojolearn.Generated.Estimators.Part00:c.o (2.1s)
-✔ [39/54] Built Mojolearn.Generated.Estimators.Part04:c.o (2.1s)
-✔ [40/54] Built Mojolearn.Generated.Estimators.Part07:c.o (2.6s)
-✔ [41/54] Built Mojolearn.Generated.Constructors (805ms)
-✔ [42/54] Built Mojolearn.Generated.Estimators.Part02:c.o (2.1s)
-✔ [43/54] Built Mojolearn.Generated.Estimators.Part03:c.o (1.0s)
-✔ [44/54] Built Mojolearn.Generated (185ms)
-✔ [45/54] Built Mojolearn.Generated.Estimators.Part01:c.o (2.4s)
-✔ [46/54] Built Mojolearn.Generated:c.o (46ms)
-✔ [47/54] Built Mojolearn.Generated.Constructors:c.o (332ms)
-✔ [48/54] Built Mojolearn (179ms)
-✔ [49/54] Built Mojolearn:c.o (51ms)
-✔ [50/54] Built Mojolearn.Generated.Estimators.Part05:c.o (2.4s)
-✔ [51/54] Built Main (254ms)
-✔ [52/54] Built Main:c.o (101ms)
-✔ [53/54] Built Mojolearn.Generated.Estimators.Part06:c.o (3.4s)
-✔ [54/54] Built install_check:exe (156ms)
+✔ [4/54] Built Mojolearn.Runtime (2.1s)
+✔ [5/54] Built Mojolearn.Generated.Verify (462ms)
+✔ [6/54] Built Mojolearn.Generated.Constants (612ms)
+✔ [7/54] Built Mojolearn.Generated.Constants:c.o (311ms)
+✔ [8/54] Built Mojolearn.Generated.Functions.Part00 (1.2s)
+✔ [9/54] Built Mojolearn.Generated.Functions.Part01 (1.2s)
+✔ [10/54] Built Mojolearn.Generated.Functions.Part04 (1.2s)
+✔ [11/54] Built Mojolearn.Generated.Functions.Part06 (1.2s)
+✔ [12/54] Built Mojolearn.Generated.Functions.Part02 (1.2s)
+✔ [13/54] Built Mojolearn.Generated.Functions.Part03 (1.3s)
+✔ [14/54] Built Mojolearn.Generated.Functions.Part05 (1.2s)
+✔ [15/54] Built Mojolearn.Generated.Verify:c.o (818ms)
+✔ [16/54] Built Mojolearn.Generated.Estimators.Part10 (1.3s)
+✔ [17/54] Built Mojolearn.Generated.Functions.Part06:c.o (539ms)
+✔ [18/54] Built Mojolearn.Generated.Functions.Part01:c.o (597ms)
+✔ [19/54] Built Mojolearn.Generated.Functions.Part00:c.o (732ms)
+✔ [20/54] Built Mojolearn.Generated.Functions.Part02:c.o (645ms)
+✔ [21/54] Built Mojolearn.Generated.Functions.Part05:c.o (654ms)
+✔ [22/54] Built Mojolearn.Generated.Estimators.Part10:c.o (770ms)
+✔ [23/54] Built Mojolearn.Generated.Functions.Part03:c.o (807ms)
+✔ [24/54] Built Mojolearn.Generated.Functions.Part04:c.o (879ms)
+✔ [25/54] Built Mojolearn.Runtime:c.o (2.6s)
+✔ [26/54] Built Mojolearn.Generated.Estimators.Part00 (4.5s)
+✔ [27/54] Built Mojolearn.Generated.Estimators.Part08 (4.6s)
+✔ [28/54] Built Mojolearn.Generated.Estimators.Part01 (4.8s)
+✔ [29/54] Built Mojolearn.Generated.Estimators.Part07 (4.9s)
+✔ [30/54] Built Mojolearn.Generated.Estimators.Part04 (5.1s)
+✔ [31/54] Built Mojolearn.Generated.Estimators.Part03 (5.2s)
+✔ [32/54] Built Mojolearn.Generated.Estimators.Part09 (5.4s)
+✔ [33/54] Built Mojolearn.Generated.Estimators.Part02 (5.5s)
+✔ [34/54] Built Mojolearn.Generated.Estimators.Part05 (6.2s)
+✔ [35/54] Built Mojolearn.Generated.Estimators.Part08:c.o (2.7s)
+✔ [36/54] Built Mojolearn.Generated.Estimators.Part00:c.o (2.9s)
+✔ [37/54] Built Mojolearn.Generated.Estimators.Part06 (7.7s)
+✔ [38/54] Built Mojolearn.Generated.Estimators.Part07:c.o (3.0s)
+✔ [39/54] Built Mojolearn.Generated.Estimators.Part01:c.o (3.5s)
+✔ [40/54] Built Mojolearn.Generated.Estimators.Part04:c.o (3.2s)
+✔ [41/54] Built Mojolearn.Generated.Estimators.Part03:c.o (3.4s)
+✔ [42/54] Built Mojolearn.Generated.Estimators.Part02:c.o (3.2s)
+✔ [43/54] Built Mojolearn.Generated.Estimators.Part09:c.o (3.3s)
+✔ [44/54] Built Mojolearn.Generated.Constructors (1.2s)
+✔ [45/54] Built Mojolearn.Generated (276ms)
+✔ [46/54] Built Mojolearn.Generated:c.o (55ms)
+✔ [47/54] Built Mojolearn (412ms)
+✔ [48/54] Built Mojolearn.Generated.Constructors:c.o (643ms)
+✔ [49/54] Built Mojolearn.Generated.Estimators.Part05:c.o (3.5s)
+✔ [50/54] Built Mojolearn:c.o (54ms)
+✔ [51/54] Built Main (337ms)
+✔ [52/54] Built Main:c.o (141ms)
+✔ [53/54] Built Mojolearn.Generated.Estimators.Part06:c.o (4.4s)
+✔ [54/54] Built install_check:exe (324ms)
 Build completed successfully (54 jobs).
-INSTALL_CHECK library /tmp/mojolearn-install-checks.dEmgyu/lean/home/mojolearn/lib/libmojolearn_core.so
+INSTALL_CHECK library /tmp/mojolearn-install-checks.voDQDl/lean/home/mojolearn/lib/libmojolearn_core.so
 INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930}
 INSTALL_CHECK column #[cpu, cpu, identical]
 INSTALL_CHECK rows 6

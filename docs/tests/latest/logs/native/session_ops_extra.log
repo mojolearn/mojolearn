@@ -7,7 +7,7 @@ SESSION_OPS_EXTRA unit 5 digest 14176535105233549209
 PASS SESSION_OPS_EXTRA units 6
 
 Running 1 tests for bin/tsgen/ts_session_ops_extra.mojo 
-    PASS [ 3.857 ] test_session_ops_extra
+    PASS [ 1.711 ] test_session_ops_extra
 --------
-Summary [ 3.857 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.711 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

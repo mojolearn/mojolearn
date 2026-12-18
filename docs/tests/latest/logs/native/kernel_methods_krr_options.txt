@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kernel_methods_krr_options.mojo 
-    PASS [ 1.321 ] test_host_fixtures
+    PASS [ 2.024 ] test_host_fixtures
 --------
-Summary [ 1.321 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.024 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

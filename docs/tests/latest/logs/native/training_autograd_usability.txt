@@ -1,16 +1,16 @@
 check: training_autograd_usability
 own_sha256: e3467218985701f1296ab50d2a039ece8983e7fc2d2e8e402f933d97fffc55db
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_training_autograd_usability.mojo 
-    PASS [ 2.359 ] test_sequential_usability
-    PASS [ 0.783 ] test_program_usability
+    PASS [ 2.127 ] test_sequential_usability
+    PASS [ 0.578 ] test_program_usability
 --------
-Summary [ 3.142 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.706 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

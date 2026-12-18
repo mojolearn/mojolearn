@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_capi_root2_check.mojo 
-    PASS [ 0.623 ] test_common_block_is_the_callers_words
-    PASS [ 0.013 ] test_by_name_and_unknown_name
-    PASS [ 0.006 ] test_dtype_and_missing_refused
-    PASS [ 0.291 ] test_float32_only_weight_given_float64_is_refused_by_name
+    PASS [ 0.385 ] test_common_block_is_the_callers_words
+    PASS [ 0.012 ] test_by_name_and_unknown_name
+    PASS [ 0.004 ] test_dtype_and_missing_refused
+    PASS [ 0.191 ] test_float32_only_weight_given_float64_is_refused_by_name
     PASS [ 0.001 ] test_device_method
 --------
-Summary [ 0.935 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.594 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

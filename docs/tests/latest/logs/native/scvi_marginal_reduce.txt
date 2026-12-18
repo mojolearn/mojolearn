@@ -1,7 +1,7 @@
 check: scvi_marginal_reduce
 own_sha256: ee30ed0ae4c177051d3e799076c2c212e5fbe1e35b5ced0d2c029bc64954c765
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_scvi_marginal_reduce.mojo 
-    PASS [ 0.146 ] test_marginal_reduce
+    PASS [ 0.235 ] test_marginal_reduce
 --------
-Summary [ 0.146 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.235 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

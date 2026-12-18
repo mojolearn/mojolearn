@@ -1,15 +1,15 @@
 check: optimizer_descriptor
-own_sha256: e026fc8bd73bdbdc188f105d3391423842cc58edb2aae141d58ee46712c340ec
+own_sha256: 74f504eeb5471418f1792bd99b2619f5ef46ce8a7f4052ba31592cdc3aaa36a4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_optimizer_descriptor.mojo 
-    PASS [ 0.419 ] test_descriptor
+    PASS [ 2.458 ] test_descriptor
 --------
-Summary [ 0.419 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.458 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

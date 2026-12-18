@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_mixture_sample_route.mojo 
-    PASS [ 6.627 ] test_bgmm_sample_each_covariance_type
-    PASS [ 0.929 ] test_bgmm_sample_seeds_and_refusals
-    PASS [ 0.703 ] test_host_rows_any_worker_count
+    PASS [ 3.546 ] test_bgmm_sample_each_covariance_type
+    PASS [ 0.886 ] test_bgmm_sample_seeds_and_refusals
+    PASS [ 3.180 ] test_host_rows_any_worker_count
 --------
-Summary [ 8.261 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 7.613 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

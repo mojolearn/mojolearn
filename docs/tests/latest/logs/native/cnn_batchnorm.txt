@@ -1,15 +1,15 @@
 check: cnn_batchnorm
 own_sha256: 8f8e0de59f3e9382bdd08940de05d6d583b1896b4b9ceee36be046648843f379
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_cnn_batchnorm.mojo 
-    PASS [ 0.337 ] test_case
+    PASS [ 1.303 ] test_case
 --------
-Summary [ 0.337 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

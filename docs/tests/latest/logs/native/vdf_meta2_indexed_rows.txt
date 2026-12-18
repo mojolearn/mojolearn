@@ -1,15 +1,15 @@
 check: vdf_meta2_indexed_rows
 own_sha256: 408e59935c0eefe1fe774a788d5ed7358167ef20b93a1097b10c2d740ef2e4d0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_meta2_indexed_rows.mojo 
-    PASS [ 8.415 ] test_vdf_meta2_indexed_rows
+    PASS [ 0.269 ] test_vdf_meta2_indexed_rows
 --------
-Summary [ 8.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.269 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

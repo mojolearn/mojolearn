@@ -1,7 +1,7 @@
 check: session_ops_resize
 own_sha256: fe66a5b7e6d245b111f9d703683069968b6323df3d17f0bd86835afb24a8cb5a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -17,8 +17,8 @@ SESSION_OPS_RESIZE pad replicate 2d digest 13928732600957417547
 SESSION_OPS_RESIZE pad replicate 1d digest 11323736214343090107
 
 Running 2 tests for bin/tsgen/ts_session_ops_resize.mojo 
-    PASS [ 2.114 ] test_session_ops_resize_cases
-    PASS [ 0.023 ] test_session_ops_resize_refusals
+    PASS [ 1.944 ] test_session_ops_resize_cases
+    PASS [ 0.030 ] test_session_ops_resize_refusals
 --------
-Summary [ 2.137 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.974 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

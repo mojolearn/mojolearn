@@ -9,15 +9,15 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/resident_scope_kept_check.mojo 
-    PASS [ 4.374 ] test_kappa_codes_kept
-    PASS [ 7.620 ] test_stacking_fit_kept
-    PASS [ 0.254 ] test_regression_f64_kept
-    PASS [ 0.069 ] test_accuracy_kept
-    PASS [ 0.090 ] test_confusion_kept
-    PASS [ 0.180 ] test_cluster_kept
-    PASS [ 0.105 ] test_ranking_kept
-    PASS [ 0.103 ] test_log_loss_kept
-    PASS [ 10.755 ] test_voting_predict_kept
+    PASS [ 5.094 ] test_kappa_codes_kept
+    PASS [ 7.373 ] test_stacking_fit_kept
+    PASS [ 0.272 ] test_regression_f64_kept
+    PASS [ 0.085 ] test_accuracy_kept
+    PASS [ 0.112 ] test_confusion_kept
+    PASS [ 0.206 ] test_cluster_kept
+    PASS [ 0.104 ] test_ranking_kept
+    PASS [ 0.106 ] test_log_loss_kept
+    PASS [ 21.855 ] test_voting_predict_kept
 --------
-Summary [ 23.552 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 35.212 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

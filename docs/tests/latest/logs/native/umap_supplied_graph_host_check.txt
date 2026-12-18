@@ -1,11 +1,11 @@
 check: umap_supplied_graph_host_check
 own_sha256: f7661d61b1d0cba6aff33d2434299e18964bd689ddcc56c021d82feab772d4a6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 30720
 --- first error ---
    OK   supplied.row.column_past_n
    OK   supplied.row.negative_distance
@@ -18,7 +18,7 @@ maxrss_kb: 27648
 supplied_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_supplied_graph_host_check.mojo 
-    PASS [ 37.395 ] test_supplied_graph_host
+    PASS [ 32.324 ] test_supplied_graph_host
 --------
-Summary [ 37.395 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 32.324 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
