@@ -19,15 +19,30 @@ Outside the band, the vendor's own exp or log, whose relative accuracy holds awa
          |x|^8 / 9! <= 2^-8 / 362880 = 1.1e-8 of |x|, below eps32 / 2 = 6e-8. The inner sum is >= 0.78 for any x
          in the band, so each Horner step loses at most an ulp: a few ulps relative in all.
          |x| > 1/2: e^x - 1. |e^x / (e^x - 1)| <= 2.55 there, so the vendor exp's relative error grows at most 2.55x.
+         On NVIDIA (ex2.approx, <= 2 ulp = 4 u, after the product x log2 e, <= 0.5 u more at |x| near 1/2) that is
+         <= 2.55 x 4.5 u + 1 u (the subtraction) = 12.5 u just past the edge, against <= 3 u inside: the hand-off
+         costs a few ulps, never the 1 / |x| amplification of the Kahan form (audit w493a).
          Overflow, -inf and NaN pass through as exp gives them (inf, -1, NaN).
+COST (audit w493a). The old fast route took, per call, one vendor exp or a 1 + x, one vendor log, one quotient, one
+product and one difference (two special-function calls). expm1 now takes 8 products and 7 sums in the band (FMA-shaped
+when contraction is free) and exp and one difference outside it; log1p takes 2 sums, one quotient, 6 products and 5
+sums in the band, and the old Kahan form outside it. No special function in either band: not more costly per element
+on a GPU (the vendor exp and log are each a special-function-unit issue plus a product), and straight-line code with no
+data-dependent trip count, no table and no host call, so the kernels call it as they called the old helpers.
   log1p  -3/8 <= x <= 5/8: 2 atanh(s) with s = x / (2 + x), exactly (u - 1) / (u + 1) for u = 1 + x. Taken from x,
-         so the rounding of 1 + x never enters. |s| <= 0.238, s^2 <= 0.0567, and 2 s (1 + s^2/3 + ... + s^12/13)
-         omits s^14 / 15 <= 1.2e-10 of the sum. s carries two roundings (2 + x and the quotient), and the
-         polynomial (>= 1) a few more: a few ulps relative.
+         so the rounding of 1 + x never enters. Spelled with t = 2 s = (x + x) / (2 + x) (x + x is exact) and
+         log1p = t (1 + t^2/12 + t^4/80 + t^6/448 + t^8/2304 + t^10/11264), the coefficients 1 / ((2k + 1) 4^k):
+         t is never s halved, so a normal x near FLT_MIN keeps its word (x / 2 would flush to 0 where the old
+         helper returned x), and no product s * s or s + s is spent. |t| <= 0.476, t^2 <= 0.227; the omitted
+         t^12 / 53248 = s^12 / 13 <= 0.0567^6 / 13 = 2.6e-9 of the sum, 0.04 u (u = 2^-24): the s^12 term the lane
+         first carried (and its mul and add) sat below eps32 and is dropped (audit w493a). t carries two roundings
+         (2 + x and the quotient), the polynomial (>= 1) about one more, the last product one: a few ulps relative.
          Outside the band, |log(1 + x)| >= 0.47. The vendor log there is relatively accurate, and Kahan's
-         correction log u x / (u - 1) removes the rounding of u = 1 + x. u - 1 is exact (Sterbenz for u in [1/2, 2],
-         and for u up to 2^24, where 1 is a multiple of u's ulp). x = -1 gives -inf, x < -1 NaN, +inf and NaN pass
-         through.
+         correction log u (x / (u - 1)) removes the rounding of u = 1 + x. u - 1 is exact (x itself for x <= -1/2,
+         where 1 + x is exact; Sterbenz for u in [1/2, 2]; and for u up to 2^24, where 1 is a multiple of u's
+         ulp). The quotient x / (u - 1) is about 1 and is taken first, so a huge x (above FLT_MAX / 88, where
+         log u x overflowed to inf in the old order) keeps log u (audit w493a). x = -1 gives -inf, x < -1 and -inf
+         NaN, +inf and NaN pass through.
 The `fast` Frank C = -log1p(a (b / em1)) / theta (mcrisk/copula.mojo) then carries <= 23 u relative (u = 2^-24, counted
 in mcrisk/checks/copula_check.mojo `check_frank_small`, which holds the device word to twice that, 48 u |C|).
 
@@ -52,6 +67,7 @@ def _q(a: Float32, b: Float32) -> Float32:
     return ftz(identical_div(ftz(a), ftz(b)))
 
 
+@always_inline
 def mc_expm1_fast(x: Float32) -> Float32:
     """e^x - 1 to a few float32 ulps relative at any x, with no log taken near 1 (module docstring)."""
     if x >= Float32(-0.5) and x <= Float32(0.5):
@@ -68,23 +84,23 @@ def mc_expm1_fast(x: Float32) -> Float32:
     return _a(ftz(identical_exp(ftz(x))), Float32(-1))
 
 
+@always_inline
 def mc_log1p_fast(x: Float32) -> Float32:
     """log(1 + x) to a few float32 ulps relative for x > -1, with no log taken near 1 (module docstring)."""
     if x >= Float32(-0.375) and x <= Float32(0.625):
-        var s = _q(x, _a(Float32(2), x))
-        var s2 = _m(s, s)
-        var p = Float32(7.692307692307693e-02)  # 1/13
-        p = _a(Float32(9.090909090909091e-02), _m(s2, p))  # 1/11
-        p = _a(Float32(1.111111111111111e-01), _m(s2, p))  # 1/9
-        p = _a(Float32(1.428571428571429e-01), _m(s2, p))  # 1/7
-        p = _a(Float32(0.2), _m(s2, p))
-        p = _a(Float32(3.333333333333333e-01), _m(s2, p))  # 1/3
-        p = _a(Float32(1), _m(s2, p))
-        return _m(_a(s, s), p)
+        var t = _q(_a(x, x), _a(Float32(2), x))  # 2 s, s = x / (2 + x)
+        var t2 = _m(t, t)
+        var p = Float32(8.877840909090909e-05)  # 1/11264 = 1/(11 4^5)
+        p = _a(Float32(4.340277777777778e-04), _m(t2, p))  # 1/2304 = 1/(9 4^4)
+        p = _a(Float32(2.232142857142857e-03), _m(t2, p))  # 1/448 = 1/(7 4^3)
+        p = _a(Float32(0.0125), _m(t2, p))  # 1/80 = 1/(5 4^2)
+        p = _a(Float32(8.333333333333333e-02), _m(t2, p))  # 1/12 = 1/(3 4)
+        p = _a(Float32(1), _m(t2, p))
+        return _m(t, p)
     var u = _a(Float32(1), x)
     var lu = ftz(identical_log(ftz(u)))
     var um = _a(u, Float32(-1))
     # x = -1 (u = 0, log -inf), x < -1 (NaN), +inf and NaN: the vendor log as it is
     if um == Float32(-1) or not (um - um == Float32(0)):
         return lu
-    return _q(_m(lu, x), um)
+    return _m(lu, _q(x, um))
