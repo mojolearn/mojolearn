@@ -1800,7 +1800,8 @@ def test_transform_and_fit_transform_of_a_sparse_x_send_no_dst_and_answer_the_sp
         assert type(got) is _CSRClass and got.shape == (2, 3)
         assert np.asarray(got.data).tolist() == [0.5, 1.5, 2.5]
         assert np.asarray(got.indices).tolist() == [0, 2, 1] and np.asarray(got.indptr).tolist() == [0, 2, 3]
-    assert model.__dict__["_fitted"]
+        # (audit w481a: fitted by the fit itself, checked before transform runs)
+        assert op != rt.OP_FIT or model.__dict__["_fitted"]
 
 
 def test_a_fit_given_keyword_arrays_sends_x_none_as_no_x():
@@ -1821,6 +1822,37 @@ def test_an_unweighted_graph_tuple_is_a_pattern_descriptor():
     assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 3, 3, 3) and not d.data
     assert d.flags == rt.SPARSE_STRIDED_PARTS
     assert rt._x_in((1.0, 2.0, 3)).dtype != rt.LAYOUT_SPARSE  # (numbers: a row, as before)
+    # (audit w481a: the two index arrays are held with the descriptor for the call; any scalar item keeps a row)
+    assert found.keep[-1][0] is indptr and found.keep[-1][1] is indices
+    assert rt._x_in((True, False, 3)).dtype != rt.LAYOUT_SPARSE
+
+
+def test_library_of_reads_a_module_subclass_without_its_hook_and_caches_no_replaced_answer():
+    # (audit w481a: a library module held in sys.modules as a module SUBCLASS (a lazy or wrapper module) is read through
+    # the module type's own slot, its __getattribute__ never run; one that does not hold the class is undecided and not
+    # cached, so the class is recognised once its own module is back)
+    import sys
+    import types
+    calls = []
+
+    class Wrapper(types.ModuleType):
+        def __getattribute__(self, name):
+            calls.append(name)
+            raise AssertionError("module subclass hook executed")
+
+    name = "torch._audit_w481a_module"
+    cls = type("Holder", (), {"__module__": name})
+    wrapper = Wrapper(name)
+    rt._MODULE_DICT(wrapper)["Holder"] = cls
+    sys.modules[name] = Wrapper(name)  # (a replaced namespace: holds no Holder)
+    try:
+        assert rt._library_of(cls) is None and cls not in rt._LIBRARY_OF
+        sys.modules[name] = wrapper
+        assert rt._library_of(cls) == "torch" and rt._LIBRARY_OF[cls] == "torch"
+    finally:
+        sys.modules.pop(name, None)
+        rt._LIBRARY_OF.pop(cls, None)
+    assert calls == [], calls
 
 
 def test_a_programs_run_takes_its_inputs_in_order_or_by_name_and_answers_one_array_or_a_tuple():
