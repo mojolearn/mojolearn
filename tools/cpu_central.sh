@@ -15,7 +15,7 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
-#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references]
+#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]
 #                                              (--record-references: ORCHESTRATOR ONLY, with `native --filter`: the
 #                                              release checks' CPU-column recording run, MOJOLEARN_RELEASE_RECORD=1;
 #                                              each writes native/logs/<check>.kept/<name>.tsv and ends red, RECORDED)
@@ -39,6 +39,12 @@
 #                                                          --all carries nothing and rebuilds every unit (verification
 #                                                          is recorded once, at the release: tools/ops/verdict_table.py)
 #                                                native|tools|all  one suite exactly as before (no selection, no reuse)
+#                                              Every tier also compiles THE FAST CHECKS' PROGRAMS for sm_80 and gfx942
+#                                              (release always; affected and main when the change reaches one; lane
+#                                              w503: tools/ops/cpu_box_checks_job.sh) and is red when one does not
+#                                              compile. --fast-pass (a tier): compile them whatever the change, and
+#                                              also store the fast libraries and the CPU library, for THE PRE-FREEZE
+#                                              GPU PASS of that commit (tools/ops/fast_pass.sh submit ... --cpu-job <id>)
 #   tools/cpu_central.sh evidence <id> [--dest DIR]
 #                                              after a green `main` or `release` job: fetches its results (R2) and
 #                                              writes docs/tests/latest/ (tools/ops/verdict_table.py write) for the
@@ -385,7 +391,7 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     say "check a commit: tools/cpu_central.sh check <sha> [affected (default)|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references]}; shift
+    sha_in=${1:?check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]}; shift
     suite=all; tier=affected
     case "${1:-}" in
         native|tools|all) suite=$1; tier=suite; shift ;;
@@ -417,7 +423,12 @@ check)
                 # the operator's word that the release carries nothing (every row really runs, every unit rebuilt)
                 [ "$tier" = release ] || die "--all is for the release tier"
                 jenv+=(--env "CPU_CHECK_ALL=1"); shift ;;
-            *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references]: unexpected '$1'" ;;
+            --fast-pass)
+                # THE PRE-FREEZE GPU PASS's inputs (lane w503; tools/ops/cpu_box_checks_job.sh THE FAST CHECKS'
+                # PROGRAMS): the fast programs compiled whatever the change, the fast and CPU libraries stored
+                [ "$tier" != suite ] || die "--fast-pass is for a tier (affected, main or release)"
+                jenv+=(--env "CPU_CHECK_FAST_PASS=1"); shift ;;
+            *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]: unexpected '$1'" ;;
         esac
     done
     # a recording run is the orchestrator's, of the native suite, for the checks it names: never a tier's run (the
