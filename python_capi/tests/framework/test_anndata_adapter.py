@@ -85,8 +85,9 @@ def test_the_table_is_well_formed():
     for row in ROWS:
         name = row["name"]
         assert name.split(".")[0] in ("pp", "tl", "gr"), name
-        # _KEYWORD_SOURCES: sources that also pass keywords (tl.umap's, the gr rows')
-        assert row["source"] in mla._SOURCES or row["source"] in mla._KEYWORD_SOURCES, name
+        # every source a row names is one the table describes (the core's plan reads it; the old module's private
+        # _SOURCES / _KEYWORD_SOURCES went with the plan's move into core: the table's "sources" holds both)
+        assert row["source"] in mla.TABLE["sources"], name
         assert row.get("lane") and row.get("doc", "").strip(), name
         params = [p["name"] for p in row["params"]]
         assert len(params) == len(set(params)) and "copy" in params, name
@@ -94,7 +95,7 @@ def test_the_table_is_well_formed():
         flags = [bool(p.get("pos")) for p in row["params"]]
         assert flags == sorted(flags, reverse=True), name
         for p in row["params"]:
-            assert p.get("rule") is None or p["rule"] in mla._RULE_FUNCTIONS, (name, p["name"])
+            assert p.get("rule") is None or p["rule"] in mla.TABLE["rules"], (name, p["name"])
         for output in row["outputs"]:
             assert output["slot"] in ("obsm", "varm", "obsp", "obs", "var", "uns", "X"), name
             assert output["value"][0] in packers, (name, output["value"])

@@ -153,11 +153,14 @@ def _describe(adata, modalities=None):
     layers, the obs columns (each one's categoricalness), the var columns, uns (its dicts' scalar metadata), and a
     MuData object's modality names. Keys and flags only: no element of the data is read."""
     obs = adata.obs
+    # a MuData object has a `layers` attribute that is None (its layers are its modalities'): no layers, as an object
+    # without the attribute (was `hasattr(adata, "layers")`, then None.keys() on every joint call)
+    layers = getattr(adata, "layers", None)
     box = {"obsm": [str(k) for k in adata.obsm.keys()],
            "obsp": {str(k): hasattr(g, "indptr") for k, g in adata.obsp.items()},
            "obs": {str(c): isinstance(obs[c].dtype, _pandas.CategoricalDtype) for c in obs.columns},
            "var": [str(c) for c in adata.var.columns],
-           "layers": [str(k) for k in adata.layers.keys()] if hasattr(adata, "layers") else [],
+           "layers": [] if layers is None else [str(k) for k in layers.keys()],
            "uns": {str(k): _uns_entry(v) if isinstance(v, _Mapping) else True for k, v in adata.uns.items()}}
     if modalities is not None:
         box["modalities"] = [str(m) for m in modalities]
@@ -241,19 +244,31 @@ def _resolve(adata, value, objects):
     return value
 
 
+def _input(adata, value, objects):
+    """One positional input of the plan. A LIST OF READS (the plan's `batches`: one codes read per obs key, Harmony's
+    several batch covariates) is one input given as its columns (`_runtime._Columns`): each code vector goes as it is
+    held and the core stacks them once into the (n_obs, n_keys) matrix Harmony takes (core/member_call_forms.mojo
+    `member_call_columns`). It was a Python list of the vectors, which the runtime laid out as ONE (n_keys, n_obs)
+    array: "Harmony: batch has 2 labels for 180 rows". Any other value as `_resolve` makes it."""
+    if isinstance(value, list) and value and all(isinstance(v, dict) and "@read" in v for v in value):
+        return _runtime._Columns(_read(adata, v, objects) for v in value)  # over the named obs keys
+    return _resolve(adata, value, objects)
+
+
 # ---------------------------------------------------------------------------------------------------- the containers
 
-def _csr(buffers, shape):
-    """A graph result (indptr, indices, data) as the SciPy CSR container AnnData stores (zero-copy views)."""
-    indptr, indices, data = buffers
+def _csr(record, shape=None):
+    """A CSR graph the core answered as the SciPy CSR container AnnData stores (zero-copy views of its arrays). The
+    record is read by its field names, whatever it is: the runtime's SparseOutput (data, indices, indptr, shape), its
+    CSR result record (indptr, indices, data, shape) or a mapping of them. `shape`: the plan's, else the record's own.
+    (Was `_csr(buffers, shape)` unpacking a 3-tuple (indptr, indices, data) plus `_record`: neighbors_graph's items are
+    SparseOutput records of four fields, so the unpack failed; one reader by name serves every csr pack.)"""
+    if isinstance(record, _Mapping):
+        data, indices, indptr, own = record["data"], record["indices"], record["indptr"], record.get("shape")
+    else:
+        data, indices, indptr, own = record.data, record.indices, record.indptr, getattr(record, "shape", None)
+    shape = own if shape is None else shape
     return _sparse.csr_matrix((_np.asarray(data), _np.asarray(indices), _np.asarray(indptr)), shape=tuple(shape))
-
-
-def _record(record):
-    """A CSR record answered by the core (a result object with indptr / indices / data / shape, or a mapping)."""
-    if isinstance(record, dict):
-        return (record["indptr"], record["indices"], record["data"]), record["shape"]
-    return (record.indptr, record.indices, record.data), record.shape
 
 
 def _rank_genes(adata, pack, result):
@@ -318,11 +333,11 @@ def _pack(adata, pack, model, result, objects):
     if kind == "csr_item":
         return _csr(result[what], (adata.n_obs, adata.n_obs))
     if kind == "csr_result":
-        return _csr(*_record(result))
+        return _csr(result)
     if kind == "csr_attr":
-        return _csr(*_record(getattr(model, what)))
+        return _csr(getattr(model, what))
     if kind == "csr_result_item":
-        return _csr(*_record(result[what]))
+        return _csr(result[what])
     if kind == "result_item":
         return _np.asarray(result[what])
     if kind == "dict_result":
@@ -393,7 +408,7 @@ def _run(row, args, adata=None, joint=False):
     # gene positions, refused before X or the graph is read), then the positional inputs
     keywords = _resolve(adata, plan["keywords"], objects)
     extra = _resolve(adata, plan["extra"], objects)
-    inputs = _resolve(adata, plan["inputs"], objects)
+    inputs = [_input(adata, value, objects) for value in plan["inputs"]]  # over the plan's positional inputs (a few)
     api = _api(plan["api"])
     if plan["method"] is None:
         model, result = None, api(*inputs, **keywords, **extra)
