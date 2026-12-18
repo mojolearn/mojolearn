@@ -1,0 +1,13 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+index aa74f83090..a677359aa1 100644
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -1615,6 +1615,8 @@ def _bind_sparse(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPla
+     them with the bound symbols). A view with no data (a sizing question) binds from its rank-2 shape. Two loads per
+     sparse array per call; a dense array pays nothing (the bit test is the old one)."""
+     ref spec = plan.layout.arrays[which]
++    if v.data != 0:
++        return
+     if spec.rank == FUNCTION_RANK_ANY or (spec.any_rank and spec.rank != 2):
+         return  # binds no symbol, as a dense array of these rank rules does not (the entry reads what it was lent)
+     var rows = v.rows
