@@ -186,6 +186,9 @@ CONDITIONS = [
     *_derived("HUBER_DEVICE_LBFGS", "x_linear/huber_fast_switch.mojo", "x_linear/huber_fast.mojo"),
     *_derived("SELECT_FAST_APPLE SELECT_FREG SELECT_FCLS", "x_prep/select_fast_switch.mojo", "x_prep/select_fast.mojo"),
     *_derived("X0_FAST_LS", "arima/impl/estimate_x0.mojo"),
+    # lane w491 (2026-12-18): Nystroem's fp32 products on a TF32 column, and the MAX convolution's cuDNN probe
+    *_derived("NYS_FAST_FP32_PRODUCTS", "kernel_methods/estimator.mojo"),
+    *_derived("CNN_FAST_MAX_CONV", "x_cnn/max_conv_arm.mojo"),
 ]
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
