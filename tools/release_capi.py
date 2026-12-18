@@ -591,9 +591,26 @@ class Release:
             # (the table, written by this freeze's steps, is kept)
             git("-C", str(tree), "checkout", "-q", want, "--", *[ln.split(None, 1)[-1] for ln in changes])
         else:
+            kept = None
             if head and (tree / ".git").exists():
-                # another freeze's tree (a --refreeze): moved; it holds nothing of this commit
+                # (audit w501a) THE INSTALL ROWS of the old freeze (the GPU gates' linked rows among them) are kept
+                # beside the new freeze's table: verdict_table.install_gate takes a row executed at another commit only
+                # when its key and every file it ran over are this commit's, else it is stale and the part runs
+                kept = self.dir / "frozen-tree-install-rows"
+                if kept.exists():
+                    shutil.rmtree(kept)
+                for rel in (VT.INSTALL_TABLE, VT.INSTALL_LOGS.rstrip("/")):
+                    src = tree / LATEST_DIR / rel
+                    if src.is_file():
+                        kept.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, kept / rel)
+                    elif src.is_dir():
+                        shutil.copytree(src, kept / rel)
+                # another freeze's tree (a --refreeze): moved; it holds nothing of this commit. (audit w501a) Every
+                # untracked or ignored file the old freeze's steps left goes too (a stray build output is never read by
+                # this freeze's steps), the tree's own pixi environment aside
                 git("-C", str(tree), "checkout", "-q", "--force", "--detach", want)
+                git("-C", str(tree), "clean", "-q", "-ffdx", "-e", ".pixi")
             else:
                 if tree.exists():
                     shutil.rmtree(tree, ignore_errors=True)
@@ -608,7 +625,16 @@ class Release:
                 if seeded.exists():
                     shutil.rmtree(seeded)
                 shutil.copytree(source, seeded)
-        self.link_pixi(tree)
+            if kept is not None and (kept / VT.INSTALL_TABLE).is_file():
+                # (the old freeze's rows are of this version and newer than the checkout's committed table, which is the
+                # last release's: they replace it, logs with them; each row is judged by its key, never taken as such)
+                seeded.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(kept / VT.INSTALL_TABLE, seeded / VT.INSTALL_TABLE)
+                logs = seeded / VT.INSTALL_LOGS.rstrip("/")
+                if logs.exists():
+                    shutil.rmtree(logs)
+                if (kept / VT.INSTALL_LOGS.rstrip("/")).is_dir():
+                    shutil.copytree(kept / VT.INSTALL_LOGS.rstrip("/"), logs)
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False)
         changes = self.tree_changes(tree)
         if head != want or changes:
@@ -619,18 +645,27 @@ class Release:
         self.save()
         return tree
 
-    @staticmethod
-    def link_pixi(tree):
-        """The frozen tree's .pixi: the release checkout's environment, linked, when both have the same pixi.toml and
-        pixi.lock (so pixi finds it satisfied and changes nothing in it); otherwise none, and pixi makes the tree its own
-        at the first use (kept with the tree across freezes). A link left from a freeze with other manifests goes."""
-        link = tree / ".pixi"
-        same = all((ROOT / f).is_file() and (tree / f).is_file() and (ROOT / f).read_bytes() == (tree / f).read_bytes()
-                   for f in ("pixi.toml", "pixi.lock"))
-        if link.is_symlink() and not same:
-            link.unlink()
-        if same and not link.exists() and not link.is_symlink() and (ROOT / ".pixi").is_dir():
-            link.symlink_to(ROOT / ".pixi")
+    def mojo_compiler(self):
+        """THE PINNED MOJO of the frozen tree's one laptop compile (native_archive.py mojo, build-macos), as its --mojo
+        arguments. (audit w501a: the lane linked the tree's .pixi to the checkout's, and `pixi run --manifest-path
+        <tree>/pixi.toml` through that link could rewrite the checkout's environment's records, or make a second
+        multi-GB environment when it judged the link unsatisfied.) When the tree's pixi.toml and pixi.lock are the
+        checkout's, the compiler is the checkout's environment, named explicitly: a script in the release's directory
+        that runs `pixi run --frozen --manifest-path <checkout>/pixi.toml mojo`; otherwise [] and native_archive.py uses
+        the tree's own (pixi makes it once, at its first use, and it stays with the tree across freezes: `git clean`
+        spares .pixi). Every other laptop step runs this tool's Python (PY) and the checkout's runtime libraries."""
+        tree = self.repo
+        same = tree == ROOT or all((ROOT / f).is_file() and (tree / f).is_file()
+                                   and (ROOT / f).read_bytes() == (tree / f).read_bytes()
+                                   for f in ("pixi.toml", "pixi.lock"))
+        if not same:
+            return []
+        wrapper = self.dir / "mojo-of-the-checkout.sh"
+        wrapper.parent.mkdir(parents=True, exist_ok=True)
+        wrapper.write_text("#!/bin/sh\n# tools/release_capi.py mojo_compiler: the release checkout's pinned Mojo\n"
+                           "exec pixi run --frozen --manifest-path '%s' mojo \"$@\"\n" % (ROOT / "pixi.toml"))
+        wrapper.chmod(0o755)
+        return ["--mojo", str(wrapper)]
 
     def push_freeze_branch(self, head):
         """THE FREEZE BRANCH: release/<version>-frozen-<sha10> pushed at HEAD (a branch of that name at another commit
@@ -1178,8 +1213,8 @@ class Release:
         mojo = self.rel / "mojo-package" / "macos"
         if mojo.exists():
             shutil.rmtree(mojo)
-        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo], self.rel / "logs" / "mojo-package-macos.log",
-            cwd=self.repo)
+        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo, *self.mojo_compiler()],
+            self.rel / "logs" / "mojo-package-macos.log", cwd=self.repo)
         run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native,
              "--mojo-package", mojo / "mojo_api.mojoc"], self.rel / "logs" / "native-macos.log", cwd=self.repo)
         return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
