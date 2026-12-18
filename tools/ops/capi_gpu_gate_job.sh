@@ -31,6 +31,11 @@
 #                           smoke of these very wheels, the sha256 of their SHA256SUMS, was green in an earlier freeze of
 #                           the version): the smoke is not run again; the downloads are still checked, and the linked
 #                           languages and the fast checks go on as after a green smoke
+#       CAPI_SUMS_SHA256, CAPI_NATIVE_SUMS_SHA256, CAPI_FAST_SUMS_SHA256 (audit w501a; tools/release_capi.py gate sets
+#                           them): the sha256 stage-linux staged SHA256SUMS, NATIVE-SHA256SUMS and FAST-SHA256SUMS with.
+#                           A downloaded sums file of other bytes makes its part red. The summary's `inputs: <sha256>`
+#                           line names the SHA256SUMS this job ran; the gate step keeps nothing of a job whose inputs
+#                           are not the staged ones
 #
 # THE PARTS' VERDICTS (lane w501, 2026-12-18): SUMMARY.md has one line per part, `verdict <part>: green | red: ... |
 # carried: ... | not run: ...` for downloads, smoke, linked and fast, so tools/release_capi.py keeps each green part
@@ -58,6 +63,15 @@ say() { echo "[$(date -u +%H:%M:%S) capi-gpu-gate] $*"; }
 URL="https://github.com/$REPO/releases/download/$TAG"
 curl -fsSL -o "$RES/dist/SHA256SUMS" "$URL/SHA256SUMS" || { say "no SHA256SUMS in $TAG"; exit 2; }
 fail=0
+# THE STAGED SUMS, PINNED (audit w501a): CAPI_SUMS_SHA256 is the sha256 of the SHA256SUMS tools/release_capi.py
+# stage-linux staged; a SHA256SUMS of other bytes makes the downloads red, and the summary names the one this job ran
+# (`inputs: <sha256>`), which the gate step and admit compare with the staged one
+INPUTS=$(sha256sum "$RES/dist/SHA256SUMS" | cut -d' ' -f1)
+if [ -n "${CAPI_SUMS_SHA256:-}" ] && [ "$INPUTS" != "$CAPI_SUMS_SHA256" ]; then
+    say "SHA256SUMS of $TAG is $INPUTS, not the staged $CAPI_SUMS_SHA256"
+    echo "FAILED SHA256SUMS is ${INPUTS:0:12}, not the staged ${CAPI_SUMS_SHA256:0:12}" >> "$RES/downloads.txt"
+    touch "$RES/download-failed"
+fi
 while read -r sum name; do
     [ -n "$name" ] || continue
     case "$name" in *manylinux*) ;; *) continue ;; esac   # the Linux wheels only
@@ -116,7 +130,10 @@ if [ "${CAPI_INSTALL_LINKED:-0}" = 1 ] && [ -n "${CAPI_EXPECT_AUTO:-}" ]; then
         mkdir -p "$RES/linked/dist" "$RES/linked/native"
         grep manylinux "$RES/dist/SHA256SUMS" > "$RES/linked/dist/SHA256SUMS"
         cp "$RES"/dist/*.whl "$RES/linked/dist/"
-        if curl -fsSL -o "$RES/linked/NATIVE-SHA256SUMS" "$URL/NATIVE-SHA256SUMS"; then
+        if curl -fsSL -o "$RES/linked/NATIVE-SHA256SUMS" "$URL/NATIVE-SHA256SUMS" \
+                && { [ -z "${CAPI_NATIVE_SUMS_SHA256:-}" ] \
+                     || [ "$(sha256sum "$RES/linked/NATIVE-SHA256SUMS" | cut -d' ' -f1)" = "$CAPI_NATIVE_SUMS_SHA256" ]; }; then
+            # (audit w501a: NATIVE-SHA256SUMS pinned to the staged bytes, CAPI_NATIVE_SUMS_SHA256)
             grep manylinux "$RES/linked/NATIVE-SHA256SUMS" > "$RES/linked/native/NATIVE-SHA256SUMS"
             while read -r sum name; do
                 [ -n "$name" ] || continue
@@ -128,7 +145,7 @@ if [ "${CAPI_INSTALL_LINKED:-0}" = 1 ] && [ -n "${CAPI_EXPECT_AUTO:-}" ]; then
             touch "$RES/linked/download-failed"
         fi
         if [ -f "$RES/linked/download-failed" ]; then
-            LINKED_RED="the candidate's native archives (NATIVE-SHA256SUMS and its Linux archives in $TAG) did not download ($RES/downloads.txt)"
+            LINKED_RED="the candidate's native archives (NATIVE-SHA256SUMS and its Linux archives in $TAG) did not download, or NATIVE-SHA256SUMS is not the staged one ($RES/downloads.txt)"
         else
             ( cd "$TREE" && INSTALL_EXPECT_AUTO="$CAPI_EXPECT_AUTO" INSTALL_DIST="$RES/linked/dist" \
                 INSTALL_NATIVE="$RES/linked/native" MOJOLEARN_RESULTS_DIR="$RES/install-linked" INSTALL_PYTHON="$PY" \
@@ -156,6 +173,10 @@ fast_programs() {  # <target> <dir>: the candidate's programs for the target, ch
     local name="fast-checks-$1.tar.gz" want
     curl -fsSL -o "$RES.work/FAST-SHA256SUMS" "$URL/FAST-SHA256SUMS" && curl -fsSL -o "$RES.work/$name" "$URL/$name" \
         || { echo "the candidate's $name or FAST-SHA256SUMS did not download"; return 1; }
+    # (audit w501a) FAST-SHA256SUMS pinned to the staged bytes (CAPI_FAST_SUMS_SHA256)
+    [ -z "${CAPI_FAST_SUMS_SHA256:-}" ] \
+        || [ "$(sha256sum "$RES.work/FAST-SHA256SUMS" | cut -d' ' -f1)" = "$CAPI_FAST_SUMS_SHA256" ] \
+        || { echo "FAST-SHA256SUMS is not the staged one (CAPI_FAST_SUMS_SHA256)"; return 1; }
     want=$(awk -v n="$name" '$2 == n {print $1}' "$RES.work/FAST-SHA256SUMS")
     [ -n "$want" ] && echo "$want  $RES.work/$name" | sha256sum -c --quiet > /dev/null 2>&1 \
         || { echo "$name does not match FAST-SHA256SUMS"; return 1; }
@@ -221,6 +242,8 @@ rm -rf "$RES/smoke/venv"
     if [ -n "$FAST_RED" ]; then echo "verdict fast: red: $(printf '%s' "$FAST_RED" | cut -c1-300)"
     elif [ "${frc:-x}" = 0 ]; then echo "verdict fast: green"
     else echo "verdict fast: not run: $FAST_RESULT"; fi
+    # the inputs this job ran: the sha256 of the SHA256SUMS every wheel was checked against (audit w501a)
+    echo "inputs: $INPUTS"
     echo
     cat "$RES/box.txt"
 } > "$RES/SUMMARY.md"

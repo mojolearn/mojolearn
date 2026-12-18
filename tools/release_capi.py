@@ -2195,12 +2195,13 @@ class Release:
         # and checked every wheel against) must be the staged one this step submitted with; nothing of a job that ran
         # other inputs is kept or written
         ran_on = self.gate_inputs(dest)
+        result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
         if ran_on != inputs or st.get("inputs") != inputs:
-            raise Failed("%s: the job %s ran the Linux inputs %s, not the staged %s (submitted with %s): --redo %s" % (
-                step, st["tag"], (ran_on or "unnamed")[:12], str(inputs)[:12], str(st.get("inputs"))[:12], step))
+            raise Failed("%s: the job %s ran the Linux inputs %s, not the staged %s (submitted with %s; its result: %s)"
+                         ": --redo %s" % (step, st["tag"], (ran_on or "unnamed")[:12], str(inputs)[:12],
+                                          str(st.get("inputs"))[:12], result.group(1) if result else "none", step))
         gpu = self.gate_gpu(dest)
         self.carry_green_parts(vendor, dest, run_cols, asked, keys, st["tag"], gpu)
-        result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
         linked = self.linked_installs(dest) if asked.get("linked") else ""
         if not result or result.group(1) != "green":
             raise Failed("%s: %s%s" % (step, result.group(1) if result else "no result line",
