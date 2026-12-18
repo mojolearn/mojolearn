@@ -2429,6 +2429,10 @@ def test_the_apple_build_runs_in_the_background_and_is_read_by_its_status(tmp_pa
     with pytest.raises(RC.Owed, match="started in the background"):
         r.apple_libs()
     assert started[0][0] == ["bash", RC.APPLE_BUILD, COMMIT, str(out)] and started[0][1]["start_new_session"]
+    # (audit w505a) the tool's own Mac GPU check is left out: the one Metal verify is smoke-macos's (shipped bytes)
+    assert started[0][1]["env"]["APPLE_RELEASE_CHECK"] == "0"
+    tool = (RC.ROOT / RC.APPLE_BUILD).read_text()
+    assert '[ "$t $m" = "metal identical" ] && [ "${APPLE_RELEASE_CHECK:-1}" = 0 ]' in tool
     assert r.state["steps"]["build-macos"]["apple_commit"] == COMMIT and "apple_commit" in RC.KEPT
     lock.mkdir()
     (lock / "pid").write_text(str(os.getpid()))
@@ -2449,6 +2453,13 @@ def test_the_apple_build_runs_in_the_background_and_is_read_by_its_status(tmp_pa
     assert r.apple_libs() == str(libs) and len(started) == 1                # read, never started twice
     (out / "status").write_text("done %s 10:00Z: %s\n" % ("d" * 12, libs))   # another commit's: not this one's
     with pytest.raises(RC.Failed, match="stopped without a status"):
+        r.apple_libs()
+    # (audit w505a) refused at its start by another Apple build's lock (no status written): never read as running
+    (out / "status").unlink()
+    (out / "apple-build.log").write_text("apple_release_build: another Apple build (pid %d) holds %s: one heavy job "
+                                         "at a time on this Mac\n" % (os.getpid(), lock))
+    (lock / "pid").write_text(str(os.getpid()))
+    with pytest.raises(RC.Failed, match="did not start: another Apple build .* held the lock"):
         r.apple_libs()
 
 

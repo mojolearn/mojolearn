@@ -180,6 +180,18 @@ def test_a_first_build_compiles_everything_checks_every_unit_and_a_second_commit
     assert "priors 1 (box 1, R2 0, tree 0)" in (out2 / "builds.txt").read_text()
 
 
+def test_the_release_leaves_the_mac_check_to_smoke_macos(world):
+    # (audit w505a) tools/release_capi.py build-macos sets APPLE_RELEASE_CHECK=0: the libraries are built and done,
+    # and no column runs here (the release's one Metal verify is smoke-macos's, over the shipped bytes)
+    out = world["tmp"] / "evidence" / "release"
+    r = run(world, world["first"], out, APPLE_RELEASE_CHECK="0", STUB_COLUMN_RC="1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [ln.split()[0:3] for ln in calls(world)] == [["build", "metal", "identical"], ["build", "host", "identical"],
+                                                        ["build", "metal", "fast"]]
+    assert "verify metal: not run here (APPLE_RELEASE_CHECK=0" in (out / "builds.txt").read_text()
+    assert (out / "status").read_text().startswith("done ") and not (out / "pre-gate").exists()
+
+
 def test_a_red_check_is_red_after_the_libraries_are_built(world):
     out = world["tmp"] / "evidence" / "red"
     r = run(world, world["first"], out, STUB_COLUMN_RC="1")

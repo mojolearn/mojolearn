@@ -98,8 +98,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     (lane w505 wires lane w504's tools/ops/apple_release_build.sh <commit> <rel>/apple): without
                     --macos-libs the tool is started IN THE BACKGROUND on this Mac (its own worktree
                     ~/mojolearn-wt/apple-release, its unit store ~/mojolearn-evidence/unit-store-apple: units copied
-                    across commits, only changed ones compiled at one compiler worker; the Mac GPU check with priors)
-                    and the step is owed; a rerun reads <rel>/apple/status (done: the directory macos-libs.txt names;
+                    across commits, the front too, so unchanged units give the same front: only changed ones compiled
+                    at one compiler worker; its own Mac GPU check left out, APPLE_RELEASE_CHECK=0, audit w505a: the
+                    one Metal verify of a freeze is smoke-macos's over the shipped bytes) and the step is owed; a
+                    rerun reads <rel>/apple/status (done: the directory macos-libs.txt names;
                     FAILED: the step fails with that line; else owed while its lock's process lives). Then the Apple
                     wheel: tools/ops/capi_wheel.py pack --platform macos from those libraries (libmojolearn_core.dylib
                     and libmojolearn_core_metal_<mode>.dylib of the frozen commit, with the selector's program
@@ -1649,6 +1651,14 @@ class Release:
             if status.startswith("FAILED"):
                 raise Failed("the Apple build (%s) of %s: %s (%s; --redo build-macos starts it again)" % (
                     APPLE_BUILD, self.commit[:12], status[:300], out / "apple-build.log"))
+            # (audit w505a) the tool refused to start because another Apple build held its lock (it exits 3 before it
+            # writes any status): that build is not this one, so this one never runs; said, never read as running
+            told = (out / "apple-build.log").read_text(errors="replace") if (out / "apple-build.log").is_file() else ""
+            held = re.search(r"another Apple build \(pid (\d+)\) holds", told)
+            if not status and held:
+                raise Failed("the Apple build of %s did not start: another Apple build (pid %s) held the lock; when it "
+                             "has ended, --redo build-macos (%s)" % (self.commit[:12], held.group(1),
+                                                                     out / "apple-build.log"))
             lock = Path(os.environ.get("APPLE_RELEASE_LOCK",
                                        str(Path.home() / "mojolearn-evidence" / "apple-release-build.lock")))
             try:
@@ -1668,9 +1678,13 @@ class Release:
         out.mkdir(parents=True, exist_ok=True)
         # (a status of an earlier start is never read as this one's)
         status_file.unlink(missing_ok=True)
+        # (audit w505a) APPLE_RELEASE_CHECK=0: the tool's own Mac GPU check is left out in a release; THE ONE METAL
+        # VERIFY of a freeze is smoke-macos's (metal_column) over the bytes the macOS wheel ships, which the tool's check
+        # of the unstripped bytes could never stand for (the pack strips and re-signs them)
         with open(out / "apple-build.log", "w") as log:
             subprocess.Popen(["bash", APPLE_BUILD, self.commit, str(out)], cwd=str(ROOT), stdout=log,
-                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
+                             env=dict(os.environ, APPLE_RELEASE_CHECK="0"))
         self.state["steps"]["build-macos"] = dict(st, apple_commit=self.commit)
         self.save()
         raise Owed("the Apple build of %s started in the background (%s; its log %s): rerun the release to read it" % (
