@@ -90,7 +90,7 @@ def main():
         checked("no_registered_operator", no_registered_operator)
 
         import numpy as np
-        from mojolearn_capi import import_model
+        from mojolearn import import_model
 
         def run_torch_of(program):
             # The shipped adapter's ImportedProgram.run takes host PyTorch tensors as they are (their detached view, no
