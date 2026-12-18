@@ -1243,6 +1243,12 @@ def _pattern_in(X, arg="X"):
                minor.copied or major.copied, 2)
 
 
+def _is_scalar(x):
+    """One value, not an array (audit w481a, `_x_in`'s graph-tuple test): an int or real of Python or numpy, a bool, a
+    complex number or a text, by its exact type (no hook of the object runs)."""
+    return _is_int(x) or _is_real(x) or type(x) in (bool, complex, str, bytes)
+
+
 def _x_in(X, arg="X", xdtype=None):
     """X of a fit or a call: a sparse matrix as its descriptor; THE TABLE X; else its strided descriptor of any rank
     (a rank-3 X: the core reads its steps from the second extent; a CNN's rank-4 images: the core lays them out as n
@@ -1251,8 +1257,8 @@ def _x_in(X, arg="X", xdtype=None):
     descriptor too, never a table: the core admits it by pointer, a rank-1 X as one column n x 1
     (core/admission_array.mojo `admission_x_ranks`). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64
     branch deleted; lane last-py, core11 R2: `_x_given_in`, its dense-pointer path and `_GIVEN_CODES` deleted.)"""
-    if (type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not (_is_int(X[0]) or _is_real(X[0]))
-            and not (_is_int(X[1]) or _is_real(X[1]))):
+    if (type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not _is_scalar(X[0]) and not _is_scalar(X[1])):
+        # (audit w481a: any scalar first or second item, a bool, complex or text one too, keeps a tuple a row of values)
         # lane w481 (w480 row G): Python's unweighted graph (indptr, indices, n), Louvain / Leiden / PageRank's fit(A),
         # as the core's pattern form (`_pattern_in`); it was laid out by numpy ("inhomogeneous shape"). One type test
         # for every other X
