@@ -65,7 +65,9 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
 
 1. The candidate prerelease `gate-inputs-<v>-<commit12>` exists (`tools/release_capi.py` candidate: it holds
    the native archives and `NATIVE-SHA256SUMS`).
-2. Orchestrator: run the workflow on that tag:
+2. `tools/release_capi.py` step `toolbox` does steps 2 and 3 (lane w505, the next release on): it dispatches the
+   workflow on that tag with `-f token=<word>` (the token ends the run-name, so it finds its own run), reads it on a
+   rerun and, green, writes the row. By hand, only when the step cannot: run the workflow on that tag:
    `gh workflow run matlab-toolbox.yml --repo mojolearn/mojolearn --ref <tag> -f tag=<tag>`
    (optional: `-f matlab_release=R2024a`; the macOS runner is `macos-15`, the Mojo runtime's floor).
    A trial from a branch, over an existing candidate's native archives:
