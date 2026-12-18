@@ -2501,11 +2501,18 @@ def _library_of(t):
     m = _TYPE_MODULE(t)
     q = _TYPE_QUALNAME(t)
     if type(m) is str and type(q) is str and m.split(".")[0] in _ARRAY_LIBRARIES:
-        holder = sys.modules.get(m)
+        modules = sys.modules
+        holder = modules.get(m) if type(modules) is dict else None
+        if type(holder) is not types.ModuleType:
+            # lane w481 (w482's edit B): a missing or replaced module (a module subclass's __getattribute__ would run
+            # under vars()) is undecided and NOT cached, so the library's own class is recognised again once its module
+            # is back; was isinstance + vars() (the hook ran) and a cached None for the real class. Only such a class
+            # pays (a few dict reads per call)
+            return None
         for part in q.split("."):  # small-loop(the parts of one class's qualified name)
-            if isinstance(holder, types.ModuleType):
+            if type(holder) is types.ModuleType:
                 holder = vars(holder).get(part)
-            elif isinstance(holder, type):
+            elif issubclass(type(holder), type):  # (type(holder): never the object's own __class__ hook)
                 holder = _TYPE_DICT(holder).get(part)
             else:
                 holder = None
@@ -4772,7 +4779,10 @@ class _Method:
                  "grid",
                  # (2026-12-16, lane w407a: the manifest's method "python_result" "list" / "lists" / "bytes_list":
                  # Python's list as 0.9.0 answered it, `_python_list`)
-                 "python_list")
+                 "python_list",
+                 # lane w481 (from w482's doubt): a program's inputs given in input order where they may be named
+                 # (`inputs_either`), and a lone per-output output answered as one array or a tuple (`one_or_tuple`)
+                 "inputs_either", "one_or_tuple")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
@@ -4808,6 +4818,15 @@ class _Method:
         self.arrays = tuple(arrays)
         self.arrays_named = arrays_named
         self.out_specs = tuple(out_specs)
+        # lane w481: the program's run (ImportedProgram.run, the manifest's one variadic array "arrays", taken "one per
+        # declared input in input order, or named by the declared input names"): its inputs by name (a dict) or in input
+        # order (one array, or a list / tuple of them), as the public docs call it (`program.run(images)`)
+        self.inputs_either = (arrays_named and len(self.arrays) == 1 and self.arrays[0][4]
+                              and self.arrays[0][0] == "arrays")
+        # lane w481: a method whose ONE output is per-output (a program's run, run_if, run_torch, Session.run: "the
+        # program's outputs ... one per program output") answers one array for a one-output program, else a tuple, as
+        # the public docs use it (`logits = model.run(images)`) and as run_torch's device route answers; was the list
+        self.one_or_tuple = len(self.out_specs) == 1 and len(self.out_specs[0]) > 4 and bool(self.out_specs[0][4])
         self.texts = dict(texts or {})
         self.states = dict(states or {})
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
@@ -6708,7 +6727,14 @@ class _Estimator:
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
         x = _NO_IN if x is None else x
-        if slot.arrays_named:
+        if (slot.inputs_either and arrays is not None and not isinstance(arrays, dict)
+                and not hasattr(type(arrays), "keys")):
+            # lane w481: a program's inputs in input order (one array, or a list / tuple of them), sent with no keys as
+            # run_torch sends them; the core takes them one per declared input. Was `dict(arrays)`, which failed on an
+            # array. A few type tests per call (on the class: no hook of the caller's object runs)
+            seq = tuple(arrays) if type(arrays) in (list, tuple) else (arrays,)
+            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, (seq,))
+        elif slot.arrays_named:
             given = arrays if isinstance(arrays, dict) else dict(arrays or {})
             na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, given, named_keys=True)
         else:
@@ -6865,6 +6891,9 @@ class _Estimator:
             return into  # Python's: the dict (export_raw) or the buffer (export_gradients, fold_export) it was given
         if not out:
             return self if returns_self else None
+        if slot.one_or_tuple and type(out[0]) is list:
+            # lane w481: a lone per-output output (a program's outputs): one array for one output, else a tuple
+            return out[0][0] if len(out[0]) == 1 else tuple(out[0])
         return out[0] if len(out) == 1 else tuple(out)
 
     def _arrays_call(self, slot, arrays, kw=None):
