@@ -161,9 +161,10 @@ def run_checks():
         mla.pp.log1p(sparse)
         assert sparse.uns["log1p"] == {"base": None}
         mla.pp.highly_variable_genes(sparse, n_top_genes=10, batch_key="group")
-        # the batch codes as int32: a categorical's codes are int8, which the direct call does not take as labels
-        batch = sparse.obs["group"].cat.codes.to_numpy().astype(np.int32)
-        direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(sparse.X, batch)
+        # the batch as a user passes it: the categorical's own codes (int8). The core takes narrow integer labels
+        # (core lane w484); a checker calls as a user does, so it never widens them first (audit w483a: w483 had cast
+        # them to int32 because the core refused int8 then)
+        direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(sparse.X, sparse.obs["group"].cat.codes.to_numpy())
         assert sparse.var["highly_variable"].dtype == bool
         assert _same(sparse.var["highly_variable"].to_numpy().astype(np.int32), direct.highly_variable_)
 
@@ -193,8 +194,8 @@ def run_checks():
     def rank_genes():
         dense, _ = _data()
         mla.tl.rank_genes_groups(dense, "group")
-        codes = dense.obs["group"].cat.codes.to_numpy().astype(np.int32)  # int8 codes are refused as groupby (dtype code 10)
-        direct = mojolearn.rank_genes_groups(dense.X, codes, method="t-test")
+        # the groupby as a user passes it: the categorical's int8 codes (core lane w484 takes narrow integer labels)
+        direct = mojolearn.rank_genes_groups(dense.X, dense.obs["group"].cat.codes.to_numpy(), method="t-test")
         result = dense.uns["rank_genes_groups"]
         assert list(result["scores"].dtype.names) == list(dense.obs["group"].cat.categories)
         assert _same(np.ascontiguousarray(result["scores"]["0"]), np.asarray(direct["scores"])[0])

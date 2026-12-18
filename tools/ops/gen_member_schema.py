@@ -9225,10 +9225,12 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
 #:   spectrum  a symmetric n x n matrix Q diag(1..n) Q (Q a Householder reflection): a separated spectrum
 #:   repeated  as spectrum with eigenvalues in blocks of four equal ones  coupled   rows x cols, columns in coupled pairs
 #:   twins     columns in EQUAL pairs (a singular covariance)
+#:   breaker   hash with the last column a copy of the first, except row 0 (0 but 0.5 in the last column): only the
+#:             subsets holding row 0 have full rank (the MinCovDet wide C-step lane; audit w483a)
 #:   ties      values from four levels      dupes  rows repeated in pairs      negative  every value below -1
 #:   denormal  float32 subnormal values     mod    integers i % k (labels, group ids), "k" given
-VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "ties", "dupes", "negative", "denormal",
-                    "mod")
+VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "breaker", "ties", "dupes", "negative",
+                    "denormal", "mod")
 
 
 def _case_array_ok(a, keys=None, text=True):

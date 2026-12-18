@@ -368,6 +368,90 @@ def test_the_smoke_verdict_reads_the_one_run_by_its_token_and_names_the_failed_s
     assert "grep '^overall rc=' \"$RUNNER_TEMP/smoke-out/SUMMARY.txt\"" in smoke
 
 
+def test_the_smoke_verdict_when_queued_cancelled_dispatched_twice_or_rerun():
+    # audit w483a: every state the one run can be in. Queued (and every other not-completed status) is no verdict;
+    # cancelled is red (no verdict was reached and nothing reruns it); a second run under the token is red, named; a
+    # rerun attempt that went green does not hide a red earlier attempt, and a cancelled earlier attempt does not count
+    import verify_smoke_dispatch as VS
+    title = VS.run_name(VERSION, COMMIT, "0123456789ab")
+    run = dict(databaseId=7, displayTitle=title, status="queued", conclusion="", url="u7", attempt=1)
+    runs = [run]
+    attempts = {}
+    seen = []
+
+    def gh(argv):
+        seen.append(argv)
+        if argv[1:3] == ["run", "list"]:
+            return json.dumps(runs)
+        if "--attempt" in argv:
+            return json.dumps({"conclusion": attempts[int(argv[argv.index("--attempt") + 1])]})
+        return json.dumps({"jobs": []}) if "--json" in argv else ""
+
+    def verdict():
+        return VS.smoke_verdict(VERSION, COMMIT, "0123456789ab", "o/r", gh=gh)
+    for status in ("queued", "waiting", "pending", "requested", "in_progress"):
+        run.update(status=status)
+        assert verdict() == ("running", "verify-smoke.yml run 7 (u7) is %s" % status)
+    run.update(status="completed", conclusion="cancelled")
+    state, line = verdict()
+    assert state == "red" and "concluded cancelled" in line
+    run.update(conclusion="success", attempt=3)
+    attempts.update({1: "failure", 2: "cancelled"})
+    state, line = verdict()
+    assert state == "red" and "attempt 1 concluded failure" in line and "attempt 2" not in line
+    attempts.update({1: "cancelled"})
+    assert verdict() == ("green", "verify-smoke.yml run 7 (u7) concluded success (attempt 3)")
+    runs.append(dict(run, databaseId=8, url="u8", attempt=1))
+    state, line = verdict()
+    assert state == "red" and "2 verify-smoke.yml runs" in line and "7, 8" in line
+    assert all("rerun" not in a for a in seen)   # read, never rerun
+
+
+def test_the_smoke_token_survives_done_is_redispatched_by_redo_and_dropped_by_refreeze(tmp_path, monkeypatch, capsys):
+    # audit w483a: through go() itself, the token build-linux's dispatch stored survives the step being marked done
+    # (KEPT) and a rerun; `--redo build-linux` discards it, so the new dispatch's run is the one read; `--refreeze`
+    # drops every step's record, so the new commit's build-linux dispatches its own run and the audit reads no old one
+    import verify_smoke_dispatch as VS
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    tokens = iter(("0123456789ab", "ba9876543210"))
+    monkeypatch.setattr(VS, "dispatch", lambda *a, **k: next(tokens))
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="build-linux",
+                                      redo="", plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    r.step_build_linux = lambda: "cpc1-1 green; " + r.dispatch_release_workflows(
+        r.state["steps"].get("build-linux") or {"job": "cpc1-1"})
+    r.go()
+    st = r.state["steps"]["build-linux"]
+    assert st["status"] == "done" and st["verify_smoke"] == "0123456789ab" and st["job"] == "cpc1-1"
+    r.go()   # done: not dispatched again
+    assert r.smoke_token() == "0123456789ab"
+    r.args.redo = "build-linux"
+    r.go()
+    assert r.smoke_token() == "ba9876543210"
+    # --refreeze (main) on the saved state: no step record, no token; the audit is owed until the new dispatch
+    assert RC.main([VERSION, "--refreeze", "--plan"]) == 0
+    capsys.readouterr()
+    fresh = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                          plan=False, refreeze=False))
+    assert fresh.state["steps"] == {} and "commit" not in fresh.state and fresh.smoke_token() == ""
+
+
+def test_the_0_9_1_release_in_progress_resumes_on_its_dispatched_run(tmp_path, monkeypatch):
+    # audit w483a: the 0.9.1 state (~/mojolearn-evidence/release/0.9.1/capi-state.json, read only) was written before
+    # the token was KEPT: its build-linux record is {at, job, line, status, tag} and the token is only in the line.
+    # The audit step reads that run (68ad9e0b7619, red at b26fb88), so the release stops on it; a --refreeze after the
+    # fixes starts over with a new dispatch (the test above)
+    r, calls = _audit_release(tmp_path, monkeypatch, ("red", "the smoke's failed steps: core-verify adapters"))
+    r.state["steps"]["build-linux"] = dict(
+        status="done", job="cpc1-0050", tag="t", at="2026-12-17T20:56:00Z",
+        line="cpc1-0050 green; 4 Linux wheels in /x/dist/linux; every language's install check green "
+             "(docs/tests/latest/verdicts-install.tsv); release workflows dispatched (verify-smoke.yml; run-name token "
+             "68ad9e0b7619)")
+    with pytest.raises(RC.Failed, match="core-verify adapters"):
+        r.step_audit()
+    assert calls == [(VERSION, COMMIT, "68ad9e0b7619", RC.REPO)]
+
+
 @pytest.mark.parametrize("name", ["verify-smoke.yml"])
 def test_the_release_only_workflows_take_a_release_sha_and_version_and_no_other_trigger(name):
     import yaml

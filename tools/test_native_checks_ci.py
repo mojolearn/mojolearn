@@ -895,7 +895,11 @@ def test_the_python_forms_test_runs_with_every_package_it_imports():
     assert {m.strip() for m in imports.split(",")} == {"numpy", "pytest", "pandas", "pyarrow", "polars", "torch",
                                                      "sklearn"}
     py = text[text.index("        python)"):text.index("        go)")]
-    assert py.index("pixi run --locked -e test") < py.index("python3 -m pytest") < py.index("SKIP")
+    # audit w483a: no Python with all seven and no pixi (or a MOJOLEARN_TEST_PY without them) FAILS naming what is
+    # missing: never a skip (ADAPTER_FORMS_SKIP_RED=0 makes a skip only named), never a partial run
+    assert py.index("MOJOLEARN_TEST_PY") < py.index("pixi run --locked -e test") < py.index("FAILED python forms")
+    assert "echo \"SKIP" not in py and "python3 -m pytest" not in py and "exit 1" in py
+    assert "forms_py_missing" in py and "\nforms_py_missing() {" in text
 
 
 def test_the_mojo_forms_unit_precompiles_the_whole_package_first():

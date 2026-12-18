@@ -109,12 +109,15 @@ jobs:
       # DEFAULT-SCORER PROBE (fx-user-crash-scorer, 2026-11-19): every public estimator's fit + score, one process
       # per class, from the fetched wheel; for a PUBLISHED version (no local part) also from `pip install
       # mojolearn==<version>` exactly as a downstream user installs it. Crashes (signals) are rerun under gdb with
-      # the faulting instruction. Reports only (continue-on-error). (A token starting `scorer-probe`, which ran the
-      # probe alone from a hand dispatch, went with the hand dispatch: the release tool sends a random token; w13-ci.)
+      # the faulting instruction. The probes' own results report only (their rc is printed, never the step's). (A
+      # token starting `scorer-probe`, which ran the probe alone from a hand dispatch, went with the hand dispatch:
+      # the release tool sends a random token; w13-ci.)
       # (lane old-python-core r3, 2026-12-08: the probe lists and drives the shipped adapter over the C library, the
       # wheel's `mojolearn` package (python_capi/mojolearn_capi), by its public names; never the old package.)
+      # (audit w483a: was `continue-on-error: true`, under which the step's red, a published version that PyPI has and
+      # that fails to install, left the run green and its step's conclusion "success", so the release's audit step
+      # never saw it. Now that red ends the run red and names this step; the smoke below still runs, `!cancelled()`.)
       - name: Default-scorer probe (every public score, one process per class)
-        continue-on-error: true
         env:
           WHEEL_NAME: ${{ inputs.wheel_name }}
         run: |
@@ -153,6 +156,8 @@ jobs:
           { echo '### default-scorer probe'; echo '```'; cat "$probe_root"/*/SUMMARY.txt 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$pypi_rc"
       - name: The smoke (every step runs; SUMMARY.txt has each rc)
+        # runs after a red probe step above too (its red is its own); not after a cancel
+        if: ${{ !cancelled() }}
         env:
           SOURCE_COMMIT: ${{ inputs.ref }}
           SOURCE_ROOT: ${{ github.workspace }}/source
