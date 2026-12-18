@@ -539,23 +539,31 @@ class Release:
         tree = self.tree_path
         want = git("rev-parse", self.commit + "^{commit}")
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
-        if head == want and not self.tree_changes(tree) and self.state.get("tree_commit") == want:
-            return tree
-        if head and (tree / ".git").exists():
-            git("-C", str(tree), "checkout", "-q", "--force", "--detach", want)
+        if head == want and self.state.get("tree_commit") == want:
+            changes = self.tree_changes(tree)
+            if not changes:
+                return tree
+            # this freeze's tree with a stray change outside the evidence table: those files restored from the commit
+            # (the table, written by this freeze's steps, is kept)
+            git("-C", str(tree), "checkout", "-q", want, "--", *[ln.split(None, 1)[-1] for ln in changes])
         else:
-            if tree.exists():
-                shutil.rmtree(tree, ignore_errors=True)
-            # (a registration whose directory is gone makes `worktree add` refuse the path: pruned first)
-            git("worktree", "prune", check=False)
-            tree.parent.mkdir(parents=True, exist_ok=True)
-            git("worktree", "add", "--detach", str(tree), want)
-        seeded = tree / LATEST_DIR
-        source = ROOT / LATEST_DIR
-        if source.is_dir():
-            if seeded.exists():
-                shutil.rmtree(seeded)
-            shutil.copytree(source, seeded)
+            if head and (tree / ".git").exists():
+                # another freeze's tree (a --refreeze): moved; it holds nothing of this commit
+                git("-C", str(tree), "checkout", "-q", "--force", "--detach", want)
+            else:
+                if tree.exists():
+                    shutil.rmtree(tree, ignore_errors=True)
+                # (a registration whose directory is gone makes `worktree add` refuse the path: pruned first)
+                git("worktree", "prune", check=False)
+                tree.parent.mkdir(parents=True, exist_ok=True)
+                git("worktree", "add", "--detach", str(tree), want)
+            # the evidence table of this freeze: the one freeze-commit wrote in the release checkout
+            seeded = tree / LATEST_DIR
+            source = ROOT / LATEST_DIR
+            if source.is_dir():
+                if seeded.exists():
+                    shutil.rmtree(seeded)
+                shutil.copytree(source, seeded)
         self.link_pixi(tree)
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False)
         changes = self.tree_changes(tree)

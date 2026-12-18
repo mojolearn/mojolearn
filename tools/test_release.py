@@ -28,6 +28,14 @@ import core_verify_admit as A  # noqa: E402
 COMMIT = "c" * 40
 VERSION = "0.9.2"
 LANES = ("estimator:KMeans", "function:wilcoxon")
+#: (lane w501) THE FROZEN TREE is a real git worktree: the tests of go() below run in the checkout instead, and the
+#: tree's own tests (test_the_frozen_tree_*) call this
+REAL_ENSURE_TREE = RC.Release.ensure_tree
+
+
+@pytest.fixture(autouse=True)
+def _no_frozen_tree(monkeypatch):
+    monkeypatch.setattr(RC.Release, "ensure_tree", lambda self: None)
 
 
 def put(path, doc):
@@ -217,7 +225,9 @@ def test_build_linux_takes_a_verified_cpu_column(tmp_path, monkeypatch):
     assert r.installs == ["cpc1-1"] and "install check green" in line
     assert r.natives == ["cpc1-1"] and "native archives" in line   # the job's native archives kept for the candidate
     # green: the release-only workflows are dispatched once, with the frozen sha and the version (lane w13-ci)
-    assert r.sent == [(r.dist("linux"), {"commit": COMMIT, "release": VERSION})] and "tok123" in line
+    # (lane w501) on the freeze branch, never the checkout's HEAD ("No ref found for: HEAD" from a detached checkout)
+    assert r.sent == [(r.dist("linux"), {"ref": "release/%s-frozen-%s" % (VERSION, COMMIT[:10]), "commit": COMMIT,
+                                         "release": VERSION})] and "tok123" in line
     assert "tok123" in r.step_build_linux() and len(r.sent) == 1   # the token kept: never a second dispatch
 
 
@@ -489,6 +499,11 @@ def test_no_publication_step_comes_before_both_gates_and_the_admission():
     for step in ("freeze-commit", "candidate", "gate-nvidia", "gate-amd", "admit"):
         assert RC.STEPS.index(step) < publish, step
     assert len(set(RC.STEPS)) == len(RC.STEPS)
+    # (lane w501) the gates follow stage-linux and come before every Mac step, so one run submits them before the Mac
+    # work; the full candidate is sealed before the admission
+    S = RC.STEPS.index
+    assert S("build-linux") < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("build-macos") < S("audit") \
+        < S("smoke-macos") < S("candidate") < S("admit")
 
 
 @pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit"])
@@ -1176,7 +1191,11 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
     assert "'install-linked/artifacts.sha256'" in job and "'install-linked/commit'" in job
     source = inspect.getsource(RC.Release.gate)
-    assert "if self.taken_by_content(vendor) and not self.linked_owed(vendor) and not self.fast_owed(vendor):" in source
+    # (lane w501) a column carried by its key never stands for the linked rows or the fast table: those are asked of
+    # the evidence table (linked_owed, fast_owed) and run unless it holds them for this commit
+    plan = inspect.getsource(RC.Release.gate_plan)
+    assert 'plan["linked"] = forced or self.linked_owed(vendor)' in plan and 'forced or self.fast_owed(vendor)' in plan
+    assert "if not (run_cols or smoke or linked or fast):" in source
     assert '"CAPI_FAST_CHECKS=" + self.commit' in source and 'self.write_fast(vendor, st["tag"], dest)' in source
     assert 'self.write_linked(vendor, st["tag"], dest)' in source
     assert RC.LINKED_WORD == {"nvidia": "cuda", "amd": "hip"}
