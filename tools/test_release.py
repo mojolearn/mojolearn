@@ -1969,3 +1969,278 @@ def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_pat
     assert (tree / RC.LATEST_DIR / "verdicts.tsv").read_text() == "# release run of %s\n" % frozen   # the seed
     assert RC.Candidate.uses_tree is False and RC.Release.uses_tree is True
     subprocess.run(g + ["worktree", "remove", "--force", str(tree)], check=False, capture_output=True)
+
+
+# ---------------------------------------------------------------- audit w501a (2026-12-18): the carry as an adversary
+# Each carry rule has a test that fails if its key ignores one of its inputs, a kept file is trusted unhashed, a part is
+# carried onto another GPU or out of a job of other inputs, a red run leaves a green of the same key, or a row or table of
+# another commit stands for the release's with something it ran over moved.
+def _fake_root(tmp_path, monkeypatch):
+    """A tree the keys read their runner files from (Release.repo), with one file of each kind."""
+    root = tmp_path / "frozen"
+    for f in ("tools/release_core_columns.py", "tools/ops/core_verify_column.sh", "tools/ops/capi_gpu_gate_job.sh",
+              "tools/ops/capi_wheel.py", "tools/ops/native_checks_gpu_job.sh", "src/core/verify_references/a.json",
+              "python_capi/mojolearn_capi/models/m.onnx", "docs/README.md", "pixi.toml", "pixi.lock"):
+        put(root / f, "v1 " + f)
+    monkeypatch.setattr(RC.Release, "repo", property(lambda self: root))
+    return root
+
+
+def test_each_carry_key_moves_with_every_input_it_reads(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    root = _fake_root(tmp_path, monkeypatch)
+
+    def keys():
+        return dict(cuda=r.column_key("cuda"), ptx=r.column_key("ptx"), smoke=r.smoke_key("nvidia"),
+                    fast=r.fast_key("nvidia"), amd_fast=r.fast_key("amd"))
+    base = keys()
+    assert all(base.values()) and len(set(base.values())) == len(base)
+
+    def moved(**dist):
+        _freeze_files(r, **dist)
+        now = keys()
+        _freeze_files(r)
+        assert keys() == base
+        return {k for k in base if now[k] != base[k]}
+    assert moved(unit89=b"u2") == {"cuda", "smoke"}                         # its own unit; the wheels' bytes
+    assert moved(fast80=b"f2") == {"fast", "smoke"}                         # the fast library: never an identical key
+    assert moved(shared=b"m2") == set(base)                                 # a shared runtime library: every part
+    assert moved(nv_runtime=b"m-nv") == set(base)                           # one name shipped by two wheels: both seen
+    assert moved(row89={"serves": "other"}) == {"cuda", "smoke"}            # what columns.json says of the front
+    assert moved(units=[{"unit": "trees", "file": "libmojolearn_unit_trees_sm_89_identical.so",
+                         "front": "libmojolearn_core_sm_89_identical.so", "serves": ["x"]}]) == {"cuda", "smoke"}
+
+    def touched(f):
+        put(root / f, "v2 " + f)
+        now = keys()
+        put(root / f, "v1 " + f)
+        return {k for k in base if now[k] != base[k]}
+    assert touched("src/core/verify_references/a.json") == {"cuda", "ptx"}   # the references the column compares to
+    assert touched("python_capi/mojolearn_capi/models/m.onnx") == {"cuda", "ptx"}   # the catalog model (not a .py)
+    assert touched("tools/release_core_columns.py") == set(base)            # the box job and the unpack
+    assert touched("tools/ops/capi_gpu_gate_job.sh") == {"smoke", "fast", "amd_fast"}
+    assert touched("tools/ops/native_checks_gpu_job.sh") == {"fast", "amd_fast"}
+    assert touched("docs/README.md") == set()                               # a description: nothing runs again
+    r.version = "0.9.3"
+    assert all(keys()[k] != base[k] for k in base)                          # never across versions
+    # the macOS smoke: its wheel, the modes it imports, the smoke tool
+    r.version = VERSION
+    put(r.dist("macos") / "SHA256SUMS", "1" * 64 + "  mojolearn-0.9.2-macosx_15_0_arm64.whl\n")
+    mac = r.macos_smoke_key()
+    r.args.modes = "identical"
+    assert r.macos_smoke_key() != mac
+    r.args.modes = ""
+    put(root / "tools/ops/capi_wheel.py", "v2")
+    assert r.macos_smoke_key() != mac
+
+
+def test_kept_evidence_that_changed_or_ran_on_another_gpu_is_never_carried(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    _fake_box(r, monkeypatch)
+    with pytest.raises(RC.Owed):
+        r.gate("nvidia")
+    r.gate("nvidia")
+    key = r.column_key("cuda")
+    entry = r.state["carry"]["column:cuda"]
+    assert entry["gpu"] == "NVIDIA L40S, 550.54" and entry["report_sha256"] == RC.sha256(entry["report"])
+    assert r.carried("column:cuda", key, "gate-nvidia")[0] is not None
+    kept = Path(entry["report"])
+    text = kept.read_text()
+    kept.write_text(text + " ")                                              # edited
+    assert r.carried("column:cuda", key, "gate-nvidia")[1].startswith("the kept evidence of column:cuda is gone or")
+    kept.unlink()                                                            # deleted
+    assert r.carried("column:cuda", key, "gate-nvidia")[0] is None
+    kept.write_text(text)
+    entry["gpu"] = "NVIDIA A100-SXM4-80GB, 550.54"                           # another GPU model
+    assert r.carried("column:cuda", key, "gate-nvidia")[1].startswith("the green column:cuda ran on NVIDIA A100")
+    entry["gpu"] = "NVIDIA L40S, 550.54"
+    # admit re-hashes what this freeze carried: its report is the kept bytes, the kept bytes are what was kept
+    r.refreeze()
+    r.state["commit"] = "d" * 40
+    _freeze_files(r)
+    assert r.gate("nvidia").startswith("carried, no box job")
+    assert set(r.state["carried"]) == {"cuda", "ptx", "smoke:nvidia"} and r.carried_problems() == []
+    (r.rel / "reports" / "cuda.json").write_text("{}")
+    assert r.carried_problems() == ["cuda: reports/cuda.json is not the carried evidence"]
+    r.take_carried("cuda", r.state["carry"]["column:cuda"], key)
+    kept.write_text(text + " ")
+    assert any("the kept report" in p for p in r.carried_problems())
+    with pytest.raises(RC.Failed, match="admit refuses: carried evidence is not what was kept"):
+        r.state["steps"]["candidate"] = dict(status="done", line="fixture")
+        monkeypatch.setattr(RC.Release, "gated_problems", lambda self: [])
+        for c in RC.COLUMNS:
+            if not (r.rel / "reports" / ("%s.json" % c)).is_file():
+                put(r.rel / "reports" / ("%s.json" % c), evidence(c))
+        r.step_admit()
+
+
+def test_a_gate_job_of_other_inputs_keeps_nothing_and_another_gpu_refuses_a_carried_part(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    box = _fake_box(r, monkeypatch)
+    with pytest.raises(RC.Owed):
+        r.gate("nvidia")
+    envs = box["submitted"][-1][0]
+    # the staged sums are pinned on the box
+    assert envs["CAPI_SUMS_SHA256"] == r.state["linux_sums_sha256"]
+    assert "CAPI_NATIVE_SUMS_SHA256" in envs and "CAPI_FAST_SUMS_SHA256" in envs
+    box["inputs"] = "0" * 64
+    with pytest.raises(RC.Failed, match="ran the Linux inputs 000000000000, not the staged"):
+        r.gate("nvidia")
+    assert not r.state.get("carry")
+    box.pop("inputs")
+    r.gate("nvidia")
+    # a later freeze carries ptx (its unit unchanged) into a job on the same pod after a driver update: refused
+    r.refreeze()
+    r.state["commit"] = "d" * 40
+    _freeze_files(r, unit89=b"u2")
+    with pytest.raises(RC.Owed, match="runs: cuda, smoke; carried: ptx"):
+        r.gate("nvidia")
+    box["gpu"] = "NVIDIA L40S, 560.10\nhost pod-2\n"
+    with pytest.raises(RC.Failed, match="the ptx column was carried from a run on NVIDIA L40S, 550.54, but this "
+                                        "freeze's job ran on NVIDIA L40S, 560.10"):
+        r.gate("nvidia")
+    job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert '[ "$INPUTS" != "$CAPI_SUMS_SHA256" ]' in job and 'echo "inputs: $INPUTS"' in job
+    assert "CAPI_NATIVE_SUMS_SHA256" in job and "CAPI_FAST_SUMS_SHA256" in job
+
+
+def test_a_red_run_drops_the_green_of_its_key_and_the_linux_files_must_be_the_staged_ones(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    box = _fake_box(r, monkeypatch)
+    with pytest.raises(RC.Owed):
+        r.gate("nvidia")
+    r.gate("nvidia")
+    assert "column:cuda" in r.state["carry"]
+    r.args.redo = "gate-nvidia"
+    r.state["steps"].pop("gate-nvidia")
+    _fake_box(r, monkeypatch, red=("cuda",))
+    with pytest.raises(RC.Owed):
+        r.gate("nvidia")
+    r.args.redo = ""
+    with pytest.raises(RC.Failed, match="red: cuda rc 1"):
+        r.gate("nvidia")
+    assert "column:cuda" not in r.state["carry"] and "column:ptx" in r.state["carry"]
+    # the Linux files changed on disk after stage-linux: no gate keys one set and runs another
+    r.state["steps"].pop("gate-nvidia")
+    _linux_dist(r, unit89=b"rebuilt")
+    with pytest.raises(RC.Failed, match="the Linux files changed after stage-linux staged them"):
+        r.gate("nvidia")
+    assert len(box["submitted"]) == 1
+    assert any("SHA256SUMS: staged" in c for c in r.staged_changes({}))
+
+
+def _git_repo(path):
+    """A git repository at PATH and a function that commits {file: text} and returns the commit."""
+    import subprocess
+    path.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    g = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@t"]
+
+    def commit(files):
+        for f, text in files.items():
+            put(path / f, text)
+        subprocess.run(g + ["add", "-A", "--", ".", ":(exclude)docs/tests"], check=True, capture_output=True)
+        subprocess.run(g + ["commit", "-q", "-m", "x"], check=True, capture_output=True)
+        return subprocess.run(g + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    return commit
+
+
+def test_an_install_row_of_another_commit_counts_only_when_nothing_it_ran_over_moved(tmp_path):
+    VT = RC.VT
+    repo = tmp_path / "repo"
+    commit = _git_repo(repo)
+    c1 = commit({"go/mojolearn/x.go": "package mojolearn\n", "docs/a.md": "a\n", "tools/ops/capi_gpu_gate_job.sh": "1\n",
+                 "adapters/select/mojolearn_select.c": "#define SEL_LINKED_AMD 1\n"})
+    art = "a" * 64
+    names = VT.linked_names(repo, "cuda")
+    blobs = VT.tree_blobs(repo, c1)
+    rows = {("install", n): dict(kind="install", name=n, verdict="passed", key=VT.install_key(blobs, n, art),
+                                 ran_sha=c1, ran_date="2026-12-18", job="nvc1-1", seconds="1",
+                                 log="logs/install/%s.log" % n, detail="x") for n in names}
+    VT.write_table(repo / VT.LATEST, rows, VT.INSTALL_TABLE, sha=c1, column="install")
+
+    def gate(sha):
+        return VT.install_gate(repo, sha, art, linked=("cuda",), languages=False)
+    assert gate(c1) == []
+    c2 = commit({"docs/a.md": "b\n"})                                       # a description: the rows stand for c2
+    assert gate(c2) == []
+    assert all("the checkout is at %s, not the release's commit" % c2[:12] in p for p in gate("e" * 40))
+    c3 = commit({"tools/ops/capi_gpu_gate_job.sh": "2\n"})                 # what ran them moved: stale for c3
+    assert gate(c3) and all("not carried: 1 files it ran over moved since (tools/ops/capi_gpu_gate_job.sh)" in p
+                            for p in gate(c3))
+    c4 = commit({"tools/ops/capi_gpu_gate_job.sh": "1\n", "go/mojolearn/x.go": "package mojolearn // 2\n"})
+    assert [p.split(":")[0] for p in gate(c4)] == ["install go-cuda"] and "stale" in gate(c4)[0]
+    assert gate(c1) and all("the checkout is at" in p for p in gate(c1))   # the checkout must be the release's
+    for never in ("bound-hip", "brew", "mltbx"):
+        assert VT.install_carry(repo, c4, rows[("install", names[0])], never, blobs).endswith("never carried from "
+                                                                                             "another commit")
+
+
+def test_a_fast_table_of_another_commit_counts_only_when_no_source_a_fast_check_reads_moved(tmp_path, monkeypatch):
+    VT = RC.VT
+    repo = tmp_path / "repo"
+    commit = _git_repo(repo)
+    c1 = commit({"src/core/a.mojo": "a\n", "tests/native/t.mojo": "t\n", "docs/a.md": "a\n", "go/x.go": "x\n",
+                 "tools/release_capi.py": "1\n", "tools/ops/check_tiers.py": "1\n"})
+    column = "sm_80_fast"
+    rows = {("native", "t"): dict(kind="native", name="t", verdict="passed", key="k" * 8, ran_sha=c1,
+                                  ran_date="2026-12-18", job="nvc1-1", seconds="1", log="logs/sm_80_fast/t.log",
+                                  detail="x")}
+
+    def table(sha, verdict="passed"):
+        VT.write_table(repo / VT.LATEST, {k: dict(v, verdict=verdict) for k, v in rows.items()},
+                       VT.column_table(column), sha=sha, column=column, gpu="NVIDIA_L40S", driver="550.54")
+    table(c1)
+    c2 = commit({"docs/a.md": "b\n", "go/x.go": "y\n", "tools/release_capi.py": "2\n"})   # nothing a fast check reads
+    assert VT.carry_fast_table(repo, c2, column, c1) == ""
+    head, kept = VT.read_table(repo / VT.LATEST, VT.column_table(column))
+    assert head["sha"] == c2 and head["carried_from"] == c1 and head["gpu"] == "NVIDIA_L40S"
+    assert kept[("native", "t")]["ran_sha"] == c1                            # rows kept as they ran
+    for files in ({"tests/native/t.mojo": "t2\n"}, {"src/core/a.mojo": "a2\n"}, {"tools/ops/check_tiers.py": "2\n"}):
+        table(c1)
+        c = commit(files)
+        assert VT.carry_fast_table(repo, c, column, c1).startswith("1 files a fast check reads moved since")
+        assert VT.read_table(repo / VT.LATEST, VT.column_table(column))[0]["sha"] == c1   # nothing written
+    table(c1, verdict="failed")
+    assert VT.carry_fast_table(repo, c2, column, c1).startswith("1 rows are not passed")
+    table(c1)
+    assert VT.carry_fast_table(repo, c2, column, "f" * 40).startswith("the table is of")
+    assert VT.carry_fast_table(repo, c2, "sm_80_identical", c1).endswith("is not a fast column")
+
+
+def test_linked_rows_of_an_earlier_commit_need_their_recorded_gate_on_the_vendors_gpu(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    root = _fake_root(tmp_path, monkeypatch)
+    rows = {("install", "go-cuda"): dict(kind="install", name="go-cuda", verdict="passed", key="k", ran_sha="b" * 40,
+                                         ran_date="d", job="j", seconds="1", log="l", detail="x")}
+    RC.VT.write_table(root / RC.LATEST_DIR, rows, RC.VT.INSTALL_TABLE, sha="b" * 40, column="install")
+    assert r.linked_carry("nvidia")[0].startswith("the linked rows of bbbbbbbbbbbb were not recorded by a gate")
+    r.state["carry"] = {"linked:nvidia": dict(key="b" * 40, version=VERSION, gpu="NVIDIA A100, 550.54")}
+    assert "not the nvidia gate's L40S" in r.linked_carry("nvidia")[0]
+    r.state["carry"]["linked:nvidia"]["gpu"] = "NVIDIA L40S, 550.54"
+    assert r.linked_carry("nvidia") == [] and r.linked_carry("amd") == []
+    r.state["carry"]["linked:nvidia"]["version"] = "0.9.1"
+    assert r.linked_carry("nvidia")
+
+
+def test_the_laptop_compile_names_the_checkouts_pinned_mojo_and_never_links_its_environment(tmp_path, monkeypatch):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                      plan=False, refreeze=False))
+    root = _fake_root(tmp_path, monkeypatch)
+    for f in ("pixi.toml", "pixi.lock"):
+        (root / f).write_bytes((RC.ROOT / f).read_bytes())
+    args = r.mojo_compiler()
+    assert args[0] == "--mojo" and "pixi run --frozen --manifest-path '%s' mojo" % (RC.ROOT / "pixi.toml") in \
+        Path(args[1]).read_text()
+    (root / "pixi.lock").write_text("another lock\n")
+    assert r.mojo_compiler() == []                                           # the tree's own pinned toolchain
+    assert not hasattr(RC.Release, "link_pixi")
+    assert "*self.mojo_compiler()" in inspect_source(RC.Release.step_build_macos)
+
+
+def inspect_source(fn):
+    import inspect
+    return inspect.getsource(fn)
