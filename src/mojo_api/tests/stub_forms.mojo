@@ -35,7 +35,10 @@ from mojo_api.capi_extern import (
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
     GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold,
+    Log1pTransformer,
 )
+from mojo_api.member import SparseInput, CSRAnswer
+from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
 
 
 def record_line(record: String, head: String) -> String:
@@ -308,6 +311,39 @@ def adapter_own_forms(mut failures: Int) raises:
     _ = len(q)
 
 
+def _csr_is(answer: CSRAnswer) raises -> Bool:
+    """The stand-in's canned group "sparse_same": data 0.5, 1.5, 2.5, indices 0, 2, 1, indptr 0, 2, 3, shape 2 x 3."""
+    var d = answer.data()
+    var i = answer.indices()
+    var p = answer.indptr()
+    var s = answer.shape()
+    return (len(d) == 3 and d[0] == 0.5 and d[1] == 1.5 and d[2] == 2.5 and len(i) == 3 and i[0] == 0.0 and i[1] == 2.0
+            and i[2] == 1.0 and len(p) == 3 and p[0] == 0.0 and p[1] == 2.0 and p[2] == 3.0 and len(s) == 2
+            and s[0] == 2.0 and s[1] == 3.0)
+
+
+def sparse_x_forms(mut failures: Int) raises:
+    """Lane w481: a sparse X's transform_sparse and fit_transform_sparse are each ONE call with no dst and a RESULT
+    ("out dst=0 result=1" in the stand-in's record), op TRANSFORM and op FIT (its fit output in the flags), answered
+    in CSR form. fit_transform_sparse was call_result of op FIT with no query: a plain fit that answered nothing."""
+    var indptr: List[Int64] = [0, 2, 3]
+    var indices: List[Int64] = [0, 2, 1]
+    var values: List[Float64] = [1.0, 2.0, 3.0]
+    var x = SparseInput(1, 2, 3, 3, Int(values.unsafe_ptr()), MEMBER_F64, Int(indices.unsafe_ptr()), MEMBER_I64,
+                        Int(indptr.unsafe_ptr()), MEMBER_I64, 0)
+    var m = Log1pTransformer()
+    var fitted = m.fit_transform_sparse(x)
+    var rec = last_member()
+    check(failures, rec.startswith("member op=3\n") and record_line(rec, "out") == "out dst=0 result=1"
+          and _csr_is(fitted), "fit_transform of a sparse X: one fit, no dst, a RESULT, the CSR answer")
+    var out = m.transform_sparse(x)
+    rec = last_member()
+    check(failures, rec.startswith("member op=9\n") and record_line(rec, "out") == "out dst=0 result=1"
+          and _csr_is(out), "transform of a sparse X: no dst, a RESULT, the CSR answer")
+    _ = len(indptr)  # read by the core through x's descriptor during both calls (AGENTS.md part 6)
+    _ = len(indices)
+    _ = len(values)
+
 def main() raises:
     var failures = 0
     var no_keys = List[String]()
@@ -432,6 +468,7 @@ def main() raises:
         unknown_test = True
     check(failures, unknown_test, "an unknown verify test refused")
     adapter_own_forms(failures)
+    sparse_x_forms(failures)
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)
