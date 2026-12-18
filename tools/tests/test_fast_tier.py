@@ -328,9 +328,21 @@ def test_the_programs_go_from_the_build_to_the_candidate_checked(tmp_path):
 
 def test_the_gate_step_writes_the_fast_table_of_the_frozen_commit_only(tmp_path, monkeypatch):
     RC, release = _release(tmp_path)
+    # (lane w505) the gate counts only a fast table its own write made (fast_table_problems): the table is written into
+    # a checkout of the test, never the real one, and its bytes are recorded in the release's state
+    repo = tmp_path / "repo"
+    monkeypatch.setattr(RC.Release, "repo", property(lambda self: repo))
+    release.state_path = tmp_path / "release" / "capi-state.json"
     monkeypatch.setattr(RC.VT.CT, "fast_checks", lambda repo, tree=None: _tier(a="x"))
     wrote = []
-    monkeypatch.setattr(RC.VT, "write_latest", lambda repo, run, device_only=False: wrote.append((run, device_only)) or (0, "ok"))
+
+    def write_latest(repo_, run, device_only=False):
+        wrote.append((run, device_only))
+        table = repo_ / RC.LATEST_DIR / RC.VT.column_table("gfx942_fast")
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_text("the gate's table\n")
+        return 0, "ok"
+    monkeypatch.setattr(RC.VT, "write_latest", write_latest)
     monkeypatch.setattr(RC.VT, "release_fast_gate", lambda *a: [] if wrote else ["owed"])
     with pytest.raises(RC.Failed, match="did not run the fast checks"):
         release.write_fast("amd", "tag-1", tmp_path)
@@ -342,3 +354,7 @@ def test_the_gate_step_writes_the_fast_table_of_the_frozen_commit_only(tmp_path,
     assert release.fast_owed("amd") == ["owed"]
     release.write_fast("amd", "tag-1", tmp_path)
     assert wrote == [(keys.parent.parent, True)]
+    assert release.fast_owed("amd") == []
+    # a table of the same commit that this gate did not write (a pre-freeze pass's `fast_pass.sh read`) is not its own
+    (repo / RC.LATEST_DIR / RC.VT.column_table("gfx942_fast")).write_text("a pass's table\n")
+    assert "was not written by this freeze's gate-amd" in release.fast_owed("amd")[0]

@@ -31,11 +31,18 @@ LANES = ("estimator:KMeans", "function:wilcoxon")
 #: (lane w501) THE FROZEN TREE is a real git worktree: the tests of go() below run in the checkout instead, and the
 #: tree's own tests (test_the_frozen_tree_*) call this
 REAL_ENSURE_TREE = RC.Release.ensure_tree
+#: (lane w505) THE COLUMN RECORDS IN R2: the real map mints presigned URLs with this machine's R2 credentials and lists
+#: the bucket; every test runs with no map (as a machine with no credentials), and the map's own test below takes the
+#: real method over a stubbed column_records
+REAL_RECORDS_MAP = RC.Release.records_map
 
 
 @pytest.fixture(autouse=True)
 def _no_frozen_tree(monkeypatch):
+    import contextlib
     monkeypatch.setattr(RC.Release, "ensure_tree", lambda self: None)
+    monkeypatch.setattr(RC.Release, "records_map",
+                        lambda self, columns, library_sha=None: contextlib.nullcontext(None))
 
 
 def put(path, doc):
@@ -499,14 +506,18 @@ def test_no_publication_step_comes_before_both_gates_and_the_admission():
     for step in ("freeze-commit", "candidate", "gate-nvidia", "gate-amd", "admit"):
         assert RC.STEPS.index(step) < publish, step
     assert len(set(RC.STEPS)) == len(RC.STEPS)
-    # (lane w501) the gates follow stage-linux and come before every Mac step, so one run submits them before the Mac
-    # work; the full candidate is sealed before the admission
+    # (lane w501) the gates follow stage-linux and come before the Mac's audit, candidate and smoke, so one run submits
+    # them before the Mac work; the full candidate is sealed before the admission. (lane w505) the fast pass is before
+    # the freeze; the Apple build starts right after build-linux's submit (before the AMD gate holds the run); the
+    # candidate needs only the audit, so the toolbox (GitHub) is dispatched before this Mac's Apple column
     S = RC.STEPS.index
-    assert S("build-linux") < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("build-macos") < S("audit") \
-        < S("smoke-macos") < S("candidate") < S("admit")
+    assert S("freeze-changelog") < S("fast-pass") < S("freeze-commit") < S("build-linux") < S("build-macos") \
+        < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("audit") < S("candidate") < S("toolbox") \
+        < S("smoke-macos") < S("admit") < S("publish") < S("published") < S("crates") < S("record")
+    assert set(RC.PRE_FREEZE) == set(RC.STEPS[:RC.STEPS.index("freeze-commit") + 1])
 
 
-@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit"])
+@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit", "toolbox"])
 def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path, monkeypatch, missing):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     calls = []
@@ -514,7 +525,7 @@ def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path,
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="",
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
-    for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
         if step != missing:
             r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: calls.append("ledger") or (True, [])
@@ -530,12 +541,14 @@ def _publish_ready(tmp_path, monkeypatch, publish):
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
     r.state["manifest_sha256"] = "m" * 64
-    for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
-    # (audit w501a: publish reads the gated bytes and the carried evidence again; their own tests are below)
+    # (audit w501a: publish reads the gated bytes and the carried evidence again; their own tests are below; lane w505:
+    # and each gate's own fast table, whose test is below too)
     r.gated_problems = lambda: []
     r.carried_problems = lambda: []
+    r.fast_owed = lambda vendor: []
     r.gated = []
     monkeypatch.setattr(RC.VT, "release_gate",
                         lambda repo, sha, columns, install=False, brew=None, native="", devices=False:
@@ -1470,8 +1483,10 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
         r.step_record()
     resumed = RC.Release(r.args)
     resumed.record_and_tag = lambda: pytest.fail("already tagged")
-    assert resumed.step_record() == "recorded"
-    assert calls == ["tags", "promotion", "promotion"]
+    # (lane w505) main is moved last, by its own method (its own test below): never a real push from a test
+    resumed.move_main = lambda: calls.append("main") or "main moved"
+    assert resumed.step_record() == "recorded; main moved"
+    assert calls == ["tags", "promotion", "promotion", "main"]
 
 
 def test_release_sbom_is_stable_and_sealed_with_the_gated_assets(tmp_path, monkeypatch):
