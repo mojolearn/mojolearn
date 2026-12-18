@@ -630,6 +630,44 @@ LINKED_ROWS = {**{f"{x}-{v}": x for v in LINKED_VENDORS for x in LINKED_LANGUAGE
 #: THE ROWS THE PUBLISH GATE WANTS (install_gate), the one list: the nine languages (the Linux install checks), brew
 #: (the Mac's, kind `brew`), the toolbox (mltbx, written from the MATLAB workflow) and the linked rows of the GPU gates
 GATE_INSTALL_ROWS = tuple(CT.FORMS_ADAPTERS) + (BREW, MLTBX) + tuple(LINKED_ROWS)
+# AN INSTALL ROW OF ANOTHER COMMIT (audit w501a, 2026-12-18; tools/release_capi.py THE CARRY: a --refreeze whose
+# packages are byte-equal must not run a GPU gate's linked languages again). A passed row executed at an earlier commit
+# stands for the release's commit only when (1) its key is the key its files and the release's artifacts give at the
+# release's commit (the adapter's files and program, the install script, the wheels' SHA256SUMS: install_key) and (2)
+# nothing else it ran over moved between its commit and the release's (INSTALL_CARRY_ALSO, read from git: the toolchain
+# that compiles the Mojo package and the programs, the machinery that sets up the language toolchains, the sources the
+# native archive is made of beside the wheels' library files, the selector and the gate job that runs the linked rows).
+# The native archives' own bytes are not in the key: they are made from the wheels (in the key) and those sources (here).
+# Never: the toolbox (its row must be the MATLAB run of this candidate tag), brew (run on this Mac at every freeze) and
+# the bound row (a measurement of the device's memory). A row whose commit git cannot read is stale.
+INSTALL_CARRY_ALSO = TOOLCHAIN + FORMS_MACHINERY + ADAPTER_MACHINERY + INSTALL_TOOL + LINKED_FILES + (
+    "src/capi/", "cpp/include/mojolearn/", "cpp/cmake/", "src/mojo_api/", "adapters/select/",
+    "tools/ops/capi_gpu_gate_job.sh")
+INSTALL_PER_COMMIT = (MLTBX, BREW, BOUND)
+
+
+def install_carry(repo: Path, sha: str, row: dict, name: str, blobs: dict) -> str:
+    """"" when the passed install ROW of NAME, executed at another commit and at the key BLOBS (the checkout's files)
+    give now, stands for the release's commit SHA (AN INSTALL ROW OF ANOTHER COMMIT), else why it does not. The
+    checkout must BE the release's commit (its HEAD is SHA): the key was computed from its files."""
+    if name in INSTALL_PER_COMMIT:
+        return f"{name} is never carried from another commit"
+    try:
+        head = CT.git(Path(repo), "rev-parse", "HEAD").strip()
+    except (subprocess.CalledProcessError, OSError) as e:
+        return f"the checkout's commit cannot be read ({str(e)[:80]})"
+    if head != sha:
+        return f"the checkout is at {head[:12]}, not the release's commit (the key is of the checkout's files)"
+    try:
+        then = tree_blobs(Path(repo), row["ran_sha"])
+    except (subprocess.CalledProcessError, OSError, KeyError) as e:
+        return f"its commit {str(row.get('ran_sha'))[:12]} cannot be read ({str(e)[:80]})"
+    if not then:
+        return f"its commit {str(row.get('ran_sha'))[:12]} holds no files"
+    moved = sorted(p for p in set(then) | set(blobs) if CT._under(p, INSTALL_CARRY_ALSO) and then.get(p) != blobs.get(p))
+    if moved:
+        return f"{len(moved)} files it ran over moved since ({', '.join(moved[:3])})"
+    return ""
 
 
 def linked_names(repo: Path, vendor: str) -> tuple[str, ...]:
@@ -2250,14 +2288,15 @@ LINKED_HOW = ("tools/release_capi.py %s runs them on the GPU and writes them (py
 def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None, linked=(), languages=True) -> list[str]:
     """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS,
     GATE_INSTALL_ROWS) for the release of SHA whose Linux wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
-    check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the key its files have at
-    the checkout's HEAD with those artifacts. BREW (THE BREW ROW): None leaves it out (build-linux, right after the
-    languages' write: the Mac's row may come later); a string (the publish gate) also wants the brew row, of the macOS
-    wheels whose dist/macos/SHA256SUMS has that sha256, "" refused as not named. NATIVE (THE MLTBX ROW): None leaves it
-    out (build-linux: the toolbox is made later, from the candidate); a string (the publish gate) also wants the
-    toolbox's row, of the native archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. LINKED (THE
-    LINKED ROWS): the vendors whose rows are wanted, of ARTIFACTS (none at build-linux; a gate step its own; the publish
-    gate LINKED_VENDORS). LANGUAGES False: the languages' own rows are not asked for (a gate step's question). No
+    check_tiers.FORMS_ADAPTERS needs its row passed at the key its files have at the checkout's HEAD with those
+    artifacts, executed at SHA or, executed at another commit, carried by install_carry (AN INSTALL ROW OF ANOTHER
+    COMMIT: the checkout is SHA and nothing else the row ran over moved; never the toolbox, brew or the bound row).
+    BREW (THE BREW ROW): None leaves it out (build-linux, right after the languages' write: the Mac's row may come
+    later); a string (the publish gate) also wants the brew row, of the macOS wheels whose dist/macos/SHA256SUMS has
+    that sha256, "" refused as not named. NATIVE (THE MLTBX ROW): None leaves it out (build-linux: the toolbox
+    is made later, from the candidate); a string (the publish gate) also wants the toolbox's row, of the native
+    archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. LINKED (THE LINKED ROWS): the vendors
+    whose rows are wanted, of ARTIFACTS (none at build-linux; a gate step its own; the publish gate LINKED_VENDORS). LANGUAGES False: the languages' own rows are not asked for (a gate step's question). No
     ARTIFACTS ("") checks nothing and says so."""
     unnamed = []
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
@@ -2293,13 +2332,18 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None, l
             problems.append(f"install {x}: no verdict in the install table" + (f": {how[x]}" if x in how else ""))
         elif row["verdict"] != "passed":
             problems.append(f"install {x}: {row['verdict']}")
-        elif row["ran_sha"] != sha:
-            problems.append(f"install {x}: executed at {row['ran_sha'][:10]}, not the release's {sha[:10]}")
         elif row["key"] != install_key(blobs, x, digest):
             # (its files at HEAD, or the wheels it installed (the toolbox: the native archives it was made of): another
             # build of the same commit is another key)
             problems.append(f"install {x}: stale (its inputs or the wheels it installed are not the release's "
-                            f"{digest[:12]})")
+                            f"{digest[:12]})" + (f"; executed at {row['ran_sha'][:10]}" if row["ran_sha"] != sha
+                                                 else ""))
+        elif row["ran_sha"] != sha:
+            # (audit w501a) AN INSTALL ROW OF ANOTHER COMMIT: taken only when nothing else it ran over moved
+            why = install_carry(Path(repo), sha, row, x, blobs)
+            if why:
+                problems.append(f"install {x}: executed at {row['ran_sha'][:10]}, not the release's {sha[:10]}, and "
+                                f"not carried: {why}")
     return problems
 
 
