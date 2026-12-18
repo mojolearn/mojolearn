@@ -99,7 +99,7 @@ def _device_draws(name: String, family: Int, host: List[Float32], dev: List[Floa
     """The device column's draws. `identical`: the host's words, bit for bit. `fast`: the same count, every draw in
     (0, 1), and the quality tests the host draws pass (margin means within `margin_tol` of 1/2 and, for d = 2, the
     fit back from Kendall's tau within `fit_tol` of the parameter); module docstring for why no word bound holds.
-    `fit_word` < 0 skips the fit (the 3-d Clayton sample has no tau fit)."""
+    `fit_word` < 0 fits each pair of margins instead (the 3-d Clayton sample)."""
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         mc_same_words(_S, name, host, dev)
     else:
@@ -110,6 +110,18 @@ def _device_draws(name: String, family: Int, host: List[Float32], dev: List[Floa
         _margin_means(name + " (device, fast)", dev, n, d, margin_tol)
         if fit_word >= 0:
             mc_close(_S, name + " (device, fast) fit", _fit(family, d, dev, n, False)[fit_word], want, fit_tol, 0.0)
+        else:
+            # The 3-d sample (lane w490a): margins alone would pass independent uniforms, so each pair of its margins
+            # is fitted back from Kendall's tau (every bivariate margin of a Clayton copula is Clayton with the same
+            # theta) within `fit_tol`.
+            for a in range(d):  # small-loop(margin pairs)
+                for b in range(a + 1, d):  # small-loop(margin pairs)
+                    var pair = List[Float32](capacity=2 * n)
+                    for i in range(n):  # small-loop(check draws)
+                        pair.append(dev[i * d + a])
+                        pair.append(dev[i * d + b])
+                    mc_close(_S, name + " (device, fast) fit of margins " + String(a) + ", " + String(b),
+                             _fit(family, 2, pair, n, False)[0], want, fit_tol, 0.0)
 
 
 def check_fit_back(mut words: List[Float32]) raises:
@@ -148,10 +160,12 @@ def check_fit_back(mut words: List[Float32]) raises:
         _device_draws("frank rvs", COP_FRANK, fr[1],
                       _call(COP_FRANK, COP_RVS, n, 2, [Float32(5)], List[Float32](), n * 2, True)[1], n, 2, mtol,
                       0, 5.0, 0.6)
-        # The 3-d sample has 512 draws and no tau fit: its margins at the same 4.4 standard errors, 4.4 / sqrt(12 512)
+        # The 3-d sample has 512 draws: its margins at the same 4.4 standard errors, 4.4 / sqrt(12 512), and each
+        # pair of margins fitted back to theta = 1.5 within the 2-d Clayton tolerance scaled to 512 draws,
+        # 0.25 sqrt(4000 / 512) = 0.7 (independent margins fit 0 and fail).
         _device_draws("clayton 3-d rvs", COP_CLAYTON, c3[1],
                       _call(COP_CLAYTON, COP_RVS, 512, 3, [Float32(1.5)], List[Float32](), 512 * 3, True)[1], 512, 3,
-                      4.4 / sqrt(12.0 * 512.0), -1, 0.0, 0.0)
+                      4.4 / sqrt(12.0 * 512.0), -1, 1.5, 0.7)
         var hf = _fit(COP_FRANK, 2, fr[1], n, False)
         var df = _fit(COP_FRANK, 2, fr[1], n, True)
         mc_require(_S, hf[0] == df[0], "the Frank fit differs between the columns")
