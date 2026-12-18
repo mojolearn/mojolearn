@@ -24,8 +24,8 @@ Outside the band, the vendor's own exp or log, whose relative accuracy holds awa
          costs a few ulps, never the 1 / |x| amplification of the Kahan form (audit w493a).
          Overflow, -inf and NaN pass through as exp gives them (inf, -1, NaN).
 COST (audit w493a). The old fast route took, per call, one vendor exp or a 1 + x, one vendor log, one quotient, one
-product and one difference (two special-function calls). expm1 now takes 8 products and 7 sums in the band (FMA-shaped
-when contraction is free) and exp and one difference outside it; log1p takes 2 sums, one quotient, 6 products and 5
+product and one difference (expm1 two special-function calls, log1p one). expm1 now takes 8 products and 7 sums in the
+band (FMA-shaped when contraction is free; no quotient) and exp and one difference outside it; log1p takes 2 sums, one quotient, 7 products and 5
 sums in the band, and the old Kahan form outside it. No special function in either band: not more costly per element
 on a GPU (the vendor exp and log are each a special-function-unit issue plus a product), and straight-line code with no
 data-dependent trip count, no table and no host call, so the kernels call it as they called the old helpers.
