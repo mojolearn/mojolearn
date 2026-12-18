@@ -1287,8 +1287,18 @@ class Release:
                 if tree.exists():
                     git("worktree", "remove", "--force", str(tree), check=False)
                     shutil.rmtree(tree, ignore_errors=True)
+                # (audit w492a) a registration whose directory is already gone (a run killed between add and remove)
+                # makes `worktree add` refuse the path: pruned first, so the add always makes it afresh at self.commit
+                git("worktree", "prune", check=False)
                 git("worktree", "add", "--detach", str(tree), self.commit)
                 try:
+                    # (a measurement build's commit may be given short: both sides as full shas)
+                    head = git("-C", str(tree), "rev-parse", "HEAD")
+                    want = git("rev-parse", self.commit + "^{commit}")
+                    dirty = git("-C", str(tree), "status", "--porcelain", "--untracked-files=no")
+                    if head != want or dirty:
+                        raise Failed("the gate's clean worktree %s is at %s%s, not exactly the frozen commit %s" % (
+                            tree, head[:12], " with changes" if dirty else "", want[:12]))
                     run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, tree], logs / "gate-nvidia-sync.log",
                         env=self.orch)
                 finally:
