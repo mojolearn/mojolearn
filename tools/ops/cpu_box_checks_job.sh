@@ -874,6 +874,16 @@ if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ ${#FAST_PROGS[@]} -gt 0 ]; 
                 for f in "libmojolearn_core_${t}_fast.so" libmojolearn_core.so; do
                     [ -f "$d/$f" ] || { echo "fastlib-pack: $f is not in the directory"; exit 5; }
                 done
+                # THE STORE KEYS of these bytes (each library's build key AND this box: tools/ops/unit_store.py THE KEY),
+                # beside the pack: what the release gate compares with its candidate's before it carries a row of the
+                # pass (equal store keys, equal bytes; NEEDS w501). Without them the gate cannot show the bytes are the
+                # wheel's, so it runs the check: said, not red
+                for km in "$t fast" "host identical"; do
+                    set -- $km
+                    python3 tools/ops/unit_store.py keys --target "$1" --mode "$2" \
+                        --json "$RES/fast-checks/fast-lib-$t.store-keys-$1.json" > /dev/null 2>&1 \
+                        || echo "fastlib-pack: note: the store keys of $1 $2 were not written"
+                done
                 { tar -C "$d" --exclude=./logs -czf "$out.part" . && mv -f "$out.part" "$out"; } \
                     || { rm -f "$out.part"; echo "fastlib-pack: the directory could not be packed"; exit 6; }
                 rm -rf "$d"
@@ -1064,7 +1074,7 @@ if [ ${#FAST_PROGS[@]} -gt 0 ]; then
         && sha256sum $(ls fast-checks-*.tar.gz fast-lib-*.tar.gz 2> /dev/null) > FAST-SHA256SUMS ) \
         || PARTS+=("fast check programs: no set packed (no FAST-SHA256SUMS)")
     printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \
-        'fast-checks/*/logs/*' >> "$RES/persist-keep.txt"
+        'fast-checks/*/logs/*' 'fast-checks/fast-lib-*.json' 'logs/fastlib-pack-*.log' >> "$RES/persist-keep.txt"
 fi
 if [ "$DO_TOOLS" = 1 ]; then
     tt=$(grep -m 1 '^TOOL-TESTS ' "$RES/logs/tools.log" 2> /dev/null)
