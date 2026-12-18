@@ -2258,3 +2258,442 @@ def test_the_laptop_compile_names_the_checkouts_pinned_mojo_and_never_links_its_
 def inspect_source(fn):
     import inspect
     return inspect.getsource(fn)
+
+
+# ---------------------------------------------------------------- lane w505: the four tooling lanes wired together
+# (the NEEDS of w501-w504 and their audits, landed on lane/next-release; nothing here touches a network, a box, a real
+# evidence directory or a real credential: every external command is a stub, every directory is the test's)
+def _release(tmp_path, monkeypatch, **args):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    base = dict(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="", plan=False, refreeze=False,
+                record_all=False, crates=False, fast_pass=False)
+    base.update(args)
+    return RC.Release(argparse.Namespace(**base))
+
+
+def test_the_records_map_is_a_0600_file_given_to_the_cpu_build_and_removed_after_the_submit(tmp_path, monkeypatch):
+    import os
+    import stat
+    import column_records as RECORDS
+    monkeypatch.setattr(RC.Release, "records_map", REAL_RECORDS_MAP)
+    asked = []
+    monkeypatch.setattr(RECORDS, "map_text", lambda version, columns, library_sha=None, **kw: asked.append(
+        (version, list(columns), dict(library_sha or {}))) or "#format\t%s\nversion\t%s\n" % (RECORDS.MAP_FORMAT, version))
+    r = _release(tmp_path, monkeypatch)
+    r.state["commit"] = COMMIT
+    seen = []
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        cmd = [str(c) for c in cmd]
+        if "--records-r2" in cmd:
+            path = Path(cmd[cmd.index("--records-r2") + 1])
+            seen.append((path, stat.S_IMODE(os.stat(path).st_mode), path.read_text()))
+        else:
+            seen.append((None, None, None))
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("queued cpc1-0007 on cpc1 (tools/box_persist.py fetch --tag cpuchk-7)\n")
+        return 0
+    monkeypatch.setattr(RC, "run", run)
+    with pytest.raises(RC.Owed, match="build submitted as cpc1-0007"):
+        r.step_build_linux()
+    path, mode, text = seen[0]
+    assert path is not None and mode == 0o600 and text.startswith("#format\t" + RECORDS.MAP_FORMAT)
+    assert not path.exists() and not path.parent.exists()                    # removed once the submit returned
+    assert asked == [(VERSION, ["cpu"], {})]
+    # no credentials or a failed listing: no map, the build is submitted with the box's own priors
+    monkeypatch.setattr(RECORDS, "map_text", lambda *a, **k: (_ for _ in ()).throw(OSError("no R2 credentials file")))
+    r.state["steps"].pop("build-linux")
+    with pytest.raises(RC.Owed):
+        r.step_build_linux()
+    assert seen[-1] == (None, None, None)
+    # a measurement build never asks for a map
+    c = RC.Candidate(argparse.Namespace(commit=COMMIT, modes="", macos_libs="", publish=None, only="build-linux",
+                                        redo="", plan=False, refreeze=False, record_all=False, version=""))
+    with c.records_map(["cpu"]) as got:
+        assert got is None
+
+
+def test_the_gate_hands_the_records_map_of_the_columns_that_run_and_never_a_url_in_its_env(tmp_path, monkeypatch):
+    import column_records as RECORDS
+    r = _gate_release(tmp_path, monkeypatch)
+    box = _fake_box(r, monkeypatch)
+    monkeypatch.setattr(RC.Release, "records_map", REAL_RECORDS_MAP)
+    asked = []
+    monkeypatch.setattr(RECORDS, "map_text", lambda version, columns, library_sha=None, **kw: asked.append(
+        (list(columns), dict(library_sha or {}))) or "#format\t%s\n" % RECORDS.MAP_FORMAT)
+    inner = RC.run
+    maps = []
+
+    def spy(cmd, log, **kw):
+        words = [str(c) for c in cmd]
+        if "--records-r2" in words:
+            maps.append(Path(words[words.index("--records-r2") + 1]))
+            assert maps[-1].is_file()                                       # there while the submit runs
+        return inner(cmd, log, **kw)
+    monkeypatch.setattr(RC, "run", spy)
+    for vendor, cols in (("nvidia", ["cuda", "ptx"]), ("amd", ["hip"])):
+        with pytest.raises(RC.Owed, match="submitted"):
+            r.gate(vendor)
+        assert asked[-1] == (cols, {c: r.library_sha(RC.COLUMNS[c][1]) for c in cols})
+        assert not maps[-1].exists()                                        # removed after the submit
+        envs = box["submitted"][-1][0]
+        assert "CORE_RECORDS_R2" not in envs and not any("http" in v for v in envs.values())
+    assert len(maps) == 2
+
+
+def test_the_gate_env_and_the_fast_carry_need_the_passs_library_store_keys(tmp_path, monkeypatch):
+    import re
+    r = _gate_release(tmp_path, monkeypatch)
+    env = r.gate_env("nvidia")
+    plain = re.compile(r"^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*$")     # tools/nvidia_central.sh env_kv_ok
+    assert all(plain.match(w) for w in env), env
+    words = dict(w.split("=", 1) for w in env)
+    assert words["CORE_COLUMNS"] == "cuda,ptx" and words["CAPI_INSTALL_LINKED"] == "1"
+    assert words["CAPI_FAST_CHECKS"] == COMMIT and words["CAPI_FAST_CARRY"] == "0"
+    assert r.fast_carry_ok("nvidia").startswith("no green fast pass of %s" % COMMIT[:12])
+    keys = {"libmojolearn_core_sm_80_fast.so": "k80", "libmojolearn_core.so": "khost"}
+    r.state["fast_pass"] = dict(commit=COMMIT, status="green", store_keys={"sm_80": dict(keys)})
+    assert "are not known for the release build" in r.fast_carry_ok("nvidia")
+    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"libmojolearn_core.so": "other"})}
+    assert "not the pass's (libmojolearn_core.so)" in r.fast_carry_ok("nvidia")
+    r.state["release_store_keys"] = {"sm_80": dict(keys)}
+    assert r.fast_carry_ok("nvidia") == "" and r.fast_carry_ok("amd").startswith("the store keys of gfx942")
+    r.state["fast_pass"]["commit"] = "d" * 40                                # a pass of another commit
+    assert r.fast_carry_ok("nvidia").startswith("no green fast pass")
+    # the gate's submit: the fast part carries rows only over equal store keys
+    r.state["fast_pass"]["commit"] = COMMIT
+    box = _fake_box(r, monkeypatch)
+    monkeypatch.setattr(RC.Release, "fast_owed", lambda self, vendor: ["device sm_80_fast: no table"])
+    with pytest.raises(RC.Owed, match="submitted"):
+        r.gate("nvidia")
+    assert "CAPI_FAST_CARRY" not in box["submitted"][-1][0] and box["submitted"][-1][0]["CAPI_FAST_CHECKS"] == COMMIT
+    r.state["steps"].pop("gate-nvidia")
+    r.state["release_store_keys"] = {}
+    with pytest.raises(RC.Owed, match="the fast checks carry no row of the pre-freeze pass"):
+        r.gate("nvidia")
+    assert box["submitted"][-1][0]["CAPI_FAST_CARRY"] == "0"
+    gate_job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert 'NC_CARRY="${CAPI_FAST_CARRY:-1}"' in gate_job
+    central = (RC.ROOT / "tools" / "nvidia_central.sh").read_text()
+    assert central.index('*" CAPI_FAST_CARRY=0 "*)') < central.index('*" CAPI_FAST_CHECKS="*)')
+
+
+def test_a_gate_whose_carried_parts_ran_on_two_drivers_runs_every_part(tmp_path, monkeypatch):
+    """(w501a's open doubt, decided) with no job, nothing reads the box's driver now: a gate's parts are carried
+    together only when they all ran on one model and driver, which the line states; else every part runs on one."""
+    r = _gate_release(tmp_path, monkeypatch)
+    box = _fake_box(r, monkeypatch)
+    with pytest.raises(RC.Owed):
+        r.gate("nvidia")
+    r.gate("nvidia")
+    r.refreeze()
+    r.state["commit"] = "d" * 40
+    _freeze_files(r)
+    assert r.gate("nvidia").endswith("every part ran on NVIDIA L40S, 550.54")
+    r.refreeze()
+    r.state["commit"] = "e" * 40
+    _freeze_files(r)
+    r.state["carry"]["column:ptx"]["gpu"] = "NVIDIA L40S, 560.10"
+    with pytest.raises(RC.Owed, match=r"runs: cuda, ptx, smoke, linked, fast; carried: nothing: the carried parts ran "
+                                      r"on 2 GPUs or drivers"):
+        r.gate("nvidia")
+    envs = box["submitted"][-1][0]
+    assert envs["CORE_COLUMNS"] == "cuda,ptx" and "CAPI_SMOKE" not in envs and envs["CAPI_INSTALL_LINKED"] == "1"
+
+
+def test_the_verify_smoke_is_dispatched_on_the_freeze_branch_never_a_detached_head(tmp_path, monkeypatch):
+    r = fake_build(tmp_path, monkeypatch, evidence("cpu"))
+    r.state.pop("commit")
+    with pytest.raises(RC.Failed, match="never a detached HEAD"):
+        r.dispatch_release_workflows({})
+    assert r.sent == []
+
+
+def test_the_apple_build_runs_in_the_background_and_is_read_by_its_status(tmp_path, monkeypatch):
+    import os
+    r = _release(tmp_path, monkeypatch)
+    r.state["commit"] = COMMIT
+    started = []
+    monkeypatch.setattr(RC.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw)))
+    lock = tmp_path / "apple.lock"
+    monkeypatch.setenv("APPLE_RELEASE_LOCK", str(lock))
+    monkeypatch.setattr(RC.sys, "platform", "linux")
+    with pytest.raises(RC.Owed, match="built on the Mac"):                   # never off this Mac
+        r.apple_libs()
+    assert started == []
+    monkeypatch.setattr(RC.sys, "platform", "darwin")
+    out = r.rel / "apple"
+    with pytest.raises(RC.Owed, match="started in the background"):
+        r.apple_libs()
+    assert started[0][0] == ["bash", RC.APPLE_BUILD, COMMIT, str(out)] and started[0][1]["start_new_session"]
+    assert r.state["steps"]["build-macos"]["apple_commit"] == COMMIT and "apple_commit" in RC.KEPT
+    lock.mkdir()
+    (lock / "pid").write_text(str(os.getpid()))
+    with pytest.raises(RC.Owed, match="is running"):                         # no status yet, its process alive
+        r.apple_libs()
+    (out / "status").write_text("building metal identical\n")
+    with pytest.raises(RC.Owed, match="building metal identical"):
+        r.apple_libs()
+    (lock / "pid").unlink()
+    with pytest.raises(RC.Failed, match="stopped without a status"):
+        r.apple_libs()
+    (out / "status").write_text("FAILED: interrupted during metal fast\n")
+    with pytest.raises(RC.Failed, match="FAILED: interrupted during metal fast"):
+        r.apple_libs()
+    libs = put(tmp_path / "libs" / "libmojolearn_core.dylib", "x").parent
+    (out / "macos-libs.txt").write_text(str(libs) + "\n")
+    (out / "status").write_text("done %s 10:00Z: %s\n" % (COMMIT[:12], libs))
+    assert r.apple_libs() == str(libs) and len(started) == 1                # read, never started twice
+    (out / "status").write_text("done %s 10:00Z: %s\n" % ("d" * 12, libs))   # another commit's: not this one's
+    with pytest.raises(RC.Failed, match="stopped without a status"):
+        r.apple_libs()
+
+
+def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeypatch):
+    import json as _json
+    r = _release(tmp_path, monkeypatch)
+    r.state["commit"] = COMMIT
+    r.rel.mkdir(parents=True)
+    r.repo_git = lambda *a, **k: COMMIT
+    calls, listed, written = [], [], []
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        cmd = [str(c) for c in cmd]
+        calls.append(cmd)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(_json.dumps(listed[-1]) if cmd[:3] == ["gh", "run", "list"] else "")
+        if cmd[:3] == ["gh", "run", "download"]:
+            put(Path(cmd[-1]) / "rc" / "mltbx", "0")
+        return 0
+    monkeypatch.setattr(RC, "run", run)
+    monkeypatch.setattr(RC.VT, "write_install", lambda repo, run_dir, job="laptop", unit="": written.append(
+        (Path(run_dir).name, job, unit)) or (0, "ok"))
+    with pytest.raises(RC.Owed, match="candidate's gate-inputs tag is not sealed"):
+        r.step_toolbox()
+    r.state["steps"]["candidate"] = dict(status="done", line="fixture")
+    with pytest.raises(RC.Owed, match="dispatched on %s" % r.gate_tag):
+        r.step_toolbox()
+    dispatch = calls[-1]
+    token = r.state["steps"]["toolbox"]["token"]
+    assert dispatch[:4] == ["gh", "workflow", "run", RC.TOOLBOX_WORKFLOW] and len(token) == 12
+    assert dispatch[dispatch.index("--ref") + 1] == r.gate_tag and "tag=" + r.gate_tag in dispatch
+    assert "token=" + token in dispatch and "trial=true" not in dispatch
+    title = "matlab-toolbox %s R2024b %s" % (r.gate_tag, token)
+    for runs, raises, match in (
+            ([], RC.Owed, "is not listed yet"),
+            ([dict(databaseId=70, displayTitle="matlab-toolbox %s R2024b other0000000" % r.gate_tag,
+                   status="completed", conclusion="success")], RC.Owed, "is not listed yet"),
+            ([dict(databaseId=77, displayTitle=title, status="in_progress")], RC.Owed, "run 77 is in_progress"),
+            ([dict(databaseId=77, displayTitle=title, status="completed", conclusion="failure")], RC.Failed,
+             "run 77 ended failure"),
+            ([dict(databaseId=77, displayTitle=title, status="completed", conclusion="success")] * 2, RC.Failed,
+             "2 matlab-toolbox.yml runs carry the token")):
+        listed.append(runs)
+        with pytest.raises(raises, match=match):
+            r.step_toolbox()
+    assert sum(c[:3] == ["gh", "workflow", "run"] for c in calls) == 1   # dispatched once
+    listed.append([dict(databaseId=77, displayTitle=title, status="completed", conclusion="success")])
+    assert "run 77 green" in r.step_toolbox()
+    assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
+    assert "token" in RC.KEPT
+
+
+def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch):
+    import subprocess
+    r = _release(tmp_path, monkeypatch, publish="pypi")
+    r.state["commit"] = COMMIT
+    r.repo_git = lambda *a, **k: "e" * 40
+    pushes, refuse = [], []
+
+    def fake_git(*a, check=True):
+        if a[:1] == ("push",):
+            pushes.append(a)
+            if refuse:
+                raise subprocess.CalledProcessError(1, "git", stderr=" ! [rejected] main (non-fast-forward)")
+        return ""
+    monkeypatch.setattr(RC, "git", fake_git)
+    refuse.append(1)
+    with pytest.raises(RC.Owed, match=r"main was NOT moved.*non-fast-forward.*never a force push"):
+        r.move_main()
+    assert "main_moved" not in r.state
+    refuse.clear()
+    assert r.move_main().startswith("main fast-forwarded to eeeeeeeeeeee")
+    assert pushes[-1] == ("push", "-q", "origin", "%s:refs/heads/main" % ("e" * 40))
+    assert all("--force" not in p and "-f" not in p and not any(str(w).startswith("+") for w in p) for p in pushes)
+    n = len(pushes)
+    assert "main at eeeeeeeeeeee" in r.move_main() and len(pushes) == n     # recorded: never pushed again
+    # nothing else in the tool moves main
+    src = (TOOLS / "release_capi.py").read_text()
+    assert src.count("refs/heads/main") == 1 and src.index("refs/heads/main") > src.index("    def move_main(self):")
+    assert "self.move_main()" in inspect_source(RC.Release.step_record)
+
+
+def test_the_preflight_names_every_step_and_refuses_main_and_a_detached_head(tmp_path, monkeypatch):
+    branch = []
+    monkeypatch.setattr(RC, "git", lambda *a, check=True: branch[-1] if a[:2] == ("rev-parse", "--abbrev-ref") else "")
+    for name, ok, words in (("main", False, "the checkout is on main"), ("HEAD", False, "detached HEAD"),
+                            ("lane/next-release", True, "on branch lane/next-release")):
+        branch.append(name)
+        rows = RC.preflight(VERSION)
+        assert [s for s, _ok, _line in rows] == list(RC.STEPS)
+        got = dict((s, (o, line)) for s, o, line in rows)
+        assert got["freeze-commit"][0] is ok and words in got["freeze-commit"][1]
+    assert got["toolbox"][0] is True                                         # the workflow takes the token
+    assert got["crates"] == (True, "not asked (--crates)")
+    assert got["freeze-version"][0] is True and "go/mojolearn/v%s" % VERSION in got["freeze-version"][1]
+    assert RC.preflight("0.9")[0][1] is False
+    # a red row stops the run before the first step that submits anything, naming it
+    r = _release(tmp_path, monkeypatch)
+    monkeypatch.setattr(RC, "preflight", lambda version, fast_pass=False, crates=False: [
+        ("build-macos", False, "the Apple libraries are built on this Mac only"), ("audit", True, "ok")])
+    assert r.preflight_ok("freeze-commit") is False
+    st = r.state["steps"]["freeze-commit"]
+    assert st["status"] == "failed" and st["line"] == "the preflight: build-macos: the Apple libraries are built on " \
+                                                       "this Mac only"
+    import release_rehearsal as RR
+    assert hasattr(RC, "preflight") and hasattr(RC.Release, "gate_env")   # the rehearsal's two hooks exist
+    assert RR.workflow_inputs()["matlab-toolbox.yml"] == {"tag", "trial", "token"}
+
+
+def test_the_fast_pass_runs_before_the_freeze_on_the_release_runs_cpu_job(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    assert r.step_fast_pass().startswith("skipped (no --fast-pass")
+    r = _release(tmp_path, monkeypatch, fast_pass=True)
+    r.commit_version = lambda: COMMIT
+    tiers = []
+
+    def release_tier(head, columns):
+        tiers.append(head)
+        r.state["release_tier"] = dict(commit=head, job="cpc1-0042", tag="cpuchk-42")
+        return "green"
+    r.release_tier = release_tier
+    answers = {"nvidia": (0, "fast_pass: nvidia sm_80_fast: checks: 3  passed: 3  failed: 0  missing: 0  reused: 0\n"),
+               "amd": (1, "fast_pass: gfx942_fast-pass-amd has no SUMMARY.md yet (still running, or cut short)\n")}
+    calls = []
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        cmd = [str(c) for c in cmd]
+        calls.append(cmd)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        assert env.get("MOJOLEARN_ORCHESTRATOR") == "1" and cmd[:2] == ["bash", RC.FAST_PASS_TOOL]
+        if cmd[2] == "submit":
+            log.write_text("fast_pass: programs ...\n%s\n" % ("nvc1-0003" if cmd[3] == "nvidia" else
+                                                             "fast-pass-amd-cccccccccccc-20261218T120000Z-abcdef"))
+            return 0
+        rc, text = answers[cmd[3]]
+        log.write_text(text)
+        return rc
+    monkeypatch.setattr(RC, "run", run)
+    with pytest.raises(RC.Owed, match="the fast pass of cccccccccccc submitted"):
+        r.step_fast_pass()
+    assert tiers == [COMMIT]
+    submits = [c for c in calls if c[2] == "submit"]
+    assert [c[3] for c in submits] == ["amd", "nvidia"] or [c[3] for c in submits] == ["nvidia", "amd"]
+    assert all(c[4:] == [COMMIT, "--cpu-tag", "cpuchk-42"] for c in submits)
+    # freeze-commit waits for it
+    with pytest.raises(RC.Owed, match="the fast pass of cccccccccccc is not green yet"):
+        r.step_freeze_commit()
+    with pytest.raises(RC.Owed, match="still running: amd fast-pass-amd-"):
+        r.step_fast_pass()
+    answers["amd"] = (0, "fast_pass: amd gfx942_fast: checks: 2  passed: 1  failed: 1  missing: 0  reused: 0\n")
+    with pytest.raises(RC.Failed, match="the fast pass on amd .* is red"):
+        r.step_fast_pass()
+    answers["amd"] = (0, "fast_pass: amd gfx942_fast: checks: 2  passed: 2  failed: 0  missing: 0  reused: 1\n")
+    home = tmp_path / "fast-pass-home"
+    monkeypatch.setenv("MOJOLEARN_FAST_PASS_HOME", str(home))
+    fc = home / COMMIT[:12] / "cpu-cpuchk-42" / "box-out" / "fast-checks"
+    put(fc / "fast-lib-sm_80.store-keys-sm_80.json", {"libmojolearn_core_sm_80_fast.so": {"key": "k80", "fields": {}}})
+    put(fc / "fast-lib-sm_80.store-keys-host.json", {"libmojolearn_core.so": {"key": "kh", "fields": {}}})
+    line = r.step_fast_pass()
+    assert line.startswith("green at cccccccccccc: amd checks: 2") and r.state["fast_pass"]["status"] == "green"
+    assert r.state["fast_pass"]["store_keys"] == {"sm_80": {"libmojolearn_core_sm_80_fast.so": "k80",
+                                                            "libmojolearn_core.so": "kh"}}
+    n = len(calls)
+    assert r.step_fast_pass() == line and len(calls) == n                  # green: nothing run again
+    # the release run of a fast pass is submitted with --fast-pass
+    assert '(["--fast-pass"] if self.fast_pass_asked else [])' in inspect_source(RC.Release.release_tier)
+
+
+def test_a_downloaded_sha256sums_other_than_the_staged_one_is_refused_before_anything_is_unpacked(tmp_path,
+                                                                                                   monkeypatch):
+    sums = put(tmp_path / "SHA256SUMS", "%s  %s\n" % ("a" * 64, CORE_W))
+    assert CC.sums_refusal(sums, "") == "" and CC.sums_refusal(sums, RC.sha256(sums)) == ""
+    assert "not the staged %s (CAPI_SUMS_SHA256)" % ("0" * 16) in CC.sums_refusal(sums, "0" * 64)
+    fetched = []
+
+    def fetch(url, dest):
+        fetched.append(url)
+        Path(dest).write_text(sums.read_text())
+        return dest
+    monkeypatch.setattr(CC, "fetch", fetch)
+    monkeypatch.setenv("CAPI_SUMS_SHA256", "0" * 64)
+    with pytest.raises(SystemExit, match="nothing is unpacked and no column runs"):
+        CC.candidate_libs("gate-linux-x", "o/r", tmp_path / "work")
+    assert [u.rsplit("/", 1)[1] for u in fetched] == ["SHA256SUMS"]          # no wheel fetched
+
+
+def test_the_release_build_keeps_each_fast_targets_program_keys_and_library_store_keys(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    r.state["commit"] = COMMIT
+    made = tmp_path / "fetched" / "box-out" / RC.FAST_DIR
+    names = ["fast-checks-%s.tar.gz" % t for t in RC.VT.CT.FAST_TARGETS]
+    for n in names:
+        put(made / n, n)
+    put(made / RC.FAST_SUMS, "".join("%s  %s\n" % (RC.sha256(made / n), n) for n in names))
+    put(made / "sm_80" / "logs" / "set-key.json", {"checks": {"t": "p1"}, "names": ["t"]})
+    put(made / "store-keys-sm_80.json", {"libmojolearn_core_sm_80_fast.so": {"key": "k80", "fields": {}}})
+    put(made / "store-keys-host.json", {"libmojolearn_core.so": {"key": "kh", "fields": {}}})
+    line = r.release_fast("cpc1-1", tmp_path / "fetched")
+    assert "program keys of sm_80" in line and "library store keys of sm_80" in line
+    assert r.state["fast_programs"] == {"sm_80": {"checks": {"t": "p1"}, "names": ["t"]}}
+    assert r.state["release_store_keys"] == {"sm_80": {"libmojolearn_core_sm_80_fast.so": "k80",
+                                                       "libmojolearn_core.so": "kh"}}
+    job = (RC.ROOT / "tools" / "ops" / "capi_release_build_job.sh").read_text()
+    assert 'unit_store.py keys --target "$km" --mode "$skm" --json "$RES/fast-checks/store-keys-$km.json"' in job
+    assert "'fast-checks/store-keys-*.json'" in job
+    assert set(RC.PER_FREEZE) >= {"fast_tables", "fast_programs", "release_store_keys"}
+
+
+def test_a_fast_table_of_another_commit_is_judged_per_program_by_its_key_fields(tmp_path):
+    VT = RC.VT
+    repo = tmp_path / "repo"
+    commit = _git_repo(repo)
+    c1 = commit({"src/core/a.mojo": "a\n", "tests/native/t.mojo": "t\n", "tools/ops/check_tiers.py": "1\n"})
+    column = "sm_80_fast"
+    rows = {("native", "t"): dict(kind="native", name="t", verdict="passed", key="k", ran_sha=c1, ran_date="d",
+                                  job="nvc1-1", seconds="1", log="", detail="x")}
+
+    def table():
+        VT.write_table(repo / VT.LATEST, rows, VT.column_table(column), sha=c1, column=column, gpu="g", driver="d")
+    fields = dict(schema="s", target="sm_80", mode="fast", form="front", names=["t"], args=["-O3"],
+                  build_inputs={"x": "1"}, machine="x86_64", checks={"t": "p1"})
+    c2 = commit({"src/core/a.mojo": "a2\n"})                                # a source no program key moved for
+    table()
+    assert "files a fast check reads moved" in VT.carry_fast_table(repo, c2, column, c1)       # the git rule alone
+    assert VT.carry_fast_table(repo, c2, column, c1, programs=(fields, dict(fields))) == ""   # per program: carried
+    table()
+    moved = dict(fields, checks={"t": "p2"})
+    assert VT.carry_fast_table(repo, c2, column, c1, programs=(fields, moved)).startswith(
+        "1 program keys moved since %s (the program t)" % c1[:12])
+    assert VT.fast_programs_moved(fields, dict(fields, args=["-O2"])) == ["the set's args"]
+    assert VT.fast_programs_moved(fields, dict(fields, checks={"t": "p1", "u": "p3"})) == ["the program u"]
+    assert VT.fast_programs_moved({}, fields) == ["no program keys of both commits"]
+    c3 = commit({"tools/ops/check_tiers.py": "2\n"})                       # what runs the checks: no program key holds it
+    assert "files a fast check reads moved" in VT.carry_fast_table(repo, c3, column, c1, programs=(fields, fields))
+
+
+def test_a_carried_fast_table_hands_both_freezes_program_keys_to_the_carry_rule(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    r.state["commit"] = COMMIT
+    root = _fake_root(tmp_path, monkeypatch)
+    kept = tmp_path / "kept"
+    put(kept / RC.VT.column_table("sm_80_fast"), "table\n")
+    then = {"checks": {"t": "p1"}}
+    r.state["fast_programs"] = {"sm_80": {"checks": {"t": "p1"}}}
+    seen = []
+    monkeypatch.setattr(RC.VT, "carry_fast_table", lambda repo, sha, column, ran, programs=None: seen.append(
+        (column, ran, programs)) or "")
+    assert r.restore_fast("nvidia", dict(table=str(kept), commit="b" * 40, programs=then)) == ""
+    assert seen == [("sm_80_fast", "b" * 40, (then, {"checks": {"t": "p1"}}))]
+    assert r.state["fast_tables"]["nvidia"] == RC.sha256(root / RC.LATEST_DIR / RC.VT.column_table("sm_80_fast"))
+    assert r.restore_fast("nvidia", dict(table=str(kept), commit="b" * 40)) == "" and seen[-1][2] is None
