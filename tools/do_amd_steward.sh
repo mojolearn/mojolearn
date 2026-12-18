@@ -216,8 +216,8 @@ box_packages() {
 python3 -c "import ensurepip, numpy" > /dev/null 2>&1 || {
     for i in $(seq 1 60); do fuser /var/lib/dpkg/lock-frontend > /dev/null 2>&1 || break; sleep 5; done
     apt-get -o DPkg::Lock::Timeout=300 update -qq && apt-get -o DPkg::Lock::Timeout=300 install -y -qq python3-venv python3-numpy
-} > /dev/null 2>&1
-python3 -c "import ensurepip, numpy; print(\"PYOK numpy\", numpy.__version__)"' < /dev/null | tee "$TMPD/py.out"
+} > /root/box-packages.log 2>&1 || { echo "apt failed (/root/box-packages.log on the droplet), its last lines:"; tail -n 8 /root/box-packages.log; }
+python3 -c "import ensurepip, numpy; print(\"PYOK numpy\", numpy.__version__)"' < /dev/null 2>&1 | tee "$TMPD/py.out"
     grep -q '^PYOK ' "$TMPD/py.out" || die "the droplet's python3 has no venv module or no numpy (apt python3-venv python3-numpy failed)"
 }
 tree_to() {  # sha: /root/mojolearn (a shallow git tree) checked out at sha
