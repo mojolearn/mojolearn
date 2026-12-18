@@ -2381,6 +2381,17 @@ def test_the_gate_env_and_the_fast_carry_need_the_passs_library_store_keys(tmp_p
     assert central.index('*" CAPI_FAST_CARRY=0 "*)') < central.index('*" CAPI_FAST_CHECKS="*)')
 
 
+def test_the_gate_box_names_its_gpu_driver_on_both_vendors(tmp_path):
+    # (audit w505a) the one-driver rule of a gate with no job compares the words of box.txt: the driver is in them on
+    # NVIDIA (nvidia-smi driver_version) and on AMD (rocm-smi --showdriverversion; --showproductname names none)
+    job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert "nvidia-smi --query-gpu=name,driver_version" in job and "rocm-smi --showdriverversion" in job
+    one = put(tmp_path / "a" / "box.txt", "GPU[0] : Card Series: AMD Instinct MI300X\nDriver version: 6.8.5\nhost a\n")
+    two = put(tmp_path / "b" / "box.txt", "GPU[0] : Card Series: AMD Instinct MI300X\nDriver version: 6.10.1\nhost b\n")
+    assert RC.Release.gate_gpu(one.parent) != RC.Release.gate_gpu(two.parent)
+    assert "6.8.5" in RC.Release.gate_gpu(one.parent) and "host" not in RC.Release.gate_gpu(one.parent)
+
+
 def test_a_gate_whose_carried_parts_ran_on_two_drivers_runs_every_part(tmp_path, monkeypatch):
     """(w501a's open doubt, decided) with no job, nothing reads the box's driver now: a gate's parts are carried
     together only when they all ran on one model and driver, which the line states; else every part runs on one."""

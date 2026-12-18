@@ -58,7 +58,11 @@ REPO=${CAPI_REPO:-mojolearn/mojolearn}
 TREE="$(cd "$(dirname "$0")/../.." && pwd)"
 mkdir -p "$RES/dist" "$RES/smoke"
 say() { echo "[$(date -u +%H:%M:%S) capi-gpu-gate] $*"; }
-{ nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2> /dev/null || rocm-smi --showproductname 2> /dev/null | head -n 5
+# (audit w505a) the GPU MODEL AND ITS DRIVER: tools/release_capi.py keeps these words with every part it carries and
+# carries a whole gate with no job only when every part ran on one model and driver (carried_gpus), so the driver must
+# be in them on both vendors (rocm-smi --showproductname names no driver: the driver line is added on AMD)
+{ nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2> /dev/null \
+    || { rocm-smi --showproductname 2> /dev/null | head -n 5; rocm-smi --showdriverversion 2> /dev/null | grep -i -m 1 'driver'; }
   echo "host $(hostname)"; } > "$RES/box.txt"
 URL="https://github.com/$REPO/releases/download/$TAG"
 curl -fsSL -o "$RES/dist/SHA256SUMS" "$URL/SHA256SUMS" || { say "no SHA256SUMS in $TAG"; exit 2; }
