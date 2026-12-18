@@ -34,6 +34,19 @@
 #      b run)`. A red check is red: the build continues to the remaining libraries (they are needed for the wheel and
 #      their own build tells its own state), and the tool exits non-zero at the end.
 #   <out>/macos-libs.txt then names the directory tools/release_capi.py build-macos packs (--macos-libs).
+#   (audit w505a) APPLE_RELEASE_CHECK=0 leaves step 3 out: tools/release_capi.py build-macos sets it, because the
+#   release's one Metal verify is smoke-macos's over the bytes the macOS wheel ships (the pack strips and re-signs each
+#   library, so a check of these bytes is not that evidence and would only verify every lane twice per freeze).
+#
+# THE FRONT LIBRARY ACROSS COMMITS (audit w505a, measured 2026-12-18): the 0.9.1 session script rebuilt the split library
+# whole at every freeze, and two builds of identical library sources gave byte-identical units but a front
+# (libmojolearn_core_metal_identical.dylib) different in 133 bytes at the same size (a relink: LC_UUID and the ad hoc
+# signature), so every shipped macOS front of 0.9.1 differed (and a carry key over it could never match). Here the front
+# is a library of the unit store like every unit (tools/ops/unit_store.py Keys.names: "front" first): its key unchanged,
+# its stored bytes are copied, never linked again, so an unchanged set gives the same front (as on the Linux box, whose
+# "29 reused" are the 28 units AND the front: the 0.9.1 Linux fronts were byte-equal across freezes). Not repointed on
+# macOS (check_tiers.repoint_runtime is ELF only). The pack's strip and ad hoc signature are functions of their input:
+# libMojolearnMath and the selector, compiled afresh at each freeze, shipped byte-equal in all four 0.9.1 macOS wheels.
 #
 # Environment (tests set them): APPLE_RELEASE_TREE, APPLE_UNIT_STORE, APPLE_RELEASE_LOCK (default
 # ~/mojolearn-evidence/apple-release-build.lock), APPLE_BUILD_PIXI (default pixi), APPLE_RELEASE_BUILD_ANY_OS=1 (the
@@ -183,7 +196,14 @@ for tm in "metal identical" "host identical" "metal fast"; do
     echo "$t $m rc=$rc seconds=$(( $(date +%s) - s )) $line" >> "$out/builds.txt"
     say "$line"
     [ $rc = 0 ] || fail "$t $m rc=$rc ($log)" "$rc"
-    if [ "$t $m" = "metal identical" ]; then
+    if [ "$t $m" = "metal identical" ] && [ "${APPLE_RELEASE_CHECK:-1}" = 0 ]; then
+        # (audit w505a) THE RELEASE'S ONE METAL VERIFY is smoke-macos's (tools/release_capi.py): it verifies the bytes
+        # the macOS wheel SHIPS (stripped and re-signed by the pack, so not these), and it is the Apple column's evidence.
+        # A check here over the unstripped bytes would verify the same lanes a second time per freeze and could never
+        # stand for the shipped bytes, so build-macos starts this tool with APPLE_RELEASE_CHECK=0; by hand it checks
+        echo "verify metal: not run here (APPLE_RELEASE_CHECK=0: the release's smoke-macos verifies the shipped bytes)" >> "$out/builds.txt"
+        say "verify metal: not run here (APPLE_RELEASE_CHECK=0)"
+    elif [ "$t $m" = "metal identical" ]; then
         O=$out/pre-gate/metal
         step="the Mac GPU check"
         tree_at_commit

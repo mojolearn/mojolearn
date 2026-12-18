@@ -98,8 +98,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     (lane w505 wires lane w504's tools/ops/apple_release_build.sh <commit> <rel>/apple): without
                     --macos-libs the tool is started IN THE BACKGROUND on this Mac (its own worktree
                     ~/mojolearn-wt/apple-release, its unit store ~/mojolearn-evidence/unit-store-apple: units copied
-                    across commits, only changed ones compiled at one compiler worker; the Mac GPU check with priors)
-                    and the step is owed; a rerun reads <rel>/apple/status (done: the directory macos-libs.txt names;
+                    across commits, the front too, so unchanged units give the same front: only changed ones compiled
+                    at one compiler worker; its own Mac GPU check left out, APPLE_RELEASE_CHECK=0, audit w505a: the
+                    one Metal verify of a freeze is smoke-macos's over the shipped bytes) and the step is owed; a
+                    rerun reads <rel>/apple/status (done: the directory macos-libs.txt names;
                     FAILED: the step fails with that line; else owed while its lock's process lives). Then the Apple
                     wheel: tools/ops/capi_wheel.py pack --platform macos from those libraries (libmojolearn_core.dylib
                     and libmojolearn_core_metal_<mode>.dylib of the frozen commit, with the selector's program
@@ -121,7 +123,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   toolbox           (lane w505; was a manual step of docs/release/MATLAB.md) .github/workflows/matlab-toolbox.yml dispatched
                     once on the gate-inputs tag with a run-name token (`-f token=`), its run found by that token, read
                     on a rerun: owed while it runs, failed when red, and green its mltbx-result written as the install
-                    row mltbx (verdict_table.py write_install --unit mltbx, job gh-<run id>), which publish requires
+                    row mltbx (verdict_table.py write_install --unit mltbx, job gh-<run id>), which publish requires.
+                    (audit w505a) Every macOS job of the run must have passed: one no hosted runner took is rerun with
+                    its dependents (TOOLBOX_RERUNS), any other macOS failure fails the step, and a Linux-only toolbox is
+                    taken only with --toolbox-linux-only
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
@@ -432,6 +437,9 @@ FAST_PASS_TOOL = "tools/ops/fast_pass.sh"
 #: (lane w505) THE MATLAB TOOLBOX (.github/workflows/matlab-toolbox.yml; docs/release/MATLAB.md): dispatched by the
 #: toolbox step on the candidate's gate-inputs tag with a run-name token, its result artifact written as the mltbx row
 TOOLBOX_WORKFLOW = "matlab-toolbox.yml"
+#: (audit w505a) how many times the toolbox step reruns a macOS job no hosted runner took before it FAILS (a Linux-only
+#: toolbox is then the orchestrator's word: --toolbox-linux-only)
+TOOLBOX_RERUNS = 3
 #: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
 #: background; its out directory holds status, builds.txt and macos-libs.txt
 APPLE_BUILD = "tools/ops/apple_release_build.sh"
@@ -471,7 +479,9 @@ KEPT = ("job", "tag", "verify_smoke",
         "inputs", "keys", "parts",
         # (lane w505) the toolbox step's run-name token (matlab-toolbox.yml `token`: its dispatch finds its own run),
         # the Apple build's commit (build-macos started tools/ops/apple_release_build.sh for it), the fast pass's jobs
-        "token", "apple_commit", "jobs")
+        "token", "apple_commit", "jobs",
+        # (audit w505a) how many times the toolbox step reran a macOS job no hosted runner took
+        "reruns")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
@@ -699,6 +709,17 @@ class Release:
         tree = self.tree_path
         want = git("rev-parse", self.commit + "^{commit}")
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
+        if head and head != want and self.state.get("tree_commit") == want and self.evidence_on(tree, want, head):
+            # (audit w505a) THIS freeze's tree with the record step's evidence commit on it (a record step retried after
+            # its commit: a refused push or a refused fast-forward of main). It was taken for another freeze's tree and
+            # moved back with `checkout --force` and `git clean`, which reset the evidence table to the frozen commit's
+            # and reseeded it from the release checkout: the retry then committed a table without the admitted columns,
+            # the fast tables and the linked rows. Kept as it is
+            changes = self.tree_changes(tree)
+            if changes:
+                raise Failed("the frozen tree %s holds the evidence commit %s with changes (%s)" % (
+                    tree, head[:12], ", ".join(changes[:4])))
+            return tree
         if head == want and self.state.get("tree_commit") == want:
             changes = self.tree_changes(tree)
             if not changes:
@@ -760,6 +781,19 @@ class Release:
         self.state["tree_commit"] = want
         self.save()
         return tree
+
+    @staticmethod
+    def evidence_on(tree, want, head):
+        """(audit w505a) True when HEAD of TREE is the record step's evidence on the frozen commit WANT: WANT is its
+        ancestor and every file that differs between them is under the evidence table (docs/tests/latest/) or the
+        release evidence set (tools/release_evidence_set.py EVIDENCE_DIR)."""
+        import release_evidence_set as ES
+        if subprocess.run(["git", "-C", str(tree), "merge-base", "--is-ancestor", want, head],
+                          capture_output=True).returncode != 0:
+            return False
+        changed = git("-C", str(tree), "diff", "--name-only", want, head, check=False).splitlines()
+        allowed = (LATEST_DIR.rstrip("/") + "/", str(ES.EVIDENCE_DIR).rstrip("/") + "/")
+        return bool(changed) and all(p.startswith(allowed) for p in changed)
 
     def mojo_compiler(self):
         """THE PINNED MOJO of the frozen tree's one laptop compile (native_archive.py mojo, build-macos), as its --mojo
@@ -1111,6 +1145,12 @@ class Release:
         if self.commit and not getattr(self.args, "refreeze", False):
             return "frozen at %s: the pass is before a freeze" % self.commit[:12]
         head = self.commit_version()
+        # (audit w505a) --redo fast-pass submits the pass again (a red read of the same jobs was read red for ever, and
+        # the step's record, which --redo drops, never held the jobs: state["fast_pass"] does); once per run
+        if "fast-pass" in self.redo_steps and not getattr(self, "_fast_pass_redone", False):
+            self.state.pop("fast_pass", None)
+            self.save()
+            self._fast_pass_redone = True
         got = self.state.get("fast_pass") or {}
         if got.get("commit") == head and got.get("status") == "green":
             return got.get("line") or "green at %s" % head[:12]
@@ -1171,6 +1211,19 @@ class Release:
         return {n: v.get("key") for n, v in doc.items() if isinstance(v, dict) and v.get("key")} \
             if isinstance(doc, dict) else {}
 
+    @classmethod
+    def store_key_set(cls, own, host, target):
+        """{"<target>/<library>": key, "host/<library>": key} of a fast target's keys file OWN and the CPU library's
+        HOST (`unit_store.py keys --json`: each names its libraries "front" and the unit names, the SAME names in both
+        files), {} when either is missing. (audit w505a: the two were merged as `dict(own, **host)`, so every name of
+        the fast library was overwritten by the CPU library's and the fast library's keys were never compared: a
+        changed fast library beside an unchanged CPU library let the gate carry the pass's rows onto other bytes.)"""
+        own, host = cls.store_keys_of(own), cls.store_keys_of(host)
+        if not own or not host:
+            return {}
+        return dict({"%s/%s" % (target, n): k for n, k in own.items()},
+                    **{"host/%s" % n: k for n, k in host.items()})
+
     def fast_pass_store_keys(self, cpu_tag, head):
         """{target: {library: store key}} of the library bytes the pass ran beside: the CPU job's
         fast-checks/fast-lib-<target>.store-keys-<target>.json and -host.json (tools/ops/cpu_box_checks_job.sh THE
@@ -1183,9 +1236,10 @@ class Release:
             t = self.fast_target(vendor)
             dirs = sorted((home / head[:12] / ("cpu-" + cpu_tag)).rglob("fast-checks")) if cpu_tag else []
             for d in dirs:
-                own, host = (self.store_keys_of(d / ("fast-lib-%s.store-keys-%s.json" % (t, w))) for w in (t, "host"))
-                if own and host:
-                    found[t] = dict(own, **host)
+                keys = self.store_key_set(d / ("fast-lib-%s.store-keys-%s.json" % (t, t)),
+                                          d / ("fast-lib-%s.store-keys-host.json" % t), t)
+                if keys:
+                    found[t] = keys
                     break
         return found
 
@@ -1507,10 +1561,10 @@ class Release:
                 programs[t] = json.loads((found[0].parent / t / "logs" / "set-key.json").read_text())
             except (OSError, ValueError):
                 pass
-            own = self.store_keys_of(found[0].parent / ("store-keys-%s.json" % t))
-            host = self.store_keys_of(found[0].parent / "store-keys-host.json")
-            if own and host:
-                stores[t] = dict(own, **host)
+            keys = self.store_key_set(found[0].parent / ("store-keys-%s.json" % t),
+                                      found[0].parent / "store-keys-host.json", t)
+            if keys:
+                stores[t] = keys
         self.state["fast_programs"] = programs        # (saved with the step's record: go() marks it)
         self.state["release_store_keys"] = stores
         return "%d archives of fast check programs in %s (program keys of %s; library store keys of %s)" % (
@@ -1630,6 +1684,14 @@ class Release:
             if status.startswith("FAILED"):
                 raise Failed("the Apple build (%s) of %s: %s (%s; --redo build-macos starts it again)" % (
                     APPLE_BUILD, self.commit[:12], status[:300], out / "apple-build.log"))
+            # (audit w505a) the tool refused to start because another Apple build held its lock (it exits 3 before it
+            # writes any status): that build is not this one, so this one never runs; said, never read as running
+            told = (out / "apple-build.log").read_text(errors="replace") if (out / "apple-build.log").is_file() else ""
+            held = re.search(r"another Apple build \(pid (\d+)\) holds", told)
+            if not status and held:
+                raise Failed("the Apple build of %s did not start: another Apple build (pid %s) held the lock; when it "
+                             "has ended, --redo build-macos (%s)" % (self.commit[:12], held.group(1),
+                                                                     out / "apple-build.log"))
             lock = Path(os.environ.get("APPLE_RELEASE_LOCK",
                                        str(Path.home() / "mojolearn-evidence" / "apple-release-build.lock")))
             try:
@@ -1649,9 +1711,13 @@ class Release:
         out.mkdir(parents=True, exist_ok=True)
         # (a status of an earlier start is never read as this one's)
         status_file.unlink(missing_ok=True)
+        # (audit w505a) APPLE_RELEASE_CHECK=0: the tool's own Mac GPU check is left out in a release; THE ONE METAL
+        # VERIFY of a freeze is smoke-macos's (metal_column) over the bytes the macOS wheel ships, which the tool's check
+        # of the unstripped bytes could never stand for (the pack strips and re-signs them)
         with open(out / "apple-build.log", "w") as log:
             subprocess.Popen(["bash", APPLE_BUILD, self.commit, str(out)], cwd=str(ROOT), stdout=log,
-                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
+                             env=dict(os.environ, APPLE_RELEASE_CHECK="0"))
         self.state["steps"]["build-macos"] = dict(st, apple_commit=self.commit)
         self.save()
         raise Owed("the Apple build of %s started in the background (%s; its log %s): rerun the release to read it" % (
@@ -2174,9 +2240,32 @@ class Release:
         run_id = str(mine[0]["databaseId"])
         if mine[0].get("status") != "completed":
             raise Owed("%s run %s is %s" % (TOOLBOX_WORKFLOW, run_id, mine[0].get("status")))
-        if mine[0].get("conclusion") != "success":
+        # (audit w505a) THE macOS LEGS: the workflow concludes success with its macOS jobs failed or never run
+        # (continue-on-error: Linux decides its row), and its toolbox then carries Linux only. The release never takes
+        # that by itself: a macOS job no hosted runner took is rerun (with its dependents; a few times), any other
+        # macOS failure FAILS the step, and only the orchestrator's --toolbox-linux-only accepts a Linux-only toolbox.
+        # A run that ended red only because no hosted runner took a macOS job is rerun the same way
+        mac, others = self.toolbox_macos(run_id)
+        green = mine[0].get("conclusion") == "success"
+        linux_only = bool(getattr(self.args, "toolbox_linux_only", False))
+        if not green and (others or not mac or not all(job[3] for job in mac)):
             raise Failed("%s run %s ended %s (gh run view %s --repo %s): a fix is a new freeze, or --redo toolbox" % (
                 TOOLBOX_WORKFLOW, run_id, mine[0].get("conclusion"), run_id, REPO))
+        if mac and (not linux_only or not green):
+            said = "; ".join("%s %s%s" % (name, concl, " (no hosted runner took it)" if cap else "")
+                             for _jid, name, concl, cap in mac)
+            reruns = int(st.get("reruns") or 0)
+            if all(job[3] for job in mac) and reruns < TOOLBOX_RERUNS:
+                first = sorted(mac, key=lambda j: (0 if j[1].startswith("mex") else 1, j[1]))[0]
+                run(["gh", "run", "rerun", run_id, "--job", str(first[0]), "--repo", REPO],
+                    logs / ("toolbox-rerun-%d.log" % (reruns + 1)))
+                self.state["steps"]["toolbox"] = dict(st, token=token, reruns=reruns + 1)
+                self.save()
+                raise Owed("%s run %s: %s; its macOS job %s rerun with its dependents (%d of %d): rerun the release "
+                           "to read it" % (TOOLBOX_WORKFLOW, run_id, said, first[1], reruns + 1, TOOLBOX_RERUNS))
+            raise Failed("%s run %s: %s: the toolbox would carry Linux only, which the release never takes by itself "
+                         "(--redo toolbox for a new run, or --toolbox-linux-only to accept Linux only, said in the "
+                         "record)" % (TOOLBOX_WORKFLOW, run_id, said))
         dest = self.rel / ("mltbx-result-" + run_id)
         if not dest.is_dir():
             with tempfile.TemporaryDirectory(dir=str(self.rel)) as folder:
@@ -2189,8 +2278,35 @@ class Release:
         rc, written = VT.write_install(self.repo, dest, job="gh-" + run_id, unit=VT.MLTBX)
         if rc != 0:
             raise Failed("the toolbox row of run %s (%s): %s" % (run_id, dest, written))
-        return "%s run %s green; the install row %s written (%s/%s)" % (TOOLBOX_WORKFLOW, run_id, VT.MLTBX,
-                                                                        LATEST_DIR, VT.INSTALL_TABLE)
+        return "%s run %s green%s; the install row %s written (%s/%s)" % (
+            TOOLBOX_WORKFLOW, run_id, (": LINUX ONLY, accepted by --toolbox-linux-only (macOS: %s)" % "; ".join(
+                "%s %s" % (name, concl) for _jid, name, concl, _cap in mac)) if mac else "", VT.MLTBX,
+            LATEST_DIR, VT.INSTALL_TABLE)
+
+    #: (audit w505a) GitHub's words on a job no hosted runner took (the free macOS label's capacity), in its annotation
+    RUNNER_CAPACITY_RE = re.compile(r"not acquired by Runner of type hosted", re.I)
+
+    def toolbox_macos(self, run_id):
+        """(audit w505a) The jobs of toolbox run RUN_ID's latest attempt that did not succeed: ([(job id, name,
+        conclusion, whether GitHub's annotation says no hosted runner took it)] of the macOS jobs (matrix arch maca64),
+        [names of every other job that neither succeeded nor was skipped])."""
+        doc = self.github("actions/runs/%s/jobs?per_page=100" % run_id)
+        out, others = [], []
+        for job in (doc.get("jobs") or []) if isinstance(doc, dict) else []:
+            if job.get("conclusion") == "success":
+                continue
+            if "maca64" not in (job.get("name") or ""):
+                if job.get("conclusion") != "skipped":
+                    others.append(job.get("name") or "?")
+                continue
+            try:
+                notes = self.github("check-runs/%s/annotations" % job.get("id"))
+            except Failed:
+                notes = []
+            cap = any(self.RUNNER_CAPACITY_RE.search(str(n.get("message") or "")) for n in notes or []
+                      if isinstance(n, dict))
+            out.append((job.get("id"), job.get("name") or "?", job.get("conclusion") or job.get("status") or "?", cap))
+        return out, others
 
     def gated_problems(self):
         """THE GATED BYTES (admit, lane w501): what makes the gates' evidence not the candidate's. Every Linux wheel
@@ -3185,7 +3301,11 @@ class Release:
         # Retrying record must not write the evidence or create the same tags again.
         receipt = self.state.get("tags_pushed", {})
         if receipt.get("commit") != self.commit or receipt.get("tag") != self.candidate_tag:
-            receipt = dict(commit=self.commit, tag=self.candidate_tag, summary=self.record_and_tag())
+            summary = self.record_and_tag()
+            # (audit w505a) the evidence commit (the frozen tree's HEAD right after record_and_tag committed and pushed
+            # it to the freeze branch): what move_main fast-forwards main to, also on a rerun
+            receipt = dict(commit=self.commit, tag=self.candidate_tag, summary=summary,
+                           evidence=self.repo_git("rev-parse", "HEAD"))
             self.state["tags_pushed"] = receipt
             self.save()
         rc = run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
@@ -3207,10 +3327,34 @@ class Release:
         branch = self.freeze_branch
         if moved.get("commit") == self.commit:
             return "main at %s (the evidence commit of %s)" % (moved.get("to", "?")[:12], branch)
-        tip = self.repo_git("rev-parse", "HEAD")
+        # (audit w505a) THE EVIDENCE COMMIT as the record step made it (its receipt), never the frozen tree's HEAD: a
+        # rerun of the record step after a refused fast-forward runs ensure_tree first, which finds the tree one commit
+        # past the frozen commit and moves it back, so HEAD would have pushed main to the frozen commit WITHOUT the
+        # evidence. A receipt without it (written before) takes the freeze branch's tip on origin. Either way the tip
+        # must descend from the frozen commit
+        tip = (self.state.get("tags_pushed") or {}).get("evidence") or ""
+        if not tip:
+            listed = git("ls-remote", "origin", "refs/heads/" + branch, check=False).split()
+            tip = listed[0] if listed else ""
+        if not re.fullmatch(r"[0-9a-f]{40}", tip) or subprocess.run(
+                ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", self.commit, tip]).returncode != 0:
+            raise Failed("main was NOT moved: the evidence commit of %s (%s) is not known or does not descend from the "
+                         "frozen %s" % (branch, tip[:12] or "none", self.commit[:12]))
         try:
             git("push", "-q", "origin", "%s:refs/heads/main" % tip)
         except subprocess.CalledProcessError as e:
+            # (audit w505a) after the hand merge this message asks for, origin's main HOLDS the evidence commit and a
+            # push of it would move main back (refused for ever): read origin's main and take that as moved
+            try:
+                git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+                held = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", tip,
+                                       "refs/remotes/origin/main"]).returncode == 0
+            except subprocess.CalledProcessError:
+                held = False
+            if held:
+                self.state["main_moved"] = dict(commit=self.commit, to=tip, at=now(), merged=True)
+                self.save()
+                return "main already holds the evidence commit %s of %s (merged by hand)" % (tip[:12], branch)
             raise Owed("published and tagged; main was NOT moved: the fast-forward of main to %s (%s) was refused (%s). "
                        "Merge %s into main by hand (never a force push), then rerun the record step" % (
                            tip[:12], branch, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-200:],
@@ -3225,7 +3369,8 @@ class Release:
         # the steps, at the one fixed directory, written only when the records still pass the ledger
         import release_evidence_set as ES
         # (lane w501) in THE FROZEN TREE, on the freeze branch: the evidence commit's parent is the frozen commit, and a
-        # commit on the release checkout's branch meanwhile changes nothing here; merge the branch into main after
+        # commit on the release checkout's branch meanwhile changes nothing here; step_record then fast-forwards main to
+        # this evidence commit (move_main)
         out = self.repo / ES.EVIDENCE_DIR
         try:
             manifest = ES.write_set(self.evidence_context(), self.repo)
@@ -3241,20 +3386,36 @@ class Release:
         # nothing staged fails): the commit is made only when something is staged
         if subprocess.run(["git", "-C", str(self.repo), "diff", "--cached", "--quiet"]).returncode != 0:
             self.repo_git("commit", "-q", "-m", "Release evidence for %s" % self.version)
-        if self.repo == ROOT:
-            git("push", "-q", "origin", "HEAD")
-        else:
-            self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)
+        try:
+            if self.repo == ROOT:
+                git("push", "-q", "origin", "HEAD")
+            else:
+                self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)
+        except subprocess.CalledProcessError as e:
+            # (audit w505a) was uncaught (a traceback); the retry keeps the tree with its evidence commit (ensure_tree
+            # evidence_on) and commits nothing new
+            raise Failed("the evidence commit was not pushed to %s: %s; retry the record step" % (
+                self.freeze_branch, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-300:]))
         # the release's tag and THE GO MODULE's (docs/release/GO.md: github.com/mojolearn/mojolearn/go/mojolearn lives
         # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen
         # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
         # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
         # or neither (never the release's tag without the module's)
         go_tag = go_module_tag(self.version)
-        git("tag", "v" + self.version, self.commit)
-        git("tag", go_tag, self.commit)
-        git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        return "evidence committed (%d items, branch %s: merge it into main); tagged v%s and %s at %s" % (
+        for t in ("v" + self.version, go_tag):
+            # (audit w505a) a retry after a failed push finds its own local tags: taken when they name the frozen
+            # commit (`git tag` refused them, uncaught); a tag of another commit is never moved
+            have = git("rev-parse", "-q", "--verify", "refs/tags/%s^{commit}" % t, check=False)
+            if have and have != git("rev-parse", self.commit + "^{commit}"):
+                raise Failed("the tag %s exists at %s, not the frozen %s: never moved" % (t, have[:12], self.commit[:12]))
+            if not have:
+                git("tag", t, self.commit)
+        try:
+            git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
+        except subprocess.CalledProcessError as e:
+            raise Failed("the tags v%s and %s were not pushed: %s; retry the record step" % (
+                self.version, go_tag, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-300:]))
+        return "evidence committed (%d items, branch %s); tagged v%s and %s at %s" % (
             len(manifest["items"]), self.freeze_branch, self.version, go_tag, self.commit[:12])
 
     def evidence_context(self):
@@ -3524,6 +3685,10 @@ def main(argv=None):
     ap.add_argument("--fast-pass", action="store_true",
                     help="before the freeze, run the fast checks on the NVIDIA pod and the AMD droplet that are up "
                          "(tools/ops/fast_pass.sh; rents nothing): a fast failure stops the freeze")
+    # (audit w505a) the orchestrator's explicit word to take a toolbox whose macOS jobs did not pass (Linux only)
+    ap.add_argument("--toolbox-linux-only", action="store_true",
+                    help="accept a MATLAB toolbox run whose macOS jobs failed or were never run (the toolbox then "
+                         "carries Linux only; said in the toolbox step's record)")
     args = ap.parse_args(argv)
     if not VERSION_RE.match(args.version):
         ap.error("version must look like 0.9.2 (or 0.9.2a1)")

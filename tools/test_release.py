@@ -1968,6 +1968,19 @@ def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_pat
     REAL_ENSURE_TREE(r)
     assert (tree / "tools" / "x.sh").read_text() == "one\n"
     assert "install rows" in (tree / RC.LATEST_DIR / "verdicts.tsv").read_text()
+    # (audit w505a) the record step's evidence commit on this freeze's tree (a record retried after its commit) is
+    # kept: never moved back to the frozen commit and reseeded, which dropped the admitted columns from the table
+    put(tree / RC.LATEST_DIR / "verdicts.tsv", "# + the admitted columns\n")
+    put(tree / "bench" / "results" / "release_evidence" / "manifest.json", "{}\n")
+    gt = ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(gt + ["add", "-A", RC.LATEST_DIR, "bench"], check=True, capture_output=True)
+    subprocess.run(gt + ["commit", "-q", "-m", "Release evidence"], check=True, capture_output=True)
+    evidence_commit = r.repo_git("rev-parse", "HEAD")
+    assert evidence_commit != frozen
+    assert REAL_ENSURE_TREE(r) == tree and r.repo_git("rev-parse", "HEAD") == evidence_commit
+    assert "admitted columns" in (tree / RC.LATEST_DIR / "verdicts.tsv").read_text()
+    assert RC.Release.evidence_on(tree, frozen, evidence_commit) is True
+    assert RC.Release.evidence_on(tree, frozen, later) is False                # a commit of other files: not evidence
     # (audit w501a) the old freeze's install rows (a GPU gate's linked rows among them) go with the tree to the next
     # freeze, judged there by their keys; whatever else the old freeze left untracked goes
     put(tree / RC.LATEST_DIR / RC.VT.INSTALL_TABLE, "# install rows of %s\n" % frozen)
@@ -2351,11 +2364,14 @@ def test_the_gate_env_and_the_fast_carry_need_the_passs_library_store_keys(tmp_p
     assert words["CORE_COLUMNS"] == "cuda,ptx" and words["CAPI_INSTALL_LINKED"] == "1"
     assert words["CAPI_FAST_CHECKS"] == COMMIT and words["CAPI_FAST_CARRY"] == "0"
     assert r.fast_carry_ok("nvidia").startswith("no green fast pass of %s" % COMMIT[:12])
-    keys = {"libmojolearn_core_sm_80_fast.so": "k80", "libmojolearn_core.so": "khost"}
+    keys = {"sm_80/front": "k80", "sm_80/linear": "k80l", "host/front": "khost", "host/linear": "khl"}
     r.state["fast_pass"] = dict(commit=COMMIT, status="green", store_keys={"sm_80": dict(keys)})
     assert "are not known for the release build" in r.fast_carry_ok("nvidia")
-    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"libmojolearn_core.so": "other"})}
-    assert "not the pass's (libmojolearn_core.so)" in r.fast_carry_ok("nvidia")
+    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"host/front": "other"})}
+    assert "not the pass's (host/front)" in r.fast_carry_ok("nvidia")
+    # (audit w505a) a moved FAST library unit with the CPU library unchanged refuses the carry too
+    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"sm_80/linear": "other"})}
+    assert "not the pass's (sm_80/linear)" in r.fast_carry_ok("nvidia")
     r.state["release_store_keys"] = {"sm_80": dict(keys)}
     assert r.fast_carry_ok("nvidia") == "" and r.fast_carry_ok("amd").startswith("the store keys of gfx942")
     r.state["fast_pass"]["commit"] = "d" * 40                                # a pass of another commit
@@ -2376,6 +2392,17 @@ def test_the_gate_env_and_the_fast_carry_need_the_passs_library_store_keys(tmp_p
     assert 'NC_CARRY="${CAPI_FAST_CARRY:-1}"' in gate_job
     central = (RC.ROOT / "tools" / "nvidia_central.sh").read_text()
     assert central.index('*" CAPI_FAST_CARRY=0 "*)') < central.index('*" CAPI_FAST_CHECKS="*)')
+
+
+def test_the_gate_box_names_its_gpu_driver_on_both_vendors(tmp_path):
+    # (audit w505a) the one-driver rule of a gate with no job compares the words of box.txt: the driver is in them on
+    # NVIDIA (nvidia-smi driver_version) and on AMD (rocm-smi --showdriverversion; --showproductname names none)
+    job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert "nvidia-smi --query-gpu=name,driver_version" in job and "rocm-smi --showdriverversion" in job
+    one = put(tmp_path / "a" / "box.txt", "GPU[0] : Card Series: AMD Instinct MI300X\nDriver version: 6.8.5\nhost a\n")
+    two = put(tmp_path / "b" / "box.txt", "GPU[0] : Card Series: AMD Instinct MI300X\nDriver version: 6.10.1\nhost b\n")
+    assert RC.Release.gate_gpu(one.parent) != RC.Release.gate_gpu(two.parent)
+    assert "6.8.5" in RC.Release.gate_gpu(one.parent) and "host" not in RC.Release.gate_gpu(one.parent)
 
 
 def test_a_gate_whose_carried_parts_ran_on_two_drivers_runs_every_part(tmp_path, monkeypatch):
@@ -2426,6 +2453,10 @@ def test_the_apple_build_runs_in_the_background_and_is_read_by_its_status(tmp_pa
     with pytest.raises(RC.Owed, match="started in the background"):
         r.apple_libs()
     assert started[0][0] == ["bash", RC.APPLE_BUILD, COMMIT, str(out)] and started[0][1]["start_new_session"]
+    # (audit w505a) the tool's own Mac GPU check is left out: the one Metal verify is smoke-macos's (shipped bytes)
+    assert started[0][1]["env"]["APPLE_RELEASE_CHECK"] == "0"
+    tool = (RC.ROOT / RC.APPLE_BUILD).read_text()
+    assert '[ "$t $m" = "metal identical" ] && [ "${APPLE_RELEASE_CHECK:-1}" = 0 ]' in tool
     assert r.state["steps"]["build-macos"]["apple_commit"] == COMMIT and "apple_commit" in RC.KEPT
     lock.mkdir()
     (lock / "pid").write_text(str(os.getpid()))
@@ -2446,6 +2477,13 @@ def test_the_apple_build_runs_in_the_background_and_is_read_by_its_status(tmp_pa
     assert r.apple_libs() == str(libs) and len(started) == 1                # read, never started twice
     (out / "status").write_text("done %s 10:00Z: %s\n" % ("d" * 12, libs))   # another commit's: not this one's
     with pytest.raises(RC.Failed, match="stopped without a status"):
+        r.apple_libs()
+    # (audit w505a) refused at its start by another Apple build's lock (no status written): never read as running
+    (out / "status").unlink()
+    (out / "apple-build.log").write_text("apple_release_build: another Apple build (pid %d) holds %s: one heavy job "
+                                         "at a time on this Mac\n" % (os.getpid(), lock))
+    (lock / "pid").write_text(str(os.getpid()))
+    with pytest.raises(RC.Failed, match="did not start: another Apple build .* held the lock"):
         r.apple_libs()
 
 
@@ -2479,6 +2517,13 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
     assert dispatch[dispatch.index("--ref") + 1] == r.gate_tag and "tag=" + r.gate_tag in dispatch
     assert "token=" + token in dispatch and "trial=true" not in dispatch
     title = "matlab-toolbox %s R2024b %s" % (r.gate_tag, token)
+    # (audit w505a) the run's jobs: every macOS leg passed
+    jobs = [dict(id=1, name="mex and tests (glnxa64)", conclusion="success"),
+            dict(id=2, name="mex and tests (maca64)", conclusion="success"),
+            dict(id=3, name="install into a clean MATLAB (maca64)", conclusion="success")]
+    notes = {}
+    r.github = lambda endpoint, *a: ({"jobs": jobs} if endpoint.startswith("actions/runs/77/jobs")
+                                     else notes.get(endpoint, []))
     for runs, raises, match in (
             ([], RC.Owed, "is not listed yet"),
             ([dict(databaseId=70, displayTitle="matlab-toolbox %s R2024b other0000000" % r.gate_tag,
@@ -2493,25 +2538,77 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
             r.step_toolbox()
     assert sum(c[:3] == ["gh", "workflow", "run"] for c in calls) == 1   # dispatched once
     listed.append([dict(databaseId=77, displayTitle=title, status="completed", conclusion="success")])
-    assert "run 77 green" in r.step_toolbox()
+    assert "run 77 green;" in r.step_toolbox()
     assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
-    assert "token" in RC.KEPT
+    assert "token" in RC.KEPT and "reruns" in RC.KEPT
+    # (audit w505a) A macOS JOB NO HOSTED RUNNER TOOK is rerun (with its dependents), never taken as a Linux-only
+    # toolbox; after TOOLBOX_RERUNS reruns, or for any other macOS failure, the step FAILS; --toolbox-linux-only accepts
+    written.clear()
+    jobs[1] = dict(id=2, name="mex and tests (maca64)", conclusion="cancelled")
+    jobs[2] = dict(id=3, name="install into a clean MATLAB (maca64)", conclusion="skipped")
+    notes["check-runs/2/annotations"] = [dict(message="The job was not acquired by Runner of type hosted even after "
+                                                      "multiple attempts")]
+    notes["check-runs/3/annotations"] = [dict(message="The job was not acquired by Runner of type hosted")]
+    for n in range(1, RC.TOOLBOX_RERUNS + 1):
+        with pytest.raises(RC.Owed, match=r"macOS job mex and tests \(maca64\) rerun with its dependents \(%d of" % n):
+            r.step_toolbox()
+        assert calls[-1][:4] == ["gh", "run", "rerun", "77"] and calls[-1][calls[-1].index("--job") + 1] == "2"
+        r.state["steps"]["toolbox"] = dict(r.state["steps"]["toolbox"])     # (go() keeps the KEPT keys)
+    with pytest.raises(RC.Failed, match="would carry Linux only.*--toolbox-linux-only"):
+        r.step_toolbox()
+    assert written == []
+    notes.clear()                                                         # a macOS failure of its own: no rerun
+    r.state["steps"]["toolbox"]["reruns"] = 0
+    n = len(calls)
+    with pytest.raises(RC.Failed, match=r"mex and tests \(maca64\) cancelled.*Linux only"):
+        r.step_toolbox()
+    assert not any(c[:3] == ["gh", "run", "rerun"] for c in calls[n:])
+    r.args.toolbox_linux_only = True
+    assert "LINUX ONLY, accepted by --toolbox-linux-only" in r.step_toolbox()
+    assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
+    # a run that ended RED only because no hosted runner took its macOS job is rerun (even with the flag: a red run
+    # is never published); a red Linux job fails it
+    listed.append([dict(databaseId=77, displayTitle=title, status="completed", conclusion="failure")])
+    notes["check-runs/2/annotations"] = [dict(message="The job was not acquired by Runner of type hosted")]
+    notes["check-runs/3/annotations"] = [dict(message="The job was not acquired by Runner of type hosted")]
+    with pytest.raises(RC.Owed, match=r"rerun with its dependents \(1 of"):
+        r.step_toolbox()
+    jobs[0] = dict(id=1, name="mex and tests (glnxa64)", conclusion="failure")
+    with pytest.raises(RC.Failed, match="run 77 ended failure"):
+        r.step_toolbox()
 
 
 def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch):
     import subprocess
     r = _release(tmp_path, monkeypatch, publish="pypi")
     r.state["commit"] = COMMIT
-    r.repo_git = lambda *a, **k: "e" * 40
-    pushes, refuse = [], []
+    # (audit w505a) the frozen tree's HEAD is NOT what main moves to: a rerun's ensure_tree moves the tree back to the
+    # frozen commit; main goes to the evidence commit the record step's receipt names
+    r.repo_git = lambda *a, **k: COMMIT
+    pushes, refuse, ancestry = [], [], []
 
     def fake_git(*a, check=True):
         if a[:1] == ("push",):
             pushes.append(a)
             if refuse:
                 raise subprocess.CalledProcessError(1, "git", stderr=" ! [rejected] main (non-fast-forward)")
+        if a[:1] == ("ls-remote",):
+            return "%s\trefs/heads/%s" % ("f" * 40, r.freeze_branch)
         return ""
     monkeypatch.setattr(RC, "git", fake_git)
+    real_run = subprocess.run
+    held = []      # origin's main holds the evidence commit (merged by hand)
+    monkeypatch.setattr(RC.subprocess, "run", lambda cmd, *a, **k: ancestry.append(cmd) or argparse.Namespace(
+        returncode=0 if cmd[-1] != "refs/remotes/origin/main" or held else 1) if "merge-base" in cmd
+        else real_run(cmd, *a, **k))
+    with pytest.raises(RC.Failed, match="main was NOT moved"):            # no receipt, no remote tip: nothing moves
+        monkeypatch.setattr(RC, "git", lambda *a, check=True: "")
+        r.move_main()
+    monkeypatch.setattr(RC, "git", fake_git)
+    assert r.move_main().startswith("main fast-forwarded to ffffffffffff")   # the freeze branch's tip on origin
+    assert ancestry[-1][-2:] == [COMMIT, "f" * 40]
+    r.state.pop("main_moved")
+    r.state["tags_pushed"] = dict(commit=COMMIT, tag=r.candidate_tag, summary="s", evidence="e" * 40)
     refuse.append(1)
     with pytest.raises(RC.Owed, match=r"main was NOT moved.*non-fast-forward.*never a force push"):
         r.move_main()
@@ -2522,9 +2619,16 @@ def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch
     assert all("--force" not in p and "-f" not in p and not any(str(w).startswith("+") for w in p) for p in pushes)
     n = len(pushes)
     assert "main at eeeeeeeeeeee" in r.move_main() and len(pushes) == n     # recorded: never pushed again
+    # (audit w505a) the hand merge the refusal asks for: origin's main then holds the evidence commit, a push of it
+    # is refused (it would move main back), and the step takes main as moved instead of staying owed for ever
+    r.state.pop("main_moved")
+    refuse.append(1)
+    held.append(1)
+    assert r.move_main().startswith("main already holds the evidence commit eeeeeeeeeeee")
+    assert r.state["main_moved"]["merged"] is True
     # nothing else in the tool moves main
     src = (TOOLS / "release_capi.py").read_text()
-    assert src.count("refs/heads/main") == 1 and src.index("refs/heads/main") > src.index("    def move_main(self):")
+    assert src.count(':refs/heads/main"') == 1 and src.index(':refs/heads/main"') > src.index("    def move_main(self):")
     assert "self.move_main()" in inspect_source(RC.Release.step_record)
 
 
@@ -2602,14 +2706,26 @@ def test_the_fast_pass_runs_before_the_freeze_on_the_release_runs_cpu_job(tmp_pa
     home = tmp_path / "fast-pass-home"
     monkeypatch.setenv("MOJOLEARN_FAST_PASS_HOME", str(home))
     fc = home / COMMIT[:12] / "cpu-cpuchk-42" / "box-out" / "fast-checks"
-    put(fc / "fast-lib-sm_80.store-keys-sm_80.json", {"libmojolearn_core_sm_80_fast.so": {"key": "k80", "fields": {}}})
-    put(fc / "fast-lib-sm_80.store-keys-host.json", {"libmojolearn_core.so": {"key": "kh", "fields": {}}})
+    # (`unit_store.py keys --json` names the libraries "front" and the units in BOTH files: audit w505a)
+    put(fc / "fast-lib-sm_80.store-keys-sm_80.json", {"front": {"key": "k80", "fields": {}},
+                                                      "linear": {"key": "k80l", "fields": {}}})
+    put(fc / "fast-lib-sm_80.store-keys-host.json", {"front": {"key": "kh", "fields": {}},
+                                                     "linear": {"key": "khl", "fields": {}}})
     line = r.step_fast_pass()
     assert line.startswith("green at cccccccccccc: amd checks: 2") and r.state["fast_pass"]["status"] == "green"
-    assert r.state["fast_pass"]["store_keys"] == {"sm_80": {"libmojolearn_core_sm_80_fast.so": "k80",
-                                                            "libmojolearn_core.so": "kh"}}
+    assert r.state["fast_pass"]["store_keys"] == {"sm_80": {"sm_80/front": "k80", "sm_80/linear": "k80l",
+                                                            "host/front": "kh", "host/linear": "khl"}}
     n = len(calls)
     assert r.step_fast_pass() == line and len(calls) == n                  # green: nothing run again
+    # (audit w505a) --redo fast-pass submits the pass again (once per run), never re-reads the old jobs
+    r.args.redo = "fast-pass"
+    with pytest.raises(RC.Owed, match="the fast pass of cccccccccccc submitted"):
+        r.step_fast_pass()
+    assert sum(c[2] == "submit" for c in calls[n:]) == 2
+    m = len(calls)
+    assert r.step_fast_pass().startswith("green at")                       # the same run reads, never resubmits
+    assert not any(c[2] == "submit" for c in calls[m:])
+    r.args.redo = ""
     # the release run of a fast pass is submitted with --fast-pass
     assert '(["--fast-pass"] if self.fast_pass_asked else [])' in inspect_source(RC.Release.release_tier)
 
@@ -2641,13 +2757,13 @@ def test_the_release_build_keeps_each_fast_targets_program_keys_and_library_stor
         put(made / n, n)
     put(made / RC.FAST_SUMS, "".join("%s  %s\n" % (RC.sha256(made / n), n) for n in names))
     put(made / "sm_80" / "logs" / "set-key.json", {"checks": {"t": "p1"}, "names": ["t"]})
-    put(made / "store-keys-sm_80.json", {"libmojolearn_core_sm_80_fast.so": {"key": "k80", "fields": {}}})
-    put(made / "store-keys-host.json", {"libmojolearn_core.so": {"key": "kh", "fields": {}}})
+    put(made / "store-keys-sm_80.json", {"front": {"key": "k80", "fields": {}}})
+    put(made / "store-keys-host.json", {"front": {"key": "kh", "fields": {}}})
     line = r.release_fast("cpc1-1", tmp_path / "fetched")
     assert "program keys of sm_80" in line and "library store keys of sm_80" in line
     assert r.state["fast_programs"] == {"sm_80": {"checks": {"t": "p1"}, "names": ["t"]}}
-    assert r.state["release_store_keys"] == {"sm_80": {"libmojolearn_core_sm_80_fast.so": "k80",
-                                                       "libmojolearn_core.so": "kh"}}
+    # (audit w505a) both libraries' "front" kept apart: neither overwrites the other
+    assert r.state["release_store_keys"] == {"sm_80": {"sm_80/front": "k80", "host/front": "kh"}}
     job = (RC.ROOT / "tools" / "ops" / "capi_release_build_job.sh").read_text()
     assert 'unit_store.py keys --target "$km" --mode "$skm" --json "$RES/fast-checks/store-keys-$km.json"' in job
     assert "'fast-checks/store-keys-*.json'" in job
