@@ -63,6 +63,14 @@ IFS=, read -ra CS <<< "$COLUMNS"
 for c in "${CS[@]}"; do case "$c" in *_fast) cols+=(--import-column "$c") ;; *) cols+=(--column "$c") ;; esac; done
 PY=$(command -v python3)
 [ -x "$TREE/.pixi/envs/default/bin/python3" ] && PY="$TREE/.pixi/envs/default/bin/python3"
+# the smoke's venv (tools/ops/capi_wheel.py venv: `$PY -m venv`) needs the venv module, which Ubuntu ships apart
+# (python3-venv): the 0.9.1 AMD gate's smoke failed on `python3 -m venv` with a traceback. Said in one line here; the
+# droplet installs it (tools/do_amd_steward.sh box_packages, at `up` and every `update`)
+if [ "$fail" = 0 ] && ! "$PY" -c 'import ensurepip, venv' > /dev/null 2>&1; then
+    say "$PY has no venv module (ensurepip): install python3-venv on this box (tools/do_amd_steward.sh update does on the AMD droplet)"
+    echo "result: red: $PY has no venv module: install python3-venv" > "$RES/smoke.log"
+    fail=1
+fi
 if [ "$fail" = 0 ]; then
     extra=(--verify-must-pass); [ "$VERIFY" = full ] && extra+=(--full)
     # the library choice with no MOJOLEARN_LIB_NAME (adapters/select/mojolearn_select.c): this box's GPU library
