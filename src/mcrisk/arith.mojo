@@ -18,6 +18,12 @@ from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_mul, identical_sqrt, identical_ndtr,
     identical_ndtri, identical_pow, _cephes_erfcf_ge1,
 )
+from checks.mode_policy import FAST_BUILD, ROW_VENDOR_MATH
+
+# The `fast` vendor-math route of `mc_expm1` and `mc_log1p` (lane w493, 2026-12-18): the series forms of the
+# fast-only mcrisk/arith_fast.mojo. False in every `identical` build (FAST_BUILD; tools/ops/fast_only_lint.py row
+# MC_FAST_SERIES), so those builds take the Kahan bodies below and never read the fast-only file.
+comptime MC_FAST_SERIES = FAST_BUILD and ROW_VENDOR_MATH
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
@@ -63,6 +69,13 @@ def mc_exp(x: Float32) -> Float32:
 def mc_expm1(x: Float32) -> Float32:
     """e^x - 1 without the cancellation of `mc_exp(x) - 1` near x = 0 (Kahan's form): u = e^x; x when u == 1, -1
     when u - 1 == -1, else (u - 1) x / log(u). An overflowed exp (+inf) or a NaN x returns u itself."""
+    comptime if MC_FAST_SERIES:
+        # `fast` vendor math (lane w493, 2026-12-18): the vendor log near 1 can be absolute-accurate only
+        # (NVIDIA lg2.approx), which Kahan's correction divides by |x|; the fast-only series form instead
+        # (mcrisk/arith_fast.mojo). False in every `identical` build: the body below is the `identical` one.
+        from mcrisk.arith_fast import mc_expm1_fast
+
+        return mc_expm1_fast(x)
     var u = mc_exp(x)
     if not (u - u == Float32(0)):
         return u
@@ -83,6 +96,11 @@ def mc_log(x: Float32) -> Float32:
 def mc_log1p(x: Float32) -> Float32:
     """log(1 + x) without the cancellation of `mc_log(1 + x)` near x = 0 (Kahan's form, the companion of
     `mc_expm1`): u = 1 + x; x when u == 1, else log(u) x / (u - 1). x = -1 gives -inf, below it NaN (as log)."""
+    comptime if MC_FAST_SERIES:
+        # `fast` vendor math (lane w493): `mc_expm1`'s reason; the fast-only atanh series (mcrisk/arith_fast.mojo).
+        from mcrisk.arith_fast import mc_log1p_fast
+
+        return mc_log1p_fast(x)
     var u = mc_a(Float32(1), x)
     if u == Float32(1):
         return ftz(x)

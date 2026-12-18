@@ -189,6 +189,8 @@ CONDITIONS = [
     # lane w491 (2026-12-18): Nystroem's fp32 products on a TF32 column, and the MAX convolution's cuDNN probe
     *_derived("NYS_FAST_FP32_PRODUCTS", "kernel_methods/estimator.mojo"),
     *_derived("CNN_FAST_MAX_CONV", "x_cnn/max_conv_arm.mojo"),
+    # lane w493 (2026-12-18): the Monte Carlo family's expm1 / log1p series under vendor math
+    *_derived("MC_FAST_SERIES", "mcrisk/arith.mojo", "mcrisk/arith_fast.mojo"),
 ]
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
