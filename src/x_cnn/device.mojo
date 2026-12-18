@@ -2689,7 +2689,10 @@ def _max_conv_relu_on_device(
     (returns False). Every other call is `_conv_relu_on_device` unchanged. Per call on the arm: one NCHW ->
     NHWC launch, MAX's launches, the bias / layout launch; no wait, no allocation once the slots have grown."""
     comptime if CNN_FAST_MAX_CONV:
-        if rows > 0 and OC > 0 and N > 0 and (not need_cols or ni12_implicit_layer(OC, ckk)):
+        # lane w491 (2026-12-18): MAX's convolution is cuDNN on sm_80 / sm_89 and aborts the process where cuDNN
+        # is not loadable; then our kernels below (x_cnn/max_conv_backend_fast.mojo, one probe per process)
+        from x_cnn.max_conv_backend_fast import max_conv_backend_available
+        if rows > 0 and OC > 0 and N > 0 and (not need_cols or ni12_implicit_layer(OC, ckk)) and max_conv_backend_available():
             var H = Int(prm[CP_H]); var W = Int(prm[CP_W])
             var xt = ws(ctx, MAX_CONV_XT_SLOT, N * C * H * W)
             var yt = ws(ctx, MAX_CONV_Y_SLOT, rows * OC)
