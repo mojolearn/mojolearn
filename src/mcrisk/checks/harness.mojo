@@ -17,8 +17,13 @@ def mc_require(suite: String, ok: Bool, message: String) raises:
 
 
 def mc_close(suite: String, name: String, got: Float64, want: Float64, abs_tol: Float64, rel_tol: Float64) raises:
-    if not (abs(got - want) <= abs_tol + rel_tol * abs(want)):
-        mc_fail(suite, name + ": got " + String(got) + ", want " + String(want))
+    var bound = abs_tol + rel_tol * abs(want)
+    if not (abs(got - want) <= bound):
+        # the measured difference and the bound it broke, on the failure line itself (lane w503, 2026-12-18: the 0.9.1
+        # fast gate's report named neither)
+        mc_fail(suite, name + ": got " + String(got) + ", want " + String(want) + " (|got - want| "
+                + String(abs(got - want)) + " above the bound " + String(bound) + " = abs " + String(abs_tol)
+                + " + rel " + String(rel_tol) + " x |want|)")
 
 
 def mc_same_words(suite: String, name: String, a: List[Float32], b: List[Float32]) raises:
