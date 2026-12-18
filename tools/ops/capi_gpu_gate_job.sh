@@ -204,10 +204,14 @@ if [ -n "${CAPI_FAST_CHECKS:-}" ]; then
     elif ! FAST_RED=$(fast_programs "$ftarget" "$RES.work/fast-bin"); then
         :   # (its words are the reason)
     else
-        # (lane w505) CAPI_FAST_CARRY=0 (tools/release_capi.py: the pre-freeze pass's library bytes are not shown to be
-        # the release build's): no row is carried into this run, every planned fast check runs (NC_CARRY=0)
+        # THE ROWS A GATE MAY CARRY (lane w506, 2026-12-18; tools/release_fast_rows.py). The gate runs beside the bytes
+        # that ship, so a row counts here only when it ran beside these very bytes: the one table this run starts from
+        # is the seed tools/release_capi.py staged (NC_FAST_TABLE_SEED: the rows of an earlier gate of this version
+        # over byte-identical libraries, on this GPU model). Never the box's own table (NC_TABLE_HOME is this job's
+        # own empty directory: a pre-freeze pass on this box ran beside other bytes at the same row keys) and never
+        # the repository's copy (NC_FROM_REPO=0). CAPI_FAST_CARRY=0 (no seed): every planned fast check runs
         env NC_MODE=fast NC_LIB_TARGET="$ftarget" NC_TREE="$TREE" NC_EXPECT_COMMIT="$CAPI_FAST_CHECKS" \
-            NC_CARRY="${CAPI_FAST_CARRY:-1}" \
+            NC_CARRY="${CAPI_FAST_CARRY:-0}" NC_TABLE_HOME="$RES.work/fast-tables" NC_FROM_REPO=0 \
             NC_TS_LIB_COMMIT="$CAPI_FAST_CHECKS" NC_LINK_BUILD_LIB=0 MOJOLEARN_LIB_DIR="$RES.work/fast-lib" \
             NC_PROGRAMS="$RES.work/fast-bin" NC_FAST_LIST="$RES.work/fast-bin/fast-run.txt" \
             NC_BIN_DIR="$RES.work/fast-none" MOJOLEARN_RESULTS_DIR="$RES/fast-checks" \
@@ -217,7 +221,7 @@ if [ -n "${CAPI_FAST_CHECKS:-}" ]; then
         [ "$frc" = 0 ] || FAST_RED="$(sed -n 3p "$RES/fast-checks/SUMMARY.md" 2> /dev/null) $(grep -m 4 '^## ' "$RES/fast-checks/REPORT.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-400) (rc $frc; fast-checks.log)"
     fi
     [ -z "$FAST_RED" ] || { FAST_RESULT="red: $FAST_RED"; fail=1; }
-    rm -rf "$RES.work/fast-lib" "$RES.work/fast-bin" "$RES.work/fast-none" "$RES.work/fast-checks-$ftarget.tar.gz"
+    rm -rf "$RES.work/fast-lib" "$RES.work/fast-bin" "$RES.work/fast-none" "$RES.work/fast-tables" "$RES.work/fast-checks-$ftarget.tar.gz"
 fi
 printf '%s\n' 'fast-checks.log' 'fast-unpack.log' 'fast-checks/SUMMARY.md' 'fast-checks/REPORT.txt' \
     'fast-checks/planned.txt' 'fast-checks/source-commit.txt' 'fast-checks/tiers/*' 'fast-checks/verdict-table/*' \

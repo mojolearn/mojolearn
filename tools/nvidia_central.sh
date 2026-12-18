@@ -549,7 +549,7 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         case "$jobenv " in
             *" CAPI_FAST_CARRY=0 "*) say "evidence table of sm_80_fast: not staged (CAPI_FAST_CARRY=0: the gate's fast checks carry no row)" >&2 ;;
             *" CAPI_FAST_CHECKS="*)
-                fsrc=$NVC_HOME/tables/sm_80_fast
+                fsrc=${NVC_FAST_SEED:-$NVC_HOME/tables/sm_80_fast}
                 if [ -f "$fsrc/table/verdicts.tsv" ]; then
                     fseed=$BP_BOX_ROOT/jobs/$BP_TAG/fast-table-seed
                     if COPYFILE_DISABLE=1 tar -C "$fsrc" -czf - table | BOX_TIMEOUT=300 box "mkdir -p $(sq "$fseed") && tar -C $(sq "$fseed") -xzf -"; then

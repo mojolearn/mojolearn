@@ -357,6 +357,7 @@ import check_versions as CV  # noqa: E402  (the version in Cargo's form: the cra
 import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
+import release_fast_rows as FR  # noqa: E402  (lane w506: a gate's fast rows kept per check; tools/ is on sys.path)
 COLUMN_JOB = "tools/release_core_columns.py"
 #: (lane w501) the gate job alone: submitted when every column of the vendor is carried and some other part runs
 GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
@@ -404,8 +405,7 @@ PRE_FREEZE = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit"
 #: writes them into the evidence set's manifest; "fast_tables": the sha256 of each fast table this freeze's gate wrote
 #: or carried, the only tables the gate counts: lane w505)
 PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "manifest_sha256", "keys_bundle_sha256",
-              "native_sha256", "macos_libs", "tree_commit", "carried", "fast_tables", "fast_programs",
-              "release_store_keys")
+              "native_sha256", "macos_libs", "tree_commit", "carried", "fast_tables", "fast_programs")
 #: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
 #: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
 #: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it
@@ -443,6 +443,39 @@ TOOLBOX_RERUNS = 3
 #: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
 #: background; its out directory holds status, builds.txt and macos-libs.txt
 APPLE_BUILD = "tools/ops/apple_release_build.sh"
+
+
+def files_map(root, paths):
+    """{path: sha256} of the files files_digest hashes ("-" for a missing one): what a carried part keeps of its runner,
+    so a later freeze can name the file that moved (inputs_changed; lane w506)."""
+    root = Path(root)
+    files = set()
+    for p in paths:
+        if p.endswith("/"):
+            files.update(f for f in (root / p).rglob("*") if f.is_file() and "__pycache__" not in f.parts
+                         and f.suffix != ".pyc")
+        else:
+            files.add(root / p)
+    return {f.relative_to(root).as_posix(): (sha256(f) if f.is_file() else "-") for f in sorted(files)}
+
+
+def inputs_changed(then, now_inputs):
+    """": <what moved>" between the inputs a carried part ran over (THEN) and this freeze's (NOW_INPUTS), "" when either
+    is not known: the library files whose bytes differ (shipped bytes, by file), the runner files, the verify harness,
+    the wheels' manifests, the version. The exact reason a result is not reused (lane w506)."""
+    if not isinstance(then, dict) or not isinstance(now_inputs, dict):
+        return ""
+    said = []
+    for field, word in (("libraries", "library files"), ("runner_files", "runner files")):
+        a, b = then.get(field) or {}, now_inputs.get(field) or {}
+        moved = sorted(n for n in set(a) | set(b) if a.get(n) != b.get(n))
+        if moved:
+            said.append("%d %s (%s%s)" % (len(moved), word, ", ".join(moved[:4]), ", ..." if len(moved) > 4 else ""))
+    for field, word in (("harness", "the verify harness"), ("manifests", "the wheels' columns.json or units.json rows"),
+                        ("version", "the version")):
+        if then.get(field) != now_inputs.get(field):
+            said.append(word)
+    return ": " + "; ".join(said) if said else ""
 
 
 def files_digest(root, paths):
@@ -491,7 +524,27 @@ class Owed(Exception):
 
 
 class Failed(Exception):
-    pass
+    """The step failed. KIND (lane w506; tools/release_status.py KINDS): what failed, so the next action is clear:
+    `product` (what ships misbehaves: a verify column, an installed smoke, an install row), `test` (a check is red:
+    read its first line to see whether the check or the code is wrong), `compilation`, `infrastructure` (a machine, a
+    network or GitHub did not do its part: the inputs are unchanged, so `--retry <step>` runs it again and nothing is
+    re-frozen), `dependency` (a tool this machine lacks). Left empty, tools/release_status.py reads it from the words."""
+
+    def __init__(self, message, kind=""):
+        super().__init__(message)
+        self.kind = kind
+
+
+def kind_of_gate(words):
+    """The KIND of a red GPU gate job from its result line (tools/ops/capi_gpu_gate_job.sh names the red part first)."""
+    words = words or ""
+    if "the downloads" in words or not words:
+        return "infrastructure"
+    if "has no venv module" in words:
+        return "dependency"
+    if "the fast checks" in words:
+        return "test"
+    return "product"
 
 
 def now():
@@ -861,7 +914,8 @@ class Release:
         if entry.get("version") != self.version:
             return None, "the green %s is of %s, not %s" % (name, entry.get("version"), self.version)
         if entry.get("key") != key:
-            return None, "its inputs changed since the green run at %s" % str(entry.get("commit"))[:12]
+            return None, "its inputs changed since the green run at %s%s" % (
+                str(entry.get("commit"))[:12], inputs_changed(entry.get("inputs"), self.__dict__.get("_key_inputs", {}).get(key)))
         # (audit w501a) the kept evidence is still the bytes that were kept: a pointer to a deleted or edited file is
         # refused (the part runs)
         for f in ("report", "record", "table"):
@@ -883,7 +937,7 @@ class Release:
         if kind == "column":
             src = COLUMNS.get(what, ("", ""))[0]
             return src[len("gate-"):] if src.startswith("gate-") else None
-        return what if kind in ("smoke", "fast", "linked") and what in GATE_GPU else None
+        return what if kind in ("smoke", "fast", "linked", "fastrows") and what in GATE_GPU else None
 
     @staticmethod
     def kept_sha(path):
@@ -899,7 +953,15 @@ class Release:
         as its own; carried and admit re-hash them), with the commit, the box tag and the GPU it ran on."""
         if not key:
             return
+        if name.startswith("column:") and key not in self.__dict__.get("_key_inputs", {}):
+            try:
+                self.column_key(name.split(":", 1)[1])   # (computed in this run too: what the key is made of is kept)
+            except (Failed, OSError, ValueError, KeyError, zipfile.BadZipFile):
+                pass
         entry = dict(info, key=key, version=self.version, commit=self.commit, at=now())
+        # (lane w506) what the key was made of, when this run computed it (library_set_key): for the next freeze's reason
+        if self.__dict__.get("_key_inputs", {}).get(key):
+            entry["inputs"] = self.__dict__["_key_inputs"][key]
         keep = self.dir / "carry"
         for field, path in (("report", report), ("record", record), ("table", table)):
             if path and Path(path).exists():
@@ -1008,7 +1070,13 @@ class Release:
                                  key=lambda u: json.dumps(u, sort_keys=True)))
         doc = dict(more, version=self.version, library=library, libraries=mine, manifests=rows,
                    harness=CHANGED.harness_digest(self.repo), runner=files_digest(self.repo, runner))
-        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+        # (lane w506) WHAT THE KEY WAS MADE OF, kept with a carried part so a later freeze can say exactly which input
+        # moved (inputs_changed): each library file's sha256, each runner file's, the harness and the manifests' digest
+        self.__dict__.setdefault("_key_inputs", {})[key] = dict(
+            libraries=dict(mine), runner_files=files_map(self.repo, runner), harness=doc["harness"],
+            manifests=hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest(), version=self.version)
+        return key
 
     def column_key(self, column):
         """THE COLUMN'S CONTENT KEY (library_set_key): the column's library set, its manifests' rows, the harness and
@@ -1195,88 +1263,27 @@ class Release:
             lines.append("%s %s" % (vendor, said))
         if owed:
             raise Owed("the fast pass of %s is still running: %s" % (head[:12], ", ".join(owed)))
-        keys = self.fast_pass_store_keys(got.get("cpu_tag") or "", head)
-        got.update(status="green", line="green at %s: %s" % (head[:12], "; ".join(lines)), store_keys=keys)
+        got.update(status="green", line="green at %s: %s" % (head[:12], "; ".join(lines)))
         self.state["fast_pass"] = got
         self.save()
         return got["line"]
-
-    @staticmethod
-    def store_keys_of(path):
-        """{library: store key} of a `tools/ops/unit_store.py keys --json` file, {} when it is missing or unreadable."""
-        try:
-            doc = json.loads(Path(path).read_text())
-        except (OSError, ValueError):
-            return {}
-        return {n: v.get("key") for n, v in doc.items() if isinstance(v, dict) and v.get("key")} \
-            if isinstance(doc, dict) else {}
-
-    @classmethod
-    def store_key_set(cls, own, host, target):
-        """{"<target>/<library>": key, "host/<library>": key} of a fast target's keys file OWN and the CPU library's
-        HOST (`unit_store.py keys --json`: each names its libraries "front" and the unit names, the SAME names in both
-        files), {} when either is missing. (audit w505a: the two were merged as `dict(own, **host)`, so every name of
-        the fast library was overwritten by the CPU library's and the fast library's keys were never compared: a
-        changed fast library beside an unchanged CPU library let the gate carry the pass's rows onto other bytes.)"""
-        own, host = cls.store_keys_of(own), cls.store_keys_of(host)
-        if not own or not host:
-            return {}
-        return dict({"%s/%s" % (target, n): k for n, k in own.items()},
-                    **{"host/%s" % n: k for n, k in host.items()})
-
-    def fast_pass_store_keys(self, cpu_tag, head):
-        """{target: {library: store key}} of the library bytes the pass ran beside: the CPU job's
-        fast-checks/fast-lib-<target>.store-keys-<target>.json and -host.json (tools/ops/cpu_box_checks_job.sh THE
-        PRE-FREEZE GPU PASS's LIBRARIES), as tools/ops/fast_pass.sh fetched them (MOJOLEARN_FAST_PASS_HOME, default
-        ~/mojolearn-evidence/fast-pass/<commit12>/cpu-<tag>/). A target with either file missing is left out: no row of
-        the pass is then carried onto that target's gate (fast_carry_ok)."""
-        home = Path(os.environ.get("MOJOLEARN_FAST_PASS_HOME", str(EVIDENCE / "fast-pass")))
-        found = {}
-        for vendor in GATE_COLUMNS:
-            t = self.fast_target(vendor)
-            dirs = sorted((home / head[:12] / ("cpu-" + cpu_tag)).rglob("fast-checks")) if cpu_tag else []
-            for d in dirs:
-                keys = self.store_key_set(d / ("fast-lib-%s.store-keys-%s.json" % (t, t)),
-                                          d / ("fast-lib-%s.store-keys-host.json" % t), t)
-                if keys:
-                    found[t] = keys
-                    break
-        return found
 
     def fast_target(self, vendor):
         """The fast library's target of VENDOR's gate (sm_80, gfx942): fast_column without `_fast`."""
         return self.fast_column(vendor)[:-len("_fast")]
 
-    def fast_carry_ok(self, vendor):
-        """("" when the gate's fast part may carry rows of the pass, else why not). (lane w505, w503a's NEED 2) A row's
-        verdict key holds the libraries' BUILD keys, not their bytes; the pass ran beside the CPU box's bytes of its
-        --fast-pass job, the gate beside the release build's. Rows are carried only when the release build's library
-        STORE keys (build key and the box that linked it: tools/ops/unit_store.py THE KEY, equal keys equal bytes) for the
-        target's fast library and the CPU library are the pass's, for this commit. No pass recorded, keys missing or
-        different: the gate's fast part carries nothing (CAPI_FAST_CARRY=0: every fast check runs, no seed is staged)."""
-        t = self.fast_target(vendor)
-        got = self.state.get("fast_pass") or {}
-        if got.get("commit") != self.commit or got.get("status") != "green":
-            return "no green fast pass of %s" % (self.commit or "?")[:12]
-        then = (got.get("store_keys") or {}).get(t) or {}
-        now_keys = (self.state.get("release_store_keys") or {}).get(t) or {}
-        if not then or not now_keys:
-            return "the store keys of %s are not known for %s (%s)" % (
-                t, "the pass" if not then else "the release build", "a fast check runs rather than carry")
-        if then != now_keys:
-            moved = sorted(n for n in set(then) | set(now_keys) if then.get(n) != now_keys.get(n))
-            return "the release build's library store keys of %s are not the pass's (%s)" % (t, ", ".join(moved[:3]))
-        return ""
+    # (fast_carry_ok, fast_pass_store_keys, store_key_set and store_keys_of went with lane w506: they let a gate carry
+    # the rows of the pre-freeze pass when the pass's library STORE KEYS were the release build's. The pass runs beside
+    # the check job's library directory, which is never the bytes a wheel ships (not stripped, not packed), so that was
+    # a carry on keys alone. A gate now carries only rows that ran beside the shipped bytes: tools/release_fast_rows.py)
 
-    def stage_amd_fast_seed(self, logs):
-        """(lane w505, lane w503's NEED) The Mac's copy of the gfx942 fast column's table (the pass's rows, written by
-        `fast_pass.sh read`: tools/nvidia_central.sh evidence) staged on the droplet for the AMD gate's fast part, as
-        nvidia_central.sh submit stages the sm_80_fast copy for NVIDIA. Returns the env word NC_FAST_TABLE_SEED=<dir>,
-        or "" (said in the log) when there is no copy or the staging fails: the gate then starts from the droplet's own
-        table and the repository's copy (the pass ran on the same droplet). Never a rental: the ssh target is the
-        droplet that is up (do_amd_steward.sh ssh-target)."""
-        src = Path(os.environ.get("MOJOLEARN_NVC_HOME", str(EVIDENCE / "nvidia_central"))) / "tables" / (
-            self.fast_column("amd"))
+    def stage_amd_fast_seed(self, logs, src):
+        """THE KEPT FAST ROWS of an earlier gate of this version (tools/release_fast_rows.py seed: the directory SRC,
+        holding table/) staged on the droplet for the AMD gate's fast part, as tools/nvidia_central.sh submit stages
+        them for NVIDIA (NVC_FAST_SEED). Returns the env word NC_FAST_TABLE_SEED=<dir>, or "" (said in the log) when
+        the staging fails: the gate then carries no row and every fast check runs. Never a rental: the ssh target is
+        the droplet that is up (do_amd_steward.sh ssh-target)."""
+        src = Path(src)
         if not (src / "table" / "verdicts.tsv").is_file():
             return ""
         logs.mkdir(parents=True, exist_ok=True)
@@ -1549,27 +1556,20 @@ class Release:
         for line in found[0].read_text().splitlines():
             if line.strip():
                 shutil.copy2(found[0].parent / line.split(None, 1)[1].strip(), out)
-        # (lane w505) WHAT THE PROGRAMS AND THE LIBRARIES ARE, per fast target: the programs' key fields
-        # (<target>/logs/set-key.json: tools/ops/fast_check_sets.py key_fields, THE PROGRAM KEYS of verdict_table.py
-        # carry_fast_table) and the release build's library store keys (store-keys-<target>.json, store-keys-host.json:
-        # fast_carry_ok compares them with the fast pass's). Kept in the freeze's state; a missing file only turns the
-        # carry it serves off (the fast checks then run)
-        programs, stores = {}, {}
+        # (lane w505) WHAT THE PROGRAMS ARE, per fast target: the programs' key fields (<target>/logs/set-key.json:
+        # tools/ops/fast_check_sets.py key_fields, THE PROGRAM KEYS of verdict_table.py carry_fast_table). Kept in the
+        # freeze's state; a missing file only turns the whole-table carry it serves off (the fast checks then run, each
+        # row carried or not at its own key: tools/release_fast_rows.py)
+        programs = {}
         for vendor in GATE_COLUMNS:
             t = self.fast_target(vendor)
             try:
                 programs[t] = json.loads((found[0].parent / t / "logs" / "set-key.json").read_text())
             except (OSError, ValueError):
                 pass
-            keys = self.store_key_set(found[0].parent / ("store-keys-%s.json" % t),
-                                      found[0].parent / "store-keys-host.json", t)
-            if keys:
-                stores[t] = keys
         self.state["fast_programs"] = programs        # (saved with the step's record: go() marks it)
-        self.state["release_store_keys"] = stores
-        return "%d archives of fast check programs in %s (program keys of %s; library store keys of %s)" % (
-            len(self.fast_assets()) - 1, out, ",".join(sorted(programs)) or "none",
-            ",".join(sorted(stores)) or "none")
+        return "%d archives of fast check programs in %s (program keys of %s)" % (
+            len(self.fast_assets()) - 1, out, ",".join(sorted(programs)) or "none")
 
     def fast_assets(self):
         """The candidate's archives of THE FAST CHECKS' PROGRAMS, one per target of check_tiers.FAST_TARGETS, each of the
@@ -2736,28 +2736,36 @@ class Release:
             # THE BOX JOB: the columns that run (tools/release_core_columns.py job: tools/ops/core_verify_column.sh over
             # the staged library bytes) and then the gate (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full
             # verify ran once, in the columns); with every column carried, the gate job alone
-            fast_carry = ""
-            if fast:
-                # (lane w505) the gate's fast part carries a row of the pre-freeze pass only over the same library
-                # bytes (fast_carry_ok); otherwise every fast check runs (CAPI_FAST_CARRY=0, no seed staged)
-                fast_carry = self.fast_carry_ok(vendor)
-            parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast, fast_carry=not fast_carry)
+            # THE FAST ROWS, PER CHECK (lane w506; tools/release_fast_rows.py): when the fast part runs, the job starts
+            # from the rows an earlier gate of this version kept over these very library bytes, and carries each row
+            # that passed at its own unchanged key; the checks whose key moved, or that were red, run. No such rows: no
+            # seed, CAPI_FAST_CARRY=0, every fast check runs. (The rows of a pre-freeze pass are never offered: they ran
+            # beside other bytes.)
+            seed, seed_why = FR.seed(self, vendor, step) if fast else (None, "")
+            seed_word = ""
+            if seed and vendor == "amd":
+                seed_word = self.stage_amd_fast_seed(logs, seed)
+                if not seed_word:
+                    seed, seed_why = None, "every fast check runs: the kept rows could not be staged on the droplet " \
+                                           "(%s)" % (logs / "gate-amd-seed.log")
+            parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast, fast_carry=bool(seed))
+            if seed:
+                parts["fast_seed"] = FR.carried_info((self.state.get("carry") or {}).get(FR.NAME % vendor) or {})
             env = self.gate_env(vendor, parts)
-            if fast and not fast_carry and vendor == "amd":
-                seed = self.stage_amd_fast_seed(logs)
-                if seed:
-                    env.append(seed)
+            if seed_word:
+                env.append(seed_word)
             script = COLUMN_JOB if run_cols else GATE_JOB
             keys = {"column:" + c: plan["columns"][c][0] for c in cols}
             keys["smoke:" + vendor] = plan["smoke"][0]
             keys["fast:" + vendor] = plan["fast_carry"][0]
-            notes = ["the fast checks carry no row of the pre-freeze pass (%s)" % fast_carry] if fast_carry else []
+            keys[FR.NAME % vendor] = FR.rows_key(self, vendor)
+            notes = ["the fast checks: " + seed_why] if fast else []
             # THE COLUMN RECORDS IN R2 (lane w504; wired by w505): the columns that run take, beside the box's own
             # records, those an earlier box of this version put (a fresh box no longer reruns every unit), and a green
             # column puts its record for the next; the map is a 0600 file staged beside the job, removed after the submit
             with (self.records_map(run_cols, {c: self.library_sha(COLUMNS[c][1]) for c in run_cols}) if run_cols
                   else contextlib.nullcontext()) as recmap:
-                tag = self.submit_gate(vendor, env, script, recmap, logs)
+                tag = self.submit_gate(vendor, env, script, recmap, logs, fast_seed=seed)
             if not tag:
                 raise Failed("the %s gate's R2 tag was not found under %s (%s)" % (vendor, PERSIST_HOME, logs))
             self.mark(step, "owed", "submitted", tag=tag, inputs=inputs, keys=keys, parts=parts)
@@ -2803,10 +2811,10 @@ class Release:
             # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a
             # `fast` build compiles, over the staged fast library of this commit; their table is written below
             env.append("CAPI_FAST_CHECKS=" + str(self.commit))
-            if not parts.get("fast_carry"):
-                # (lane w505) no row carried into them (capi_gpu_gate_job.sh: NC_CARRY=0; nvidia_central.sh stages no
-                # seed): the pass's library bytes are not shown to be the release build's
-                env.append("CAPI_FAST_CARRY=0")
+            # (lane w506) CAPI_FAST_CARRY=1 only with the kept rows of an earlier gate of this version over these very
+            # library bytes staged as the job's one starting table (tools/release_fast_rows.py seed); else 0: every
+            # fast check runs (capi_gpu_gate_job.sh: NC_CARRY; nvidia_central.sh stages no seed)
+            env.append("CAPI_FAST_CARRY=%d" % (1 if parts.get("fast_carry") else 0))
         if self.record_all:
             env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
         elif self.state.get("keys_bundle_sha256"):
@@ -2830,10 +2838,11 @@ class Release:
             found.append(restored.get("gpu"))
         return {" ".join(str(g or "").split()) for g in found}
 
-    def submit_gate(self, vendor, env, script, recmap, logs):
+    def submit_gate(self, vendor, env, script, recmap, logs, fast_seed=None):
         """VENDOR's gate job submitted (NVIDIA: queued on the held pod; AMD: held by do_amd_steward.sh run to its end)
-        with ENV and, when given, the records map file RECMAP (--records-r2). Returns the job's R2 tag (None when not
-        found)."""
+        with ENV and, when given, the records map file RECMAP (--records-r2). FAST_SEED (lane w506): the kept fast rows
+        to stage as the job's starting table; NVIDIA's submit tool stages the directory NVC_FAST_SEED names (the AMD
+        seed is staged by gate(), its word already in ENV). Returns the job's R2 tag (None when not found)."""
         records = ["--records-r2", str(recmap)] if recmap else []
         if vendor == "nvidia":
             # EXACTLY THE FROZEN COMMIT (lane w492, 2026-12-18): a clean worktree of self.commit is synced, never this
@@ -2865,7 +2874,8 @@ class Release:
             cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
             for e in env:
                 cmd += ["--env", e]
-            run(cmd + records + [script], logs / "gate-nvidia-submit.log", env=self.orch)
+            run(cmd + records + [script], logs / "gate-nvidia-submit.log",
+                env=dict(self.orch, NVC_FAST_SEED=str(fast_seed)) if fast_seed else self.orch)
             job = re.search(r"\b(nvc\d+-\d+)\b", (logs / "gate-nvidia-submit.log").read_text(errors="replace"))
             return tag_of_job(job.group(1), GATE_LANE) if job else None
         # tools/do_amd_steward.sh run holds the ssh to the end of the job (the droplet runs one job at a time)
@@ -2910,11 +2920,41 @@ class Release:
         gpu = self.gate_gpu(dest)
         self.carry_green_parts(vendor, dest, run_cols, asked, keys, st["tag"], gpu)
         linked = self.linked_installs(dest) if asked.get("linked") else ""
+        # WHAT A RED JOB KEEPS (lane w506; the 0.9.1 NVIDIA gate of 52e3809cde was red for 1 of 31 fast checks and kept
+        # nothing of its linked languages and its 30 passed checks): each part is judged by its own verdict line, so
+        # the linked rows are written when THEIR part is green, and the fast part's rows are kept per check whatever
+        # the job's result (tools/release_fast_rows.py: the next gate of this version carries each row that passed at
+        # its own unchanged key over the same library bytes, and runs the rest)
+        kept = []
+        linked_written = False
+        if asked.get("linked") and not linked and self.gate_parts(dest).get("linked") == "green":
+            self.write_linked(vendor, st["tag"], dest)
+            # (audit w501a) the commit, job and GPU of these linked rows, for a later freeze's linked_carry
+            self.carry_put("linked:" + vendor, self.commit, tag=st["tag"], gpu=gpu)
+            linked_written = True
+            kept.append("the linked rows are written")
+        if asked.get("fast"):
+            rows_line = FR.keep(self, vendor, dest, keys.get(FR.NAME % vendor), st["tag"], gpu)
+            if rows_line:
+                kept.append(rows_line)
+            # the rows this job was offered (an earlier gate's): where they came from, re-hashed at admit and publish
+            if asked.get("fast_seed"):
+                self.state.setdefault("carried", {})[FR.NAME % vendor] = dict(asked["fast_seed"])
+            else:
+                self.state.setdefault("carried", {}).pop(FR.NAME % vendor, None)
+            self.save()
         if not result or result.group(1) != "green":
-            raise Failed("%s: %s%s" % (step, result.group(1) if result else "no result line",
-                                       (" | the linked languages: " + linked) if linked else ""))
+            green = ["%s column" % c for c in run_cols
+                     if ((self.state.get("carry") or {}).get("column:" + c) or {}).get("tag") == st["tag"]]
+            if asked.get("smoke") and ((self.state.get("carry") or {}).get("smoke:" + vendor) or {}).get("tag") == st["tag"]:
+                green.append("the installed smoke")
+            raise Failed("%s: %s%s%s" % (
+                step, result.group(1) if result else "no result line",
+                (" | the linked languages: " + linked) if linked else "",
+                (" | KEPT from this job, not run again while their inputs are unchanged: %s" % "; ".join(green + kept))
+                if green or kept else ""), kind=kind_of_gate(result.group(1) if result else ""))
         if linked:
-            raise Failed("%s: the linked languages on the GPU: %s" % (step, linked))
+            raise Failed("%s: the linked languages on the GPU: %s" % (step, linked), kind="product")
         carried = []
         for c in cols:
             if c not in run_cols:
@@ -2954,7 +2994,7 @@ class Release:
         linked_from = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
         if not asked.get("linked") and linked_from.get("key") not in (None, self.commit):
             self.same_gpu(step, "the linked rows", linked_from, gpu)
-        if asked.get("linked"):
+        if asked.get("linked") and not linked_written:
             self.write_linked(vendor, st["tag"], dest)
             # (audit w501a) the commit, job and GPU of these linked rows, for a later freeze's linked_carry
             self.carry_put("linked:" + vendor, self.commit, tag=st["tag"], gpu=gpu)

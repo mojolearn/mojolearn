@@ -239,8 +239,12 @@ cores=$(alloc_cores)
 tlock() { if command -v flock > /dev/null 2>&1; then flock 9; fi; }
 # the table starts from the committed repository copy and the Mac's copy staged with the job, row by row the later run
 # (verdict_table.py merge; a copy of another column is refused)
+# NC_FROM_REPO=0 (lane w506; the release gate's fast part, tools/ops/capi_gpu_gate_job.sh): the repository copy is not
+# taken, so the only rows this job can carry are those of the seed staged with it
 ( tlock
-  $PY tools/ops/verdict_table.py merge --table "$TABLE" --from-repo --column "$COLUMN"
+  if [ "${NC_FROM_REPO:-1}" = 1 ]; then
+      $PY tools/ops/verdict_table.py merge --table "$TABLE" --from-repo --column "$COLUMN"
+  fi
   if [ -n "${NC_TABLE_SEED:-}" ] && [ -f "$NC_TABLE_SEED/verdicts.tsv" ]; then
       $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_TABLE_SEED" --column "$COLUMN"
   fi
