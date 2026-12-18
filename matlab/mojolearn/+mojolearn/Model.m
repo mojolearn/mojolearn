@@ -1977,9 +1977,20 @@ classdef Model < handle
             if core(7) >= 0
                 flags = core(7) + 1;
             end
+            fit = core(1) == mojolearn.Model.OP_FIT;
+            if fit
+                % lane w481: a fit output of a sparse X (fit_transform of Log1pTransformer, TotalCountNormalizer,
+                % HighlyVariableGenes): op FIT with the fit output in the flags' query field, no dst and a RESULT (the
+                % core's sparse RESULT fit); was the query word only (none), a plain fit that answered nothing
+                flags = core(2);
+            end
             [~, ~, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), obj.Family, core(1), ...
                 flags, X, [], 0, [], kk, kv, kt, {}, {}, zeros(1, 0), {}, 1, {});
             mojolearn.internal.ml_warn(nt, nc);
+            if fit
+                obj.warn_notices();
+                obj.IsFitted = true;
+            end
             f = containers.Map('KeyType', 'char', 'ValueType', 'any');
             for k = 1:numel(fn)
                 f(fn{k}) = fv{k};
