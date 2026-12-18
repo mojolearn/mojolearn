@@ -6937,7 +6937,10 @@ class _Estimator:
         d = self.__dict__
         # (lane py-thin: the block is `_keyword_array_block`'s, the one keyword-array reader; this copy deleted)
         rest, (na, akeys, aaddr, aranks, ashapes, adtypes, akeep) = _keyword_array_block(slot, kw)
-        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, xdtype=slot.xdtype)
+        # (lane w481, w480 cause I: X None is NO X (NULL) for every fit, as `_fit` sends it; the core admits an absent
+        # optional X, UMAP.fit_transform(None, graph=...), and refuses a required one in its words. Was: None sent
+        # through `_x_in` whenever the method takes an X, refused here as an unreadable object)
+        x = _NO_IN if X is None else _x_in(X, xdtype=slot.xdtype)
         ya = self._call_y(slot, y)  # ABI 14: as the caller holds it
         wa = _w_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
