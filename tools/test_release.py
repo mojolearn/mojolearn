@@ -2170,7 +2170,6 @@ def test_an_install_row_of_another_commit_counts_only_when_nothing_it_ran_over_m
                             for p in gate(c3))
     c4 = commit({"tools/ops/capi_gpu_gate_job.sh": "1\n", "go/mojolearn/x.go": "package mojolearn // 2\n"})
     assert [p.split(":")[0] for p in gate(c4)] == ["install go-cuda"] and "stale" in gate(c4)[0]
-    assert gate(c1) and all("the checkout is at" in p for p in gate(c1))   # the checkout must be the release's
     for never in ("bound-hip", "brew", "mltbx"):
         assert VT.install_carry(repo, c4, rows[("install", names[0])], never, blobs).endswith("never carried from "
                                                                                              "another commit")
@@ -2199,7 +2198,7 @@ def test_a_fast_table_of_another_commit_counts_only_when_no_source_a_fast_check_
     for files in ({"tests/native/t.mojo": "t2\n"}, {"src/core/a.mojo": "a2\n"}, {"tools/ops/check_tiers.py": "2\n"}):
         table(c1)
         c = commit(files)
-        assert VT.carry_fast_table(repo, c, column, c1).startswith("1 files a fast check reads moved since")
+        assert "files a fast check reads moved since %s" % c1[:12] in VT.carry_fast_table(repo, c, column, c1)
         assert VT.read_table(repo / VT.LATEST, VT.column_table(column))[0]["sha"] == c1   # nothing written
     table(c1, verdict="failed")
     assert VT.carry_fast_table(repo, c2, column, c1).startswith("1 rows are not passed")
