@@ -866,6 +866,19 @@ def check_batch_axis_reaches_the_execution_plan() raises:
         "V3: does the batch axis reach the EXECUTION plan?  (host"
         " arithmetic, no device)"
     )
+    # lane w491 (2026-12-18): V3 probes `choose_gemm_plan`, the pinned dispatcher, and its sentence says the clause
+    # below ASSERTS that the kernels it picks agree bit for bit. Neither holds in a `fast` build: every projection
+    # there is MAX's matmul (gemm/fast_matrix_units.mojo GEMM_FAST_MAX_MATMUL), so the probed plans never run, and
+    # the comparison below is REPORTED, not asserted (`fast` promises no bits). The clause is not a fast question;
+    # a fast build says so and skips the probe.
+    if not PIN_CROSS_VENDOR:
+        print(
+            "  V3: not applicable under "
+            + numeric_mode_name()
+            + ": choose_gemm_plan is not the dispatcher (the vendor's matmul is) and the comparison below is"
+            " reported, not asserted."
+        )
+        return
     var mdims = MambaDims.of(MAMBA_D_MODEL)
     print("  -- mamba, L=" + String(MAMBA_L))
     var m_moved = report_plans(plan_probes_mamba(mdims), MAMBA_L, batches)
