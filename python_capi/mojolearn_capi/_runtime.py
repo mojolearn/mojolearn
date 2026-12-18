@@ -6767,11 +6767,12 @@ class _Estimator:
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
         x = _NO_IN if x is None else x
-        if (slot.inputs_either and arrays is not None and not isinstance(arrays, dict)
-                and not hasattr(type(arrays), "keys")):
+        if (slot.inputs_either and arrays is not None and not issubclass(type(arrays), dict)
+                and _type_lookup(type(arrays), "keys") is None):
             # lane w481: a program's inputs in input order (one array, or a list / tuple of them), sent with no keys as
             # run_torch sends them; the core takes them one per declared input. Was `dict(arrays)`, which failed on an
-            # array. A few type tests per call (on the class: no hook of the caller's object runs)
+            # array. A few type tests per call, through type's own slots (audit w481a: was isinstance, which reads the
+            # object's __class__, and hasattr on its class, a metaclass hook): no hook of the caller's object runs
             seq = tuple(arrays) if type(arrays) in (list, tuple) else (arrays,)
             na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, (seq,))
         elif slot.arrays_named:
