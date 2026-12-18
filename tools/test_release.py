@@ -533,6 +533,9 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
+    # (audit w501a: publish reads the gated bytes and the carried evidence again; their own tests are below)
+    r.gated_problems = lambda: []
+    r.carried_problems = lambda: []
     r.gated = []
     monkeypatch.setattr(RC.VT, "release_gate",
                         lambda repo, sha, columns, install=False, brew=None, native="", devices=False:
@@ -1630,6 +1633,8 @@ def _gate_release(tmp_path, monkeypatch, commit=COMMIT, **dist):
 def _freeze_files(r, **dist):
     _linux_dist(r, **dist)
     r.state["linux_sums_sha256"] = RC.sha256(r.dist("linux") / "SHA256SUMS")
+    # (audit w501a: a gate checks the Linux files on disk are still the staged ones)
+    r.state["linux_assets"] = {str(p.relative_to(r.rel)): RC.sha256(p) for p in sorted(r.dist("linux").iterdir())}
     r.state["steps"]["stage-linux"] = dict(status="done", line="fixture")
     r.save()
 
@@ -1668,9 +1673,13 @@ def _fake_box(r, monkeypatch, red=()):
                 record[c] = dict(library=RC.COLUMNS[c][1], library_sha256=r.library_sha(RC.COLUMNS[c][1]),
                                  rc=1 if c in red else 0)
             smoke = "carried: earlier" if envs.get("CAPI_SMOKE") == "carried" else "green"
+            # (audit w501a) the job names the SHA256SUMS it ran (CAPI_SUMS_SHA256 pinned it) and its GPU (box.txt)
             gate = ("# CPU box checks t suite capi-gpu-gate\n\ncolumns: x verify: quick\nresult: green\n\n"
                     "verdict downloads: green\nverdict smoke: %s\nverdict linked: not run: x\nverdict fast: not run: x\n"
-                    % smoke)
+                    "inputs: %s\n" % (smoke, box.get("inputs", envs.get("CAPI_SUMS_SHA256", ""))))
+            put(dest / "box.txt", box.get("gpu") or ("NVIDIA L40S, 550.54\nhost pod-1\n" if "sm_89" in
+                                                     envs.get("CAPI_EXPECT_AUTO", "") else
+                                                     "GPU[0] : Card series: AMD Instinct MI300X OAM\nhost droplet\n"))
             if cols:
                 put(dest / "core-verify" / "columns.json", dict(columns=record))
                 put(dest / "gate-SUMMARY.md", gate)
@@ -1809,7 +1818,9 @@ def test_the_carry_is_never_across_versions_and_names_why_a_part_runs(tmp_path, 
     key = r.column_key("cuda")
     assert key and key != r.column_key("ptx") and r.column_key("metal") == ""
     assert r.carried("column:cuda", key, "gate-nvidia") == (None, "no green column:cuda in a freeze of %s yet" % VERSION)
-    r.state["carry"] = {"column:cuda": dict(key=key, version="0.9.1", commit=COMMIT)}
+    kept = put(tmp_path / "kept-cuda.json", evidence("cuda"))
+    r.state["carry"] = {"column:cuda": dict(key=key, version="0.9.1", commit=COMMIT, report=str(kept),
+                                            report_sha256=RC.sha256(kept), gpu="NVIDIA L40S, 550.54")}
     assert r.carried("column:cuda", key, "gate-nvidia")[1] == "the green column:cuda is of 0.9.1, not %s" % VERSION
     r.state["carry"]["column:cuda"]["version"] = VERSION
     assert r.carried("column:cuda", "0" * 64, "gate-nvidia")[1].startswith("its inputs changed")
