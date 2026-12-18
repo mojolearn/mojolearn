@@ -9235,11 +9235,12 @@ VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", 
                     "denormal", "mod")
 
 
-def _case_array_ok(a, keys=None, text=True):
+def _case_array_ok(a, keys=None, text=True, parts=False):
     """A case array of a lane (the data form {key, dtype, rows, cols | shape, data}), or (lane verify-in-core round 2)
     its GENERATED form {key, dtype, shape, gen: VERIFY_GEN_RULES word, k} or its RAW-WORD form {key, dtype: F32 | F64,
     shape, bits: [unsigned words]} (NaN and infinity payloads), or a fixture column {key, from: x | y | codes, shape?}.
-    `keys`: the keys it may have (None: any); `text`: whether a TEXT array is allowed."""
+    `keys`: the keys it may have (None: any); `text`: whether a TEXT array is allowed. `parts` (lane w484a): whether a
+    CSR array may ask the parts form ("parts": true, core VERIFY_ARRAY_CSR_PARTS: a fit-output lane's declared keyword array)."""
     if not isinstance(a, dict) or (keys is not None and a.get("key") not in keys):
         return False
     if "from" in a:
@@ -9248,7 +9249,8 @@ def _case_array_ok(a, keys=None, text=True):
         # lane verify-in-core round 3 (sub-lane P3): a SPARSE CSR array (core VERIFY_ARRAY_CSR): rows + 1 ascending row
         # pointers from 0 to nnz, nnz values and nnz column indices below cols
         s = a["csr"]
-        if set(a) - {"key", "dtype", "csr", "index"} or a.get("dtype") not in ("F32", "F64") \
+        if set(a) - ({"key", "dtype", "csr", "index", "parts"} if parts else {"key", "dtype", "csr", "index"}) \
+                or a.get("parts", True) is not True or a.get("dtype") not in ("F32", "F64") \
                 or a.get("index", "I64") not in ("I32", "I64") or not isinstance(s, dict) \
                 or set(s) != {"rows", "cols", "data", "indices", "indptr"}:
             return False
@@ -10140,7 +10142,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     # `_declared_block`)
                     _case_array_ok(a, keys=("X", "y") + tuple(
                         d.get("name") for d in fo_m.get("arrays", []) if isinstance(d, dict) and d.get("name")),
-                                   text=False) and "from" not in a for a in fo_arrays) or len(
+                                   text=False, parts=isinstance(a, dict) and a.get("key") not in ("X", "y"))
+                    and "from" not in a for a in fo_arrays) or len(
                     {a["key"] for a in fo_arrays}) != len(fo_arrays):
                 problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y | an array "
                                "the method declares (once each), dtype, rows, cols | shape, data | csr}")

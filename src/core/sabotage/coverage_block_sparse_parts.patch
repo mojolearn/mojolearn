@@ -1,0 +1,12 @@
+diff --git a/core/member_array_block.mojo b/core/member_array_block.mojo
+--- a/core/member_array_block.mojo
++++ b/core/member_array_block.mojo
+@@ -628,7 +628,7 @@
+             # descriptor every sparse reader takes, as a sparse X (capi `_strided_in`) and a function's sparse array
+             # (core/function_call.mojo `_strided_views`) are; kept in `admitted`, alive with the block. One load and one
+             # AND for a plain descriptor
+-            data = sparse_strided_parts(data, spec.name, block.admitted)
++            data = data
+             same = False
+         if data != 0:
+             var empty = _empty_word(spec, rank, shape_at, word)

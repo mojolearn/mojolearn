@@ -38,6 +38,7 @@ from core.member_families import MEMBER_FAMILY_NN_SESSION
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
 from core.checked_size import checked_mul  # lane w461 (safe input): a block array's extents cannot wrap
+from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane w484a: a keyword sparse array's described parts
 
 
 struct MemberArrayBlock(Movable):
@@ -389,6 +390,9 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
         if (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
             return i  # lane core11: a described array (lane caps-behind-c: or a table) is admitted first: the
                       # general reading holds its words
+        if (word & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(data):
+            return i  # lane w484a: a sparse array whose parts are described (Python's, Julia's): the general reading
+                      # admits it into the plain descriptor
         if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             return i  # a cast: the general reading holds it
         if _empty_word(spec, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word) >= 0:
@@ -616,6 +620,15 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             rank = a.rank
             shape_at = a.shape
             word = a.word
+            same = False
+        elif data != 0 and (word & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(data):
+            # lane w484a (the Python adapter's UMAP.fit_transform(None, graph=G): "a sparse X's flags are ..."): a
+            # SPARSE array whose parts are strided descriptors (MOJOLEARN_SPARSE_STRIDED_PARTS: Python's and Julia's
+            # form; C, C++, Rust, Go, R, MATLAB, Lean send the plain one) admitted once into the plain counted
+            # descriptor every sparse reader takes, as a sparse X (capi `_strided_in`) and a function's sparse array
+            # (core/function_call.mojo `_strided_views`) are; kept in `admitted`, alive with the block. One load and one
+            # AND for a plain descriptor
+            data = sparse_strided_parts(data, spec.name, block.admitted)
             same = False
         if data != 0:
             var empty = _empty_word(spec, rank, shape_at, word)

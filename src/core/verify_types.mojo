@@ -215,6 +215,11 @@ comptime VERIFY_ARRAY_REF = -8
 #: CSR (capi/mojolearn_core.h `mojolearn_sparse`: a twelve-word descriptor over these bytes, its dtype word
 #: MEMBER_LAYOUT_SPARSE; core/core_verify.mojo `_csr_words`); the tamper moves its first normal value
 comptime VERIFY_ARRAY_CSR = -9
+#: lane w484a: a VERIFY_ARRAY_CSR array (the same bytes and shape) handed in the PARTS form Python and Julia send
+#: (MOJOLEARN_SPARSE_STRIDED_PARTS: the descriptor's data, indices and pointers each a rank-1 `mojolearn_strided`
+#: descriptor over these bytes; core/sparse_strided_parts.mojo). Only a fit-output lane's declared keyword array
+#: (core/verify_run.mojo `_declared_block`; tools/ops/gen_member_schema.py allows "parts" there alone)
+comptime VERIFY_ARRAY_CSR_PARTS = -10
 #: the three header words of a VERIFY_ARRAY_CSR array's bytes
 comptime VERIFY_CSR_HEAD = 24
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
