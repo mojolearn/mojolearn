@@ -106,7 +106,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **One missing value.** In `identical` mode every NaN in a result, a saved model or a digest has the same bits on every device.
 - **The byte language model's loss** leaves ignored targets out of its mean on a GPU, as on the CPU.
 - **`fast` on NVIDIA.** `Nystroem` gives a correct embedding when its basis is rank-deficient, and convolutions run on a
-  machine without cuDNN.
+  machine without cuDNN. The sparse eigen-solver behind spectral embedding, the UMAP spectral start and diffusion maps
+  reaches its tolerance, and the Frank copula keeps full precision at a very small `theta`.
 - **`fast` UMAP.** A dense input and the same data as a sparse matrix follow the same optimizer.
 
 ### Devices and modes
