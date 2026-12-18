@@ -2654,8 +2654,13 @@ function _fit!(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospe
     # (the manifest's every-output-a-RESULT fit, RandomTreesEmbedding's fit_transform whose width is known only after the
     # fit: the RESULT asked at once, no form ask; ABI 10, audit-p3-m-trees SHARED NEED 2)
     every_result = s.output == _OUTPUT.result || s.call === :result
+    # lane w481: a fit output of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
+    # TotalCountNormalizer, HighlyVariableGenes): the RESULT asked (no dst; a dense dst is refused by the core for a
+    # sparse X), answered in X's sparse form as `_apply`'s transform is (`_sparse_answer`). One compare per fit
+    sparse = s.sparse_out && s.fit_output != 0 && xa.dtype == _LAYOUT_SPARSE
     out = _serially(m) do
         every_result && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
+        sparse && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
         # lane adopt-jl-lean (core-forms B2): a fit that returns Python's result object (STL fit's DecomposeResult,
         # the manifest's "result_object") asks the call's RESULT, which holds its fields by Python name: a NamedTuple
         # (was: the fit, then one attribute read of two C calls per field, `_result_object`)
@@ -2670,6 +2675,7 @@ function _fit!(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospe
         _formed_call(m, h, s.op, s.fit_output, xa, ya, wa, kw; fit = true)
     end
     _after_fit!(m)
+    sparse && return _sparse_answer(X, out)
     (out === nothing && !every_result) && return m
     return out
 end
