@@ -26,7 +26,8 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
-         @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them};
+         @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
+         @t_sparse_x_transform_and_fit_transform};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -622,4 +623,24 @@ end
 [names, values] = mojolearn.internal.mojolearn_mex('verify', true, int64(0), int64(-1));
 check(strncmp(stub_call('stub.last').call, 'verify_coverage', 15), 'the coverage call');
 check(numel(values{strcmp(names, 'name')}) == 1, 'the coverage row read');
+end
+
+function t_sparse_x_transform_and_fit_transform()
+% lane w481: a sparse X's fit_transform and transform are each ONE call with no dst and a RESULT ("out dst=0
+% result=1" in the stand-in's record), op FIT (with the fit output) and op TRANSFORM, answered sparse from the RESULT's
+% parts (the stand-in's canned group "sparse_same"); fit_transform sent op FIT with no fit output, a plain fit
+X = sparse([1 1 2], [1 3 2], [1 2 3], 2, 3);
+want = [0.5 0 1.5; 0 2.5 0];
+m = mojolearn.Log1pTransformer();
+out = m.fit_transform(X);
+rec = stub_call('stub.last').call;
+check(strncmp(rec, sprintf('member op=3\n'), 12), rec);
+check(strcmp(rline(rec, 'out'), 'out dst=0 result=1'), rec);
+check(issparse(out) && isequal(full(out), want), 'fit_transform of a sparse X answers the sparse matrix');
+check(m.IsFitted, 'fit_transform leaves the model fitted');
+out = m.transform(X);
+rec = stub_call('stub.last').call;
+check(strncmp(rec, sprintf('member op=9\n'), 12), rec);
+check(strcmp(rline(rec, 'out'), 'out dst=0 result=1'), rec);
+check(issparse(out) && isequal(full(out), want), 'transform of a sparse X answers the sparse matrix');
 end
