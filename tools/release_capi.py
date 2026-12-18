@@ -432,6 +432,9 @@ FAST_PASS_TOOL = "tools/ops/fast_pass.sh"
 #: (lane w505) THE MATLAB TOOLBOX (.github/workflows/matlab-toolbox.yml; docs/release/MATLAB.md): dispatched by the
 #: toolbox step on the candidate's gate-inputs tag with a run-name token, its result artifact written as the mltbx row
 TOOLBOX_WORKFLOW = "matlab-toolbox.yml"
+#: (audit w505a) how many times the toolbox step reruns a macOS job no hosted runner took before it FAILS (a Linux-only
+#: toolbox is then the orchestrator's word: --toolbox-linux-only)
+TOOLBOX_RERUNS = 3
 #: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
 #: background; its out directory holds status, builds.txt and macos-libs.txt
 APPLE_BUILD = "tools/ops/apple_release_build.sh"
@@ -471,7 +474,9 @@ KEPT = ("job", "tag", "verify_smoke",
         "inputs", "keys", "parts",
         # (lane w505) the toolbox step's run-name token (matlab-toolbox.yml `token`: its dispatch finds its own run),
         # the Apple build's commit (build-macos started tools/ops/apple_release_build.sh for it), the fast pass's jobs
-        "token", "apple_commit", "jobs")
+        "token", "apple_commit", "jobs",
+        # (audit w505a) how many times the toolbox step reran a macOS job no hosted runner took
+        "reruns")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
@@ -2191,6 +2196,27 @@ class Release:
         if mine[0].get("conclusion") != "success":
             raise Failed("%s run %s ended %s (gh run view %s --repo %s): a fix is a new freeze, or --redo toolbox" % (
                 TOOLBOX_WORKFLOW, run_id, mine[0].get("conclusion"), run_id, REPO))
+        # (audit w505a) THE macOS LEGS: the workflow concludes success with its macOS jobs failed or never run
+        # (continue-on-error: Linux decides its row), and its toolbox then carries Linux only. The release never takes
+        # that by itself: a macOS job no hosted runner took is rerun (with its dependents; a few times), any other
+        # macOS failure FAILS the step, and only the orchestrator's --toolbox-linux-only accepts a Linux-only toolbox
+        mac = self.toolbox_macos(run_id)
+        linux_only = bool(getattr(self.args, "toolbox_linux_only", False))
+        if mac and not linux_only:
+            said = "; ".join("%s %s%s" % (name, concl, " (no hosted runner took it)" if cap else "")
+                             for _jid, name, concl, cap in mac)
+            reruns = int(st.get("reruns") or 0)
+            if all(cap for *_x, cap in mac) and reruns < TOOLBOX_RERUNS:
+                first = sorted(mac, key=lambda j: (0 if j[1].startswith("mex") else 1, j[1]))[0]
+                run(["gh", "run", "rerun", run_id, "--job", str(first[0]), "--repo", REPO],
+                    logs / ("toolbox-rerun-%d.log" % (reruns + 1)))
+                self.state["steps"]["toolbox"] = dict(st, token=token, reruns=reruns + 1)
+                self.save()
+                raise Owed("%s run %s: %s; its macOS job %s rerun with its dependents (%d of %d): rerun the release "
+                           "to read it" % (TOOLBOX_WORKFLOW, run_id, said, first[1], reruns + 1, TOOLBOX_RERUNS))
+            raise Failed("%s run %s: %s: the toolbox would carry Linux only, which the release never takes by itself "
+                         "(--redo toolbox for a new run, or --toolbox-linux-only to accept Linux only, said in the "
+                         "record)" % (TOOLBOX_WORKFLOW, run_id, said))
         dest = self.rel / ("mltbx-result-" + run_id)
         if not dest.is_dir():
             with tempfile.TemporaryDirectory(dir=str(self.rel)) as folder:
@@ -2203,8 +2229,30 @@ class Release:
         rc, written = VT.write_install(self.repo, dest, job="gh-" + run_id, unit=VT.MLTBX)
         if rc != 0:
             raise Failed("the toolbox row of run %s (%s): %s" % (run_id, dest, written))
-        return "%s run %s green; the install row %s written (%s/%s)" % (TOOLBOX_WORKFLOW, run_id, VT.MLTBX,
-                                                                        LATEST_DIR, VT.INSTALL_TABLE)
+        return "%s run %s green%s; the install row %s written (%s/%s)" % (
+            TOOLBOX_WORKFLOW, run_id, (": LINUX ONLY, accepted by --toolbox-linux-only (macOS: %s)" % "; ".join(
+                "%s %s" % (name, concl) for _jid, name, concl, _cap in mac)) if mac else "", VT.MLTBX,
+            LATEST_DIR, VT.INSTALL_TABLE)
+
+    #: (audit w505a) GitHub's words on a job no hosted runner took (the free macOS label's capacity), in its annotation
+    RUNNER_CAPACITY_RE = re.compile(r"not acquired by Runner of type hosted", re.I)
+
+    def toolbox_macos(self, run_id):
+        """(audit w505a) The macOS jobs (matrix arch maca64) of toolbox run RUN_ID's latest attempt that did not
+        succeed: [(job id, name, conclusion, whether GitHub's annotation says no hosted runner took it)]."""
+        doc = self.github("actions/runs/%s/jobs?per_page=100" % run_id)
+        out = []
+        for job in (doc.get("jobs") or []) if isinstance(doc, dict) else []:
+            if "maca64" not in (job.get("name") or "") or job.get("conclusion") == "success":
+                continue
+            try:
+                notes = self.github("check-runs/%s/annotations" % job.get("id"))
+            except Failed:
+                notes = []
+            cap = any(self.RUNNER_CAPACITY_RE.search(str(n.get("message") or "")) for n in notes or []
+                      if isinstance(n, dict))
+            out.append((job.get("id"), job.get("name") or "?", job.get("conclusion") or job.get("status") or "?", cap))
+        return out
 
     def gated_problems(self):
         """THE GATED BYTES (admit, lane w501): what makes the gates' evidence not the candidate's. Every Linux wheel
@@ -3538,6 +3586,10 @@ def main(argv=None):
     ap.add_argument("--fast-pass", action="store_true",
                     help="before the freeze, run the fast checks on the NVIDIA pod and the AMD droplet that are up "
                          "(tools/ops/fast_pass.sh; rents nothing): a fast failure stops the freeze")
+    # (audit w505a) the orchestrator's explicit word to take a toolbox whose macOS jobs did not pass (Linux only)
+    ap.add_argument("--toolbox-linux-only", action="store_true",
+                    help="accept a MATLAB toolbox run whose macOS jobs failed or were never run (the toolbox then "
+                         "carries Linux only; said in the toolbox step's record)")
     args = ap.parse_args(argv)
     if not VERSION_RE.match(args.version):
         ap.error("version must look like 0.9.2 (or 0.9.2a1)")

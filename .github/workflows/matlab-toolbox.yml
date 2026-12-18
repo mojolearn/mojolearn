@@ -32,7 +32,11 @@ name: MATLAB toolbox
 #
 # LINUX DECIDES THE ROW; macOS NEVER BLOCKS IT. The macOS jobs run with continue-on-error: when MATLAB, its mex or the
 # library cannot run on the free macOS runner, the row says so (and the toolbox then carries Linux only, which the
-# row's detail and the run's summary state); the Linux legs decide rc.
+# row's detail and the run's summary state); the Linux legs decide rc. (audit w505a) The RELEASE does not take such a
+# Linux-only toolbox by itself: tools/release_capi.py toolbox reads every macOS job of the run; one that no hosted
+# runner took ("The job was not acquired by Runner of type hosted": the free label's capacity) is rerun with its
+# dependents (the artifacts below are overwritten by the rerun attempt), any other macOS failure fails the step, and a
+# Linux-only toolbox is accepted only with the orchestrator's explicit `--toolbox-linux-only`.
 #
 # PARALLEL PLAN: the two platforms' MEX jobs run side by side, then the two install jobs; each MATLAB step is one MATLAB
 # process (serial by nature: one interpreter); the stand-in is one `mojo build` of one unit (serial by nature, its
@@ -409,6 +413,9 @@ jobs:
           path: ${{ runner.temp }}/mex/
           if-no-files-found: error
           retention-days: 7
+          # (audit w505a) tools/release_capi.py toolbox reruns a macOS job no hosted runner took (`gh run rerun --job`,
+          # with its dependents): the rerun attempt replaces this run's artifact of the same name instead of failing
+          overwrite: true
       - name: This job's outcome (the result reads it)
         if: always()
         shell: bash
@@ -420,6 +427,7 @@ jobs:
           path: ${{ runner.temp }}/logs/
           if-no-files-found: ignore
           retention-days: 30
+          overwrite: true
 
   package:
     name: package (the .mltbx)
@@ -502,6 +510,7 @@ jobs:
           path: ${{ runner.temp }}/mltbx/
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -509,6 +518,7 @@ jobs:
           path: ${{ runner.temp }}/logs/
           if-no-files-found: ignore
           retention-days: 30
+          overwrite: true
 
   install:
     name: install into a clean MATLAB (${{ matrix.arch }})
@@ -573,6 +583,7 @@ jobs:
           path: ${{ runner.temp }}/logs/
           if-no-files-found: ignore
           retention-days: 30
+          overwrite: true
 
   result:
     name: result (the publish gate's install mltbx row)
@@ -690,3 +701,4 @@ jobs:
           path: mltbx-result/
           if-no-files-found: error
           retention-days: 30
+          overwrite: true

@@ -2496,9 +2496,41 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
             r.step_toolbox()
     assert sum(c[:3] == ["gh", "workflow", "run"] for c in calls) == 1   # dispatched once
     listed.append([dict(databaseId=77, displayTitle=title, status="completed", conclusion="success")])
-    assert "run 77 green" in r.step_toolbox()
+    # (audit w505a) the run's jobs: every macOS leg passed
+    jobs = [dict(id=1, name="mex and tests (glnxa64)", conclusion="success"),
+            dict(id=2, name="mex and tests (maca64)", conclusion="success"),
+            dict(id=3, name="install into a clean MATLAB (maca64)", conclusion="success")]
+    notes = {}
+    r.github = lambda endpoint, *a: ({"jobs": jobs} if endpoint.startswith("actions/runs/77/jobs")
+                                     else notes.get(endpoint, []))
+    assert "run 77 green;" in r.step_toolbox()
     assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
-    assert "token" in RC.KEPT
+    assert "token" in RC.KEPT and "reruns" in RC.KEPT
+    # (audit w505a) A macOS JOB NO HOSTED RUNNER TOOK is rerun (with its dependents), never taken as a Linux-only
+    # toolbox; after TOOLBOX_RERUNS reruns, or for any other macOS failure, the step FAILS; --toolbox-linux-only accepts
+    written.clear()
+    jobs[1] = dict(id=2, name="mex and tests (maca64)", conclusion="cancelled")
+    jobs[2] = dict(id=3, name="install into a clean MATLAB (maca64)", conclusion="skipped")
+    notes["check-runs/2/annotations"] = [dict(message="The job was not acquired by Runner of type hosted even after "
+                                                      "multiple attempts")]
+    notes["check-runs/3/annotations"] = [dict(message="The job was not acquired by Runner of type hosted")]
+    for n in range(1, RC.TOOLBOX_RERUNS + 1):
+        with pytest.raises(RC.Owed, match=r"macOS job mex and tests \(maca64\) rerun with its dependents \(%d of" % n):
+            r.step_toolbox()
+        assert calls[-1][:4] == ["gh", "run", "rerun", "77"] and calls[-1][calls[-1].index("--job") + 1] == "2"
+        r.state["steps"]["toolbox"] = dict(r.state["steps"]["toolbox"])     # (go() keeps the KEPT keys)
+    with pytest.raises(RC.Failed, match="would carry Linux only.*--toolbox-linux-only"):
+        r.step_toolbox()
+    assert written == []
+    notes.clear()                                                         # a macOS failure of its own: no rerun
+    r.state["steps"]["toolbox"]["reruns"] = 0
+    n = len(calls)
+    with pytest.raises(RC.Failed, match=r"mex and tests \(maca64\) cancelled.*Linux only"):
+        r.step_toolbox()
+    assert not any(c[:3] == ["gh", "run", "rerun"] for c in calls[n:])
+    r.args.toolbox_linux_only = True
+    assert "LINUX ONLY, accepted by --toolbox-linux-only" in r.step_toolbox()
+    assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
 
 
 def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch):
