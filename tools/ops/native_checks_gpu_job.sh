@@ -367,11 +367,13 @@ bymem=$(( mem_kb * 8 / 10 / check_kb ))
 #     (gate-amd/final/install-linked/detail/bound-hip of the 0.9.1 gate), rounded up; on NVIDIA no per-check figure
 #     existed before this job's sampler, and 14 checks at once ran on the 48 GB L40S with no device out-of-memory
 #     (gate-nvidia/final/fast-checks), so the same 2048 MB stands until the machine's file holds the measure.
-#  3. K is also at most the vendor runtime's limit on processes that run on the device at once: NVIDIA's compute mode
-#     (Exclusive_Process: one process; Prohibited: none, a setup failure); AMD's hardware scheduler
-#     (/sys/module/amdgpu/parameters/hws_max_conc_proc: processes past it are not run at once but swapped in and out of
-#     the hardware's run list; its default -1 means the number of VMIDs the kernel gives the compute driver, 8 on gfx9
-#     (VMIDs 8-15), which the kernel does not export). NC_DEVICE_PROCS overrides the limit read.
+#  3. On NVIDIA, K is also at most the compute mode's limit on processes on the device at once (nvidia-smi
+#     compute_mode: Exclusive_Process allows one process; Prohibited none, a setup failure). On AMD no such limit is
+#     read (audit w492a, 2026-12-18): the earlier text read /sys/module/amdgpu/parameters/hws_max_conc_proc and took
+#     its default -1 as 8 processes, but nothing in this tree or in a vendor note it cites gives that number, and
+#     processes past that scheduler setting are time-sliced on the device, not refused; so AMD's K comes from device
+#     memory (point 2) with host cores and memory, and the rerun alone (point 4) is the backstop. NC_DEVICE_PROCS, when
+#     given, is the limit on either vendor.
 #  4. A check that still fails with a device out-of-memory or out-of-resources while other checks ran is run again
 #     ALONE after the parallel pass, before it is judged; its first attempt is kept (logs/<check>.parallel.log and
 #     logs/<check>.parallel-result.txt) and notes.txt, SUMMARY.md and REPORT.txt name every such rerun and its outcome.
@@ -393,8 +395,7 @@ elif ls /sys/class/drm/card*/device/mem_info_vram_total > /dev/null 2>&1; then
         case "$v" in ''|*[!0-9]*|0) continue ;; esac
         dev_total_mb=$(( v / 1048576 )); break
     done
-    hws=$(cat /sys/module/amdgpu/parameters/hws_max_conc_proc 2> /dev/null | tr -dc '0-9-')
-    case "$hws" in ''|-*) dev_procs=8 ;; 0) dev_procs=1 ;; *) dev_procs=$hws ;; esac
+    # (no process limit on AMD: point 3)
     if [ -z "${MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE:-}" ]; then
         export MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824   # = process_setup.mojo AMD_MEMORY_MANAGER_BYTES
     fi
@@ -416,6 +417,12 @@ if [ -z "$dev_check_mb" ]; then
         fi
     fi
 fi
+# (audit w492a: an override that is not a positive whole number is said and ignored, never a division by zero or a
+# test on a word)
+case "$dev_check_mb" in ''|*[!0-9]*|0) say "NC_CHECK_DEVICE_MB=$dev_check_mb is not a positive number of MB: 2048 used"
+    dev_check_mb=2048; dev_check_from="the default 2048 MB (NC_CHECK_DEVICE_MB unusable)" ;; esac
+case "$dev_procs" in ''|*[!0-9]*|0) [ -n "$dev_procs" ] && say "NC_DEVICE_PROCS=$dev_procs is not a positive number: no process limit"
+    dev_procs="" ;; esac
 bydev=$cores; [ -n "$dev_total_mb" ] && [ "$dev_total_mb" -gt 0 ] && bydev=$(( dev_total_mb * 8 / 10 / dev_check_mb ))
 byprocs=${dev_procs:-$cores}
 K=$(( bymem < cores ? bymem : cores ))
@@ -430,7 +437,9 @@ sampler=$(busy_sampler "$RES/busy_cores.txt")
 # device_mem.txt ("<check> <MiB>" per reading). Part of this job, ended with it: not a watcher.
 dev_sampler=""
 if [ -n "$dev_vendor" ]; then
-    ( while sleep 2; do
+    # (audit w492a) the loop also ends when this job's shell is gone ($$ is the job's pid in the subshell): a job killed
+    # from outside never leaves the sampler reading the device
+    ( while kill -0 $$ 2> /dev/null && sleep 2; do
           if [ "$dev_vendor" = nvidia ]; then
               nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2> /dev/null | tr -d ' ' \
                   | awk -F, '{print $1, $2}'
@@ -458,23 +467,33 @@ elif [ "$brc" -eq 0 ]; then
     # point 4 above: a device out-of-memory or out-of-resources while other checks ran is not judged on that run
     if [ "$K" -gt 1 ]; then
         dev_err='hipErrorOutOfMemory|HSA_STATUS_ERROR_OUT_OF_RESOURCES|CUDA_ERROR_OUT_OF_MEMORY|cudaErrorMemoryAllocation|hipErrorMemoryAllocation'
+        # (audit w492a, 2026-12-18) only a failure whose CAUSE is the device's memory is rerun: the device error must be
+        # in the result's first error lines or in the last 30 lines of the log (where an abort lands: arima_state's
+        # HSA abort is only there), never anywhere in a long log where a passing test may print a refusal it expects;
+        # a TIMEOUT (rc 124, tools/ops/native_checks_report.py TIMEOUT_RC) is never rerun, whatever its log says
         while read -r c; do
             [ -n "$c" ] && [ -f "$RES/results/$c.txt" ] || continue
-            [ "$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" | head -n 1)" = 0 ] && continue
-            grep -qE "$dev_err" "$RES/results/$c.txt" "$RES/logs/$c.log" 2> /dev/null || continue
+            crc=$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" | head -n 1)
+            [ "$crc" = 0 ] || [ "$crc" = 124 ] && continue
+            { grep -qE "$dev_err" "$RES/results/$c.txt" 2> /dev/null \
+                || tail -n 30 "$RES/logs/$c.log" 2> /dev/null | grep -qE "$dev_err"; } || continue
             mv "$RES/results/$c.txt" "$RES/logs/$c.parallel-result.txt"
             mv "$RES/logs/$c.log" "$RES/logs/$c.parallel.log" 2> /dev/null
+            # the first attempt's scratch files too: the rerun's runner empties logs/<check>.kept before it starts
+            [ -e "$RES/logs/$c.kept" ] && rm -rf "$RES/logs/$c.parallel.kept" && mv "$RES/logs/$c.kept" "$RES/logs/$c.parallel.kept"
             say "$c: a device out-of-memory or out-of-resources while $K checks ran at once: run again alone"
             # serial by nature: alone on the device is the point of this run
             bash "$SELF" --one "$c" "$RES" "$BIN_DIR" < /dev/null >> "$RES/progress.log" 2>&1   # (stdin is the list)
-            reruns="$reruns $c=rc$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" 2> /dev/null | head -n 1)"
+            rrc=$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" 2> /dev/null | head -n 1)
+            reruns="$reruns $c=rc${rrc:-(no result: MISSING)}"
         done < "$RUN_LIST"
     fi
 else
     say "build could not start: no check runs (every planned check reads MISSING); $RES/results/build-gpu.txt, full log $RES/logs/build-gpu.log"
 fi
 kill "$sampler" 2>/dev/null
-[ -n "$dev_sampler" ] && kill "$dev_sampler" 2> /dev/null
+# (audit w492a) ended and waited for, so no reading lands in device_mem.txt after it is read below
+[ -n "$dev_sampler" ] && { kill "$dev_sampler" 2> /dev/null; wait "$dev_sampler" 2> /dev/null; }
 wall=$(( $(date +%s) - started ))
 # the device peak of each check: this job's file, and the machine's (the largest per check of every job: the measure
 # point 2 reads next time)
