@@ -65,6 +65,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   single-cell steps, spectral and diffusion embeddings on a precomputed affinity, UMAP on a precomputed graph, the
   graph clusterings and AgglomerativeClustering's connectivity. Element-wise single-cell steps return a sparse matrix
   of the same structure.
+- **Sparse input to functions, and `fit_transform` of a sparse matrix.** `neighbors_graph`, `shared_neighbors_graph`,
+  `spatial_autocorr` and the other functions that take a sparse matrix or graph read its shape from the matrix itself.
+  `fit_transform` of a sparse X returns the same sparse matrix `transform` does, in one call, in every language.
+  `UMAP().fit_transform(None, graph=G)` lays out a stored graph.
+- **Label arrays of any integer width.** A function's labels (the groups of `rank_genes_groups`, the clusters of
+  `nhood_enrichment` or `ripley`) may be int8, uint8, int16, uint16, uint32, uint64 or bool as well as int32, int64
+  and text, so a pandas categorical's codes pass as they are held.
 - **Medical image formats in the core.** NIfTI, Analyze, FreeSurfer MGH / MGZ and Philips PAR/REC volumes, and DICOM
   series uncompressed or compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS, are
   read; label maps are written as NIfTI, Analyze, MGH or a derived DICOM series aligned with the scan.
