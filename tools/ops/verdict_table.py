@@ -2550,10 +2550,37 @@ def fast_reads(path: str) -> bool:
     return path in FAST_TOOLS or not CT._under(path, FAST_NOT_READ)
 
 
-def carry_fast_table(repo: Path, sha: str, column: str, ran: str) -> str:
+# THE PROGRAM KEYS (lane w505, 2026-12-18; w501a asked it of w503). The release's Linux build keys each fast program by
+# its own inputs (tools/ops/fast_check_sets.py key_fields: `checks`, one key per program of the cover over its source
+# closure, generated files, member copy, run-time data, flags, toolchain and compiler environment; and the set's
+# machinery: build_inputs, the target, the mode, the form, the cover, the flags, the machine) and writes those fields
+# beside the programs (fast_checks_build.sh: <target>/logs/set-key.json). ONE KEY DEFINITION: the same fields decide
+# whether the box compiles a set again and, here, whether a fast table of another commit stands. When both commits'
+# fields are given, a source change elsewhere under src/ or tests/ no longer refuses the table: only a moved program key
+# or a moved set field does (named per program), and of the files a commit holds only FAST_TOOLS (what selects, builds,
+# runs and writes the fast checks, which no program key holds) are still compared by git.
+FAST_SET_FIELDS = ("schema", "target", "mode", "form", "names", "args", "build_inputs", "machine")
+
+
+def fast_programs_moved(then: dict, now: dict, names=()) -> list[str]:
+    """What differs between two fast program sets' key fields (THE PROGRAM KEYS): each set field that moved, and each
+    program (of NOW's cover, and NAMES: the table's rows) whose key moved or is not keyed in both. [] when every program
+    the table holds and the set's machinery are the same."""
+    if not isinstance(then, dict) or not isinstance(now, dict) or not then.get("checks") or not now.get("checks"):
+        return ["no program keys of both commits"]
+    moved = [f"the set's {f}" for f in FAST_SET_FIELDS if then.get(f) != now.get(f)]
+    for n in sorted(set(now["checks"]) | set(names)):
+        if then["checks"].get(n) is None or then["checks"].get(n) != now["checks"].get(n):
+            moved.append(f"the program {n}")
+    return moved
+
+
+def carry_fast_table(repo: Path, sha: str, column: str, ran: str, programs=None) -> str:
     """A FAST TABLE OF ANOTHER COMMIT: the table of COLUMN (a fast column) in REPO's evidence table, written for RAN,
     rewritten for SHA when every row passed and no file a fast check reads moved from RAN to SHA (git: both commits'
-    files); "" when it is (or already was) SHA's table, else why not (nothing is written)."""
+    files); "" when it is (or already was) SHA's table, else why not (nothing is written). PROGRAMS: (the program key
+    fields of RAN, those of SHA) (THE PROGRAM KEYS): then the sources are judged per program by those keys, and git
+    compares only FAST_TOOLS."""
     if not column.endswith("_fast"):
         return f"{column} is not a fast column"
     dest = Path(repo) / LATEST
@@ -2573,7 +2600,13 @@ def carry_fast_table(repo: Path, sha: str, column: str, ran: str) -> str:
         return f"the two commits' files cannot be read ({str(e)[:80]})"
     if not then or not now:
         return "a commit holds no files"
-    moved = sorted(p for p in set(then) | set(now) if fast_reads(p) and then.get(p) != now.get(p))
+    if programs is not None:
+        progs = fast_programs_moved(programs[0], programs[1], [n for (k, n) in rows if k == "native"])
+        if progs:
+            return f"{len(progs)} program keys moved since {ran[:12]} ({', '.join(progs[:3])})"
+        moved = sorted(p for p in set(then) | set(now) if p in FAST_TOOLS and then.get(p) != now.get(p))
+    else:
+        moved = sorted(p for p in set(then) | set(now) if fast_reads(p) and then.get(p) != now.get(p))
     if moved:
         return f"{len(moved)} files a fast check reads moved since {ran[:12]} ({', '.join(moved[:3])})"
     words = {k: v for k, v in head.items() if k not in ("format", "sha", "carried_from")}
