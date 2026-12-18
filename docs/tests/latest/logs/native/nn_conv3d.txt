@@ -16,9 +16,9 @@ PASS NN_CONV3D baselines 2
 PASS NN_CONV3D state_dict round trip 6 tensors 1002 parameters
 
 Running 3 tests for bin/tsgen/ts_nn_conv3d.mojo 
-    PASS [ 343.511 ] test_nn_conv3d_ops
-    PASS [ 310.753 ] test_nn_conv3d_baselines
-    PASS [ 0.085 ] test_nn_conv3d_state_dict_round_trip
+    PASS [ 311.378 ] test_nn_conv3d_ops
+    PASS [ 372.665 ] test_nn_conv3d_baselines
+    PASS [ 0.097 ] test_nn_conv3d_state_dict_round_trip
 --------
-Summary [ 654.350 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 684.141 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

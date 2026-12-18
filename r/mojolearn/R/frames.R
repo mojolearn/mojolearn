@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # TABLES IN, TABLES' NAMES KEPT (hand-written runtime, R's idiom only; lane R-FRAMES). A model fitted from a table
 # with column names remembers them (scikit-learn's feature_names_in_): ABI 14 (row 32; lane adapters2) the CORE keeps
 # them (the reserved TEXTS keyword "feature_names_by_name", R's convention) and matches a later call's named table BY NAME, in R's rule and

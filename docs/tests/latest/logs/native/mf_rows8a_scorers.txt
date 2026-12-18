@@ -1,15 +1,15 @@
 check: mf_rows8a_scorers
 own_sha256: 37b9e7ea41ff207e9c5ec7d3e4abfb49c9c28331242fc54f2cf13c9bc691ac18
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 27648
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_rows8a_scorers.mojo 
-    PASS [ 4.355 ] test_mf_rows8a_scorers
+    PASS [ 1.331 ] test_mf_rows8a_scorers
 --------
-Summary [ 4.355 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.331 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

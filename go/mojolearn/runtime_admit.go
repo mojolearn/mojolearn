@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE ADMIT CALL FORM AND THE WAVE-1 VALUES (hand-written, generic; lane wire-gen, 2026-12-07). The generated
 // methods of a family whose methods are typed core admissions (docs/plans/SCHEMA_READER_SPEC.md C52-C59: ops.Session,

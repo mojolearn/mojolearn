@@ -1,17 +1,17 @@
 check: archive_unicode_names
 own_sha256: b672b4fc2b2096f0922697761869d1240233075d998db279bbee921a80a5dc0a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_archive_unicode_names.mojo 
-    PASS [ 9.499 ] test_version
-    PASS [ 0.783 ] test_profile
-    PASS [ 0.887 ] test_refusal
+    PASS [ 15.670 ] test_version
+    PASS [ 0.916 ] test_profile
+    PASS [ 0.662 ] test_refusal
 --------
-Summary [ 11.171 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 17.249 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

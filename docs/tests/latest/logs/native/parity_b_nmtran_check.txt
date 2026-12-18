@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_b_nmtran_check.mojo 
-    PASS [ 3.133 ] test_from_nmtran_values
-    PASS [ 0.159 ] test_fixed_keyword_refused
-    PASS [ 0.716 ] test_read_from_a_file
-    PASS [ 0.069 ] test_lag_time_refused
-    PASS [ 225.935 ] test_same_fit_as_by_hand
-    PASS [ 0.648 ] test_to_nmtran_before_fit
+    PASS [ 5.609 ] test_from_nmtran_values
+    PASS [ 0.172 ] test_fixed_keyword_refused
+    PASS [ 3.597 ] test_read_from_a_file
+    PASS [ 0.106 ] test_lag_time_refused
+    PASS [ 259.998 ] test_same_fit_as_by_hand
+    PASS [ 0.628 ] test_to_nmtran_before_fit
 --------
-Summary [ 230.662 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 270.114 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

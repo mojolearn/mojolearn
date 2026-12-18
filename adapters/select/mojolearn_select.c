@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  *
  * adapters/select/mojolearn_select.c -- WHICH CORE LIBRARY AN ADAPTER LOADS (lane old-python-release, 2026-12-08).
  *

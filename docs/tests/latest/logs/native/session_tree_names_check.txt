@@ -1,16 +1,16 @@
 check: session_tree_names_check
 own_sha256: 34984c6b3828857f95be94768446e8276de52a430158353955427c636c511ad2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_session_tree_names_check.mojo 
-    PASS [ 0.023 ] test_tree_of_tuples
-    PASS [ 0.003 ] test_unreadable_tree
+    PASS [ 0.019 ] test_tree_of_tuples
+    PASS [ 0.002 ] test_unreadable_tree
 --------
-Summary [ 0.026 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.022 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_thin5_core_check.mojo 
-    PASS [ 5.420 ] test_fold_tail_and_tail_of_sizes
-    PASS [ 0.234 ] test_tail_of_call_lays_the_answer_out
-    PASS [ 0.048 ] test_per_key_sizes_and_refusals
-    PASS [ 0.074 ] test_per_key_call_answers_each_key_as_its_own_call
+    PASS [ 0.441 ] test_fold_tail_and_tail_of_sizes
+    PASS [ 0.229 ] test_tail_of_call_lays_the_answer_out
+    PASS [ 0.053 ] test_per_key_sizes_and_refusals
+    PASS [ 0.080 ] test_per_key_call_answers_each_key_as_its_own_call
     PASS [ 0.013 ] test_method_output_container
-    PASS [ 0.039 ] test_per_key_one_key_and_none
+    PASS [ 0.043 ] test_per_key_one_key_and_none
     PASS [ 0.009 ] test_method_container_of_one_and_rows
-    PASS [ 0.019 ] test_bool32_strided_refused
+    PASS [ 0.018 ] test_bool32_strided_refused
 --------
-Summary [ 5.860 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.890 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

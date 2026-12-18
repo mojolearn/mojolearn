@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE GO ADAPTER'S RUNTIME (hand-written, generic; lane A-GO, 2026-12-06). Every estimator type, option, method,
 // attribute accessor, function wrapper and constant is GENERATED from capi/mojolearn_api.json into

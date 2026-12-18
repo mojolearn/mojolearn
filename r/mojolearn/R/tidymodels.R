@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE TIDYMODELS ENGINE "mojolearn" (hand-written runtime, R's idiom only; lane R-FRAMES). parsnip, generics,
 # workflows and recipes are Suggests: nothing here runs, and nothing is loaded, unless the user loads parsnip. When
 # parsnip's namespace is (or later becomes) loaded, the engine is registered in parsnip's model database for the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # Engineering notes (lane extras-into-core, 2026-12-09; Andrew: "The [torch] and [anndata] extras: these need to be put
 # into core"; before it lane old-python-core moved the old package's mojolearn.adapters.anndata onto the generated

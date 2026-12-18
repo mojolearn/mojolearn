@@ -11,10 +11,10 @@ $ rm -rf '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/juli
   [fa267f1f] + TOML v1.0.3
   [4ec0a83e] + Unicode v1.11.0
 Precompiling packages...
-  16.5 s  ✓ Mojolearn
-  1 dependency successfully precompiled in 17 seconds. 4 already precompiled.
+  25.4 s  ✓ Mojolearn
+  1 dependency successfully precompiled in 25 seconds. 4 already precompiled.
 Test Summary:                           | Pass  Total  Time
-Mojolearn.jl light forms (stub library) |  119    119  3.2s
+Mojolearn.jl light forms (stub library) |  119    119  3.9s
 Test Summary:                                                                   | Pass  Total  Time
 explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.1s
 Test Summary:                                                                               | Pass  Total  Time

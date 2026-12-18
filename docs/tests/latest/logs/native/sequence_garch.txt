@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_sequence_garch.mojo 
-    PASS [ 23.602 ] test_host_fixtures
-    PASS [ 17.943 ] test_host_arch
+    PASS [ 28.976 ] test_host_fixtures
+    PASS [ 50.159 ] test_host_arch
 --------
-Summary [ 41.545 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 79.135 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

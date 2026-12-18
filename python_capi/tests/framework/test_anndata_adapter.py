@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """mojolearn.adapters.anndata at the Python boundary, part 1: the module, its table, the count and matrix
 preprocessing functions, pp.pca, copy, views and backed objects.
 

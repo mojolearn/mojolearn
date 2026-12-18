@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # The C++ adapter of Mojolearn: a header-only INTERFACE target over the core's C library.
 #

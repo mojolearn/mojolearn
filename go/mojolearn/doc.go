@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // Package mojolearn provides bitwise-identical machine learning across GPU and CPU vendors.
 //

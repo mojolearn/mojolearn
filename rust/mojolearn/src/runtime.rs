@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //! THE HAND-WRITTEN RUNTIME OF THE RUST ADAPTER (lane A-RUST, 2026-12-06).
 //!
 //! Every estimator struct, builder, function and constant of this crate is GENERATED from

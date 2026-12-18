@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_vjp_rank.mojo 
-    PASS [ 4.587 ] test_vjp_rank
+    PASS [ 5.934 ] test_vjp_rank
 --------
-Summary [ 4.587 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.934 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

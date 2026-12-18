@@ -1,7 +1,7 @@
 check: parity_a_device_check_suite
 own_sha256: 12ed21ac0d2a660c6ecbd0735214fd18231c5f720948a3e817b1461ffb2ed1e0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_device_check_suite.mojo 
-    PASS [ 70.033 ] test_device_boundary
+    PASS [ 85.263 ] test_device_boundary
 --------
-Summary [ 70.033 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 85.263 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

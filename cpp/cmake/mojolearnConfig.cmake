@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # THE C++ ADAPTER AS AN INSTALLED CMAKE PACKAGE: find_package(mojolearn) gives the imported target mojolearn::cpp (the
 # header-only adapter, its include directories, the core library, its rpaths and the threads library). Installed at

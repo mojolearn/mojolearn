@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //
 // THE LIGHT FORMS TEST of the Rust adapter (lane w18-stub, 2026-12-12): the crate linked against the STUB core library
 // (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own and named by

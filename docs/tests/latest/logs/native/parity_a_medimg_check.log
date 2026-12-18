@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_parity_a_medimg_check.mojo 
-    PASS [ 3.711 ] test_confusion_rates
-    PASS [ 0.015 ] test_metric_names
+    PASS [ 0.801 ] test_confusion_rates
+    PASS [ 0.016 ] test_metric_names
 --------
-Summary [ 3.726 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.817 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

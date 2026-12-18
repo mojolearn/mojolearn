@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_finance_pipeline.mojo 
-    PASS [ 75.777 ] test_returns_to_weights
+    PASS [ 69.735 ] test_returns_to_weights
 --------
-Summary [ 75.777 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 69.735 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

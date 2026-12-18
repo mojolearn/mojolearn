@@ -1,21 +1,21 @@
 check: doors_meta_words
 own_sha256: 8b08582d6d3edd74bb7c8e31c0eb1e5fdc3f812602cbd8e065131221722a56bf
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_doors_meta_words.mojo 
-    PASS [ 0.006 ] test_codec_classed
-    PASS [ 0.023 ] test_fit_refusal_words
-    PASS [ 0.016 ] test_outlier_decode
-    PASS [ 0.102 ] test_outlier_warning_and_score
-    PASS [ 3.151 ] test_kfold_sides
-    PASS [ 0.004 ] test_lpo_unrank
-    PASS [ 0.095 ] test_scorer_spec
+    PASS [ 0.009 ] test_codec_classed
+    PASS [ 0.041 ] test_fit_refusal_words
+    PASS [ 0.018 ] test_outlier_decode
+    PASS [ 0.146 ] test_outlier_warning_and_score
+    PASS [ 0.874 ] test_kfold_sides
+    PASS [ 0.005 ] test_lpo_unrank
+    PASS [ 0.291 ] test_scorer_spec
 --------
-Summary [ 3.400 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 1.387 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

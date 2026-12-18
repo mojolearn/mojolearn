@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_mamba_blocks_check_suite.mojo 
-    PASS [ 473.240 ] test_mamba_blocks
+    PASS [ 1306.043 ] test_mamba_blocks
 --------
-Summary [ 473.240 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1306.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

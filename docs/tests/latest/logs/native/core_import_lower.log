@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_import_lower.mojo 
-    PASS [ 10.224 ] test_import_lower
+    PASS [ 12.249 ] test_import_lower
 --------
-Summary [ 10.224 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.249 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

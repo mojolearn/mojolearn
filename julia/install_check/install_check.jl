@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # The Julia install check (tools/ops/install_checks.sh, the julia unit): run in a clean depot and project environment
 # into which the package was added as General installs it (`Pkg.add`, with its Artifacts.toml naming the release's

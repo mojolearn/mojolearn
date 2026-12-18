@@ -5,18 +5,18 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 sparse_admit_suite: PASS
 labels_out_suite: PASS
 
 Running 6 tests for bin/tsgen/ts_core_member_smoke_cases.mojo 
-    PASS [ 5.254 ] test_scaler_member
-    PASS [ 0.211 ] test_kmeans_member
-    PASS [ 2.930 ] test_schema_reader
+    PASS [ 6.984 ] test_scaler_member
+    PASS [ 0.193 ] test_kmeans_member
+    PASS [ 6.067 ] test_schema_reader
     PASS [ 0.144 ] test_schema_reader_abi9
-    PASS [ 0.142 ] test_sparse_admission
-    PASS [ 0.051 ] test_labels_out
+    PASS [ 0.126 ] test_sparse_admission
+    PASS [ 0.050 ] test_labels_out
 --------
-Summary [ 8.735 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 13.566 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

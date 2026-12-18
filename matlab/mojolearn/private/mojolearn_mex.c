@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  *
  * mojolearn_mex.c: THE MATLAB ADAPTER'S ONE MEX GATEWAY over the core's flat C API (capi/mojolearn_core.h, ABI 11; lane
  * matlab-adapter, 2026-12-06). Written against the C Matrix API only (mex.h, matrix.h: no C++ MEX

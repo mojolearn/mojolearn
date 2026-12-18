@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE R ADAPTER'S RUNTIME (hand-written, generic; lane ADAPTER-GEN). Every estimator function and the
 # per-estimator data it reads are GENERATED from capi/mojolearn_api.json into R/estimators_generated.R
 # (python3 tools/ops/gen_adapters.py --lang r). This file names no estimator, parameter, default, choice or

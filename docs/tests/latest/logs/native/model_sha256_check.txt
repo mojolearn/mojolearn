@@ -1,16 +1,16 @@
 check: model_sha256_check
 own_sha256: 3d81e19f42f9219850605a2d95433ab64d66663200aa258038c353e77ebddeda
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/model_sha256_check.mojo 
-    PASS [ 10.268 ] test_model_sha256_is_the_file_digest
-    PASS [ 0.068 ] test_model_sha256_refuses_an_unfitted_state
+    PASS [ 12.250 ] test_model_sha256_is_the_file_digest
+    PASS [ 0.060 ] test_model_sha256_refuses_an_unfitted_state
 --------
-Summary [ 10.337 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 12.310 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

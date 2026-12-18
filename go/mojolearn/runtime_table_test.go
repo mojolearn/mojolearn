@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE TABLE X (lane forms-c, runtime_table.go) and today's C words (ABI 15): the descriptors read back word by word as
 // capi/mojolearn_core.h lays them out. None needs the core.

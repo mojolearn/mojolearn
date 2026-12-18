@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """pytest setup of the mojolearn_capi tests: the package is importable from the checkout (python_capi/) when it is not
 installed. The library is found through MOJOLEARN_LIB_DIR (see python_capi/README.md).
 

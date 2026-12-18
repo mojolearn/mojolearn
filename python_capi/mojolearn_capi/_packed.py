@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PACKED SETS AT THEIR FIRST USE: a `fast` library set that travels in its wheel as one xz archive
 (lib/libmojolearn_core_<target>_<mode>.tar.xz, written by tools/ops/capi_wheel.py pack; the list of packed sets and the
 archive's layout are tools/ops/packed_sets.py) is unpacked here when, and only when, its library is the one chosen.

@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_causal_lm_check.mojo 
-    PASS [ 3.005 ] test_causal_lm_device
+    PASS [ 18.391 ] test_causal_lm_device
 --------
-Summary [ 3.005 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.391 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

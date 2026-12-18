@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # MojolearnArrowExt: an Arrow.jl dictionary-encoded column of a table X (lane caps2-adapt, item 2; capi/mojolearn_core.h
 # "A TABLE X", MOJOLEARN_COLUMN_CODES). Loaded by Julia only when Arrow is loaded too (a weak dependency). It adds one

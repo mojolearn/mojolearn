@@ -1,19 +1,19 @@
 check: lock_device_decomp_check
 own_sha256: d47771ca00bf90735cdedae442933fe15cffe5032df80cc9ebda973790f77b89
 rc: 0
-seconds: 2
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/lock_device_decomp_check.mojo 
-    PASS [ 11.742 ] test_pca_threads
-    PASS [ 9.804 ] test_truncated_svd_threads
-    PASS [ 1248.547 ] test_nmf_threads
-    PASS [ 13.913 ] test_factor_analysis_threads
-    PASS [ 6.547 ] test_gaussian_random_projection_threads
+    PASS [ 12.650 ] test_pca_threads
+    PASS [ 8.447 ] test_truncated_svd_threads
+    PASS [ 1055.015 ] test_nmf_threads
+    PASS [ 22.276 ] test_factor_analysis_threads
+    PASS [ 10.655 ] test_gaussian_random_projection_threads
 --------
-Summary [ 1290.556 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1109.045 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

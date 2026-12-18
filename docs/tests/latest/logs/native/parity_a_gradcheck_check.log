@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_gradcheck_check.mojo 
-    PASS [ 2.416 ] test_parity_gradcheck
+    PASS [ 13.295 ] test_parity_gradcheck
 --------
-Summary [ 2.416 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.295 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: lock_device_xneighbors_check
 own_sha256: 6fd1fc99c17d9c3b68245a7f67b291b1362633084155a7b565713ff3d996de82
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 7 tests for bin/tslink-inc/native/lock_device_xneighbors_check.mojo 
-    PASS [ 3.601 ] test_polynomial_count_sketch_threads
-    PASS [ 12.633 ] test_additive_chi2_threads
-    PASS [ 0.582 ] test_skewed_chi2_threads
-    PASS [ 0.317 ] test_knn_imputer_threads
-    PASS [ 1.027 ] test_nearest_centroid_threads
-    PASS [ 2.400 ] test_local_outlier_factor_threads
-    PASS [ 3.021 ] test_phenograph_threads
+    PASS [ 5.459 ] test_polynomial_count_sketch_threads
+    PASS [ 2.249 ] test_additive_chi2_threads
+    PASS [ 1.834 ] test_skewed_chi2_threads
+    PASS [ 2.145 ] test_knn_imputer_threads
+    PASS [ 1.452 ] test_nearest_centroid_threads
+    PASS [ 1.746 ] test_local_outlier_factor_threads
+    PASS [ 5.017 ] test_phenograph_threads
 --------
-Summary [ 23.584 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 19.905 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

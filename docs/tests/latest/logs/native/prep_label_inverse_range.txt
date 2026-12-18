@@ -9,9 +9,9 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_prep_label_inverse_range.mojo 
-    PASS [ 2.651 ] test_bounds_by_dtype
-    PASS [ 0.045 ] test_refusal_names_codes
-    PASS [ 0.046 ] test_refusal_long_lists_as_numpy
+    PASS [ 0.085 ] test_bounds_by_dtype
+    PASS [ 0.037 ] test_refusal_names_codes
+    PASS [ 0.039 ] test_refusal_long_lists_as_numpy
 --------
-Summary [ 2.743 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.162 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

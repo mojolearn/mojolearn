@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 #![warn(rust_2018_idioms)]

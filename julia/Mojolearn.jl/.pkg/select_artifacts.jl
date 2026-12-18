@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # WHICH OF THE PACKAGE'S ARTIFACTS PKG INSTALLS. THE CONTRACT (Pkg.Operations `collect_artifacts`, Julia 1.7 and later,
 # the same file BinaryBuilder writes into every JLL package): when a package directory holds both Artifacts.toml and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ImportedProgram.run_torch at the PyTorch boundary: the import order of PyTorch and Mojolearn, and hook-free
 admission of PyTorch's namespace (a replaced module, allocator or dtype is refused by TypeError without running a
 hook of it; an ordinary module-level __getattr__ is never consulted).

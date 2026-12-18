@@ -1,15 +1,15 @@
 check: member_image_limits
 own_sha256: d554ef1b4669fd49ad5cae4b452ca04617708872dc8cd469966113d14081a81e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_member_image_limits.mojo 
-    PASS [ 3.179 ] test_member_image_limits
+    PASS [ 9.856 ] test_member_image_limits
 --------
-Summary [ 3.179 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.856 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

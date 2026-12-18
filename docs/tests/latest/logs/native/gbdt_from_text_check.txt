@@ -1,18 +1,18 @@
 check: gbdt_from_text_check
 own_sha256: 542a97fbf03b426b3b582c49affe9a4bc386231bf89d9a07f07d420f16fc4d5d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/gbdt_from_text_check.mojo 
-    PASS [ 8.393 ] test_gbdt_from_text_multiclass
-    PASS [ 8.392 ] test_gbdt_from_text_one_vs_all
-    PASS [ 15.851 ] test_gbdt_from_text_keeps_its_loss
-    PASS [ 5.737 ] test_gbdt_from_text_device_obeyed
+    PASS [ 13.318 ] test_gbdt_from_text_multiclass
+    PASS [ 10.713 ] test_gbdt_from_text_one_vs_all
+    PASS [ 15.392 ] test_gbdt_from_text_keeps_its_loss
+    PASS [ 8.867 ] test_gbdt_from_text_device_obeyed
 --------
-Summary [ 38.374 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 48.292 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

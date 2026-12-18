@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_seed_stream_fork_check.mojo 
-    PASS [ 0.008 ] test_word_of_a_gone_holder_is_taken
-    PASS [ 1.255 ] test_fork_while_held
+    PASS [ 0.009 ] test_word_of_a_gone_holder_is_taken
+    PASS [ 1.358 ] test_fork_while_held
 --------
-Summary [ 1.264 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.368 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //! Finds libmojolearn_core and emits the link lines. Nothing is generated and nothing is downloaded at build time:
 //! src/lib.rs is generated once from capi/mojolearn_core.h by `python3 tools/ops/gen_adapters.py --lang rust`, and the
 //! library is installed beside the crate, not shipped in it (it is per platform, and far over crates.io's 10 MB limit).

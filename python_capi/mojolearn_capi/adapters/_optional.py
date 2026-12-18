@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one refusal of a front-end whose framework is not installed (the old package's _optional.py, moved by lane
 old-python-core): an ImportError whose `name` is the missing module and whose message names the front-end, the
 package and the extra that installs it. A framework that is installed but fails to import is not absent: its own

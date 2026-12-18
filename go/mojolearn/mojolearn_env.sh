@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE EXPLICIT OVERRIDE of where the Go package finds the core library. A plain `go build` needs no setting when the
 # library is installed by the Homebrew formula at Homebrew's default prefix or unpacked into /opt/mojolearn
 # (runtime_library.go). Source this file from bash or zsh before `go build`, `go test` or `go vet` of the package (or

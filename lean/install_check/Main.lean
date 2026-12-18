@@ -1,5 +1,6 @@
 /-
 SPDX-License-Identifier: Apache-2.0
+SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 The Lean 4 install check (tools/ops/install_checks.sh lean): the `Main` of a fresh Lake project that requires
 `mojolearn` as a user does, by tag from a git repository with the package in its lean/ (`/ "lean"`;

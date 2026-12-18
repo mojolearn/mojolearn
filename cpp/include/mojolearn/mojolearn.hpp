@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //
 // mojolearn/mojolearn.hpp: THE C++ ADAPTER'S RUNTIME (hand-written; lane A-CPP, 2026-12-06).
 //

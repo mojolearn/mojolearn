@@ -1,18 +1,18 @@
 
 Running 13 tests for bin/tslink-inc/native/parity_b_neighbors2_check.mojo 
-    PASS [ 2.884 ] test_leiden_fit_predict
-    PASS [ 0.979 ] test_leiden_csr_twin
-    PASS [ 0.224 ] test_centroid_empty_query
-    PASS [ 17.189 ] test_saved_cluster_model
-    PASS [ 9.789 ] test_saved_mixture_keeps_no_seed
-    PASS [ 19.120 ] test_sparse_twins
-    PASS [ 0.182 ] test_radius_returned
-    PASS [ 5.791 ] test_radius_x_none
-    PASS [ 2.529 ] test_radius_multi_output
-    PASS [ 0.570 ] test_radius_text_labels
-    PASS [ 0.102 ] test_radius_fingerprint
-    PASS [ 18.099 ] test_text_form_after_load
-    PASS [ 25.530 ] test_label_dtype_after_load
+    PASS [ 1.356 ] test_leiden_fit_predict
+    PASS [ 0.351 ] test_leiden_csr_twin
+    PASS [ 1.119 ] test_centroid_empty_query
+    PASS [ 10.763 ] test_saved_cluster_model
+    PASS [ 5.480 ] test_saved_mixture_keeps_no_seed
+    PASS [ 18.508 ] test_sparse_twins
+    PASS [ 0.756 ] test_radius_returned
+    PASS [ 10.699 ] test_radius_x_none
+    PASS [ 7.988 ] test_radius_multi_output
+    PASS [ 0.136 ] test_radius_text_labels
+    PASS [ 0.094 ] test_radius_fingerprint
+    PASS [ 26.886 ] test_text_form_after_load
+    PASS [ 24.319 ] test_label_dtype_after_load
 --------
-Summary [ 102.994 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 108.463 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
 

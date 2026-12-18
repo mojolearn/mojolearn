@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tslink-inc/native/random_stream_seeds_columns_check.mojo 
-    PASS [ 3.243 ] test_cpu_estimator_in_a_search
-    PASS [ 0.507 ] test_cpu_stream_seeds_this_column
-    PASS [ 0.175 ] test_cpu_splitter_this_stream
+    PASS [ 3.655 ] test_cpu_estimator_in_a_search
+    PASS [ 0.535 ] test_cpu_stream_seeds_this_column
+    PASS [ 0.190 ] test_cpu_splitter_this_stream
 --------
-Summary [ 3.927 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 4.381 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

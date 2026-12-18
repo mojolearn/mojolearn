@@ -1,28 +1,28 @@
 
 Running 23 tests for bin/tslink-inc/native/parity_b_trees_check.mojo 
-    PASS [ 1.486 ] test_xgboost_predict
-    PASS [ 0.131 ] test_lightgbm_multiclass
-    PASS [ 0.082 ] test_device_cpu_matches
-    PASS [ 0.099 ] test_construction_refusals
-    PASS [ 0.127 ] test_contributions
-    PASS [ 0.158 ] test_predict_refusals
-    PASS [ 0.075 ] test_feature_count
-    PASS [ 0.022 ] test_close
-    PASS [ 0.108 ] test_classes_and_names
-    PASS [ 0.632 ] test_lightgbm_linear
-    PASS [ 7.783 ] test_gbdt_symmetric
-    PASS [ 3.515 ] test_gbdt_needs_data
-    PASS [ 7.053 ] test_gbdt_depthwise
-    PASS [ 3.267 ] test_gbdt_multiclass
-    PASS [ 11.624 ] test_gbdt_adapters
-    PASS [ 14.765 ] test_gbdt_missing
-    PASS [ 3.136 ] test_gbdt_refusals_close
-    PASS [ 2.730 ] test_forest_interactions
-    PASS [ 0.556 ] test_forest_classifier_axis
-    PASS [ 27.253 ] test_forest_refusals_close
-    PASS [ 93.291 ] test_large_label_bootstrap
-    PASS [ 0.505 ] test_imported_background
-    PASS [ 0.160 ] test_imported_lightgbm
+    PASS [ 1.400 ] test_xgboost_predict
+    PASS [ 0.158 ] test_lightgbm_multiclass
+    PASS [ 0.108 ] test_device_cpu_matches
+    PASS [ 0.110 ] test_construction_refusals
+    PASS [ 0.150 ] test_contributions
+    PASS [ 0.182 ] test_predict_refusals
+    PASS [ 0.094 ] test_feature_count
+    PASS [ 0.026 ] test_close
+    PASS [ 0.127 ] test_classes_and_names
+    PASS [ 0.725 ] test_lightgbm_linear
+    PASS [ 7.438 ] test_gbdt_symmetric
+    PASS [ 3.977 ] test_gbdt_needs_data
+    PASS [ 9.050 ] test_gbdt_depthwise
+    PASS [ 5.287 ] test_gbdt_multiclass
+    PASS [ 11.596 ] test_gbdt_adapters
+    PASS [ 23.206 ] test_gbdt_missing
+    PASS [ 6.023 ] test_gbdt_refusals_close
+    PASS [ 3.554 ] test_forest_interactions
+    PASS [ 1.170 ] test_forest_classifier_axis
+    PASS [ 26.351 ] test_forest_refusals_close
+    PASS [ 118.312 ] test_large_label_bootstrap
+    PASS [ 0.559 ] test_imported_background
+    PASS [ 0.192 ] test_imported_lightgbm
 --------
-Summary [ 178.572 ] 23 tests run: 23 passed , 0 failed , 0 skipped 
+Summary [ 219.808 ] 23 tests run: 23 passed , 0 failed , 0 skipped 
 

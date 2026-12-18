@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Front-ends that take another framework's objects and hand their arrays to the same Mojolearn estimators.
 
 Each is imported by name and needs its framework installed; importing ``mojolearn`` imports none of them:

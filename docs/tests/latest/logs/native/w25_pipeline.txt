@@ -1,7 +1,7 @@
 check: w25_pipeline
 own_sha256: f832259b69c7ccd784b058c9a0f195c1a2954d6a3d4c81bbffb45551079bab63
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_w25_pipeline.mojo 
-    PASS [ 5.124 ] test_pipeline_cases
+    PASS [ 8.021 ] test_pipeline_cases
 --------
-Summary [ 5.124 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.021 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

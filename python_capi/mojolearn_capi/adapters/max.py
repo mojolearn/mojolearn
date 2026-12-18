@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # Engineering notes (lane old-python-core, 2026-12-08: the old package's mojolearn.adapters.max,
 # bindings/mojolearn/adapters/max.py, last held at 78147d0095, moved onto the generated package unchanged in

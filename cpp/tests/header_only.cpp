@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //
 // The header check (cpp/CMakeLists.txt compiles it as C++17, C++20 and C++23 with -Wall -Wextra -Wpedantic -Werror, no
 // link): every header of the adapter, the runtime and the three generated ones, with every class template of the

@@ -1,24 +1,24 @@
 check: parity_b_trees_check
 own_sha256: aee7ccb2a4686bfcfc969623fce7b4549e1dcbc6ec9a4be08f5ce0e1b827acbb
 rc: 0
-seconds: 1
+seconds: 0
 cases: 23
 failed_cases: 0
 skipped: 0
 maxrss_kb: 54272
 --- first error ---
-    PASS [ 3.515 ] test_gbdt_needs_data
-    PASS [ 7.053 ] test_gbdt_depthwise
-    PASS [ 3.267 ] test_gbdt_multiclass
-    PASS [ 11.624 ] test_gbdt_adapters
-    PASS [ 14.765 ] test_gbdt_missing
-    PASS [ 3.136 ] test_gbdt_refusals_close
-    PASS [ 2.730 ] test_forest_interactions
-    PASS [ 0.556 ] test_forest_classifier_axis
-    PASS [ 27.253 ] test_forest_refusals_close
-    PASS [ 93.291 ] test_large_label_bootstrap
-    PASS [ 0.505 ] test_imported_background
-    PASS [ 0.160 ] test_imported_lightgbm
+    PASS [ 3.977 ] test_gbdt_needs_data
+    PASS [ 9.050 ] test_gbdt_depthwise
+    PASS [ 5.287 ] test_gbdt_multiclass
+    PASS [ 11.596 ] test_gbdt_adapters
+    PASS [ 23.206 ] test_gbdt_missing
+    PASS [ 6.023 ] test_gbdt_refusals_close
+    PASS [ 3.554 ] test_forest_interactions
+    PASS [ 1.170 ] test_forest_classifier_axis
+    PASS [ 26.351 ] test_forest_refusals_close
+    PASS [ 118.312 ] test_large_label_bootstrap
+    PASS [ 0.559 ] test_imported_background
+    PASS [ 0.192 ] test_imported_lightgbm
 --------
-Summary [ 178.572 ] 23 tests run: 23 passed , 0 failed , 0 skipped 
+Summary [ 219.808 ] 23 tests run: 23 passed , 0 failed , 0 skipped 
 

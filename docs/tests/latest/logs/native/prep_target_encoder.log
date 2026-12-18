@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_prep_target_encoder.mojo 
-    PASS [ 20.690 ] test_fit_transform_like_reference
-    PASS [ 2.209 ] test_cross_fit_uses_fold_encodings
-    PASS [ 16.740 ] test_stratified_folds_unshuffled_are_the_reference
-    PASS [ 5.213 ] test_target_encoder_cv_categories
+    PASS [ 10.752 ] test_fit_transform_like_reference
+    PASS [ 1.983 ] test_cross_fit_uses_fold_encodings
+    PASS [ 5.152 ] test_stratified_folds_unshuffled_are_the_reference
+    PASS [ 0.714 ] test_target_encoder_cv_categories
 --------
-Summary [ 44.853 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 18.602 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

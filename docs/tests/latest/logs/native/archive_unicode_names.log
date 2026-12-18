@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_archive_unicode_names.mojo 
-    PASS [ 9.499 ] test_version
-    PASS [ 0.783 ] test_profile
-    PASS [ 0.887 ] test_refusal
+    PASS [ 15.670 ] test_version
+    PASS [ 0.916 ] test_profile
+    PASS [ 0.662 ] test_refusal
 --------
-Summary [ 11.171 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 17.249 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

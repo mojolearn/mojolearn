@@ -1,15 +1,15 @@
 check: training_distributed_program
 own_sha256: 556498ee920fcd3a7b507a17937dd4f834dd17581cd10df99c5afc59e19ce629
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 26624
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_distributed_program.mojo 
-    PASS [ 23.474 ] test_distributed_program
+    PASS [ 15.809 ] test_distributed_program
 --------
-Summary [ 23.474 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.809 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

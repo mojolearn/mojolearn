@@ -5,20 +5,20 @@ seconds: 0
 cases: 18
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
-    PASS [ 0.082 ] test_xgboost_class_order_dart_and_parallel_trees
-    PASS [ 0.075 ] test_xgboost_log_link_and_ranking_objectives
-    PASS [ 0.027 ] test_lightgbm_linear_trees
-    PASS [ 0.019 ] test_feature_names
-    PASS [ 1.365 ] test_catboost_exported_models
-    PASS [ 0.175 ] test_catboost_integer_categories_and_invalid_rows
-    PASS [ 0.221 ] test_catboost_invalid_split_and_missing_ctr_table
-    PASS [ 0.020 ] test_catboost_invalid_tree_shape_and_values
-    PASS [ 0.026 ] test_catboost_scalar_bias
-    PASS [ 0.017 ] test_catboost_numerical_tree_shap
-    PASS [ 0.018 ] test_catboost_one_hot_tree_shap
-    PASS [ 0.028 ] test_refusals
+    PASS [ 0.106 ] test_xgboost_class_order_dart_and_parallel_trees
+    PASS [ 0.118 ] test_xgboost_log_link_and_ranking_objectives
+    PASS [ 0.039 ] test_lightgbm_linear_trees
+    PASS [ 0.028 ] test_feature_names
+    PASS [ 2.001 ] test_catboost_exported_models
+    PASS [ 0.076 ] test_catboost_integer_categories_and_invalid_rows
+    PASS [ 0.321 ] test_catboost_invalid_split_and_missing_ctr_table
+    PASS [ 0.034 ] test_catboost_invalid_tree_shape_and_values
+    PASS [ 0.039 ] test_catboost_scalar_bias
+    PASS [ 0.033 ] test_catboost_numerical_tree_shap
+    PASS [ 0.032 ] test_catboost_one_hot_tree_shap
+    PASS [ 0.048 ] test_refusals
 --------
-Summary [ 2.362 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 3.254 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

@@ -45,6 +45,7 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"  # the Mojo import root (2026-12-09): the manifest and the conformance cases are under it
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from copyright_line import with_copyright  # noqa: E402
 from adapter_templates import mojo_template, r_template  # noqa: E402
 from adapter_templates import cpp_template, go_template, julia_template, rust_template  # noqa: E402
 from adapter_templates import python_template  # noqa: E402
@@ -102,6 +103,10 @@ def main():
     written = 0
     for lang in langs:
         rendered = render(TEMPLATES[lang], manifest, conformance, function_conformance)
+        # every generated source file names its author as the hand-written ones do (tools/ops/copyright_line.py)
+        # (never a file under src/: the core's sources and its C header decide what is compiled again, and their
+        # hand-written files carry the line already)
+        rendered = {rel: text if rel.startswith("src/") else with_copyright(text) for rel, text in rendered.items()}
         # A FILE THIS TEMPLATE WROTE BEFORE AND NO LONGER WRITES (CRAN preparation, 2026-12-15: the man pages of R
         # functions renamed or deleted since, abs.Rd beside abs_model.Rd, cite.Rd beside cite_.Rd, tuple_texts.Rd,
         # stayed on disk and make R CMD check's codoc warn): a template's OWNED

@@ -1,15 +1,15 @@
 check: safe_input_import
 own_sha256: b4ee9a4920b607fd2479d2d03716ccc4f0a807b32d5ffbaec06c7bbcaab1e46f
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 547240
+maxrss_kb: 547280
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_safe_input_import.mojo 
-    PASS [ 597.293 ] test_safe_input_import
+    PASS [ 525.045 ] test_safe_input_import
 --------
-Summary [ 597.293 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 525.045 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

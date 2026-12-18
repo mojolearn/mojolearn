@@ -34,7 +34,7 @@ release hf tokenizers google-bert--bert-base-multilingual-cased: 51 cases equal 
 release hf tokenizers sentence-transformers--all-MiniLM-L6-v2: 51 cases equal to Hugging Face's ids
 
 Running 1 tests for bin/tslink-inc/native/release_hf_tokenizers_check.mojo 
-    PASS [ 4671.197 ] test_public_tokenizers_give_hugging_face_ids
+    PASS [ 5108.597 ] test_public_tokenizers_give_hugging_face_ids
 --------
-Summary [ 4671.197 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5108.597 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

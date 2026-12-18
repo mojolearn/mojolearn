@@ -1,6 +1,7 @@
 //go:build !mojolearn_env
 
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // WHERE A PLAIN `go build` FINDS THE CORE LIBRARY (hand-written). `go get mojolearn.org/go/mojolearn` fetches Go
 // source only; the header (mojolearn_core.h) is read when the package is compiled and the library (libmojolearn_core)

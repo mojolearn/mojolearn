@@ -1,20 +1,20 @@
 check: safe_input_core
 own_sha256: ff38eca11262a0cb4989bcbbfd469b758dfe6c9693f10ef1cab78997356e4296
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 73728
+maxrss_kb: 67584
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_safe_input_core.mojo 
-    PASS [ 13.210 ] test_damaged_files
-    PASS [ 7.016 ] test_damaged_npy
-    PASS [ 22.880 ] test_damaged_streams
-    PASS [ 15.089 ] test_svc_layout_rows
-    PASS [ 107.941 ] test_valid_inputs
-    PASS [ 2.128 ] test_gaps_refused
+    PASS [ 25.445 ] test_damaged_files
+    PASS [ 16.331 ] test_damaged_npy
+    PASS [ 27.720 ] test_damaged_streams
+    PASS [ 15.010 ] test_svc_layout_rows
+    PASS [ 239.199 ] test_valid_inputs
+    PASS [ 11.981 ] test_gaps_refused
 --------
-Summary [ 168.266 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 335.688 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # Pkg.test("Mojolearn"): the installed package loads its library (the native library Pkg installed with it, or the one
 # MOJOLEARN_LIB_DIR names) and fits and uses one model: KMeans with 2 clusters over two groups of 3 rows, with values

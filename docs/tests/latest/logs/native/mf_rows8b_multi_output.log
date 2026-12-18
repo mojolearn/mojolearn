@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_rows8b_multi_output.mojo 
-    PASS [ 4.013 ] test_mf_rows8b_multi_output
+    PASS [ 2.976 ] test_mf_rows8b_multi_output
 --------
-Summary [ 4.013 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.976 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

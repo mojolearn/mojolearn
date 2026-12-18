@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and
 C++ packages reach it.
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_pca_native.mojo 
-    PASS [ 4.318 ] test_pca_native
-    PASS [ 4.301 ] test_pca_randomized_options
+    PASS [ 12.382 ] test_pca_native
+    PASS [ 3.592 ] test_pca_randomized_options
 --------
-Summary [ 8.619 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 15.974 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

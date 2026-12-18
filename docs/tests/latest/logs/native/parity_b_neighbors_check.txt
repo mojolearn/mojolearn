@@ -1,7 +1,7 @@
 check: parity_b_neighbors_check
 own_sha256: f31eec5adfc3a0cc1ebd2b6b3ce96d7135f60944fea9ed5b444258569750ed03
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
@@ -9,15 +9,15 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/parity_b_neighbors_check.mojo 
-    PASS [ 2.596 ] test_radius_hand_votes
-    PASS [ 0.113 ] test_radius_docstring_and_outliers
-    PASS [ 0.051 ] test_radius_refusals
-    PASS [ 0.368 ] test_nearest_centroid_log_proba
-    PASS [ 0.039 ] test_nearest_centroid_variance
-    PASS [ 0.313 ] test_optics_min_samples
-    PASS [ 0.118 ] test_optics_dbscan_refit
-    PASS [ 0.266 ] test_kernel_ridge_precomputed_multioutput
-    PASS [ 3.328 ] test_kernel_features_check_ignored_y
+    PASS [ 2.159 ] test_radius_hand_votes
+    PASS [ 0.084 ] test_radius_docstring_and_outliers
+    PASS [ 0.040 ] test_radius_refusals
+    PASS [ 0.415 ] test_nearest_centroid_log_proba
+    PASS [ 0.067 ] test_nearest_centroid_variance
+    PASS [ 0.375 ] test_optics_min_samples
+    PASS [ 0.125 ] test_optics_dbscan_refit
+    PASS [ 0.257 ] test_kernel_ridge_precomputed_multioutput
+    PASS [ 1.045 ] test_kernel_features_check_ignored_y
 --------
-Summary [ 7.196 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 4.570 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

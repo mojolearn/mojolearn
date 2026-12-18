@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_nn_gaps_check.mojo 
-    PASS [ 0.139 ] test_add_name_takes_the_defaults
-    PASS [ 0.040 ] test_add_refusals_in_the_old_words
-    PASS [ 0.011 ] test_add_threshold_refused_when_built
-    PASS [ 6.747 ] test_sequential_has_check
+    PASS [ 0.133 ] test_add_name_takes_the_defaults
+    PASS [ 0.034 ] test_add_refusals_in_the_old_words
+    PASS [ 0.010 ] test_add_threshold_refused_when_built
+    PASS [ 1.204 ] test_sequential_has_check
 --------
-Summary [ 6.938 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1.383 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

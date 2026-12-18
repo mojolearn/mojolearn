@@ -1,19 +1,19 @@
 
 Running 14 tests for bin/tsgen/ts_safe_input_models.mojo 
-    PASS [ 0.079 ] test_gbdt_text_valid
-    PASS [ 1.457 ] test_gbdt_text_damaged
-    PASS [ 0.055 ] test_gbdt_text_gaps
-    PASS [ 0.003 ] test_ns_walk_bounded
-    PASS [ 0.002 ] test_ns_left_leaves
-    PASS [ 0.010 ] test_ivf_valid
-    PASS [ 0.607 ] test_ivf_damaged
-    PASS [ 0.022 ] test_ivf_gaps
-    PASS [ 0.010 ] test_cagra_graph
+    PASS [ 0.098 ] test_gbdt_text_valid
+    PASS [ 2.164 ] test_gbdt_text_damaged
+    PASS [ 2.398 ] test_gbdt_text_gaps
+    PASS [ 0.005 ] test_ns_walk_bounded
+    PASS [ 0.005 ] test_ns_left_leaves
+    PASS [ 0.009 ] test_ivf_valid
+    PASS [ 1.231 ] test_ivf_damaged
+    PASS [ 0.431 ] test_ivf_gaps
+    PASS [ 0.008 ] test_cagra_graph
     PASS [ 0.001 ] test_hdbscan_valid
-    PASS [ 0.678 ] test_hdbscan_damaged
-    PASS [ 0.229 ] test_hdbscan_gaps
+    PASS [ 1.199 ] test_hdbscan_damaged
+    PASS [ 0.263 ] test_hdbscan_gaps
     PASS [ 0.001 ] test_category_map
-    PASS [ 0.015 ] test_scvi_layout
+    PASS [ 0.028 ] test_scvi_layout
 --------
-Summary [ 3.174 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 7.848 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

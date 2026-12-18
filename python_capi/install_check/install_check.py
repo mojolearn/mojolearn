@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Python install check (tools/ops/install_checks.sh): run by the INSTALLED package (`pip install mojolearn` from
 the release's wheels in a fresh venv, from a directory outside the checkout, `python -I`), never by the checkout's
 tree. One small fit and predict over the real library, the same fit in every language's install check: KMeans with

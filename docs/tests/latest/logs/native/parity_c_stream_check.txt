@@ -5,18 +5,18 @@ seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 34816
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/parity_c_stream_check.mojo 
-    PASS [ 53.824 ] test_sequential_fields
-    PASS [ 8.264 ] test_sequential_refusals
-    PASS [ 56.495 ] test_sequential_resume
-    PASS [ 30.217 ] test_sequential_validation
-    PASS [ 30.039 ] test_recurrent_fit
-    PASS [ 70.221 ] test_recurrent_weights
-    PASS [ 27.972 ] test_recurrent_validation
-    PASS [ 49.242 ] test_recurrent_source_equals_arrays
+    PASS [ 35.521 ] test_sequential_fields
+    PASS [ 11.713 ] test_sequential_refusals
+    PASS [ 57.520 ] test_sequential_resume
+    PASS [ 36.376 ] test_sequential_validation
+    PASS [ 23.654 ] test_recurrent_fit
+    PASS [ 45.064 ] test_recurrent_weights
+    PASS [ 28.260 ] test_recurrent_validation
+    PASS [ 46.475 ] test_recurrent_source_equals_arrays
 --------
-Summary [ 326.278 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 284.586 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  *
  * mojolearn_lean.c: THE LEAN 4 ADAPTER'S ONE C FILE over the core's flat C API (capi/mojolearn_core.h, interface
  * version 14; lane lean4, 2026-12-07). The Lean side (lean/Mojolearn/Runtime.lean) declares every

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE TYPED PARAMETER STRUCT (lane go-api, 2026-12-10, brief go-typed: Go's parameters are checked by the compiler
 // again, in compact form). Each estimator has ONE generated struct <Name>Params, one field per parameter of Python's

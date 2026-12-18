@@ -1,5 +1,6 @@
 /-
 SPDX-License-Identifier: Apache-2.0
+SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 THE LEAN 4 RUNTIME OF MOJOLEARN (lane lean4, 2026-12-07): the hand-written part of the adapter. It declares the values
 and arrays that cross to the core, the `Estimator` handle, and the calls of the one C file (lean/c/mojolearn_lean.c,

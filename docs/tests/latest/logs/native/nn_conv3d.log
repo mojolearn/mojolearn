@@ -1,9 +1,9 @@
-NN_CONV3D max_pool3d k2 s2 digest 18240643395179548931
-NN_CONV3D max_pool3d k(2,3,3) s2 p(0,1,1) ceil digest 8793398029084400067
-NN_CONV3D avg_pool3d k2 s2 digest 7866431543070200067
 NN_CONV3D avg_pool3d k(2,2,3) s1 divisor 5 digest 9024093868603406427
-NN_CONV3D adaptive_avg_pool3d 1 digest 7510207362918934417
+NN_CONV3D avg_pool3d k2 s2 digest 7866431543070200067
+NN_CONV3D max_pool3d k(2,3,3) s2 p(0,1,1) ceil digest 8793398029084400067
 NN_CONV3D avg_pool3d k3 s2 p1 digest 1127189009692681557
+NN_CONV3D adaptive_avg_pool3d 1 digest 7510207362918934417
+NN_CONV3D max_pool3d k2 s2 digest 18240643395179548931
 NN_CONV3D max_pool3d k3 s(1,2,2) p1 d(1,1,2) digest 14115172790221501987
 NN_CONV3D adaptive_avg_pool3d (2,2,1) digest 10863577891687860575
 NN_CONV3D avg_pool3d k3 s2 p1 exclude pad ceil digest 18409124065514043884
@@ -20,9 +20,9 @@ PASS NN_CONV3D baselines 2
 PASS NN_CONV3D state_dict round trip 6 tensors 1002 parameters
 
 Running 3 tests for bin/tsgen/ts_nn_conv3d.mojo 
-    PASS [ 343.511 ] test_nn_conv3d_ops
-    PASS [ 310.753 ] test_nn_conv3d_baselines
-    PASS [ 0.085 ] test_nn_conv3d_state_dict_round_trip
+    PASS [ 311.378 ] test_nn_conv3d_ops
+    PASS [ 372.665 ] test_nn_conv3d_baselines
+    PASS [ 0.097 ] test_nn_conv3d_state_dict_round_trip
 --------
-Summary [ 654.350 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 684.141 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

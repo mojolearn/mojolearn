@@ -1,15 +1,15 @@
 check: sequence_moe
 own_sha256: 9421eddec0afdd7bf8275daffb0581629730427bc9107fb196d922b50e8c21eb
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_moe.mojo 
-    PASS [ 3.658 ] test_moe
+    PASS [ 10.905 ] test_moe
 --------
-Summary [ 3.658 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.905 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

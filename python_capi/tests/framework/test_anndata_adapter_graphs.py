@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """mojolearn.adapters.anndata at the Python boundary, part 2: the neighbor graphs and the functions that read them
 (pp.neighbors, pp.shared_neighbors, pp.harmony_integrate, tl.umap, tl.tsne, tl.louvain, tl.leiden,
 tl.rank_genes_groups, tl.diffmap, tl.paga).

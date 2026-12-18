@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_nested_meta_words.mojo 
     PASS [ 0.002 ] test_call_options
     PASS [ 0.007 ] test_fit_lent
-    PASS [ 0.024 ] test_cw_codes
-    PASS [ 0.005 ] test_cw_held
-    PASS [ 0.052 ] test_cw_plan_tables
+    PASS [ 0.025 ] test_cw_codes
+    PASS [ 0.004 ] test_cw_held
+    PASS [ 0.054 ] test_cw_plan_tables
     PASS [ 0.001 ] test_cw_option_table
-    PASS [ 0.010 ] test_own_words_round_trip
-    PASS [ 0.469 ] test_lent_words_outlive_the_source
+    PASS [ 0.011 ] test_own_words_round_trip
+    PASS [ 0.869 ] test_lent_words_outlive_the_source
 --------
-Summary [ 0.573 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.975 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

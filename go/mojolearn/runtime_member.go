@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE DYNAMIC FORM (hand-written, generic; lane mrun-g1, 2026-12-09): any estimator made by its Python class name and
 // any of its methods called by its Python name, as the C++ adapter's mojolearn::Estimator and the Rust adapter's

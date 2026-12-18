@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Removed: the registered PyTorch training operator.
 
 ``torch.ops.mojolearn.train`` and this module's ``ops``, ``library_path`` and ``native_library_path`` were removed.

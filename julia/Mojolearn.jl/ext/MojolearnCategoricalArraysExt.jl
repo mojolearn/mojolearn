@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # MojolearnCategoricalArraysExt: a CategoricalArrays column of a table X (lane forms-c, ABI 15; capi/mojolearn_core.h
 # "A TABLE X", MOJOLEARN_COLUMN_CODES). Loaded by Julia only when CategoricalArrays is loaded too (a weak dependency:

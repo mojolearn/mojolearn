@@ -5,15 +5,15 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_doors_device_core.mojo 
-    PASS [ 0.547 ] test_reduce_extremes
-    PASS [ 0.421 ] test_reduce_sums
-    PASS [ 14.441 ] test_stamp
-    PASS [ 0.286 ] test_sample_stamp
-    PASS [ 0.033 ] test_scope_thread
+    PASS [ 0.544 ] test_reduce_extremes
+    PASS [ 0.433 ] test_reduce_sums
+    PASS [ 14.261 ] test_stamp
+    PASS [ 0.301 ] test_sample_stamp
+    PASS [ 0.037 ] test_scope_thread
 --------
-Summary [ 15.729 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 15.578 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

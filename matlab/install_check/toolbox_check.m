@@ -1,5 +1,6 @@
 function toolbox_check(file)
 % SPDX-License-Identifier: Apache-2.0
+% SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 %
 %TOOLBOX_CHECK  The toolbox file's install check (.github/workflows/matlab-toolbox.yml, job `install`): FILE, the
 %   release's .mltbx, installed into a clean MATLAB with matlab.addons.toolbox.installToolbox, nothing of the

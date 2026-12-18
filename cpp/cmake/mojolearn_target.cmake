@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # THE C++ ADAPTER'S TARGET, one body for its two forms: cpp/CMakeLists.txt (add_subdirectory of a checkout, the target
 # mojolearn_cpp with its alias mojolearn::cpp) and the CMake package (mojolearnConfig.cmake beside this file, installed

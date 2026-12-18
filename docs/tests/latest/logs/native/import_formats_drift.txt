@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_import_formats_drift.mojo 
-    PASS [ 14.502 ] test_onnx_rows_and_the_gate
-    PASS [ 0.670 ] test_tokenizer_rows_and_the_core_codes
-    PASS [ 2.882 ] test_lookups_invert_the_rows
+    PASS [ 2.650 ] test_onnx_rows_and_the_gate
+    PASS [ 1.504 ] test_tokenizer_rows_and_the_core_codes
+    PASS [ 1.090 ] test_lookups_invert_the_rows
 --------
-Summary [ 18.055 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 5.245 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

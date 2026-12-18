@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //
 // build.rs of the Rust install check's program (tools/ops/install_checks.sh), and the three lines any program that
 // uses the `mojolearn` crate adds (its README, "Building"): the directories where mojolearn-sys found the library,

@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
-SCATTER_ND_NMS unit 2 seconds 1.448e-05
-SCATTER_ND_NMS unit 3 seconds 1.444e-05
+SCATTER_ND_NMS unit 2 seconds 1.4030000000000001e-05
+SCATTER_ND_NMS unit 3 seconds 1.4139000000000001e-05
 SCATTER_ND_NMS onnx digest 2266514228234221561
-SCATTER_ND_NMS unit 4 seconds 3.643e-05
+SCATTER_ND_NMS unit 4 seconds 3.616e-05
 SCATTER_ND_NMS nan digest 13430748789709677259
-SCATTER_ND_NMS unit 5 seconds 9.699e-06
+SCATTER_ND_NMS unit 5 seconds 9.240000000000001e-06
 SCATTER_ND_NMS ties digest 8353262553370483457
-SCATTER_ND_NMS unit 6 seconds 5.770000000000001e-06
+SCATTER_ND_NMS unit 6 seconds 5.31e-06
 PASS SCATTER_ND_NMS units 7
 
 Running 1 tests for bin/tsgen/ts_scatter_nd_nms.mojo 
-    PASS [ 4.631 ] test_scatter_nd_nms
+    PASS [ 1.645 ] test_scatter_nd_nms
 --------
-Summary [ 4.631 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.645 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

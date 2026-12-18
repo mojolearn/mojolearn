@@ -1,18 +1,18 @@
 check: fn_gaps_members_check
 own_sha256: cd84a4f27ae57949628cb9197e0ac412fd2abff03647b03406875ded1d44b27b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 26624
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/fn_gaps_members_check.mojo 
-    PASS [ 14.454 ] test_sht_defaults_and_shapes
-    PASS [ 5.995 ] test_sht_refusals
-    PASS [ 0.289 ] test_pelt
-    PASS [ 0.155 ] test_wavelet_packet
+    PASS [ 16.580 ] test_sht_defaults_and_shapes
+    PASS [ 5.986 ] test_sht_refusals
+    PASS [ 0.350 ] test_pelt
+    PASS [ 0.230 ] test_wavelet_packet
 --------
-Summary [ 20.895 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 23.148 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

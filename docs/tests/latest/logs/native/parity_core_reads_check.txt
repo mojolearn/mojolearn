@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_core_reads_check.mojo 
-    PASS [ 0.076 ] test_conv2d_config_pairs
+    PASS [ 0.058 ] test_conv2d_config_pairs
     PASS [ 0.001 ] test_achi2_sparse_csr_fill
 --------
-Summary [ 0.077 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.059 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

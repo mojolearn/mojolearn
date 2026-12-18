@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xtrees_shap_additive.mojo 
-    PASS [ 6.975 ] test_dart_tree_explainer_is_additive
+    PASS [ 12.033 ] test_dart_tree_explainer_is_additive
 --------
-Summary [ 6.975 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.033 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

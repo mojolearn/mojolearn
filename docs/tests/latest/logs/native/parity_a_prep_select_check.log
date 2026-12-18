@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_parity_a_prep_select_check.mojo 
-    PASS [ 12.388 ] test_rfe_select_count
-    PASS [ 2.956 ] test_rfe_step_count
-    PASS [ 1.097 ] test_mi_discrete_masks
+    PASS [ 11.889 ] test_rfe_select_count
+    PASS [ 0.910 ] test_rfe_step_count
+    PASS [ 4.057 ] test_mi_discrete_masks
 --------
-Summary [ 16.442 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 16.857 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

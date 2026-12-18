@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_cal7_resident_rows.mojo 
-    PASS [ 25.483 ] test_mf_cal7_resident_rows
+    PASS [ 30.997 ] test_mf_cal7_resident_rows
 --------
-Summary [ 25.483 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 30.997 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

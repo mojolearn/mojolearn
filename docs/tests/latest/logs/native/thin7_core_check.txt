@@ -1,19 +1,19 @@
 check: thin7_core_check
 own_sha256: 86c6dcc459e6ec925a92b45af76d74b1f3cd136b83c912da208fc66b2b954101
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_thin7_core_check.mojo 
     PASS [ 0.001 ] test_item_rank
-    PASS [ 0.094 ] test_bool_attribute_copy
-    PASS [ 0.811 ] test_schema_words
-    PASS [ 0.011 ] test_mapping_type_rule
-    PASS [ 0.018 ] test_mapping_answer
+    PASS [ 0.124 ] test_bool_attribute_copy
+    PASS [ 0.958 ] test_schema_words
+    PASS [ 0.013 ] test_mapping_type_rule
+    PASS [ 0.019 ] test_mapping_answer
 --------
-Summary [ 0.937 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.116 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

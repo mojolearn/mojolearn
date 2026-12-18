@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //
 // The C++ install check (tools/ops/install_checks.sh): built by a fresh CMake project outside the checkout from the
 // release's native archive alone (find_package(mojolearn) with CMAKE_PREFIX_PATH at the unpacked archive, as

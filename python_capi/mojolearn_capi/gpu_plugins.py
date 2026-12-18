@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Which packages hold Mojolearn's GPU libraries, and the pip commands that install them.
 
 On Linux Mojolearn ships as ``mojolearn-core`` (the Python package and the CPU library), ``mojolearn-nvidia`` (the

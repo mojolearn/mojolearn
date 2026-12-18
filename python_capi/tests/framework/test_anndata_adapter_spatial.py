@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """mojolearn.adapters.anndata at the Python boundary, part 3: Squidpy's `gr` namespace (spatial graphs and
 statistics) and Scanpy's external tl.phenograph.
 

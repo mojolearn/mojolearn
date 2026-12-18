@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # THE MOJOLEARN LIBRARY, FOUND AND OPENED AT LOAD (CRAN preparation, 2026-12-15).
 #

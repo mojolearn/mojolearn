@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # runtime.jl: THE JULIA ADAPTER'S RUNTIME over libmojolearn_core (capi/mojolearn_core.h, the interface version of the
 # manifest it was generated from, ABI 11; lanes A-JULIA, A2-JULIA, A3-JULIA, W2-GEN, 2026-12-06). The

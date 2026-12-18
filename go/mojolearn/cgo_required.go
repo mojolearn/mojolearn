@@ -1,6 +1,7 @@
 //go:build !cgo
 
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // WITHOUT CGO THE PACKAGE CANNOT BE BUILT (hand-written). Every call goes to the Mojolearn core library through cgo
 // (runtime.go), so with CGO_ENABLED=0 (the go command's default when no C compiler is found, and when cross-compiling)

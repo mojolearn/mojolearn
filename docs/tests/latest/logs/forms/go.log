@@ -3,4 +3,4 @@ $ . go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_s
 ld: warning: duplicate -rpath '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/stub' ignored
 ld: warning: duplicate -rpath '/Users/andrewhendel/mojolearn-wt/src-move/.pixi/envs/default/lib' ignored
 ld: warning: ignoring duplicate libraries: '-lmojolearn_core'
-ok  	mojolearn.org/go/mojolearn	0.290s
+ok  	mojolearn.org/go/mojolearn	0.346s

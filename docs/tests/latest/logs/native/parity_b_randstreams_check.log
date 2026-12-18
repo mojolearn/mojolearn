@@ -1,15 +1,15 @@
 
 Running 10 tests for bin/tslink-inc/native/parity_b_randstreams_check.mojo 
-    PASS [ 1.252 ] test_shapes_and_types
-    PASS [ 0.091 ] test_same_seed_and_advance
-    PASS [ 0.091 ] test_state_round_trip
-    PASS [ 0.030 ] test_load_partial_state
-    PASS [ 1.513 ] test_ranges
-    PASS [ 0.322 ] test_refusals
-    PASS [ 0.109 ] test_sobol_positions
-    PASS [ 0.058 ] test_sobol_scramble_seed
-    PASS [ 0.138 ] test_halton_fast_forward
-    PASS [ 0.023 ] test_device_cpu
+    PASS [ 1.738 ] test_shapes_and_types
+    PASS [ 0.088 ] test_same_seed_and_advance
+    PASS [ 0.088 ] test_state_round_trip
+    PASS [ 0.034 ] test_load_partial_state
+    PASS [ 1.274 ] test_ranges
+    PASS [ 0.486 ] test_refusals
+    PASS [ 0.125 ] test_sobol_positions
+    PASS [ 0.057 ] test_sobol_scramble_seed
+    PASS [ 0.039 ] test_halton_fast_forward
+    PASS [ 0.019 ] test_device_cpu
 --------
-Summary [ 3.630 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 3.953 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,18 @@
 check: parity_a_iterimp_check
 own_sha256: 27fc41b1f041defbc8f846f8893ab0674835e3242c55c9dd1a9f083ab9f1d55d
 rc: 0
-seconds: 0
+seconds: 2
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_parity_a_iterimp_check.mojo 
-    PASS [ 5.660 ] test_iterimp_orders
-    PASS [ 4.136 ] test_iterimp_max_iter_zero
-    PASS [ 66.941 ] test_iterimp_skip_complete
-    PASS [ 112.716 ] test_iterimp_missing_zero
+    PASS [ 21.326 ] test_iterimp_orders
+    PASS [ 32.536 ] test_iterimp_max_iter_zero
+    PASS [ 432.314 ] test_iterimp_skip_complete
+    PASS [ 793.068 ] test_iterimp_missing_zero
 --------
-Summary [ 189.455 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1279.246 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

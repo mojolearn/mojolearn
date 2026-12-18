@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # What R CMD check runs of this package's tests (the forms tests, stub_forms.R and stub_forms_typed.R, need the
 # stand-in library tools/ops/adapter_forms.sh builds and are left out of the source tarball by .Rbuildignore). The

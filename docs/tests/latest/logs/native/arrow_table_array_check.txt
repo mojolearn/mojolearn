@@ -5,12 +5,12 @@ seconds: 0
 cases: 21
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
     PASS [ 0.005 ] test_a_dictionary_index_outside_its_dictionary_is_refused
-    PASS [ 0.007 ] test_a_dictionary_of_text_or_of_a_temporal_type_is_refused_in_words
-    PASS [ 0.019 ] test_every_index_width_and_sign_reads_the_plain_column
-    PASS [ 0.007 ] test_an_empty_dictionary_under_null_indices
+    PASS [ 0.006 ] test_a_dictionary_of_text_or_of_a_temporal_type_is_refused_in_words
+    PASS [ 0.018 ] test_every_index_width_and_sign_reads_the_plain_column
+    PASS [ 0.006 ] test_an_empty_dictionary_under_null_indices
     PASS [ 0.006 ] test_a_dictionary_offset_moves_its_validity_and_its_bits
     PASS [ 0.006 ] test_a_dictionary_of_a_dictionary_and_a_released_dictionary_are_refused_in_words
     PASS [ 0.001 ] test_a_float32_only_reader_gets_float32
@@ -20,5 +20,5 @@ maxrss_kb: 32768
     PASS [ 0.001 ] test_an_empty_y_table_keeps_an_address
     PASS [ 0.006 ] test_the_sizing_word_of_a_table_y
 --------
-Summary [ 0.217 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
+Summary [ 0.228 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
 

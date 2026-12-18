@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE TABLE X (hand-written, generic; lane forms-c, 2026-12-08; capi/mojolearn_core.h "A TABLE X", plan.py
 // TABLE_FORM). An X whose columns are not all numbers (text with missing values, categoricals) is ONE borrowed

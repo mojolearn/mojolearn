@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """What the framework adapter tests share (lane parity-tests, 2026-12-09): the package under test, its adapter
 modules, the byte comparisons and the child process of a test that needs a fresh interpreter.
 

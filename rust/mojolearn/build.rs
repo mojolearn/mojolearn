@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //! The run-time search paths of the core library and the Mojo runtime (libmojolearn_core loads
 //! @rpath/libKGENCompilerRTShared and @rpath/libAsyncRTMojoBindings, resolved against the loading image's rpaths), as
 //! the R package's Makevars writes them. mojolearn-sys found both (DEP_MOJOLEARN_CORE_LIB_DIR, and

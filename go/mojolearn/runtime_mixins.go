@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // THE MIXINS (lane g1-size2, 2026-12-09; Andrew: "Rust, Go and C++ should drop to about a third of their size":
 // compile time for users is the real cost). A method or fitted-attribute accessor that many generated estimators share

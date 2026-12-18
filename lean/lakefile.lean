@@ -1,5 +1,6 @@
 /-
 SPDX-License-Identifier: Apache-2.0
+SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 The Lake package of the Lean 4 adapter of Mojolearn (lean/README.md; its release: docs/release/LEAN4.md).
 

@@ -1,4 +1,5 @@
 % SPDX-License-Identifier: Apache-2.0
+% SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 %
 % The MATLAB and Octave install check (tools/ops/install_checks.sh): a script run from a fresh directory into which the
 % package directory was copied and its MEX built (`addpath`, `build_mojolearn`, as matlab/README.md says for a

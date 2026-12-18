@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The AnnData and MuData objects of the adapter tests (the old bindings/mojolearn/tests/test_anndata_adapter.py and
 test_mudata_adapter.py builders, unchanged; lane parity-tests). Imported only after the tests' importorskip of anndata,
 NumPy, pandas and SciPy. SciPy here builds the sparse inputs a Scanpy user holds (test inputs), never a reference

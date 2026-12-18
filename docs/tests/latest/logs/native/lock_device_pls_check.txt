@@ -9,7 +9,7 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_pls_check.mojo 
-    PASS [ 8.025 ] test_pls_regression_threads
+    PASS [ 10.981 ] test_pls_regression_threads
 --------
-Summary [ 8.025 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.981 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """mojolearn.adapters.mudata at the Python boundary: the MuData front-end runs the AnnData front-end's functions on
 one modality (mod=) or, for the representation and graph functions, on the MuData object's own slots, and keeps the
 cells present in every modality (pp.intersect_obs).

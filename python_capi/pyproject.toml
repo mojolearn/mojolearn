@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE PYTHON PACKAGE USERS INSTALL (lane old-python-release, 2026-12-08; Andrew: "DO NOT USE OLD PYTHON ONLY CODE"):
 # `pip install mojolearn`, `import mojolearn`, `python -m mojolearn verify`. It is the generated Python adapter over the
 # core's C library (libmojolearn_core): the source directory keeps the generator's name (python_capi/mojolearn_capi,

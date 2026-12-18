@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # The R install check (tools/ops/install_checks.sh): run with the package INSTALLED into a fresh library from its
 # source tarball (`R CMD build`, checked with `R CMD check --as-cran`, then `R CMD INSTALL --library=...`), with no

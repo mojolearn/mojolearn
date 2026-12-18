@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 // The Go install check (tools/ops/install_checks.sh): built in a fresh module that requires mojolearn.org/go/mojolearn
 // at the release's version, fetched the way `go get` fetches it (from a module proxy directory made of the commit's

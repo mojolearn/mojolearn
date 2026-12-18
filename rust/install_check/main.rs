@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 //
 // The Rust install check (tools/ops/install_checks.sh): src/main.rs of a fresh Cargo project, outside the repository,
 // that depends on `mojolearn = "=<version>"` resolved from the .crate files `cargo publish --dry-run` made of the two

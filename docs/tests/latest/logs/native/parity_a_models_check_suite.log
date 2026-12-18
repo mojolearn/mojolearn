@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_models_check_suite.mojo 
-    PASS [ 161.708 ] test_models_boundary
+    PASS [ 160.919 ] test_models_boundary
 --------
-Summary [ 161.708 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 160.919 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

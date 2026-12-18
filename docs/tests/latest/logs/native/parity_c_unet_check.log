@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tslink-inc/native/parity_c_unet_check.mojo 
-    PASS [ 3.174 ] test_unet_layers
-    PASS [ 88.305 ] test_unet_fits
-    PASS [ 8.942 ] test_float16
+    PASS [ 3.125 ] test_unet_layers
+    PASS [ 81.299 ] test_unet_fits
+    PASS [ 8.444 ] test_float16
 --------
-Summary [ 100.422 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 92.868 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

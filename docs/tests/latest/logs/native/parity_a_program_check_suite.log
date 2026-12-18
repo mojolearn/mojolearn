@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_program_check_suite.mojo 
-    PASS [ 112.443 ] test_programs_sessions_and_streamed_training
+    PASS [ 95.017 ] test_programs_sessions_and_streamed_training
 --------
-Summary [ 112.443 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 95.017 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

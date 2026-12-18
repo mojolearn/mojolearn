@@ -1,17 +1,17 @@
 check: prophet_state
 own_sha256: 403c613ebd8a9ab293dbfdd976e27e80f7a12cf70820e3a4366ec4ad41a8fc9a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_prophet_state.mojo 
-    PASS [ 147.317 ] test_recovers_structure
-    PASS [ 10.443 ] test_state
-    PASS [ 44.487 ] test_typed_entry_fit
+    PASS [ 137.658 ] test_recovers_structure
+    PASS [ 9.694 ] test_state
+    PASS [ 35.937 ] test_typed_entry_fit
 --------
-Summary [ 202.247 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 183.290 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

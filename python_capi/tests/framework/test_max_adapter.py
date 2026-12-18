@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """mojolearn.adapters.max at the Python boundary, in the same form as the PyTorch helper's test
 (test_torch_program_module_admission.py): every case runs a child interpreter on the INSTALLED package (no PYTHONPATH,
 an empty working directory; _adapter_support.child). What the helper itself does:

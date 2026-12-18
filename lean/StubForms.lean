@@ -1,5 +1,6 @@
 /-
 SPDX-License-Identifier: Apache-2.0
+SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
 THE LIGHT FORMS TEST of the Lean adapter (lane w18-stub, 2026-12-12): the adapter over the STUB core library
 (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own; the C shim opens
