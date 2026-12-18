@@ -263,6 +263,8 @@ import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
+#: (lane w501) the gate job alone: submitted when every column of the vendor is carried and some other part runs
+GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
 COLUMNS = {
     "cpu": ("build-linux", "mojolearn_core"),
@@ -1363,7 +1365,7 @@ class Release:
         formula = self.rel / "homebrew" / "Formula" / "mojolearn.rb"
         run([PY, "tools/ops/native_archive.py", "formula", "--native", self.native("linux"), "--native", self.native("macos"),
              "--url-base", "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag), "--out", formula],
-            self.rel / "logs" / "formula.log")
+            self.rel / "logs" / "formula.log", cwd=self.repo)
         self.state["native_sha256"] = sha256(path)
         return [lines[n][1] for n in sorted(lines)] + [path, formula]
 
@@ -1371,6 +1373,11 @@ class Release:
     def gate_tag(self):
         # The rented machines download public assets without GitHub credentials.
         return "gate-inputs-%s-%s" % (self.version, self.commit[:12])
+
+    @property
+    def linux_tag(self):
+        """THE GATES' OWN INPUTS (stage-linux): the immutable prerelease of the Linux files the GPU gates install."""
+        return "gate-linux-%s-%s" % (self.version, self.commit[:12])
 
     def github(self, endpoint, *args):
         log = self.rel / "logs" / "release-api.log"
@@ -1430,7 +1437,7 @@ class Release:
 
     def toolbox_assets(self):
         """Use the artifact of the exact MATLAB run that supplied the passed install row."""
-        _, rows = VT.read_table(ROOT / LATEST_DIR, VT.INSTALL_TABLE)
+        _, rows = VT.read_table(self.repo / LATEST_DIR, VT.INSTALL_TABLE)
         match = re.fullmatch(r"gh-([0-9]+)", rows.get(("install", VT.MLTBX), {}).get("job", ""))
         if not match:
             raise Failed("the MATLAB install row needs its gh-<run id>")
@@ -1469,26 +1476,102 @@ class Release:
         hashes[sbom] = sha256(sbom)
         self.seal_release(self.candidate_tag, assets, hashes, "Mojolearn %s" % self.version)
 
+    def linux_inputs(self):
+        """THE GATES' OWN INPUTS (stage-linux): the Linux wheels and their SHA256SUMS (dist/linux/), the keys bundle,
+        the Linux native archives and their NATIVE-SHA256SUMS (native/linux/: the gate's linked languages read its
+        manylinux lines) and the fast checks' programs: everything a GPU gate downloads, nothing of the Mac."""
+        wheels = sorted(self.dist("linux").glob("*.whl"))
+        sums = self.dist("linux") / "SHA256SUMS"
+        if not wheels or not sums.is_file():
+            raise Owed("the Linux wheels are not fetched yet (build-linux)")
+        native_sums = self.native("linux") / "NATIVE-SHA256SUMS"
+        if not native_sums.is_file():
+            raise Owed("the Linux native archives are not fetched yet (build-linux)")
+        archives = [self.native("linux") / ln.split(None, 1)[1].strip()
+                    for ln in native_sums.read_text().splitlines() if ln.strip()]
+        return [*wheels, sums, self.keys_bundle(), *archives, native_sums, *self.fast_assets()]
+
+    def step_stage_linux(self):
+        """THE GATES' OWN INPUTS on the immutable prerelease gate-linux-<version>-<commit12>, staged as soon as
+        build-linux is green: the gates are submitted from them while the Mac builds (lane w501). Their sha256 are kept
+        (linux_assets, linux_sums_sha256): the candidate must hold the same bytes, and admit refuses a gated wheel that
+        is not the candidate's."""
+        if not self.done("build-linux"):
+            raise Owed("build-linux has not passed")
+        assets = self.linux_inputs()
+        hashes = asset_hashes(assets)
+        self.seal_release(self.linux_tag, assets, hashes, "Gate inputs (Linux) for Mojolearn %s" % self.version)
+        self.state["linux_assets"] = {str(p.relative_to(self.rel)): hashes[p] for p in assets}
+        self.state["linux_sums_sha256"] = hashes[self.dist("linux") / "SHA256SUMS"]
+        self.save()
+        return "%s holds %d Linux wheels (SHA256SUMS %s), the keys bundle, the Linux native archives and the fast " \
+               "checks' programs" % (self.linux_tag, len([p for p in assets if p.suffix == ".whl"]),
+                                     self.state["linux_sums_sha256"][:12])
+
+    def staged_changes(self, sealed):
+        """Every file stage-linux staged for the gates (but its two Linux-only sums files, which the candidate replaces
+        by its own over both platforms) that SEALED ({path under rel: sha256}) does not hold with the same sha256."""
+        staged = self.state.get("linux_assets") or {}
+        if not staged:
+            return ["no staged Linux inputs are recorded (stage-linux)"]
+        own = {str(self.dist("linux").relative_to(self.rel) / "SHA256SUMS"),
+               str(self.native("linux").relative_to(self.rel) / "NATIVE-SHA256SUMS")}
+        return ["%s: staged %s, now %s" % (n, h[:12], (sealed.get(n) or "missing")[:12])
+                for n, h in sorted(staged.items()) if n not in own and sealed.get(n) != h]
+
     def step_candidate(self):
         if not self.done("audit"):
             raise Owed("the audit has not passed")
+        if not self.done("stage-linux"):
+            raise Owed("the gates' Linux inputs are not staged (stage-linux)")
         sums = self.sums()
-        keys = self.keys_bundle()
+        keys = self.rel / CC.KEYS_BUNDLE   # stage-linux wrote it; its bytes are checked with the other staged files
         native = self.native_assets()
         fast = self.fast_assets()
         assets = [*self.wheels(), sums, keys, *native, *fast]
         hashes = asset_hashes(assets)
+        # THE SAME LINUX BYTES THE GATES RAN (lane w501): every staged file, before anything is uploaded
+        changed = self.staged_changes({str(p.relative_to(self.rel)): hashes[p] for p in assets})
+        if changed:
+            raise Failed("a gated Linux input changed after the gates were submitted (%s): %s; --refreeze" % (
+                self.linux_tag, "; ".join(changed[:6])))
         self.seal_release(self.gate_tag, assets, hashes, "Gate inputs for Mojolearn %s" % self.version)
         self.state["gate_assets"] = {str(p.relative_to(self.rel)): hashes[p] for p in assets}
         self.state["manifest_sha256"] = sha256(sums)
         self.save()
-        return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s" % (
-            self.gate_tag, len(self.wheels()), self.state["manifest_sha256"][:12], len(native) - 2, native[-1])
+        return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s; the Linux files are the " \
+               "gated ones of %s" % (self.gate_tag, len(self.wheels()), self.state["manifest_sha256"][:12],
+                                      len(native) - 2, native[-1], self.linux_tag)
 
-    def taken_by_content(self, vendor):
-        """Every identical column of `vendor` already recorded for these library bytes: the gate is not run again."""
-        cols = [c for c, (src, _lib) in COLUMNS.items() if src == "gate-" + vendor]
-        return all(self.advance(c) for c in cols)
+    def gated_problems(self):
+        """THE GATED BYTES (admit, lane w501): what makes the gates' evidence not the candidate's. Every Linux wheel
+        stage-linux staged must be in the candidate (gate_assets) with the same sha256 and still on disk with it, the
+        candidate may hold no Linux wheel the gates did not run, and each gate step's record must name the staged
+        inputs (the sha256 of the staged dist/linux/SHA256SUMS). [] when the gates ran exactly the candidate's
+        Linux wheels."""
+        staged = self.state.get("linux_assets") or {}
+        sealed = self.state.get("gate_assets") or {}
+        problems = []
+        wheels = {n: h for n, h in staged.items() if n.endswith(".whl")}
+        if not wheels:
+            problems.append("no gated Linux wheel is recorded (stage-linux)")
+        for n, h in sorted(wheels.items()):
+            if sealed.get(n) != h:
+                problems.append("the gated wheel %s is %s, the candidate's is %s" % (
+                    Path(n).name, h[:12], (sealed.get(n) or "missing")[:12]))
+            elif not (self.rel / n).is_file() or sha256(self.rel / n) != h:
+                problems.append("the gated wheel %s is no longer those bytes on disk (%s)" % (Path(n).name,
+                                                                                              self.rel / n))
+        linux = str(self.dist("linux").relative_to(self.rel)) + "/"
+        problems += ["the candidate's wheel %s was not gated" % Path(n).name for n in sorted(sealed)
+                     if n.startswith(linux) and n.endswith(".whl") and n not in wheels]
+        want = self.state.get("linux_sums_sha256")
+        for vendor in GATE_COLUMNS:
+            got = (self.state["steps"].get("gate-" + vendor) or {}).get("inputs")
+            if not want or got != want:
+                problems.append("gate-%s ran the Linux inputs %s, not the staged %s" % (
+                    vendor, (got or "none")[:12], (want or "none")[:12]))
+        return problems
 
     def library_sha(self, library):
         for wheel in self.wheels():
@@ -1500,27 +1583,18 @@ class Release:
                                 return c["sha256"]
         return None
 
-    def advance(self, column):
-        lib_sha = self.library_sha(COLUMNS[column][1])
-        if not lib_sha:
-            return None
-        path = EVIDENCE / "release" / "advance-records" / ("capi-%s-%s.json" % (column, lib_sha[:16]))
-        return path if path.is_file() else None
+    # (advance and taken_by_content, the "advance records" under release/advance-records/ keyed by the front library's
+    # sha256 alone, went with lane w501: that key named neither the units nor the shared libraries a column runs, nor the
+    # harness, nor the version (a record of another version was taken). THE CARRY replaces them: column_key, carried)
 
     def keep_report(self, column, report):
-        """A column's core verify report, kept under its content key (the library's sha256) for any later release of
-        the same bytes, and in this release's directory."""
+        """A column's core verify report in this release's directory (reports/<column>.json): what admit admits."""
         report = Path(report)
         if not report.is_file():
             raise Failed("no core verify report %s" % report)
-        lib_sha = self.library_sha(COLUMNS[column][1])
         dst = self.rel / "reports" / ("%s.json" % column)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(report, dst)
-        if lib_sha:
-            adv = EVIDENCE / "release" / "advance-records" / ("capi-%s-%s.json" % (column, lib_sha[:16]))
-            adv.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(report, adv)
 
     def keep_record(self, column, record):
         """A column's record file (tools/release_changed.py pack: its passed units, its keys when bound) in this
@@ -1557,7 +1631,8 @@ class Release:
     def linked_owed(self, vendor):
         """What is missing among this release's linked rows of VENDOR's GPU gate (verdict_table.install_gate, THE LINKED
         ROWS: executed at the frozen commit, of the release's Linux wheels); [] when every one is there."""
-        return VT.install_gate(ROOT, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],), languages=False)
+        return VT.install_gate(self.repo, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],),
+                               languages=False)
 
     def write_linked(self, vendor, job, dest):
         """THE LINKED ROWS from a green gate job's install-linked/ (verdict_table.write_install): written at the frozen
@@ -1568,10 +1643,10 @@ class Release:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the linked install checks of %s installed other wheels (%s) than the release's "
                          "dist/linux/SHA256SUMS (%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none named", want[:12]))
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Failed("the checkout is at %s, not the frozen %s: the linked rows are written at the frozen commit" % (
-                git("rev-parse", "HEAD")[:12], self.commit[:12]))
-        rc, written = VT.write_install(ROOT, run_dir, job=job, unit=LINKED_WORD[vendor])
+        if self.repo_git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout %s is at %s, not the frozen %s: the linked rows are written at the frozen "
+                         "commit" % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(self.repo, run_dir, job=job, unit=LINKED_WORD[vendor])
         if rc != 0:
             raise Failed("the linked install checks of %s (%s): %s" % (job, run_dir, written))
         problems = self.linked_owed(vendor)
@@ -1583,8 +1658,8 @@ class Release:
         fast column written for the frozen commit, every check that runs there passed); [] when it is all there. The
         selection is read from this checkout once per release run."""
         if self._fast_checks is None:
-            self._fast_checks = VT.CT.fast_checks(ROOT)
-        return VT.release_fast_gate(ROOT, self.commit, (LINKED_WORD[vendor],), self._fast_checks)
+            self._fast_checks = VT.CT.fast_checks(self.repo)
+        return VT.release_fast_gate(self.repo, self.commit, (LINKED_WORD[vendor],), self._fast_checks)
 
     #: check_tiers.fast_checks of the checkout, read when first asked for (fast_owed)
     _fast_checks = None
@@ -1600,50 +1675,105 @@ class Release:
         sha = VT.read_keys(found[-1])[0].get("sha")
         if sha != self.commit:
             raise Failed("the fast checks of %s ran at %s, not the frozen %s" % (job, str(sha)[:12], self.commit[:12]))
-        rc, written = VT.write_latest(ROOT, run_dir, device_only=True)
+        rc, written = VT.write_latest(self.repo, run_dir, device_only=True)
         if rc != 0:
             raise Failed("the fast checks of %s (%s): %s" % (job, run_dir, written))
         problems = self.fast_owed(vendor)
         if problems:
             raise Failed("the fast checks of %s after the write: %s" % (self.commit[:12], "; ".join(problems[:15])))
 
+    def gate_plan(self, vendor):
+        """THE CARRY of VENDOR's GPU gate (lane w501; the module note): {"columns": {column: (key, entry, why)},
+        "smoke": (key, entry, why), "linked": [what is owed], "fast": [what is owed]}. A column or the smoke with an
+        entry is carried from an earlier green freeze of this version; the linked rows and the fast table run unless
+        the evidence table already holds them for this commit (verdict_table.py decides: linked_owed, fast_owed).
+        --redo of the gate runs every part."""
+        step = "gate-" + vendor
+        plan = {"columns": {}}
+        for c in (c for c, (src, _lib) in COLUMNS.items() if src == step):
+            key = self.column_key(c)
+            entry, why = self.carried("column:" + c, key, step)
+            plan["columns"][c] = (key, entry, why)
+        key = self.state.get("linux_sums_sha256") or ""
+        entry, why = self.carried("smoke:" + vendor, key, step)
+        plan["smoke"] = (key, entry, why)
+        forced = ["--redo %s" % step] if step in self.redo_steps else []
+        plan["linked"] = forced or self.linked_owed(vendor)
+        plan["fast"] = forced or self.fast_owed(vendor)
+        return plan
+
+    def take_carried(self, column, entry):
+        """A carried column's evidence document and record kept as this freeze's (keep_report, keep_record)."""
+        self.keep_report(column, Path(entry["report"]))
+        self.keep_record(column, Path(entry.get("record") or self.rel / "no-record"))
+
+    @staticmethod
+    def gate_parts(dest):
+        """{part: its verdict words} of a fetched gate job: the `verdict <part>: ...` lines of its gate summary
+        (tools/ops/capi_gpu_gate_job.sh; gate-SUMMARY.md under the columns' job, SUMMARY.md when the gate ran alone)."""
+        found = sorted(p for p in Path(dest).rglob("*SUMMARY.md") if p.name in ("gate-SUMMARY.md", "SUMMARY.md")
+                       and p.parent.name not in (LINKED_DIR, FAST_DIR))
+        parts = {}
+        for p in found:
+            parts.update(dict(VERDICT_RE.findall(p.read_text(errors="replace"))))
+        return parts
+
     def gate(self, vendor):
         step = "gate-" + vendor
-        if not self.done("candidate"):
-            raise Owed("the candidate is not published to its GitHub release yet")
-        # (the linked rows are of this release's packages, never carried, and the fast checks' table is of this commit:
-        # without either the job runs, and its columns are reused by their keys)
-        if self.taken_by_content(vendor) and not self.linked_owed(vendor) and not self.fast_owed(vendor):
-            for c, (src, _lib) in COLUMNS.items():
-                if src == step:
-                    self.keep_report(c, self.advance(c))
-            return "taken: every %s column was recorded for these library bytes" % vendor
+        if not self.done("stage-linux"):
+            raise Owed("the gates' Linux inputs are not staged yet (stage-linux)")
         st = self.state["steps"].get(step) or {}
         logs = self.rel / "logs"
         cols = [c for c, (src, _lib) in COLUMNS.items() if src == step]
-        # THE BOX JOB (tools/release_core_columns.py job): the vendor's GPU columns through
-        # tools/ops/core_verify_column.sh over the candidate's own library bytes, then the installed-wheel smoke
-        # (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full verify ran once, in the columns)
-        env = ["CAPI_CANDIDATE_TAG=" + self.gate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
-               "CAPI_REPO=" + REPO, "CORE_COLUMNS=" + ",".join(cols), "CORE_THEN_GATE=1",
-               # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
-               "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0],
-               # THE LINKED LANGUAGES ON THE GPU (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): after the smoke,
-               # tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO = that library over the candidate's wheels and
-               # native archives: go, rust, cpp and mojo must take the GPU library with no library named (rows
-               # <language>-<vendor>: never the Linux build's install rows) and, on AMD, the row bound-hip measures
-               # the device memory a linked program holds (the linked default's deciding measurement); read below
-               "CAPI_INSTALL_LINKED=1",
-               # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a `fast`
-               # build compiles, over the candidate's fast library of this commit; their table is written below
-               "CAPI_FAST_CHECKS=" + self.commit]
-        if self.record_all:
-            env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
-        elif self.state.get("keys_bundle_sha256"):
-            # audit changed-only: the keys bundle's sha256 as the candidate step wrote it; the gate uses a fetched
-            # bundle only when it has these bytes (else every unit is recorded: never an error, never a silent reuse)
-            env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
+        inputs = self.state.get("linux_sums_sha256")
         if not st.get("tag"):
+            # THE CARRY (lane w501): only the parts whose inputs changed since a green freeze of this version run
+            plan = self.gate_plan(vendor)
+            run_cols = [c for c in cols if not plan["columns"][c][1]]
+            smoke, linked, fast = not plan["smoke"][1], bool(plan["linked"]), bool(plan["fast"])
+            carried = ["%s %s" % (c, plan["columns"][c][2]) for c in cols if c not in run_cols]
+            if not smoke:
+                carried.append("the installed smoke %s" % plan["smoke"][2])
+            if not (run_cols or smoke or linked or fast):
+                for c in cols:
+                    self.take_carried(c, plan["columns"][c][1])
+                self.state["steps"][step] = dict(st, inputs=inputs)
+                self.save()
+                return "carried, no box job: %s; the linked rows and the fast table of %s are in the evidence " \
+                       "table" % ("; ".join(carried), self.commit[:12])
+            # THE BOX JOB: the columns that run (tools/release_core_columns.py job: tools/ops/core_verify_column.sh over
+            # the staged library bytes) and then the gate (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full
+            # verify ran once, in the columns); with every column carried, the gate job alone
+            env = ["CAPI_CANDIDATE_TAG=" + self.linux_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
+                   "CAPI_REPO=" + REPO, "CAPI_VERIFY=quick",
+                   # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
+                   "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
+            if run_cols:
+                env += ["CORE_COLUMNS=" + ",".join(run_cols), "CORE_THEN_GATE=1"]
+            if not smoke:
+                # (lane w501) the installed smoke of these very wheels was green in an earlier freeze of this version
+                env.append("CAPI_SMOKE=carried")
+            if linked:
+                # THE LINKED LANGUAGES ON THE GPU (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): after the smoke,
+                # tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO = that library over the staged wheels and
+                # native archives: go, rust, cpp and mojo must take the GPU library with no library named (rows
+                # <language>-<vendor>: never the Linux build's install rows) and, on AMD, the row bound-hip measures
+                # the device memory a linked program holds (the linked default's deciding measurement); read below
+                env.append("CAPI_INSTALL_LINKED=1")
+            if fast:
+                # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a
+                # `fast` build compiles, over the staged fast library of this commit; their table is written below
+                env.append("CAPI_FAST_CHECKS=" + self.commit)
+            if self.record_all:
+                env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
+            elif self.state.get("keys_bundle_sha256"):
+                # audit changed-only: the keys bundle's sha256 as stage-linux wrote it; the gate uses a fetched bundle
+                # only when it has these bytes (else every unit is recorded: never an error, never a silent reuse)
+                env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
+            script = COLUMN_JOB if run_cols else GATE_JOB
+            keys = {"column:" + c: plan["columns"][c][0] for c in cols}
+            keys["smoke:" + vendor] = plan["smoke"][0]
+            parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast)
             if vendor == "nvidia":
                 # EXACTLY THE FROZEN COMMIT (lane w492, 2026-12-18): a clean worktree of self.commit is synced, never
                 # this checkout. By this step the checkout's docs/tests/latest/ is rewritten (the evidence table is
@@ -1674,7 +1804,7 @@ class Release:
                 cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
                 for e in env:
                     cmd += ["--env", e]
-                run(cmd + [COLUMN_JOB], logs / "gate-nvidia-submit.log", env=self.orch)
+                run(cmd + [script], logs / "gate-nvidia-submit.log", env=self.orch)
                 job = re.search(r"\b(nvc\d+-\d+)\b", (logs / "gate-nvidia-submit.log").read_text(errors="replace"))
                 tag = tag_of_job(job.group(1), GATE_LANE) if job else None
             else:
@@ -1682,12 +1812,14 @@ class Release:
                 run(["bash", "tools/do_amd_steward.sh", "update", self.commit], logs / "gate-amd-update.log", env=self.orch)
                 prefix = "capi-gate-amd-%s" % self.commit[:12]
                 run(["bash", "tools/do_amd_steward.sh", "run", prefix, "box-out/" + prefix,
-                     " ".join(env) + " bash " + COLUMN_JOB], logs / "gate-amd-run.log", env=self.orch, check=False)
+                     " ".join(env) + " bash " + script], logs / "gate-amd-run.log", env=self.orch, check=False)
                 tag = newest_tag(prefix)
             if not tag:
                 raise Failed("the %s gate's R2 tag was not found under %s (%s)" % (vendor, PERSIST_HOME, logs))
-            self.mark(step, "owed", "submitted", tag=tag)
-            raise Owed("submitted; rerun the release to read it (tools/box_persist.py fetch --tag %s)" % tag)
+            self.mark(step, "owed", "submitted", tag=tag, inputs=inputs, keys=keys, parts=parts)
+            raise Owed("submitted (%s%s); rerun the release to read it (tools/box_persist.py fetch --tag %s)" % (
+                "runs: %s" % ", ".join(run_cols + [p for p in ("smoke", "linked", "fast") if parts[p]]),
+                ("; carried: " + "; ".join(carried)) if carried else "", tag))
         dest = self.rel / step
         rc = run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
                  logs / (step + "-fetch.log"), check=False)
@@ -1695,14 +1827,29 @@ class Release:
         summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name not in (LINKED_DIR, FAST_DIR))
         if rc != 0 or not summary:
             raise Owed("no final results of %s yet" % st["tag"])
+        # what the job was asked to run (a record of a job submitted before lane w501: every part)
+        asked = st.get("parts") or dict(columns=cols, smoke=True, linked=True, fast=True)
+        keys = st.get("keys") or {}
+        run_cols = [c for c in cols if c in asked.get("columns", cols)]
+        self.carry_green_parts(vendor, dest, run_cols, asked, keys, st["tag"])
         result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
-        linked = self.linked_installs(dest)
+        linked = self.linked_installs(dest) if asked.get("linked") else ""
         if not result or result.group(1) != "green":
             raise Failed("%s: %s%s" % (step, result.group(1) if result else "no result line",
                                        (" | the linked languages: " + linked) if linked else ""))
         if linked:
             raise Failed("%s: the linked languages on the GPU: %s" % (step, linked))
+        carried = []
         for c in cols:
+            if c not in run_cols:
+                # carried at the submit: the same entry, still of this freeze's key (a key moved since is a refusal)
+                entry, why = self.carried("column:" + c, keys.get("column:" + c) or self.column_key(c), step)
+                if not entry:
+                    raise Failed("%s: the %s column was carried at the submit but is not now (%s): --redo %s" % (
+                        step, c, why, step))
+                self.take_carried(c, entry)
+                carried.append("%s %s" % (c, why))
+                continue
             # the column's evidence document (tools/ops/core_verify_column.sh core-verify.json), whose library the
             # job checked against the candidate's columns.json (core-verify/columns.json)
             reports = sorted(dest.rglob("core-verify/%s/core-verify.json" % c))
@@ -1718,9 +1865,28 @@ class Release:
                     step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
             self.keep_report(c, reports[-1])
             self.keep_record(c, reports[-1].parent / "column.record.json.gz")
-        self.write_linked(vendor, st["tag"], dest)
-        self.write_fast(vendor, st["tag"], dest)
-        return "green (%s)" % st["tag"]
+        if asked.get("linked"):
+            self.write_linked(vendor, st["tag"], dest)
+        if asked.get("fast"):
+            self.write_fast(vendor, st["tag"], dest)
+        if not asked.get("smoke"):
+            carried.append("the installed smoke carried by the wheels' key")
+        return "green (%s)%s" % (st["tag"], ("; carried: " + "; ".join(carried)) if carried else "")
+
+    def carry_green_parts(self, vendor, dest, run_cols, asked, keys, tag):
+        """THE GREEN PARTS of a fetched gate job, each put in THE CARRY under the key it was submitted with, also when
+        another part of the job is red (a fix then reruns only that part): a column whose own run exited 0 over the
+        staged library bytes, and the installed smoke when its verdict line is green. Nothing red is kept."""
+        ran_files = sorted(Path(dest).rglob("core-verify/columns.json"))
+        ran = json.loads(ran_files[-1].read_text()) if ran_files else {}
+        for c in run_cols:
+            rec = (ran.get("columns") or {}).get(c) or {}
+            reports = sorted(Path(dest).rglob("core-verify/%s/core-verify.json" % c))
+            if rec.get("rc") == 0 and reports and rec.get("library_sha256") == self.library_sha(COLUMNS[c][1]):
+                self.carry_put("column:" + c, keys.get("column:" + c), report=reports[-1],
+                               record=reports[-1].parent / "column.record.json.gz", tag=tag)
+        if asked.get("smoke") and self.gate_parts(dest).get("smoke") == "green":
+            self.carry_put("smoke:" + vendor, keys.get("smoke:" + vendor), tag=tag)
 
     def step_gate_nvidia(self):
         return self.gate("nvidia")
@@ -1735,6 +1901,13 @@ class Release:
             raise Owed("the core verify reports of %s" % ", ".join(missing))
         if not ADMIT_TOOL.is_file():
             raise Owed("%s does not exist yet (WIRING: lane verify-in-core)" % ADMIT_TOOL.relative_to(ROOT))
+        # THE GATED BYTES (lane w501): the gates ran stage-linux's files, staged before the candidate; nothing is
+        # admitted unless they are the candidate's, by sha256
+        if not self.done("candidate"):
+            raise Owed("the candidate is not sealed yet: the gated wheels are compared with it")
+        gated = self.gated_problems()
+        if gated:
+            raise Failed("admit refuses: the gates did not run the candidate's Linux wheels: %s" % "; ".join(gated[:6]))
         cmd = [PY, ADMIT_TOOL, "--version", self.version, "--out", self.rel / "admit.json"]
         for c, p in sorted(reports.items()):
             cmd += ["--report", "%s=%s" % (c, p)]
@@ -1744,7 +1917,7 @@ class Release:
             raise Failed("the release ledger over the core verify records: " + "; ".join(reasons)[:600])
         # the admitted columns join THE EVIDENCE TABLE of the frozen commit (its `verify <column>` rows; every other row
         # and log kept), which the publish step's gate reads over every column
-        rc, line = VT.add_columns(ROOT, reports, self.commit)
+        rc, line = VT.add_columns(self.repo, reports, self.commit)
         if rc != 0:
             raise Failed("the evidence table with the admitted columns: %s" % line)
         return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/verdicts.tsv" % (
@@ -1805,7 +1978,7 @@ class Release:
         # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit and
         # one asserted on a two-GPU machine (verdict_table.release_device_gate; the GPU columns of the byte LM, the
         # pretrained networks, the tree import and multi-GPU training, which the deleted byte-LM gate held for its one)
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+        ok, problems = VT.release_gate(self.repo, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
                                        brew=self.macos_artifacts(), native=self.native_artifacts(), devices=True)
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
@@ -1815,7 +1988,7 @@ class Release:
         # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
         # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
         # (with the device tables the gate read: release-provenance.yml gates them again, --devices)
-        directory = ROOT / LATEST_DIR
+        directory = self.repo / LATEST_DIR
         self.seal_candidate([directory / "verdicts.tsv", directory / VT.INSTALL_TABLE,
                              *(directory / VT.column_table(c) for c in VT.device_columns_in(directory))])
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
