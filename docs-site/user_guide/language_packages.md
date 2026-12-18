@@ -19,7 +19,7 @@ between languages and machines.
 | C++ | `cpp/` (header-only, `mojolearn::cpp` CMake target) | C++17 |
 | R | `r/mojolearn` (`R CMD INSTALL`) | R 4.0 or later |
 | Rust | `rust/` (`mojolearn` and `mojolearn-sys` crates) | Rust 1.77 or later |
-| Go | `go get mojolearn.org/go/mojolearn` (cgo; source `go/mojolearn`) | Go 1.21 or later, a C compiler, and the library (`brew install mojolearn/tap/mojolearn` or the native archive) |
+| Go | `go get github.com/mojolearn/mojolearn/go/mojolearn` (cgo; source `go/mojolearn`) | Go 1.21 or later, a C compiler, and the library (`brew install mojolearn/tap/mojolearn` or the native archive) |
 | Julia | `julia/Mojolearn.jl` | Julia 1.9 or later |
 | Mojo | `src/mojo_api/` | the Mojo toolchain |
 | MATLAB and GNU Octave | `matlab/mojolearn` (one C MEX file) | MATLAB, or Octave 7 or later, and a C compiler |
