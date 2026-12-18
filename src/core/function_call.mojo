@@ -1615,6 +1615,11 @@ def _bind_sparse(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPla
     them with the bound symbols). A view with no data (a sizing question) binds from its rank-2 shape. Two loads per
     sparse array per call; a dense array pays nothing (the bit test is the old one)."""
     ref spec = plan.layout.arrays[which]
+    if v.rank != 2 and v.given():
+        # (lane w484a) a sparse descriptor is a matrix: its call shape is rank 2 (rows, cols), whatever the array's
+        # rank rule; another rank is refused once here, before any word is read (was bound unchecked)
+        raise Error("ValueError: mojolearn core C API: " + plan.layout.name + "(): the sparse " + spec.name
+            + " is a matrix; give its shape as rank 2 (rows, cols), not rank " + String(v.rank))
     if spec.rank == FUNCTION_RANK_ANY or (spec.any_rank and spec.rank != 2):
         return  # binds no symbol, as a dense array of these rank rules does not (the entry reads what it was lent)
     var rows = v.rows
@@ -1623,7 +1628,7 @@ def _bind_sparse(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPla
         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=v.data)
         rows = Int(w[1])
         cols = Int(w[2])
-        if v.rank == 2 and (rows != v.rows or cols != v.cols):
+        if rows != v.rows or cols != v.cols:
             raise Error("ValueError: mojolearn core C API: the sparse " + spec.name + " descriptor is " + String(rows)
                 + " x " + String(cols) + " but the call says " + String(v.rows) + " x " + String(v.cols))
         if rows < 0 or cols < 0:
@@ -2031,9 +2036,14 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     # dtypes is (core/member_labels.mojo `_widen_labels`: member_convert over row tasks; a uint64 above int64 refused,
     # never wrapped); was "groupby of dtype code 10 is not accepted" for every function with a labels array. The entry
     # reads int64 labels from the array's dtype_slot, as it reads a caller's int64. A caller passing one of the four
-    # taken dtypes pays one compare (`takes` is true); an array the schema casts itself keeps its own cast
+    # taken dtypes pays one compare (`takes` is true); an array the schema casts itself keeps its own cast.
+    # (lane w484a: only a LABELS array, role "labels" or "y"; the schema's "labels" dtype class is also the "any of the
+    # four numeric dtypes" of image data (zoom, resize, map_coordinates' input and coordinates), chem's fingerprints and
+    # fit_arima's series, which are values, not labels: an int8 / int16 image keeps the answer it had before w484,
+    # refused here as given plainly; through a strided descriptor `_strided_views` converts int16 / uint16 / uint64 /
+    # bool as before. The role compare runs only for a narrow code that would otherwise be refused)
     var labels_widen = (not takes and not castable and (spec.dtypes & FUNCTION_DTYPE_LABELS) != 0
-                        and _labels_widens(base))
+                        and _labels_widens(base) and (spec.role == "labels" or spec.role == "y"))
     if labels_widen:
         castable = True
     # lane w3-core: an in-place array in a dtype its spec casts from, given row-major, is cast once and written back
