@@ -1782,6 +1782,16 @@ def generated_values(rule, shape, k, where):
                 x = _hash_unit(i, j // 2) + 0.25 * h
             elif rule == "twins":
                 x = _hash_unit(i, j // 2)
+            elif rule == "breaker":
+                # (audit w483a, AGENTS.md "Verification has light fixtures"; the old lane's `_decomp_mcd_breaker`,
+                # lane verify-strength-1 2026-11-28) the hash grid whose LAST column is a copy of the first (one exact
+                # null direction), except row 0, the BREAKER: zero everywhere but 0.5 in the last column. A subset of
+                # rows without row 0 has a singular covariance (log determinant -inf: no C-step); one with it has full
+                # rank, so a MinCovDet search on it reaches the wide non-singular C-step with few solves
+                if i == 0:
+                    x = 0.5 if j == cols - 1 else 0.0
+                else:
+                    x = _hash_unit(i, 0 if j == cols - 1 else j)
             elif rule == "ties":
                 x = float((i * 7 + j * 3) % 4) / 4.0
             elif rule == "dupes":
