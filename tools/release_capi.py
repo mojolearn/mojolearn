@@ -28,7 +28,21 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     tools/ops/check_versions.py --write sets the Rust / Julia / R / C++ package manifests; every place
                     that states the version is checked against capi/VERSION.txt (check_versions.py)
   freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
-  freeze-commit     the files above committed if they changed, pushed; then THE RELEASE GATE (AGENTS.md "Test tiers":
+  (preflight)       before the first step that submits anything for a freeze (lane w505): preflight(version), every
+                    step's preconditions on this machine read without running it (the branch is not main or detached,
+                    the box tools, the Apple build tool, brew, gh, the toolbox workflow's token input, ...); a red row
+                    stops the freeze before anything is built. tools/release_rehearsal.py runs it too
+  fast-pass         OPTIONAL, `--fast-pass` (lane w505; tools/ops/fast_pass.sh, lane w503): the fast checks on the NVIDIA
+                    pod and the AMD droplet the orchestrator brought up (this step rents nothing), at the commit about to
+                    be frozen, BEFORE it is frozen: 0.9.1 found three fast-check bugs at three gate rounds, each after a
+                    freeze. Its CPU job is the release run itself (submitted with --fast-pass: it compiles the fast
+                    programs, as every release run does, and packs the CPU box's library bytes per fast target); a rerun
+                    reads both passes; red FAILS the step and freeze-commit waits. Its rows reach the gates only as rows
+                    to carry, and only when the release build's library store keys are the pass's (fast_carry_ok)
+  freeze-commit     the files above committed if they changed, pushed to the checkout's branch: THE INTEGRATION BRANCH
+                    (AGENTS.md "Main moves only to a commit whose CPU run is green": a freeze needs the commit on a
+                    pushed branch, not on main; the preflight refuses main and a detached HEAD; this tool moves main in
+                    one place only, the record step); then THE RELEASE GATE (AGENTS.md "Test tiers":
                     nothing publishes unless the release run is green for the exact sha): HEAD is frozen as the source
                     commit only when THE EVIDENCE TABLE (docs/tests/latest/verdicts.tsv, tools/ops/verdict_table.py
                     release_gate; lane w26-evidence) is of exactly HEAD and shows every native check of the CPU
@@ -49,8 +63,13 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     missing or stale-key row) and gates. No waiver flag. (Replaces the step native-checks, which
                     gated only the GitHub runners' native checks, without the linked suites, the adapters or the
                     verify: tools/release_native_checks.py, deleted.)
-  build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
-                    tools/cpu_central.sh up): every Linux column x mode built, the Linux wheels packed, audited and
+  build-linux       tools/cpu_central.sh build <commit> --version <version> [--records-r2 FILE] on the CPU box (the
+                    orchestrator brings it up: tools/cpu_central.sh up; FILE: THE COLUMN RECORDS IN R2, tools/column_records.py,
+                    a 0600 map this step mints and removes after the submit, so the CPU column also takes the records an
+                    earlier box of this version put). The fast checks' programs are the set the release run of the same
+                    program inputs packed before the freeze (tools/ops/fast_check_sets.py: taken from the box's store,
+                    nothing compiled; "reused for: sm_80 gfx942"), and the job writes each fast target's program keys
+                    and library store keys beside them: every Linux column x mode built, the Linux wheels packed, audited and
                     smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
                     fetches the libraries and wheels (tools/box_persist.py fetch --extract). The job's
                     tools/ops/core_verify_column.sh over the shipped core wheel's libraries (core-verify/cpu/) is
@@ -73,20 +92,36 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     (state linux_assets). The candidate step later seals the same bytes into the full candidate and
                     refuses any that changed; admit refuses a gated wheel whose sha256 is not the candidate's
   gate-nvidia, gate-amd   (described below; they come here, right after stage-linux, so a run submits both box jobs
-                    BEFORE the Mac steps start, and the Mac work runs while the GPU boxes do)
-  build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
-                    (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
-                    commit, with the selector's program mojolearn_select), then its native archive
-                    (tools/ops/native_archive.py mojo, the Mojo API's package, and archive into native/macos/; build-linux
-                    likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE
-                    LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
-                    Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
+                    BEFORE the Mac's audit, candidate and smoke steps, and the Mac work runs while the GPU boxes do)
+  build-macos      (runs right after build-linux, before stage-linux: it needs only the frozen commit, and the AMD
+                    gate's submit holds the run to that job's end, so the Apple build is started first) THE APPLE BUILD
+                    (lane w505 wires lane w504's tools/ops/apple_release_build.sh <commit> <rel>/apple): without
+                    --macos-libs the tool is started IN THE BACKGROUND on this Mac (its own worktree
+                    ~/mojolearn-wt/apple-release, its unit store ~/mojolearn-evidence/unit-store-apple: units copied
+                    across commits, only changed ones compiled at one compiler worker; the Mac GPU check with priors)
+                    and the step is owed; a rerun reads <rel>/apple/status (done: the directory macos-libs.txt names;
+                    FAILED: the step fails with that line; else owed while its lock's process lives). Then the Apple
+                    wheel: tools/ops/capi_wheel.py pack --platform macos from those libraries (libmojolearn_core.dylib
+                    and libmojolearn_core_metal_<mode>.dylib of the frozen commit, with the selector's program
+                    mojolearn_select), then its native archive (tools/ops/native_archive.py mojo, the Mojo API's
+                    package, and archive into native/macos/; build-linux likewise keeps the Linux build job's native/ in
+                    native/linux/: docs/release/HOMEBREW.md). No Apple machine is ever rented (AGENTS.md hard rule): the
+                    tool refuses to run off macOS. --macos-libs DIR still takes libraries built elsewhere on this Mac
   audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
                     closure of every library, columns.json, the PyPI limits, nothing of the old package); then THE
                     VERIFY SMOKE GATE (lane w483): the one verify-smoke.yml run build-linux dispatched, found by its
                     run-name token (tools/ops/verify_smoke_dispatch.py smoke_verdict), must have concluded success;
                     owed while it runs, failed when it is red, naming the run's failed steps and the smoke's own.
                     Nothing reruns it: a fix is a new freeze
+  candidate        Stage the frozen wheels (all five), keys, native archives of both platforms, the formula and the fast
+                    checks on an immutable gate-inputs-<version>-<commit12> prerelease (the MATLAB toolbox's input). Its
+                    downloads need no credentials. Every Linux file stage-linux staged must be there with the same sha256
+                    (else it FAILS: "a gated Linux input changed"). It needs the audit only, so it comes before
+                    smoke-macos (lane w505): the toolbox runs on GitHub while this Mac runs the Apple column
+  toolbox           (lane w505; was a manual step of docs/release/MATLAB.md) .github/workflows/matlab-toolbox.yml dispatched
+                    once on the gate-inputs tag with a run-name token (`-f token=`), its run found by that token, read
+                    on a rerun: owed while it runs, failed when red, and green its mltbx-result written as the install
+                    row mltbx (verdict_table.py write_install --unit mltbx, job gh-<run id>), which publish requires
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
@@ -96,10 +131,6 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     the publish gate wants it (docs/release/HOMEBREW.md). The Apple column and the wheel's smoke are
                     carried by their keys from an earlier freeze of this version when their inputs are unchanged
                     (THE CARRY); the brew row is written at every freeze (verdict_table.py INSTALL_PER_COMMIT)
-  candidate        Stage the frozen wheels (all five), keys, native archives of both platforms, the formula and the fast
-                    checks on an immutable gate-inputs-<version>-<commit12> prerelease (the MATLAB toolbox's input). Its
-                    downloads need no credentials. Every Linux file stage-linux staged must be there with the same sha256
-                    (else it FAILS: "a gated Linux input changed")
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
                     to the frozen source), on stage-linux's gate-linux tag: only the PARTS THAT ARE NOT CARRIED (THE
                     CARRY below): tools/release_core_columns.py job: the staged Linux wheels unpacked
@@ -110,11 +141,20 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     must take the GPU library with no library named; rows <language>-<vendor>; on AMD the row
                     bound-hip, the device memory a linked program holds) and THE FAST CHECKS (tools/ops/check_tiers.py
                     THE FAST CHECKS: the few native checks that cover the code only a `fast` build compiles, their
-                    programs compiled by build-linux, run on this GPU beside the candidate's fast library; the table
-                    verdicts-<target>_fast.tsv); submitted, then read on a rerun. Each part's verdict is its own line of
-                    the gate's summary (`verdict <part>: ...`), so a part that was green is carried by its key and a
-                    rerun runs only the parts that are not
-  gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip)
+                    programs taken by build-linux from the set the release run of the same program inputs packed, run on
+                    this GPU beside the candidate's fast library; the table verdicts-<target>_fast.tsv, which counts only
+                    when this freeze's gate wrote or carried it: fast_owed). The fast part carries every row the
+                    pre-freeze pass proved at an unchanged key ("reused: N" in its SUMMARY), from the Mac's table copy
+                    staged with the job, ONLY when the release build's library store keys are the pass's
+                    (fast_carry_ok; else CAPI_FAST_CARRY=0: every fast check runs). The columns that run get THE COLUMN
+                    RECORDS IN R2 (--records-r2 FILE): a fresh box takes the units an earlier box of this version
+                    recorded instead of rerunning every lane, and a green column puts its record for the next.
+                    Submitted, then read on a rerun. Each part's verdict is its own line of the gate's summary
+                    (`verdict <part>: ...`), so a part that was green is carried by its key and a rerun runs only the
+                    parts that are not
+  gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip); the
+                    Mac's gfx942_fast table copy is staged on the droplet as the fast part's seed when rows may be
+                    carried (stage_amd_fast_seed)
   admit             THE RELEASE'S ONE VERIFICATION: first THE GATED BYTES (gated_problems): every Linux wheel the gates
                     ran (stage-linux) is the candidate's, by sha256, and each gate's record names those staged inputs;
                     a gated wheel whose sha256 is not the candidate's REFUSES the admission. Then the core verify
@@ -149,8 +189,12 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     ledger (which must still pass over those very files), the references' summary, the audit, the
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
                     docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
-                    in the frozen commit), pushed, tagged v<version> and go/mojolearn/v<version> (the Go module's tag,
-                    pushed with it: docs/release/GO.md)
+                    in the frozen commit), pushed to the freeze branch, tagged v<version> and go/mojolearn/v<version>
+                    (the Go module's tag, pushed with it: docs/release/GO.md); then MAIN IS MOVED, fast-forward only, to
+                    that evidence commit (move_main, lane w505: the one place this tool moves main; a refused
+                    fast-forward leaves the step owed and names the branch to merge by hand, never a force push)
+  (by hand)         the channels no step publishes: docs/release/REHEARSAL.md's channel table (Homebrew tap, Julia
+                    General, R-universe, CRAN, File Exchange, ...)
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
@@ -210,11 +254,20 @@ will run and why (carry_plan).
                            sources, the selector, the gate job)                   this commit's, and THE CARRY recorded
                                                                                    its gate job on the GATE_GPU model
                                                                                    (linked_carry); never bound-hip
-    gate fast checks       fast_key: the fast library set (as a column) and        the key is equal and no file a fast
-                           FAST_RUNNER; then verdict_table.carry_fast_table:      check reads moved since the table
-                           every file a fast check reads (git), every row passed  ran (restore_fast); else they run
-    a whole gate           every part above                                       every part carried: NO box job is
-                                                                                   submitted
+    gate fast checks       fast_key: the fast library set (as a column) and        the key is equal, every row passed,
+                           FAST_RUNNER; then verdict_table.carry_fast_table:      and (lane w505) every PROGRAM KEY is
+                           each program's key fields (fast_check_sets.py, the     the kept table's (one key definition:
+                           release build's <target>/logs/set-key.json) and the    the set store's) and no FAST_TOOLS
+                           FAST_TOOLS by git; without program keys, every file    file moved (restore_fast); else the
+                           a fast check reads (git)                               fast part runs; rows of the pre-
+                                                                                   freeze pass are carried inside the
+                                                                                   job only over equal library store
+                                                                                   keys (fast_carry_ok)
+    a whole gate           every part above                                       every part carried AND every carried
+                                                                                   part ran on ONE GPU model and driver
+                                                                                   (carried_gpus, lane w505): NO box job
+                                                                                   is submitted, the driver is stated;
+                                                                                   parts of two drivers: every part runs
     column metal           column_key of the Metal library set in the macOS       as the GPU columns (no GPU model:
                            wheel                                                  this Mac)
     smoke-macos wheel      macos_smoke_key: the macOS wheel, the modes,            the key is equal
@@ -239,19 +292,29 @@ under the release's directory and reuses (moved to the new commit by a --refreez
 (docs/tests/latest/, seeded from the checkout's, which freeze-commit just wrote), the laptop's scripts (the macOS pack,
 the native archive, the Apple column, the brew row, the audit) and every check of "the checkout is at the frozen commit"
 read that tree, so a commit on the release checkout's branch changes nothing of a running release. Workflows are
-dispatched on the freeze branch; the record step commits the evidence on it and pushes it there (merge it into main
-after the release). The box tools (cpu_central, nvidia_central, do_amd_steward, box_persist) are given the commit and
+dispatched on the freeze branch; the record step commits the evidence on it, pushes it there and fast-forwards main to
+it (move_main). The Apple build is the one other checkout of the commit (lane w505): tools/ops/apple_release_build.sh
+builds in its own long-lived worktree (~/mojolearn-wt/apple-release, with the pixi environment the build needs), which
+it moves with a forced checkout; the frozen tree holds the freeze's evidence table, which that checkout would wipe, so
+the two are never one. The box tools (cpu_central, nvidia_central, do_amd_steward, box_persist) are given the commit and
 run from the release checkout, as before. (audit w501a) The tree lives under ~/mojolearn-evidence/release/<version>/
 (never /private/tmp), with the release's state beside it, not in it. Moved by a --refreeze, it is cleaned of whatever
 the old freeze left (git clean, its own .pixi aside) and keeps the old freeze's install rows, which verdict_table judges
 by key. No laptop step runs pixi in it: the one compile (native_archive.py mojo) is given the checkout's pinned Mojo by
 name when the tree's pixi.toml and pixi.lock are the checkout's (mojo_compiler), else the tree's own environment.
 
-PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
-are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then (on its
-rerun, green) both gate jobs, and goes on to the Mac steps while the boxes work; a run never waits on a box job (a
-rerun reads it). The library digests of the carry keys are read in a thread pool, one wheel a thread. Inside each job
-the units are spread over the box's cores (the job scripts' headers).
+PARALLEL PLAN (the order the steps now run, lane w505):
+    freeze (preflight, [fast-pass on both GPUs], the release run)
+      -> [build-linux on the CPU box | build-macos: the Apple build in the background on this Mac]
+      -> stage-linux -> [gate-nvidia | gate-amd]   (the Apple build still running: three machines at once)
+      -> audit -> candidate -> [toolbox on GitHub's runners | smoke-macos on this Mac]
+      -> admit -> publish -> published -> crates -> record (main moves here) -> the channels by hand.
+build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac), the toolbox (GitHub) and the two gates (their
+boxes) are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then
+(on its rerun, green) both gate jobs and the Apple build, and goes on while they work; a run never waits on a box job, a
+workflow or the Apple build (a rerun reads each). The library digests of the carry keys are read in a thread pool, one
+wheel a thread; the preflight one step a thread. Inside each job the units are spread over the box's cores (the job
+scripts' headers); the Apple build is serial by the laptop's one-compiler rule (its header).
 """
 
 import argparse
@@ -321,11 +384,13 @@ FAST_SUMS = "FAST-SHA256SUMS"
 #: formula and the MATLAB input before admit and publish.
 #: (lane w505) fast-pass (optional, --fast-pass) comes before freeze-commit: the fast checks run on the GPUs at the
 #: commit about to be frozen, so a fast failure stops the freeze, not a gate. build-macos starts the Apple build in the
-#: background (tools/ops/apple_release_build.sh) and is read on a rerun. candidate needs only the audit, so it comes
-#: before smoke-macos, and toolbox (the MATLAB workflow on the candidate's tag, on GitHub's runners) is dispatched
-#: before this Mac's Apple column runs: the two overlap
-STEPS = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit", "build-linux", "stage-linux", "gate-nvidia",
-         "gate-amd", "build-macos", "audit", "candidate", "toolbox", "smoke-macos", "admit", "publish", "published",
+#: background (tools/ops/apple_release_build.sh) right after the CPU box's job is submitted and is read on a rerun: it
+#: needs only the frozen commit, and the AMD gate's submit holds its run to the job's end, so the Apple build starts
+#: before it (it then overlaps build-linux and both gates). candidate needs only the audit, so it comes before
+#: smoke-macos, and toolbox (the MATLAB workflow on the candidate's tag, on GitHub's runners) is dispatched before this
+#: Mac's Apple column runs: the two overlap
+STEPS = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit", "build-linux", "build-macos", "stage-linux",
+         "gate-nvidia", "gate-amd", "audit", "candidate", "toolbox", "smoke-macos", "admit", "publish", "published",
          "crates", "record")
 #: the steps that run before a commit is frozen (no frozen tree; a failure stops the run)
 PRE_FREEZE = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit")
@@ -1043,7 +1108,7 @@ class Release:
         are those (fast_carry_ok). A red pass FAILS the step and the freeze waits for a fix."""
         if not self.fast_pass_asked:
             return "skipped (no --fast-pass: the gates run the fast checks)"
-        if self.commit and not self.args.refreeze:
+        if self.commit and not getattr(self.args, "refreeze", False):
             return "frozen at %s: the pass is before a freeze" % self.commit[:12]
         head = self.commit_version()
         got = self.state.get("fast_pass") or {}
@@ -1160,6 +1225,7 @@ class Release:
             self.fast_column("amd"))
         if not (src / "table" / "verdicts.tsv").is_file():
             return ""
+        logs.mkdir(parents=True, exist_ok=True)
         target = subprocess.run(["bash", "tools/do_amd_steward.sh", "ssh-target"], capture_output=True, text=True,
                                 cwd=str(ROOT), env=self.orch)
         words = target.stdout.split()
@@ -3257,9 +3323,15 @@ class Release:
             if needs_commit and not self.commit:
                 print("== %s: owed (not frozen)" % s)
                 continue
-            if s == "freeze-commit" and (not self.commit or self.args.refreeze) and not self.preflight_ok():
-                bad = 1
-                break
+            # THE PREFLIGHT (lane w505), once, before the first step that submits anything for a freeze (the fast pass
+            # when asked: its CPU job is the release run; else freeze-commit)
+            if s in ("fast-pass", "freeze-commit") and (s == "freeze-commit" or self.fast_pass_asked) \
+                    and (not self.commit or getattr(self.args, "refreeze", False)) \
+                    and not getattr(self, "_preflighted", False):
+                if not self.preflight_ok(s):
+                    bad = 1
+                    break
+                self._preflighted = True
             try:
                 if needs_commit and self.uses_tree:
                     # THE FROZEN TREE (lane w501): every step after the freeze reads and writes a clean worktree of
@@ -3289,16 +3361,17 @@ class Release:
                     break
         return bad
 
-    def preflight_ok(self):
+    def preflight_ok(self, step):
         """THE PREFLIGHT before a freeze (lane w505): every step's preconditions on this machine (preflight); a red row
-        marks freeze-commit failed, naming each, and nothing is frozen, built or submitted. True when all pass."""
+        marks STEP (the first that would submit something) failed, naming each, and nothing is frozen, built or
+        submitted. True when all pass."""
         rows = preflight(self.version, self.fast_pass_asked, bool(getattr(self.args, "crates", False)))
         bad = ["%s: %s" % (s, line) for s, ok, line in rows if not ok]
         if bad:
-            prev = self.state["steps"].get("freeze-commit") or {}
-            self.mark("freeze-commit", "failed", "the preflight: " + "; ".join(bad),
+            prev = self.state["steps"].get(step) or {}
+            self.mark(step, "failed", "the preflight: " + "; ".join(bad),
                       **{k: v for k, v in prev.items() if k in KEPT})
-            print("== freeze-commit: FAILED (the preflight: %s)" % "; ".join(bad))
+            print("== %s: FAILED (the preflight: %s)" % (step, "; ".join(bad)))
             return False
         return True
 
