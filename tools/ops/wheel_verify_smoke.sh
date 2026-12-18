@@ -242,10 +242,10 @@ if want core-verify; then
   fi
 fi
 # THE PUBLIC VERIFY COMMAND (audit reuse-probe, 2026-12-11; AGENTS.md "The verify command is protected"). The
-# core-verify step above runs the tree's adapter (python_capi/mojolearn_capi on PYTHONPATH) over the
-# installed library (in the venv's interpreter, for its numpy; PYTHONPATH puts the tree first); this step runs what a user runs: `python -m mojolearn verify` of the INSTALLED package, in the
-# venv's `python -I`, from an empty directory, with no MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME / MOJOLEARN_RUNTIME_LIB_DIR
-# / PYTHONPATH, so the installed package finds its own library, units and runtime. Every lane (no selector), then
+# core-verify step above runs the tree's adapter (python_capi/mojolearn_capi on PYTHONPATH, in the venv's interpreter for
+# its numpy) over the installed library; this step runs what a user runs: `python -m mojolearn verify` of the
+# INSTALLED package, in the venv's `python -I`, from an empty directory, with no MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME /
+# MOJOLEARN_RUNTIME_LIB_DIR / PYTHONPATH, so the installed package finds its own library, units and runtime. Every lane (no selector), then
 # `verify --tamper-test` (the verify must still be able to fail). Pass: the run exits 0 (VERIFIED) or 5 (lanes OWED:
 # between releases references are recorded only at the release), the tamper exits 0, and every lane of the core-verify
 # step's document is in this run's document (it covers every lane the column covered). One process: it is the user's
