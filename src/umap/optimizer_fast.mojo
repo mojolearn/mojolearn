@@ -4,7 +4,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Sparse conflict-free Jacobi GPU optimizer for UMAP's NUMERIC_FAST lane."""
 
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -160,7 +160,28 @@ def optimize_layout_fast(
     var g_tails = g.tails.copy()
     var g_weights = g.weights.copy()
     var second = ctx.enqueue_create_buffer[DType.float32](len(initial))
-    for epoch in range(n_epochs):
+    # lane w491 (2026-12-18): the dense optimizer takes the fused epoch wherever the CSR optimizer does
+    # (`optimize_sparse_layout_fast`), so the dense and the CSR FAST routes run the same kernel over the same
+    # CSR and give the same layout. Before, the dense route kept the per-component kernel: the same terms in the
+    # same order, but compiled separately with free FMA contraction, so its words moved by an ulp and four epochs
+    # carried that apart (umap_device_checks, `.layout` / `controls-fast-neg`, NVIDIA and AMD fast gate 0.9.1).
+    # Also one pass over a row's edges for every component instead of one per component. Bits change (fast only).
+    var fused = UMAP_FUSED_EPOCH and (n_components == 2 or n_components == 3)
+    comptime if UMAP_FUSED_EPOCH:
+        for epoch in range(n_epochs if fused else 0):
+            if n_components == 2:
+                _fused_epoch[2](
+                    ctx, g_first, second, g_offsets, g_tails, g_weights,
+                    epoch, n_samples, n_epochs, learning_rate, negative_rate,
+                    repulsion, a, b, max_weight, seed,
+                )
+            else:
+                _fused_epoch[3](
+                    ctx, g_first, second, g_offsets, g_tails, g_weights,
+                    epoch, n_samples, n_epochs, learning_rate, negative_rate,
+                    repulsion, a, b, max_weight, seed,
+                )
+    for epoch in range(n_epochs if not fused else 0):
         if epoch % 2 == 0:
             ctx.enqueue_function[umap_jacobi_epoch_kernel](
                 g_first.unsafe_ptr(), g_offsets.unsafe_ptr(),
@@ -288,3 +309,42 @@ def umap_jacobi_epoch_fused_kernel[C: Int](
                     update_sum[c] += _clip(coeff * (hv[c] - ov[c]))
     comptime for c in range(C):
         destination.unsafe_store(head * C + c, hv[c] + alpha * update_sum[c])
+
+
+def _fused_epoch[C: Int](
+    ctx: DeviceContext,
+    mut first: DeviceBuffer[DType.float32],
+    mut second: DeviceBuffer[DType.float32],
+    mut d_offsets: DeviceBuffer[DType.uint32],
+    mut d_tails: DeviceBuffer[DType.uint32],
+    mut d_weights: DeviceBuffer[DType.float32],
+    epoch: Int,
+    n_samples: Int,
+    n_epochs: Int,
+    learning_rate: Float32,
+    negative_rate: Int,
+    repulsion: Float32,
+    a: Float32,
+    b: Float32,
+    max_weight: Float32,
+    seed: UInt64,
+) raises:
+    """One FAST epoch through `umap_jacobi_epoch_fused_kernel`, ping-ponging
+    `first` and `second` exactly as the per-component loop does."""
+    var grid = (n_samples + FAST_OPT_TPB - 1) // FAST_OPT_TPB
+    if epoch % 2 == 0:
+        ctx.enqueue_function[umap_jacobi_epoch_fused_kernel[C]](
+            first.unsafe_ptr(), d_offsets.unsafe_ptr(), d_tails.unsafe_ptr(),
+            d_weights.unsafe_ptr(), second.unsafe_ptr(), Int32(n_samples),
+            Int32(epoch), Int32(n_epochs), learning_rate, Int32(negative_rate),
+            repulsion, a, b, max_weight, seed,
+            grid_dim=(grid, 1, 1), block_dim=(FAST_OPT_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[umap_jacobi_epoch_fused_kernel[C]](
+            second.unsafe_ptr(), d_offsets.unsafe_ptr(), d_tails.unsafe_ptr(),
+            d_weights.unsafe_ptr(), first.unsafe_ptr(), Int32(n_samples),
+            Int32(epoch), Int32(n_epochs), learning_rate, Int32(negative_rate),
+            repulsion, a, b, max_weight, seed,
+            grid_dim=(grid, 1, 1), block_dim=(FAST_OPT_TPB, 1, 1),
+        )

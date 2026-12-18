@@ -9,6 +9,7 @@ Independent CPU fixtures are parallel. Only one fixture opens optimizer state;
 other math calls explicitly use caller-owned moments.
 """
 from std.sys.compile import is_defined
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.native_string import unsafe_string_from_utf8_cstr
@@ -189,7 +190,10 @@ def metadata_and_scratch(driver: OptimizerNativeDriver) raises:
     var host = native_descriptor_call_spans(driver.entry, 8, 0, 0, 0, 0, 0, 0, outputs[0])
     require(host == Int(driver.host) and outputs[0].result == host and len(outputs[0].error) == 0,
         "successful call retained previous error/result storage")
-    require(native_descriptor_call(driver.entry, 9, [], [], []) == 1, "identical numeric mode metadata differs")
+    # OPT_NATIVE_MODE (9) reports the build's numeric tier: 1 in an `identical` library, 0 in a `fast`
+    # one (training/optimizer_native_api.mojo, OPT_NATIVE_MODE). A fast build reporting 1 would be the defect.
+    var expected_mode = 1 if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else 0
+    require(native_descriptor_call(driver.entry, 9, [], [], []) == expected_mode, "numeric mode metadata differs from the build's tier")
     _ = outputs
 
 
