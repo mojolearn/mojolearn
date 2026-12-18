@@ -39,6 +39,7 @@ Each prints SPECTRAL_COMPONENTS_PASS <case> and exits non-zero on a failure.
 from max.gpu.host import DeviceContext
 from std.memory import bitcast
 from std.math import isfinite
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 from core.identity_trace import IdentityTrace
 from spectral.checks.device_io import upload_f32, upload_i32
@@ -104,6 +105,35 @@ def _same_bits(a: List[Float32], b: List[Float32], tag: String) raises:
             raise Error("spectral components: bits differ " + tag + " at " + String(i))
 
 
+#: The `fast` agreement bound for one embedding cell (lane w491, 2026-12-18). `fast` promises a correct answer, not
+#: the host's or another route's bits, so a fast build holds the device to the host column (and the component route
+#: to the whole-graph route) within the solver's own accuracy instead of bit for bit. Every solve stops at a
+#: relative residual of `_sc_params`' tolerance, 1e-5; a converged eigenvector of the normalized Laplacian
+#: (norm <= 2) is then within 2 * 1e-5 * 2 / gap of the exact one, on either column, so two converged answers are
+#: within twice that. The fixture components are 16-vertex band graphs (each vertex to the next three), whose
+#: low eigenvalues are spaced about (pi / 16)^2 = 0.04 apart; the post-pass scales every column to magnitude 10.
+#: 10 * 2 * (4e-5 / 0.04) = 2e-2 per cell. The canonical sign is part of the answer, so a sign flip still fails.
+comptime SC_FAST_CELL_TOL = Float32(2.0e-2)
+
+
+def _agree(a: List[Float32], b: List[Float32], tag: String) raises:
+    """Bit for bit in an `identical` build; within `SC_FAST_CELL_TOL` per cell (both finite) in a `fast` one."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        _same_bits(a, b, tag)
+    else:
+        if len(a) != len(b):
+            raise Error("spectral components: length differs " + tag)
+        for i in range(len(a)):
+            if not isfinite(a[i]) or not isfinite(b[i]):
+                raise Error("spectral components: non-finite cell " + tag + " at " + String(i))
+            var gap = a[i] - b[i]
+            if gap < Float32(0.0):
+                gap = -gap
+            if gap > SC_FAST_CELL_TOL:
+                raise Error("spectral components: fast cell beyond the solver bound " + tag + " at " + String(i)
+                            + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
+
+
 def _all_finite(a: List[Float32], tag: String) raises:
     for i in range(len(a)):
         if not isfinite(a[i]):
@@ -142,7 +172,7 @@ def two_components(ctx: DeviceContext) raises:
     if not (gap > Float32(2.0)):
         raise Error("two components: not separated, mean gap " + String(gap))
     var host = host_spectral_initialize_report(g, dim, seed)
-    _same_bits(rep.embedding, host.embedding, "two.host")
+    _agree(rep.embedding, host.embedding, "two.host")
     print("SPECTRAL_COMPONENTS_PASS two_components gap", gap)
 
 
@@ -176,15 +206,15 @@ def one_component(ctx: DeviceContext) raises:
         if n_out != dim:
             raise Error("one component: previous route shape")
         var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim)
-        _same_bits(rep.embedding, before, "one.previous")
+        _agree(rep.embedding, before, "one.previous")
         # the DEFAULT start (lane umap-optin-1): the previous route itself
         var plain = spectral_initialize_device_coo(
             ctx, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
             dim, 15, seed,
         )
-        _same_bits(plain, before, "one.default")
+        _agree(plain, before, "one.default")
     var host = host_spectral_initialize_report(g, dim, seed)
-    _same_bits(rep.embedding, host.embedding, "one.host")
+    _agree(rep.embedding, host.embedding, "one.host")
     print("SPECTRAL_COMPONENTS_PASS one_component")
 
 
