@@ -1008,9 +1008,18 @@ def run_claiming(cmd: list[str], repo: Path, env: dict[str, str], need_kb: dict[
 #: adapters could not link or load ("libKGENCompilerRTShared.so ... not found"; glibc ignores the loading program's
 #: DT_RPATH for a library that has a DT_RUNPATH: tools/ops/host_math.py `_ensure_origin_elf`). The job's COPY of the
 #: store is repointed at this checkout's runtime directory; the store's bytes are not changed (their keys stand).
+#: FORCE (lane w506, 2026-12-18; argv[3] == "force"). LIEF does not patch the path in place: `binary.write` writes the
+#: whole file again in its own layout. So a library shipped by the job that COMPILED it (never rewritten) and the same
+#: stored library shipped by a later job that FETCHED it (rewritten here) were different bytes: measured on the 0.9.1
+#: release builds of 52e3809cde and a0bed0ba0e, 17 libraries of unchanged keys shipped other bytes (the cluster unit
+#: of sm_80 fast: same size, same recorded code digest, 2.8 million bytes moved), while a unit fetched in both builds
+#: differed in the 10 random characters of the job's directory name only. With "force" a library that names a runtime
+#: directory of this form is written by LIEF even when the path is already this checkout's, so a library compiled here
+#: gets the layout a later fetch gives it (tools/ops/unit_store.py THE SAME BYTES WHETHER COMPILED OR FETCHED).
 _REPOINT = r"""
 import sys, lief
 new, path = sys.argv[1], sys.argv[2]
+force = len(sys.argv) > 3 and sys.argv[3] == "force"
 SUFFIX = "/.pixi/envs/default/lib"
 binary = lief.parse(path)
 changed = 0
@@ -1024,13 +1033,16 @@ if binary is not None and isinstance(binary, lief.ELF.Binary):
             if want != paths:
                 entry.paths = want
                 changed = 1
+            elif force and any(p.endswith(SUFFIX) for p in paths):
+                entry.paths = want   # the same paths, set again: the file a later fetch would rewrite is rewritten now
+                changed = 1
     if changed:
         binary.write(path)
 print(changed)
 """
 
 
-def repoint_runtime(out: Path, repo: Path) -> list[str]:
+def repoint_runtime(out: Path, repo: Path, force: bool = False) -> list[str]:
     """Point the copied libraries' runtime search path at this checkout's Mojo runtime (module note above `_REPOINT`).
     Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). One LIEF process per library,
     side by side on a thread pool sized from the allocation's cores (each is one parse and one write of a 2 to 40 MB
@@ -1038,7 +1050,8 @@ def repoint_runtime(out: Path, repo: Path) -> list[str]:
     A missing LIEF Python is said and the libraries are left as built; a library that fails is named.
     Returns the file names NOT repointed (every library when this checkout has no runtime directory or no LIEF Python):
     tools/ops/unit_store.py fetch treats each as a miss and builds it (audit w101a-unit-store); cmd_lib below keeps its
-    old behaviour (said, not refused)."""
+    old behaviour (said, not refused). FORCE (lane w506; the note above `_REPOINT`): each library that names a runtime
+    directory is written by LIEF also when it already names this checkout's (tools/ops/unit_store.py same_bytes)."""
     if not sys.platform.startswith("linux"):
         return []
     import concurrent.futures
@@ -1057,7 +1070,8 @@ def repoint_runtime(out: Path, repo: Path) -> list[str]:
         return [Path(p).name for p in libs]
 
     def one(path: str) -> tuple[str, str]:
-        done = subprocess.run([python, "-c", _REPOINT, str(runtime), path], capture_output=True, text=True)
+        done = subprocess.run([python, "-c", _REPOINT, str(runtime), path, *(["force"] if force else [])],
+                              capture_output=True, text=True)
         return path, (done.stdout.strip() if done.returncode == 0 else "failed: " + done.stderr.strip()[-200:])
 
     workers = max(1, min(len(libs), len(os.sched_getaffinity(0))))
