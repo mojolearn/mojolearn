@@ -36,6 +36,12 @@
 #                                                      an environment variable for the persisted job, e.g. the
 #                                                      lane scope the old tools/reference_refresh.sh passed
 #                                                      (SCOPE=all; deleted, at 838ad63a2e).
+#   tools/nvidia_central.sh fast-pass <commit> --cpu-job <id>|--cpu-tag TAG
+#                                                      ORCHESTRATOR ONLY. THE PRE-FREEZE GPU PASS (lane w503): the fast
+#                                                      checks' part of the release gate, alone, on the pod that is up,
+#                                                      over the programs that CPU job compiled for <commit>
+#                                                      (tools/ops/fast_pass.sh submit nvidia; read it with fast_pass.sh
+#                                                      read nvidia <id>); never a verify column or an admit row
 #   tools/nvidia_central.sh evidence <id> | --run DIR [--dest DIR]
 #                                                      after a device-column job (tools/ops/native_checks_gpu_job.sh;
 #                                                      --run: an AMD or Apple run's results on the Mac): its table into
@@ -511,6 +517,16 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         if [ "$tscol" = gpu ]; then
             # shellcheck disable=SC2086
             dcol=$(printf '%s\n' $jobenv | sed -n 's/^NC_LIB_TARGET=//p' | tail -n 1); dcol=${dcol:-sm_89}
+            # a fast job's column is <target>_fast (native_checks_gpu_job.sh THE FAST COLUMN; lane w503): before, a
+            # native_checks_gpu_job.sh job with NC_MODE=fast was staged the sm_80 (identical) table, which its
+            # `verdict_table.py merge --column sm_80_fast` refused, so such a job carried nothing from the Mac's copy.
+            # (Audit w503a: the 0.9.1 release gates were not touched by it: they are capi_gpu_gate_job.sh jobs, tscol
+            # '', staged no table at all; their fast part carried only from the pod's own table and the repository's
+            # copy. The gate's seed is NC_FAST_TABLE_SEED below.) Both directions are refused by the merge's --column
+            # in any case: an identical table never seeds a fast column, nor a fast table an identical one
+            # (tools/tests/test_fast_checks_early.py)
+            # shellcheck disable=SC2086
+            [ "$(printf '%s\n' $jobenv | sed -n 's/^NC_MODE=//p' | tail -n 1)" != fast ] || dcol=${dcol}_fast
             seedsrc=$NVC_HOME/tables/$dcol
             if [ -f "$seedsrc/table/verdicts.tsv" ]; then
                 seed=$BP_BOX_ROOT/jobs/$BP_TAG/table-seed
@@ -523,6 +539,24 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                 fi
             fi
         fi
+        # THE PRE-FREEZE GPU PASS's rows for the release gate (lane w503; tools/ops/fast_pass.sh): a gate job (its
+        # environment names CAPI_FAST_CHECKS: tools/release_capi.py gate-nvidia) gets the Mac's copy of NVIDIA's fast
+        # column's table (sm_80_fast: tools/ops/check_tiers.py FAST_TARGETS, NVIDIA's one fast library) beside job.sh as
+        # NC_FAST_TABLE_SEED, which the gate's fast part (tools/ops/native_checks_gpu_job.sh, NC_MODE=fast) merges, so a
+        # fresh pod carries every row the pass proved at the same key ("reused: N") instead of running it again
+        case "$jobenv " in
+            *" CAPI_FAST_CHECKS="*)
+                fsrc=$NVC_HOME/tables/sm_80_fast
+                if [ -f "$fsrc/table/verdicts.tsv" ]; then
+                    fseed=$BP_BOX_ROOT/jobs/$BP_TAG/fast-table-seed
+                    if COPYFILE_DISABLE=1 tar -C "$fsrc" -czf - table | BOX_TIMEOUT=300 box "mkdir -p $(sq "$fseed") && tar -C $(sq "$fseed") -xzf -"; then
+                        jobenv="$jobenv NC_FAST_TABLE_SEED=$fseed/table"
+                        say "evidence table of sm_80_fast: the Mac's copy ($fsrc/table) staged with the gate job" >&2
+                    else
+                        say "evidence table of sm_80_fast: the Mac's copy could not be staged; the gate's fast part starts from the pod's table and the repository's copy" >&2
+                    fi
+                fi ;;
+        esac
         {
             printf '[ -f %s ] || { echo "nvidia_central: no script %s on the box" >&2; exit 4; }\n' "$(sq "$abs")" "$abs"
             cat "$TMPD/persist.sh"
@@ -635,6 +669,11 @@ sync)
     say "lane $lane is on $k ($GPU_COUNT GPU slots, $GPU); submit with: tools/nvidia_central.sh submit $lane <script>"
     ;;
 submit) central_submit "$@" ;;
+fast-pass)
+    # THE PRE-FREEZE GPU PASS on the held NVIDIA pod (lane w503; tools/ops/fast_pass.sh, orchestrator only)
+    # (not exec: this script's EXIT trap removes its scratch directory)
+    rc=0; bash "$ROOT/tools/ops/fast_pass.sh" submit nvidia "$@" || rc=$?
+    exit "$rc" ;;
 stock)
     # READ-ONLY (lane release-family-1, 2026-11-28; tools/release.py step box-stock): whether RunPod has one of
     # NVC_GPUS (the L40S by default) in stock for NVC_GPU_COUNTS' first count RIGHT NOW. One GraphQL GET of the GPU

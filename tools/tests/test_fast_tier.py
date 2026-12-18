@@ -206,16 +206,23 @@ def _text(rel):
 
 def test_the_main_tier_builds_the_changed_units_of_both_fast_libraries():
     job = _text("tools/ops/cpu_box_checks_job.sh")
-    assert 'if [ "$TIER" = main ] && [ -n "$MOJOLEARN_UNIT_STORE" ]; then FAST_LIBS=(%s)' % " ".join(CT.FAST_TARGETS) in job
-    unit = job[job.index("\n        fastlib-*)\n"):job.index("\n        build-cpu)\n")]
+    # (lane w503: any tier with CPU_CHECK_FAST_PASS=1 too, for the pre-freeze GPU pass)
+    assert 'if { [ "$TIER" = main ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then' in job
+    assert "    FAST_LIBS=(%s)" % " ".join(CT.FAST_TARGETS) in job
+    unit = job[job.index("\n        fastlib-*)\n"):job.index("\n        fastchecks-*)\n")]
     assert 'unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate' in unit
-    assert "fast-compile" not in job and "NC_MODE" not in job          # no check is compiled for fast here
+    # the fast checks' programs are compiled here by the release build's own script (lane w503), never a second copy
+    assert "fast-compile" not in job and "NC_MODE" not in job and "bash tools/ops/fast_checks_build.sh" in job
+    assert "FAST_PROGS=(%s)" % " ".join(CT.FAST_TARGETS) in job
 
 
 def test_the_release_build_compiles_the_programs_and_the_gate_only_places_them():
     build, gate = _text("tools/ops/capi_release_build_job.sh"), _text("tools/ops/capi_gpu_gate_job.sh")
     unit = build[build.index("\nrun_fast_checks() {"):build.index("\nrun_unit() {")]
-    assert "NC_MODE=fast" in unit and "native_testsuite.sh build gpu" in unit and "commit fast-run.txt ts tsg" in unit
+    # (lane w503: the compile and the pack are tools/ops/fast_checks_build.sh, the CPU tiers' own)
+    script = _text("tools/ops/fast_checks_build.sh")
+    assert "bash tools/ops/fast_checks_build.sh" in unit
+    assert "NC_MODE=fast" in script and "native_testsuite.sh build gpu" in script and "commit fast-run.txt ts tsg" in script
     assert 'case "$FAST_RESULT" in red:*) [ "$RESULT" = green ]' in build
     assert "fast-checks-$1.tar.gz" in gate and "FAST-SHA256SUMS" in gate
     assert 'NC_PROGRAMS="$RES.work/fast-bin" NC_FAST_LIST="$RES.work/fast-bin/fast-run.txt"' in gate

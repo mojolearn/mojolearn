@@ -24,6 +24,17 @@
 #                         placed beside this machine's library (native_testsuite.sh place)
 #   NC_FAST_LIST=<file>   the cover those programs were built for, in place of one computed here
 # Each check asserts its own values; nothing is compared with another vendor. On a Mac it builds for Metal.
+# THE PRE-FREEZE GPU PASS (lane w503, 2026-12-18; tools/ops/fast_pass.sh, orchestrator only) runs exactly this part with
+# the programs a CPU check job compiled for a commit (its fast-checks/fast-checks-<target>.tar.gz, staged on this box)
+# beside that job's library directory (fast-checks/fast-lib-<target>.tar.gz: the CPU box's bytes of the target's fast
+# library and the CPU library, staged as MOJOLEARN_LIB_DIR with NC_LINK_BUILD_LIB=0 and NC_TS_LIB_COMMIT, as the gate
+# stages the wheel's; nothing is assembled or built here, audit w503a). Same runner limits (THE DEVICE'S SHARE OF
+# K) and rerun-alone rule, same REPORT.txt; no identical verify, no smoke, no linked languages; no verify column and no
+# admit row is written. Its rows land in the fast column's table on this machine and, through `tools/nvidia_central.sh
+# evidence` (fast_pass.sh read), in the Mac's copy and docs/tests/latest/verdicts-<target>_fast.tsv: the release gate's
+# fast part (tools/ops/capi_gpu_gate_job.sh) then CARRIES every row whose key is unchanged (the check's program inputs,
+# the fast and CPU libraries' build keys, the GPU model and driver: verdict_table.py keys) instead of running it again,
+# and its SUMMARY says "reused: N" (native_checks_report.py summary: the results written `reused:` by the plan).
 #
 # THE EVIDENCE TABLE OF THE DEVICE COLUMN (lane w100-gpu-evidence, 2026-12-14; tools/ops/verdict_table.py THE DEVICE
 # COLUMNS; Andrew: a GPU run must not redo checks whose inputs did not change). The column is the library target
@@ -232,6 +243,12 @@ tlock() { if command -v flock > /dev/null 2>&1; then flock 9; fi; }
   $PY tools/ops/verdict_table.py merge --table "$TABLE" --from-repo --column "$COLUMN"
   if [ -n "${NC_TABLE_SEED:-}" ] && [ -f "$NC_TABLE_SEED/verdicts.tsv" ]; then
       $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_TABLE_SEED" --column "$COLUMN"
+  fi
+  # THE PRE-FREEZE GPU PASS's rows for the release gate's fast part (lane w503): tools/nvidia_central.sh submit stages
+  # the Mac's copy of the fast column's table with a gate job (CAPI_FAST_CHECKS) as NC_FAST_TABLE_SEED, which this job
+  # inherits from the gate (tools/ops/capi_gpu_gate_job.sh): a row the pass proved at the same key is carried, "reused"
+  if [ "${NC_MODE:-identical}" = fast ] && [ -n "${NC_FAST_TABLE_SEED:-}" ] && [ -f "$NC_FAST_TABLE_SEED/verdicts.tsv" ]; then
+      $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_FAST_TABLE_SEED" --column "$COLUMN"
   fi ) 9> "$TLOCK" > "$RES/logs/evidence-seed.log" 2>&1
 grep '^verdict_table merge' "$RES/logs/evidence-seed.log" | while IFS= read -r l; do say "$l"; done
 # the sources a build writes exist before the keys stage the closure (as the CPU job: tools/ops/write_build_sources.sh)

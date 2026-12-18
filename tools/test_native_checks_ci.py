@@ -180,7 +180,8 @@ def test_result_writer_reads_the_testsuite_summary_and_a_crash(tmp_path):
     assert ncr.main(["result", "ts", "--log", str(log), "--rc", "1", "--seconds", "2", "--out-dir", str(out)]) == 0
     r = ncr.parse_result(out / "ts.txt")
     assert (r["cases"], r["failed_cases"], r["skipped"]) == (3, 1, 1)
-    assert r["first_error"].startswith("FAIL [ 0.010 ] test_b")
+    # the failing test's first message line, not the bare FAIL line (lane w503: native_checks_report.fail_line)
+    assert r["first_error"] == "FAIL test_b: At x.mojo:13:17: AssertionError: `left == right` comparison failed:"
     clog = tmp_path / "c.log"
     clog.write_text("Stack dump without symbol names\n--- crash localisation ---\nalone test_a rc=0: PASS\n"
                     "CRASHED test_segv rc=139 (alone, no summary)\n")
@@ -338,6 +339,25 @@ def test_summary_command_exit_status(tmp_path):
     _write(res, "b", 1, "error: boom\n")
     assert ncr.main(["summary", str(res), "--out", str(out)]) == 1
     assert ncr.parse_result(res / "a.txt")["maxrss_kb"] == 2048
+
+
+def test_a_failing_tests_first_message_line_is_its_first_error_and_its_report_group(tmp_path):
+    # 0.9.1's fast gate (gate-nvidia at 26f7ee572c): the rows read `FAIL [ 100.213 ] test_spectral_components` in the
+    # report; the bound and the measured value were only in the result file
+    res = tmp_path / "results"
+    _write(res, "umap", 1, "    PASS [ 18.972 ] test_optimizer_controls\n    FAIL [ 100.213 ] test_spectral_components\n"
+                           "      spectral components: residual 0.00026 above the bound 0.00021\n--------\n"
+                           "Summary [ 9812.290 ] 4 tests run: 3 passed , 1 failed , 0 skipped \n")
+    _write(res, "ctr", 1, "Unhandled exception caught during execution: \nRunning 1 tests for x.mojo \n"
+                          "    FAIL [ 4599.770 ] test_run_checks\n      trees differ: device 'tree 4 depth 3', host 'tree 4 depth 4'\n"
+                          "--------\n")
+    _write(res, "bare", 1, "    FAIL [ 0.1 ] test_x\n--------\nSummary [ 0.1 ] 1 tests run: 0 passed , 1 failed , 0 skipped \n")
+    got = {r["task"]: r["first_error"] for r in ncr.read_results(tmp_path)}
+    assert got == {"umap": "FAIL test_spectral_components: spectral components: residual 0.00026 above the bound 0.00021",
+                   "ctr": "FAIL test_run_checks: trees differ: device 'tree 4 depth 3', host 'tree 4 depth 4'",
+                   "bare": "FAIL [ 0.1 ] test_x"}
+    text = ncr.report(ncr.read_results(tmp_path))
+    assert "## 1 x FAIL test_spectral_components: spectral components: residual N.N above the bound N.N" in text
 
 
 def test_report_groups_by_normalized_first_error(tmp_path):

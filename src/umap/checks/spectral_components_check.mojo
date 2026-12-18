@@ -206,7 +206,8 @@ def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: S
             var rho = sqrt(rr / ydy)
             if not (rho <= SC_FAST_RESIDUAL_TOL):
                 raise Error("spectral components: fast column " + String(c) + " of component " + String(k)
-                            + " is not an eigenvector " + tag + " (residual " + String(rho) + ")")
+                            + " is not an eigenvector " + tag + " (residual " + String(rho) + " above the bound "
+                            + String(SC_FAST_RESIDUAL_TOL) + ")")
             thetas[k * dim + c] = theta
         # sort this component's dim values (dim is 2 or 3 in the fixtures): insertion
         for i in range(1, dim):

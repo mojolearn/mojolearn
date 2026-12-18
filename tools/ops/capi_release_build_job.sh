@@ -26,7 +26,10 @@
 #                     rented GPU compiles nothing: results fast-checks/fast-checks-<target>.tar.gz and FAST-SHA256SUMS,
 #                     which tools/release_capi.py puts into the candidate and tools/ops/capi_gpu_gate_job.sh fetches. A
 #                     check of the cover that does not compile makes this job red (its own SUMMARY line), after the
-#                     wheels are made; 0 (a measurement build's default) compiles none
+#                     wheels are made; 0 (a measurement build's default) compiles none. The compile and the pack are
+#                     tools/ops/fast_checks_build.sh, the CPU check tiers' own (lane w503): the `release` tier compiled and
+#                     stored the set of the same program inputs already, before the freeze, so here it is taken by its key
+#                     (tools/ops/fast_check_sets.py) and nothing is compiled (SUMMARY: "reused for: <targets>")
 #       CAPI_VERIFY_STRICT  1: the release's strict verify word (MOJOLEARN_VERIFY_STRICT=1: a lane that differs from its
 #                     reference fails); unset (the default) a lenient build, where such a lane is record owed
 #       CAPI_FORM     split (default) or single: the library form built and shipped. THE LINUX RELEASE SHIPS THE SPLIT
@@ -273,26 +276,21 @@ unit_files() {  # <target> <mode>: the family units of that column's front in it
     done
 }
 run_fast_checks() {  # <target>: the cover's programs for it (THE FAST CHECKS' PROGRAMS above), packed for the gate
+    # ONE IMPLEMENTATION (lane w503, 2026-12-18; tools/ops/fast_checks_build.sh): the compile and the pack the CPU check
+    # tiers run before the freeze. A set a CPU tier packed from the same program inputs (the box's store,
+    # $BASE/fast-check-sets, keyed by every cover check's program inputs, the machinery that compiles them, the target,
+    # the cover, the flags and the compiler, never the commit: tools/ops/fast_check_sets.py; its `commit` member stamped
+    # with this commit) is taken and nothing is compiled ("FAST CHECKS <target>: reused"); otherwise the
+    # programs compile here as before, each still reused across commits from the program cache (NC_TS_CACHE). Removed
+    # here: the inline copy of that compile and pack
     local t=$1
     rm -f "$RES/rc/fastchecks-$t"
     (
-        ulimit -s unlimited 2> /dev/null
-        bin="$WT/bin-fast-$t"; list="$RES/fast-checks/fast-run.txt"
-        # the device column's build step in the fast mode (native_testsuite.sh THE FAST MODE), the unit front without its
-        # library (NC_TS_LIB_LATER=1: the gate places the programs beside the candidate's); no program goes to R2
-        build=(env NC_MODE=fast NC_LIB_TARGET="$t" NC_TS_PREPARED=1 NC_TS_FORM=front NC_TS_LIB_LATER=1 NC_LINK_BUILD_LIB=0
-               NC_LINK_IN_BUILD=0 IN_FILTER='*' IN_FILTER_FILE="$list" NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" NC_TS_URLS=
-               MOJOLEARN_LIB_DIR="$WT/$(lib_dir "$t" fast)" bash tools/ops/native_testsuite.sh build gpu "$bin" "$RES/fast-checks/$t")
+        build=(env FC_SHA="$SHA" FC_LIST="$RES/fast-checks/fast-run.txt" FC_OUT="$RES/fast-checks" FC_BIN="$WT/bin-fast-$t"
+               FC_LIB_DIR="$WT/$(lib_dir "$t" fast)" FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG"
+               NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" bash tools/ops/fast_checks_build.sh "$t")
         if [ -x /usr/bin/time ]; then /usr/bin/time -v -o "$RES/time/fastchecks-$t.txt" "${build[@]}"; else "${build[@]}"; fi
-        rc=$?
-        lost=$(while IFS= read -r c; do [ -x "$bin/ts/$c" ] || printf '%s ' "$c"; done < "$list")
-        [ -z "$lost" ] || { echo "fast checks with no program for $t: $lost"; rc=1; }
-        if [ "$rc" = 0 ]; then
-            # (not tsu/: the run directories link into this box's library; native_testsuite.sh place makes them there)
-            cp "$list" "$bin/fast-run.txt" && echo "$SHA" > "$bin/commit" \
-                && tar -C "$bin" -czf "$RES/fast-checks/fast-checks-$t.tar.gz" commit fast-run.txt ts tsg || rc=3
-        fi
-        echo $rc > "$RES/rc/fastchecks-$t"
+        echo $? > "$RES/rc/fastchecks-$t"
     ) > "$RES/logs/fastchecks-$t.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
     UNIT_PID=$!
 }
@@ -651,14 +649,22 @@ printf '%s\n' 'install-checks/SUMMARY.md' 'install-checks/artifacts.sha256' 'ins
 FAST_RESULT="not built (a measurement build: CAPI_FAST_CHECKS=0)"
 if [ -n "$FAST_WHY" ]; then FAST_RESULT="red: $FAST_WHY"
 elif [ ${#FAST_CHECKS[@]} -gt 0 ]; then
-    bad=""
+    bad=""; reused=""
     for t in "${FAST_CHECKS[@]}"; do
         rc=$(cat "$RES/rc/fastchecks-$t" 2> /dev/null || echo none)
-        [ "$rc" = 0 ] || bad="$bad$t (rc $rc): $({ [ -s "$RES/notrun/fastchecks-$t" ] && head -c 300 "$RES/notrun/fastchecks-$t"; } || grep -m 1 '^fast checks with no program' "$RES/logs/fastchecks-$t.log" | cut -c1-300); "
+        if [ "$rc" != 0 ]; then
+            # (the scheduler's reason, else tools/ops/fast_checks_build.sh's missing programs' line or its refusal, else
+            # the log's last line)
+            why=$(head -c 300 "$RES/notrun/fastchecks-$t" 2> /dev/null)
+            [ -n "$why" ] || why=$(grep -m 1 -e '^fast checks with no program' -e 'REFUSED' "$RES/logs/fastchecks-$t.log" 2> /dev/null | cut -c1-300)
+            [ -n "$why" ] || why=$(tail -n 1 "$RES/logs/fastchecks-$t.log" 2> /dev/null | cut -c1-300)
+            bad="$bad$t (rc $rc): $why; "
+        fi
+        ! grep -q "FAST CHECKS $t: reused" "$RES/logs/fastchecks-$t.log" 2> /dev/null || reused="$reused $t"
     done
     if [ -n "$bad" ]; then FAST_RESULT="red: $bad"
     elif ( cd "$RES/fast-checks" && sha256sum fast-checks-*.tar.gz > FAST-SHA256SUMS ); then
-        FAST_RESULT="green: $(grep -c . "$RES/fast-checks/fast-run.txt") checks for ${FAST_CHECKS[*]}, $(du -ch "$RES"/fast-checks/*.tar.gz | tail -n 1 | cut -f1) packed (fast-checks/FAST-SHA256SUMS)"
+        FAST_RESULT="green: $(grep -c . "$RES/fast-checks/fast-run.txt") checks for ${FAST_CHECKS[*]}, $(du -ch "$RES"/fast-checks/*.tar.gz | tail -n 1 | cut -f1) packed (fast-checks/FAST-SHA256SUMS); a stored set of the same program inputs reused for:${reused:- none (compiled here)}"
     else FAST_RESULT="red: FAST-SHA256SUMS was not written"; fi
 fi
 printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \
