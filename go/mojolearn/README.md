@@ -70,8 +70,9 @@ A splitter's `Split` answers its (train, test) splits, `[][2]Array` (a lazy one,
 `Next`). A tokenizer's batch methods (`EncodeBatch`, `DecodeBatch`, `Train`) take the items themselves
 (`[][]byte`, `[][]int64`), one per document.
 
-The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, class labels
-(numbers or text), saving a model, arrays, errors, `Release` and goroutines, and the names rule (a generated method keeps the core's name).
+The package documentation (`go doc github.com/mojolearn/mojolearn/go/mojolearn`, from `doc.go`) describes
+estimators, class labels (numbers or text), saving a model, arrays, errors, `Release` and goroutines, and the names
+rule (a generated method keeps the core's name).
 
 ## Installing
 
@@ -86,9 +87,11 @@ brew install mojolearn/tap/mojolearn          # macOS (Apple silicon) and Linux 
 then, in your module:
 
 ```
-go get mojolearn.org/go/mojolearn
+go get github.com/mojolearn/mojolearn/go/mojolearn
 go build ./...
 ```
+
+and import it as `import "github.com/mojolearn/mojolearn/go/mojolearn"` (the package name is `mojolearn`).
 
 Nothing needs setting. With no variable set the package looks for `mojolearn_core.h` and `libmojolearn_core` in
 the Homebrew formula at Homebrew's default prefix (`/opt/homebrew/opt/mojolearn` on macOS,
@@ -100,14 +103,15 @@ build is not affected.
 
 Without Homebrew, take the release's native archive for your platform (`mojolearn-<version>-<platform>.tar.gz`, a
 file of the GitHub release) and unpack it into a directory of your own; one variable names it, and
-`mojolearn_env.sh` (below) sets the flags from it:
+`mojolearn_env.sh` (below) sets the flags from it. Run these in your module's directory: `go list -m` finds the
+package's directory only inside a module whose `go.mod` requires it (the `go get` line adds that requirement):
 
 ```
 mkdir -p "$HOME/mojolearn"
 tar -xzf mojolearn-<version>-<platform>.tar.gz -C "$HOME/mojolearn" --strip-components=1
-go get mojolearn.org/go/mojolearn
+go get github.com/mojolearn/mojolearn/go/mojolearn
 export MOJOLEARN_LIB_DIR="$HOME/mojolearn/lib"     # the header is found beside it, in ../include
-. "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@$(go list -m -f '{{.Version}}' mojolearn.org/go/mojolearn)/mojolearn_env.sh"
+. "$(go list -m -f '{{.Dir}}' github.com/mojolearn/mojolearn/go/mojolearn)/mojolearn_env.sh"
 go build ./...
 ```
 
@@ -120,12 +124,13 @@ sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-co
 
 ## Another place, a development build, or a GPU library
 
-`mojolearn_env.sh` (in the package directory: `$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/`, or
-`go/mojolearn/` in a checkout) builds `CGO_CFLAGS` and `CGO_LDFLAGS` from, in order, the `MOJOLEARN_*` variables
-(the same ones the R package reads; for an archive `MOJOLEARN_LIB_DIR` alone, the header being in `../include`), the
-Homebrew formula at any prefix (`brew --prefix mojolearn`), or `/opt/mojolearn`. It also adds the build tag
-`mojolearn_env` to `GOFLAGS`, which leaves the default places out, so the library it names is the only one linked.
-A command line that gives `-tags` itself must name `mojolearn_env` too.
+`mojolearn_env.sh` (in the package directory:
+`$(go env GOMODCACHE)/github.com/mojolearn/mojolearn/go/mojolearn@<version>/`, or `go/mojolearn/` in a checkout)
+builds `CGO_CFLAGS` and `CGO_LDFLAGS` from, in order, the `MOJOLEARN_*` variables (the same ones the R package
+reads; for an archive `MOJOLEARN_LIB_DIR` alone, the header being in `../include`), the Homebrew formula at any
+prefix (`brew --prefix mojolearn`), or `/opt/mojolearn`. It also adds the build tag `mojolearn_env` to `GOFLAGS`,
+which leaves the default places out, so the library it names is the only one linked. A command line that gives
+`-tags` itself must name `mojolearn_env` too.
 
 ```
 export MOJOLEARN_CAPI_DIR="$REPO/src/capi"                            # mojolearn_core.h (an archive's include/)
@@ -156,11 +161,12 @@ machine when that library is installed, else the CPU library. On Linux, unpack t
 `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
 directory as the core one, with the same `--strip-components=1`; nothing else is set.
 For example, with both in
-`$HOME/mojolearn`:
+`$HOME/mojolearn`, in the directory of a module that requires the package (after its `go get`; `go list -m` finds the
+package's directory only there):
 
 ```
 export MOJOLEARN_LIB_DIR="$HOME/mojolearn/lib"
-. "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/mojolearn_env.sh"   # picks the GPU's library
+. "$(go list -m -f '{{.Dir}}' github.com/mojolearn/mojolearn/go/mojolearn)/mojolearn_env.sh"   # picks the GPU's library
 go build ./...
 ```
 
@@ -247,10 +253,10 @@ Do not write into an array passed inside the block until it ends.
 
 ## Module path and versions
 
-`mojolearn.org/go/mojolearn`, the directory `go/mojolearn` of `github.com/mojolearn/mojolearn`. Each Mojolearn
-release `X.Y.Z` is the module version `vX.Y.Z` (the repository tag `go/mojolearn/vX.Y.Z`), with the library of the
-same release. To use a checkout instead, add `replace mojolearn.org/go/mojolearn => <checkout>/go/mojolearn` to
-your `go.mod`.
+`github.com/mojolearn/mojolearn/go/mojolearn`, the directory `go/mojolearn` of `github.com/mojolearn/mojolearn`.
+Each Mojolearn release `X.Y.Z` is the module version `vX.Y.Z` (the repository tag `go/mojolearn/vX.Y.Z`), with the
+library of the same release. To use a checkout instead, add
+`replace github.com/mojolearn/mojolearn/go/mojolearn => <checkout>/go/mojolearn` to your `go.mod`.
 
 ## Citing
 

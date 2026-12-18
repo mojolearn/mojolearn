@@ -1,56 +1,46 @@
-# The Go module: `go get mojolearn.org/go/mojolearn`
+# The Go module: `go get github.com/mojolearn/mojolearn/go/mojolearn`
 
-The Go adapter is the module `mojolearn.org/go/mojolearn` (`go/mojolearn/go.mod`, `go 1.21`), the directory
-`go/mojolearn` of `github.com/mojolearn/mojolearn`. Release `X.Y.Z` is module version `vX.Y.Z`, the repository tag
-`go/mojolearn/vX.Y.Z`.
+The Go adapter is the module `github.com/mojolearn/mojolearn/go/mojolearn` (`go/mojolearn/go.mod`, `go 1.21`), the
+directory `go/mojolearn` of the repository `github.com/mojolearn/mojolearn`. Programs import it as
 
-## Discovery (the site)
+    import "github.com/mojolearn/mojolearn/go/mojolearn"
 
-`go get` asks `https://mojolearn.org/go/mojolearn?go-get=1` for a `go-import` tag. Every page below answers
+and call it as `mojolearn` (the package name). Release `X.Y.Z` is module version `vX.Y.Z`, the repository tag
+`go/mojolearn/vX.Y.Z`:
 
-    <meta name="go-import" content="mojolearn.org git https://github.com/mojolearn/mojolearn">
+    go get github.com/mojolearn/mojolearn/go/mojolearn@vX.Y.Z
 
-The form: the import prefix `mojolearn.org` is the repository's root, so the module `mojolearn.org/go/mojolearn` is
-the repository's subdirectory `go/mojolearn` and its versions are the tags `go/mojolearn/v...`. Every module-aware Go
-reads this form, `go 1.21` included. The fourth `go-import` field (a subdirectory, so that the prefix could be the
-module path itself) is new in Go 1.25, and older Go does not match a tag with four fields, so it is not used.
-`go-source` is not added: the go command never reads it, and pkg.go.dev builds its source links from the `go-import`
-repository URL when that is on github.com (from memory, not checked).
+## What `go get` does
 
-Because the prefix is shorter than the path asked, the go command also fetches `https://mojolearn.org/?go-get=1` and
-requires the same tag there (the same three fields; the go command reads tags only before `<body>`). `go get` of a
-path also tries the shorter module paths, which resolve to the same repository: `mojolearn.org/go` is no module (no
-`go.mod` in `go/`, no `go/v...` tag); `mojolearn.org` is the repository's root, which the go command takes as a module
-without a `go.mod` at the root tag `v<version>` (or a pseudo-version), and which does not hold the package (a
-directory with its own `go.mod` belongs to that module only). The longest path that holds the package wins and the
-shorter ones' answers are passed over. The Go module proxy does the same lookups, so a fetch of
-`mojolearn.org/go/mojolearn@vX.Y.Z` can also make the proxy keep the root at `vX.Y.Z` (the public repository's files,
-if under the proxy's 500 MB): harmless, and nothing imports it.
+The module path is the repository's own GitHub path (Andrew, 2026-12-18: one path, no vanity domain, no alias, no
+redirect). The go command knows github.com's form (`github.com/<owner>/<repository>` is the repository's root), so it
+needs no discovery page: it asks the Go module proxy (proxy.golang.org) by default, or with `GOPROXY=direct` clones
+`https://github.com/mojolearn/mojolearn` itself. No `?go-get=1` request is made and no page on mojolearn.org is
+involved. The rest of the path, `go/mojolearn`, is the module's subdirectory of the repository, so its versions are
+the tags `go/mojolearn/v...` (the go command's rule for a module in a subdirectory). Every module-aware Go reads this
+form, `go 1.21` included. pkg.go.dev builds the documentation's source links from the github.com path.
 
-| request | page | made by |
-|---|---|---|
-| `https://mojolearn.org/?go-get=1` | the site's home page, the tag put into its `<head>` | `tools/publish_sites.sh` step `go-import` |
-| `https://mojolearn.org/go?go-get=1` | the Astro language guide at `/go/` | the same step adds the tag to the guide |
-| `https://mojolearn.org/go/mojolearn?go-get=1` | `docs-site/mojolearn_org/go/mojolearn.html` served as `/go/mojolearn` | the same |
-
-The host: mojolearn.org is the Cloudflare Worker `mojolearn-org`, static assets from the mojolearn.org repository's
-`dist/` (its `wrangler.jsonc`, `not_found_handling: 404-page`), built and deployed by `tools/publish_sites.sh`, the one
-publish command, run only when Andrew says. A static host ignores the query `?go-get=1`: each path answers its page
-with HTTP 200, and an unknown path the 404 page with status 404. The Go guide lives at `go/index.html`, so a request for
-`/go` can redirect to `/go/`. The module discovery page stays at `go/mojolearn.html`. Its tag is the source for
-the home page and Go guide. The publish step checks all three before deployment.
+`go get` of a package path not yet in `go.mod` also tries the shorter module paths, which are the same repository:
+`github.com/mojolearn/mojolearn/go` is no module (no `go.mod` in `go/`, no `go/v...` tag);
+`github.com/mojolearn/mojolearn` is the repository's root, which the go command takes as a module without a `go.mod`
+at the root tag `v<version>` (or a pseudo-version), and which does not hold the package (a directory with its own
+`go.mod` belongs to that module only). The longest path that holds the package wins and the shorter ones' answers are
+passed over. The Go module proxy does the same lookups, so a fetch of the module at `vX.Y.Z` can also make the proxy
+keep the root at `vX.Y.Z` (the public repository's files, if under the proxy's 500 MB): harmless, and nothing imports
+it.
 
 ## Tags and what is cached for ever
 
 - `tools/release_capi.py` step `record` (after `--publish pypi` passed) tags the frozen commit `v<version>` and
   `go/mojolearn/v<semver>` and pushes both (`go_module_tag`: `0.9.1` -> `go/mojolearn/v0.9.1`, a pre-release `0.9.2rc1`
   -> `go/mojolearn/v0.9.2-rc.1`; `go get` takes a pre-release only when it is named).
-- v0 and v1 need no suffix. A v2 needs the module path `mojolearn.org/go/mojolearn/v2` in `go.mod`;
+- v0 and v1 need no suffix. A v2 needs the module path `github.com/mojolearn/mojolearn/go/mojolearn/v2` in `go.mod`;
   `freeze-version` refuses a version 2 or later before anything is built.
 - The first fetch of a version by anyone makes the Go module proxy (proxy.golang.org) keep that version's zip and
   `go.mod`, and the checksum database (sum.golang.org) record their hashes, for ever. A tag is never moved, deleted
   or reused: a deleted tag is still served, and a moved one fails every user's checksum. A bad version is fixed by a
-  new version (with a `retract` line in its `go.mod`).
+  new version (with a `retract` line in its `go.mod`). The repository is public, so neither `GOPRIVATE` nor
+  `GONOSUMDB` is needed by a user.
 - The module zip holds the committed files of `go/mojolearn` at that commit: the Go files (the generated ones keep
   their `Code generated ... DO NOT EDIT.` line), `go.mod`, `README.md`, `mojolearn_env.sh`, and `LICENSE` and `NOTICE`
   (the repository's own bytes; pkg.go.dev shows documentation only for a module with a recognised licence in it).
@@ -79,31 +69,27 @@ places itself, and a `#cgo pkg-config:` line would make pkg-config and a `PKG_CO
 ## The install check
 
 The `go` unit of `tools/ops/install_checks.sh` (in the release's Linux build): a fresh module outside the repository
-that requires `mojolearn.org/go/mojolearn` at the release's version, served from a module proxy directory built from
-the commit (`GOPROXY=file://`: `@v/list`, `.info`, `.mod`, and the zip from `git archive` of `go/mojolearn`), with a
-fresh module cache, no `replace`, no network, no checksum database for this module; the release's core archive
-unpacked into `/opt/mojolearn` (refused if another install is there or a Homebrew one would be found first; removed
-after); built and run with no `MOJOLEARN_*`, `CGO_*` or library path variable: one fit and one predict. Red when go is
+that requires `github.com/mojolearn/mojolearn/go/mojolearn` at the release's version, served from a module proxy
+directory built from the commit (`GOPROXY=file://`: `@v/list`, `.info`, `.mod`, and the zip from `git archive` of
+`go/mojolearn`, the files the proxy serves for the tag), with a fresh module cache, no `replace`, no network (never
+the real GitHub or proxy), no checksum database for this module (`GONOSUMDB`); the release's core archive unpacked
+into `/opt/mojolearn` (refused if another install is there or a Homebrew one would be found first; removed after);
+built and run with no `MOJOLEARN_*`, `CGO_*` or library path variable: one fit and one predict. Red when go is
 absent. The go and brew units take turns (`homebrew_prefix_lock`): the brew unit's keg at Homebrew's default prefix
 would otherwise be found first during the go build. (The brew unit runs only on macOS arm64, docs/release/HOMEBREW.md;
 the lock matters where both are run on one Mac, e.g. `install_checks.sh go,brew` on the laptop.)
 
 ## The release step (orchestrator, in order)
 
-1. Once, before the first release that carries the module, and again only when the pages change: the repository
-   `github.com/mojolearn/mojolearn` is public (the go command and the proxy clone it), and the site is published
-   (`tools/publish_sites.sh`, on Andrew's word). Then each of the three must print the tag line above:
-
-       curl -fsS 'https://mojolearn.org/go/mojolearn?go-get=1' | grep go-import
-       curl -fsS 'https://mojolearn.org/go?go-get=1' | grep go-import
-       curl -fsS 'https://mojolearn.org/?go-get=1' | grep go-import
-
+1. Once, before the first release that carries the module: the repository `github.com/mojolearn/mojolearn` is public
+   (the go command and the proxy clone it). Nothing on mojolearn.org is needed.
 2. The release run's `record` step makes and pushes the tag `go/mojolearn/v<semver>` with `v<version>` on the frozen
    commit. Nothing else is done by hand.
 3. The proof, from a clean module cache, outside any module:
 
        export GOMODCACHE="$(mktemp -d)" GOFLAGS=-modcacherw
-       go list -m mojolearn.org/go/mojolearn@vX.Y.Z                    # through proxy.golang.org
-       GOPROXY=direct go list -m mojolearn.org/go/mojolearn@vX.Y.Z     # through the site and the tag themselves
+       go list -m github.com/mojolearn/mojolearn/go/mojolearn@vX.Y.Z                  # through proxy.golang.org
+       GOPROXY=direct go list -m github.com/mojolearn/mojolearn/go/mojolearn@vX.Y.Z   # from GitHub and the tag
 
-   Each prints `mojolearn.org/go/mojolearn vX.Y.Z`. The first fetch also makes the version appear on pkg.go.dev.
+   Each prints `github.com/mojolearn/mojolearn/go/mojolearn vX.Y.Z`. The first fetch also makes the version appear on
+   pkg.go.dev, at `https://pkg.go.dev/github.com/mojolearn/mojolearn/go/mojolearn`.

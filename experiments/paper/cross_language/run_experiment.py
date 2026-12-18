@@ -343,8 +343,9 @@ def build_go(ctx):
     def prepare():
         d.mkdir(parents=True, exist_ok=True)
         shutil.copy(HERE / "go/main.go", d / "main.go")
-        (d / "go.mod").write_text("module mojolearn.org/paper_cross_language\n\ngo 1.21\n\nrequire mojolearn.org/go/mojolearn "
-                                  "v0.0.0\n\nreplace mojolearn.org/go/mojolearn => %s\n" % (ROOT / "go/mojolearn"))
+        mod = "github.com/mojolearn/mojolearn/go/mojolearn"
+        (d / "go.mod").write_text("module paper_cross_language\n\ngo 1.21\n\nrequire %s v0.0.0\n\nreplace %s => %s\n"
+                                  % (mod, mod, ROOT / "go/mojolearn"))
 
     # go/mojolearn/mojolearn_env.sh sets CGO_CFLAGS / CGO_LDFLAGS from the MOJOLEARN_* variables; offline: the adapter
     # has no third-party module

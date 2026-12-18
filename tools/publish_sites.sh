@@ -18,7 +18,7 @@
 #   3. docs: install that release (and docs-site/requirements.txt) into the docs venv, then
 #      docs-site/tools/build.sh -> <mojolearn worktree>/docs-site/_site
 #   4. site: mojolearn.org tools/build.sh -> measurements.json from the mojolearn origin/main boards,
-#      astro build -> <mojolearn.org worktree>/dist, then the Go module's go-import tag (docs-site/mojolearn_org)
+#      astro build -> <mojolearn.org worktree>/dist
 #   5. build record (version, both commits, UTC time) as /build.json on both sites and in the run's log dir
 #   6. deploy both with wrangler (skipped by --dry-run)
 #
@@ -179,43 +179,6 @@ if [ "$SITE_ONLY" = 0 ]; then
 fi
 step site-build bash "$ORG_WT/tools/build.sh" "$ML_WT" "$ML_SHA" "$WORK/build.json"
 grep -h -i -E 'warn' "$LOGS/site-build.log" | grep -v -i -E 'npm warn (deprecated|config)' | head -n 5 | cut -c1-240 || true
-
-# THE GO MODULE'S DISCOVERY (docs/release/GO.md). `go get mojolearn.org/go/mojolearn` asks
-# https://mojolearn.org/go/mojolearn?go-get=1 for a <meta name="go-import"> and reads "mojolearn.org git
-# https://github.com/mojolearn/mojolearn": the repository's root is mojolearn.org, and the module is its subdirectory
-# go/mojolearn, tagged go/mojolearn/v<version>. Because that prefix is shorter than the path asked, the go command
-# checks the prefix's own page (https://mojolearn.org/?go-get=1) for the same tag, and a `go get` of the path also asks
-# the shorter candidates (mojolearn.org/go). Keep the Astro Go guide intact and put the same tag in
-# its head and the home page's head. Only the module-specific discovery file is copied.
-go_import() {
-  python3 -I - "$ML_WT/docs-site/mojolearn_org" "$ORG_WT/dist" <<'PY'
-import pathlib, re, shutil, sys
-src, dist = (pathlib.Path(a) for a in sys.argv[1:])
-module = "go/mojolearn.html"
-tag = re.compile(r'<meta name="go-import" content="[^"]*">')
-tags = tag.findall((src / module).read_text(encoding="utf-8"))
-if len(tags) != 1:
-    sys.exit(f"go-import: expected one discovery tag in {module}")
-meta = tags[0]
-if (dist / module).exists() or (dist / "go.html").exists():
-    sys.exit("go-import: conflicting Go route in the site build")
-shutil.copyfile(src / module, dist / module)
-for rel in ("index.html", "go/index.html", module):
-    path = dist / rel
-    html = path.read_text(encoding="utf-8")
-    if rel != module:
-        if tag.search(html):
-            sys.exit(f"go-import: {rel} already contains a discovery tag")
-        html, count = re.subn(r"<head(?:\s[^>]*)?>", lambda m: m[0] + meta, html, flags=re.I)
-        if count != 1:
-            sys.exit(f"go-import: expected one head in {rel}")
-        path.write_text(html, encoding="utf-8")
-    if tag.findall(html) != [meta] or meta not in html.partition("</head>")[0]:
-        sys.exit(f"go-import: {rel} must carry the discovery tag once in its head")
-print("go-import: %s on /, /go and /go/mojolearn" % meta)
-PY
-}
-step go-import go_import
 
 if [ "$DRY" = 1 ]; then
   echo "publish_sites: dry run done, nothing deployed. Site: $ORG_WT/dist; record $LOGS/build.json"

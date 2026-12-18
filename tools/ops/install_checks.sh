@@ -19,10 +19,10 @@
 #           index; python_capi/install_check/install_check.py run with `python -I` from the work directory, no library
 #           variable set (the package loads its own lib/); then `mojolearn unpack-fast --check`: the packed `fast`
 #           sets (tools/ops/packed_sets.py) unpacked from the installed wheels and every file checked
-#   go      a fresh module requiring mojolearn.org/go/mojolearn at the release's version, fetched as `go get` fetches
-#           it from a module proxy directory made of the commit's go/mojolearn (GOPROXY=file://, no replace, fresh
-#           module cache, offline); the core archive unpacked into /opt/mojolearn, where the package looks with
-#           nothing set (go/mojolearn/runtime_library.go); go/install_check/main.go built and run with no MOJOLEARN_*,
+#   go      a fresh module requiring github.com/mojolearn/mojolearn/go/mojolearn at the release's version, fetched as
+#           `go get` fetches it from a module proxy directory made of the commit's go/mojolearn (GOPROXY=file://, no
+#           replace, fresh module cache, offline from the real GitHub); the core archive unpacked into /opt/mojolearn,
+#           where the package looks with nothing set (go/mojolearn/runtime_library.go); go/install_check/main.go built and run with no MOJOLEARN_*,
 #           CGO_* or library path variable (docs/release/GO.md)
 #   rust    the crates as the release publishes them: the commit's rust/ (git archive) packed and verified by
 #           `cargo publish --dry-run --workspace` (each .crate under crates.io's 10 MiB, its version the library's);
@@ -378,10 +378,10 @@ unit_python() {
     env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_FAST_DIR -u PYTHONPATH "$W/python/venv/bin/mojolearn" unpack-fast --check
 }
 unit_go() {
-    from "mojolearn.org/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no replace), the" \
-        "native archive in $GO_DEFAULT_DIR, no variable set"
+    from "github.com/mojolearn/mojolearn/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no" \
+        "replace), the native archive in $GO_DEFAULT_DIR, no variable set"
     need go cc git tar || return 1
-    local mod=mojolearn.org/go/mojolearn proxy="$W/go/proxy" app="$W/go/app" ver gv brewed rc
+    local mod=github.com/mojolearn/mojolearn/go/mojolearn proxy="$W/go/proxy" app="$W/go/app" ver gv brewed rc
     local mark="$GO_DEFAULT_DIR/.mojolearn-install-check"
     # the module's version of the release's (tools/release_capi.py go_module_tag: X.Y.Z; a candidate dotted, 0.9.2rc1
     # -> v0.9.2-rc.1; no alpha or beta form), from the archive's VERSION
@@ -394,8 +394,11 @@ unit_go() {
         return 1
     fi
     # THE MODULE PROXY DIRECTORY (the GOPROXY protocol's files: @v/list, .info, .mod, .zip) of the commit, as the Go
-    # module proxy serves the tag go/mojolearn/<version> of github.com/mojolearn/mojolearn: the zip holds the COMMITTED
-    # files of go/mojolearn (git archive of that tree) under <module>@<version>/, the module zip's layout
+    # module proxy serves the tag go/mojolearn/<version> of github.com/mojolearn/mojolearn (the module path is the
+    # repository's own GitHub path, so the proxy and GOPROXY=direct clone the repository with no discovery page): the
+    # zip holds the COMMITTED files of go/mojolearn (git archive of that tree, its own LICENSE and NOTICE included)
+    # under <module>@<version>/, the module zip's layout. The path is all lower case, so the proxy's case-encoded
+    # directory is the path itself
     mkdir -p "$proxy/$mod/@v" "$app" || return 1
     printf '%s\n' "$gv" > "$proxy/$mod/@v/list"
     printf '{"Version":"%s","Time":"%s"}\n' "$gv" "$(git -C "$TREE" log -1 --format=%cI HEAD)" > "$proxy/$mod/@v/$gv.info"
@@ -436,7 +439,7 @@ unit_go() {
         echo "INSTALL_CHECK go library chosen by mojolearn_env.sh over $GO_DEFAULT_DIR with $(basename "$NATIVE_VENDOR")"
     fi
     cp "$TREE/go/install_check/main.go" "$app/" \
-        && printf 'module mojolearn.org/install_check\n\ngo 1.21\n\nrequire %s %s\n' "$mod" "$gv" > "$app/go.mod" || return 1
+        && printf 'module install_check\n\ngo 1.21\n\nrequire %s %s\n' "$mod" "$gv" > "$app/go.mod" || return 1
     # nothing of the caller's: no MOJOLEARN_* or CGO_* flags, no library path, no go env file, no workspace; a fresh
     # module cache and build cache (cgo does not key its cache on a header outside the package); offline (the proxy is a
     # directory); no checksum database for this one module (it is not published: go.sum is written from the zip);

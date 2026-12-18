@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
-// WHERE A PLAIN `go build` FINDS THE CORE LIBRARY (hand-written). `go get mojolearn.org/go/mojolearn` fetches Go
-// source only; the header (mojolearn_core.h) is read when the package is compiled and the library (libmojolearn_core)
-// is linked into the program, through cgo. With nothing set, the package looks in this order:
+// WHERE A PLAIN `go build` FINDS THE CORE LIBRARY (hand-written). `go get github.com/mojolearn/mojolearn/go/mojolearn`
+// fetches Go source only; the header (mojolearn_core.h) is read when the package is compiled and the library
+// (libmojolearn_core) is linked into the program, through cgo. With nothing set, the package looks in this order:
 //
 //  1. the Homebrew formula (`brew install mojolearn/tap/mojolearn`, keg-only: packaging/homebrew/mojolearn.rb.in) at
 //     Homebrew's default prefix: /opt/homebrew/opt/mojolearn on macOS, /home/linuxbrew/.linuxbrew/opt/mojolearn on Linux;

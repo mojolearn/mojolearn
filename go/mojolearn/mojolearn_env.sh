@@ -6,7 +6,8 @@
 # of a program that uses it) for anything else: a development build, a Homebrew at another prefix, the native archive
 # unpacked elsewhere, or a GPU library:
 #
-#     . "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/mojolearn_env.sh"   (or go/mojolearn/ in a checkout)
+#     . "$(go env GOMODCACHE)/github.com/mojolearn/mojolearn/go/mojolearn@<version>/mojolearn_env.sh"
+#       (or go/mojolearn/ in a checkout)
 #
 # cgo cannot read environment variables inside `#cgo` lines, so the library's directories reach the compiler and
 # the linker through the standard CGO_CFLAGS and CGO_LDFLAGS. This file builds them, checks each directory, and

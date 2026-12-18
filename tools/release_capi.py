@@ -259,7 +259,8 @@ def asset_hashes(paths):
         return dict(zip(paths, pool.map(sha256, paths)))
 
 
-#: the Go module (go/mojolearn/go.mod: module mojolearn.org/go/mojolearn) is the repository's subdirectory go/mojolearn
+#: the Go module (go/mojolearn/go.mod: module github.com/mojolearn/mojolearn/go/mojolearn) is the repository's
+#: subdirectory go/mojolearn
 GO_MODULE_DIR = "go/mojolearn"
 
 
@@ -268,14 +269,15 @@ def go_module_tag(version):
     reads for a module in a subdirectory. 0.9.1 -> go/mojolearn/v0.9.1; a candidate 0.9.2rc1 -> go/mojolearn/v0.9.2-rc.1
     (dotted, so rc.10 sorts after rc.2; `go get` takes it only when it is named). No alpha or beta form: no version names
     a maturity stage (AGENTS.md part 7; tools/ops/check_versions.py cargo_version refuses them the same way).
-    Below v2 the module path needs no /vN suffix; a v2 release would need module mojolearn.org/go/mojolearn/v2."""
+    Below v2 the module path needs no /vN suffix; a v2 release would need module
+    github.com/mojolearn/mojolearn/go/mojolearn/v2."""
     m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:(rc)(\d+))?$", version)
     if not m:
         raise Failed("%s is not a release version the Go module can carry (X.Y.Z or X.Y.ZrcN)" % version)
     major = int(m.group(1))
     if major >= 2:
-        raise Failed("version %s needs the Go module path mojolearn.org/go/mojolearn/v%d (go.mod), which is not set"
-                     % (version, major))
+        raise Failed("version %s needs the Go module path github.com/mojolearn/mojolearn/go/mojolearn/v%d (go.mod), "
+                     "which is not set" % (version, major))
     pre = "-%s.%s" % (m.group(4), int(m.group(5))) if m.group(4) else ""
     return "%s/v%d.%d.%d%s" % (GO_MODULE_DIR, major, int(m.group(2)), int(m.group(3)), pre)
 
@@ -1631,9 +1633,9 @@ class Release:
         # check release_byte_lm_check, a row of docs/tests/latest/ added above)
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
-        # the release's tag and THE GO MODULE's (docs/release/GO.md: mojolearn.org/go/mojolearn lives in the
-        # repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen commit,
-        # pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
+        # the release's tag and THE GO MODULE's (docs/release/GO.md: github.com/mojolearn/mojolearn/go/mojolearn lives
+        # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen
+        # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
         # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
         # or neither (never the release's tag without the module's)
         go_tag = go_module_tag(self.version)
