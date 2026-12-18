@@ -47,5 +47,12 @@ def test_python_wheel_uses_python_opening():
     # the Python paragraph has no language ending: the body, then the closing sentences on fast (desc.FAST), verbatim
     assert desc.paragraph("Python").endswith("scikit-learn-style API. " + desc.FAST)
     assert desc.FAST in text.replace("\n", " ")
+    # the deploy sentence closes the paragraph of the languages a service is deployed in, and only those
+    assert set(desc.DEPLOY_LANGUAGES) == {"Go", "Rust", "C++", "C"} <= set(desc.ENDINGS)
+    for language in desc.ENDINGS:
+        if language in desc.DEPLOY_LANGUAGES:
+            assert desc.paragraph(language).endswith(desc.FAST + " " + desc.DEPLOY.format(language=language))
+        else:
+            assert "deploy with" not in desc.paragraph(language) and desc.paragraph(language).endswith(desc.FAST)
     assert "No Python installation is required" not in text
     assert "## Quick start" in text and citation_template.MD_BEGIN in text

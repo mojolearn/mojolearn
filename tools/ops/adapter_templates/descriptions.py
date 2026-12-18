@@ -15,16 +15,24 @@ BODY = (
     "Mojolearn natively supports {language}. In identical mode, training and inference produce the same bits "
     "on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, "
     "classification, regression, clustering, gradient boosting, time series analysis and statistical methods "
-    "through a scikit-learn-style API."
+    "among other algorithms through a scikit-learn-style API."
 )
-# Andrew's own words (2026-12-18), verbatim, spelling included: the last sentences of every language's paragraph. Never
-# reworded here; a change to them is his.
+# Andrew's words (2026-12-18), with the changes he chose the same day (the standard term for symmetric trees, "same
+# library", spelling and casing; the deploy sentence is DEPLOY below): the last sentences of every language's paragraph. Never reworded here; a change to
+# them is his.
 FAST = (
     "Mojolearn also supports a fast mode for faster training and inference without guaranteeing bitwise identity "
     "across GPU and CPU vendors. Classical machine learning leverages laptop and desktop GPUs for significant time "
-    "savings compared to libraries that only use the CPU. Algorithims like decision trees with symetric tree growth "
-    "pattern see over 3x acceleration on Macbooks. Test with python on a laptop and deploy with Rust, Go or C++ on "
-    "Nvidia or AMD with the same code while optionally retaining bitwise identity."
+    "savings compared to libraries that only use the CPU. Algorithms like gradient-boosted decision trees with "
+    "symmetric (oblivious) trees see over 3x acceleration on MacBooks."
+)
+# the closing sentence of the languages a service is deployed in (Andrew, 2026-12-18: Go, Rust, C++ and C; not
+# Python, which the sentence names as the laptop side, nor R, Julia, MATLAB and Octave, Lean 4 or Mojo): it names the
+# package's own language
+DEPLOY_LANGUAGES = ("Go", "Rust", "C++", "C")
+DEPLOY = (
+    "Test with Python on a laptop and deploy with {language} on NVIDIA or AMD with the same library while "
+    "optionally retaining bitwise identity."
 )
 ENDINGS = {
     "Python": "",
@@ -61,7 +69,7 @@ END = "<!-- end generated introduction -->"
 def paragraph(language):
     ending = ENDINGS[language]
     return (BODY.format(language=language) + (" " + ending + " No Python installation is required." if ending else "")
-            + " " + FAST)
+            + " " + FAST + (" " + DEPLOY.format(language=language) if language in DEPLOY_LANGUAGES else ""))
 
 
 def introduction(language):

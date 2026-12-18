@@ -7,14 +7,13 @@ Bitwise-Identical Machine Learning Across GPU and CPU Vendors
 
 Mojolearn natively supports Julia. In identical mode, training and inference produce the same bits on Apple
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, classification,
-regression, clustering, gradient boosting, time series analysis and statistical methods through a
-scikit-learn-style API. Julia's package manager, Pkg, installs the native library as an artifact. Use fit! and
-predict with Julia arrays. No Python installation is required. Mojolearn also supports a fast mode for faster
-training and inference without guaranteeing bitwise identity across GPU and CPU vendors. Classical machine
-learning leverages laptop and desktop GPUs for significant time savings compared to libraries that only use
-the CPU. Algorithims like decision trees with symetric tree growth pattern see over 3x acceleration on
-Macbooks. Test with python on a laptop and deploy with Rust, Go or C++ on Nvidia or AMD with the same code
-while optionally retaining bitwise identity.
+regression, clustering, gradient boosting, time series analysis and statistical methods among other algorithms
+through a scikit-learn-style API. Julia's package manager, Pkg, installs the native library as an artifact.
+Use fit! and predict with Julia arrays. No Python installation is required. Mojolearn also supports a fast
+mode for faster training and inference without guaranteeing bitwise identity across GPU and CPU vendors.
+Classical machine learning leverages laptop and desktop GPUs for significant time savings compared to
+libraries that only use the CPU. Algorithms like gradient-boosted decision trees with symmetric (oblivious)
+trees see over 3x acceleration on MacBooks.
 
     KMeans(n_clusters = 3)
 
