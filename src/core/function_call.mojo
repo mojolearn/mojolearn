@@ -1536,7 +1536,9 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             raise Error("ValueError: mojolearn core C API: " + lay.name + "(): " + spec.name + " has a negative shape ("
                 + String(v.rows) + ", " + String(v.cols) + ")")
         if (v.dtype & _FUNCTION_LAYOUT_SPARSE) != 0:
-            continue  # a sparse descriptor (S-CSR): its shape is the entry's to read and refuse
+            # a sparse descriptor (S-CSR): its contents are the entry's to read and refuse, its SHAPE binds here
+            _bind_sparse(dims, bound_by, plan, view_of, arrays, i, v)
+            continue
         # the view's own rank (lane RECONCILE: ABI 9 ranks; the rows / cols form is rank 1 or 2 as before)
         var rank = v.rank
         # the rank, then the emptiness rule (`min_rows`): the array's own words (`shape_text`), else ours. The
@@ -1598,6 +1600,46 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         elif spec.rank == FUNCTION_RANK_1_OR_2:
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, 1)  # "[n] or [n,k]": a vector is one column
     return dims^
+
+
+def _bind_sparse(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPlan, view_of: List[Int],
+                 arrays: List[FunctionView], which: Int, v: FunctionView) raises:
+    """Lane w484 (F; w480 row F): the shape symbols of a SPARSE array (`which`, its view `v`: one mojolearn_sparse
+    descriptor) bound from the descriptor's own shape, words 1 and 2 (rows, cols: the same in the plain, counted and
+    strided-parts forms, core/sparse_strided_parts.mojo), read once; was `continue`, so a symbol only a sparse array
+    carries stayed unbound (0): neighbors_graph of a CSR X answered "X needs at least 2 rows and 1 feature",
+    spatial_autocorr of a CSR graph "the sparse X descriptor is 120 x 120 but the call says 0 x 0". The caller's own
+    rank-2 shape must repeat the descriptor's (core/sparse_admit.mojo `_desc_read`'s words); a negative extent is
+    refused in that reader's words; a symbol another array bound is checked by `_bind` in the words a dense mismatch
+    gets. The descriptor's contents stay the entry's (core/member_csr_input.mojo `member_csr_admit`, which compares
+    them with the bound symbols). A view with no data (a sizing question) binds from its rank-2 shape. Two loads per
+    sparse array per call; a dense array pays nothing (the bit test is the old one)."""
+    ref spec = plan.layout.arrays[which]
+    if spec.rank == FUNCTION_RANK_ANY or (spec.any_rank and spec.rank != 2):
+        return  # binds no symbol, as a dense array of these rank rules does not (the entry reads what it was lent)
+    var rows = v.rows
+    var cols = v.cols
+    if v.data != 0:
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=v.data)
+        rows = Int(w[1])
+        cols = Int(w[2])
+        if v.rank == 2 and (rows != v.rows or cols != v.cols):
+            raise Error("ValueError: mojolearn core C API: the sparse " + spec.name + " descriptor is " + String(rows)
+                + " x " + String(cols) + " but the call says " + String(v.rows) + " x " + String(v.cols))
+        if rows < 0 or cols < 0:
+            raise Error("ValueError: mojolearn: negative dimension in the sparse " + spec.name + "'s shape ("
+                + String(rows) + ", " + String(cols) + ")")
+    elif v.rank != 2:
+        return  # no descriptor to read and no rank-2 shape: nothing to bind (the call refuses the missing data)
+    if spec.rank == FUNCTION_RANK_LEAD:
+        _bind(dims, bound_by, plan, view_of, arrays, which, spec.dim0, rows)  # "[n,...]": its first axis only
+        return
+    if spec.rank == 1:
+        return  # a vector's spec given a matrix: the entry refuses the sparse form in its own words
+    _bind(dims, bound_by, plan, view_of, arrays, which, spec.dim0, rows)
+    _bind(dims, bound_by, plan, view_of, arrays, which, spec.dim1, cols)
+    if spec.rank == FUNCTION_RANK_2_OR_3 and len(spec.axes) > 0:
+        _bind(dims, bound_by, plan, view_of, arrays, which, spec.axes[0], 1)  # a matrix's third symbol, as rank 2's
 
 
 def _shape_words(plan: FunctionPlan, which: Int, v: FunctionView) -> String:
