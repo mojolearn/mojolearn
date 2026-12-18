@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CARRY: each part keyed on what it consumes (lane w501, 2026-12-18; AGENTS.md "Every check runs once per
+content"). tools/release_tool/; the command is tools/release_capi.py.
+
+The 0.9.1 release froze six times in a day and every freeze reran both GPU gates whole. A green part of a freeze is
+kept in the release's state (state["carry"], per version: never across versions) under the CONTENT KEY of what it
+consumed, and a later freeze of the same version takes it when its key is equal, keeping its evidence document as this
+freeze's. `--redo <step>` and `--record-all` take nothing.
+
+    part                   its key (what it consumed)                              carried when
+    column cuda, ptx, hip  column_key: the column's library set in the Linux       the key equals an earlier green
+    and metal              wheels by SHIPPED BYTES (its front, its units, every    freeze's, the kept evidence still
+                           other file of mojolearn/lib/ of every wheel by wheel:   hashes the same, it ran on the gate's
+                           sha256 each), its rows of columns.json and units.json,  GPU model with no owed lane
+                           the verify harness, COLUMN_RUNNER, version, column
+    gate smoke (vendor)    smoke_key: sha256 of the staged SHA256SUMS, the         as a column
+                           libraries it verifies and must choose, SMOKE_RUNNER
+    gate fast table        fast_key: the fast library set and FAST_RUNNER; then    every row passed and every program
+                           the program keys (verdict_table.carry_fast_table)       key is the kept table's
+    gate fast rows         tools/release_tool/fast_rows.py rows_key                per check, inside the job
+    macOS wheel smoke      macos_smoke_key: the macOS wheel, the modes, the runner the key is equal
+
+A carried part's kept files (carry/) are hashed when taken and again at admit and publish (gates.carried_problems). A
+part keeps what its key was made of (`_key_inputs`), so the reason a later freeze gives for not carrying it names the
+files that moved (base.inputs_changed). A part that runs red drops a green entry of the same key. No key reads a file of
+this package: a change to the release tool moves no key.
+"""
+
+from .base import *  # noqa: F401,F403
+
+
+class Carry:
+    # ---- THE CARRY (lane w501; the module note): a green part of a freeze, kept under the content key it consumed
+    @property
+    def redo_steps(self):
+        return set(s for s in (getattr(getattr(self, "args", None), "redo", "") or "").split(",") if s)
+
+    def carried(self, name, key, step):
+        """(entry, why): the carried green part NAME of an earlier freeze of this version whose key is KEY, or (None,
+        why it runs). Nothing is carried for a step given to --redo, under --record-all, with no key, or when the kept
+        evidence document is gone."""
+        if step in self.redo_steps:
+            return None, "--redo %s" % step
+        if self.record_all:
+            return None, "--record-all"
+        if not key:
+            return None, "its inputs are not there yet"
+        entry = (self.state.get("carry") or {}).get(name)
+        if not entry:
+            return None, "no green %s in a freeze of %s yet" % (name, self.version)
+        if entry.get("version") != self.version:
+            return None, "the green %s is of %s, not %s" % (name, entry.get("version"), self.version)
+        if entry.get("key") != key:
+            return None, "its inputs changed since the green run at %s%s" % (
+                str(entry.get("commit"))[:12],
+                inputs_changed(entry.get("inputs"), self.__dict__.get("_key_inputs", {}).get(key)))
+        # (audit w501a) the kept evidence is still the bytes that were kept: a pointer to a deleted or edited file is
+        # refused (the part runs)
+        for f in ("report", "record", "table"):
+            if entry.get(f) and (not Path(entry[f]).exists() or self.kept_sha(entry[f]) != entry.get(f + "_sha256")):
+                return None, "the kept evidence of %s is gone or changed (%s)" % (name, entry[f])
+        if name.startswith("column:") and not entry.get("report"):
+            return None, "the green %s kept no evidence document" % name
+        # (audit w501a) a gate part is carried only for the vendor's gate GPU model: one that ran on another is not
+        vendor = self.gate_vendor(name)
+        if vendor and GATE_GPU[vendor] not in (entry.get("gpu") or ""):
+            return None, "the green %s ran on %s, not the %s gate's %s" % (
+                name, (entry.get("gpu") or "an unrecorded GPU")[:60], vendor, GATE_GPU[vendor])
+        return entry, "carried from the freeze at %s (%s)" % (str(entry.get("commit"))[:12], entry.get("tag") or "-")
+
+    @staticmethod
+    def gate_vendor(name):
+        """The GPU gate a carried part NAME belongs to (column:cuda -> nvidia, smoke:amd, fast:nvidia), None else."""
+        kind, _, what = name.partition(":")
+        if kind == "column":
+            src = COLUMNS.get(what, ("", ""))[0]
+            return src[len("gate-"):] if src.startswith("gate-") else None
+        return what if kind in ("smoke", "fast", "linked", "fastrows", "devices") and what in GATE_GPU else None
+
+    @staticmethod
+    def kept_sha(path):
+        """sha256 of a kept file, or of a kept directory (every file's path and sha256 in path order)."""
+        path = Path(path)
+        if path.is_dir():
+            return files_digest(path, [p.relative_to(path).as_posix() for p in path.rglob("*") if p.is_file()])
+        return sha256(path) if path.is_file() else ""
+
+    def carry_put(self, name, key, report=None, record=None, table=None, **info):
+        """Keep a GREEN part (never called for a red one) under its KEY: its evidence document and column record (a fast
+        part: its table directory) copied to the release's carry/ directory with their sha256 (a later freeze keeps them
+        as its own; carried and admit re-hash them), with the commit, the box tag and the GPU it ran on."""
+        if not key:
+            return
+        if name.startswith("column:") and key not in self.__dict__.get("_key_inputs", {}):
+            try:
+                self.column_key(name.split(":", 1)[1])   # (computed in this run too: what the key is made of is kept)
+            except (Failed, OSError, ValueError, KeyError, zipfile.BadZipFile):
+                pass
+        entry = dict(info, key=key, version=self.version, commit=self.commit, at=now())
+        # (lane w506) what the key was made of, when this run computed it (library_set_key): for the next freeze's reason
+        if self.__dict__.get("_key_inputs", {}).get(key):
+            entry["inputs"] = self.__dict__["_key_inputs"][key]
+        keep = self.dir / "carry"
+        for field, path in (("report", report), ("record", record), ("table", table)):
+            if path and Path(path).exists():
+                keep.mkdir(parents=True, exist_ok=True)
+                dst = keep / ("%s-%s%s" % (name.replace(":", "-"), key[:16], "".join(Path(path).suffixes)
+                                           if Path(path).is_file() else ""))
+                if dst.is_dir():
+                    shutil.rmtree(dst)
+                (shutil.copytree if Path(path).is_dir() else shutil.copy2)(path, dst)
+                entry[field] = str(dst)
+                entry[field + "_sha256"] = self.kept_sha(dst)
+        self.state.setdefault("carry", {})[name] = entry
+        self.save()
+
+    def carry_drop(self, name, key):
+        """(audit w501a) A part that ran RED under KEY: a green entry of the same key is dropped, so a later freeze
+        runs it again (never a green of the same inputs carried past a red)."""
+        entry = (self.state.get("carry") or {}).get(name)
+        if key and entry and entry.get("key") == key:
+            del self.state["carry"][name]
+            self.save()
+
+    def library_files(self, platform):
+        """{library file: sha256} of every library the PLATFORM's wheels of this freeze ship (mojolearn/lib/): the
+        sha256 of the bytes, and for a packed set's archive its members' (columns.json "packs", which the audit and
+        every unpack check against the bytes). Read in a thread pool, one wheel a thread; kept for this run."""
+        return self._library_scan(platform)[0]
+
+    def library_meta(self, platform):
+        """(columns.json "columns" rows, units.json "units" rows) of the PLATFORM's wheels of this freeze."""
+        return self._library_scan(platform)[1]
+
+    def _library_scan(self, platform):
+        """(files, (column rows, unit rows)): library_files' map, where a front or a unit is named by its file name and
+        every other file of mojolearn/lib/ by "<wheel>/<file>" (audit w501a: two wheels may each ship a runtime library
+        of one name; by file name alone the second hid the first), and the two manifests' rows."""
+        cache = self.__dict__.setdefault("_library_files", {})
+        wheels = sorted(self.dist(platform).glob("*.whl"))
+        stamp = tuple((str(w), w.stat().st_size, w.stat().st_mtime_ns) for w in wheels)
+        if cache.get(platform, (None,))[0] == stamp:
+            return cache[platform][1], cache[platform][2]
+
+        def one(wheel):
+            found, packs, columns, units = {}, {}, [], []
+            with zipfile.ZipFile(wheel) as z:
+                names = [n for n in z.namelist() if n.startswith("mojolearn/lib/") and not n.endswith("/")]
+                for n in names:
+                    if Path(n).name == "columns.json":
+                        doc = json.loads(z.read(n))
+                        packs.update({p.get("archive"): p for p in doc.get("packs") or []})
+                        columns += [c for c in doc.get("columns") or [] if isinstance(c, dict)]
+                    elif Path(n).name == CW.UNITS_FILE:
+                        units += [u for u in json.loads(z.read(n)).get("units") or [] if isinstance(u, dict)]
+                for n in names:
+                    base = Path(n).name
+                    if base in ("columns.json", CW.UNITS_FILE):
+                        continue
+                    if CW.PS.ARCHIVE_RE.match(base):
+                        found[base] = ("pack", base)
+                        continue
+                    h = hashlib.sha256()
+                    with z.open(n) as fh:
+                        for block in iter(lambda: fh.read(1 << 22), b""):
+                            h.update(block)
+                    name = base if (CW.LIB_RE.match(base) or CW.UNIT_RE.match(base)) else "%s/%s" % (wheel.name, base)
+                    found[name] = h.hexdigest()
+            return found, packs, columns, units
+        files, packs, columns, units = {}, {}, [], []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(wheels), os.cpu_count() or 1))) as pool:
+            for found, p, c, u in pool.map(one, wheels):
+                files.update(found)
+                packs.update(p)
+                columns += c
+                units += u
+        for base, value in list(files.items()):
+            if isinstance(value, tuple):
+                del files[base]
+                row = packs.get(base)
+                if row is None:
+                    raise Failed("%s ships the packed set %s with no row in columns.json" % (platform, base))
+                for m in row.get("members") or []:
+                    files[m["file"]] = m["sha256"]
+        cache[platform] = (stamp, files, (columns, units))
+        return files, (columns, units)
+
+    def library_set_key(self, platform, library, runner, **more):
+        """THE CONTENT KEY of a part that runs the core library LIBRARY of PLATFORM's wheels: sha256 over the version,
+        the library set it loads (its front, its units, every other file of mojolearn/lib/ in every wheel of the
+        platform: the runtime, the owned math, the selector; sha256 each), its rows of columns.json and units.json
+        (audit w501a: what the manifests say of those files, which unit serves what, is read at run time), the verify
+        harness (release_changed.harness_digest) and every file of RUNNER (files_digest) in the frozen tree, and MORE.
+        "" when LIBRARY's front is not in this freeze's wheels."""
+        files = self.library_files(platform)
+        front = next((f for f in files if CW.LIB_RE.match(f) and f.rsplit(".", 1)[0] == "lib" + library), None)
+        if front is None:
+            return ""
+        suffix = front[len("libmojolearn_core"):]
+        mine = {f: h for f, h in files.items()
+                if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)
+                or "/" in f}
+        columns, units = self.library_meta(platform)
+        rows = dict(columns=sorted((c for c in columns if c.get("library") == library or c.get("file") == front),
+                                   key=lambda c: json.dumps(c, sort_keys=True)),
+                    units=sorted((u for u in units if u.get("file") in mine or front in (u.get("front"), )
+                                  or library in (u.get("front"), u.get("library"))),
+                                 key=lambda u: json.dumps(u, sort_keys=True)))
+        doc = dict(more, version=self.version, library=library, libraries=mine, manifests=rows,
+                   harness=CHANGED.harness_digest(self.repo), runner=files_digest(self.repo, runner))
+        key = hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+        # (lane w506) WHAT THE KEY WAS MADE OF, kept with a carried part so a later freeze can say exactly which input
+        # moved (inputs_changed): each library file's sha256, each runner file's, the harness and the manifests' digest
+        self.__dict__.setdefault("_key_inputs", {})[key] = dict(
+            libraries=dict(mine), runner_files=files_map(self.repo, runner), harness=doc["harness"],
+            manifests=hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest(), version=self.version)
+        return key
+
+    def column_key(self, column):
+        """THE COLUMN'S CONTENT KEY (library_set_key): the column's library set, its manifests' rows, the harness and
+        COLUMN_RUNNER, the version and the column word (its target). "" when its front is not in this freeze's
+        wheels."""
+        return self.library_set_key("macos" if column == "metal" else "linux", COLUMNS[column][1], COLUMN_RUNNER,
+                                    column=column)
+
+    def smoke_key(self, vendor):
+        """THE INSTALLED SMOKE'S KEY of VENDOR's gate (audit w501a; was the Linux wheels' SHA256SUMS alone): the staged
+        wheels (the sha256 of their SHA256SUMS: every wheel byte, the adapter's Python included), the libraries it
+        verifies and imports and the one it must choose (GATE_COLUMNS, CAPI_EXPECT_AUTO), and SMOKE_RUNNER. "" before
+        stage-linux."""
+        sums = self.state.get("linux_sums_sha256") or ""
+        if not sums:
+            return ""
+        doc = dict(version=self.version, vendor=vendor, wheels=sums, columns=GATE_COLUMNS[vendor],
+                   expect_auto=GATE_COLUMNS[vendor][0], verify="quick", runner=files_digest(self.repo, SMOKE_RUNNER))
+        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+    def macos_smoke_key(self):
+        """THE macOS WHEEL SMOKE'S KEY (audit w501a): the wheel (the sha256 of dist/macos/SHA256SUMS), the modes it
+        imports, MAC_SMOKE_RUNNER. "" before build-macos."""
+        sums = self.macos_artifacts()
+        if not sums:
+            return ""
+        doc = dict(version=self.version, wheels=sums, modes=self.args.modes or "identical,fast",
+                   runner=files_digest(self.repo, MAC_SMOKE_RUNNER))
+        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+    def fast_key(self, vendor):
+        """THE FAST CHECKS' KEY of VENDOR's gate (audit w501a): the fast library set (library_set_key of the vendor's one
+        *_fast library) and FAST_RUNNER. The programs are rebuilt at every commit, so a fast table carried under this
+        key is still refused unless no source a fast check reads moved since it ran (verdict_table.carry_fast_table)."""
+        return self.library_set_key("linux", GATE_COLUMNS[vendor][-1], FAST_RUNNER, vendor=vendor, part="fast")
