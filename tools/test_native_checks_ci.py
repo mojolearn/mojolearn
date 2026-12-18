@@ -877,6 +877,27 @@ def test_the_forms_tier_runs_python_and_mojo_through_pixi_on_a_box():
     assert 'LD_LIBRARY_PATH=\\"\\$CONDA_PREFIX/lib:\\$0\\"' in mojo  # the real runtime before the stub's stand-ins
 
 
+def test_the_python_forms_test_runs_with_every_package_it_imports():
+    # lane w483: on the free runner nine lines of test_stub_forms.py failed at `import pyarrow / torch / sklearn /
+    # pandas / polars` (the forms venv had pytest and numpy only). The job installs the pinned file; the script takes a
+    # Python only when every package imports (else the pixi `test` environment, else a python3 that runs red)
+    import re
+    req = (ROOT / "tools/ops/adapter_forms_requirements.txt").read_text()
+    pins = dict(re.findall(r"^([A-Za-z0-9_-]+)==(\S+)$", req, re.M))
+    assert set(pins) == {"pytest", "numpy", "pandas", "pyarrow", "polars", "scikit-learn", "torch"}, pins
+    assert pins["torch"].endswith("+cpu") and "--extra-index-url https://download.pytorch.org/whl/cpu" in req
+    job = (ROOT / ".github/workflows/light-checks.yml").read_text()
+    forms = job[job.index("\n  forms:"):]
+    assert "pip install --quiet -r tools/ops/adapter_forms_requirements.txt" in forms
+    assert "cache-dependency-path: tools/ops/adapter_forms_requirements.txt" in forms
+    text = (ROOT / "tools/ops/adapter_forms.sh").read_text()
+    imports = re.search(r'^FORMS_PY_IMPORTS="([^"]+)"', text, re.M).group(1)
+    assert {m.strip() for m in imports.split(",")} == {"numpy", "pytest", "pandas", "pyarrow", "polars", "torch",
+                                                     "sklearn"}
+    py = text[text.index("        python)"):text.index("        go)")]
+    assert py.index("pixi run --locked -e test") < py.index("python3 -m pytest") < py.index("SKIP")
+
+
 def test_the_mojo_forms_unit_precompiles_the_whole_package_first():
     # 2026-12-15 (AGENTS.md part 6): `mojo build` of a program type-checks only what it uses, so the generated Mojo
     # adapter held functions that did not compile until the release's `mojo precompile` of src/mojo_api; the forms unit

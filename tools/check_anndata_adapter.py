@@ -17,9 +17,9 @@ with a dense X, a CSR X and a categorical obs column, and checks for each:
   - copy=True leaves the object untouched and returns the modified copy; a view is refused in place and accepted
     with copy=True.
 
-The adapter has no identity lanes of its own (AGENTS.md "Framework adapters are the same API in another format"):
-the estimators' lanes are the identity evidence. Writes DIR/anndata-smoke.json {status PASSED|FAILED, checks,
-problems}; exit 0 for PASSED, 1 for FAILED.
+The adapter is an ordinary adapter (AGENTS.md "MAX, Torch, AnnData and MuData are ordinary adapters"): it has no
+identity lanes of its own; the estimators' lanes are the identity evidence. Writes DIR/anndata-smoke.json
+{status PASSED|FAILED, checks, problems}; exit 0 for PASSED, 1 for FAILED.
 """
 import argparse
 import json
@@ -60,14 +60,15 @@ def _same(a, b):
 
 
 def _front_end(name):
-    """The data-format front-end `name` of the shipped adapter: `mojolearn_capi.adapters.<name>` (lane old-python-core
-    moved the front-ends there; the old package's is never imported)."""
+    """The data-format front-end `name` of the installed package: `mojolearn.adapters.<name>` (the package is written as
+    python_capi/mojolearn_capi and INSTALLED as `mojolearn`; lane w483: the import of `mojolearn_capi` failed on every
+    installed package)."""
     import importlib
-    import mojolearn_capi
+    import mojolearn
     try:
-        return importlib.import_module("mojolearn_capi.adapters." + name)
+        return importlib.import_module("mojolearn.adapters." + name)
     except ImportError:
-        module = getattr(getattr(mojolearn_capi, "adapters", None), name, None)
+        module = getattr(getattr(mojolearn, "adapters", None), name, None)
         if module is None:
             raise
         return module
@@ -76,7 +77,7 @@ def _front_end(name):
 def run_checks():
     """{name: 'ok' | 'FAILED: why'} for every check."""
     import numpy as np
-    import mojolearn_capi as mojolearn
+    import mojolearn
     try:
         mla = _front_end("anndata")
     except ImportError as exc:
@@ -91,7 +92,7 @@ def run_checks():
             checks[name] = "FAILED: %s: %s" % (type(exc).__name__, exc)
             traceback.print_exc()
 
-    # the adapter's table rows (mojolearn_capi.adapters.anndata TABLE["functions"], dicts; lane "main" is live)
+    # the adapter's table rows (mojolearn.adapters.anndata TABLE["functions"], dicts; lane "main" is live)
     live = sorted(row["name"] for row in mla.TABLE["functions"] if row.get("lane") == "main")
 
     def table():
@@ -160,7 +161,9 @@ def run_checks():
         mla.pp.log1p(sparse)
         assert sparse.uns["log1p"] == {"base": None}
         mla.pp.highly_variable_genes(sparse, n_top_genes=10, batch_key="group")
-        direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(sparse.X, sparse.obs["group"].cat.codes.to_numpy())
+        # the batch codes as int32: a categorical's codes are int8, which the direct call does not take as labels
+        batch = sparse.obs["group"].cat.codes.to_numpy().astype(np.int32)
+        direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(sparse.X, batch)
         assert sparse.var["highly_variable"].dtype == bool
         assert _same(sparse.var["highly_variable"].to_numpy().astype(np.int32), direct.highly_variable_)
 
@@ -170,8 +173,10 @@ def run_checks():
         mla.pp.neighbors(sparse, n_neighbors=10)
         distances, connectivities = mojolearn.neighbors_graph(sparse.obsm["X_pca"], 10)
         assert sparse.obsp["connectivities"].format == "csr"
-        assert _same(sparse.obsp["connectivities"].data, connectivities[2])
-        assert _same(sparse.obsp["distances"].data, distances[2])
+        # each graph is the runtime's SparseOutput (data, indices, indptr, shape); was a (indptr, indices, data) tuple, so
+        # [2] now named indptr (lane w483)
+        assert _same(sparse.obsp["connectivities"].data, connectivities.data)
+        assert _same(sparse.obsp["distances"].data, distances.data)
         mla.tl.leiden(sparse)
         labels = mojolearn.Leiden(label_order="size").fit(sparse.obsp["connectivities"]).labels_
         assert _same(sparse.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
@@ -188,7 +193,8 @@ def run_checks():
     def rank_genes():
         dense, _ = _data()
         mla.tl.rank_genes_groups(dense, "group")
-        direct = mojolearn.rank_genes_groups(dense.X, dense.obs["group"].cat.codes.to_numpy(), method="t-test")
+        codes = dense.obs["group"].cat.codes.to_numpy().astype(np.int32)  # int8 codes are refused as groupby (dtype code 10)
+        direct = mojolearn.rank_genes_groups(dense.X, codes, method="t-test")
         result = dense.uns["rank_genes_groups"]
         assert list(result["scores"].dtype.names) == list(dense.obs["group"].cat.categories)
         assert _same(np.ascontiguousarray(result["scores"]["0"]), np.asarray(direct["scores"])[0])
@@ -220,7 +226,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    import mojolearn_capi as mojolearn
+    import mojolearn
     here = pathlib.Path(__file__).resolve().parents[1]
     problems = []
     if pathlib.Path(mojolearn.__file__).resolve().is_relative_to(here):

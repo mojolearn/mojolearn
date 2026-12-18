@@ -50,7 +50,7 @@ def main():
         report["torch"] = torch.__version__
         report["hip"] = torch.version.hip
         report["device"] = args.device
-        import mojolearn_capi as mojolearn
+        import mojolearn  # the installed name (mojolearn_capi is the source tree's name only; lane w483)
         report["mojolearn"] = getattr(mojolearn, "__version__", None)
         device = torch.device(args.device)
         if device.type == "cuda":

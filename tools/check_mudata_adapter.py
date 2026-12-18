@@ -4,8 +4,8 @@
 
     VENV/bin/python tools/check_mudata_adapter.py --out DIR
 
-Run with the interpreter of the venv that holds the installed wheel and the `mojolearn[anndata]` extra (anndata and mudata), from outside
-any checkout (tools/adapter_wheel_smoke.py phase `mudata` does both). It imports `mojolearn.adapters.mudata` from the
+Run with the interpreter of the venv that holds the installed wheel and the `mojolearn[anndata]` extra (anndata and
+mudata), from outside any checkout (tools/adapter_wheel_smoke.py phase `mudata` does both). It imports `mojolearn.adapters.mudata` from the
 installed package and, on a small two-modality MuData (RNA counts in a CSR X, dense protein counts, a joint embedding
 in obsm), checks:
 
@@ -15,7 +15,8 @@ in obsm), checks:
     bytes of the estimator called directly, and the muon-only methods are refused by name;
   - pp.intersect_obs keeps the common cells in each modality's order; copy=True leaves the object untouched.
 
-The front-end has no identity lanes of its own (AGENTS.md "Framework adapters are the same API in another format").
+The front-end is an ordinary adapter with no identity lanes of its own (AGENTS.md "MAX, Torch, AnnData and MuData are
+ordinary adapters").
 Writes DIR/mudata-smoke.json {status PASSED|FAILED, checks, problems}; exit 0 for PASSED, 1 for FAILED.
 """
 import argparse
@@ -55,14 +56,15 @@ def _same(a, b):
 
 
 def _front_end(name):
-    """The data-format front-end `name` of the shipped adapter: `mojolearn_capi.adapters.<name>` (lane old-python-core
-    moved the front-ends there; the old package's is never imported)."""
+    """The data-format front-end `name` of the installed package: `mojolearn.adapters.<name>` (the package is written as
+    python_capi/mojolearn_capi and INSTALLED as `mojolearn`; lane w483: the import of `mojolearn_capi` failed on every
+    installed package)."""
     import importlib
-    import mojolearn_capi
+    import mojolearn
     try:
-        return importlib.import_module("mojolearn_capi.adapters." + name)
+        return importlib.import_module("mojolearn.adapters." + name)
     except ImportError:
-        module = getattr(getattr(mojolearn_capi, "adapters", None), name, None)
+        module = getattr(getattr(mojolearn, "adapters", None), name, None)
         if module is None:
             raise
         return module
@@ -73,7 +75,7 @@ def run_checks():
     import anndata
     import mudata
     import numpy as np
-    import mojolearn_capi as mojolearn
+    import mojolearn
     try:
         mla = _front_end("anndata")
         mlm = _front_end("mudata")
@@ -118,7 +120,8 @@ def run_checks():
         mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
         distances, connectivities = mojolearn.neighbors_graph(mdata.obsm["X_joint"], 10)
         graph = mdata.obsp["connectivities"]
-        assert graph.format == "csr" and _same(graph.data, connectivities[2])
+        # a SparseOutput (data, indices, indptr, shape); was a (indptr, indices, data) tuple, so [2] now named indptr
+        assert graph.format == "csr" and _same(graph.data, connectivities.data)
         mlm.tl.leiden(mdata)
         labels = mojolearn.Leiden(label_order="size").fit(graph).labels_
         assert _same(mdata.obs["leiden"].cat.codes.to_numpy().astype(np.int32), labels)
@@ -165,7 +168,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    import mojolearn_capi as mojolearn
+    import mojolearn
     here = pathlib.Path(__file__).resolve().parents[1]
     problems = []
     if pathlib.Path(mojolearn.__file__).resolve().is_relative_to(here):

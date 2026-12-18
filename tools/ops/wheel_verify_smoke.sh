@@ -232,17 +232,21 @@ if want core-verify; then
   else
     { echo "core-verify library: $installed_lib (installed)"; ls -1 "$installed_lib" | grep -c '^libmojolearn_unit_' \
         | sed 's/^/core-verify units installed: /'; } >> "$OUT/core-verify-library.txt"
-    $HELPER step --out "$OUT" --name core-verify --timeout 1800 -- env -u MOJOLEARN_RUNTIME_LIB_DIR PYTHON="$PY" \
+    # PYTHON is the smoke venv's interpreter (lane w483): the column's catalog step (tools/ops/core_verify_catalog.py)
+    # builds the catalog's check input with numpy's default_rng, and the venv is where the install step put numpy;
+    # the runner's python3 has none, so the catalog answered "No module named 'numpy'" and catalog_rc=1 while verify
+    # was VERIFIED. (The core refuses to generate the input itself: autograd/hf_catalog_verify.mojo:214.)
+    $HELPER step --out "$OUT" --name core-verify --timeout 1800 -- env -u MOJOLEARN_RUNTIME_LIB_DIR PYTHON="$VPY" \
       bash "$SOURCE_ROOT/tools/ops/core_verify_column.sh" --target "$CORE_TARGET" --mode identical \
       --lib-dir "$installed_lib" --slow "${SLOW_MS:-2000}" --allow-owed "$OUT/core-verify"
   fi
 fi
 # THE PUBLIC VERIFY COMMAND (audit reuse-probe, 2026-12-11; AGENTS.md "The verify command is protected"). The
-# core-verify step above runs the tree's adapter (python_capi/mojolearn_capi on PYTHONPATH, the host Python) over the
-# installed library; this step runs what a user runs: `python -m mojolearn verify` of the INSTALLED package, in the
-# venv's `python -I`, from an empty directory, with no MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME / MOJOLEARN_RUNTIME_LIB_DIR
-# / PYTHONPATH, so the installed package finds its own library, units and runtime. Every lane (no selector), then
-# `verify --tamper-test` (the verify must still be able to fail). Pass: the run exits 0 (VERIFIED) or 5 (lanes OWED:
+# core-verify step above runs the tree's adapter (python_capi/mojolearn_capi on PYTHONPATH, in the venv's interpreter for
+# its numpy) over the installed library; this step runs what a user runs: `python -m mojolearn verify` of the
+# INSTALLED package, in the venv's `python -I`, from an empty directory, with no MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME /
+# MOJOLEARN_RUNTIME_LIB_DIR / PYTHONPATH, so the installed package finds its own library, units and runtime. Every
+# lane (no selector), then `verify --tamper-test` (the verify must still be able to fail). Pass: the run exits 0 (VERIFIED) or 5 (lanes OWED:
 # between releases references are recorded only at the release), the tamper exits 0, and every lane of the core-verify
 # step's document is in this run's document (it covers every lane the column covered). One process: it is the user's
 # one command, whose lanes use the core's own pool of every core (MOJOLEARN_CPU_THREADS unset: the core's default);

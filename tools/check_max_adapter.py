@@ -38,13 +38,14 @@ def _data():
 
 
 def _front_end(name):
-    """The front end `name` of the shipped adapter: `mojolearn_capi.adapters.<name>`."""
+    """The front end `name` of the installed package: `mojolearn.adapters.<name>` (the source tree's name
+    `mojolearn_capi` is never importable from a wheel; lane w483)."""
     import importlib
-    import mojolearn_capi
+    import mojolearn
     try:
-        return importlib.import_module("mojolearn_capi.adapters." + name)
+        return importlib.import_module("mojolearn.adapters." + name)
     except ImportError:
-        module = getattr(getattr(mojolearn_capi, "adapters", None), name, None)
+        module = getattr(getattr(mojolearn, "adapters", None), name, None)
         if module is None:
             raise
         return module
@@ -52,7 +53,7 @@ def _front_end(name):
 
 def _host(out):
     import numpy as np
-    import mojolearn_capi as mojolearn
+    import mojolearn
     from max.driver import Buffer
     _front_end("max")
     x, y = _data()
@@ -71,7 +72,7 @@ def _host(out):
 
 def _device(out):
     import numpy as np
-    import mojolearn_capi as mojolearn
+    import mojolearn
     from max import driver
     _front_end("max")
     if driver.accelerator_count() == 0:
@@ -90,7 +91,7 @@ def _device(out):
 
 def _forms(out):
     import numpy as np
-    import mojolearn_capi as mojolearn
+    import mojolearn
     from max.driver import Buffer
     _front_end("max")
     x, y = _data()
