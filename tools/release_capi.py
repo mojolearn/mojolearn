@@ -6,7 +6,7 @@
     pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
     pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
-    CARGO_REGISTRY_TOKEN=... pixi run release 0.9.2 --publish pypi --crates   ... and the Rust crates on crates.io
+    pixi run release 0.9.2 --publish pypi --crates   ... and the Rust crates on crates.io (cargo finds its credential)
     pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
                                                   release candidate: no tag, no main, no PyPI)
 
@@ -117,7 +117,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
                     every file downloaded by its platform tag, sha256 equal; pip install mojolearn==<version>; import;
                     python -m mojolearn verify --quick)
-  crates            --publish pypi --crates, with CARGO_REGISTRY_TOKEN in the environment (both, or nothing is done):
+  crates            --publish pypi --crates, with a credential cargo finds itself (all, or nothing is done):
                     the Rust crates on crates.io from a clean worktree of the frozen commit: `cargo publish -p
                     mojolearn-sys`, the sparse index read until it lists that version, then `cargo publish -p mojolearn`
                     (docs/release/RUST.md). --no-verify: the same crates were packed and verified at the frozen commit by
@@ -328,6 +328,40 @@ def read_versions():
     found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
     return {"source": src, "manifest": manifest, "adapter": found.group(1) if found else None}
 
+
+
+def cargo_credential_source():
+    """Where `cargo publish` will find the crates.io credential, as words for a message, or None when cargo has no
+    place to look. Cargo's own order: CARGO_REGISTRY_TOKEN in the environment; a credential provider named in cargo's
+    configuration (`[registry] global-credential-providers`, for example cargo:macos-keychain, or
+    CARGO_REGISTRY_GLOBAL_CREDENTIAL_PROVIDERS); credentials.toml in cargo's home (what `cargo login` writes under
+    cargo:token). The token itself is never read here: a provider that holds none, or an expired token, is cargo's
+    own refusal at the publish, which the step reports."""
+    if os.environ.get("CARGO_REGISTRY_TOKEN"):
+        return "CARGO_REGISTRY_TOKEN in the environment"
+    home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    providers = os.environ.get("CARGO_REGISTRY_GLOBAL_CREDENTIAL_PROVIDERS", "").split()
+    where = "CARGO_REGISTRY_GLOBAL_CREDENTIAL_PROVIDERS"
+    if not providers:
+        for name in ("config.toml", "config"):
+            f = home / name
+            if not f.is_file():
+                continue
+            try:
+                import tomllib
+                listed = tomllib.loads(f.read_text()).get("registry", {}).get("global-credential-providers", [])
+            except (ValueError, OSError, ImportError):
+                listed = []
+            if isinstance(listed, list) and listed:
+                providers, where = [str(x) for x in listed], str(f)
+                break
+    other = [x for x in providers if x != "cargo:token"]
+    if other:
+        return "cargo's credential provider %s (%s)" % (", ".join(other), where)
+    for name in ("credentials.toml", "credentials"):
+        if (home / name).is_file():
+            return "cargo's %s" % (home / name)
+    return None
 
 class Release:
     def __init__(self, args):
@@ -1497,8 +1531,9 @@ class Release:
 
     def step_crates(self):
         """THE RUST CRATES ON crates.io (docs/release/RUST.md), only when asked: `--crates` with `--publish pypi`, and
-        the token in the environment (CARGO_REGISTRY_TOKEN, which cargo reads itself: Andrew exports it for the one
-        command or keeps it as a GitHub Actions secret; it is never written anywhere). From a clean worktree of the
+        a credential cargo can find itself (cargo_credential_source: CARGO_REGISTRY_TOKEN in the environment, or a
+        credential provider of cargo's own configuration such as the macOS Keychain; this tool never reads, prints or
+        stores the token: only cargo does). From a clean worktree of the
         frozen commit (cargo packs what git holds there): mojolearn-sys first, then crates.io's index is read until it
         lists that version, then mojolearn, which requires exactly it. `--no-verify`: these crates were packed and built
         from scratch at the frozen commit by the rust install check (`cargo publish --dry-run --workspace`, over the
@@ -1514,9 +1549,10 @@ class Release:
         if self.args.publish != "pypi" or not self.done("published"):
             raise Owed("the crates go to crates.io after the PyPI publication and its check (published, --publish "
                        "pypi): a crates.io version is permanent")
-        if not os.environ.get("CARGO_REGISTRY_TOKEN"):
-            raise Owed("CARGO_REGISTRY_TOKEN is not in the environment (the crates.io API token: export it for this "
-                       "command; docs/release/RUST.md)")
+        if not cargo_credential_source():
+            raise Owed("no crates.io credential for cargo: CARGO_REGISTRY_TOKEN is not in the environment, cargo's "
+                       "home holds no credentials.toml, and its config.toml names no credential provider beside "
+                       "cargo:token (docs/release/RUST.md)")
         if not shutil.which("cargo"):
             raise Failed("no cargo on PATH (the crates are published with `cargo publish`)")
         try:

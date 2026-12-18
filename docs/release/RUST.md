@@ -40,13 +40,16 @@ cargo is red, never skipped. The publish gate wants the row.
 ## The release step: `crates` (`tools/release_capi.py`)
 
 ```sh
-CARGO_REGISTRY_TOKEN=<the crates.io API token> pixi run release <version> --publish pypi --crates
+pixi run release <version> --publish pypi --crates
 ```
 
 Only with `--crates`, with `--publish pypi`, after the `published` step (the PyPI publication and its check), and with
-`CARGO_REGISTRY_TOKEN` in the environment; without any of them nothing is sent. The token is cargo's to read: it is not
-written into the repository, the state file or a log. Andrew keeps it as a GitHub Actions secret or exports it for
-the one command. Never for a measurement build (`release candidate` runs build-linux only). From a clean worktree of
+a crates.io credential cargo can find itself; without any of them nothing is sent. The credential is one of:
+`CARGO_REGISTRY_TOKEN` in the environment; a credential provider of cargo's own configuration (`[registry]
+global-credential-providers` in `~/.cargo/config.toml`, for example `cargo:macos-keychain`, where `cargo login` stores
+the token in the login Keychain); or `cargo login`'s `credentials.toml`. The token is cargo's to read: the release tool
+asks only whether cargo has a place to look, and it is not written into the repository, the state file or a log. An
+expired token or one without the publish scope is cargo's refusal at the publish, which the step reports. Never for a measurement build (`release candidate` runs build-linux only). From a clean worktree of
 the frozen commit:
 
 1. `cargo publish -p mojolearn-sys --no-verify`;

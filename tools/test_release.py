@@ -572,7 +572,8 @@ def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch)
 
 
 # ---------------------------------------------------------------- THE RUST CRATES on crates.io (docs/release/RUST.md)
-def _crates_ready(tmp_path, monkeypatch, crates=True, token="token-value", version=VERSION, published=True):
+def _crates_ready(tmp_path, monkeypatch, crates=True, token="token-value", version=VERSION, published=True,
+                  cargo_config=None):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     r = RC.Release(argparse.Namespace(version=version, modes="", macos_libs="", publish="pypi", only="", redo="",
                                       plan=False, refreeze=False, crates=crates))
@@ -583,6 +584,13 @@ def _crates_ready(tmp_path, monkeypatch, crates=True, token="token-value", versi
         monkeypatch.setenv("CARGO_REGISTRY_TOKEN", token)
     else:
         monkeypatch.delenv("CARGO_REGISTRY_TOKEN", raising=False)
+    # cargo's home is an empty directory of the test, never the machine's (its Keychain provider, its credentials)
+    cargo_home = tmp_path / "cargo-home"
+    cargo_home.mkdir(exist_ok=True)
+    monkeypatch.setenv("CARGO_HOME", str(cargo_home))
+    monkeypatch.delenv("CARGO_REGISTRY_GLOBAL_CREDENTIAL_PROVIDERS", raising=False)
+    if cargo_config is not None:
+        (cargo_home / "config.toml").write_text(cargo_config)
     monkeypatch.setattr(RC.shutil, "which", lambda name: "/usr/bin/" + name)
     r.calls, r.answers = [], {}
     monkeypatch.setattr(RC, "git", lambda *a, **kw: r.calls.append(("git",) + a) or "")
@@ -620,7 +628,10 @@ def test_the_crates_are_published_sys_first_then_after_the_index_lists_it_from_t
 
 @pytest.mark.parametrize("kw,raises,named", [
     (dict(crates=False), None, "skipped (no --crates"),
-    (dict(token=""), RC.Owed, "CARGO_REGISTRY_TOKEN is not in the environment"),
+    (dict(token=""), RC.Owed, "no crates.io credential for cargo"),
+    # a provider list of cargo:token alone, with no credentials file, is still no credential
+    (dict(token="", cargo_config='[registry]\nglobal-credential-providers = ["cargo:token"]\n'), RC.Owed,
+     "no crates.io credential for cargo"),
     (dict(published=False), RC.Owed, "after the PyPI publication"),
 ])
 def test_the_crates_need_the_flag_the_token_and_the_pypi_publication(tmp_path, monkeypatch, kw, raises, named):
@@ -1519,3 +1530,21 @@ def test_the_columns_job_and_the_gate_job_name_the_red_part():
     assert 'echo "result: red: the downloads: ' in gate and 'echo "result: red: the installed smoke: ' in gate
     assert 'echo "result: red: the fast checks on this GPU: ' in gate
     assert 'echo "result: red: the linked languages on this GPU: ' in gate
+
+
+@pytest.mark.parametrize("how", ["keychain", "credentials-file", "provider-env"])
+def test_the_crates_take_a_credential_cargo_holds_itself_with_no_token_in_the_environment(tmp_path, monkeypatch, how):
+    """Cargo's own credential providers (the macOS Keychain, `cargo login`'s file) are enough: the tool asks only
+    whether cargo has a place to look, never for the token, and hands the publish to cargo."""
+    keychain = '[registry]\nglobal-credential-providers = ["cargo:token", "cargo:macos-keychain"]\n'
+    r = _crates_ready(tmp_path, monkeypatch, token="", cargo_config=keychain if how == "keychain" else None)
+    home = tmp_path / "cargo-home"
+    if how == "credentials-file":
+        (home / "credentials.toml").write_text("")
+    if how == "provider-env":
+        monkeypatch.setenv("CARGO_REGISTRY_GLOBAL_CREDENTIAL_PROVIDERS", "cargo:token cargo:macos-keychain")
+    source = RC.cargo_credential_source()
+    assert source and "token-value" not in source
+    assert ("macos-keychain" in source) == (how != "credentials-file")
+    assert "crates.io: " in r.step_crates()
+    assert [c[:4] for c in r.calls if c[0] == "cargo"] == [("cargo", "publish", "-p", c, ) for c in RC.CRATES]
