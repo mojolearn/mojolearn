@@ -77,12 +77,18 @@
 # closure, its data, its library, or a build input of every fast program, FAST_BUILD_INPUTS), every tier with
 # CPU_CHECK_FAST_PASS=1 (tools/cpu_central.sh check ... --fast-pass). A program that does not compile makes the job red
 # with its first error (verdict compile). The packed set is stored on the box by key ($CPU_CHECKS_HOME/fast-check-sets:
-# the commit, the target, the cover, the flags, the compiler; tools/ops/fast_check_sets.py) and the release build of the
-# same commit takes it ("reused"), compiling nothing again; it also leaves the box with the results (fast-checks/,
-# FAST-SHA256SUMS) for THE PRE-FREEZE GPU PASS (tools/ops/fast_pass.sh). CPU_CHECK_FAST_PASS=1 also builds and stores the
-# two fast libraries and the CPU column's library (units fastlib-<target>, lib-cpu), which that pass assembles on the GPU
-# from the unit store by key. Cost when the programs' keys moved: the cover is about 30 checks a target, compiled side
-# by side across the cores (busy cores of total in the summary, as every unit's); a set stored for the commit: seconds.
+# every cover check's program inputs, the machinery that compiles them, the target, the cover, the flags, the compiler;
+# never the commit: tools/ops/fast_check_sets.py) and any later build of the same program inputs (the release build of
+# that commit, or of a re-freeze that changed none of them) takes it ("reused"), compiling nothing again; it also leaves
+# the box with the results (fast-checks/, FAST-SHA256SUMS) for THE PRE-FREEZE GPU PASS (tools/ops/fast_pass.sh).
+# CPU_CHECK_FAST_PASS=1 also builds the two fast libraries and the CPU column's library (units fastlib-<target>,
+# lib-cpu) and packs, per fast target, ONE directory of this box's bytes, the target's fast library with the CPU library
+# beside it as the release ships them (fast-checks/fast-lib-<target>.tar.gz, in FAST-SHA256SUMS). The pass runs beside
+# exactly those bytes, as the gate runs beside the wheel's, never beside a library the GPU box assembled or built
+# (audit w503a: the AMD droplet's OS is not the CPU box's, so its unit-store keys miss and it would link its own
+# libraries, whose bytes the wheel never ships, while the gate's verdict keys, library BUILD keys, would carry the pass
+# onto the wheel's). Cost when the programs' keys moved: the cover is about 30 checks a target, compiled side by side
+# across the cores (busy cores of total in the summary, as every unit's); a set stored for the same inputs: seconds.
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (comma separated globs over check names, `%` reads as `*`) and NC_TIMEOUT (seconds per check, default 900).
 #
@@ -480,8 +486,8 @@ fi
 # box's cores and memory (tools/ops/capi_split.py BoxLedger). With no unit store every unit would compile in every job:
 # then none is queued, and it is said
 FAST_LIBS=()
-# (CPU_CHECK_FAST_PASS=1, THE FAST CHECKS' PROGRAMS below: any tier stores the fast libraries the pre-freeze GPU pass
-# assembles from the unit store by key)
+# (CPU_CHECK_FAST_PASS=1, THE FAST CHECKS' PROGRAMS below: any tier builds the fast libraries into the box's store, from
+# which THE PRE-FREEZE GPU PASS's LIBRARIES, after sched_loop, packs this box's bytes for the pass)
 FAST_PASS=${CPU_CHECK_FAST_PASS:-0}
 if { [ "$TIER" = main ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then
     FAST_LIBS=(sm_80 gfx942)  # the release's fast sets (capi_wheel.py MODES_OF)
@@ -492,7 +498,8 @@ for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(pea
 # a fast program (tools/ops/check_tiers.py fast --sha --since: fast-reach.txt); every tier with CPU_CHECK_FAST_PASS=1
 # (tools/cpu_central.sh check ... --fast-pass: the set the pre-freeze GPU pass runs, tools/ops/fast_pass.sh). They are
 # lock units beside the others, their compiles admitted by memory within the same ledger; their sets go to the box's
-# store ($BASE/fast-check-sets), from which the release build of the same commit takes them
+# store ($BASE/fast-check-sets, by content: tools/ops/fast_check_sets.py), from which the release build takes them when
+# the program inputs are the same
 FAST_PROGS=(); FAST_RED=""; FAST_NOTE=""
 fast_want=none
 case "$TIER" in release) fast_want=all ;; affected|main) fast_want=reach ;; esac
@@ -516,7 +523,8 @@ if [ "$fast_want" != none ]; then
     say "fast check programs: ${FAST_RED:-$FAST_NOTE}"
 fi
 for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock"); done
-# the pre-freeze GPU pass opens the CPU column's library beside the fast one (device='cpu'): built and stored here too
+# the pre-freeze GPU pass opens the CPU column's library beside the fast one (device='cpu'): built here too, and copied
+# into the pass's library directories (THE PRE-FREEZE GPU PASS's LIBRARIES)
 if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ "$LIB_QUEUED" = 0 ]; then
     LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
     QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
@@ -837,6 +845,50 @@ say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + che
     "memory budget $(sched_gib "$BUDGET_KB") GiB of $(sched_gib "$TOTAL_KB") shared by every job on the box; $CORES cores." \
     "Units start as memory frees (waiting, never skipped); busy cores of total every minute with the reason when below 80%"
 sched_loop
+
+# ---- THE PRE-FREEZE GPU PASS's LIBRARIES (CPU_CHECK_FAST_PASS=1; header, audit w503a) ----
+# Per fast target, ONE directory of this box's bytes as the release ships them: the CPU column's library (lib-cpu's
+# directory, copied) with the target's fast library added by tools/ops/unit_store.py build from the box's store (the
+# fastlib-<target> unit put it there: every library a hit, nothing compiled; a miss is compiled HERE, never on a GPU
+# box), packed as fast-checks/fast-lib-<target>.tar.gz. tools/ops/fast_pass.sh stages it and runs the pass beside exactly
+# those bytes (MOJOLEARN_LIB_DIR, NC_LINK_BUILD_LIB=0), as tools/ops/capi_gpu_gate_job.sh runs beside the wheel's.
+# The two targets side by side (two directories, two processes); after sched_loop, so every core the units held is free
+# and the busy-core sampler still counts them. A target whose directory is not packed is a red compile row (the job was
+# asked for the pass's inputs and does not have them).
+FASTLIB_PACKED=(); FASTLIB_RED=()
+if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ ${#FAST_PROGS[@]} -gt 0 ]; then
+    if [ "$(cat "$RES/rc/lib-cpu" 2> /dev/null)" != 0 ] || [ ! -f "$LINK_LIB_DIR/libmojolearn_core.so" ]; then
+        for t in "${FAST_PROGS[@]}"; do
+            FASTLIB_RED+=("$t: the CPU library (lib-cpu) is not green, so there is no library directory for the pass")
+        done
+    else
+        fl_pids=()
+        for t in "${FAST_PROGS[@]}"; do
+            (
+                d="$WT/build/fastpass-$t"; out="$RES/fast-checks/fast-lib-$t.tar.gz"
+                rm -rf "$d" "$out" "$out.part"
+                ulimit -s unlimited 2> /dev/null
+                cp -a "$LINK_LIB_DIR" "$d" || { echo "fastlib-pack: the CPU library directory could not be copied"; exit 3; }
+                python3 tools/ops/unit_store.py build --target "$t" --mode fast --out-dir "$d" --no-generate \
+                    || { echo "fastlib-pack: unit_store.py build --target $t --mode fast failed"; exit 4; }
+                for f in "libmojolearn_core_${t}_fast.so" libmojolearn_core.so; do
+                    [ -f "$d/$f" ] || { echo "fastlib-pack: $f is not in the directory"; exit 5; }
+                done
+                { tar -C "$d" --exclude=./logs -czf "$out.part" . && mv -f "$out.part" "$out"; } \
+                    || { rm -f "$out.part"; echo "fastlib-pack: the directory could not be packed"; exit 6; }
+                rm -rf "$d"
+                echo "fastlib-pack: packed $(du -h "$out" | cut -f1) ($out)"
+            ) > "$RES/logs/fastlib-pack-$t.log" 2>&1 < /dev/null &
+            fl_pids+=("$!")
+        done
+        i=0
+        for t in "${FAST_PROGS[@]}"; do
+            if wait "${fl_pids[$i]}"; then FASTLIB_PACKED+=("$t")
+            else FASTLIB_RED+=("$t: $(grep -a -m 1 '^fastlib-pack: ' "$RES/logs/fastlib-pack-$t.log" | cut -c1-200) (logs/fastlib-pack-$t.log)"); fi
+            i=$(( i + 1 ))
+        done
+    fi
+fi
 kill "$SAMPLER" 2> /dev/null
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
@@ -996,9 +1048,20 @@ for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do
     esac
     PARTS+=("fast check programs $t: $(grep -a -m 1 "FAST CHECKS $t: " "$RES/logs/$u.log" 2> /dev/null | sed 's/^\[[^]]*\] //' | cut -c1-240)")
 done
+# THE PRE-FREEZE GPU PASS's LIBRARIES (after sched_loop): one compile row per target the job was asked to pack
+for t in ${FASTLIB_PACKED[@]+"${FASTLIB_PACKED[@]}"}; do
+    TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 )); PASSED=$(( PASSED + 1 ))
+    PARTS+=("fast pass library $t: $(grep -a -m 1 '^fastlib-pack: packed ' "$RES/logs/fastlib-pack-$t.log" 2> /dev/null | cut -c1-200)")
+done
+for l in ${FASTLIB_RED[@]+"${FASTLIB_RED[@]}"}; do
+    TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 )); FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 ))
+    FIRST+=("- fast pass library $l")
+done
 if [ ${#FAST_PROGS[@]} -gt 0 ]; then
     [ -z "$FAST_NOTE" ] || PARTS+=("fast check programs: $FAST_NOTE")
-    ( cd "$RES/fast-checks" && ls fast-checks-*.tar.gz > /dev/null 2>&1 && sha256sum fast-checks-*.tar.gz > FAST-SHA256SUMS ) \
+    # (the programs' packs and, for the pre-freeze GPU pass, the library directories' packs: fast_pass.sh checks both)
+    ( cd "$RES/fast-checks" && ls fast-checks-*.tar.gz > /dev/null 2>&1 \
+        && sha256sum $(ls fast-checks-*.tar.gz fast-lib-*.tar.gz 2> /dev/null) > FAST-SHA256SUMS ) \
         || PARTS+=("fast check programs: no set packed (no FAST-SHA256SUMS)")
     printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \
         'fast-checks/*/logs/*' >> "$RES/persist-keep.txt"
