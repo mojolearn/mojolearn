@@ -905,9 +905,20 @@ class Release:
         summary = run_dir / "SUMMARY.md"
         lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
         if rc != 0:
-            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)" % (
+            # THE MAC'S OWN TOOLS (lane w492, 2026-12-18): on a Mac whose /Library/Developer/CommandLineTools is older
+            # than macOS, Homebrew refuses every install it builds ("Your Command Line Tools (CLT) does not support
+            # macOS 26": the 0.9.1 brew-check/logs/brew.log). That is this Mac, not the formula or the archive: the
+            # failure says so and how to fix it, in one line. The check is neither skipped nor softened.
+            brew_log = run_dir / "logs" / "brew.log"
+            brew_text = brew_log.read_text(errors="replace") if brew_log.is_file() else ""
+            clt = re.search(r"Your Command Line Tools \(CLT\) does not support (macOS [0-9.]+)", brew_text)
+            cause = (" | CAUSE: this Mac's Command Line Tools are older than %s, so Homebrew refuses every source "
+                     "install; FIX: update them in System Settings > Software Update, or `sudo rm -rf "
+                     "/Library/Developer/CommandLineTools && sudo xcode-select --install`, then run the step again"
+                     % clt.group(1)) if clt else ""
+            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)%s" % (
                 rc, " | ".join(ln for ln in lines if ln.startswith(("- brew", "result:"))) or "no SUMMARY.md",
-                self.rel / "logs" / "brew-check.log"))
+                self.rel / "logs" / "brew-check.log", cause))
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
                          "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
