@@ -1376,17 +1376,18 @@ class Release:
         key = self.column_key("metal")
         entry, why = self.carried("column:metal", key, "smoke-macos")
         if entry:
-            self.keep_report("metal", Path(entry["report"]))
-            self.keep_record("metal", Path(entry.get("record") or self.rel / "no-record"))
+            self.take_carried("metal", entry, key)
             column_line = "Apple column %s" % why
         else:
-            column = self.metal_column(out, lib)
+            column = self.metal_column(out, lib, key)
             column_line = "Apple column verified (%s; %s)" % (column, why)
         # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once);
-        # carried when the macOS wheel is byte-equal to a smoked one of this version (its SHA256SUMS' sha256)
-        smoke_key = self.macos_artifacts()
+        # carried when the macOS wheel is byte-equal to a smoked one of this version (macos_smoke_key)
+        smoke_key = self.macos_smoke_key()
         entry, why = self.carried("smoke:macos", smoke_key, "smoke-macos")
         if entry:
+            self.state.setdefault("carried", {})["smoke:macos"] = {k: entry.get(k) for k in ("key", "commit", "at")}
+            self.save()
             smoke_line = "macOS wheel's smoke %s" % why
         else:
             modes = (self.args.modes or "identical,fast").split(",")
@@ -1395,14 +1396,20 @@ class Release:
                    "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
             if "fast" in modes:
                 cmd += ["--import-column", "mojolearn_core_metal_fast"]
-            run(cmd, self.rel / "logs" / "smoke-macos.log", cwd=self.repo)
+            try:
+                run(cmd, self.rel / "logs" / "smoke-macos.log", cwd=self.repo)
+            except Failed:
+                self.carry_drop("smoke:macos", smoke_key)
+                raise
+            self.state.setdefault("carried", {}).pop("smoke:macos", None)
             self.carry_put("smoke:macos", smoke_key)
             smoke_line = "macOS wheel installed and smoked (%s; %s)" % (out, why)
         return "%s; %s; %s" % (column_line, smoke_line, self.release_brew())
 
-    def metal_column(self, out, lib):
+    def metal_column(self, out, lib, key):
         """THE APPLE COLUMN run over the bytes the macOS wheel ships; kept (keep_report, keep_record) and, green, put in
-        THE CARRY under the column's key. Returns the column's directory; FAILS when the column is red."""
+        THE CARRY under the column's KEY (computed before it ran); red or with an owed lane, a green of that key is
+        dropped. Returns the column's directory; FAILS when the column is red."""
         shipped_lib = out / "shipped-lib"
         if shipped_lib.exists():
             shutil.rmtree(shipped_lib)
@@ -1426,15 +1433,21 @@ class Release:
                  self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False,
                  cwd=self.repo)
         if rc != 0:
+            self.carry_drop("column:metal", key)
             raise Failed("the Apple column (tools/ops/core_verify_column.sh --target metal) exited %d: %s" % (
                 rc, column / "SUMMARY.txt"))
         CHANGED.store(column, "metal")   # this Mac's record of the column, for its next run
         self.keep_report("metal", column / "core-verify.json")
         self.keep_record("metal", column / "column.record.json.gz")
-        # (an OWED lane is no green column: the admission holds it; never carried)
+        self.state.setdefault("carried", {}).pop("metal", None)   # run now: no carried evidence stands for it
+        # (an OWED lane is no green column: the admission holds it; never carried). The key is the one computed before
+        # the run: the inputs it ran over
         if not CC.held_lanes(json.loads((column / "core-verify.json").read_text())):
-            self.carry_put("column:metal", self.column_key("metal"), report=column / "core-verify.json",
+            self.carry_put("column:metal", key, report=column / "core-verify.json",
                            record=column / "column.record.json.gz")
+        else:
+            self.carry_drop("column:metal", key)
+        self.save()
         return column
 
     def macos_artifacts(self):
@@ -1710,8 +1723,15 @@ class Release:
             return ["no staged Linux inputs are recorded (stage-linux)"]
         own = {str(self.dist("linux").relative_to(self.rel) / "SHA256SUMS"),
                str(self.native("linux").relative_to(self.rel) / "NATIVE-SHA256SUMS")}
-        return ["%s: staged %s, now %s" % (n, h[:12], (sealed.get(n) or "missing")[:12])
-                for n, h in sorted(staged.items()) if n not in own and sealed.get(n) != h]
+        changed = ["%s: staged %s, now %s" % (n, h[:12], (sealed.get(n) or "missing")[:12])
+                   for n, h in sorted(staged.items()) if n not in own and sealed.get(n) != h]
+        # (audit w501a) the two Linux sums files are not sealed again, but they are what the gates checked their
+        # downloads against and what every install row's artifacts are: still those bytes on disk
+        for n in sorted(own):
+            if n in staged and (not (self.rel / n).is_file() or sha256(self.rel / n) != staged[n]):
+                changed.append("%s: staged %s, now %s on disk" % (n, staged[n][:12], (
+                    sha256(self.rel / n) if (self.rel / n).is_file() else "missing")[:12]))
+        return changed
 
     def step_candidate(self):
         if not self.done("audit"):
@@ -1941,10 +1961,19 @@ class Release:
                      "commit only)")
         return lines
 
-    def take_carried(self, column, entry):
-        """A carried column's evidence document and record kept as this freeze's (keep_report, keep_record)."""
+    def take_carried(self, column, entry, key):
+        """A carried column's evidence document and record kept as this freeze's (keep_report, keep_record), after
+        checking once more that the kept files are the bytes kept under KEY; where it came from (the freeze, the box
+        tag, the GPU, the kept files and their sha256) goes into state["carried"], which admit re-hashes and record
+        writes into the evidence set's manifest. FAILS when the kept evidence is not what was kept."""
+        if entry.get("key") != key or self.kept_sha(entry.get("report") or "") != entry.get("report_sha256"):
+            raise Failed("the carried %s column's evidence (%s) is not what was kept under its key: --redo the step"
+                         % (column, entry.get("report")))
         self.keep_report(column, Path(entry["report"]))
         self.keep_record(column, Path(entry.get("record") or self.rel / "no-record"))
+        self.state.setdefault("carried", {})[column] = {k: entry.get(k) for k in (
+            "key", "commit", "tag", "gpu", "at", "report", "report_sha256", "record", "record_sha256")}
+        self.save()
 
     @staticmethod
     def gate_parts(dest):
