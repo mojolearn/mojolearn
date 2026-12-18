@@ -1171,6 +1171,19 @@ class Release:
         return {n: v.get("key") for n, v in doc.items() if isinstance(v, dict) and v.get("key")} \
             if isinstance(doc, dict) else {}
 
+    @classmethod
+    def store_key_set(cls, own, host, target):
+        """{"<target>/<library>": key, "host/<library>": key} of a fast target's keys file OWN and the CPU library's
+        HOST (`unit_store.py keys --json`: each names its libraries "front" and the unit names, the SAME names in both
+        files), {} when either is missing. (audit w505a: the two were merged as `dict(own, **host)`, so every name of
+        the fast library was overwritten by the CPU library's and the fast library's keys were never compared: a
+        changed fast library beside an unchanged CPU library let the gate carry the pass's rows onto other bytes.)"""
+        own, host = cls.store_keys_of(own), cls.store_keys_of(host)
+        if not own or not host:
+            return {}
+        return dict({"%s/%s" % (target, n): k for n, k in own.items()},
+                    **{"host/%s" % n: k for n, k in host.items()})
+
     def fast_pass_store_keys(self, cpu_tag, head):
         """{target: {library: store key}} of the library bytes the pass ran beside: the CPU job's
         fast-checks/fast-lib-<target>.store-keys-<target>.json and -host.json (tools/ops/cpu_box_checks_job.sh THE
@@ -1183,9 +1196,10 @@ class Release:
             t = self.fast_target(vendor)
             dirs = sorted((home / head[:12] / ("cpu-" + cpu_tag)).rglob("fast-checks")) if cpu_tag else []
             for d in dirs:
-                own, host = (self.store_keys_of(d / ("fast-lib-%s.store-keys-%s.json" % (t, w))) for w in (t, "host"))
-                if own and host:
-                    found[t] = dict(own, **host)
+                keys = self.store_key_set(d / ("fast-lib-%s.store-keys-%s.json" % (t, t)),
+                                          d / ("fast-lib-%s.store-keys-host.json" % t), t)
+                if keys:
+                    found[t] = keys
                     break
         return found
 
@@ -1507,10 +1521,10 @@ class Release:
                 programs[t] = json.loads((found[0].parent / t / "logs" / "set-key.json").read_text())
             except (OSError, ValueError):
                 pass
-            own = self.store_keys_of(found[0].parent / ("store-keys-%s.json" % t))
-            host = self.store_keys_of(found[0].parent / "store-keys-host.json")
-            if own and host:
-                stores[t] = dict(own, **host)
+            keys = self.store_key_set(found[0].parent / ("store-keys-%s.json" % t),
+                                      found[0].parent / "store-keys-host.json", t)
+            if keys:
+                stores[t] = keys
         self.state["fast_programs"] = programs        # (saved with the step's record: go() marks it)
         self.state["release_store_keys"] = stores
         return "%d archives of fast check programs in %s (program keys of %s; library store keys of %s)" % (

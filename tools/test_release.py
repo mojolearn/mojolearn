@@ -2351,11 +2351,14 @@ def test_the_gate_env_and_the_fast_carry_need_the_passs_library_store_keys(tmp_p
     assert words["CORE_COLUMNS"] == "cuda,ptx" and words["CAPI_INSTALL_LINKED"] == "1"
     assert words["CAPI_FAST_CHECKS"] == COMMIT and words["CAPI_FAST_CARRY"] == "0"
     assert r.fast_carry_ok("nvidia").startswith("no green fast pass of %s" % COMMIT[:12])
-    keys = {"libmojolearn_core_sm_80_fast.so": "k80", "libmojolearn_core.so": "khost"}
+    keys = {"sm_80/front": "k80", "sm_80/linear": "k80l", "host/front": "khost", "host/linear": "khl"}
     r.state["fast_pass"] = dict(commit=COMMIT, status="green", store_keys={"sm_80": dict(keys)})
     assert "are not known for the release build" in r.fast_carry_ok("nvidia")
-    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"libmojolearn_core.so": "other"})}
-    assert "not the pass's (libmojolearn_core.so)" in r.fast_carry_ok("nvidia")
+    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"host/front": "other"})}
+    assert "not the pass's (host/front)" in r.fast_carry_ok("nvidia")
+    # (audit w505a) a moved FAST library unit with the CPU library unchanged refuses the carry too
+    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"sm_80/linear": "other"})}
+    assert "not the pass's (sm_80/linear)" in r.fast_carry_ok("nvidia")
     r.state["release_store_keys"] = {"sm_80": dict(keys)}
     assert r.fast_carry_ok("nvidia") == "" and r.fast_carry_ok("amd").startswith("the store keys of gfx942")
     r.state["fast_pass"]["commit"] = "d" * 40                                # a pass of another commit
@@ -2602,12 +2605,15 @@ def test_the_fast_pass_runs_before_the_freeze_on_the_release_runs_cpu_job(tmp_pa
     home = tmp_path / "fast-pass-home"
     monkeypatch.setenv("MOJOLEARN_FAST_PASS_HOME", str(home))
     fc = home / COMMIT[:12] / "cpu-cpuchk-42" / "box-out" / "fast-checks"
-    put(fc / "fast-lib-sm_80.store-keys-sm_80.json", {"libmojolearn_core_sm_80_fast.so": {"key": "k80", "fields": {}}})
-    put(fc / "fast-lib-sm_80.store-keys-host.json", {"libmojolearn_core.so": {"key": "kh", "fields": {}}})
+    # (`unit_store.py keys --json` names the libraries "front" and the units in BOTH files: audit w505a)
+    put(fc / "fast-lib-sm_80.store-keys-sm_80.json", {"front": {"key": "k80", "fields": {}},
+                                                      "linear": {"key": "k80l", "fields": {}}})
+    put(fc / "fast-lib-sm_80.store-keys-host.json", {"front": {"key": "kh", "fields": {}},
+                                                     "linear": {"key": "khl", "fields": {}}})
     line = r.step_fast_pass()
     assert line.startswith("green at cccccccccccc: amd checks: 2") and r.state["fast_pass"]["status"] == "green"
-    assert r.state["fast_pass"]["store_keys"] == {"sm_80": {"libmojolearn_core_sm_80_fast.so": "k80",
-                                                            "libmojolearn_core.so": "kh"}}
+    assert r.state["fast_pass"]["store_keys"] == {"sm_80": {"sm_80/front": "k80", "sm_80/linear": "k80l",
+                                                            "host/front": "kh", "host/linear": "khl"}}
     n = len(calls)
     assert r.step_fast_pass() == line and len(calls) == n                  # green: nothing run again
     # the release run of a fast pass is submitted with --fast-pass
@@ -2641,13 +2647,13 @@ def test_the_release_build_keeps_each_fast_targets_program_keys_and_library_stor
         put(made / n, n)
     put(made / RC.FAST_SUMS, "".join("%s  %s\n" % (RC.sha256(made / n), n) for n in names))
     put(made / "sm_80" / "logs" / "set-key.json", {"checks": {"t": "p1"}, "names": ["t"]})
-    put(made / "store-keys-sm_80.json", {"libmojolearn_core_sm_80_fast.so": {"key": "k80", "fields": {}}})
-    put(made / "store-keys-host.json", {"libmojolearn_core.so": {"key": "kh", "fields": {}}})
+    put(made / "store-keys-sm_80.json", {"front": {"key": "k80", "fields": {}}})
+    put(made / "store-keys-host.json", {"front": {"key": "kh", "fields": {}}})
     line = r.release_fast("cpc1-1", tmp_path / "fetched")
     assert "program keys of sm_80" in line and "library store keys of sm_80" in line
     assert r.state["fast_programs"] == {"sm_80": {"checks": {"t": "p1"}, "names": ["t"]}}
-    assert r.state["release_store_keys"] == {"sm_80": {"libmojolearn_core_sm_80_fast.so": "k80",
-                                                       "libmojolearn_core.so": "kh"}}
+    # (audit w505a) both libraries' "front" kept apart: neither overwrites the other
+    assert r.state["release_store_keys"] == {"sm_80": {"sm_80/front": "k80", "host/front": "kh"}}
     job = (RC.ROOT / "tools" / "ops" / "capi_release_build_job.sh").read_text()
     assert 'unit_store.py keys --target "$km" --mode "$skm" --json "$RES/fast-checks/store-keys-$km.json"' in job
     assert "'fast-checks/store-keys-*.json'" in job
