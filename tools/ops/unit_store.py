@@ -651,81 +651,6 @@ def _repoint_runtime(directory: Path, repo: Path) -> list[str]:
     return check_tiers.repoint_runtime(directory, repo)
 
 
-def _rewrite_runtime(directory: Path, repo: Path) -> list[str]:
-    """check_tiers.repoint_runtime with force (`same_bytes`): the file names it could NOT rewrite."""
-    import check_tiers
-    return check_tiers.repoint_runtime(directory, repo, force=True)
-
-
-def same_bytes(out_dir: Path, keys: Keys, names: list[str], repo: Path = REPO, rewrite=None) -> list[str]:
-    """THE SAME BYTES WHETHER COMPILED OR FETCHED (lane w506, 2026-12-18), for a directory that SHIPS. A library this
-    job compiled was shipped as the compiler wrote it, and the same stored library, fetched by a later job, was shipped
-    after `fetch` rewrote its runtime directory with LIEF, which writes the whole file again in another layout: one
-    stored artifact per key, two shipped forms (measured on the 0.9.1 builds of 52e3809cde and a0bed0ba0e: 17 libraries
-    of unchanged keys shipped other bytes, so every content key over the shipped bytes moved with no source change;
-    tools/ops/check_tiers.py, the note above `_REPOINT`). Here each library of `names` that this build wrote and that
-    passed (present with its row's bytes, AFTER it was put into the stores as compiled: the stored bytes are never
-    these) gets the rewrite a fetch gives it (`rewrite(directory, repo)`: the names it could not rewrite; default
-    check_tiers.repoint_runtime with force), in a directory holding these files only, and its record names the placed
-    bytes (a unit's row, the front's sha256: as `fetch` and `place_rows` write them; its code digest stays the build's).
-    It is listed in FETCHED under its key, so nothing puts the placed bytes back into a store. A library that could not
-    be rewritten stays as compiled and is said: a later build that fetches it ships other bytes, the content keys then
-    differ and the parts that read it run again (never a wrong carry). Off Linux nothing is rewritten (a Mach-O library
-    is placed as stored). Returns the file names whose bytes changed: the caller audits them again on the bytes that
-    ship, writes the directory's key record again and its columns.json. Parallel: one LIEF process a library, side by
-    side over the cores (repoint_runtime)."""
-    out_dir = Path(out_dir)
-    ok, _why = present_libraries(out_dir, keys, names, front_recorded=True)
-    if not ok:
-        return []
-    work = Path(tempfile.mkdtemp(prefix=".unit-store-same-", dir=out_dir))
-    try:
-        lib = work / "_lib"
-        lib.mkdir()
-        before = {}
-        for name in sorted(ok):
-            fname = keys.fields[name]["file"]
-            before[name] = bincache.sha256_file(out_dir / fname)
-            _copy(out_dir / fname, lib / fname)   # (a copy: a rewrite that fails leaves the compiled file in place)
-        failed = set((rewrite or _rewrite_runtime)(lib, repo) or ())
-        rows, fronts = read_units(out_dir)
-        front_name = front_file(keys.target, keys.mode)
-        placed = read_fetched(out_dir)
-        changed = []
-        for name in sorted(ok):
-            fname = keys.fields[name]["file"]
-            if fname in failed:
-                say("%s %s ships as compiled (its runtime directory could not be rewritten): a later build that fetches "
-                    "it ships other bytes, and what read these runs again then" % (name, keys.key[name][:12]))
-                continue
-            sha = bincache.sha256_file(lib / fname)
-            if sha == before[name]:
-                continue
-            os.replace(lib / fname, out_dir / fname)
-            changed.append(fname)
-            if name == "front":
-                fronts[front_name] = dict(fronts.get(front_name) or {}, sha256=sha)
-            else:
-                for r in rows:
-                    if r.get("front") == front_name and r.get("unit") == name:
-                        r["sha256"] = sha
-            placed[fname] = {"key": keys.key[name], "sha256": sha}
-        if changed:
-            write_units(out_dir, rows, fronts)
-            write_fetched(out_dir, placed)
-            say("%s %s: %d libraries compiled here placed as a fetch places them (the same bytes ship whether a library "
-                "was compiled or fetched): %s" % (keys.target, keys.mode, len(changed), ",".join(sorted(changed))))
-        return sorted(changed)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-
-
-def write_columns(out_dir: Path, repo: Path, env: dict) -> int:
-    """columns.json beside the libraries, written again from the files there (tools/ops/capi_wheel.py columns)."""
-    return subprocess.run([sys.executable, "tools/ops/capi_wheel.py", "columns", str(out_dir)], cwd=repo,
-                          env=env).returncode
-
-
 def place_rows(out_dir: Path, keys: Keys, hits: dict[str, dict]) -> None:
     """units.json with the fetched rows of this front (its other rows and every other front's kept) and, when the front
     was fetched, this tree's seams as the front's (module note ASSEMBLING)."""
@@ -989,8 +914,7 @@ def schedule_only(split_args: str) -> bool:
 def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | None = None, wanted=None,
              split_args: str = "", stores: list | None = None, keys: Keys | None = None, run=None, finish=None,
              record=None, repoint=None, prefix=(), put_all: bool = False, workers: int | None = None,
-             generated: bool = False, audit_fetched: bool = False, audit=None, canonical=None,
-             columns=None) -> int:
+             generated: bool = False, audit_fetched: bool = False, audit=None) -> int:
     """The column's split library in `out_dir`: the libraries of `wanted` (None: every library) fetched where a store
     holds their key, the rest built (module note ASSEMBLING); what was built put (`put_all`: every library of the column
     the directory holds, tools/ops/check_tiers.py lib, whose directory is the box's own store; after a failed build
@@ -1005,11 +929,11 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     default `run_audit`: tools/ops/capi_split.py audit, the build's own gates in the form that rewrites nothing). A
     stored library passed them when it was built and the store's sha256 says the stored bytes are those, but its
     runtime directory was repointed since (other bytes), so its verdict is not reused: an audit verdict is reused only
-    by the same bytes. A refusal ends the assembly red (exit 6) and nothing more is put. In such a directory every
-    library this job COMPILED is, after it was put as compiled, placed as a later job's fetch will place it
-    (`same_bytes`; `canonical(directory, repo)` is the rewrite, `columns(out_dir, repo, env)` writes columns.json again;
-    the tests give their own), audited again on those bytes and recorded with them: the same bytes ship whether a
-    library was compiled here or fetched.
+    by the same bytes. A refusal ends the assembly red (exit 6) and nothing more is put. THE SAME BYTES SHIP WHETHER A
+    LIBRARY WAS COMPILED HERE OR FETCHED (lane w506, 2026-12-18): a fetched library's runtime directory is written in
+    place over the builder's, which has the same length (tools/ops/check_tiers.py repoint_in_place), so it is the
+    compiled file but for the characters of that one path, and the wheel pack writes `$ORIGIN` over exactly that
+    string in both. Nothing is rewritten here for it.
     Returns the build's exit code (0 when every library is there)."""
     repo = Path(repo)
     env = dict(os.environ if env is None else env)
@@ -1093,25 +1017,6 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     t0 = time.time()
     said = put(stores, keys, out_dir, keys.names if put_all else misses, workers,
                extra={"built_here": misses})
-    if audit_fetched and misses:
-        # THE SAME BYTES WHETHER COMPILED OR FETCHED (same_bytes; lane w506), after the put (the stores hold the
-        # libraries as compiled) and only for a directory that ships: what this job compiled is placed as a later
-        # job's fetch will place it, audited again on those bytes, and the directory's records name them
-        rewritten = same_bytes(out_dir, keys, misses, repo, canonical)
-        if rewritten:
-            arc = (audit or (lambda d, t, m, f, fl: run_audit(d, t, m, f, fl, repo, env, prefix)))(
-                out_dir, target, mode, rewritten, keys.flags)
-            if arc != 0:
-                say("%s %s: REFUSING: %d libraries compiled here do not pass the build's audits on the bytes that would "
-                    "ship (tools/ops/capi_split.py audit, printed above)" % (target, mode, len(rewritten)))
-                return 6
-            # (the key record is removed before it is written again: when it cannot be written the directory has none,
-            # which only makes it not reusable, as before)
-            (record or write_unit_keys)(out_dir, keys, repo, env)
-            if (columns or write_columns)(out_dir, repo, env) != 0:
-                say("%s %s: REFUSING: columns.json could not be written for the placed bytes (tools/ops/capi_wheel.py "
-                    "columns)" % (target, mode))
-                return 1
     say("%s %s: libraries %d: fetched %d (%.1f MB, %.0f s), built %d (%.0f s%s), put: %s (%.0f s); keys %.0f s; "
         "total %.0f s" % (target, mode, len(keys.names), len(hits), sum(h["bytes"] for h in hits.values()) / 1e6,
                           t_fetch, len(misses), t_build, ": " + ",".join(misses) if misses else "", put_summary(said),

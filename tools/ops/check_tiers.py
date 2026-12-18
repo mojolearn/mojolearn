@@ -1008,18 +1008,21 @@ def run_claiming(cmd: list[str], repo: Path, env: dict[str, str], need_kb: dict[
 #: adapters could not link or load ("libKGENCompilerRTShared.so ... not found"; glibc ignores the loading program's
 #: DT_RPATH for a library that has a DT_RUNPATH: tools/ops/host_math.py `_ensure_origin_elf`). The job's COPY of the
 #: store is repointed at this checkout's runtime directory; the store's bytes are not changed (their keys stand).
-#: FORCE (lane w506, 2026-12-18; argv[3] == "force"). LIEF does not patch the path in place: `binary.write` writes the
+#: IN PLACE FIRST (lane w506, 2026-12-18; `repoint_in_place`). LIEF does not patch the path: `binary.write` writes the
 #: whole file again in its own layout. So a library shipped by the job that COMPILED it (never rewritten) and the same
-#: stored library shipped by a later job that FETCHED it (rewritten here) were different bytes: measured on the 0.9.1
-#: release builds of 52e3809cde and a0bed0ba0e, 17 libraries of unchanged keys shipped other bytes (the cluster unit
-#: of sm_80 fast: same size, same recorded code digest, 2.8 million bytes moved), while a unit fetched in both builds
-#: differed in the 10 random characters of the job's directory name only. With "force" a library that names a runtime
-#: directory of this form is written by LIEF even when the path is already this checkout's, so a library compiled here
-#: gets the layout a later fetch gives it (tools/ops/unit_store.py THE SAME BYTES WHETHER COMPILED OR FETCHED).
+#: stored library shipped by a later job that FETCHED it (rewritten by LIEF) were different bytes: measured on the
+#: 0.9.1 release builds of 52e3809cde and a0bed0ba0e, 17 libraries of unchanged store keys shipped other bytes (the
+#: cluster unit of sm_80 fast: same size, same recorded code digest, 2.8 million bytes moved), and every content key
+#: over the shipped bytes moved with no source change. A job's worktree is `<home>/wt/<job tag>` and every job tag has
+#: the same length, so the new runtime directory is as long as the old one: its characters are written over the old
+#: ones in the dynamic string table and NOTHING ELSE in the file changes. A fetched library is then the compiled bytes
+#: but for the characters of that one path, and the wheel pack overwrites exactly that string with `$ORIGIN`
+#: (tools/ops/capi_wheel.py relocate: strip, then patchelf, which writes a shorter path over the old one in place): the
+#: SAME shipped bytes whether a library was compiled in the job or fetched, by construction. Only a path of another
+#: length (a pod whose home differs from the builder's) still goes through LIEF, and that is said loudly.
 _REPOINT = r"""
 import sys, lief
 new, path = sys.argv[1], sys.argv[2]
-force = len(sys.argv) > 3 and sys.argv[3] == "force"
 SUFFIX = "/.pixi/envs/default/lib"
 binary = lief.parse(path)
 changed = 0
@@ -1033,25 +1036,78 @@ if binary is not None and isinstance(binary, lief.ELF.Binary):
             if want != paths:
                 entry.paths = want
                 changed = 1
-            elif force and any(p.endswith(SUFFIX) for p in paths):
-                entry.paths = want   # the same paths, set again: the file a later fetch would rewrite is rewritten now
-                changed = 1
     if changed:
         binary.write(path)
 print(changed)
 """
+#: the end of the runtime directory the Mojo compiler writes into a library (the `_REPOINT` script's SUFFIX)
+RUNTIME_SUFFIX = "/.pixi/envs/default/lib"
 
 
-def repoint_runtime(out: Path, repo: Path, force: bool = False) -> list[str]:
+def repoint_in_place(path, runtime: str) -> str:
+    """The runtime directory of the ELF library PATH set to RUNTIME by writing the new characters over the old ones,
+    when both are the same length (the note above `_REPOINT`): "1" written, "0" nothing to change (no runtime directory
+    of this form, or already RUNTIME), "layout" when a path of another length would be needed (nothing is written: the
+    caller uses LIEF), "not ELF64" for another file. Reads the section headers as tools/ops/capi_wheel.py elf_dynamic
+    does: the dynamic section, its string table, each DT_RUNPATH / DT_RPATH string (a colon list). The file is written
+    through a temporary name beside it."""
+    import struct
+    path = Path(path)
+    data = bytearray(path.read_bytes())
+    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        return "not ELF64"
+    e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
+    e_shentsize, e_shnum = struct.unpack_from("<HH", data, 0x3A)
+    secs = []
+    for i in range(e_shnum):
+        (_n, sh_type, _f, _a, sh_offset, sh_size, sh_link, _i, _al, _es) = struct.unpack_from(
+            "<IIQQQQIIQQ", data, e_shoff + i * e_shentsize)
+        secs.append((sh_type, sh_offset, sh_size, sh_link))
+    dyn = [s for s in secs if s[0] == 6]   # SHT_DYNAMIC
+    if not dyn:
+        return "0"
+    _t, off, size, link = dyn[0]
+    str_off, str_size = secs[link][1], secs[link][2]
+    changed = False
+    done = set()
+    for i in range(size // 16):
+        tag, val = struct.unpack_from("<qQ", data, off + i * 16)
+        if tag == 0:   # DT_NULL
+            break
+        if tag not in (15, 29) or val in done:   # DT_RPATH, DT_RUNPATH
+            continue
+        done.add(val)
+        start = str_off + val
+        end = data.index(b"\0", start, str_off + str_size)
+        old = bytes(data[start:end]).decode("utf-8", "surrogateescape")
+        new = ":".join(runtime if p.endswith(RUNTIME_SUFFIX) and p != runtime else p for p in old.split(":"))
+        if new == old:
+            continue
+        raw = new.encode("utf-8", "surrogateescape")
+        if len(raw) != end - start:
+            return "layout"
+        data[start:end] = raw
+        changed = True
+    if not changed:
+        return "0"
+    tmp = path.with_name(".%s.%d.repoint" % (path.name, os.getpid()))
+    tmp.write_bytes(bytes(data))
+    shutil.copymode(path, tmp)
+    os.replace(tmp, path)
+    return "1"
+
+
+def repoint_runtime(out: Path, repo: Path) -> list[str]:
     """Point the copied libraries' runtime search path at this checkout's Mojo runtime (module note above `_REPOINT`).
-    Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). One LIEF process per library,
-    side by side on a thread pool sized from the allocation's cores (each is one parse and one write of a 2 to 40 MB
-    file; separate processes, because Python 3.14's default process pool cannot run a `-c` script's functions).
-    A missing LIEF Python is said and the libraries are left as built; a library that fails is named.
-    Returns the file names NOT repointed (every library when this checkout has no runtime directory or no LIEF Python):
-    tools/ops/unit_store.py fetch treats each as a miss and builds it (audit w101a-unit-store); cmd_lib below keeps its
-    old behaviour (said, not refused). FORCE (lane w506; the note above `_REPOINT`): each library that names a runtime
-    directory is written by LIEF also when it already names this checkout's (tools/ops/unit_store.py same_bytes)."""
+    Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). IN PLACE where the new directory
+    is as long as the old one (`repoint_in_place`: the file's layout is untouched, so the bytes that ship are the
+    compiling job's); only the others go through LIEF, one process per library (each is one parse and one write of a 2
+    to 40 MB file; separate processes, because Python 3.14's default process pool cannot run a `-c` script's functions),
+    and are named in a loud line: their layout changes. All of it side by side on a thread pool sized from the
+    allocation's cores. A missing LIEF Python is said only when a library needs it; a library that fails is named.
+    Returns the file names NOT repointed (every library when this checkout has no runtime directory; the libraries that
+    needed LIEF when there is no LIEF Python): tools/ops/unit_store.py fetch treats each as a miss and builds it (audit
+    w101a-unit-store); cmd_lib below keeps its old behaviour (said, not refused)."""
     if not sys.platform.startswith("linux"):
         return []
     import concurrent.futures
@@ -1061,27 +1117,43 @@ def repoint_runtime(out: Path, repo: Path, force: bool = False) -> list[str]:
         return []
     if not runtime.is_dir():
         return [Path(p).name for p in libs]
-    found = subprocess.run([sys.executable, str(repo / "tools" / "ops" / "host_math.py"), "require"],
-                           cwd=repo, capture_output=True, text=True)
-    python = found.stdout.strip().splitlines()[-1] if found.returncode == 0 and found.stdout.strip() else ""
-    if not python:
-        print("check_tiers lib: WARNING: no Python with LIEF (tools/ops/host_math.py require): the copied libraries "
-              "keep the runtime directory of the job that built them")
-        return [Path(p).name for p in libs]
-
-    def one(path: str) -> tuple[str, str]:
-        done = subprocess.run([python, "-c", _REPOINT, str(runtime), path, *(["force"] if force else [])],
-                              capture_output=True, text=True)
-        return path, (done.stdout.strip() if done.returncode == 0 else "failed: " + done.stderr.strip()[-200:])
-
     workers = max(1, min(len(libs), len(os.sched_getaffinity(0))))
+
+    def in_place(path: str) -> tuple[str, str]:
+        try:
+            return path, repoint_in_place(path, str(runtime))
+        except (OSError, ValueError, IndexError, struct_error) as exc:
+            return path, "layout"   # (a file this reader cannot follow: LIEF reads it, or names it failed)
+    from struct import error as struct_error
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(one, libs))
-    failed = [f"{Path(path).name}: {said}" for path, said in results if said not in ("0", "1")]
-    print("check_tiers lib: runtime directory repointed in %d of %d copied libraries (%s)%s"
-          % (sum(said == "1" for _, said in results), len(results), runtime,
+        results = dict(pool.map(in_place, libs))
+    rewrite = sorted(p for p, said in results.items() if said not in ("0", "1"))
+    if rewrite:
+        found = subprocess.run([sys.executable, str(repo / "tools" / "ops" / "host_math.py"), "require"],
+                               cwd=repo, capture_output=True, text=True)
+        python = found.stdout.strip().splitlines()[-1] if found.returncode == 0 and found.stdout.strip() else ""
+        if not python:
+            print("check_tiers lib: WARNING: no Python with LIEF (tools/ops/host_math.py require): %d copied libraries "
+                  "keep the runtime directory of the job that built them" % len(rewrite))
+            return [Path(p).name for p in rewrite]
+
+        def one(path: str) -> tuple[str, str]:
+            done = subprocess.run([python, "-c", _REPOINT, str(runtime), path], capture_output=True, text=True)
+            return path, (done.stdout.strip() if done.returncode == 0 else "failed: " + done.stderr.strip()[-200:])
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            results.update(dict(pool.map(one, rewrite)))
+        written = [Path(p).name for p in rewrite if results[p] == "1"]
+        if written:
+            print("check_tiers lib: LAYOUT REWRITTEN in %d copied libraries (their builder's runtime directory has "
+                  "another length than %s, so LIEF wrote the files again): these are not the bytes the job that "
+                  "compiled them had, and a wheel packed from them ships other bytes: %s"
+                  % (len(written), runtime, ", ".join(written[:8]) + (", ..." if len(written) > 8 else "")))
+    failed = [f"{Path(path).name}: {said}" for path, said in sorted(results.items()) if said not in ("0", "1")]
+    print("check_tiers lib: runtime directory repointed in %d of %d copied libraries (%s; %d in place)%s"
+          % (sum(said == "1" for said in results.values()), len(results), runtime,
+             sum(said == "1" for p, said in results.items() if p not in rewrite),
              "; FAILED " + "; ".join(failed) if failed else ""))
-    return [Path(path).name for path, said in results if said not in ("0", "1")]
+    return [Path(path).name for path, said in sorted(results.items()) if said not in ("0", "1")]
 
 
 def early_claim(store: Path, given: Path | None):

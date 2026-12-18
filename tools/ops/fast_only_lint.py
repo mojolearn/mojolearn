@@ -790,6 +790,25 @@ class Lint:
         """(refusals, notes, imports of marked files read): each (file, line, text), sorted."""
         refuse: list[tuple[str, int, str]] = []
         notes: list[tuple[str, int, str]] = []
+        # WHICH MARKED FILES A REFUSAL CONCERNS (lane w506, 2026-12-18; `key_skip`). One refusal anywhere in the tree used
+        # to put EVERY marked file back into every identical key, so a single live import in one family made every
+        # fast-only edit of every other family rebuild and re-verify `identical`. Each refusal now names the marked
+        # files it says something about (`unsafe`: marked file -> the refusal), and a marked file that another marked
+        # file imports is unsafe when its importer is (`marked_edges`: no site is checked between two marked files).
+        # A refusal that cannot be read down to a file (an import line the lint cannot read, a one-line import) concerns
+        # every marked file whose name the line or the file mentions. Only the marked files no refusal concerns are left
+        # out of the identical keys
+        unsafe: dict[str, str] = {}
+        marked_edges: dict[str, set[str]] = {}
+
+        def taint(targets, why):
+            for t in targets:
+                if t in self.marked:
+                    unsafe.setdefault(t, why)
+
+        def named(text):
+            return [m for m in self.marked if m.rsplit("/", 1)[-1][:-5] != "__init__"
+                    and re.search(r"\b%s\b" % re.escape(m.rsplit("/", 1)[-1][:-5]), text)]
         for rel, line in self.misplaced.items():
             refuse.append((rel, line, "a `# fast-only:` line that is not the exact marker as the first line after the "
                                       "SPDX line: this file is not marked"))
@@ -797,10 +816,12 @@ class Lint:
             if rel.rsplit("/", 1)[-1] == "__init__.mojo":
                 refuse.append((rel, marker_line, "a package's __init__.mojo cannot be fast-only: every import of a module "
                                                  "of the package compiles it"))
+                taint([rel], "%s:%d a package's __init__.mojo cannot be fast-only" % (rel, marker_line))
             if "@export" in self.files[rel]:
                 refuse += [(rel, line, "an `@export` in a fast-only file: an exported function may be emitted wherever "
                                        "its file is read")
                            for line, _indent, code in self.lines(rel) if code.startswith("@export")]
+                taint([rel], "%s an `@export` in a fast-only file" % rel)
         stems = sorted({rel.rsplit("/", 1)[-1][:-5] for rel in self.marked} - {"__init__"})
         dotted_marked = sorted(name for name, rel in self.module_file.items() if rel in self.marked)
         mentions = re.compile(r"\b(?:%s)\b" % "|".join(re.escape(s) for s in stems)) if stems else None
@@ -815,25 +836,33 @@ class Lint:
                     if mentions.search(code) and _ONE_LINE.search(_STRINGS.sub('""', code)):
                         refuse.append((rel, line, "an import on one line after a `:` or a `;` that may name a fast-only "
                                                   "module: give it its own line"))
-                refuse += [(rel, line, text) for line, text in self.hidden_ways(rel, dotted_marked)]
+                        taint(named(code), "%s:%d an import on one line that may name it" % (rel, line))
+                hidden = self.hidden_ways(rel, dotted_marked)
+                refuse += [(rel, line, text) for line, text in hidden]
+                if hidden:
+                    # (a way to a marked module this reader cannot follow: every marked file the file names)
+                    taint(named(self.files[rel]), "%s:%d %s" % (rel, hidden[0][0], hidden[0][1][:80]))
             for at, line, indent, module, names in self.imports(rel):
                 targets = [t for t in self.resolve(rel, module, names) if t in self.marked and t != rel]
                 if not targets:
                     continue
                 read += 1
                 if rel in self.marked:
+                    marked_edges.setdefault(rel, set()).update(targets)
                     for target in targets:
                         back = [ln for _a, ln, _i, mod, nms in self.imports(target)
                                 if rel in self.resolve(target, mod, nms)]
                         if back and (target not in self.marked or rel < target):
                             refuse.append((rel, line, "imports %s, which imports it back (%s:%d): a cycle"
                                            % (target, target, back[0])))
+                            taint([rel, target], "%s:%d a cycle with %s" % (rel, line, target))
                     continue
                 if not self.staged and is_check_program(rel):
                     continue
                 why = self.site_problem(rel, at, indent)
                 if why:
                     refuse.append((rel, line, "import of the fast-only %s: %s" % (", ".join(targets), why)))
+                    taint(targets, "%s:%d imports it where an identical build may read it" % (rel, line))
             if rel in self.marked:
                 # the module a marked file was cut from importing it back is caught from the marked side
                 for at, line, indent, module, names in self.imports(rel):
@@ -845,6 +874,16 @@ class Lint:
                         if back:
                             refuse.append((rel, line, "imports %s, which imports it back (%s:%d): a cycle; move what "
                                                       "it needs into a shared leaf" % (target, target, back[0])))
+                            taint([rel], "%s:%d a cycle with %s" % (rel, line, target))
+        # a marked file an unsafe marked file imports is read wherever its importer is
+        todo = sorted(unsafe)
+        while todo:
+            here = todo.pop()
+            for nxt in sorted(marked_edges.get(here, ())):
+                if nxt not in unsafe:
+                    unsafe[nxt] = "%s imports it, and that file stays in the identical keys (%s)" % (here, unsafe[here])
+                    todo.append(nxt)
+        self.unsafe = unsafe
         for rel in sorted(self.files):
             if rel.endswith(".mojo") and rel not in self.marked and rel not in self.misplaced and _fast_named(rel):
                 notes.append((rel, 1, "named as a fast file and not marked (shared by design, or to be marked)"))
@@ -897,16 +936,21 @@ def staged_files(tree: Path) -> dict[str, str]:
 
 def key_skip(tree: Path) -> tuple[frozenset, list[str]]:
     """(the marked files of the staged `tree` an identical library's key may leave out, the lint's refusals there).
-    The files are tree-relative. One refusal and the set is empty: a reuse must never hide a real difference, so the
-    key leaves a marked file out only when this tree's every import of every marked file is shown dead (rule (c)
-    off: every staged file is compiled into a shipped library)."""
+    The files are tree-relative. A reuse must never hide a real difference, so the key leaves a marked file out only
+    when every import of THAT file in this tree is shown dead (rule (c) off: every staged file is compiled into a
+    shipped library). PER FILE (lane w506, 2026-12-18): a refusal puts back into the keys the marked files it concerns
+    (`Lint.run` unsafe: the file a live import names, a marked file with an @export, every marked file a line the lint
+    cannot read may name, and every marked file one of those imports), not every marked file of the tree. Before, one
+    refusal in one family made every fast-only edit of every family move every identical key. A tree that cannot be
+    read leaves nothing out."""
     try:
         files = staged_files(tree)
     except OSError as e:
         return frozenset(), ["a staged file could not be read: %s" % e]
-    refuse, _notes, marked, _read_count = lint_files(files, staged=True)
+    lint = Lint(files, staged=True)
+    refuse, _notes, _read_count = lint.run()
     lines = ["%s:%d %s" % r for r in refuse]
-    return (frozenset() if lines else frozenset(marked)), lines
+    return frozenset(lint.marked) - frozenset(lint.unsafe), lines
 
 
 def conditions_report(files: dict[str, str], staged: bool = False) -> list[str]:

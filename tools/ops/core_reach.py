@@ -318,11 +318,20 @@ def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers:
     leave them out, the closures returned hold every file."""
     tree = Path(tree).resolve()
     adj = adj if adj is not None else import_graph(tree, [r for _, r in roots], workers)
-    ours = dict(pool_map(_closure_only, roots, adj, {}, workers))
-    theirs = key_walk(tree, roots, workers)
+    skip = frozenset(skip)
+    # (lane w506, 2026-12-18) WHAT ONLY A FAST-ONLY FILE IMPORTS IS IN NO IDENTICAL KEY: both walks are made a second
+    # way, not following the imports of a file of `skip` (capi_split.closure SKIP; here the same cut of the graph), and
+    # the keys and the seams are made of those. An identical build takes no code from a fast-only file, so none from a
+    # file only it reaches; before, such a file stayed in the key and a fast-only edit of it rebuilt `identical`. A
+    # file an unskipped file also imports is still reached. The closures RETURNED hold every file, as before
+    cut = {f: (() if f in skip else deps) for f, deps in adj.items()} if skip else adj
+    ours = dict(pool_map(_closure_only, roots, cut, {}, workers))
+    every_walk, cut_walk = capi_split.closures(tree, roots, workers, skip, both=True)
+    theirs = {name: {p.relative_to(tree).as_posix() for p in order} for name, (order, _missing) in every_walk.items()}
+    keyed = {name: {p.relative_to(tree).as_posix() for p in order} for name, (order, _missing) in cut_walk.items()}
     # the seams read the closures of this one walk (was: a second walk of every root, every file parsed again)
-    seams = capi_split.seam_digests(tree, roots, workers, skip, walked=theirs)
-    files = {name: (set(ours[name]) | theirs[name]) - set(skip) for name, _ in roots}
+    seams = capi_split.seam_digests(tree, roots, workers, skip, walked=keyed)
+    files = {name: (set(ours[name]) | keyed[name]) - skip for name, _ in roots}
     every = sorted(set().union(*files.values())) if files else []
 
     def digest(rel):

@@ -539,7 +539,7 @@ def compile_error_lines(log, most=12):
     return found[:most] or ["no error line in its log (stopped or out of memory?)"]
 
 
-def closure(tree, rel, parsed=None):
+def closure(tree, rel, parsed=None, skip=()):
     """The staged modules `rel` reaches, read as `stage` stages them (tools/ops/stage.py `sources`: tools/bincache.py
     parse_imports and resolve, and every package initializer above each file), and every import it could not find
     (`(file, module)`).
@@ -550,9 +550,15 @@ def closure(tree, rel, parsed=None):
     THE SEAMS digested less than a library compiles: an edit of such a file moved no key, the one defect a reuse key must
     not have. One directory listing per directory per walk (`listings`).
     PARSED: {staged path: its `_file_step`} shared by the walks of one tree that does not change under them (`closures`):
-    a file in it is not read again, a file not in it is read and added. The walk's order and answer are the same."""
+    a file in it is not read again, a file not in it is read and added. The walk's order and answer are the same.
+    SKIP (lane w506, 2026-12-18; `identical_key_skip`): tree-relative files whose own imports are NOT followed. The
+    file itself is still in the answer (its caller leaves it out of the key), but a file reached ONLY through it is
+    not: an identical build takes no code from a fast-only file, so it takes none from what only that file imports.
+    Before, such a file stayed in every identical key, and a fast-only edit of it rebuilt and re-verified `identical`.
+    A file another, unskipped file also imports is reached through that one and stays."""
     tree = Path(tree)
     listings = {}
+    skip = frozenset(skip)
     seen, order, missing = {tree / rel}, [tree / rel], []
     at = 0
     while at < len(order):
@@ -564,6 +570,8 @@ def closure(tree, rel, parsed=None):
             if parsed is not None:
                 parsed[here] = step
         found, lost = step
+        if skip and here.is_relative_to(tree) and here.relative_to(tree).as_posix() in skip:
+            continue
         missing += lost
         for nxt in found:
             if nxt not in seen and nxt.is_relative_to(tree):
@@ -582,8 +590,11 @@ def _file_steps(tree, paths):
     return [(p, _file_step(tree, p, listings)) for p in paths]
 
 
-def closures(tree, roots, workers):
+def closures(tree, roots, workers, skip=(), both=False):
     """{name: closure(tree, rel)} of every (name, rel) of ROOTS, each staged file read and parsed ONCE for all of them.
+    SKIP: `closure`'s (the files whose imports are not followed). BOTH: return (the closures with nothing skipped, the
+    closures with SKIP) from the one parse (tools/ops/core_reach.py tree_facts gives its callers the first and keys the
+    second).
     WHERE THE KEYS' TIME WENT (2026-12-16, box job of 32 cores: `verdict_table.py keys` 260 s at one core): every root's
     `closure` read and parsed every file it reaches again, and one job asked for the front and 29 units three times over
     one staging each (verify_keys; core_reach.key_walk and seam_digests in tree_facts): the core's files, which every
@@ -613,7 +624,10 @@ def closures(tree, roots, workers):
     finally:
         if pool is not None:
             pool.shutdown()
-    return {name: closure(tree, rel, parsed) for name, rel in roots}
+    cut = {name: closure(tree, rel, parsed, skip) for name, rel in roots}
+    if both:
+        return ({name: closure(tree, rel, parsed) for name, rel in roots} if skip else cut), cut
+    return cut
 
 
 def file_digests(tree, rels, workers):
@@ -659,8 +673,12 @@ def identical_key_skip(tree, mode, flags):
     flags do not say identical, or when they carry any define but IDENTICAL_DEFINES: an A/B or fast-rows define
     (MOJOLEARN_MODE_FAST_ROWS) can open a branch the lint's table calls closed. When in doubt the key holds the file.
 
-    What still moves an identical key on a fast-only edit: the files reached only through a marked file are kept (an
-    edit of one, or a new import in a marked file, rebuilds), and so is the shared file that holds the branch. A marked
+    What a fast-only edit can still move (lane w506, 2026-12-18, closed two of the three): the shared file that holds
+    the branch stays in the key, because an identical build compiles it (AGENTS.md "A `fast` fix that must touch shared
+    code separates the two there": the seam is a whole routine in a gate file, so a later fast fix edits only marked
+    files). A file reached ONLY through a marked file is no longer in the key (`closure` SKIP: the walk does not follow
+    a marked file's imports). A lint refusal puts back only the marked files it concerns (fast_only_lint.key_skip), not
+    every marked file of the tree; the line on stderr names how many stay. A marked
     file that no longer parses breaks the identical compile though no key moved: the `fast` build of the same commit
     fails on it too, and every job that ships builds both modes."""
     if mode != "identical":
@@ -676,8 +694,9 @@ def identical_key_skip(tree, mode, flags):
     import fast_only_lint  # tools/ops
     skip, problems = fast_only_lint.key_skip(Path(tree))
     if problems:
-        print("capi_split: fast-only files stay in the identical keys: tools/ops/fast_only_lint.py refuses %d (first: %s)"
-              % (len(problems), problems[0]), file=sys.stderr)
+        print("capi_split: FAST-ONLY FILES STAY IN THE IDENTICAL KEYS: tools/ops/fast_only_lint.py refuses %d (first: %s); "
+              "the marked files those refusals concern are keyed, so a fast-only edit of one of them rebuilds `identical`; "
+              "%d marked files are still left out" % (len(problems), problems[0], len(skip)), file=sys.stderr)
     return skip
 
 
@@ -694,7 +713,7 @@ def seam_digests(tree, roots, workers, skip=(), walked=None):
     skip = frozenset(skip)
     if walked is None:
         walked = {name: {p.relative_to(tree).as_posix() for p in order}
-                  for name, (order, _missing) in closures(tree, roots, workers).items()}
+                  for name, (order, _missing) in closures(tree, roots, workers, skip).items()}
     rels = {name: set(walked[name]) - skip for name in names}
     shared = {name: sorted(rels[name] & rels["front"]) for name in names if name != "front"}
     digest = file_digests(tree, [p for paths in shared.values() for p in paths], workers)
@@ -1166,6 +1185,56 @@ def linked(path):
     return subprocess.run(tool + [str(path)], capture_output=True, text=True).stdout
 
 
+def stage_directory(target, mode):
+    """THE STAGING DIRECTORY OF A BUILD IS THE SAME EVERY TIME (lane w506, 2026-12-18; Andrew: "we should take time
+    stamps out of file path and link ids other code signatures that change"). Returns (the directory, its lock file or
+    None).
+
+    Measured on two Mac builds of one source (0.9.1, commits a63afc61a6 and a0bed0ba0e): 28 of 29 unit libraries were
+    byte-identical and the front library differed in 133 bytes. The Mojo compiler writes the ABSOLUTE path of the
+    staged root it compiles into the front (`<stage>/capi/mojolearn_core_capi.mojo`, in a bounds-check message, and a
+    symbol named from that string's hash), and the stage was `tempfile.mkdtemp`: a new random name every build. The
+    link's UUID is a hash of the file and the ad hoc signature hashes its pages, so both moved with those bytes. With
+    one fixed directory per (target, mode) the path is the same in every build of a column, on this machine and on
+    every box whose temporary directory is the same (/tmp on Linux), and so are the UUID and the signature: a front
+    linked again from unchanged inputs is the same bytes (tools/ops/unit_store.py THE ALARM reports it when not).
+    $MOJOLEARN_STAGE_HOME names another home for it.
+
+    One build at a time per (target, mode): the lock file holds the builder's process id. A second build of the same
+    column on the machine while the first lives does not wait (the cores are not left idle): it stages in a random
+    directory as before and says, loudly, that the front it links is not reproducible (the store keeps one front per
+    key, so only the first one stored ships). A lock whose process is gone is taken over and its directory emptied."""
+    home = Path(os.environ.get("MOJOLEARN_STAGE_HOME") or tempfile.gettempdir()) / "mojolearn-capi-split"
+    name = "%s_%s" % (target, mode)
+    tree, lock = home / name, home / (name + ".pid")
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        for _attempt in (1, 2):
+            try:
+                fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            except FileExistsError:
+                try:
+                    owner = int(lock.read_text().strip() or "0")
+                    os.kill(owner, 0)
+                    alive = owner > 0
+                except (OSError, ValueError):
+                    alive = False
+                if alive:
+                    break
+                lock.unlink(missing_ok=True)   # (its builder is gone: taken over)
+                continue
+            with os.fdopen(fd, "w") as fh:
+                fh.write("%d\n" % os.getpid())
+            shutil.rmtree(tree, ignore_errors=True)
+            return tree, lock
+    except OSError as exc:
+        print("capi_split: the fixed staging directory %s could not be taken (%s)" % (tree, exc), flush=True)
+    print("capi_split: NOT REPRODUCIBLE: another build of %s %s holds %s, so this one stages in a random directory and "
+          "the front it links embeds that name (its bytes differ from any other build's)" % (target, mode, tree),
+          flush=True)
+    return Path(tempfile.mkdtemp(prefix="capi_split_")), None
+
+
 def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
     """One unit's compile: (exit code, seconds, peak GiB or -1, the compiler's account). The peak is the compiler's
     maximum resident set and the account its own real, user and system seconds (GNU time on Linux; the BSD time -l
@@ -1198,7 +1267,11 @@ def build(m, args):
     suffix = library_suffix(args.target, args.mode)
     out_dir = Path(args.out_dir or (REPO / "build" / "capi_split" / ("%s_%s" % (args.target, args.mode)))).resolve()
     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
-    tree = Path(args.keep_stage).resolve() if args.keep_stage else Path(tempfile.mkdtemp(prefix="capi_split_"))
+    stage_lock = None
+    if args.keep_stage:
+        tree = Path(args.keep_stage).resolve()
+    else:
+        tree, stage_lock = stage_directory(args.target, args.mode)
     tree.mkdir(parents=True, exist_ok=True)
     # THE BUILT BYTES (tools/ops/built_bytes.py): the paths this build can write into its libraries (this staging
     # directory, the checkout, the toolchain's environment), read as fixed words by each library's `code_sha256` below
@@ -1426,6 +1499,8 @@ def build(m, args):
     finally:
         if not args.keep_stage:
             shutil.rmtree(tree, ignore_errors=True)
+            if stage_lock is not None:
+                stage_lock.unlink(missing_ok=True)
     # the record and the checks (serial: one nm per library)
     status = 0
     front_name = "libmojolearn_core" + suffix
@@ -1979,8 +2054,10 @@ def verify_keys(m, target, mode, flags=None):
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
         front_skip = KEY_FRONT_SKIP + ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ())
         fast_only = identical_key_skip(tree, mode, flags)
+        # (lane w506) walked without following a fast-only file's imports: what only such a file reaches is in no
+        # identical key, as the file itself is not (`closure` SKIP)
         rels_of = {name: sorted(p.relative_to(tree).as_posix() for p in order)
-                   for name, (order, _missing) in closures(tree, roots, workers).items()}
+                   for name, (order, _missing) in closures(tree, roots, workers, fast_only).items()}
         digests = file_digests(tree, [p for rels in rels_of.values() for p in rels], workers)
         both = {name: (rels_of[name], _closure_digest(tree, root, fast_only | set(front_skip if name == "front" else ()),
                                                       rels_of[name], digests))

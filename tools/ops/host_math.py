@@ -616,8 +616,15 @@ def build_helper(directory, cc=None):
     try:
         subprocess.run(args + [str(SOURCE), "-o", str(temporary)], check=True)
         if darwin:
-            subprocess.run(["codesign", "--force", "--sign", "-", str(temporary)], check=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            # A FIXED SIGNING IDENTIFIER (lane w506, 2026-12-18). Without one, codesign takes the identifier from the
+            # file's name, and the file is signed under its temporary name, which holds this process's id: two builds
+            # of the same source differed in those digits (measured on the 0.9.1 Mac builds: 5 bytes). The three
+            # library sets of a Mac build share one directory and each build writes this helper again, so the keys of
+            # a set built earlier named bytes that were gone, the wheel pack found their chain broken and shipped the
+            # Metal `identical` library WITHOUT its keys (tools/ops/capi_wheel.py write_shipped_keys; no file for it in
+            # dist/macos/unit-keys of any 0.9.1 pack). Signed under one name, the helper is the same bytes each time
+            subprocess.run(["codesign", "--force", "--sign", "-", "--identifier", "libMojolearnMath", str(temporary)],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         os.replace(temporary, output)
     finally:
         if temporary.exists():

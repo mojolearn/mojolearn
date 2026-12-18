@@ -588,127 +588,6 @@ def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_cap
         assert word in finish, word
 
 
-# ---- THE SAME BYTES WHETHER COMPILED OR FETCHED (lane w506; unit_store.same_bytes)
-
-def _lief(directory, repo):
-    """LIEF's rewrite as the 0.9.1 builds showed it: the whole file written again in another layout (here: a prefix),
-    with the runtime directory of this checkout. A file already rewritten is the same bytes again."""
-    for p in Path(directory).iterdir():
-        body = p.read_bytes().replace(b"/root/builder/", b"/root/this-checkout/")
-        p.write_bytes(body if body.startswith(b"LIEF:") else b"LIEF:" + body)
-
-
-class Ship:
-    """The seams of a directory that ships: the audit and the columns.json writer recorded."""
-
-    def __init__(self, audit_rc=0):
-        self.audited, self.columns, self.audit_rc = [], 0, audit_rc
-
-    def audit(self, out_dir, target, mode, files, flags):
-        self.audited.append(sorted(files))
-        return self.audit_rc
-
-    def write_columns(self, out_dir, repo, env):
-        self.columns += 1
-        return 0
-
-
-def _ship(out, stores, keys, ship, hooks=None, canonical=_lief, **kw):
-    hooks = hooks or Hooks()
-    hooks.repoint = _lief   # a fetch rewrites the file as LIEF does
-    return _assemble(out, stores, keys, hooks=hooks, audit_fetched=True, audit=ship.audit, canonical=canonical,
-                     columns=ship.write_columns, **kw)
-
-
-def test_a_library_compiled_in_a_shipping_directory_ships_the_bytes_a_later_fetch_ships(tmp_path):
-    store = us.DirStore(tmp_path / "store")
-    keys = _keys()
-    a, b = tmp_path / "a", tmp_path / "b"
-    ship_a, ship_b = Ship(), Ship()
-    rc, build_a, hooks_a = _ship(a, [store], keys, ship_a)
-    assert rc == 0 and [plan for _cmd, plan in build_a.calls] == ["all"]
-    rc, build_b, _ = _ship(b, [store], keys, ship_b)
-    assert rc == 0 and build_b.calls == []   # the second job compiles nothing
-    files = [keys.fields[n]["file"] for n in keys.names]
-    for f in files:
-        # the job that compiled a library and the job that fetched it ship the same bytes (their only difference before
-        # the wheel pack is the job's own directory name, which this stub writes alike)
-        assert (a / f).read_bytes() == (b / f).read_bytes() and (a / f).read_bytes().startswith(b"LIEF:")
-    for n in keys.names:
-        # the store holds each library as compiled, never the placed bytes
-        stored = store.home(keys.key[n], keys.fields[n]) / keys.fields[n]["file"]
-        assert not stored.read_bytes().startswith(b"LIEF:")
-    # the compiling job audited the placed bytes again, wrote its key record for them and columns.json
-    assert ship_a.audited == [sorted(files)] and ship_a.columns == 1 and hooks_a.recorded == 1
-    front = us.front_file(TARGET, MODE)
-    rows, fronts = us.read_units(a)
-    assert fronts[front]["sha256"] == _sha(a / front)
-    assert all(r["sha256"] == _sha(a / r["file"]) for r in rows) and len(rows) == 2
-    assert us.present_libraries(a, keys, keys.names, front_recorded=True)[1] == []
-    # nothing puts the placed bytes back under the key the compiled bytes hold
-    assert all(v == ["fetched"] for v in us.put([store], keys, a, keys.names).values())
-
-
-def test_only_what_this_job_compiled_is_rewritten_and_a_directory_that_does_not_ship_is_left_as_compiled(tmp_path):
-    store = us.DirStore(tmp_path / "store")
-    keys = _keys()
-    ship = Ship()
-    _ship(tmp_path / "a", [store], keys, ship)
-    # one unit's key moves: the next shipping job fetches two libraries and compiles one
-    keys2 = _keys(build={"front": "a" * 64, "alpha": "b" * 64, "beta": "d" * 64})
-    ship2 = Ship()
-    out = tmp_path / "b"
-    rc, build, _ = _ship(out, [store], keys2, ship2)
-    assert rc == 0 and [plan for _cmd, plan in build.calls] == ["beta"]
-    beta = keys2.fields["beta"]["file"]
-    # the fetched ones are audited as placed from a store, the compiled one after its rewrite
-    assert sorted(keys2.fields[n]["file"] for n in ("front", "alpha")) in ship2.audited and [beta] in ship2.audited
-    assert (out / beta).read_bytes().startswith(b"LIEF:")
-    # a directory that does not ship (a check job's library): compiled libraries stay as the compiler wrote them
-    plain = tmp_path / "c"
-    rc, _build, _hooks = _assemble(plain, [us.DirStore(tmp_path / "other")], keys, canonical=_lief)
-    assert rc == 0
-    assert all(not (plain / keys.fields[n]["file"]).read_bytes().startswith(b"LIEF:") for n in keys.names)
-
-
-def test_a_library_that_cannot_be_rewritten_ships_as_compiled_and_is_said_and_a_red_audit_refuses(tmp_path, capsys):
-    keys = _keys()
-    front = us.front_file(TARGET, MODE)
-
-    def partly(directory, repo):
-        _lief(directory, repo)
-        (Path(directory) / front).write_bytes((Path(directory) / front).read_bytes()[len(b"LIEF:"):])
-        return [front]   # (as check_tiers.repoint_runtime names what it could not write)
-
-    ship = Ship()
-    out = tmp_path / "a"
-    rc, _build, _hooks = _ship(out, [us.DirStore(tmp_path / "store")], keys, ship, canonical=partly)
-    assert rc == 0
-    said = capsys.readouterr().out
-    assert "front %s ships as compiled (its runtime directory could not be rewritten)" % keys.key["front"][:12] in said
-    assert not (out / front).read_bytes().startswith(b"LIEF:")
-    assert ship.audited == [sorted(keys.fields[n]["file"] for n in ("alpha", "beta"))]
-    _rows, fronts = us.read_units(out)
-    assert fronts[front]["sha256"] == _sha(out / front)   # its record still names its bytes
-    # the placed bytes fail the build's audits: the assembly is red, by its message
-    rc, _build, _hooks = _ship(tmp_path / "r", [us.DirStore(tmp_path / "store2")], keys, Ship(audit_rc=1))
-    assert rc == 6
-    assert "libraries compiled here do not pass the build's audits on the bytes that would ship" in capsys.readouterr().out
-
-
-def test_the_forced_rewrite_is_check_tiers_repoint_runtime_with_force(tmp_path, monkeypatch):
-    import check_tiers
-    seen = []
-    monkeypatch.setattr(check_tiers, "repoint_runtime",
-                        lambda d, repo, force=False: seen.append((sorted(p.name for p in Path(d).iterdir()), force)))
-    (tmp_path / "x.so").write_bytes(b"x")
-    assert us._rewrite_runtime(tmp_path, ROOT) is None and seen == [(["x.so"], True)]
-    # the script LIEF runs writes the file under force also when the path is already this checkout's
-    assert 'force = len(sys.argv) > 3 and sys.argv[3] == "force"' in check_tiers._REPOINT
-    assert "elif force and any(p.endswith(SUFFIX) for p in paths):" in check_tiers._REPOINT
-    compile(check_tiers._REPOINT, "repoint", "exec")
-
-
 # ---- THE ALARM (lane w506; unit_store.DirStore.put, REBUILT_LOG): a library built again for a stored key is compared
 
 def test_a_library_built_again_for_a_stored_key_is_compared_and_the_outcome_is_recorded(tmp_path, capsys):
@@ -751,3 +630,61 @@ def test_bytes_differing_counts_positions_and_a_length_difference(tmp_path):
     b.write_bytes(b"abXdeY12")
     assert us.bytes_differing(a, b) == (4, 8)
     assert us.bytes_differing(a, a) == (0, 6)
+
+
+# ---- THE SAME BYTES WHETHER COMPILED OR FETCHED (lane w506; tools/ops/check_tiers.py repoint_in_place)
+
+def _elf(runpath: bytes, body: bytes = b"CODE" * 8) -> bytes:
+    """A minimal ELF64 little-endian image with a dynamic section whose DT_RUNPATH names RUNPATH: the header, a body,
+    the dynamic string table, the dynamic entries, three section headers (null, .dynstr, .dynamic)."""
+    import struct
+    strtab = b"\0libc.so.6\0" + runpath + b"\0"
+    str_off = 64 + len(body)
+    dyn_off = str_off + len(strtab)
+    dyn = struct.pack("<qQ", 1, 1) + struct.pack("<qQ", 29, 11) + struct.pack("<qQ", 0, 0)   # NEEDED, RUNPATH, NULL
+    sh_off = dyn_off + len(dyn)
+
+    def sh(kind, off, size, link):
+        return struct.pack("<IIQQQQIIQQ", 0, kind, 0, 0, off, size, link, 0, 1, 0)
+    header = bytearray(64)
+    header[:6] = b"\x7fELF\x02\x01"
+    struct.pack_into("<Q", header, 0x28, sh_off)
+    struct.pack_into("<HH", header, 0x3A, 64, 3)
+    return bytes(header) + body + strtab + dyn + sh(0, 0, 0, 0) + sh(3, str_off, len(strtab), 0) + sh(6, dyn_off, len(dyn), 1)
+
+
+def test_a_fetched_library_is_the_compiled_bytes_but_for_the_characters_of_its_runtime_directory(tmp_path):
+    """The 0.9.1 defect: a fetched library was written again by LIEF in another layout, so the job that compiled a
+    library and the job that fetched it shipped other bytes. Now the new runtime directory, which is as long as the
+    old one, is written over it in place: the two files differ in those characters and nowhere else, and the wheel
+    pack writes `$ORIGIN` over exactly that string in both."""
+    import check_tiers
+    old = b"/root/cpu-checks/wt/nvc-cpuchk-20261218T132843Z-4391a8/.pixi/envs/default/lib"
+    new = "/root/cpu-checks/wt/nvc-cpuchk-20261218T183000Z-77aa01/.pixi/envs/default/lib"
+    compiled = _elf(old)
+    lib = tmp_path / "libmojolearn_unit_cluster_sm_80_fast.so"
+    lib.write_bytes(compiled)
+    assert check_tiers.repoint_in_place(lib, new) == "1"
+    fetched = lib.read_bytes()
+    assert len(fetched) == len(compiled) and new.encode() in fetched and old not in fetched
+    differing = [i for i in range(len(compiled)) if compiled[i] != fetched[i]]
+    at = compiled.index(old)
+    assert differing and all(at <= i < at + len(old) for i in differing)     # only inside that one string
+    # what the pack does to both (patchelf writes the shorter `$ORIGIN` over the old path in place): the same bytes
+    def packed(data, path):
+        at = data.index(path)
+        return data[:at] + b"$ORIGIN\0" + b"X" * (len(path) - 8) + data[at + len(path):]
+    assert packed(compiled, old) == packed(fetched, new.encode())
+    # already this checkout's: nothing written
+    assert check_tiers.repoint_in_place(lib, new) == "0" and lib.read_bytes() == fetched
+    # a directory of another length cannot be written in place: nothing is written and the caller is told
+    assert check_tiers.repoint_in_place(lib, "/workspace/other-home/.pixi/envs/default/lib") == "layout"
+    assert lib.read_bytes() == fetched
+    # a colon list keeps its other entries; a file that is not ELF64 is said
+    lib.write_bytes(_elf(old + b":$ORIGIN"))
+    assert check_tiers.repoint_in_place(lib, new) == "1" and (new + ":$ORIGIN").encode() in lib.read_bytes()
+    other = tmp_path / "x.so"
+    other.write_bytes(b"not an elf")
+    assert check_tiers.repoint_in_place(other, new) == "not ELF64"
+    # LIEF stays for a path of another length only, and nothing forces a rewrite any more
+    assert "force" not in check_tiers._REPOINT and not hasattr(us, "same_bytes")
