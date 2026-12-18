@@ -47,7 +47,7 @@
 #             what a board, the paper or a release reads back (the old release gate job pinned its autograd set).
 #   dropped   everything else: binaries, wheels, archives, arrays, models, build trees, source copies; directories
 #             venv*, .venv, *-venv, .pixi, .cache, .mojo_cache, __pycache__, node_modules, site-packages, .git are
-#             not walked; the job's persist json, *.persist.json, ts-urls.tsv and lib-urls.tsv (presigned URLs) never
+#             not walked; the job's persist json, *.persist.json, ts-urls.tsv, lib-urls.tsv and records-urls.tsv (presigned URLs) never
 #             leave.
 # The bundle's persist-bundle.tsv lists every walked file (path, kind, bytes, bytes kept) and persist.log gets one
 # BUNDLE line per upload. `box_persist_run.sh --bundle <dir> <out>` builds the same bundle anywhere (the Mac's
@@ -165,7 +165,7 @@ sha_stdin() { if command -v sha256sum > /dev/null 2>&1; then sha256sum | cut -c1
 # ---------------------------------------------------------------- the results bundle (AGENTS.md "What a run keeps")
 bundle_kind() {  # <relative path> <pinned 0|1> -> secret|pin|log|result|json|drop
     local rel=$1 base=${1##*/}
-    case "$base" in persist.json|*.persist.json|ts-urls.tsv|lib-urls.tsv|curl.*.cfg) echo secret; return ;; esac
+    case "$base" in persist.json|*.persist.json|ts-urls.tsv|lib-urls.tsv|records-urls.tsv|curl.*.cfg) echo secret; return ;; esac
     [ "$2" = 1 ] && { echo pin; return; }
     case "$base" in
         *.log|*.out|*.err|*.nohup|*.stdout|*.stderr|*.log.[0-9]*) echo log ;;
