@@ -436,3 +436,28 @@ fn stub_forms_omitted_cases_are_counted() {
     }
     assert_eq!(OMITTED.len(), 1, "a new omission is named here and counted");
 }
+
+/// Lane w481: a CSR X's `transform_sparse` and `fit_transform_sparse` are each ONE call with no dst and a RESULT
+/// ("out dst=0 result=1" in the stand-in's record), op TRANSFORM and op FIT, answered in CSR form from the RESULT's
+/// parts (the stand-in's canned group "sparse_same"). The fit form had no sparse companion: `fit_transform` sized a
+/// dense dst, which the core refuses for a sparse X.
+#[test]
+fn stub_forms_transform_and_fit_transform_of_a_csr_x() {
+    use mojolearn::{Log1pTransformer, SparseMatrix};
+    let (indptr, indices, values) = ([0i64, 2, 3], [0i64, 2, 1], [1.0f64, 2.0, 3.0]);
+    let x = SparseMatrix::csr(2, 3, &indptr, &indices, Some(&values[..])).unwrap();
+    let mut m = Log1pTransformer::builder().build().unwrap();
+    let fitted = m.fit_transform_sparse(&x, None).unwrap();
+    let check = |what: &str, op: i64, got: &mojolearn::SparseOutput| {
+        let rec = record_last();
+        assert!(rec.starts_with(&format!("member op={op}\n")), "{what}: {rec}");
+        assert_eq!(line(&rec, "out"), "out dst=0 result=1", "{what}: {rec}");
+        assert_eq!((got.rows, got.cols), (2, 3), "{what}");
+        assert_eq!(got.data, vec![0.5, 1.5, 2.5], "{what}");
+        assert_eq!(got.indptr.as_deref(), Some(&[0i64, 2, 3][..]), "{what}");
+        assert_eq!(got.indices.as_deref(), Some(&[0i64, 2, 1][..]), "{what}");
+    };
+    check("fit_transform_sparse", 3, &fitted);
+    let out = m.transform_sparse(&x, None).unwrap();
+    check("transform_sparse", 9, &out);
+}
