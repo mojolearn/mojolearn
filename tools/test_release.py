@@ -2548,16 +2548,31 @@ def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch
     import subprocess
     r = _release(tmp_path, monkeypatch, publish="pypi")
     r.state["commit"] = COMMIT
-    r.repo_git = lambda *a, **k: "e" * 40
-    pushes, refuse = [], []
+    # (audit w505a) the frozen tree's HEAD is NOT what main moves to: a rerun's ensure_tree moves the tree back to the
+    # frozen commit; main goes to the evidence commit the record step's receipt names
+    r.repo_git = lambda *a, **k: COMMIT
+    pushes, refuse, ancestry = [], [], []
 
     def fake_git(*a, check=True):
         if a[:1] == ("push",):
             pushes.append(a)
             if refuse:
                 raise subprocess.CalledProcessError(1, "git", stderr=" ! [rejected] main (non-fast-forward)")
+        if a[:1] == ("ls-remote",):
+            return "%s\trefs/heads/%s" % ("f" * 40, r.freeze_branch)
         return ""
     monkeypatch.setattr(RC, "git", fake_git)
+    real_run = subprocess.run
+    monkeypatch.setattr(RC.subprocess, "run", lambda cmd, *a, **k: ancestry.append(cmd) or argparse.Namespace(
+        returncode=0) if "merge-base" in cmd else real_run(cmd, *a, **k))
+    with pytest.raises(RC.Failed, match="main was NOT moved"):            # no receipt, no remote tip: nothing moves
+        monkeypatch.setattr(RC, "git", lambda *a, check=True: "")
+        r.move_main()
+    monkeypatch.setattr(RC, "git", fake_git)
+    assert r.move_main().startswith("main fast-forwarded to ffffffffffff")   # the freeze branch's tip on origin
+    assert ancestry[-1][-2:] == [COMMIT, "f" * 40]
+    r.state.pop("main_moved")
+    r.state["tags_pushed"] = dict(commit=COMMIT, tag=r.candidate_tag, summary="s", evidence="e" * 40)
     refuse.append(1)
     with pytest.raises(RC.Owed, match=r"main was NOT moved.*non-fast-forward.*never a force push"):
         r.move_main()

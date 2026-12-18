@@ -3264,7 +3264,11 @@ class Release:
         # Retrying record must not write the evidence or create the same tags again.
         receipt = self.state.get("tags_pushed", {})
         if receipt.get("commit") != self.commit or receipt.get("tag") != self.candidate_tag:
-            receipt = dict(commit=self.commit, tag=self.candidate_tag, summary=self.record_and_tag())
+            summary = self.record_and_tag()
+            # (audit w505a) the evidence commit (the frozen tree's HEAD right after record_and_tag committed and pushed
+            # it to the freeze branch): what move_main fast-forwards main to, also on a rerun
+            receipt = dict(commit=self.commit, tag=self.candidate_tag, summary=summary,
+                           evidence=self.repo_git("rev-parse", "HEAD"))
             self.state["tags_pushed"] = receipt
             self.save()
         rc = run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
@@ -3286,7 +3290,19 @@ class Release:
         branch = self.freeze_branch
         if moved.get("commit") == self.commit:
             return "main at %s (the evidence commit of %s)" % (moved.get("to", "?")[:12], branch)
-        tip = self.repo_git("rev-parse", "HEAD")
+        # (audit w505a) THE EVIDENCE COMMIT as the record step made it (its receipt), never the frozen tree's HEAD: a
+        # rerun of the record step after a refused fast-forward runs ensure_tree first, which finds the tree one commit
+        # past the frozen commit and moves it back, so HEAD would have pushed main to the frozen commit WITHOUT the
+        # evidence. A receipt without it (written before) takes the freeze branch's tip on origin. Either way the tip
+        # must descend from the frozen commit
+        tip = (self.state.get("tags_pushed") or {}).get("evidence") or ""
+        if not tip:
+            listed = git("ls-remote", "origin", "refs/heads/" + branch, check=False).split()
+            tip = listed[0] if listed else ""
+        if not re.fullmatch(r"[0-9a-f]{40}", tip) or subprocess.run(
+                ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", self.commit, tip]).returncode != 0:
+            raise Failed("main was NOT moved: the evidence commit of %s (%s) is not known or does not descend from the "
+                         "frozen %s" % (branch, tip[:12] or "none", self.commit[:12]))
         try:
             git("push", "-q", "origin", "%s:refs/heads/main" % tip)
         except subprocess.CalledProcessError as e:
@@ -3304,7 +3320,8 @@ class Release:
         # the steps, at the one fixed directory, written only when the records still pass the ledger
         import release_evidence_set as ES
         # (lane w501) in THE FROZEN TREE, on the freeze branch: the evidence commit's parent is the frozen commit, and a
-        # commit on the release checkout's branch meanwhile changes nothing here; merge the branch into main after
+        # commit on the release checkout's branch meanwhile changes nothing here; step_record then fast-forwards main to
+        # this evidence commit (move_main)
         out = self.repo / ES.EVIDENCE_DIR
         try:
             manifest = ES.write_set(self.evidence_context(), self.repo)
@@ -3333,7 +3350,7 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        return "evidence committed (%d items, branch %s: merge it into main); tagged v%s and %s at %s" % (
+        return "evidence committed (%d items, branch %s); tagged v%s and %s at %s" % (
             len(manifest["items"]), self.freeze_branch, self.version, go_tag, self.commit[:12])
 
     def evidence_context(self):
