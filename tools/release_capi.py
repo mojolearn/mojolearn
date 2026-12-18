@@ -660,7 +660,7 @@ class Release:
         every unpack check against the bytes). Read in a thread pool, one wheel a thread; kept for this run."""
         cache = self.__dict__.setdefault("_library_files", {})
         wheels = sorted(self.dist(platform).glob("*.whl"))
-        stamp = tuple((w.name, w.stat().st_size, w.stat().st_mtime_ns) for w in wheels)
+        stamp = tuple((str(w), w.stat().st_size, w.stat().st_mtime_ns) for w in wheels)
         if cache.get(platform, (None,))[0] == stamp:
             return cache[platform][1]
 
