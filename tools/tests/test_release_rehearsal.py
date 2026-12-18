@@ -46,23 +46,130 @@ def ctx(tmp_path, branch="lane/x", inputs=None, version="0.9.1"):
     (["bash", "tools/nvidia_central.sh", "up", "1"], "rents, extends or releases a machine"),
     (["bash", "tools/cpu_central.sh", "extend", "60"], "rents, extends or releases a machine"),
     (["bash", "tools/do_amd_steward.sh", "up"], "rents, extends or releases a machine"),
-    (["bash", "tools/dev_pod.sh", "up"], "rents a machine"),
+    (["bash", "tools/dev_pod.sh", "up"], "rents, extends or releases a machine"),
     (["aws", "ec2", "allocate-hosts", "--instance-type", "mac2.metal"], "creates an Apple machine"),
+    # (audit w502a) what the old deny-list let through
+    (["gh", "api", "repos/a/b/releases", "--method", "POST"], "changes the repository through the API"),
+    (["gh", "api", "repos/a/b/git/refs", "--method=PATCH"], "changes the repository through the API"),
+    (["gh", "api", "-XDELETE", "repos/a/b/git/refs/tags/v1"], "changes the repository through the API"),
+    (["gh", "api", "graphql", "--raw-field", "query=mutation{}"], "changes the repository through the API"),
+    (["gh", "api", "repos/a/b/dispatches", "--input", "x.json"], "changes the repository through the API"),
+    (["bash", "-c", "gh release create v1"], "runs a shell with options the guard does not read"),
+    (["sh", "-c", "git push origin HEAD"], "runs a shell with options the guard does not read"),
+    (["env", "X=1", "gh", "release", "create", "v1"], "runs a command inside `env`"),
+    (["pixi", "run", "twine", "upload", "x"], "runs a command inside `pixi`"),
+    (["python3", "-m", "twine", "upload", "x"], "runs a command inside `python3`"),
+    (["bash", "tools/cpu_central.sh", "up"], "rents, extends or releases a machine"),
+    (["bash", "tools/nvidia_central.sh", "submit", "release-gate", "x"], "rents, extends or releases a machine"),
+    (["bash", "tools/do_amd_steward.sh", "run", "p", "o", "c"], "rents, extends or releases a machine"),
+    (["runpodctl", "create", "pod"], "rents, extends or releases a machine"),
+    (["doctl", "compute", "droplet", "create"], "rents, extends or releases a machine"),
+    (["ssh", "root@box", "true"], "rents, extends or releases a machine"),
+    (["scw", "instance", "server", "create"], "creates an Apple machine"),
+    (["sh", "tools/dataset_store.sh", "push"], "runs tools/dataset_store.sh other than release-job or release-keys"),
+    (["sh", "tools/dataset_store.sh", "stage-release", "-p 22 root@x"],
+     "runs tools/dataset_store.sh other than release-job or release-keys"),
+    (["bash", "tools/ops/some_other.sh"], "runs a script the rehearsal does not run"),
+    (["bash", "tools/ops/install_checks.sh", "mojo"], "runs the install checks for other than one of"),
+    (["bash", "tools/ops/install_checks.sh"], "runs the install checks for other than one of"),
+    (["bash", "tools/ops/job_preflight.sh", "/t", "/t/tools/other_job.sh", ""], "runs the job preflight on a job other"),
+    (["gh", "workflow", "run", "fast-trial.yml", "--ref", "x"], "dispatches a workflow the rehearsal does not run"),
+    (["gh", "workflow", "run", "matlab-toolbox.yml", "--ref", "x", "-f", "tag=t"],
+     "dispatches the MATLAB toolbox workflow without `-f trial=true`"),
+    (["gh", "run", "cancel", "1"], "is a gh command the rehearsal does not run"),
+    (["gh", "run", "rerun", "1"], "is a gh command the rehearsal does not run"),
+    (["gh", "release", "view", "v1"], "is a gh release command the rehearsal does not run"),
+    (["gh", "secret", "list"], "is a gh command the rehearsal does not run"),
+    (["git", "-C", "/x", "push"], "pushes or tags"),
+    (["git", "worktree", "prune"], "touches a worktree that is not the rehearsal's own"),
+    (["git", "worktree", "remove", "--force", "/home/u/mojolearn-wt/other"], "touches a worktree that is not"),
+    (["git", "commit", "-m", "x"], "is a git command the rehearsal does not run"),
+    (["cargo", "publish", "--dry-run", "--workspace"], "runs cargo directly"),
+    (["brew", "install", "x"], "changes Homebrew"),
+    (["curl", "-X", "POST", "https://x"], "is not a command the rehearsal runs"),
+    (["rclone", "copy", "a", "r2:b"], "is not a command the rehearsal runs"),
+    (["rm", "-rf", "/"], "is not a command the rehearsal runs"),
 ])
 def test_refuses_what_publishes_tags_or_rents(argv, why):
-    with pytest.raises(RR.Red, match="refused: .*%s; the rehearsal never does" % re.escape(why)):
+    with pytest.raises(RR.Red, match="refused: .*%s.*; the rehearsal never does" % re.escape(why)):
         RR.refuse_forbidden(argv)
 
 
 @pytest.mark.parametrize("argv", [
-    ["gh", "workflow", "run", "matlab-toolbox.yml", "--ref", "lane/x", "-f", "tag=t", "-f", "trial=true"],
-    ["cargo", "publish", "--dry-run", "--workspace"],
+    ["gh", "workflow", "run", "matlab-toolbox.yml", "--repo", "a/b", "--ref", "lane/x", "-f", "tag=t", "-f",
+     "trial=true"],
+    ["gh", "workflow", "run", "verify-smoke.yml", "--ref", "lane/x", "-f", "ref=" + "a" * 40],
     ["gh", "api", "repos/a/b/environments"],
-    ["gh", "run", "rerun", "1", "--failed"],
-    ["git", "worktree", "add", "--detach", "/x", "abc"],
+    ["gh", "api", "user"],
+    ["gh", "api", "-X", "GET", "repos/a/b/immutable-releases"],
+    ["gh", "auth", "status"],
+    ["gh", "run", "list", "--repo", "a/b", "--workflow", "matlab-toolbox.yml"],
+    ["gh", "run", "view", "1", "--repo", "a/b", "--log-failed"],
+    ["gh", "run", "rerun", "1", "--failed", "--repo", "a/b"],
+    ["git", "rev-parse", "@{u}"],
+    ["git", "-C", "/x", "rev-parse", "HEAD"],
+    ["git", "worktree", "add", "--force", "--detach", "/e/release/9.9.9/rehearsal-abc/gate-tree", "abc"],
+    ["git", "worktree", "remove", "--force", "/e/release/9.9.9/rehearsal-abc/gate-tree"],
+    ["bash", "-n", "/t/tools/release_core_columns.py"],
+    ["bash", "tools/ops/install_checks.sh", "rust"],
+    ["sh", "tools/dataset_store.sh", "release-job", "release_core_columns.py", "CORE_THEN_GATE=1"],
+    ["sh", "tools/dataset_store.sh", "release-keys"],
+    ["bash", "tools/ops/job_preflight.sh", "/t", "/t/tools/release_core_columns.py", "", "A=1"],
+    ["brew", "config"],
+    ["brew", "doctor"],
 ])
 def test_allows_what_the_rehearsal_runs(argv):
     RR.refuse_forbidden(argv)
+
+
+def test_the_smoke_module_runs_gh_through_the_guard():
+    with pytest.raises(RR.Red, match="creates or changes a GitHub release"):
+        RR.GuardedSubprocess().run(["gh", "release", "create", "v1"])
+    assert RR.GuardedSubprocess().PIPE is RR.subprocess.PIPE
+
+
+def test_sh_kills_the_whole_process_group_at_the_deadline(tmp_path, monkeypatch):
+    # (a child that starts a grandchild holding the output pipes: only the group's kill ends both)
+    monkeypatch.setattr(RR, "refuse_forbidden", lambda argv: None)
+    code = ("import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+            "time.sleep(60)")
+    start = time.time()
+    rc, text = RR.sh([sys.executable, "-c", code], tmp_path / "l.log", timeout=1)
+    assert rc == 124 and "its process group killed" in text
+    assert time.time() - start < 20
+
+
+def test_clean_env_holds_no_credential(monkeypatch):
+    for k in ("CARGO_REGISTRY_TOKEN", "R2_SECRET_ACCESS_KEY", "GH_TOKEN", "GITHUB_TOKEN", "AWS_ACCESS_KEY_ID",
+              "TWINE_PASSWORD", "HOMEBREW_GITHUB_API_TOKEN", "RUNPOD_API_KEY"):
+        monkeypatch.setenv(k, "secret-value")
+    monkeypatch.setenv("MOJOLEARN_KEEP", "1")
+    env = RR.clean_env(EXTRA="x")
+    assert "secret-value" not in env.values()
+    assert env["MOJOLEARN_KEEP"] == "1" and env["EXTRA"] == "x"
+
+
+def test_install_check_gets_no_credential_and_passes_the_guard(tmp_path, monkeypatch):
+    monkeypatch.setattr(RR.sys, "platform", "darwin")
+    monkeypatch.setattr(RR.shutil, "which", lambda c: "/bin/" + c)
+    monkeypatch.setenv("CARGO_REGISTRY_TOKEN", "secret-value")
+    seen = {}
+
+    def fake_sh(argv, log, env=None, **k):
+        RR.refuse_forbidden(argv)
+        seen["argv"], seen["env"] = argv, env
+        return 0, ""
+    monkeypatch.setattr(RR, "sh", fake_sh)
+    c = ctx(tmp_path, inputs={"macos": (tmp_path / "d", tmp_path / "n", "c" * 40)})
+    RR.run_one("install-rust", c)
+    assert seen["argv"] == ["bash", "tools/ops/install_checks.sh", "rust"]
+    assert "CARGO_REGISTRY_TOKEN" not in seen["env"] and seen["env"]["INSTALL_DIST"] == str(tmp_path / "d")
+
+
+def test_no_unit_compiles_mojo_and_compiling_checks_are_heavy():
+    assert "install-mojo" not in RR.UNITS
+    for lang in ("rust", "julia", "r", "lean", "go", "brew", "cpp", "matlab"):
+        assert RR.UNITS["install-" + lang][0] == RR.HEAVY, lang
 
 
 def test_sh_refuses_before_running(tmp_path):
@@ -109,13 +216,111 @@ def test_pypi_environments_of_the_provenance_workflow():
     assert len(names) == 8
 
 
-def test_not_acquired_names_only_jobs_without_a_runner():
-    jobs = [{"databaseId": 1, "name": "mac", "conclusion": "cancelled"},
-            {"databaseId": 2, "name": "linux", "conclusion": "failure"},
-            {"databaseId": 3, "name": "ok", "conclusion": "success"}]
-    notes = {1: [RR.NOT_ACQUIRED + " within 24h"], 2: ["Process completed with exit code 1."]}
-    assert RR.not_acquired(jobs, notes) == ["mac"]
+def test_not_acquired_names_only_macos_jobs_without_a_runner():
+    jobs = [{"databaseId": 1, "name": "mex and tests (maca64)", "conclusion": "cancelled"},
+            {"databaseId": 2, "name": "mex and tests (glnxa64)", "conclusion": "failure"},
+            {"databaseId": 3, "name": "ok", "conclusion": "success"},
+            {"databaseId": 4, "name": "package (the .mltbx)", "conclusion": "cancelled"}]
+    notes = {1: [RR.NOT_ACQUIRED + " within 24h"], 2: ["Process completed with exit code 1."],
+             4: [RR.NOT_ACQUIRED + " within 24h"]}
+    assert RR.not_acquired(jobs, notes) == ["mex and tests (maca64)"]
     assert RR.not_acquired(jobs, {}) == []
+
+
+def _iso(seconds_ago):
+    return (RR.dt.datetime.now(RR.dt.timezone.utc) - RR.dt.timedelta(seconds=seconds_ago)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_find_trial_takes_only_this_dispatch_and_refuses_two():
+    since = RR.dt.datetime.now(RR.dt.timezone.utc) - RR.dt.timedelta(seconds=30)
+    tag = "gate-inputs-9.9.9-abcdefabcdef"
+    runs = [{"databaseId": 1, "createdAt": _iso(3600), "displayTitle": "matlab-toolbox TRIAL %s " % tag},
+            {"databaseId": 2, "createdAt": _iso(0), "displayTitle": "matlab-toolbox %s " % tag},
+            {"databaseId": 3, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %sx R2025a" % tag}]
+    assert RR.find_trial(runs, tag, since) is None
+    runs.append({"databaseId": 4, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s R2025a" % tag})
+    assert RR.find_trial(runs, tag, since) == "4"
+    runs.append({"databaseId": 5, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s" % tag})
+    with pytest.raises(RR.Red, match="2 matlab-toolbox TRIAL .* the rehearsal cannot tell which is its own"):
+        RR.find_trial(runs, tag, since)
+
+
+def _fake_github(monkeypatch, views, artifacts=("mltbx-trial-result", "mltbx")):
+    """gh_json and sh as GitHub would answer the trial: the run list, the VIEWS in order, a macOS job's annotation."""
+    calls, views = [], iter(views)
+    tag = "gate-inputs-9.9.9-abcdefabcdef"
+
+    def gh_json(argv, log):
+        RR.refuse_forbidden(["gh", *argv])
+        calls.append(argv)
+        if argv[:2] == ["api", "user"]:
+            return {"login": "me"}
+        if argv[:2] == ["run", "list"]:
+            return [{"databaseId": 5, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s " % tag},
+                    {"databaseId": 4, "createdAt": _iso(7200), "displayTitle": "matlab-toolbox TRIAL %s " % tag}]
+        if argv[:2] == ["run", "view"]:
+            return next(views)
+        if argv[1].endswith("/annotations"):
+            return [{"message": RR.NOT_ACQUIRED + " within 24h"}] if argv[1].split("/")[-2] == "7" else \
+                [{"message": "Process completed with exit code 1."}]
+        if argv[1].endswith("/artifacts"):
+            return {"artifacts": [{"name": n} for n in artifacts]}
+        raise AssertionError(argv)
+
+    def sh(argv, log, **k):
+        RR.refuse_forbidden(argv)
+        calls.append(argv)
+        return 0, ""
+    monkeypatch.setattr(RR, "gh_json", gh_json)
+    monkeypatch.setattr(RR, "sh", sh)
+    monkeypatch.setattr(RR.time, "sleep", lambda s: None)
+    return calls, tag
+
+
+MAC_IDLE = {"databaseId": 7, "name": "mex and tests (maca64)", "conclusion": "cancelled"}
+LINUX_OK = {"databaseId": 8, "name": "mex and tests (glnxa64)", "conclusion": "success"}
+
+
+def test_matlab_trial_reruns_an_idle_mac_job_and_reads_the_new_attempt(tmp_path, monkeypatch):
+    first = {"status": "completed", "conclusion": "failure", "attempt": 1, "jobs": [MAC_IDLE, LINUX_OK]}
+    calls, tag = _fake_github(monkeypatch, [
+        first, first,   # (the rerun's attempt 2 not shown yet: waited on, never rerun again)
+        {"status": "completed", "conclusion": "success", "attempt": 2,
+         "jobs": [dict(MAC_IDLE, databaseId=9, conclusion="success"), LINUX_OK]}])
+    row = RR.run_one("matlab-trial", ctx(tmp_path, inputs={"gate_tag": tag}))
+    assert row["status"] == RR.GREEN, row
+    assert row["line"] == "run 5 green (attempt 2; 1 runner reruns; artifact mltbx-trial-result)"
+    assert [c for c in calls if c[:2] == ["gh", "run"]] == [["gh", "run", "rerun", "5", "--failed", "--repo", RC.REPO]]
+    dispatch = next(c for c in calls if c[:3] == ["gh", "workflow", "run"])
+    assert ["-f", "trial=true"] == dispatch[-2:] and dispatch[dispatch.index("--ref") + 1] == "lane/x"
+    listing = next(c for c in calls if c[:2] == ["run", "list"])
+    assert listing[listing.index("--user") + 1] == "me"
+
+
+def test_matlab_trial_never_reruns_a_linux_red(tmp_path, monkeypatch):
+    linux_red = dict(LINUX_OK, conclusion="failure", steps=[{"name": "forms test", "conclusion": "failure"}])
+    calls, tag = _fake_github(monkeypatch, [
+        {"status": "completed", "conclusion": "failure", "attempt": 1, "jobs": [MAC_IDLE, linux_red]}])
+    row = RR.run_one("matlab-trial", ctx(tmp_path, inputs={"gate_tag": tag}))
+    assert row["status"] == RR.RED and "mex and tests (glnxa64): forms test" in row["line"]
+    assert not [c for c in calls if c[:3] == ["gh", "run", "rerun"]]
+
+
+def test_matlab_trial_mac_red_in_a_green_run_is_red(tmp_path, monkeypatch):
+    mac_red = dict(MAC_IDLE, databaseId=6, conclusion="failure")
+    _calls, tag = _fake_github(monkeypatch, [
+        {"status": "completed", "conclusion": "success", "attempt": 1, "jobs": [mac_red, LINUX_OK]}])
+    row = RR.run_one("matlab-trial", ctx(tmp_path, inputs={"gate_tag": tag}))
+    assert row["status"] == RR.RED and "the release would ship the toolbox for Linux only" in row["line"]
+
+
+def test_matlab_trial_refuses_the_gate_artifact(tmp_path, monkeypatch):
+    _calls, tag = _fake_github(monkeypatch, [
+        {"status": "completed", "conclusion": "success", "attempt": 1, "jobs": [LINUX_OK]}],
+        artifacts=("mltbx-result", "mltbx"))
+    row = RR.run_one("matlab-trial", ctx(tmp_path, inputs={"gate_tag": tag}))
+    assert row["status"] == RR.RED and "a trial's result is mltbx-trial-result, never mltbx-result" in row["line"]
 
 
 # ---------------------------------------------------------------- the inputs
@@ -147,6 +352,13 @@ def test_find_inputs_takes_the_newest_green_build_of_the_version(tmp_path, monke
     assert got["macos"][2] == c1
     assert got["gate_tag"] == "gate-inputs-9.9.9-%s" % c1[:12]
     assert RR.find_inputs("9.9.7") == {"linux": None, "macos": None, "gate_tag": None}
+    # an unreadable release state is a sentence, never a traceback
+    (tmp_path / "release" / "9.9.6").mkdir(parents=True)
+    (tmp_path / "release" / "9.9.6" / "capi-state.json").write_text("{not json")
+    got = RR.find_inputs("9.9.6")
+    assert got["macos"] is None and got["state"].startswith("the release state of 9.9.6 is unreadable")
+    row = RR.run_one("install-r", ctx(tmp_path, inputs=got))
+    assert row["status"] in (RR.RED, RR.ELSEWHERE) and "crashed" not in row["line"]
 
 
 # ---------------------------------------------------------------- units, refusals by message
@@ -257,8 +469,14 @@ def test_pools_run_one_heavy_at_a_time_and_at_most_four_light(tmp_path, monkeypa
     assert peak["heavy"] == 1 and 1 < peak["light"] <= RR.LIGHT_MAX
 
 
+def _no_git(monkeypatch):
+    """main's HEAD and branch without running git."""
+    monkeypatch.setattr(RC, "git", lambda *a, **k: "lane/x" if "--abbrev-ref" in a else "a" * 40)
+
+
 def test_main_writes_the_table_and_exits_red(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path)
+    _no_git(monkeypatch)
 
     def green(c, log):
         return "fine"
@@ -292,6 +510,7 @@ def test_only_refuses_unknown_units(capsys):
 
 def test_plan_runs_nothing(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path)
+    _no_git(monkeypatch)
     monkeypatch.setattr(RR, "run_units", lambda *a, **k: pytest.fail("--plan ran a unit"))
     assert RR.main(["--plan", "--version", "9.9.9"]) == 0
     text = capsys.readouterr().out
