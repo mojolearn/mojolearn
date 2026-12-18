@@ -287,6 +287,87 @@ def test_the_release_workflow_dispatch_refuses_anything_but_a_release():
         VS.main(["--wheel-dir", "/nonexistent"])   # the command line dispatches neither release-only workflow
 
 
+def _audit_release(tmp_path, monkeypatch, verdict):
+    """A Release frozen at COMMIT with a Linux and a macOS wheel, whose capi_wheel audit passes (fake run) and whose
+    verify-smoke run reads as VERDICT (state, line); returns (release, the verdict calls)."""
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    monkeypatch.setattr(RC, "run", lambda cmd, log, env=None, check=True, cwd=None: 0)
+    import verify_smoke_dispatch as VS
+    calls = []
+    monkeypatch.setattr(VS, "smoke_verdict", lambda *a, **k: calls.append(a) or verdict)
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    for platform in ("linux", "macos"):
+        put(r.dist(platform) / ("mojolearn-%s-%s.whl" % (VERSION, platform)), "w")
+    r.state["steps"]["build-linux"] = dict(status="done", line="cpc1-1 green; release workflows dispatched "
+                                           "(verify-smoke.yml; run-name token 0123456789ab)", job="cpc1-1",
+                                           verify_smoke="0123456789ab")
+    return r, calls
+
+
+def test_the_audit_step_stops_the_release_until_the_verify_smoke_is_green(tmp_path, monkeypatch):
+    # lane w483: build-linux dispatched verify-smoke.yml and it only reported; its red was passed over. The audit step
+    # now reads that ONE run by its token and stops the release on it (no rerun, no new workflow)
+    r, calls = _audit_release(tmp_path, monkeypatch, ("green", "verify-smoke.yml run 7 concluded success"))
+    line = r.step_audit()
+    assert "2 wheels audited" in line and "verify smoke is green" in line
+    assert calls == [(VERSION, COMMIT, "0123456789ab", RC.REPO)]
+    r, _ = _audit_release(tmp_path, monkeypatch, ("running", "verify-smoke.yml run 7 is in_progress"))
+    with pytest.raises(RC.Owed, match="has not concluded"):
+        r.step_audit()
+    for state in ("red", "missing"):
+        r, _ = _audit_release(tmp_path, monkeypatch, (state, "the smoke's failed steps: core-verify adapters"))
+        with pytest.raises(RC.Failed, match="core-verify adapters"):
+            r.step_audit()
+    # no token yet: owed, never green
+    r, calls = _audit_release(tmp_path, monkeypatch, ("green", "x"))
+    r.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1")
+    with pytest.raises(RC.Owed, match="not dispatched"):
+        r.step_audit()
+    assert calls == []
+    # the token survives build-linux being marked done (KEPT), and an older record's line still names it
+    assert "verify_smoke" in RC.KEPT
+    r.state["steps"]["build-linux"] = dict(status="done", line="... run-name token fedcba987654)")
+    assert r.smoke_token() == "fedcba987654"
+
+
+def test_the_smoke_verdict_reads_the_one_run_by_its_token_and_names_the_failed_steps():
+    import verify_smoke_dispatch as VS
+    title = VS.run_name(VERSION, COMMIT, "0123456789ab")
+    assert title == "verify-smoke %s %s 0123456789ab" % (VERSION, COMMIT)
+    runs = [dict(databaseId=9, displayTitle="verify-smoke %s %s ffffffffffff" % (VERSION, COMMIT), status="completed",
+                 conclusion="success", url="u9"),
+            dict(databaseId=7, displayTitle=title, status="completed", conclusion="failure", url="u7")]
+    jobs = {"jobs": [{"name": "smoke", "steps": [
+        {"name": "Default-scorer probe (every public score, one process per class)", "conclusion": "success"},
+        {"name": "The smoke (every step runs; SUMMARY.txt has each rc)", "conclusion": "failure"}]}]}
+    log = ("smoke\tThe smoke\t2026-12-18T01:59:00Z core-verify rc=1 seconds=22\n"
+           "smoke\tThe smoke\t2026-12-18T01:59:01Z overall rc=1 failed: core-verify adapters\r\n")
+    seen = []
+
+    def gh(argv):
+        seen.append(argv)
+        if argv[1:3] == ["run", "list"]:
+            return json.dumps(runs)
+        return json.dumps(jobs) if "--json" in argv else log
+    state, line = VS.smoke_verdict(VERSION, COMMIT, "0123456789ab", "o/r", gh=gh)
+    assert state == "red" and "run 7" in line and "concluded failure" in line
+    assert "smoke: The smoke (every step runs; SUMMARY.txt has each rc)" in line and "Default-scorer" not in line
+    assert line.endswith("the smoke's failed steps: core-verify adapters")
+    assert seen[0][:7] == ["gh", "run", "list", "--repo", "o/r", "--workflow", VS.WORKFLOW]
+    assert all("rerun" not in a for a in seen)   # read, never rerun
+    runs[1].update(status="in_progress", conclusion="")
+    assert VS.smoke_verdict(VERSION, COMMIT, "0123456789ab", "o/r", gh=gh)[0] == "running"
+    runs[1].update(status="completed", conclusion="success")
+    assert VS.smoke_verdict(VERSION, COMMIT, "0123456789ab", "o/r", gh=gh)[0] == "green"
+    assert VS.smoke_verdict(VERSION, COMMIT, "000000000000", "o/r", gh=gh)[0] == "missing"
+    # the workflow prints the smoke's verdict line, so a red run's failed-step log names the smoke's steps
+    wf = (TOOLS.parent / ".github" / "workflows" / "verify-smoke.yml").read_text()
+    smoke = wf[wf.index("- name: The smoke"):wf.index("- name: SUMMARY.txt")]
+    assert "grep '^overall rc=' \"$RUNNER_TEMP/smoke-out/SUMMARY.txt\"" in smoke
+
+
 @pytest.mark.parametrize("name", ["verify-smoke.yml"])
 def test_the_release_only_workflows_take_a_release_sha_and_version_and_no_other_trigger(name):
     import yaml
