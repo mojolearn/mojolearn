@@ -2717,6 +2717,29 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
         kept[first].name = name^  # the fit method's output name (fit_transform's), not the operation's
 
 
+def _sparse_keyword_rows(call: MemberCall) -> Int:
+    """Lane w484a: the rows of the first GIVEN SPARSE array of the method's array block (contract A2: a
+    mojolearn_sparse descriptor, its dtype word carrying MEMBER_LAYOUT_SPARSE; UMAP's graph=, the n x n samples a
+    graph fit embeds): its caller shape's first extent, else the descriptor's rows word (umap/manifold_member.mojo
+    `_graph_keyword_view` reads the same words, which admits and refuses the graph). 0 when none (a negative extent
+    is 0 here: the member refuses it in its own words). Only for a fit output asked with no dst, no X and no y; at
+    most one or two words per block entry, never a nonzero."""
+    if call.arrays == 0 or call.array_dtypes == 0:
+        return 0
+    var ptrs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.arrays)
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.array_dtypes)
+    for k in range(call.array_count):  # small-loop(the method's array block: one graph keyword)
+        if ptrs[k] == 0 or (Int(words[k]) & MEMBER_LAYOUT_SPARSE) == 0:
+            continue
+        var n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ptrs[k])[1])
+        if call.array_shapes != 0:
+            var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.array_shapes)[k]
+            if shape_at != 0:
+                n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)[0])
+        return max(n, 0)
+    return 0
+
+
 def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int, steps: Int,
                        named: _Named, mut kept: List[ResultArray]) raises:
     """A FIT OUTPUT (fit_transform, fit_predict: fit_output `query`) ASKED WITH NO DST AND A RESULT, of a fit method
@@ -2748,8 +2771,11 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     var features = cols
     var targets = call.y.cols if call.y.given() else 0
     var y_word = call.y.dtype if call.y.supplied() else -1
-    # a label transformer's fit (LabelEncoder / LabelBinarizer: y only, no X) sizes its rows by y's
-    var out_rows_of = rows if (call.x.given() or rows > 0) else (call.y.rows if call.y.given() else 0)
+    # a label transformer's fit (LabelEncoder / LabelBinarizer: y only, no X) sizes its rows by y's; (lane w484a) a fit
+    # from a GRAPH KEYWORD with neither X nor y (UMAP.fit_transform(None, graph=G): AnnData's tl.umap over the graph
+    # pp.neighbors stored) by the graph's rows, its n x n samples (was 0: "not sized by the core ... (0 x 2)")
+    var out_rows_of = rows if (call.x.given() or rows > 0) else (
+        call.y.rows if call.y.given() else _sparse_keyword_rows(call))
     var form = member_present_output(entry[].plan, entry[].record, entry[].state, query, -1, True, steps, out_rows_of,
                                      features, targets, y_word)
     ref e = schema_estimator_ref(entry[].record.index)[]

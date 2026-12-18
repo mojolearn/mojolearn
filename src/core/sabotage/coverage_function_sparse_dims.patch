@@ -1,0 +1,13 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+index aa74f83090..a677359aa1 100644
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -1620,6 +1620,8 @@ def _bind_sparse(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPla
+         # rank rule; another rank is refused once here, before any word is read (was bound unchecked)
+         raise Error("ValueError: mojolearn core C API: " + plan.layout.name + "(): the sparse " + spec.name
+             + " is a matrix; give its shape as rank 2 (rows, cols), not rank " + String(v.rank))
++    if v.data != 0:
++        return
+     if spec.rank == FUNCTION_RANK_ANY or (spec.any_rank and spec.rank != 2):
+         return  # binds no symbol, as a dense array of these rank rules does not (the entry reads what it was lent)
+     var rows = v.rows

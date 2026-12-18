@@ -323,7 +323,8 @@ OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
 #: write when core/member_abi.mojo does not declare its MEMBER_ word yet (W2-CORE adds them; `dtype_code`)
 DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "text": 5, "F16": 6, "BF16": 7, "U32": 9,
-               "I8": 10, "C64": 11, "C128": 12, "ESTIMATOR": 13, "NONE": 14, "DATETIME_NS": 15}
+               "I8": 10, "C64": 11, "C128": 12, "ESTIMATOR": 13, "NONE": 14, "DATETIME_NS": 15,
+               "I16": 17, "U16": 18}  # (lane w484: a verify lane's int16 / uint16 labels array; MEMBER_I16 / _U16)
 
 
 def dtype_code(abi, name):
@@ -9142,7 +9143,8 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                "fit_source",
                # lane verify-forms (2026-12-08; coverage round 4's "not covered"): {"method": a served FIT method
                # (fit_transform), "arrays": [case arrays {key: X | y, dtype, rows, cols | shape, data}], "dst": {"dtype",
-               # "shape": [rows] | [rows, cols]} (given exactly when the method has a fit_output)}: the lane's own state
+               # "shape": [rows] | [rows, cols]} or "result" (no dst, the core sizes it; lane w484a) (given exactly when
+               # the method has a fit_output)}: the lane's own state
                # fitted through that method on its own arrays (raw labels, a 2-D indicator, targets) instead of its
                # fixture, the fit output (else the fitted state) digested (core VerifyLane.fit_arrays / fit_dst_shape /
                # fit_dst_dtype, core/core_verify.mojo `_own_fit_digest`)
@@ -10142,17 +10144,19 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     {a["key"] for a in fo_arrays}) != len(fo_arrays):
                 problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y | an array "
                                "the method declares (once each), dtype, rows, cols | shape, data | csr}")
-            elif ("fit_output" in fo_m) != (fo_dst is not None) or (fo_dst is not None and not (
+            elif ("fit_output" in fo_m) != (fo_dst is not None) or (fo_dst is not None and fo_dst != "result" and not (
+                    # lane w484a: "result" asks the fit output with NO dst, as a caller holding no buffer does (the core
+                    # sizes and keeps it: capi `_fit_output_result`); core VerifyLane.fit_dst_dtype stays -1
                     isinstance(fo_dst, dict) and set(fo_dst) == {"dtype", "shape"} and fo_dst["dtype"] in DTYPE_CODES
                     and fo_dst["dtype"] not in ("TEXT", "text") and isinstance(fo_dst["shape"], list)
                     and 1 <= len(fo_dst["shape"]) <= 2 and all(_is_int(x) and x > 0 for x in fo_dst["shape"]))):
-                problem(where, "fit_output dst is {\"dtype\", \"shape\": [rows] | [rows, cols]}, given exactly when "
-                               "%s.%s has a fit_output" % (name, fo_m["name"]))
+                problem(where, "fit_output dst is {\"dtype\", \"shape\": [rows] | [rows, cols]} or \"result\" (no dst: "
+                               "the core sizes it), given exactly when %s.%s has a fit_output" % (name, fo_m["name"]))
             elif not fit or call is not None or calls is not None or "fit_source" in cv or "shards" in cv:
                 problem(where, "fit_output is a fit of its own: no call, calls, fit_source or shards, and fit true")
             else:
                 extra["fit_output"] = {"method": fo_m["name"], "arrays": copy.deepcopy(fo_arrays),
-                                       "dst": dict(fo_dst) if fo_dst is not None else None}
+                                       "dst": dict(fo_dst) if isinstance(fo_dst, dict) else fo_dst}
         if "calls_first" in cv:
             # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
             if cv["calls_first"] is not True or calls is None or not fit:

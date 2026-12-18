@@ -1,0 +1,13 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+index aa74f83090..45cd49d3a0 100644
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -2150,7 +2150,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
+                         raise Error("OverflowError: mojolearn core C API: " + lay.name + "(): " + spec.name
+                             + " holds a value outside the " + _dtype_name(target) + " range (refused, never wrapped)")
+         address = dst
+-        dtype = target
++        dtype = MEMBER_I32 if labels_widen else target
+         if kept.address != 0:
+             resident_conversion_made(kept, finite)  # (found: nothing)
+         else:

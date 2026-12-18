@@ -1,0 +1,12 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -2724,6 +2724,8 @@ def _sparse_keyword_rows(call: MemberCall) -> Int:
+     `_graph_keyword_view` reads the same words, which admits and refuses the graph). 0 when none (a negative extent
+     is 0 here: the member refuses it in its own words). Only for a fit output asked with no dst, no X and no y; at
+     most one or two words per block entry, never a nonzero."""
++    if call.arrays != 0:
++        return 0
+     if call.arrays == 0 or call.array_dtypes == 0:
+         return 0
+     var ptrs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.arrays)
