@@ -27,8 +27,8 @@
 #                     which tools/release_capi.py puts into the candidate and tools/ops/capi_gpu_gate_job.sh fetches. A
 #                     check of the cover that does not compile makes this job red (its own SUMMARY line), after the
 #                     wheels are made; 0 (a measurement build's default) compiles none. The compile and the pack are
-#                     tools/ops/fast_checks_build.sh, the CPU check tiers' own (lane w503): the `release` tier of the same
-#                     commit compiled and stored the set already, before the freeze, so here it is taken by its key
+#                     tools/ops/fast_checks_build.sh, the CPU check tiers' own (lane w503): the `release` tier compiled and
+#                     stored the set of the same program inputs already, before the freeze, so here it is taken by its key
 #                     (tools/ops/fast_check_sets.py) and nothing is compiled (SUMMARY: "reused for: <targets>")
 #       CAPI_VERIFY_STRICT  1: the release's strict verify word (MOJOLEARN_VERIFY_STRICT=1: a lane that differs from its
 #                     reference fails); unset (the default) a lenient build, where such a lane is record owed
@@ -277,9 +277,10 @@ unit_files() {  # <target> <mode>: the family units of that column's front in it
 }
 run_fast_checks() {  # <target>: the cover's programs for it (THE FAST CHECKS' PROGRAMS above), packed for the gate
     # ONE IMPLEMENTATION (lane w503, 2026-12-18; tools/ops/fast_checks_build.sh): the compile and the pack the CPU check
-    # tiers run before the freeze. The set the `release` tier packed for this very commit (the box's store,
-    # $BASE/fast-check-sets, keyed by the commit, the target, the cover, the flags and the compiler:
-    # tools/ops/fast_check_sets.py) is taken and nothing is compiled ("FAST CHECKS <target>: reused"); otherwise the
+    # tiers run before the freeze. A set a CPU tier packed from the same program inputs (the box's store,
+    # $BASE/fast-check-sets, keyed by every cover check's program inputs, the machinery that compiles them, the target,
+    # the cover, the flags and the compiler, never the commit: tools/ops/fast_check_sets.py; its `commit` member stamped
+    # with this commit) is taken and nothing is compiled ("FAST CHECKS <target>: reused"); otherwise the
     # programs compile here as before, each still reused across commits from the program cache (NC_TS_CACHE). Removed
     # here: the inline copy of that compile and pack
     local t=$1
@@ -660,7 +661,7 @@ elif [ ${#FAST_CHECKS[@]} -gt 0 ]; then
     done
     if [ -n "$bad" ]; then FAST_RESULT="red: $bad"
     elif ( cd "$RES/fast-checks" && sha256sum fast-checks-*.tar.gz > FAST-SHA256SUMS ); then
-        FAST_RESULT="green: $(grep -c . "$RES/fast-checks/fast-run.txt") checks for ${FAST_CHECKS[*]}, $(du -ch "$RES"/fast-checks/*.tar.gz | tail -n 1 | cut -f1) packed (fast-checks/FAST-SHA256SUMS); the release tier's set of this commit reused for:${reused:- none (compiled here)}"
+        FAST_RESULT="green: $(grep -c . "$RES/fast-checks/fast-run.txt") checks for ${FAST_CHECKS[*]}, $(du -ch "$RES"/fast-checks/*.tar.gz | tail -n 1 | cut -f1) packed (fast-checks/FAST-SHA256SUMS); a stored set of the same program inputs reused for:${reused:- none (compiled here)}"
     else FAST_RESULT="red: FAST-SHA256SUMS was not written"; fi
 fi
 printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \

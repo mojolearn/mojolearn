@@ -43,8 +43,9 @@
 #                                              (release always; affected and main when the change reaches one; lane
 #                                              w503: tools/ops/cpu_box_checks_job.sh) and is red when one does not
 #                                              compile. --fast-pass (a tier): compile them whatever the change, and
-#                                              also store the fast libraries and the CPU library, for THE PRE-FREEZE
-#                                              GPU PASS of that commit (tools/ops/fast_pass.sh submit ... --cpu-job <id>)
+#                                              also pack this box's fast libraries with the CPU library beside them
+#                                              (fast-checks/fast-lib-<target>.tar.gz), for THE PRE-FREEZE GPU PASS of
+#                                              that commit (tools/ops/fast_pass.sh submit ... --cpu-job <id>)
 #   tools/cpu_central.sh evidence <id> [--dest DIR]
 #                                              after a green `main` or `release` job: fetches its results (R2) and
 #                                              writes docs/tests/latest/ (tools/ops/verdict_table.py write) for the
@@ -425,7 +426,7 @@ check)
                 jenv+=(--env "CPU_CHECK_ALL=1"); shift ;;
             --fast-pass)
                 # THE PRE-FREEZE GPU PASS's inputs (lane w503; tools/ops/cpu_box_checks_job.sh THE FAST CHECKS'
-                # PROGRAMS): the fast programs compiled whatever the change, the fast and CPU libraries stored
+                # PROGRAMS): the fast programs compiled whatever the change, the fast and CPU libraries packed
                 [ "$tier" != suite ] || die "--fast-pass is for a tier (affected, main or release)"
                 jenv+=(--env "CPU_CHECK_FAST_PASS=1"); shift ;;
             *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]: unexpected '$1'" ;;
