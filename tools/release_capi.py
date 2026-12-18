@@ -1634,8 +1634,8 @@ class Release:
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
         # the release's tag and THE GO MODULE's (docs/release/GO.md: github.com/mojolearn/mojolearn/go/mojolearn lives
-        # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen commit,
-        # pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
+        # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen
+        # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
         # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
         # or neither (never the release's tag without the module's)
         go_tag = go_module_tag(self.version)

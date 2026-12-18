@@ -21,8 +21,8 @@
 #           sets (tools/ops/packed_sets.py) unpacked from the installed wheels and every file checked
 #   go      a fresh module requiring github.com/mojolearn/mojolearn/go/mojolearn at the release's version, fetched as
 #           `go get` fetches it from a module proxy directory made of the commit's go/mojolearn (GOPROXY=file://, no
-#           replace, fresh module cache, offline from the real GitHub); the core archive unpacked into /opt/mojolearn, where the package looks with
-#           nothing set (go/mojolearn/runtime_library.go); go/install_check/main.go built and run with no MOJOLEARN_*,
+#           replace, fresh module cache, offline from the real GitHub); the core archive unpacked into /opt/mojolearn,
+#           where the package looks with nothing set (go/mojolearn/runtime_library.go); go/install_check/main.go built and run with no MOJOLEARN_*,
 #           CGO_* or library path variable (docs/release/GO.md)
 #   rust    the crates as the release publishes them: the commit's rust/ (git archive) packed and verified by
 #           `cargo publish --dry-run --workspace` (each .crate under crates.io's 10 MiB, its version the library's);

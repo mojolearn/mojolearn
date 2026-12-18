@@ -129,7 +129,8 @@ sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-co
 builds `CGO_CFLAGS` and `CGO_LDFLAGS` from, in order, the `MOJOLEARN_*` variables (the same ones the R package
 reads; for an archive `MOJOLEARN_LIB_DIR` alone, the header being in `../include`), the Homebrew formula at any
 prefix (`brew --prefix mojolearn`), or `/opt/mojolearn`. It also adds the build tag `mojolearn_env` to `GOFLAGS`,
-which leaves the default places out, so the library it names is the only one linked. A command line that gives `-tags` itself must name `mojolearn_env` too.
+which leaves the default places out, so the library it names is the only one linked. A command line that gives
+`-tags` itself must name `mojolearn_env` too.
 
 ```
 export MOJOLEARN_CAPI_DIR="$REPO/src/capi"                            # mojolearn_core.h (an archive's include/)

@@ -4,8 +4,8 @@
 
 Each change of the generated package leaves one archive of about 430 MB in `go env GOCACHE`, which Go keeps for five days
 after its last use: 238 of them held 102 GB of the laptop's disk on 2026-12-17. An archive is taken only when it is a Go
-archive over 100 MB that names github.com/mojolearn/mojolearn/go/mojolearn; every other entry, of this or any other project, stays. Run by
-tools/ops/adapter_forms.sh after the Go unit. Serial: a directory walk and a few file reads."""
+archive over 100 MB that names github.com/mojolearn/mojolearn/go/mojolearn; every other entry, of this or any other
+project, stays. Run by tools/ops/adapter_forms.sh after the Go unit. Serial: a directory walk and a few file reads."""
 import mmap
 import os
 import subprocess

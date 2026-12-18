@@ -92,4 +92,4 @@ the lock matters where both are run on one Mac, e.g. `install_checks.sh go,brew`
        GOPROXY=direct go list -m github.com/mojolearn/mojolearn/go/mojolearn@vX.Y.Z   # from GitHub and the tag
 
    Each prints `github.com/mojolearn/mojolearn/go/mojolearn vX.Y.Z`. The first fetch also makes the version appear on
-   pkg.go.dev.
+   pkg.go.dev, at `https://pkg.go.dev/github.com/mojolearn/mojolearn/go/mojolearn`.
