@@ -256,6 +256,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import release_core_columns as CC  # noqa: E402  (the columns, the ledger over the new records, the box job)
 import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import capi_wheel as CW  # noqa: E402  (the shipped library names: a column's front, its units, the shared libraries)
 import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import security_inbox  # noqa: E402
@@ -286,8 +287,17 @@ LINKED_WORD = {step[len("gate-"):]: word for word, step in VT.LINKED_VENDORS.ite
 #: and of their programs under the release build's (capi_release_build_job.sh CAPI_FAST_CHECKS), with the digests' file
 FAST_DIR = "fast-checks"
 FAST_SUMS = "FAST-SHA256SUMS"
-STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
-         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
+#: (lane w501) the gates come right after stage-linux, before the Mac steps: one run submits both box jobs and goes on to
+#: the Mac work while the boxes run (they need only the Linux packages); the candidate still seals every wheel, the
+#: formula and the MATLAB input before admit and publish
+STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "stage-linux", "gate-nvidia", "gate-amd",
+         "build-macos", "audit", "smoke-macos", "candidate", "admit", "publish", "published", "crates", "record")
+#: the state of ONE freeze (with "commit" and "steps"): set aside by a --refreeze (refreeze), never carried as such
+PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "manifest_sha256", "keys_bundle_sha256",
+              "native_sha256", "macos_libs", "tree_commit")
+#: the parts of a GPU gate whose verdict lines (`verdict <part>: ...`) tools/ops/capi_gpu_gate_job.sh writes
+GATE_PARTS = ("downloads", "smoke", "linked", "fast")
+VERDICT_RE = re.compile(r"^verdict (%s): (.*)$" % "|".join(GATE_PARTS), re.M)
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
 CRATES = ("mojolearn-sys", "mojolearn")
 #: crates.io's sparse index (https://doc.rust-lang.org/cargo/reference/registry-index.html): one file per crate, one JSON
@@ -296,7 +306,10 @@ CRATES_INDEX = "https://index.crates.io"
 #: what a step's record keeps across reruns (go: the box job, its R2 tag, and build-linux's verify-smoke run-name token,
 #: which the audit step's gate reads: lane w483, it was dropped when build-linux was marked done). The release run's job
 #: lives in state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
-KEPT = ("job", "tag", "verify_smoke")
+KEPT = ("job", "tag", "verify_smoke",
+        # (lane w501) a gate's submitted record: the staged Linux inputs it ran (admit compares them with the
+        # candidate's), the carry keys of the parts it was asked to run, and which parts those are
+        "inputs", "keys", "parts")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
@@ -469,6 +482,223 @@ class Release:
 
     def wheels(self):
         return sorted(self.rel.glob("dist/*/*.whl"))
+
+    # ---- THE FROZEN TREE AND THE FREEZE BRANCH (lane w501; the module note)
+    #: a measurement build (Candidate) works in the checkout; a release in its frozen tree
+    uses_tree = True
+
+    @property
+    def freeze_branch(self):
+        """The branch freeze-commit pushes at the frozen commit: the ref every workflow of this freeze is dispatched on
+        (never the checkout's HEAD, which a detached checkout does not have) and the record step's evidence goes to."""
+        return "release/%s-frozen-%s" % (self.version, (self.commit or "")[:10])
+
+    @property
+    def tree_path(self):
+        """Where THE FROZEN TREE lives: one per version, moved from freeze to freeze (its .pixi stays with it)."""
+        return self.dir / "frozen-tree"
+
+    @property
+    def repo(self):
+        """The checkout every step after freeze-commit reads and writes: THE FROZEN TREE once ensure_tree made it for
+        this commit, else the release checkout (ROOT: the freeze itself, a measurement build, a step called alone)."""
+        if self.state.get("tree_commit") and self.state.get("tree_commit") == self.commit:
+            return self.tree_path
+        return ROOT
+
+    def repo_git(self, *args, check=True):
+        """git in self.repo (the plain git() when that is the release checkout)."""
+        repo = self.repo
+        kw = {} if check else {"check": False}
+        return git(*args, **kw) if repo == ROOT else git("-C", str(repo), *args, **kw)
+
+    @staticmethod
+    def tree_changes(tree):
+        """The tracked changes of TREE outside the evidence table (written after the freeze, by design)."""
+        out = git("-C", str(tree), "status", "--porcelain", "--untracked-files=no", check=False)
+        return [ln for ln in out.splitlines() if ln.strip()
+                and not ln.split(None, 1)[-1].startswith(LATEST_DIR + "/")]
+
+    def ensure_tree(self):
+        """THE FROZEN TREE of this freeze: a clean worktree of exactly self.commit at tree_path, made by this tool and
+        reused. A tree at another commit (a --refreeze) is moved to this one (`checkout --force --detach`: it holds
+        nothing but the evidence table of the old freeze, which is of that commit only); a missing or broken one is made
+        again. When it is made or moved, its evidence table is seeded from the release checkout's (freeze-commit wrote
+        the release run's table there, for exactly this commit). FAILS when the tree is not exactly the commit after
+        that. Returns the tree."""
+        tree = self.tree_path
+        want = git("rev-parse", self.commit + "^{commit}")
+        head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
+        if head == want and not self.tree_changes(tree) and self.state.get("tree_commit") == want:
+            return tree
+        if head and (tree / ".git").exists():
+            git("-C", str(tree), "checkout", "-q", "--force", "--detach", want)
+        else:
+            if tree.exists():
+                shutil.rmtree(tree, ignore_errors=True)
+            # (a registration whose directory is gone makes `worktree add` refuse the path: pruned first)
+            git("worktree", "prune", check=False)
+            tree.parent.mkdir(parents=True, exist_ok=True)
+            git("worktree", "add", "--detach", str(tree), want)
+        seeded = tree / LATEST_DIR
+        source = ROOT / LATEST_DIR
+        if source.is_dir():
+            if seeded.exists():
+                shutil.rmtree(seeded)
+            shutil.copytree(source, seeded)
+        self.link_pixi(tree)
+        head = git("-C", str(tree), "rev-parse", "HEAD", check=False)
+        changes = self.tree_changes(tree)
+        if head != want or changes:
+            raise Failed("the frozen tree %s is at %s%s, not exactly the frozen commit %s" % (
+                tree, head[:12] or "nothing", " with changes (%s)" % ", ".join(changes[:4]) if changes else "",
+                want[:12]))
+        self.state["tree_commit"] = want
+        self.save()
+        return tree
+
+    @staticmethod
+    def link_pixi(tree):
+        """The frozen tree's .pixi: the release checkout's environment, linked, when both have the same pixi.toml and
+        pixi.lock (so pixi finds it satisfied and changes nothing in it); otherwise none, and pixi makes the tree its own
+        at the first use (kept with the tree across freezes). A link left from a freeze with other manifests goes."""
+        link = tree / ".pixi"
+        same = all((ROOT / f).is_file() and (tree / f).is_file() and (ROOT / f).read_bytes() == (tree / f).read_bytes()
+                   for f in ("pixi.toml", "pixi.lock"))
+        if link.is_symlink() and not same:
+            link.unlink()
+        if same and not link.exists() and not link.is_symlink() and (ROOT / ".pixi").is_dir():
+            link.symlink_to(ROOT / ".pixi")
+
+    def push_freeze_branch(self, head):
+        """THE FREEZE BRANCH: release/<version>-frozen-<sha10> pushed at HEAD (a branch of that name at another commit
+        cannot exist: the name holds the sha). FAILS naming git's words when the push is refused."""
+        branch = "release/%s-frozen-%s" % (self.version, head[:10])
+        try:
+            git("push", "-q", "origin", "%s:refs/heads/%s" % (head, branch))
+        except subprocess.CalledProcessError as e:
+            raise Failed("the freeze branch %s was not pushed: %s" % (branch, (e.stderr or "").strip()[-300:]))
+        return branch
+
+    def refreeze(self):
+        """--refreeze: the state of the old freeze (PER_FREEZE, every step's record) is set aside under "freezes" (its
+        commit, when, each step's status and line) and dropped; what is kept is per version and keyed by content: THE
+        CARRY, the release run's record (by commit), the TestPyPI record (by manifest), the crates and tags records."""
+        old = self.state.get("commit")
+        if old:
+            self.state.setdefault("freezes", []).append(dict(
+                commit=old, at=now(), steps={s: {k: st[k] for k in ("status", "line", "tag", "inputs") if k in st}
+                                             for s, st in (self.state.get("steps") or {}).items()}))
+        for k in PER_FREEZE:
+            self.state.pop(k, None)
+        self.state["steps"] = {}
+
+    # ---- THE CARRY (lane w501; the module note): a green part of a freeze, kept under the content key it consumed
+    @property
+    def redo_steps(self):
+        return set(s for s in (getattr(self.args, "redo", "") or "").split(",") if s)
+
+    def carried(self, name, key, step):
+        """(entry, why): the carried green part NAME of an earlier freeze of this version whose key is KEY, or (None,
+        why it runs). Nothing is carried for a step given to --redo, under --record-all, with no key, or when the kept
+        evidence document is gone."""
+        if step in self.redo_steps:
+            return None, "--redo %s" % step
+        if self.record_all:
+            return None, "--record-all"
+        if not key:
+            return None, "its inputs are not there yet"
+        entry = (self.state.get("carry") or {}).get(name)
+        if not entry:
+            return None, "no green %s in a freeze of %s yet" % (name, self.version)
+        if entry.get("version") != self.version:
+            return None, "the green %s is of %s, not %s" % (name, entry.get("version"), self.version)
+        if entry.get("key") != key:
+            return None, "its inputs changed since the green run at %s" % str(entry.get("commit"))[:12]
+        for f in ("report",):
+            if entry.get(f) and not Path(entry[f]).is_file():
+                return None, "the kept evidence of %s is gone (%s)" % (name, entry[f])
+        return entry, "carried from the freeze at %s (%s)" % (str(entry.get("commit"))[:12], entry.get("tag") or "-")
+
+    def carry_put(self, name, key, report=None, record=None, **info):
+        """Keep a GREEN part (never called for a red one) under its KEY: its evidence document and column record copied
+        to the release's carry/ directory (a later freeze keeps them as its own), with the commit and box tag."""
+        if not key:
+            return
+        entry = dict(info, key=key, version=self.version, commit=self.commit, at=now())
+        keep = self.dir / "carry"
+        for field, path in (("report", report), ("record", record)):
+            if path and Path(path).is_file():
+                keep.mkdir(parents=True, exist_ok=True)
+                dst = keep / ("%s-%s%s" % (name.replace(":", "-"), key[:16], "".join(Path(path).suffixes)))
+                shutil.copy2(path, dst)
+                entry[field] = str(dst)
+        self.state.setdefault("carry", {})[name] = entry
+        self.save()
+
+    def library_files(self, platform):
+        """{library file: sha256} of every library the PLATFORM's wheels of this freeze ship (mojolearn/lib/): the
+        sha256 of the bytes, and for a packed set's archive its members' (columns.json "packs", which the audit and
+        every unpack check against the bytes). Read in a thread pool, one wheel a thread; kept for this run."""
+        cache = self.__dict__.setdefault("_library_files", {})
+        wheels = sorted(self.dist(platform).glob("*.whl"))
+        stamp = tuple((w.name, w.stat().st_size, w.stat().st_mtime_ns) for w in wheels)
+        if cache.get(platform, (None,))[0] == stamp:
+            return cache[platform][1]
+
+        def one(wheel):
+            found, packs = {}, {}
+            with zipfile.ZipFile(wheel) as z:
+                names = [n for n in z.namelist() if n.startswith("mojolearn/lib/") and not n.endswith("/")]
+                for n in names:
+                    if Path(n).name == "columns.json":
+                        packs.update({p.get("archive"): p for p in json.loads(z.read(n)).get("packs") or []})
+                for n in names:
+                    base = Path(n).name
+                    if base in ("columns.json", CW.UNITS_FILE):
+                        continue
+                    if CW.PS.ARCHIVE_RE.match(base):
+                        found[base] = ("pack", base)
+                        continue
+                    h = hashlib.sha256()
+                    with z.open(n) as fh:
+                        for block in iter(lambda: fh.read(1 << 22), b""):
+                            h.update(block)
+                    found[base] = h.hexdigest()
+            return found, packs
+        files, packs = {}, {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(wheels), os.cpu_count() or 1))) as pool:
+            for found, p in pool.map(one, wheels):
+                files.update(found)
+                packs.update(p)
+        for base, value in list(files.items()):
+            if isinstance(value, tuple):
+                del files[base]
+                row = packs.get(base)
+                if row is None:
+                    raise Failed("%s ships the packed set %s with no row in columns.json" % (platform, base))
+                for m in row.get("members") or []:
+                    files[m["file"]] = m["sha256"]
+        cache[platform] = (stamp, files)
+        return files
+
+    def column_key(self, column):
+        """THE COLUMN'S CONTENT KEY: sha256 over the version, the column, the library set it runs (its front, its units,
+        and every library of its platform that is neither a front nor a unit: the runtime, the owned math, the selector;
+        sha256 each) and the verify harness of the frozen tree (tools/release_changed.py harness_digest). "" when the
+        column's front is not in this freeze's wheels."""
+        platform = "macos" if column == "metal" else "linux"
+        files = self.library_files(platform)
+        front = next((f for f in files if CW.LIB_RE.match(f) and f.rsplit(".", 1)[0] == "lib" + COLUMNS[column][1]),
+                     None)
+        if front is None:
+            return ""
+        suffix = front[len("libmojolearn_core"):]
+        mine = {f: h for f, h in files.items()
+                if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)
+                or not (CW.LIB_RE.match(f) or CW.UNIT_RE.match(f))}
+        doc = dict(version=self.version, column=column, libraries=mine, harness=CHANGED.harness_digest(self.repo))
+        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
 
     # ---- freeze
     def step_freeze_version(self):
