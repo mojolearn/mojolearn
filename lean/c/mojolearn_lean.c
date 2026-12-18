@@ -112,6 +112,10 @@
 #define ML_ERR_CAP 4096
 #define ML_SEP '\x1f'
 #define ML_NO_SLOT 0xFFFFFFFFu
+/* audit w481a: a generated slot whose method keeps a sparse X's form (the manifest's method "sparse" "output" "same" /
+ * "csr": transform and fit_transform of Log1pTransformer, TotalCountNormalizer, HighlyVariableGenes, ...) carries
+ * this bit in the slot number lean_template.py emits; slots stay far below it (ML_SLOT_CHUNKS * ML_SLOT_CHUNK) */
+#define ML_SLOT_SPARSE_SAME 0x80000000u
 #define ML_ADAPTER "mojolearn (Lean 4 adapter): "
 
 _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojolearn_strided is 22 words");
@@ -3010,6 +3014,16 @@ static const char *ml_input_table(ml_input *in, ml_scratch *sc) {
     return NULL;
 }
 
+/* audit w481a: the RESULT of a method that keeps a sparse X's form (its fields data / indices / indptr / shape, the core
+ * answering the structure too) as the CSR NDArray (`ml_result_csr`, the reader of every CSR answer), its warnings raised
+ * first as `ml_result_value` raises them; none: Value.none. NULL with t_err on a failed read. */
+static lean_object *ml_sparse_answer(int64_t result) {
+    if (result == 0) return ml_v_none();
+    ml_notices(NULL, result);
+    if (ml_dir_load(result) != 0) return NULL;
+    return ml_result_csr(result, NULL);
+}
+
 /* A sparse X of a member call asks MOJOLEARN_SPARSE_DENSIFY (ABI 14; the descriptor's last word 0: the core's limit):
  * the core makes it dense for a method whose X is dense only and ignores the request where the method reads the
  * descriptor (core/member_csr_input.mojo), as R's opt-in does. (Deleted, lane del-g3, core12 last-g3 2: this file's
@@ -3050,6 +3064,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     /* THE LIST FORM IN PLACE (lane thin3-g3): output j's NDArray (in the scratch: freed with it; each held once) */
     int64_t nl = 0;
     lean_object **lnds = NULL;
+    /* audit w481a: a method that keeps a sparse X's form (the slot's ML_SLOT_SPARSE_SAME bit, from the schema) */
+    int sparse_same = slot != ML_NO_SLOT && (slot & ML_SLOT_SPARSE_SAME) != 0;
+    if (sparse_same) slot &= ~ML_SLOT_SPARSE_SAME;
     if ((x.given = ml_opt_nd_x(xo, &x.a)) < 0 || (y.given = ml_opt_nd(yo, &y.a, "y")) < 0 ||
         (w.given = ml_opt_nd(wo, &w.a, "sample_weight")) < 0) {
         why = t_err;
@@ -3061,7 +3078,12 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if ((why = ml_input_table(&x, &sc)) != NULL) goto done;  /* lane forms-c: THE TABLE X */
     if ((why = ml_pack_values(&pk, kw, 0, 0, NULL, NULL, &sc)) != NULL) goto done;
     if ((why = ml_slot_of(slot, e->cls, mname, &s)) != NULL) goto done;
-    ml_x_densify(&x);
+    /* audit w481a: a sparse X of such a method is answered sparse, as every other adapter answers it: the call (a fit's
+       fit output included) asks no dst and a RESULT, read as the CSR NDArray (`ml_sparse_answer`). Was: DENSIFY asked,
+       which the core ignores for a method that reads the descriptor, then a dense dst, which it refuses for an output
+       that keeps X's structure (core/sparse_admit.mojo `sparse_same_open`). One test per call */
+    int sparse_x = sparse_same && x.given && x.a.sparse;
+    if (!sparse_x) ml_x_densify(&x);
     ml_enter(e);
     entered = 1;
     /* (lane adapters-thin, row 22: a rank-3 X is its one rank-3 strided descriptor to the fit, the call and (lane
@@ -3082,7 +3104,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         /* (lane del-g3, core12 last-g3 4: class codes with their count go as call_named's reserved "__classes__") */
         if (ncls > 0 && y.given && (why = ml_pack_classes(&pk, (int64_t)ncls, &sc)) != NULL) goto done;
         if (!partial && s.fit_output != 0) {
-            if (several) {
+            if (several || sparse_x) {
                 to_result = 1;
             } else {
                 rc = ml_call_form(e, s.op, fflags, &x, &y, pk.n, form);
@@ -3099,7 +3121,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             why = ml_member_call(e, MOJOLEARN_OP_FIT, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
                                  NULL, NULL, NULL, fflags, NULL, &result, (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
             if (why != NULL) goto done;
-            answer = result ? ml_result_value(result, 1) : ml_v_none();
+            answer = sparse_x ? ml_sparse_answer(result) : result ? ml_result_value(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
             void *dst = NULL;
@@ -3146,7 +3168,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if (s.op == MOJOLEARN_OP_NAMES) flags = 0;
     double value = NAN;
     int scalar = s.output == MOJOLEARN_OUTPUT_SCALAR;
-    int to_result0 = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given;
+    int to_result0 = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given
+                     || sparse_x;
     int to_result = to_result0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int kept = 0;  /* lane predict-cache: the form kept on the estimator (`ml_formed`), its call made with CHECK_DST */
@@ -3263,6 +3286,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     } else if (nd) {
         answer = ml_x_answer(nd, form[8], ddtype, dst);
         if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)ddtype);
+    } else if (sparse_x) {
+        answer = ml_sparse_answer(result);  /* audit w481a: X's sparse form */
+        if (answer == NULL) why = t_err;
     } else if (result != 0) {
         answer = ml_result_value(result, 1);
         if (answer == NULL) why = t_err;
