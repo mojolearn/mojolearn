@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_metrics_r2_epilogue.mojo 
-    PASS [ 10.801 ] test_r2_epilogue
+    PASS [ 1.418 ] test_r2_epilogue
 --------
-Summary [ 10.801 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.418 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

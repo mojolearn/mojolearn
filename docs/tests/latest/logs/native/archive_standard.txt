@@ -9,11 +9,11 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_archive_standard.mojo 
-    PASS [ 6.953 ] test_valid
-    PASS [ 1.776 ] test_refusal
-    PASS [ 5.923 ] test_statistic_refusal
-    PASS [ 3.493 ] test_saved
-    PASS [ 0.450 ] test_view
+    PASS [ 0.494 ] test_valid
+    PASS [ 0.277 ] test_refusal
+    PASS [ 0.250 ] test_statistic_refusal
+    PASS [ 0.036 ] test_saved
+    PASS [ 0.023 ] test_view
 --------
-Summary [ 18.597 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.082 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

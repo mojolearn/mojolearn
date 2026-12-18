@@ -1,7 +1,7 @@
 check: mf_enc6_encoders
 own_sha256: 6679aefbe322b27ce10adc82e7280a41cb583b9670a53a2ce318d9755a102b97
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_enc6_encoders.mojo 
-    PASS [ 47.612 ] test_mf_enc6_encoders
+    PASS [ 2.489 ] test_mf_enc6_encoders
 --------
-Summary [ 47.612 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.489 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

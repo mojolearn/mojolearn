@@ -105,6 +105,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   outputs, and a `Pipeline` of a scaler and a linear model give the same results as on the CPU and on other GPUs.
 - **One missing value.** In `identical` mode every NaN in a result, a saved model or a digest has the same bits on every device.
 - **The byte language model's loss** leaves ignored targets out of its mean on a GPU, as on the CPU.
+- **`fast` on NVIDIA.** `Nystroem` gives a correct embedding when its basis is rank-deficient, and convolutions run on a
+  machine without cuDNN.
+- **`fast` UMAP.** A dense input and the same data as a sparse matrix follow the same optimizer.
 
 ### Devices and modes
 

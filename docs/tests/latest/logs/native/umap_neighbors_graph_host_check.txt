@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
    OK   neighbors_graph.line.connectivities_pattern
    OK   neighbors_graph.line.nearest_memberships_one
@@ -18,7 +18,7 @@ maxrss_kb: 34816
 neighbors_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_neighbors_graph_host_check.mojo 
-    PASS [ 124.650 ] test_neighbors_graph_host
+    PASS [ 43.218 ] test_neighbors_graph_host
 --------
-Summary [ 124.650 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 43.218 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

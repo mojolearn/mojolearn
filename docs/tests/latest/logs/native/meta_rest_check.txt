@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_meta_rest_check.mojo 
-    PASS [ 2.187 ] test_archive_is_version_three
-    PASS [ 0.002 ] test_foreign_node_round_trip
-    PASS [ 0.154 ] test_own_library_node_loads_here
-    PASS [ 0.006 ] test_unreachable_library_is_refused_in_words
-    PASS [ 0.015 ] test_settings_made_by_a_library
+    PASS [ 1.895 ] test_archive_is_version_three
+    PASS [ 0.003 ] test_foreign_node_round_trip
+    PASS [ 0.136 ] test_own_library_node_loads_here
+    PASS [ 0.005 ] test_unreachable_library_is_refused_in_words
+    PASS [ 0.010 ] test_settings_made_by_a_library
     PASS [ 0.010 ] test_which_nested_position_is_foreign
-    PASS [ 0.086 ] test_which_nested_plan_is_foreign
-    PASS [ 0.007 ] test_search_foreign_base
+    PASS [ 0.060 ] test_which_nested_plan_is_foreign
+    PASS [ 0.006 ] test_search_foreign_base
 --------
-Summary [ 2.470 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 2.130 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

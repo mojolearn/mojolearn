@@ -32,6 +32,7 @@ bx() { echo bx >> "$S/calls"; cat >/dev/null; printf 'pixi-fixture\\ngfx942\\nac
 tree_to() { echo tree_to >> "$S/calls"; }
 git() { printf 'fixture-commit\\n'; }
 steward_unit() { echo steward_unit >> "$S/calls"; printf 'fixture-script\\n'; }
+box_packages() { echo box_packages >> "$S/calls"; }
 '''
             result = subprocess.run(["bash", "-c", helpers + VALIDATE + TRANSITION],
                                     env=env, capture_output=True, text=True)

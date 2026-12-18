@@ -1,8 +1,8 @@
 PASS metrics_selection_host_p2_cpu: precision_recall_curve counts at every threshold
 
 Running 2 tests for bin/tsgen/ts_metrics_selection_host_p2.mojo 
-    PASS [ 0.199 ] test_precision_recall_curve
-    PASS [ 18.277 ] test_binary_ranking
+    PASS [ 0.183 ] test_precision_recall_curve
+    PASS [ 2.473 ] test_binary_ranking
 --------
-Summary [ 18.477 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.657 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

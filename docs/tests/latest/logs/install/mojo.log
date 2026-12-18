@@ -1,6 +1,6 @@
 INSTALL_CHECK from the release's native archive alone: the Mojo API's package (-I lib/mojo, mojo_api.mojoc) and the library lib/mojolearn_select chooses, built by the pinned Mojo (no source of the checkout on the import path)
-INSTALL_CHECK mojo package /tmp/mojolearn-install-checks.nsc1RA/native/mojolearn-0.9.1/lib/mojo/mojo_api.mojoc, library mojolearn_core
-/root/mojolearn/box-out/nvc-cpuchk-20261218T034155Z-e2091d/mojo-package/mojo-api-stage-qafat3_1/mojo_api/member.mojo:1170:9: warning: try body doesn't raise an exception
+INSTALL_CHECK mojo package /tmp/mojolearn-install-checks.dEmgyu/native/mojolearn-0.9.1/lib/mojo/mojo_api.mojoc, library mojolearn_core
+/root/mojolearn/box-out/nvc-cpuchk-20261218T080221Z-c52673/mojo-package/mojo-api-stage-ed7cv3zl/mojo_api/member.mojo:1170:9: warning: try body doesn't raise an exception
 INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930} linked_schema_hash=788968162977289930
 INSTALL_CHECK column device=1 vendor=0 mode=1
 INSTALL_CHECK rows 6

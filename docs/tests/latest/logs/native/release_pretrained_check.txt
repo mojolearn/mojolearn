@@ -1,11 +1,11 @@
 check: release_pretrained_check
 own_sha256: be3b53aaa3b5e648a236772e53a3dedf1cd25942d8f1e63444f945f2989f4d43
 rc: 0
-seconds: 11
+seconds: 10
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 3200124
+maxrss_kb: 3184400
 --- first error ---
 release pretrained mnist_12: 40 output bytes, prepared file d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e
 release pretrained mobilenet_v3_small: 4000 output bytes, prepared file 64dacf62ec7bde78daa08afd898448832c9458260832736893814459cf2cd2e4
@@ -17,7 +17,7 @@ release pretrained squeezenet1_1: 4000 output bytes, prepared file 66e9bb7dd6892
 release reference tests/native/fixtures/release_references/pretrained.tsv: 7 digests equal on the cpu column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
 
 Running 1 tests for bin/tslink-inc/native/release_pretrained_check.mojo 
-    PASS [ 10832.164 ] test_six_pretrained_networks
+    PASS [ 9917.129 ] test_six_pretrained_networks
 --------
-Summary [ 10832.164 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9917.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

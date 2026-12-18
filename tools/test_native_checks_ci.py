@@ -386,8 +386,13 @@ def test_gpu_job_uses_every_core_unless_memory_says_fewer(tmp_path):
     import subprocess
     text = (ROOT / "tools/ops/native_checks_gpu_job.sh").read_text()
     assert "cores / 4" not in text
-    m = re.search(r"^check_kb=.*\n^bymem=.*\n^K=.*\n", text, re.M)
-    assert m, "the K block"
+    # the host's share of K: the two memory lines and the min with the cores (the device's share of K, lane w492,
+    # sits between them in the script and is not exercised here: this test has no GPU)
+    parts = [re.search(pat, text, re.M) for pat in (r"^check_kb=.*\n^bymem=.*\n", r"^K=\$\(\( bymem < cores .*\n")]
+    assert all(parts), "the K block"
+
+    class m:  # noqa: N801  (the old name, read below)
+        group = staticmethod(lambda _n: "".join(x.group(0) for x in parts))
     for mem_kb, cores, want in ((179 * 1048576, 14, 14), (8 * 1048576, 14, 3), (1048576, 14, 1)):
         script = f"mem_kb={mem_kb}; cores={cores}\n{m.group(0)}[ \"$K\" -lt 1 ] && K=1\necho K=$K\n"
         got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)

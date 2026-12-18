@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/gbdt_from_text_check.mojo 
-    PASS [ 10.082 ] test_gbdt_from_text_multiclass
-    PASS [ 12.329 ] test_gbdt_from_text_one_vs_all
-    PASS [ 11.216 ] test_gbdt_from_text_keeps_its_loss
-    PASS [ 8.394 ] test_gbdt_from_text_device_obeyed
+    PASS [ 8.656 ] test_gbdt_from_text_multiclass
+    PASS [ 7.182 ] test_gbdt_from_text_one_vs_all
+    PASS [ 9.726 ] test_gbdt_from_text_keeps_its_loss
+    PASS [ 5.399 ] test_gbdt_from_text_device_obeyed
 --------
-Summary [ 42.022 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 30.965 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

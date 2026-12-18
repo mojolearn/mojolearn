@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_safe_input_core.mojo 
-    PASS [ 16.791 ] test_damaged_files
-    PASS [ 7.338 ] test_damaged_npy
-    PASS [ 21.965 ] test_damaged_streams
-    PASS [ 10.317 ] test_svc_layout_rows
-    PASS [ 236.561 ] test_valid_inputs
-    PASS [ 3.111 ] test_gaps_refused
+    PASS [ 2.064 ] test_damaged_files
+    PASS [ 0.774 ] test_damaged_npy
+    PASS [ 4.032 ] test_damaged_streams
+    PASS [ 0.823 ] test_svc_layout_rows
+    PASS [ 69.108 ] test_valid_inputs
+    PASS [ 0.976 ] test_gaps_refused
 --------
-Summary [ 296.087 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 77.778 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

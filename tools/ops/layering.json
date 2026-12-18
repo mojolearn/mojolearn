@@ -611,6 +611,7 @@
     {"module": "x_cnn/host/gemm_host.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "x_cnn/host/ops_host.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "x_cnn/max_conv_arm.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "x_cnn/max_conv_backend_fast.mojo", "reason": "the once-per-process probe the fast convolution arm of x_cnn/device.mojo asks before it takes MAX's convolution (is cuDNN loadable); imports only the standard library"},
     {"module": "x_cnn/ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "x_cnn/shape_words.mojo", "reason": "words: op ids, layouts or compile-time switches the kernels read (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/ops.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},

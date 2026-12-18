@@ -1,34 +1,34 @@
 NN_LOSSES_2 log_softmax_dim-1 digest 12862209264944791326
-NN_LOSSES_2 unit 0 seconds 0.00031141700000000003
+NN_LOSSES_2 unit 0 seconds 0.000287526
 NN_LOSSES_2 log_softmax_dim1 digest 6896351068882282698
-NN_LOSSES_2 unit 1 seconds 0.000202117
+NN_LOSSES_2 unit 1 seconds 0.000190497
 NN_LOSSES_2 log_softmax_dim2 digest 16541356692265908760
-NN_LOSSES_2 unit 2 seconds 0.00033397600000000004
-NN_LOSSES_2 ctc_impossible/inf/sum value inf digest 13903521152806153085
-NN_LOSSES_2 unit 7 seconds 0.00021893700000000002
+NN_LOSSES_2 unit 2 seconds 0.000233467
 NN_LOSSES_2 ctc_impossible/zero_infinity/mean value 0.95023215 digest 1020590967200137105
-NN_LOSSES_2 unit 6 seconds 0.00036915600000000004
-NN_LOSSES_2 ctc refusals 3
-NN_LOSSES_2 unit 10 seconds 0.000246047
-NN_LOSSES_2 ctc_offset value 37548.324 digest 8110980548243948837
-NN_LOSSES_2 unit 11 seconds 0.00039832500000000005
+NN_LOSSES_2 unit 6 seconds 0.000223317
+NN_LOSSES_2 ctc_impossible/inf/sum value inf digest 13903521152806153085
+NN_LOSSES_2 unit 7 seconds 0.00018360700000000002
 NN_LOSSES_2 nll_vs_cross_entropy accuracy 0.9479166666666666 0.9479166666666666 first loss words equal True curve max rel diff 1.3223574141671025e-07 param max abs diff 1.1920928955078125e-07 equal param words 7 of 15
+NN_LOSSES_2 ctc refusals 3
+NN_LOSSES_2 unit 10 seconds 0.00013747800000000001
+NN_LOSSES_2 ctc_offset value 37548.324 digest 8110980548243948837
+NN_LOSSES_2 unit 11 seconds 0.000187207
 NN_LOSSES_2 Sequential kl_div loss 0.51469076 -> 0.00024917186
 NN_LOSSES_2 class_fits digest 3608326177392899963
-NN_LOSSES_2 unit 8 seconds 0.009400076
-NN_LOSSES_2 ctc_blank0/mean value 2.1373177 digest 8586220040371983542
-NN_LOSSES_2 unit 3 seconds 0.014731756
+NN_LOSSES_2 unit 8 seconds 0.011271443
 NN_LOSSES_2 ctc_blank0/sum value 13.80276 digest 17622665503136537058
-NN_LOSSES_2 unit 4 seconds 0.017356566
+NN_LOSSES_2 unit 4 seconds 0.019763671
 NN_LOSSES_2 ctc_blank2/mean value 1.9620378 digest 14915804909883559250
-NN_LOSSES_2 unit 5 seconds 0.020379742000000003
+NN_LOSSES_2 unit 5 seconds 0.03280571
+NN_LOSSES_2 ctc_blank0/mean value 2.1373177 digest 8586220040371983542
+NN_LOSSES_2 unit 3 seconds 0.036345174
 NN_LOSSES_2 ctc fit label accuracy 1.0 loss 1.9081916 -> 0.00074775517
 NN_LOSSES_2 ctc_fit digest 8225682339147901451
-NN_LOSSES_2 unit 9 seconds 0.206502929
+NN_LOSSES_2 unit 9 seconds 0.205715786
 PASS NN_LOSSES_2 units 12
 
 Running 1 tests for bin/tsgen/ts_nn_losses_2.mojo 
-    PASS [ 212.618 ] test_nn_losses_2
+    PASS [ 211.175 ] test_nn_losses_2
 --------
-Summary [ 212.618 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 211.175 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

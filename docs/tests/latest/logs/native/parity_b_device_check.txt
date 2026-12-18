@@ -1,7 +1,7 @@
 check: parity_b_device_check
 own_sha256: e1437468446d27b1ad3efc01e40ea49849e705cacf4a6d78188a095396886295
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
@@ -9,9 +9,9 @@ maxrss_kb: 62464
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_parity_b_device_check.mojo 
-    PASS [ 189.855 ] test_device_words
-    PASS [ 14.852 ] test_scaler_device_bytes
-    PASS [ 1.262 ] test_host_scaler_file
+    PASS [ 29.942 ] test_device_words
+    PASS [ 1.059 ] test_scaler_device_bytes
+    PASS [ 0.185 ] test_host_scaler_file
 --------
-Summary [ 205.970 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 31.187 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tslink-inc/native/parity_b_repeat_check.mojo 
-    PASS [ 849.196 ] test_prep_twice
-    PASS [ 9.366 ] test_seq_cpu_device
-    PASS [ 5.159 ] test_seq_default_device
-    PASS [ 0.658 ] test_mlp_multi_output
-    PASS [ 14.078 ] test_seq_save_and_clone
-    PASS [ 0.586 ] test_umap_target_metric
+    PASS [ 849.654 ] test_prep_twice
+    PASS [ 13.390 ] test_seq_cpu_device
+    PASS [ 4.607 ] test_seq_default_device
+    PASS [ 0.597 ] test_mlp_multi_output
+    PASS [ 12.327 ] test_seq_save_and_clone
+    PASS [ 0.510 ] test_umap_target_metric
 --------
-Summary [ 879.045 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 881.088 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

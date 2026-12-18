@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/lock_device_kernel_check.mojo 
-    PASS [ 28.915 ] test_gaussian_process_regressor_threads
-    PASS [ 6.300 ] test_kernel_ridge_threads
-    PASS [ 16.999 ] test_rbf_sampler_threads
-    PASS [ 12.129 ] test_nystroem_threads
+    PASS [ 19.049 ] test_gaussian_process_regressor_threads
+    PASS [ 7.077 ] test_kernel_ridge_threads
+    PASS [ 13.680 ] test_rbf_sampler_threads
+    PASS [ 7.404 ] test_nystroem_threads
 --------
-Summary [ 64.344 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 47.212 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

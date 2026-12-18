@@ -5,20 +5,20 @@ seconds: 1
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-    PASS [ 13.462 ] test_row_totals
-    PASS [ 24.195 ] test_rule
-    PASS [ 0.449 ] test_log1p
-    PASS [ 0.662 ] test_asinh
-    PASS [ 12.566 ] test_scale
-    PASS [ 4.014 ] test_ranks
-    PASS [ 90.799 ] test_chunked_ranks
-    PASS [ 9.563 ] test_percentiles
-    PASS [ 7.667 ] test_loess
-    PASS [ 2.473 ] test_loess_window
-    PASS [ 0.491 ] test_regress
-    PASS [ 7.851 ] test_select
+    PASS [ 0.686 ] test_row_totals
+    PASS [ 0.783 ] test_rule
+    PASS [ 0.036 ] test_log1p
+    PASS [ 0.236 ] test_asinh
+    PASS [ 0.469 ] test_scale
+    PASS [ 0.033 ] test_ranks
+    PASS [ 20.595 ] test_chunked_ranks
+    PASS [ 2.910 ] test_percentiles
+    PASS [ 1.474 ] test_loess
+    PASS [ 1.642 ] test_loess_window
+    PASS [ 0.268 ] test_regress
+    PASS [ 1.064 ] test_select
 --------
-Summary [ 174.196 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 30.201 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

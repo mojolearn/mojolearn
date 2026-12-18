@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_pca_native.mojo 
-    PASS [ 22.627 ] test_pca_native
-    PASS [ 3.880 ] test_pca_randomized_options
+    PASS [ 1.621 ] test_pca_native
+    PASS [ 2.485 ] test_pca_randomized_options
 --------
-Summary [ 26.508 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.106 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

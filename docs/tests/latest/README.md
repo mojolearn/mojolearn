@@ -1,12 +1,12 @@
 # Test evidence
 
-This directory shows that commit `dfbdf31e36c7ca06ddc962e681cc75ced0f3ad89` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `70f9a2d20f23bd494619da7ba5d0b621ab5eec6a` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
 - 957 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
 - 28 verify rows
-- written for: the release of `dfbdf31e36c7ca06ddc962e681cc75ced0f3ad89`
+- written for: the release of `70f9a2d20f23bd494619da7ba5d0b621ab5eec6a`
 - the rows were proven at 13 commits
 
 ## How to read a row
