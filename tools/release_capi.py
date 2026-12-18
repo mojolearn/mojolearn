@@ -295,8 +295,52 @@ FAST_SUMS = "FAST-SHA256SUMS"
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "stage-linux", "gate-nvidia", "gate-amd",
          "build-macos", "audit", "smoke-macos", "candidate", "admit", "publish", "published", "crates", "record")
 #: the state of ONE freeze (with "commit" and "steps"): set aside by a --refreeze (refreeze), never carried as such
+#: ("carried": the parts this freeze took from THE CARRY, with where they came from: admit re-hashes them, record
+#: writes them into the evidence set's manifest)
 PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "manifest_sha256", "keys_bundle_sha256",
-              "native_sha256", "macos_libs", "tree_commit")
+              "native_sha256", "macos_libs", "tree_commit", "carried")
+#: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
+#: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
+#: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it
+GATE_GPU = {"nvidia": "L40S", "amd": "MI300X"}
+#: (audit w501a) WHAT A COLUMN'S RUN READS beside its libraries, hashed whole (every file, not only .py) into its key:
+#: the box's column job and the unpack (release_core_columns.py), the column script, the merge, the catalog model and
+#: its file, the probe, the slow-lane report, the cores helper, the changed-only decision, the Metal lock, the verify
+#: index and references the units are listed and compared from, and the adapter the runner is (python_capi, its model
+#: files included: release_changed.harness_digest hashes its .py files only)
+COLUMN_RUNNER = ("tools/release_core_columns.py", "tools/release_changed.py", "tools/ops/core_verify_column.sh",
+                 "tools/ops/core_verify_merge.py", "tools/ops/core_verify_catalog.py", "tools/ops/core_verify_probe.py",
+                 "tools/ops/verify_fixture_cost.py", "tools/ops/box_cores_lib.sh", "tools/mac_slot.py",
+                 "src/core/verify_table.mojo", "src/core/verify_references.json", "src/core/verify_references/",
+                 "src/transformer/model_catalog.json", "python_capi/mojolearn_capi/")
+#: what a GPU gate's installed smoke runs beside the wheels (the gate job, the smoke itself, the unpack)
+SMOKE_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/capi_wheel.py", "tools/release_core_columns.py")
+#: what the macOS wheel's smoke runs beside the wheel
+MAC_SMOKE_RUNNER = ("tools/ops/capi_wheel.py",)
+#: what the fast checks' run on a gate reads beside the fast library and the programs (the programs are rebuilt at every
+#: commit, so a carried fast table also needs every source a fast check program reads unchanged since it ran:
+#: verdict_table.carry_fast_table decides that from git)
+FAST_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/check_tiers.py",
+               "tools/ops/verdict_table.py", "tools/ops/native_checks_report.py", "tools/release_core_columns.py")
+
+
+def files_digest(root, paths):
+    """sha256 over PATHS of the tree ROOT (a path ending in / is every file under it, __pycache__ and .pyc aside): each
+    file's path and sha256 in path order, a missing one as "-". What a carry key holds of the scripts and data a part
+    runs with (audit w501a)."""
+    root = Path(root)
+    files = set()
+    for p in paths:
+        if p.endswith("/"):
+            files.update(f for f in (root / p).rglob("*") if f.is_file() and "__pycache__" not in f.parts
+                         and f.suffix != ".pyc")
+        else:
+            files.add(root / p)
+    h = hashlib.sha256()
+    for f in sorted(files):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + (sha256(f).encode() if f.is_file() else b"-")
+                 + b"\n")
+    return h.hexdigest()
 #: the parts of a GPU gate whose verdict lines (`verdict <part>: ...`) tools/ops/capi_gpu_gate_job.sh writes
 GATE_PARTS = ("downloads", "smoke", "linked", "fast")
 VERDICT_RE = re.compile(r"^verdict (%s): (.*)$" % "|".join(GATE_PARTS), re.M)
