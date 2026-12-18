@@ -138,7 +138,7 @@ submit)
         || die "the programs could not be staged at $stage on the $vendor box"
     ssh "${box[@]}" "mkdir -p '$stage/lib' && tar -C '$stage/lib' -xzf -" < "$libpack" \
         || die "the library directory could not be staged at $stage/lib on the $vendor box"
-    # the gate's own words (tools/ops/capi_gpu_gate_job.sh, its fast part): the staged library, never built here
+    # the release gate's fast part's own words (header): the staged library, never built here
     # (NC_LINK_BUILD_LIB=0), judged as the candidate's of this commit (NC_TS_LIB_COMMIT: the tree is that commit, clean)
     run_env=(NC_MODE=fast "NC_LIB_TARGET=$target" "NC_TREE=$tree_box" "NC_EXPECT_COMMIT=$commit" "NC_PROGRAMS=$stage/bin"
              "NC_FAST_LIST=$stage/bin/fast-run.txt" NC_LINK_BUILD_LIB=0 "MOJOLEARN_LIB_DIR=$stage/lib"

@@ -498,9 +498,14 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         if [ "$tscol" = gpu ]; then
             # shellcheck disable=SC2086
             dcol=$(printf '%s\n' $jobenv | sed -n 's/^NC_LIB_TARGET=//p' | tail -n 1); dcol=${dcol:-sm_89}
-            # a fast job's column is <target>_fast (native_checks_gpu_job.sh THE FAST COLUMN; lane w503: the seed of
-            # sm_80 was staged for the pre-freeze pass's sm_80_fast column, and `verdict_table.py merge` refuses another
-            # column's table, so nothing an earlier pod proved was carried)
+            # a fast job's column is <target>_fast (native_checks_gpu_job.sh THE FAST COLUMN; lane w503): before, a
+            # native_checks_gpu_job.sh job with NC_MODE=fast was staged the sm_80 (identical) table, which its
+            # `verdict_table.py merge --column sm_80_fast` refused, so such a job carried nothing from the Mac's copy.
+            # (Audit w503a: the 0.9.1 release gates were not touched by it: they are capi_gpu_gate_job.sh jobs, tscol
+            # '', staged no table at all; their fast part carried only from the pod's own table and the repository's
+            # copy. The gate's seed is NC_FAST_TABLE_SEED below.) Both directions are refused by the merge's --column
+            # in any case: an identical table never seeds a fast column, nor a fast table an identical one
+            # (tools/tests/test_fast_checks_early.py)
             # shellcheck disable=SC2086
             [ "$(printf '%s\n' $jobenv | sed -n 's/^NC_MODE=//p' | tail -n 1)" != fast ] || dcol=${dcol}_fast
             seedsrc=$NVC_HOME/tables/$dcol
