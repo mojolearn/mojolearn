@@ -286,10 +286,38 @@ def check_frank_small() raises:
             var want_c = _frank_cdf_wide(u, v, th)
             mc_close(_S, name + " cdf", Float64(fc[1][0]), want_c, 1e-6, 0.0)
             comptime if not CPU_COLUMN_BUILD:
+                # THE `fast` DEVICE BOUND, derived (lane w493, 2026-12-18). In `fast`, expm1 and log1p are the
+                # series of mcrisk/arith_fast.mojo, a few float32 ulps relative each with no log taken near 1. The
+                # 0.9.1 gate's L40S word (C 3.5e-4 off at 1e-4, (0.3, 0.6)) came from Kahan's forms over the vendor
+                # log, NVIDIA's lg2.approx, which is only absolute-accurate near 1. Counted in u = 2^-24 (one
+                # correct rounding; the vendor quotient, div.full, is <= 2 ulps = 4 u), C = -log1p(a (b / em1)) /
+                # theta carries: a and b, the product theta u (1 u) and the series (<= 2 u: x is small, so the inner
+                # Horner roundings are damped), 3 u each; em1 2 u; b / em1 4 u; the product with a 1 u; log1p, the
+                # quotient t = 2 z / (2 + z) (2 z exact, 2 + z 1 u, the quotient 4 u: 5 u), the polynomial (it rounds
+                # to 1 here, |t^2 / 12| < 1e-9) and the last product t p (1 u); the last quotient 4 u.
+                # That is <= 23 u relative. The bound is twice that count, covering what it leaves out (coefficient
+                # rounding, a contracted product): 48 u |C|, 5.1e-7 at C = 0.18, 3.4e-7 at C = 0.12 (the point
+                # (0.8, 0.15)). Every vendor's `fast` build takes this route (MC_FAST_SERIES = FAST_BUILD and
+                # ROW_VENDOR_MATH: the vendor-math row is set in the shipped `fast` set on NVIDIA, AMD, Apple and the
+                # host alike, checks/mode_policy.mojo MODE_POLICY_MASK), and only the quotient's bound differs: NVIDIA
+                # div.full <= 2 ulp (4 u, as counted); AMD and the host divide correctly rounded (1 u: the count falls
+                # to 14 u, so AMD, which passed at 1e-6 before, passes the tighter bound by the same derivation);
+                # Apple's fast division <= 2.5 ulp (5 u: 26 u). Each is inside 48 u (audit w493a). The fast-rows
+                # measurement set leaves the row off and keeps the Kahan forms over the portable log; its
+                # GLOBAL_NUMERIC_MODE is NUMERIC_IDENTICAL, so `_device_value` still asks for the host's words there.
+                # The float64 reference is
+                # eps64 / |theta| <= 1e-10, far below that. The log density
+                # log(theta / den) + log(-em1 / den) - theta (u + v) sits at O(theta) and is held absolutely: the
+                # ratio, about 1, carries <= 20 u (1.2e-6), the vendor log near 1 adds its absolute error
+                # (lg2.approx: 2^-22.6 ln 2 = 1.1e-7) and theta (u + v) is exact to 1e-11: within 2e-6, the
+                # host's bound.
                 _device_value(name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, pt, 1, True)[1],
                               want_l, 2e-6)
+                var tol_c = 1e-6
+                comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+                    tol_c = 48.0 * 5.960464477539063e-08 * abs(want_c)  # 48 u |C|, u = 2^-24 (derived above)
                 _device_value(name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, pt, 1, True)[1], want_c,
-                              1e-6)
+                              tol_c)
     var n = 64
     var a = _call(COP_FRANK, COP_RVS, n, 2, [Float32(1.0e-6)], List[Float32](), n * 2, False)
     var b = _call(COP_FRANK, COP_RVS, n, 2, [Float32(2.0e-6)], List[Float32](), n * 2, False)
