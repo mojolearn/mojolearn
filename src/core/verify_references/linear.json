@@ -4,16 +4,16 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "cpc1-0035-c.log"
+      "cpc1-0045-c.log"
     ],
-    "commit": "87c9b99a43637805939adc26df349290d954422f",
+    "commit": "db54e13e8f7b2cd8d274c01ed5d7f89afde94f19",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 819029029054443218,
+    "schema_hash": 788968162977289930,
     "new_version": true,
-    "explained": "explained-310-2026-12-17.txt",
+    "explained": "explained-none.txt",
     "unit": "linear",
-    "lanes": 191
+    "lanes": 193
   },
   "lanes": {
     "estimator:ARDRegression": "b4a1bd9d19953aa4407aebef243ba1d662629f642a9b8dbe29656814d611c831",
@@ -21,8 +21,6 @@
     "estimator:ElasticNet": "02a0005fcb59280da1d07037cef820812873f52e740042f4648d0f3bcde65a77",
     "estimator:ElasticNetCV": "72652f05865108abe1cd8d645f56b805e46c8e67f68de2eb1d241776d4b5fe2a",
     "estimator:GammaRegressor": "c2da0778a557ed928bfa42ded61c85aae98e6af691c381afa337b7e70e8c0eb9",
-    "estimator:HostMinMaxScaler": "64b5924c1024d2127ba388584f91af8616e614c061fd98a8607cd48a2642a8b6",
-    "estimator:HostStandardScaler": "f4f786be8ceb6ddc2e269ef1de0ddbde6ff804b02131c8a351264d68aeaebd49",
     "estimator:HuberRegressor": "460bbc2fba9e517509842bc614012657693117fba19dced5d39a43608c2d07c6",
     "estimator:IsotonicRegression": "725eb7743210098b9bd4d6aa64757776efb4bb746461bf76f10af8a63c0abdca",
     "estimator:Lars": "d69c80f68351df6c338a27abeebd80d659e65a83512fdf02735aa1d054b283cf",
@@ -54,7 +52,11 @@
     "estimator:identity.classical-float64-admission.f32": "16910ea6a4aae778ecc8ad658dc73186559e59ba5b1655ab98d692592b972b19",
     "estimator:identity.classical-float64-admission.f64": "16910ea6a4aae778ecc8ad658dc73186559e59ba5b1655ab98d692592b972b19",
     "estimator:identity.cover2.medimage.read-image": "c56eb86feeb909fe1d32542ef1ef9eb2cbb5022d049e88a12601dd26292a3e5e",
+    "estimator:identity.cover2.minmax-scaler.save-load": "2709407534dae97bf5b5ff7abf6132e6c5b642c10f265995ae2e5fbd80ec3ebb",
+    "estimator:identity.cover2.minmax-scaler.save-load.cpu": "2709407534dae97bf5b5ff7abf6132e6c5b642c10f265995ae2e5fbd80ec3ebb",
     "estimator:identity.cover2.onnx-read.import": "ceecacb694cc5d837fa783d169cddcbb53f993b8cbeb7d778d3b3366e6da8cad",
+    "estimator:identity.cover2.standard-scaler.save-load": "fc845883b0650fb52fec9c0543c0b652ddedae245a2afbc003ba403691c05587",
+    "estimator:identity.cover2.standard-scaler.save-load.cpu": "fc845883b0650fb52fec9c0543c0b652ddedae245a2afbc003ba403691c05587",
     "estimator:identity.doors.lassocv-splitter": "cdfd8999f941c6018140928f910a6d90814a98d7c92ba2d249afa7c923fb4a87",
     "estimator:identity.doors.logisticcv-splitter": "49c9fad6a6573bd64be3bd1893223370b6c150963720c83d4a7ac826e0f8411a",
     "estimator:identity.doors.ridgecv-int-weighted": "2f5d0c51f05c920e3e8683e3b615ef214146c5ae5b863c1f9dc2e922a026f411",
