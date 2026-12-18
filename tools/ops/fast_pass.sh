@@ -23,11 +23,10 @@
 #       fetches the pass's results, prints its SUMMARY line 3 (`checks: N passed: N failed: N missing: N reused: N`) and
 #       REPORT.txt's head (the first assertion line of each failing test: tools/ops/native_checks_report.py first_error),
 #       then `tools/nvidia_central.sh evidence --run <results>`: the rows go into the Mac's copy of the fast column's table
-#       (staged with the next gate submit: NVIDIA by nvidia_central.sh, AMD by tools/release_capi.py
-#       stage_amd_fast_seed) and, only when every row is green, into docs/tests/latest/verdicts-<target>_fast.tsv of this
+#       and, only when every row is green, into docs/tests/latest/verdicts-<target>_fast.tsv of this
 #       checkout. (lane w505) That table is never the gate's own: tools/release_capi.py counts only the table its gate
-#       wrote or carried (fast_owed), so the gate's fast part runs, carrying the pass's rows by key ("reused: N") when
-#       the release build's library store keys are the pass's (fast_carry_ok)
+#       wrote or carried (fast_owed), so the gate's fast part runs. (lane w506) The pass FINDS a
+#       failure before the freeze; none of its rows counts at a gate, which runs beside the bytes a wheel ships
 #
 # THE RELEASE runs this itself (lane w505): `pixi run release <v> --fast-pass` (its fast-pass step, before freeze-commit)
 # submits both vendors with the release run's own CPU job (--cpu-tag) and reads them; by hand only outside a release.

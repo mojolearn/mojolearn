@@ -37,8 +37,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     be frozen, BEFORE it is frozen: 0.9.1 found three fast-check bugs at three gate rounds, each after a
                     freeze. Its CPU job is the release run itself (submitted with --fast-pass: it compiles the fast
                     programs, as every release run does, and packs the CPU box's library bytes per fast target); a rerun
-                    reads both passes; red FAILS the step and freeze-commit waits. Its rows reach the gates only as rows
-                    to carry, and only when the release build's library store keys are the pass's (fast_carry_ok)
+                    reads both passes; red FAILS the step and freeze-commit waits. It FINDS a fast failure before the
+                    freeze; its rows never count at a gate (lane w506: it runs beside the check job's library
+                    directory, never the bytes a wheel ships)
   freeze-commit     the files above committed if they changed, pushed to the checkout's branch: THE INTEGRATION BRANCH
                     (AGENTS.md "Main moves only to a commit whose CPU run is green": a freeze needs the commit on a
                     pushed branch, not on main; the preflight refuses main and a detached HEAD; this tool moves main in
@@ -69,7 +70,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     earlier box of this version put). The fast checks' programs are the set the release run of the same
                     program inputs packed before the freeze (tools/ops/fast_check_sets.py: taken from the box's store,
                     nothing compiled; "reused for: sm_80 gfx942"), and the job writes each fast target's program keys
-                    and library store keys beside them: every Linux column x mode built, the Linux wheels packed, audited and
+                    beside them: every Linux column x mode built, the Linux wheels packed, audited and
                     smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
                     fetches the libraries and wheels (tools/box_persist.py fetch --extract). The job's
                     tools/ops/core_verify_column.sh over the shipped core wheel's libraries (core-verify/cpu/) is
@@ -148,18 +149,19 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     THE FAST CHECKS: the few native checks that cover the code only a `fast` build compiles, their
                     programs taken by build-linux from the set the release run of the same program inputs packed, run on
                     this GPU beside the candidate's fast library; the table verdicts-<target>_fast.tsv, which counts only
-                    when this freeze's gate wrote or carried it: fast_owed). The fast part carries every row the
-                    pre-freeze pass proved at an unchanged key ("reused: N" in its SUMMARY), from the Mac's table copy
-                    staged with the job, ONLY when the release build's library store keys are the pass's
-                    (fast_carry_ok; else CAPI_FAST_CARRY=0: every fast check runs). The columns that run get THE COLUMN
+                    when this freeze's gate wrote or carried it: fast_owed). THE FAST ROWS ARE KEPT PER CHECK (lane w506,
+                    tools/release_fast_rows.py): every gate job's rows are kept, green job or red, and the next gate of
+                    this version starts its fast part from them when the fast and CPU library bytes, the runner and the
+                    GPU model are the same; the job then carries each row that PASSED at its own unchanged key
+                    ("reused: N") and runs the rest (one red check of 31: one check runs). No kept rows:
+                    CAPI_FAST_CARRY=0, every fast check runs. The columns that run get THE COLUMN
                     RECORDS IN R2 (--records-r2 FILE): a fresh box takes the units an earlier box of this version
                     recorded instead of rerunning every lane, and a green column puts its record for the next.
                     Submitted, then read on a rerun. Each part's verdict is its own line of the gate's summary
                     (`verdict <part>: ...`), so a part that was green is carried by its key and a rerun runs only the
                     parts that are not
   gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip); the
-                    Mac's gfx942_fast table copy is staged on the droplet as the fast part's seed when rows may be
-                    carried (stage_amd_fast_seed)
+                    kept fast rows are staged on the droplet as the fast part's starting table (stage_amd_fast_seed)
   admit             THE RELEASE'S ONE VERIFICATION: first THE GATED BYTES (gated_problems): every Linux wheel the gates
                     ran (stage-linux) is the candidate's, by sha256, and each gate's record names those staged inputs;
                     a gated wheel whose sha256 is not the candidate's REFUSES the admission. Then the core verify
@@ -264,10 +266,10 @@ will run and why (carry_plan).
                            each program's key fields (fast_check_sets.py, the     the kept table's (one key definition:
                            release build's <target>/logs/set-key.json) and the    the set store's) and no FAST_TOOLS
                            FAST_TOOLS by git; without program keys, every file    file moved (restore_fast); else the
-                           a fast check reads (git)                               fast part runs; rows of the pre-
-                                                                                   freeze pass are carried inside the
-                                                                                   job only over equal library store
-                                                                                   keys (fast_carry_ok)
+                           a fast check reads (git)                               fast part runs, PER CHECK: the rows
+                                                                                   an earlier gate kept over the same
+                                                                                   library bytes are its start, each
+                                                                                   carried at its own key (lane w506)
     a whole gate           every part above                                       every part carried AND every carried
                                                                                    part ran on ONE GPU model and driver
                                                                                    (carried_gpus, lane w505): NO box job
@@ -431,9 +433,7 @@ MAC_SMOKE_RUNNER = ("tools/ops/capi_wheel.py",)
 FAST_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/check_tiers.py",
                "tools/ops/verdict_table.py", "tools/ops/native_checks_report.py", "tools/release_core_columns.py")
 #: (lane w505) THE FAST PASS's tool (tools/ops/fast_pass.sh, lane w503) and the release build's record of each fast
-#: target's program keys and library store keys (tools/ops/capi_release_build_job.sh: fast-checks/<target>/logs/
-#: set-key.json, fast-checks/store-keys-<target>.json and store-keys-host.json, the names the CPU box's --fast-pass job
-#: writes as fast-lib-<target>.store-keys-<target|host>.json)
+#: target's program keys (tools/ops/capi_release_build_job.sh: fast-checks/<target>/logs/set-key.json)|host>.json)
 FAST_PASS_TOOL = "tools/ops/fast_pass.sh"
 #: (lane w505) THE MATLAB TOOLBOX (.github/workflows/matlab-toolbox.yml; docs/release/MATLAB.md): dispatched by the
 #: toolbox step on the candidate's gate-inputs tag with a run-name token, its result artifact written as the mltbx row
@@ -1211,11 +1211,9 @@ class Release:
         is THE RELEASE RUN itself, submitted with --fast-pass (release_tier): it compiles the fast programs and packs the
         CPU box's library bytes per target, so no second CPU run is made. When it is green: `fast_pass.sh submit` for
         both vendors (NVIDIA queued, AMD held to its end by do_amd_steward.sh run), recorded; a rerun reads each
-        (`fast_pass.sh read`), and the step is green only when every row of both is green. Its rows reach the gates as
-        rows to carry (the Mac's table copies, staged as NC_FAST_TABLE_SEED), never as the gate's own table: the gate
-        counts only a table its own job wrote (fast_owed). Its library store keys are kept (the CPU job's
-        fast-lib-<target>.store-keys-*.json): a gate carries a row of the pass only when the release build's store keys
-        are those (fast_carry_ok). A red pass FAILS the step and the freeze waits for a fix."""
+        (`fast_pass.sh read`), and the step is green only when every row of both is green. (lane w506) Its rows
+        never count at a gate, neither as the gate's own table (fast_owed) nor as rows to carry: the pass runs beside the
+        check job's library directory, never the bytes a wheel ships. It finds a failure before the freeze. A red pass FAILS the step and the freeze waits for a fix."""
         if not self.fast_pass_asked:
             return "skipped (no --fast-pass: the gates run the fast checks)"
         if self.commit and not getattr(self.args, "refreeze", False):
