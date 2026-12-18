@@ -16,6 +16,10 @@ fi
 path=$1
 branch=$2
 canonical=bench/results/bench_board/m3ultra-0834
+# the dataset pins (manifest.tsv, groups/, repo-data/; small and tracked): tools/dataset_store.sh stage-release
+# reads them when a release gate is submitted from a lean worktree (tools/release_capi.py; tools/nvidia_central.sh
+# submit, tools/do_amd_steward.sh run). Without them both 0.9.1 gate submits failed (w496, 2026-12-18).
+store=bench/results/dataset_store
 
 if git show-ref --verify --quiet "refs/heads/${branch}"; then
   git worktree add --no-checkout "${path}" "${branch}"
@@ -26,11 +30,13 @@ else
   git worktree add --no-checkout -b "${branch}" "${path}" refs/remotes/origin/main
 fi
 
-# Non-cone patterns: everything, minus bench/results/ and verification/records/, plus the board dir.
+# Non-cone patterns: everything, minus bench/results/ and verification/records/, plus the board dir and the
+# dataset pins.
 git -C "${path}" sparse-checkout set --no-cone \
   '/*' \
   '!/bench/results/' \
   '!/verification/records/' \
-  "/${canonical}/"
+  "/${canonical}/" \
+  "/${store}/"
 git -C "${path}" checkout -q "${branch}"
-echo "lean worktree: ${path} on ${branch} (bench/results/ left out except ${canonical}/)"
+echo "lean worktree: ${path} on ${branch} (bench/results/ left out except ${canonical}/ and ${store}/)"
