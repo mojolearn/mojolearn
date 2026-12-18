@@ -293,9 +293,19 @@ def check_frank_small() raises:
                 # correct rounding; the vendor quotient, div.full, is <= 2 ulps = 4 u), C = -log1p(a (b / em1)) /
                 # theta carries: a and b, the product theta u (1 u) and the series (<= 2 u: x is small, so the inner
                 # Horner roundings are damped), 3 u each; em1 2 u; b / em1 4 u; the product with a 1 u; log1p, the
-                # quotient s = z / (2 + z) (5 u) and the polynomial and doubling (1 u); the last quotient 4 u.
+                # quotient t = 2 z / (2 + z) (2 z exact, 2 + z 1 u, the quotient 4 u: 5 u), the polynomial (it rounds
+                # to 1 here, |t^2 / 12| < 1e-9) and the last product t p (1 u); the last quotient 4 u.
                 # That is <= 23 u relative. The bound is twice that count, covering what it leaves out (coefficient
-                # rounding, a contracted product): 48 u |C|, 5.1e-7 at C = 0.18. The float64 reference is
+                # rounding, a contracted product): 48 u |C|, 5.1e-7 at C = 0.18, 3.4e-7 at C = 0.12 (the point
+                # (0.8, 0.15)). Every vendor's `fast` build takes this route (MC_FAST_SERIES = FAST_BUILD and
+                # ROW_VENDOR_MATH: the vendor-math row is set in the shipped `fast` set on NVIDIA, AMD, Apple and the
+                # host alike, checks/mode_policy.mojo MODE_POLICY_MASK), and only the quotient's bound differs: NVIDIA
+                # div.full <= 2 ulp (4 u, as counted); AMD and the host divide correctly rounded (1 u: the count falls
+                # to 14 u, so AMD, which passed at 1e-6 before, passes the tighter bound by the same derivation);
+                # Apple's fast division <= 2.5 ulp (5 u: 26 u). Each is inside 48 u (audit w493a). The fast-rows
+                # measurement set leaves the row off and keeps the Kahan forms over the portable log; its
+                # GLOBAL_NUMERIC_MODE is NUMERIC_IDENTICAL, so `_device_value` still asks for the host's words there.
+                # The float64 reference is
                 # eps64 / |theta| <= 1e-10, far below that. The log density
                 # log(theta / den) + log(-em1 / den) - theta (u + v) sits at O(theta) and is held absolutely: the
                 # ratio, about 1, carries <= 20 u (1.2e-6), the vendor log near 1 adds its absolute error
