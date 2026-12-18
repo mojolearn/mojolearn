@@ -95,6 +95,8 @@ from gemm.checks.gemm_identical import (
     identical_gemm_workspace_max_floats,
 )
 from gemm.contract import OP_NN, OP_NT
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA
 from kernel_methods.checks.km_sabotage import (
     KMSAB_BASIS_FROM_LAUNCH,
     KMSAB_EIGEN_ORDER_ASCENDING,
@@ -1915,6 +1917,34 @@ def _nystroem_fit_dev(
     return model^
 
 
+#: lane w491 (2026-12-18): Nystroem's normalization and embedding products keep fp32 operands in a `fast`
+#: build where the vendor fp32 product is TF32 (NVIDIA). They cancel `1 / sqrt(s)` factors of up to 1e6 on a
+#: rank-deficient basis, and a TF32 operand left a wrong embedding (kernel_methods_cells device row 19, all 144
+#: cells beyond 5e-3; the argument is in kernel_methods/nystroem_fp32_fast.mojo, fast-only). AMD's fp32 MFMA and
+#: Apple keep their route; an identical build compiles the `else` line, the call it made before.
+comptime NYS_FAST_FP32_PRODUCTS = GEMM_FAST_MAX_MATMUL and TARGET_COLUMN == COLUMN_NVIDIA
+
+
+@always_inline
+def _nys_gemm_into(
+    ctx: DeviceContext,
+    mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],
+    mut ws: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    k: Int,
+    op: Int,
+) raises:
+    """The Nystroem normalization / embedding product (`identical_gemm_into`'s contract)."""
+    comptime if NYS_FAST_FP32_PRODUCTS:
+        from kernel_methods.nystroem_fp32_fast import nystroem_fp32_gemm_into
+        nystroem_fp32_gemm_into(ctx, c, a, b, ws, m, n, k, op)
+    else:
+        identical_gemm_into(ctx, c, a, b, ws, m, n, k, op)
+
+
 def _nystroem_fit_core(
     ctx: DeviceContext,
     mut ca: DeviceBuffer[DType.float32],
@@ -2077,15 +2107,15 @@ def _nystroem_fit_core(
     if dev_order:
         # the column-signed Q written on the device; where no eigenvalue is
         # negative it is Q's own words, so the product is the one below
-        identical_gemm_into(ctx, dnorm, dz, dvt_dev, gws, q, q, q, OP_NT)
+        _nys_gemm_into(ctx, dnorm, dz, dvt_dev, gws, q, q, q, OP_NT)
         ctx.synchronize()
     elif any_negative:
         var dvt = _upload(ctx, vt_ord)
-        identical_gemm_into(ctx, dnorm, dz, dvt, gws, q, q, q, OP_NT)
+        _nys_gemm_into(ctx, dnorm, dz, dvt, gws, q, q, q, OP_NT)
         ctx.synchronize()
         _ = dvt^
     else:
-        identical_gemm_into(ctx, dnorm, dz, dq0, gws, q, q, q, OP_NT)
+        _nys_gemm_into(ctx, dnorm, dz, dq0, gws, q, q, q, OP_NT)
         ctx.synchronize()
     trace.record_device(ctx, "nys.normalization", dnorm, q * q)
 
@@ -2276,7 +2306,7 @@ def nystroem_transform_host(
     var op = OP_NT
     if sabotage == KMSAB_EMBED_OP_NN:
         op = OP_NN
-    identical_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, op)
+    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, op)
     ctx.synchronize()
     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)
 
@@ -2376,7 +2406,7 @@ def _nystroem_transform_dev[out_origin: MutOrigin, //](
     var op = OP_NT
     if sabotage == KMSAB_EMBED_OP_NN:
         op = OP_NN
-    identical_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, op)
+    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, op)
     ctx.synchronize()
     var t3 = Int(perf_counter_ns())
     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)
