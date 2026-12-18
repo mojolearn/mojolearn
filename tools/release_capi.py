@@ -1121,6 +1121,12 @@ class Release:
         if self.commit and not getattr(self.args, "refreeze", False):
             return "frozen at %s: the pass is before a freeze" % self.commit[:12]
         head = self.commit_version()
+        # (audit w505a) --redo fast-pass submits the pass again (a red read of the same jobs was read red for ever, and
+        # the step's record, which --redo drops, never held the jobs: state["fast_pass"] does); once per run
+        if "fast-pass" in self.redo_steps and not getattr(self, "_fast_pass_redone", False):
+            self.state.pop("fast_pass", None)
+            self.save()
+            self._fast_pass_redone = True
         got = self.state.get("fast_pass") or {}
         if got.get("commit") == head and got.get("status") == "green":
             return got.get("line") or "green at %s" % head[:12]

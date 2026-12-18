@@ -2685,6 +2685,15 @@ def test_the_fast_pass_runs_before_the_freeze_on_the_release_runs_cpu_job(tmp_pa
                                                             "host/front": "kh", "host/linear": "khl"}}
     n = len(calls)
     assert r.step_fast_pass() == line and len(calls) == n                  # green: nothing run again
+    # (audit w505a) --redo fast-pass submits the pass again (once per run), never re-reads the old jobs
+    r.args.redo = "fast-pass"
+    with pytest.raises(RC.Owed, match="the fast pass of cccccccccccc submitted"):
+        r.step_fast_pass()
+    assert sum(c[2] == "submit" for c in calls[n:]) == 2
+    m = len(calls)
+    assert r.step_fast_pass().startswith("green at")                       # the same run reads, never resubmits
+    assert not any(c[2] == "submit" for c in calls[m:])
+    r.args.redo = ""
     # the release run of a fast pass is submitted with --fast-pass
     assert '(["--fast-pass"] if self.fast_pass_asked else [])' in inspect_source(RC.Release.release_tier)
 
