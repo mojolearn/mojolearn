@@ -737,10 +737,16 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 - `affected` (the default, per change): `tools/cpu_central.sh check <sha>` rebuilds only the library units whose
   sources changed and runs only the native checks, adapters and verify units the change reaches; a row whose key
   did not change is carried, not rerun.
-- `main` (the gate for merging the integration branch to main; orchestrator's reading of "evidence of things
-  WORKING in main", to be confirmed by Andrew against the 2026-12-09 "merge to main when it compiles"):
-  `tools/cpu_central.sh check <sha> main` runs exactly the rows whose key is stale or missing for that commit; when
-  every row is green, `evidence <id>` writes `docs/tests/latest/` for the merge.
+- `main` (the gate for merging the integration branch to main): `tools/cpu_central.sh check <sha> main` runs exactly
+  the rows whose key is stale or missing for that commit; when every row is green, `evidence <id>` writes
+  `docs/tests/latest/` for the merge.
+- **Main moves only to a commit whose CPU run is green (Andrew, 2026-12-18; confirms the reading above).** A wave is
+  pushed to the integration branch only. The CPU check runs on that commit there, and main is moved forward to it
+  only when that run is green, so the tip of main always has evidence in `docs/tests/latest/` or is that evidence's
+  own commit. A red run moves nothing: the fix goes to the integration branch and the check runs again. A freeze needs
+  the commit on a pushed branch, not on main. Rule files, plans and handoffs (text that no build or test reads) may go
+  to main directly. (On 2026-12-18 waves were pushed to main before their CPU run, and for about ninety minutes main
+  held a `fast` check program that did not compile for the GPU targets.)
 - `release` (once, on the frozen source; orchestrator only): the same table, strict; rows proven at an earlier
   commit with the same key are carried; the cross-device verify of changed lanes runs once; nothing publishes unless
   every row is green for the exact commit. `--all` carries nothing.
