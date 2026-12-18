@@ -1239,7 +1239,8 @@ def _pattern_in(X, arg="X"):
     major = _strided_in(indptr, arg + ".indptr")
     d = _Sparse(SPARSE_CSR, n, n, int(len(indices)), None, 0, minor.addr, 0, major.addr, 0,
                 SPARSE_STRIDED_PARTS, 0)
-    return _In(ctypes.addressof(d), n, n, LAYOUT_SPARSE, (d, minor.keep, major.keep, X), minor.copied or major.copied, 2)
+    return _In(ctypes.addressof(d), n, n, LAYOUT_SPARSE, (d, minor.keep, major.keep, X),
+               minor.copied or major.copied, 2)
 
 
 def _x_in(X, arg="X", xdtype=None):
