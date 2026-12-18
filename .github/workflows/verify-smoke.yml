@@ -136,7 +136,7 @@ jobs:
           # (the `pip list | grep` of an empty venv).
           pypi_rc=0
           case "$ver" in *+*|*dev*) echo "unpublished version $ver: no PyPI install probe" ;; *)
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://pypi.org/pypi/mojolearn/$ver/json" || true)
+            code=$(python3 -c 'import sys, urllib.request, urllib.error; exec("try:\n print(urllib.request.urlopen(sys.argv[1], timeout=30).status)\nexcept urllib.error.HTTPError as e:\n print(e.code)\nexcept Exception:\n print(0)")' "https://pypi.org/pypi/mojolearn/$ver/json" || true)
             if [ "$code" = 404 ]; then
               echo "mojolearn $ver is not published yet (PyPI answered 404): no PyPI probe"
             else
