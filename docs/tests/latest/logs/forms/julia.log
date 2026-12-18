@@ -11,23 +11,23 @@ $ rm -rf '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/juli
   [fa267f1f] + TOML v1.0.3
   [4ec0a83e] + Unicode v1.11.0
 Precompiling packages...
-  25.4 s  ✓ Mojolearn
-  1 dependency successfully precompiled in 25 seconds. 4 already precompiled.
+  61.7 s  ✓ Mojolearn
+  1 dependency successfully precompiled in 62 seconds. 4 already precompiled.
 Test Summary:                           | Pass  Total  Time
-Mojolearn.jl light forms (stub library) |  119    119  3.9s
+Mojolearn.jl light forms (stub library) |  119    119  9.8s
 Test Summary:                                                                   | Pass  Total  Time
-explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.1s
+explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.4s
 Test Summary:                                                                               | Pass  Total  Time
-a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here |    4      4  0.1s
+a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here |    4      4  0.4s
 Test Summary:                                                                      | Pass  Total  Time
-a described float32 array of a construction is lent and pinned with its descriptor |    3      3  0.0s
+a described float32 array of a construction is lent and pinned with its descriptor |    3      3  0.1s
 Test Summary:                                                                                  | Pass  Total  Time
-the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.1s
+the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.3s
 Test Summary:                                                              | Pass  Total  Time
 an INOUT array of another dtype is handed over unchanged; the core decides |    2      2  0.0s
 Test Summary:                                                                                                                      | Pass  Total  Time
 notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning) |    1      1  0.0s
 Test Summary:                | Pass  Total  Time
-the verify call and its rows |   14     14  0.1s
-Test Summary:                             | Pass  Total  Time
-Mojolearn.jl typed entries (stub library) | 1266   1266  3.1s
+the verify call and its rows |   14     14  0.4s
+Test Summary:                             | Pass  Total   Time
+Mojolearn.jl typed entries (stub library) | 1266   1266  11.5s
