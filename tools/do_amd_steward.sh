@@ -16,7 +16,7 @@
 #                                           self-destruct and Mac dead-man) to now + minutes
 #   tools/do_amd_steward.sh update [sha]    the droplet's tree to origin/main (or a pushed sha), steward restarted
 #                                           (drains: claims nothing new, waits for the running work; the queue never moves)
-#   tools/do_amd_steward.sh run [--no-persist] <tag> <results-dir> <command>
+#   tools/do_amd_steward.sh run [--no-persist] [--records-r2 FILE] <tag> <results-dir> <command>
 #                                           THE WAY TO LAUNCH A DROPLET JOB: <command> in /root/mojolearn as root,
 #                                           under tools/box_persist_run.sh, so <results-dir> (relative to the tree)
 #                                           persists to R2 from the droplet (measurements/box-jobs/<date>/<tag>-..)
@@ -403,10 +403,25 @@ rmdir \${H}d 2>/dev/null; true" < /dev/null
     ;;
 run)
     load_state
-    persist=1; [ "${1:-}" != --no-persist ] || { persist=0; shift; }
-    tag="${1:?run [--no-persist] <tag> <results-dir> <command>}"; res="${2:?run <tag> <results-dir> <command>}"; shift 2
+    persist=1; recmap=''
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --no-persist) persist=0; shift ;;
+            # THE COLUMN RECORDS IN R2 (lane w504, audit w504a; tools/column_records.py): FILE is the 0600 map of
+            # presigned links `column_records.py r2-map --out FILE` wrote on this Mac; it is staged on the droplet as a
+            # 0600 file over ssh stdin and the command gets only its path (CORE_RECORDS_R2), never a link
+            --records-r2)
+                recmap="${2:?--records-r2 FILE}"
+                [ -f "$recmap" ] || die "--records-r2 $recmap: no such map file (tools/column_records.py r2-map --out)"
+                shift 2 ;;
+            *) break ;;
+        esac
+    done
+    tag="${1:?run [--no-persist] [--records-r2 FILE] <tag> <results-dir> <command>}"; res="${2:?run <tag> <results-dir> <command>}"; shift 2
     [ $# -gt 0 ] || die "run needs a command"
     cmd="$*"
+    case "$cmd" in *CORE_RECORDS_R2=*) die "run: CORE_RECORDS_R2 in the command: pass the map file as --records-r2 FILE (a link on the command line is in every process list)" ;; esac
+    [ -z "$recmap" ] || [ "$persist" = 1 ] || die "--records-r2 applies to a persisted job only (drop --no-persist)"
     # THE RELEASE CHECKS' FILES (as tools/nvidia_central.sh central_submit stages them for the same jobs): a device job
     # or the release's GPU gate runs the release checks, which read files kept outside the repository. Which commands
     # is tools/dataset_store.sh release-job's one rule (its words: the command's, NC_FILTER and NC_KEYS_ONLY among them)
@@ -424,6 +439,13 @@ run)
         bp_prepare "$tag" do_amd_steward "$TMPD/persist.sh" --slots 2 --every-min 30 --days 3 || die "$BP_MINT_FAILED"
         staged=$(bx 120 'bash -s' < "$TMPD/persist.sh") || true
         grep -q '^BOX_PERSIST_STAGED ' <<< "$staged" || die "could not stage the job's persistence on the droplet; nothing ran"
+        if [ -n "$recmap" ]; then
+            rcmap=$BP_BOX_ROOT/jobs/$BP_TAG/records-urls.tsv
+            bx 60 "umask 077; mkdir -p $(bp_sq "$(dirname "$rcmap")") && cat > $(bp_sq "$rcmap")" < "$recmap" \
+                || die "could not stage the column records' map on the droplet; nothing ran"
+            say "column records in R2: $(grep -c '^get	' "$recmap") to reuse, map staged with the job (CORE_RECORDS_R2)" >&2
+            cmd="export CORE_RECORDS_R2=$(bp_sq "$rcmap"); $cmd"
+        fi
         cmd=$(bp_wrap "$res" "$cmd")
     else
         bp_opt_out do_amd_steward "run $tag $res $*" || exit 1
