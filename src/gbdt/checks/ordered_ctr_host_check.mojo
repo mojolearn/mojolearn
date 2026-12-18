@@ -347,25 +347,51 @@ def _model_trees(text: String, what: String, arm: String) raises -> List[Int]:
     """`text` as a well formed model: every float word of every record parses as a `<decimal>/<hex>` token, the
     `tree <t> depth <d> dim <k> weights <w>` records run t = 0, 1, ... and their count is the `trees` header, each
     depth is 0..16 (the loader's bound), and each tree holds the split (levels 0..d-1 in order), leaf and weight
-    records it declares (`_tree_closes`). Returns (t, depth, dim, weights) per tree, `_TREE_WORDS` words each."""
+    records it declares (`_tree_closes`). Returns (t, depth, dim, weights) per tree, `_TREE_WORDS` words each.
+    The record forms are the writer's (gbdt/models/model_text.mojo `model_text`: `tree`, then `split <t> <level>
+    <feature> <bin>` with an optional trailing `split_type take_bin`, `leaf <t> <i> <tok>` for i < dim << depth,
+    `weight <t> <i> <tok>` for i < 1 << depth when weights is 1, then the `loss` records); from the first `tree`
+    record on, a line of any other kind or a comment, an `ntree`/`node` record (this check's models are oblivious), a second
+    `trees` header or a blank line other than the text's last fails (lane w497a: nothing is skipped silently)."""
     var trees = List[Int]()
     var header = -1
     var splits = 0
     var leaves = 0
     var weights = 0
+    var in_losses = False
     var lines = _pieces(text, String("\n"))
     for i in range(len(lines)):  # small-loop(model text lines)
         if lines[i].startswith("#"):
+            _need(
+                len(trees) == 0,
+                what + " (fast): the " + arm + " text has a comment line " + String(i + 1) + " among its trees",
+            )
+            continue
+        if len(lines[i]) == 0:
+            _need(
+                i == len(lines) - 1,
+                what + " (fast): the " + arm + " text has a blank line " + String(i + 1) + " before its end",
+            )
             continue
         var fields = _pieces(lines[i], String(" "))
-        if len(fields) == 0:
-            continue
         for j in range(len(fields)):  # small-loop(record fields)
             if fields[j].find("/") >= 0:
                 _ = _float_token(fields[j])
         var kind = fields[0].copy()
+        _need(
+            not (kind == "ntree" or kind == "node"),
+            what + " (fast): the " + arm + " text holds a non-symmetric record '" + lines[i] + "'",
+        )
+        if in_losses:
+            _need(
+                kind == "loss",
+                what + " (fast): the " + arm + " text's record '" + lines[i] + "' follows its loss records",
+            )
         if kind == "trees":
-            _need(len(fields) == 2, what + " (fast): the " + arm + " text's trees header is '" + lines[i] + "'")
+            _need(
+                len(fields) == 2 and header < 0 and len(trees) == 0,
+                what + " (fast): the " + arm + " text's trees header is '" + lines[i] + "' (one, before the trees)",
+            )
             header = Int(fields[1])
         elif kind == "tree":
             _need(
@@ -376,33 +402,59 @@ def _model_trees(text: String, what: String, arm: String) raises -> List[Int]:
                 _tree_closes(trees, splits, leaves, weights, what, arm)
             var t = Int(fields[1])
             var depth = Int(fields[3])
+            var dim = Int(fields[5])
+            var has_weights = Int(fields[7])
             _need(
-                t == len(trees) // _TREE_WORDS and depth >= 0 and depth <= 16,
-                what + " (fast): the " + arm + " text's tree record '" + lines[i] + "' is out of order or its depth"
-                + " out of 0..16",
+                t == len(trees) // _TREE_WORDS and depth >= 0 and depth <= 16 and dim >= 1
+                and (has_weights == 0 or has_weights == 1),
+                what + " (fast): the " + arm + " text's tree record '" + lines[i] + "' is out of order, or its depth"
+                + " is out of 0..16, its dim below 1 or its weights flag not 0 or 1",
             )
             trees.append(t)
             trees.append(depth)
-            trees.append(Int(fields[5]))
-            trees.append(Int(fields[7]))
+            trees.append(dim)
+            trees.append(has_weights)
             splits = 0
             leaves = 0
             weights = 0
         elif kind == "split" or kind == "leaf" or kind == "weight":
+            var arity = len(fields) == 4
+            if kind == "split":
+                arity = len(fields) == 5 or (
+                    len(fields) == 7 and fields[5] == "split_type" and fields[6] == "take_bin"
+                )
             _need(
-                len(trees) > 0 and len(fields) >= 4 and Int(fields[1]) == trees[len(trees) - _TREE_WORDS],
-                what + " (fast): the " + arm + " text's record '" + lines[i] + "' is not inside its tree",
+                arity and len(trees) > 0 and Int(fields[1]) == trees[len(trees) - _TREE_WORDS],
+                what + " (fast): the " + arm + " text's record '" + lines[i] + "' is malformed or not inside its tree",
             )
+            # the record's index: the level of a split, the flat leaf index of a leaf or weight, written in order
+            var index = Int(fields[2])
             if kind == "split":
                 _need(
-                    Int(fields[2]) == splits,
+                    index == splits,
                     what + " (fast): the " + arm + " text's split record '" + lines[i] + "' is out of level order",
                 )
                 splits += 1
             elif kind == "leaf":
+                _need(
+                    index == leaves,
+                    what + " (fast): the " + arm + " text's leaf record '" + lines[i] + "' is out of leaf order",
+                )
                 leaves += 1
             else:
+                _need(
+                    index == weights,
+                    what + " (fast): the " + arm + " text's weight record '" + lines[i] + "' is out of leaf order",
+                )
                 weights += 1
+        elif kind == "loss":
+            in_losses = True
+        else:
+            _need(
+                len(trees) == 0,
+                what + " (fast): the " + arm + " text's record '" + lines[i] + "' is not a tree, split, leaf,"
+                + " weight or loss record and stands among the trees",
+            )
     if len(trees) > 0:
         _tree_closes(trees, splits, leaves, weights, what, arm)
     _need(
