@@ -360,6 +360,50 @@ def take_keys_bundle(path, lib, want):
     return "%d keys files from the candidate's %s (sha256 %s)" % (write_keys(bundle, lib), KEYS_BUNDLE, have[:16])
 
 
+def numpy_extra():
+    """The requirement of the package's `numpy` extra (python_capi/pyproject.toml [project.optional-dependencies]
+    numpy): the one dependency the column's catalog step needs (tools/ops/core_verify_catalog.py builds the catalog's
+    check input with numpy's default_rng). The pin is read, never restated here; a file that cannot be read gives the
+    bare name (pip then takes the newest)."""
+    try:
+        import tomllib
+        with open(ROOT / "python_capi" / "pyproject.toml", "rb") as f:
+            extra = tomllib.load(f)["project"]["optional-dependencies"]["numpy"]
+        return [str(r) for r in extra] or ["numpy"]
+    except (ImportError, OSError, KeyError, TypeError, ValueError):
+        return ["numpy"]
+
+
+def column_python(where):
+    """THE COLUMN'S PYTHON (lane w492, 2026-12-18): the interpreter tools/ops/core_verify_column.sh runs its Python
+    steps with (PYTHON), one that has the package's own dependencies, on every vendor. This job runs under the tree's
+    pixi python when the box has one, else the system python3: the AMD droplet has no pixi environment and its
+    python3 no numpy, so the catalog step read "No module named 'numpy'" and catalog_rc=1 under a VERIFIED verify
+    (0.9.1 gate, ~/mojolearn-evidence/release/0.9.1/70f9a2d20f23/gate-amd/final/core-verify/hip/catalog.log). As
+    tools/ops/wheel_verify_smoke.sh does for its column (a venv with the package's numpy extra, its PYTHON): this
+    interpreter when it imports numpy, else a fresh venv at WHERE with the `numpy` extra installed. Returns (python,
+    the line saying which). A venv that cannot be made returns this interpreter with the reason: the catalog step
+    then fails red, visibly, never skipped."""
+    probe = subprocess.run([sys.executable, "-c", "import numpy"], capture_output=True)
+    if probe.returncode == 0:
+        return sys.executable, "the column's python: %s (has numpy)" % sys.executable
+    where = Path(where)
+    py = where / "bin" / "python"
+    # (audit w492a, 2026-12-18) made ONCE per machine and reused: a venv already at WHERE whose python imports numpy is
+    # taken as it is (no pip, no network); only a missing or broken one is made afresh (--clear)
+    if py.is_file() and subprocess.run([str(py), "-c", "import numpy"], capture_output=True).returncode == 0:
+        return str(py), "the column's python: %s (the machine's venv with numpy, reused)" % py
+    try:
+        subprocess.run([sys.executable, "-m", "venv", "--clear", str(where)], check=True, capture_output=True)
+        subprocess.run([str(py), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "-q",
+                        "--no-cache-dir", *numpy_extra()], check=True, capture_output=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        err = (getattr(e, "stderr", b"") or b"").decode(errors="replace").strip().splitlines()[-1:] or [str(e)]
+        return sys.executable, ("the column's python: %s, which has no numpy, because the venv with the numpy extra "
+                                "failed (%s): the catalog step will fail" % (sys.executable, err[0][:200]))
+    return str(py), "the column's python: %s (a venv with %s)" % (py, " ".join(numpy_extra()))
+
+
 def job(argv):
     ap = argparse.ArgumentParser(prog="release_core_columns.py job")
     ap.add_argument("--candidate-tag", default=os.environ.get("CAPI_CANDIDATE_TAG", ""))
@@ -388,6 +432,12 @@ def job(argv):
         lines.append("candidate libraries of %s: %s" % (args.candidate_tag, e))
         rc_all = 2
     record = {}
+    # once per job, before the columns (outside the results: the venv is not evidence; its line is). The venv lives in
+    # the machine's cache, not beside this job's results (audit w492a: a per-job directory made and pip-installed it
+    # again on every job), and is reused by every later job on the box
+    colpy, colpy_line = column_python(Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+                                      / "mojolearn" / "column-venv")
+    print("release_core_columns: " + colpy_line, flush=True)
     # the column records leave the box with the results (tools/box_persist.py keeps only what persist-keep.txt pins
     # beyond its defaults): the record a later release reuses from, and the reuse decision
     with open(res / "persist-keep.txt", "a") as keep:
@@ -409,7 +459,7 @@ def job(argv):
                 rc = subprocess.run(["bash", str(ROOT / COLUMN_TOOL), "--target", target(c), "--mode", "identical",
                                      "--lib-dir", str(lib), *reuse, str(out / c)], stdout=log,
                                     stderr=subprocess.STDOUT, cwd=str(ROOT),
-                                    env=dict(os.environ, PYTHON=sys.executable)).returncode
+                                    env=dict(os.environ, PYTHON=colpy)).returncode
             stored = RC.store(out / c, c)   # this box's record of the column, for its next run
             print("release_core_columns: %s %d priors; record %s" % (c, len(priors), stored or "not stored (no bound keys)"))
         record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))

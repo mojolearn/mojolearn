@@ -201,6 +201,25 @@ systemctl restart mojolearn-steward.service
 sleep 3; systemctl is-active mojolearn-steward.service
 INST
 }
+# THE SYSTEM PYTHON'S PACKAGES (lane w492, 2026-12-18). The release's GPU gate on the droplet runs Python with the
+# system python3 where the tree has no pixi environment: tools/ops/capi_wheel.py smoke makes its venv with
+# `python3 -m venv` and tools/release_core_columns.py runs the column's catalog step (tools/ops/core_verify_catalog.py,
+# numpy's default_rng) with the interpreter it runs under. The image (Ubuntu 24.04) ships neither the venv module
+# (python3-venv: `ensurepip is not available`) nor numpy: the 0.9.1 gate's smoke failed on `python3 -m venv` and the
+# catalog read "No module named 'numpy'" (catalog_rc=1 under a VERIFIED verify;
+# ~/mojolearn-evidence/release/0.9.1/70f9a2d20f23/gate-amd/final/core-verify/hip/catalog.log). Installed by `up` and
+# checked by every `update` (a droplet booted before this line gets them at its next update), idempotent: apt runs
+# only when one is missing. The catalog itself runs with the package's own dependencies (the venv the gate builds);
+# numpy here is for the interpreter that makes that venv and for any tool run with the system python.
+box_packages() {
+    bx 900 'export DEBIAN_FRONTEND=noninteractive
+python3 -c "import ensurepip, numpy" > /dev/null 2>&1 || {
+    for i in $(seq 1 60); do fuser /var/lib/dpkg/lock-frontend > /dev/null 2>&1 || break; sleep 5; done
+    apt-get -o DPkg::Lock::Timeout=300 update -qq && apt-get -o DPkg::Lock::Timeout=300 install -y -qq python3-venv python3-numpy
+} > /root/box-packages.log 2>&1 || { echo "apt failed (/root/box-packages.log on the droplet), its last lines:"; tail -n 8 /root/box-packages.log; }
+python3 -c "import ensurepip, numpy; print(\"PYOK numpy\", numpy.__version__)"' < /dev/null 2>&1 | tee "$TMPD/py.out"
+    grep -q '^PYOK ' "$TMPD/py.out" || die "the droplet's python3 has no venv module or no numpy (apt python3-venv python3-numpy failed)"
+}
 tree_to() {  # sha: /root/mojolearn (a shallow git tree) checked out at sha
     bx 1800 "set -e; mkdir -p /root/mojolearn && cd /root/mojolearn
 [ -d .git ] || { git init -q . && git remote add origin $REPO_URL; }
@@ -318,6 +337,7 @@ command -v git > /dev/null || { apt-get -o DPkg::Lock::Timeout=300 update -qq &&
 [ -x /root/.pixi/bin/pixi ] || curl -fsSL https://pixi.sh/install.sh | bash > /dev/null 2>&1
 /root/.pixi/bin/pixi --version; rocminfo | grep -m1 -o "gfx[0-9a-f]*"' < /dev/null | tee "$TMPD/boot.out"
     grep -q '^gfx942' "$TMPD/boot.out" || die "rocminfo does not read gfx942"
+    box_packages
     tree_to "$(git -C "$ROOT" rev-parse origin/main)"
     # the last line captured (tail reads all its input), then tested: never `| grep -qx` under pipefail
     steward_unit > "$TMPD/st.sh"
@@ -376,6 +396,7 @@ rmdir \${H}d 2>/dev/null; true" < /dev/null
                 [ -z "$_stop_out" ] || printf '%s\n' "$_stop_out" >&2
                 [ "$_stop_rc" = 0 ] && grep -qx STOPPED <<< "$_stop_out"; }; do sleep 5; done
     fi
+    box_packages
     tree_to "$sha"
     bx 60 "systemctl restart mojolearn-steward.service; rm -f $Qd/drain; sleep 3; systemctl is-active mojolearn-steward.service" < /dev/null
     trap 'rm -rf "$TMPD"' EXIT

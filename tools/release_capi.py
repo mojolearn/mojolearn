@@ -905,9 +905,20 @@ class Release:
         summary = run_dir / "SUMMARY.md"
         lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
         if rc != 0:
-            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)" % (
+            # THE MAC'S OWN TOOLS (lane w492, 2026-12-18): on a Mac whose /Library/Developer/CommandLineTools is older
+            # than macOS, Homebrew refuses every install it builds ("Your Command Line Tools (CLT) does not support
+            # macOS 26": the 0.9.1 brew-check/logs/brew.log). That is this Mac, not the formula or the archive: the
+            # failure says so and how to fix it, in one line. The check is neither skipped nor softened.
+            brew_log = run_dir / "logs" / "brew.log"
+            brew_text = brew_log.read_text(errors="replace") if brew_log.is_file() else ""
+            clt = re.search(r"Your Command Line Tools \(CLT\) does not support (macOS [0-9.]+)", brew_text)
+            cause = (" | CAUSE: this Mac's Command Line Tools are older than %s, so Homebrew refuses every source "
+                     "install; FIX: update them in System Settings > Software Update, or `sudo rm -rf "
+                     "/Library/Developer/CommandLineTools && sudo xcode-select --install`, then run the step again"
+                     % clt.group(1)) if clt else ""
+            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)%s" % (
                 rc, " | ".join(ln for ln in lines if ln.startswith(("- brew", "result:"))) or "no SUMMARY.md",
-                self.rel / "logs" / "brew-check.log"))
+                self.rel / "logs" / "brew-check.log", cause))
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
                          "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
@@ -1266,7 +1277,32 @@ class Release:
             env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
         if not st.get("tag"):
             if vendor == "nvidia":
-                run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, ROOT], logs / "gate-nvidia-sync.log", env=self.orch)
+                # EXACTLY THE FROZEN COMMIT (lane w492, 2026-12-18): a clean worktree of self.commit is synced, never
+                # this checkout. By this step the checkout's docs/tests/latest/ is rewritten (the evidence table is
+                # written after the freeze, by design), so syncing ROOT shipped a dirty tree and the pod's jobs refused
+                # it (tools/ops/tree_commit.sh sync_state_ok); the 0.9.1 gate needed it done by hand. As the AMD side
+                # (`do_amd_steward.sh update <commit>`), the box gets the commit's bytes and nothing else, and no job
+                # is told to accept a dirty sync (BOX_EXPECT_DIRTY_SYNC is never set here).
+                tree = self.rel / "gate-nvidia-tree"
+                if tree.exists():
+                    git("worktree", "remove", "--force", str(tree), check=False)
+                    shutil.rmtree(tree, ignore_errors=True)
+                # (audit w492a) a registration whose directory is already gone (a run killed between add and remove)
+                # makes `worktree add` refuse the path: pruned first, so the add always makes it afresh at self.commit
+                git("worktree", "prune", check=False)
+                git("worktree", "add", "--detach", str(tree), self.commit)
+                try:
+                    # (a measurement build's commit may be given short: both sides as full shas)
+                    head = git("-C", str(tree), "rev-parse", "HEAD")
+                    want = git("rev-parse", self.commit + "^{commit}")
+                    dirty = git("-C", str(tree), "status", "--porcelain", "--untracked-files=no")
+                    if head != want or dirty:
+                        raise Failed("the gate's clean worktree %s is at %s%s, not exactly the frozen commit %s" % (
+                            tree, head[:12], " with changes" if dirty else "", want[:12]))
+                    run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, tree], logs / "gate-nvidia-sync.log",
+                        env=self.orch)
+                finally:
+                    git("worktree", "remove", "--force", str(tree), check=False)
                 cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
                 for e in env:
                     cmd += ["--env", e]
