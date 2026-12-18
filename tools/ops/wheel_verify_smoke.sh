@@ -245,8 +245,8 @@ fi
 # core-verify step above runs the tree's adapter (python_capi/mojolearn_capi on PYTHONPATH, in the venv's interpreter for
 # its numpy) over the installed library; this step runs what a user runs: `python -m mojolearn verify` of the
 # INSTALLED package, in the venv's `python -I`, from an empty directory, with no MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME /
-# MOJOLEARN_RUNTIME_LIB_DIR / PYTHONPATH, so the installed package finds its own library, units and runtime. Every lane (no selector), then
-# `verify --tamper-test` (the verify must still be able to fail). Pass: the run exits 0 (VERIFIED) or 5 (lanes OWED:
+# MOJOLEARN_RUNTIME_LIB_DIR / PYTHONPATH, so the installed package finds its own library, units and runtime. Every
+# lane (no selector), then `verify --tamper-test` (the verify must still be able to fail). Pass: the run exits 0 (VERIFIED) or 5 (lanes OWED:
 # between releases references are recorded only at the release), the tamper exits 0, and every lane of the core-verify
 # step's document is in this run's document (it covers every lane the column covered). One process: it is the user's
 # one command, whose lanes use the core's own pool of every core (MOJOLEARN_CPU_THREADS unset: the core's default);
