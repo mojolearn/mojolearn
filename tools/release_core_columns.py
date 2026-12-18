@@ -306,13 +306,34 @@ def write_keys(bundle, lib):
     return n
 
 
+def sums_refusal(path, want):
+    """The sentence that refuses the downloaded SHA256SUMS at PATH when its sha256 is not WANT (CAPI_SUMS_SHA256, the
+    staged one), "" when it is. No WANT (a job not submitted by tools/release_capi.py): "" (the job names what it ran in
+    its summary's `inputs:` line, which the release's read compares)."""
+    if not want:
+        return ""
+    have = sha256(path)
+    if have != want:
+        return ("the downloaded SHA256SUMS is %s, not the staged %s (CAPI_SUMS_SHA256): another set of wheels; nothing "
+                "is unpacked and no column runs" % (have[:16], want[:16]))
+    return ""
+
+
 def candidate_libs(tag, repo, work):
     """Download the Linux candidate wheels of TAG (checked against SHA256SUMS, at once) and unpack every
     mojolearn/lib/ member into WORK/lib; then the candidate's keys bundle (KEYS_BUNDLE; a candidate without one only
     takes no reuse). Returns (lib dir, {library: sha256 per columns.json})."""
     work.mkdir(parents=True, exist_ok=True)
     base = "https://github.com/%s/releases/download/%s/" % (repo, tag)
-    sums = fetch(base + "SHA256SUMS", work / "SHA256SUMS").read_text().split("\n")
+    sums_path = fetch(base + "SHA256SUMS", work / "SHA256SUMS")
+    # THE STAGED SUMS, PINNED BEFORE ANYTHING IS UNPACKED (lane w505, w501a's NEED): tools/release_capi.py gives the
+    # sha256 of the SHA256SUMS stage-linux staged (CAPI_SUMS_SHA256). A downloaded SHA256SUMS of other bytes names other
+    # wheels: refused here, before a wheel is fetched or a column runs (before, the gate job's pin and release_capi's read
+    # of the job's `inputs:` line caught it only after the columns had run over those wheels)
+    refused = sums_refusal(sums_path, os.environ.get("CAPI_SUMS_SHA256", ""))
+    if refused:
+        raise SystemExit("release_core_columns: " + refused)
+    sums = sums_path.read_text().split("\n")
     want = [(s.split(None, 1)[0], s.split(None, 1)[1].strip()) for s in sums if s.strip()]
     want = [(h, n) for h, n in want if n.endswith(".whl") and "manylinux" in n]
     if not want:
