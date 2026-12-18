@@ -19,6 +19,7 @@ def test_only_old_copies_of_this_package_go(tmp_path):
     other = put("other", arch + b"example.org/pkg", 9)
     text = put("text", b"plain " + t.NAME + b"x" * 60, 9)
     small = put("small", b"!<arch>\n" + t.NAME, 9)
-    assert t.trim(str(tmp_path), keep=2, min_bytes=50)[0] == 2
+    # the size floor sits above `small` whatever the length of the module path in t.NAME
+    assert t.trim(str(tmp_path), keep=2, min_bytes=len(b"!<arch>\n" + t.NAME) + 1)[0] == 2
     assert [p.exists() for p in copies] == [True, True, False, False]
     assert other.exists() and text.exists() and small.exists()
