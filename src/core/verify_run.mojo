@@ -1172,18 +1172,22 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
         if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
             _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
         return fitted^
-    if lane.fit_dst_dtype < 0 or len(lane.fit_dst_shape) == 0 or len(lane.fit_dst_shape) > 2:
+    # lane w484a: a lane whose dst is "result" (no dtype, no shape) asks the fit output with NO dst, as a caller
+    # holding no buffer does (the core sizes and keeps it: capi `_fit_output_result`; UMAP.fit_transform(None,
+    # graph=G) sized from the graph); every other lane gives its dst as before
+    var no_dst = lane.fit_dst_dtype < 0 and len(lane.fit_dst_shape) == 0
+    if not no_dst and (lane.fit_dst_dtype < 0 or len(lane.fit_dst_shape) == 0 or len(lane.fit_dst_shape) > 2):
         raise Error("RuntimeError: " + _WORDS + lane.name + "'s " + lane.fit_method + " writes a fit output: the "
-            + "lane gives its dst's shape (rank 1 or 2) and dtype")
-    var out_rows = Int(lane.fit_dst_shape[0])
+            + "lane gives its dst's shape (rank 1 or 2) and dtype, or none (\"result\")")
+    var out_rows = 0 if no_dst else Int(lane.fit_dst_shape[0])
     var out_cols = Int(lane.fit_dst_shape[1]) if len(lane.fit_dst_shape) == 2 else 0
     var dst = List[UInt8](length=max(out_rows * max(out_cols, 1) * _element_width(lane.fit_dst_dtype), 1),
                           fill=UInt8(0))
     var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
                                MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
-                               block.shapes, block.dtypes, Int(dst.unsafe_ptr()), len(lane.fit_dst_shape),
-                               Int(lane.fit_dst_shape.unsafe_ptr()), lane.fit_dst_dtype,
-                               fit_output + (x_steps << VERIFY_C_X_STEPS_SHIFT))
+                               block.shapes, block.dtypes, 0 if no_dst else Int(dst.unsafe_ptr()),
+                               len(lane.fit_dst_shape), 0 if no_dst else Int(lane.fit_dst_shape.unsafe_ptr()),
+                               lane.fit_dst_dtype, fit_output + (x_steps << VERIFY_C_X_STEPS_SHIFT))
     _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
     _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
     _ = len(block.descs)  # and the declared arrays' descriptors
@@ -1202,6 +1206,9 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
         verify_c_result_free(result)
         _ = len(dst)
         return answered^
+    if no_dst:
+        raise Error("RuntimeError: " + _WORDS + lane.name + "'s " + lane.fit_method + " asked with no dst kept no "
+            + "output (the core sizes and keeps a fit output asked with none)")
     var kept = List[ResultArray]()
     kept.append(ResultArray(String("output"), lane.fit_dst_dtype, len(lane.fit_dst_shape), out_rows, out_cols, dst^))
     if not tamper and len(lane.expect_names) > 0:

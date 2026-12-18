@@ -508,7 +508,7 @@ def verify_lane_lines(v, name):
         # core/core_verify.mojo `_own_fit_digest`); nothing written for any other lane
         for a in fo["arrays"]:
             lines.append(array_line("lane", "fit_arrays", a, name))
-        if fo.get("dst"):
+        if isinstance(fo.get("dst"), dict):  # (lane w484a: "result" writes none: the call asks with no dst)
             lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
             lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
                 "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
@@ -1493,7 +1493,8 @@ def _fit_output_expects(lane, src, e):
         values.append(v if v is not None else {"key": c.get("param"), "ref": True})
     arrays = [a for a in (src["fit_output"].get("arrays") or []) if isinstance(a, dict)]
     expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays})
-    if src["fit_output"].get("dst"):
+    if isinstance(src["fit_output"].get("dst"), dict):
+        # (lane w484a: a "result" dst is the core's RESULT, judged whole, dtype and shape included)
         # (the call writes the lane's own dst, of the dtype and shape the lane gives it, `_own_fit_digest`: those are
         # the caller's, so only what the dst's elements show is judged: finite and the declared properties)
         expects = [x for x in ({k: v for k, v in x.items() if k not in ("dtype", "shape")} for x in expects)
