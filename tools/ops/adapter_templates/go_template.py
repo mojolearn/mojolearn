@@ -1132,6 +1132,15 @@ def return_type(o):
     return "*Matrix[%s]" % GO_ELEMS[o["dtype"]]
 
 
+def fit_output_type(m, o):
+    """The answer type of a fit method with a fit output (FitTransform, FitPredict): its output's type, or Array when
+    a sparse X keeps its sparse form (C60 "output" "same" / "csr"; lane w481: the fit answers a *CSR for a *CSR X, as
+    the method's transform does, runtime.go `fit` -> sparseCall)."""
+    if (m.get("sparse") or {}).get("output") in ("same", "csr"):
+        return "Array"
+    return return_type(o)
+
+
 def base_call(m, var, x_arg, y_arg):
     """The one statement that runs a method and drops its output (a result_object method returns the object instead):
     the call of its form, `err` declared."""
@@ -1384,7 +1393,7 @@ def method_go_lines(t, m, var, call_options, record=None):
         lines.append("\treturn err")
         lines.append("}")
     elif m["op"] == "FIT":
-        rt = return_type(o)
+        rt = fit_output_type(m, o)
         lines.append("// %s fits the model%s and returns the output of %s for its rows, in the same call (the "
                      "Python method %s).%s%s%s" % (go, on, m["fit_output"].lower(), m["name"], y_doc, weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
@@ -2005,7 +2014,7 @@ def method_mixin(m):
         return FIT_MIXINS.get((go, args))
     if m["op"] == "FIT":
         base = FIT_OUTPUT_MIXINS.get((go, args))
-        return "%s[%s]" % (base, return_type(o)) if base else None
+        return "%s[%s]" % (base, fit_output_type(m, o)) if base else None
     if o["form"] == "scalar":
         return SCORE_MIXINS.get((go, args))
     base = ROWS_MIXINS.get(go)
