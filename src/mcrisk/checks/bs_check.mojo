@@ -12,10 +12,17 @@
   2. Put-call parity C - P = S e^{-qt} - K e^{-rt} on a grid of 60 (S, K, t, r, sigma, q), within 2e-4 relative to S.
   3. The implied volatility recovers sigma from its own float32 price on the grid within 2e-4 (vega above 1e-3);
      a price below intrinsic and a price above the upper bound answer NaN with their status words.
-  4. THE COLUMNS: the host table and (on a GPU build) the device table give the same words for every output code and
-     for the implied volatilities of the grid.
+  4. THE COLUMNS: in an `identical` build the host table and (on a GPU build) the device table give the same words for
+     every output code and for the implied volatilities of the grid. In a `fast` build (lane w490a, 2026-12-18) the
+     device words are held to the host's within the closed form's float32 error bound (`_fast_bs_words`,
+     `_fast_iv_words`): every operation of mcrisk/arith.mojo goes through a seam of checks/numerics.mojo whose `fast`
+     arm is the vendor's (`identical_mul` contract-free, numerics.mojo:283; `identical_exp` / `identical_log` /
+     `identical_sqrt` / `identical_div` :468, :477, :980, :1123 are libdevice, OCML or the host libm), so a word moves
+     by ulps in a direction of its own per vendor and `fast` does not promise the host's bits (the 0.9.1 gate saw this
+     in the copula draws of the same arithmetic).
 """
 from std.math import exp, log, sqrt, erf
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from mcrisk.bs import (
     bs_value, bs_implied_vol, BS_PRICE, BS_DELTA, BS_GAMMA, BS_VEGA, BS_THETA, BS_RHO, IV_BELOW_INTRINSIC,
     IV_ABOVE_MAX,
@@ -166,17 +173,82 @@ def _columns_iv(device: Bool) raises -> List[Float32]:
     return dst^
 
 
+def _amplify(sig: Float32, t: Float32) -> Float64:
+    """How much more a grid row's float32 error can be than the textbook case's: the error is carried by d1 and d2,
+    whose absolute error is a fixed number of ulps of their numerator divided by sigma sqrt(t), so it scales as
+    0.2 / (sigma sqrt(t)) against the textbook's sigma sqrt(t) = 0.2 (at most 6.3 on this grid)."""
+    return max(1.0, 0.2 / (Float64(sig) * sqrt(Float64(t))))
+
+
+def _fast_bs_words(what: Int, host: List[Float32], dev: List[Float32]) raises:
+    """`fast` (lane w490a, 2026-12-18; module docstring 4): output `what` of the device column within twice the
+    textbook case's tolerance of the host word, times `_amplify`. The textbook case (1) holds a float32 evaluation to
+    (floor + 2e-5 |value|) of the float64 closed form at sigma sqrt(t) = 0.2; each column is within that, times the
+    row's amplification, so the two are within twice it. A wrong formula still fails: dropping the dividend yield
+    moves a q = 0.02 row's call price by S (1 - e^{-q t}) N(d1), from 0.2 N(d1) at t = 0.1 to 3.7 N(d1) at t = 1.9,
+    against a price tolerance of at most about 0.02 (a price near 60 at the largest amplification, 6.3)."""
+    var floors: List[Float64] = [2e-4, 2e-6, 1e-7, 1e-6, 1e-6, 1e-6]  # textbook absolute tolerances, BS_* order
+    var g = _grid()
+    mc_require(_S, len(dev) == len(host), "output " + String(what) + ": word counts differ")
+    for i in range(len(host)):  # small-loop(fixture rows)
+        var h = Float64(host[i])
+        var d = Float64(dev[i])
+        if h != h:
+            mc_require(_S, d != d, "output " + String(what) + " row " + String(i) + " (fast): host NaN, device not")
+            continue
+        var tol = 2.0 * (floors[what] + 2e-5 * abs(h)) * _amplify(g[i][4], g[i][2])
+        mc_close(_S, "output " + String(what) + " row " + String(i) + " (device, fast)", d, h, tol, 0.0)
+
+
+def _fast_iv_words(host: List[Float32], dev: List[Float32]) raises:
+    """`fast` (lane w490a, 2026-12-18): the implied volatilities of the device column. A NaN answer (a refused price)
+    stays a NaN in both columns. Where the host's answer prices back to the target within the price tolerance of
+    `_fast_bs_words` (a converged answer), the device's must too, and where the host recovers sigma within 2e-4 with
+    vega above 1e-3 (check 3's test), the device must too. No word bound: near a small vega the inverse amplifies an
+    ulp of the price without limit, which is why the answer is judged by what it prices, as check 3 judges the host."""
+    var g = _grid()
+    mc_require(_S, len(dev) == len(host), "implied volatility: word counts differ")
+    for i in range(_N):  # small-loop(fixture rows)
+        var name = "implied volatility row " + String(i) + " (device, fast)"
+        var h = host[i]
+        var d = dev[i]
+        mc_require(_S, (h != h) == (d != d), name + ": NaN in one column only (" + String(h) + " vs " + String(d)
+                   + ")")
+        if h != h:
+            continue
+        var s = g[i][0]
+        var k = g[i][1]
+        var t = g[i][2]
+        var r = g[i][3]
+        var sig = g[i][4]
+        var q = g[i][5]
+        var cp = g[i][6]
+        var target = Float64(bs_value(BS_PRICE, cp, s, k, t, r, sig, q))
+        var tol = 2.0 * (2e-4 + 2e-5 * abs(target)) * _amplify(sig, t)
+        if abs(Float64(bs_value(BS_PRICE, cp, s, k, t, r, h, q)) - target) <= tol:
+            mc_close(_S, name + " prices back", Float64(bs_value(BS_PRICE, cp, s, k, t, r, d, q)), target, tol, 0.0)
+        var vega = Float64(bs_value(BS_VEGA, cp, s, k, t, r, sig, q)) * 100.0
+        if vega > 1e-3 and abs(Float64(h) - Float64(sig)) <= 2e-4:
+            mc_close(_S, name + " recovers sigma", Float64(d), Float64(sig), 2e-4, 0.0)
+
+
 def check_columns() raises:
     var words = List[Float32]()
     for what in range(6):  # small-loop(the six output codes)
         var host = _columns_bs(what, False)
         comptime if not CPU_COLUMN_BUILD:
-            mc_same_words(_S, "output " + String(what), host, _columns_bs(what, True))
+            comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+                mc_same_words(_S, "output " + String(what), host, _columns_bs(what, True))
+            else:
+                _fast_bs_words(what, host, _columns_bs(what, True))
         for i in range(len(host)):  # small-loop(digest words)
             words.append(host[i])
     var ivh = _columns_iv(False)
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "implied volatility", ivh, _columns_iv(True))
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            mc_same_words(_S, "implied volatility", ivh, _columns_iv(True))
+        else:
+            _fast_iv_words(ivh, _columns_iv(True))
     for i in range(len(ivh)):  # small-loop(digest words)
         words.append(ivh[i])
     print("MCRISK_BS digest", mc_digest(words))
