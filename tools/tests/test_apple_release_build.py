@@ -28,8 +28,12 @@ with open(log, "a") as fh:
 os.makedirs(out, exist_ok=True)
 name = "libmojolearn_core.dylib" if t == "host" else "libmojolearn_core_%s_%s.dylib" % (t, m)
 open(os.path.join(out, name), "w").write("lib")
-if t == "host":
+if t == "host" and not os.environ.get("STUB_NO_SELECT"):
     open(os.path.join(out, "mojolearn_select"), "w").write("sel")
+if os.environ.get("STUB_KILL") == "%s %s" % (t, m):
+    # the tool is stopped while this build runs (its pid is the lock's)
+    import signal
+    os.kill(int(open(os.path.join(os.environ["APPLE_RELEASE_LOCK"], "pid")).read()), signal.SIGTERM)
 fetched = int(os.environ.get("STUB_FETCHED", "0"))
 if os.environ.get("STUB_FAIL") == "%s %s" % (t, m):
     print("unit_store: %s %s: fetched 0, the build of every library failed (rc 1)" % (t, m))
@@ -51,16 +55,18 @@ echo "column rc=${STUB_COLUMN_RC:-0}" > "$out/SUMMARY.txt"
 exit "${STUB_COLUMN_RC:-0}"
 '''
 
-RELEASE_CHANGED = r'''
+COLUMN_RECORDS = r'''
 import os, sys
 a = sys.argv[1:]
 records = os.environ["STUB_RECORDS"]
+assert "CORE_RECORDS_R2" not in os.environ   # no R2 map on this Mac
 if a[0] == "priors":
     found = sorted(os.listdir(records)) if os.path.isdir(records) else []
     for f in found:
         print(os.path.join(records, f))
-    print("release_changed: metal column priors %d (box %d, R2 0, tree 0)" % (len(found), len(found)), file=sys.stderr)
+    print("column_records: metal column priors %d (box %d, R2 0, tree 0)" % (len(found), len(found)), file=sys.stderr)
 elif a[0] == "store":
+    assert a[a.index("--rc") + 1] == "0"     # only a green check is stored
     os.makedirs(records, exist_ok=True)
     n = len(os.listdir(records))
     open(os.path.join(records, "metal-%d.record.json.gz" % n), "w").write(a[1])
@@ -106,8 +112,9 @@ def _world(tmp_path):
     (repo / "tools" / "ops" / "apple_release_build.sh").write_text(TOOL.read_text())
     (repo / "tools" / "ops" / "unit_store.py").write_text(UNIT_STORE)
     (repo / "tools" / "ops" / "core_verify_column.sh").write_text(COLUMN)
-    (repo / "tools" / "release_changed.py").write_text(RELEASE_CHANGED)
+    (repo / "tools" / "column_records.py").write_text(COLUMN_RECORDS)
     (repo / "tools" / "mac_slot.py").write_text(MAC_SLOT)
+    (repo / ".gitignore").write_text("stale-*\n")
     git(repo, "init", "-q")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "one")
@@ -125,7 +132,7 @@ def _world(tmp_path):
                APPLE_RELEASE_TREE=str(tmp_path / "wt" / "apple-release"), APPLE_UNIT_STORE=str(tmp_path / "store"),
                APPLE_RELEASE_LOCK=str(tmp_path / "lock"), APPLE_BUILD_PIXI=str(bin_dir / "pixi"),
                STUB_PYTHON=sys.executable, STUB_LOG=str(tmp_path / "calls.log"), STUB_RECORDS=str(tmp_path / "records"))
-    env.pop("CORE_RECORDS_R2", None)
+    env["CORE_RECORDS_R2"] = "/a/map/the/caller/had"   # the tool unsets it for the Mac check (no R2 map here)
     return dict(repo=repo, first=first, second=second, env=env, tmp=tmp_path)
 
 
@@ -161,12 +168,14 @@ def test_a_first_build_compiles_everything_checks_every_unit_and_a_second_commit
     assert not (Path(world["env"]["APPLE_RELEASE_LOCK"])).exists()     # the lock is released
     # the next commit: the same tree moved to it, the store's units reused, the check takes what its record covers
     (tree / "left-over.txt").write_text("untracked")
+    (tree / "stale-generated.mojo").write_text("an ignored file of the first commit")   # (audit w504a: clean -x)
     out2 = world["tmp"] / "evidence" / "two"
     r = run(world, world["second"], out2, STUB_FETCHED="26")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "mojolearn_core_metal_identical: units: 26 reused, 1 compiled" in r.stdout
     assert "verify metal: 2 taken, 0 run (lanes 5 taken, 0 run)" in r.stdout
     assert git(tree, "rev-parse", "HEAD") == world["second"] and not (tree / "left-over.txt").exists()
+    assert not (tree / "stale-generated.mojo").exists() and (tree / ".pixi").is_dir()
     assert "--reuse-unchanged" in calls(world)[5]
     assert "priors 1 (box 1, R2 0, tree 0)" in (out2 / "builds.txt").read_text()
 
@@ -178,6 +187,27 @@ def test_a_red_check_is_red_after_the_libraries_are_built(world):
     assert "the Mac GPU check is red (rc 1)" in r.stdout
     assert (out / "status").read_text().startswith("FAILED: the Mac GPU check")
     assert [ln.split()[1] for ln in calls(world) if ln.startswith("build")] == ["metal", "host", "metal"]
+    # (audit w504a) a red check stores no record: the next run takes nothing from it
+    assert not (world["tmp"] / "records").exists() and not (out / "macos-libs.txt").exists()
+
+
+def test_an_interrupted_build_is_never_done_and_releases_the_lock(world):
+    # (audit w504a) the tool stopped (TERM) while metal fast builds: status says so, the lock goes, nothing says done
+    out = world["tmp"] / "evidence" / "stopped"
+    r = run(world, world["first"], out, STUB_KILL="metal fast")
+    assert r.returncode == 143, r.stdout + r.stderr
+    assert (out / "status").read_text().startswith("FAILED: interrupted during the metal fast build")
+    assert not (out / "macos-libs.txt").exists() and not Path(world["env"]["APPLE_RELEASE_LOCK"]).exists()
+    assert Path(world["env"]["APPLE_UNIT_STORE"]).is_dir()      # the store is never deleted
+    # the rerun of the same commit completes
+    assert run(world, world["first"], out).returncode == 0 and (out / "status").read_text().startswith("done ")
+
+
+def test_a_missing_library_fails_instead_of_done(world):
+    out = world["tmp"] / "evidence" / "missing"
+    r = run(world, world["first"], out, STUB_NO_SELECT="1")
+    assert r.returncode == 1 and "lacks mojolearn_select" in r.stderr
+    assert (out / "status").read_text().startswith("FAILED: ") and not (out / "macos-libs.txt").exists()
 
 
 def test_a_failed_build_stops_with_its_rc(world):
