@@ -838,3 +838,38 @@ func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
 		t.Errorf("coverage column name: %v", a)
 	}
 }
+
+// TestStubFormsTransformAndFitTransformOfACSR (lane w481): a *CSR X's Transform and FitTransform are each ONE call with
+// no dst and a RESULT ("out dst=0 result=1" in the stand-in's record), op TRANSFORM and op FIT, answered as a *CSR of
+// the RESULT's parts (the stand-in's canned group "sparse_same"). FitTransform sent a dense dst, which the core refuses
+// for a sparse X.
+func TestStubFormsTransformAndFitTransformOfACSR(t *testing.T) {
+	s := &CSR{Rows: 2, Cols: 3, Indptr: []int64{0, 2, 3}, Indices: []int64{0, 2, 1}, Data: []float64{1, 2, 3}}
+	lt, err := NewLog1pTransformer(Log1pTransformerParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lt.Release()
+	fitted, err := lt.FitTransform(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, op int, got any) {
+		t.Helper()
+		rec := stubLast(t)
+		if !strings.HasPrefix(rec, "member op="+strconv.Itoa(op)+"\n") || !strings.Contains(rec, "\nout dst=0 result=1\n") {
+			t.Errorf("%s of a CSR: the record %q; want op %d, no dst and a RESULT", what, rec, op)
+		}
+		c, ok := got.(*CSR)
+		if !ok || c.Rows != 2 || c.Cols != 3 || !reflect.DeepEqual(c.Data, []float64{0.5, 1.5, 2.5}) ||
+			!reflect.DeepEqual(c.Indptr, []int64{0, 2, 3}) || !reflect.DeepEqual(c.Indices, []int64{0, 2, 1}) {
+			t.Errorf("%s of a CSR answered %#v; want the *CSR of the RESULT's parts", what, got)
+		}
+	}
+	check("FitTransform", opFit, any(fitted))
+	out, err := lt.Transform(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("Transform", opTransform, any(out))
+}
