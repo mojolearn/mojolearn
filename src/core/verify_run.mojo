@@ -242,6 +242,9 @@ from std.os.path import isdir
 # lane verify-in-core round 3 (sub-lane P3): CSR arrays (the C library's sparse descriptor), function and make calls
 # inside the calls form, several digested calls, element picks, and the per-lane activity record
 from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACTIVITY
+from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CSR in the parts form
+from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
+from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
 from std.collections.string import atof  # lane fault-arms: `_json_dict_values` reads a JSON number's token
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_CSR, MEMBER_SPARSE_WORDS
@@ -692,10 +695,49 @@ def _declared_block(index: Int, method_name: String, arrays: List[VerifyArray], 
             block.shapes.append(Int(arrays[at].shape.unsafe_ptr()))
             block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
             continue
+        if arrays[at].dtype == VERIFY_ARRAY_CSR_PARTS:
+            # lane w484a: the same CSR in the PARTS form Python and Julia send (`_csr_parts_words`: three rank-1
+            # strided descriptors, then the sparse descriptor naming them), every list kept in `block.descs`
+            _csr_parts_words(arrays[at], block)
+            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
+            block.ranks.append(Int64(2))
+            block.shapes.append(Int(arrays[at].shape.unsafe_ptr()))
+            block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            continue
         block.ptrs.append(Int(arrays[at].bytes.unsafe_ptr()))
         block.ranks.append(Int64(len(arrays[at].shape)))
         block.shapes.append(Int(arrays[at].shape.unsafe_ptr()) if len(arrays[at].shape) > 0 else 0)
         block.dtypes.append(Int64(arrays[at].dtype))
+
+
+def _csr_parts_words(a: VerifyArray, mut block: _CBlock) raises:
+    """Lane w484a: CSR array `a` as Python's `_sparse_in` hands it (python_capi/mojolearn_capi/_runtime.py:
+    MOJOLEARN_SPARSE_STRIDED_PARTS, the dtype words 0, the parts' counts their extents): three rank-1
+    `mojolearn_strided` descriptors (core/admission_array.mojo: word 0 the address, 1 the dtype, 2 the rank 1, 6 the
+    extent, 14 the byte stride) over the data, the column indices and the row pointers of `_csr_words`, appended to
+    `block.descs`, then the sparse descriptor naming them, appended LAST (the caller hands its address). Each list's
+    heap words stay put while `block.descs` grows; the caller keeps `a` and `block` alive past the call. Once per such
+    array per lane run."""
+    var plain = _csr_words(a)
+    var rows = Int(plain[1])
+    var nnz = Int(plain[3])
+    var value_dtype = Int(plain[5])
+    var index_dtype = Int(plain[7])
+    var vw = 4 if value_dtype == MEMBER_F32 else 8
+    var iw = 4 if index_dtype == MEMBER_I32 else 8
+    for p in range(3):  # small-loop(the descriptor's three parts: data, indices, pointers)
+        var part = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+        part[0] = plain[4 + 2 * p]
+        part[1] = Int64(value_dtype if p == 0 else index_dtype)
+        part[2] = Int64(1)
+        part[6] = Int64(nnz if p < 2 else rows + 1)
+        part[14] = Int64(vw if p == 0 else iw)
+        block.descs.append(part^)
+        plain[4 + 2 * p] = Int64(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
+        plain[5 + 2 * p] = Int64(0)  # (unread with the flag, as Python sends it)
+    plain[10] = Int64(SPARSE_STRIDED_PARTS)
+    block.descs.append(plain^)
+    _ = len(a.bytes)  # the parts name these bytes: the caller keeps `a` alive past the call
 
 
 def _fixture_fit_block(family: Int, handle: Int, index: Int, lane: VerifyLane, x: Int, rows: Int, cols: Int,
@@ -1485,7 +1527,7 @@ def _bump_first(mut arrays: List[VerifyArray], bump: Int = 1) -> Bool:
     """Change one word of the first numeric array of `arrays` (VERIFY_FLAG_TAMPER; by `bump` units, lane
     core-verify-commands); whether one was changed. Lane verify-in-core round 3: a CSR array's first stored value."""
     for k in range(len(arrays)):  # small-loop(a make's or a call's arrays: a few)
-        if arrays[k].dtype == VERIFY_ARRAY_CSR:
+        if arrays[k].dtype == VERIFY_ARRAY_CSR or arrays[k].dtype == VERIFY_ARRAY_CSR_PARTS:  # (lane w484a: the same bytes)
             if _bump_csr(arrays[k].bytes, bump):
                 return True
             continue

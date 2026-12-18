@@ -1895,7 +1895,9 @@ def array_line(owner, attr, a, where):
     raw, shape = array_bytes(a, where)
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
-        owner, attr, mojo_string(a["key"]), -9 if "csr" in a else DTYPE_CODES[a["dtype"]],
+        owner, attr, mojo_string(a["key"]),
+        # (lane w484a: "parts": true, core VERIFY_ARRAY_CSR_PARTS -10, handed in the form Python and Julia send)
+        (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]],
         "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
         mojo_string(raw.hex()))
 
