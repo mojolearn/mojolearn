@@ -320,9 +320,9 @@ def _pack(adata, pack, model, result, objects):
     if kind == "result":
         if hasattr(result, "indptr"):
             # a sparse answer: the matrix class X came in (SciPy's, as the runtime answers a SciPy X), kept as it is; a
-            # CSR record (the runtime's SparseOutput, when it cannot rebuild X's class) wrapped as CSR, never written
-            # into the slot as a bare record. One test per call
-            return result if _sparse.issparse(result) else _csr(result)
+            # CSR record (the runtime's SparseOutput, a named tuple, when it cannot rebuild X's class) wrapped as CSR,
+            # never written into the slot as a bare record. One type test per call, no SciPy call
+            return _csr(result) if isinstance(result, tuple) else result
         return _np.asarray(result)
     if kind in ("attr", "attr?"):
         item = getattr(model, what, None) if kind == "attr?" else getattr(model, what)
