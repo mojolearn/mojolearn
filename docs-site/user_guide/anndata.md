@@ -80,6 +80,9 @@ not take raises a `TypeError` that names it.
 - `layer` reads `adata.layers[layer]` instead of `adata.X`, and the functions that transform the matrix write it
   back to the same layer.
 - Columns of `obs` that hold groups or batches (`groupby`, `batch_key`, `key`, `groups`) must be categorical.
+- `pp.harmony_integrate` takes one batch column as `key`, or a list of them, each one covariate in the order
+  named: `pp.harmony_integrate(adata, ["batch", "donor"], theta=[2.0, 1.0])` gives `theta` (and `lamb`) one
+  value per column.
 - `pp.neighbors` stores `obsp['distances']` (the euclidean distances from each cell to its `n_neighbors - 1`
   nearest other cells) and `obsp['connectivities']` (UMAP's fuzzy graph of them). Its `method` is `"exact"`, or
   `"ivf"` for the faster approximate search on large data. The graphs are SciPy CSR matrices, as in Scanpy,

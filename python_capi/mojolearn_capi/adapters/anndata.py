@@ -273,8 +273,9 @@ def _csr(record, shape=None):
 
 def _rank_genes(adata, pack, result):
     """Scanpy's uns layout of rank_genes_groups: the record arrays named by the groups (the categories of obs[groupby]
-    at the result's codes), the pts frames; the params the core's plan gave."""
-    categories = adata.obs[pack["groupby"]].cat.categories
+    at the result's codes), the pts frames; the params the core's plan gave. The column is read from the slot the plan
+    names (its cell_columns slot), as every read is."""
+    categories = getattr(adata, pack["slot"])[pack["groupby"]].cat.categories
     groups = list(categories.take(_np.asarray(result["groups"])).astype(str))
     value = {"params": dict(pack["params"])}
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
@@ -295,7 +296,7 @@ def _ripley_frames(adata, pack, result):
     row index repeated per bin, the values in row order), the rows named by the clusters' categories."""
     mode, cluster_key = pack["mode"], pack["cluster_key"]
     bins = _np.asarray(result["bins"])
-    names = adata.obs[cluster_key].cat.categories.take(_np.asarray(result["clusters"]))
+    names = getattr(adata, pack["slot"])[cluster_key].cat.categories.take(_np.asarray(result["clusters"]))
     long_frame = _core("long_frame")
 
     def frame(values, var_name, labels):
@@ -317,7 +318,12 @@ def _pack(adata, pack, model, result, objects):
     if kind == "json":
         return _resolve(adata, pack["value"], objects)
     if kind == "result":
-        return result if hasattr(result, "indptr") else _np.asarray(result)
+        if hasattr(result, "indptr"):
+            # a sparse answer: the matrix class X came in (SciPy's, as the runtime answers a SciPy X), kept as it is; a
+            # CSR record (the runtime's SparseOutput, when it cannot rebuild X's class) wrapped as CSR, never written
+            # into the slot as a bare record. One test per call
+            return result if _sparse.issparse(result) else _csr(result)
+        return _np.asarray(result)
     if kind in ("attr", "attr?"):
         item = getattr(model, what, None) if kind == "attr?" else getattr(model, what)
         return None if item is None else _np.asarray(item)

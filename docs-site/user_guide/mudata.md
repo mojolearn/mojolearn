@@ -62,15 +62,16 @@ The functions that read a representation, a graph or `obs` columns also run on t
 | --- | --- | --- | --- |
 | `pp.neighbors(mdata, use_rep=...)` | `neighbors_graph` | `mdata.obsm[use_rep]` | `mdata.obsp['distances']`, `mdata.obsp['connectivities']`, `mdata.uns['neighbors']` |
 | `pp.shared_neighbors(mdata)` | `shared_neighbors_graph` | `mdata.obsp['distances']` | `mdata.obsp['snn']` |
-| `pp.harmony_integrate(mdata, key, basis=...)` | `Harmony` | `mdata.obsm[basis]`, `mdata.obs[key]` | `mdata.obsm[adjusted_basis]` |
+| `pp.harmony_integrate(mdata, key, basis=...)` | `Harmony` | `mdata.obsm[basis]`, `mdata.obs[key]` (one column, or a list) | `mdata.obsm[adjusted_basis]` |
 | `tl.umap(mdata)` | `UMAP` | `mdata.obsp['connectivities']`; without it `mdata.obsm[use_rep]` | `mdata.obsm['X_umap']`, `mdata.uns['umap']` |
 | `tl.tsne(mdata, use_rep=...)` | `TSNE` | `mdata.obsm[use_rep]` | `mdata.obsm['X_tsne']`, `mdata.uns['tsne']` |
 | `tl.leiden(mdata)` | `Leiden` | `mdata.obsp['connectivities']`, or `adjacency` | `mdata.obs['leiden']`, `mdata.uns['leiden']` |
 | `tl.louvain(mdata)` | `Louvain` | `mdata.obsp['connectivities']`, or `adjacency` | `mdata.obs['louvain']`, `mdata.uns['louvain']` |
 | `tl.diffmap(mdata)` | `DiffusionMap` | `mdata.obsp['connectivities']` | `mdata.obsm['X_diffmap']`, `mdata.uns['diffmap_evals']` |
 | `tl.paga(mdata, groups)` | `PAGA` | `mdata.obsp['distances']`, `mdata.obs[groups]` | `mdata.uns['paga']`, `mdata.uns[groups + '_sizes']` |
+| `tl.phenograph(mdata, use_rep=...)` | `PhenoGraph` | `mdata.obsm[use_rep]` | `mdata.obs['pheno_louvain']` (or `'pheno_leiden'`), `mdata.obsp['pheno_jaccard_ig']`, `mdata.uns['pheno_jaccard_q']` |
 
-- A MuData object has no matrix of its own, so `pp.neighbors` and `tl.tsne` read a joint representation that
+- A MuData object has no matrix of its own, so `pp.neighbors`, `tl.tsne` and `tl.phenograph` read a joint representation that
   you name with `use_rep`, such as a joint embedding in `mdata.obsm["X_joint"]`. `tl.umap` lays out the joint
   graph in `mdata.obsp` (so `pp.neighbors(mdata, use_rep="X_joint")` followed by `tl.umap(mdata)` embeds that
   graph); without one it reads the joint representation, taking `use_rep`, `n_neighbors`, `metric` and

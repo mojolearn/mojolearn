@@ -104,6 +104,10 @@ def test_the_table_is_well_formed():
                 # `_` field its source sets (gr.spatial_autocorr's `_uns_key`, anndata.py `_autocorr_inputs`)
                 fields = {f for _, f, _, _ in string.Formatter().parse(template) if f and not f.startswith("_")}
                 assert fields <= set(params), (name, template)
+    # and the other way round, as for the packers: every source and rule the table describes is one a row uses (the
+    # old test's sets were the front-end's own functions, none unused; the table's sections are their successors)
+    assert {row["source"] for row in ROWS} == set(mla.TABLE["sources"])
+    assert {p["rule"] for row in ROWS for p in row["params"] if p.get("rule")} == set(mla.TABLE["rules"])
 
 
 def test_only_live_rows_are_exposed():

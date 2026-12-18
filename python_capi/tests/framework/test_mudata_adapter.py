@@ -279,6 +279,30 @@ def test_joint_diffmap_of_the_joint_graph():
     assert same(mdata.uns["diffmap_evals"], direct.eigenvalues_)
 
 
+def test_joint_louvain_of_the_joint_graph_unweighted():
+    # the joint `graph` read and its unweighted `structure` (every edge weight 1, Scanpy's default for louvain)
+    mdata = D.mdata()
+    mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
+    mlm.tl.louvain(mdata)
+    g = mdata.obsp["connectivities"]
+    labels = mojolearn.Louvain(label_order="size").fit((g.indptr, g.indices, g.shape[0])).labels_
+    assert same(mdata.obs["louvain"].cat.codes.to_numpy().astype(np.int32), labels)
+    assert "louvain" not in mdata.mod["rna"].obs and "louvain" not in mdata.mod["prot"].obs
+
+
+def test_joint_harmony_of_two_obs_keys():
+    # a list of keys on the joint obs: one covariate column per key, in the order named
+    mdata = D.mdata()
+    mdata.obs["half"] = pd.Categorical((np.arange(mdata.n_obs) % 2).astype(str))
+    mlm.pp.harmony_integrate(mdata, ["group", "half"], basis="X_joint", adjusted_basis="X_two",
+                             theta=[2.0, 1.0], lamb=[1.0, 1.0])
+    covariates = np.column_stack([mdata.obs["group"].cat.codes.to_numpy(),
+                                  mdata.obs["half"].cat.codes.to_numpy()]).astype(np.float64)
+    direct = mojolearn.Harmony(theta=[2.0, 1.0], lamb=[1.0, 1.0], random_state=0).fit_transform(
+        mdata.obsm["X_joint"], covariates)
+    assert same(mdata.obsm["X_two"], direct)
+
+
 def test_joint_phenograph_of_a_joint_embedding():
     # the joint `rep` read and a CSR attribute written into mdata.obsp
     mdata = D.mdata()
