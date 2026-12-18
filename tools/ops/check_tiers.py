@@ -1495,11 +1495,48 @@ def fast_cover(tier: FastTier, seconds: dict) -> dict[str, list[str]]:
     return out
 
 
+#: THE FAST PROGRAMS' BUILD INPUTS besides the checks' own closures (lane w503, 2026-12-18; fast_reach): what a change
+#: of decides how every fast check program compiles (the library's build steps and flags, the toolchain pin, the check
+#: tree's staging, the group planner's driver and member copies, the generated sources, the fast build's own script,
+#: the lint whose table decides which files are fast). The verdict tiers key none of the machinery (MACHINERY above);
+#: compiling the fast programs early is about COMPILING, so a change of these compiles them again
+FAST_BUILD_INPUTS = LIBRARY_BUILD + ("tools/ops/native_testsuite.sh", "tools/ops/native_testsuite_groups.py",
+                                     "tools/ops/check_overlay.py", "tools/generated_sources.py",
+                                     "tools/ops/fast_checks_build.sh", "tools/ops/fast_only_lint.py")
+
+
+def fast_reach(repo, names, since: str, sha: str) -> tuple[bool, str]:
+    """(whether the change since..sha reaches a program of the fast checks NAMES, why): COMPILE EARLY (lane w503). The
+    affected and main tiers compile the fast programs only when it does; the release tier always does. Reached when a
+    FAST_BUILD_INPUTS file changed, or a check of NAMES is selected on the device column for the change (select_native:
+    its import closure, its run-time data, the library it runs part of its answer in). No since: reached (nothing is
+    known to be unchanged). The cover can also move when the recorded seconds move (recorded_seconds) and pick a check
+    that was never compiled for fast: that is not seen here; the release tier compiles every program of the cover."""
+    repo = Path(repo).resolve()
+    if not since:
+        return True, "no recorded release run and no --since: every fast program compiles"
+    if not names:
+        return False, "the cover names no check"
+    changed = changed_files(repo, since, sha)
+    hit = [p for p in changed if _under(p, FAST_BUILD_INPUTS)]
+    if hit:
+        return True, f"a build input of every fast program changed ({hit[0]}" + (
+            f" and {len(hit) - 1} more)" if len(hit) > 1 else ")")
+    why, _all, _fallback = select_native(repo, "gpu", changed, library_changed(changed))
+    reached = [n for n in names if n in why]
+    if reached:
+        return True, f"{reached[0]}: {why[reached[0]]}" + (
+            f"; {len(reached) - 1} more fast checks reached" if len(reached) > 1 else "")
+    return False, (f"none of the {len(names)} fast checks reaches a file changed since {since[:10]} ({len(changed)} "
+                   "changed files), and no build input of theirs changed")
+
+
 def cmd_fast(a) -> int:
     """OUT/fast-run.txt (the cover, or with --all every check that can run, one name a line), OUT/fast-cover.tsv (`<fast
     file>\\t<why it is one>\\t<the check that stands for it, - for none>\\t<near|distant|->`) and OUT/fast-identical.tsv
     (`<check>\\t<why it is of identical bits only>`). Prints which check stands for which files, and the files no check
-    reaches."""
+    reaches. With --sha (and --since), also OUT/fast-reach.txt: `reached: yes|no` and why (fast_reach), and the line
+    `FAST REACH: ...` on stdout."""
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     try:
@@ -1527,6 +1564,14 @@ def cmd_fast(a) -> int:
         print(f"  COVER {n}: " + ", ".join(f + ("" if tier.reach[n][f] else " (distant)") for f in files))
     for f in unreached:
         print(f"  UNREACHED {f} ({tier.files[f]}): no check that can run reaches it")
+    if a.sha:
+        try:
+            reached, why = fast_reach(a.repo, run, a.since, a.sha)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            # a reach that cannot be computed is no proof of an unchanged program: they compile
+            reached, why = True, f"the reach could not be computed ({exc}): every fast program compiles"
+        (out / "fast-reach.txt").write_text(f"reached: {'yes' if reached else 'no'}\nwhy: {why}\n")
+        print(f"FAST REACH: {'yes' if reached else 'no'}: {why}")
     return 0
 
 
@@ -1585,6 +1630,9 @@ def main(argv=None) -> int:
     s = sub.add_parser("fast")
     s.add_argument("--out", required=True, help="the directory of fast-run.txt, fast-cover.tsv and fast-identical.tsv")
     s.add_argument("--all", action="store_true", help="every check that can run in place of the cover (a hand run)")
+    s.add_argument("--sha", default="", help="also decide whether the change since --since reaches a fast program "
+                                             "(OUT/fast-reach.txt; tools/ops/cpu_box_checks_job.sh, lane w503)")
+    s.add_argument("--since", default="")
     a = p.parse_args(argv)
     return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "since": cmd_since,
             "cases": cmd_cases, "fast": cmd_fast}[a.cmd](a)
