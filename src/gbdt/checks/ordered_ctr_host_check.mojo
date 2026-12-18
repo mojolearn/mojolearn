@@ -367,7 +367,7 @@ def _model_trees(text: String, what: String, arm: String) raises -> List[Int]:
                 what + " (fast): the " + arm + " text has a comment line " + String(i + 1) + " among its trees",
             )
             continue
-        if len(lines[i]) == 0:
+        if lines[i].byte_length() == 0:
             _need(
                 i == len(lines) - 1 or len(trees) == 0,
                 what + " (fast): the " + arm + " text has a blank line " + String(i + 1) + " among its trees",
