@@ -281,6 +281,17 @@ def _cast_item_bytes(code: Int) -> Int:
     return result_item_bytes(code)
 
 
+@always_inline
+def _labels_widens(code: Int) -> Bool:
+    """Lane w484 (E): an integer or bool dtype code a LABELS array takes by widening once to int64 (`_admit_view`):
+    int8, uint8, int16, uint16, uint32, uint64 and bool, the integer label dtypes an estimator's y keeps
+    (core/member_abi.mojo `member_keeps_label_dtype`, without its float16 and R's logical). Never a float or a text
+    code. A compare chain, once per array per call, only for an array of none of the four taken dtypes."""
+    return (code == MEMBER_I8 or code == MEMBER_U8 or code == _FUNCTION_DTYPE_I16_CODE
+            or code == _FUNCTION_DTYPE_U16_CODE or code == MEMBER_U32 or code == _FUNCTION_DTYPE_U64_CODE
+            or code == _FUNCTION_DTYPE_BOOL_CODE)
+
+
 def _dtype_name(code: Int) -> String:
     """Python's dtype name of a code ({dtype_name}, audit-p3-f3a N4: gemm/linalg_fn_entry.mojo `linalg_fn_dtype_name`'s
     table, the ONE dtype table's names). Refusals only."""
@@ -1951,7 +1962,8 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
         raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
             .replace("{dtype_name}", _dtype_name(base)))
-    # numeric labels of the four dtypes are taken as held (FUNCTION_DTYPE_LABELS), never the narrow / complex codes
+    # numeric labels of the four dtypes are taken as held (FUNCTION_DTYPE_LABELS); a narrower integer or bool is widened
+    # once below (`labels_widen`), a complex or float16 code never
     var takes = (spec.dtypes & mask) != 0 or ((spec.dtypes & FUNCTION_DTYPE_LABELS) != 0 and base <= MEMBER_I64)
     comptime if not MEMBER_ROUTE_F64_OPEN:
         # lane core-owed-d: an array a function takes as float64 only for a float64 route (linalg.matmul's fast GPU
@@ -1972,6 +1984,16 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     var castable = complex_cast or (spec.cast >= 0 and (spec.cast_from & mask) != 0 and base != MEMBER_BF16
                                     and base != MEMBER_C64 and base != MEMBER_C128
                                     and (_is_float(spec.cast) or not float_source))
+    # lane w484 (E; w480 row E): NUMERIC LABELS OF A NARROWER INTEGER WIDTH (pandas' category codes int8 / int16, NumPy's
+    # uint8 / int16 labels, Julia's uint refs, a bool grouping) are widened ONCE to int64, as an estimator's y of these
+    # dtypes is (core/member_labels.mojo `_widen_labels`: member_convert over row tasks; a uint64 above int64 refused,
+    # never wrapped); was "groupby of dtype code 10 is not accepted" for every function with a labels array. The entry
+    # reads int64 labels from the array's dtype_slot, as it reads a caller's int64. A caller passing one of the four
+    # taken dtypes pays one compare (`takes` is true); an array the schema casts itself keeps its own cast
+    var labels_widen = (not takes and not castable and (spec.dtypes & FUNCTION_DTYPE_LABELS) != 0
+                        and _labels_widens(base))
+    if labels_widen:
+        castable = True
     # lane w3-core: an in-place array in a dtype its spec casts from, given row-major, is cast once and written back
     # after the call (`_Held.back`); every other in-place array keeps the refusals below
     var cast_back = (spec.inplace and castable and not takes and not complex_cast and not column_major
@@ -2004,7 +2026,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                 finite = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=v.data),
                                              v.count())
     elif takes or castable:
-        var target = base if takes else (MEMBER_C64 if complex_cast else spec.cast)
+        var target = base if takes else (MEMBER_C64 if complex_cast else (MEMBER_I64 if labels_widen else spec.cast))
         var size = result_item_bytes(target)
         # (2026-12-17) THE KEPT CONVERSION (core/resident_scope.mojo `resident_conversion`): inside the calling thread's
         # caller-held resident scope the copy is the scope's, kept under the CALLER's buffer, so the next call on the
