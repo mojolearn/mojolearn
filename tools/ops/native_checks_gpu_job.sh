@@ -55,7 +55,9 @@
 # memory / one group's peak), native_testsuite.sh build), timed with its peak RSS as the row build-gpu. The checks are
 # independent processes, run K at once with xargs -P; each check splits its own host work across the cores, and the
 # device parts share the one GPU. K = min(cgroup cores, memory available x 0.8 / the largest check's peak RSS
-# (NC_CHECK_PEAK_MB, default 2048: the largest of 269 checks was 1.64 GB on 2026-11-18)), unless NC_JOBS. Each check
+# (NC_CHECK_PEAK_MB, default 2048: the largest of 269 checks was 1.64 GB on 2026-11-18), device memory x 0.8 / one
+check's device memory, the device's limit on processes at once), unless NC_JOBS (THE DEVICE'S SHARE OF K, below: on
+AMD each check gets the product's 1 GiB memory manager bound; a device out-of-memory while others ran is rerun alone). Each check
 # runs under /usr/bin/time -v; SUMMARY.md states the peak RSS of the largest check, the memory available, the K memory
 # alone would allow, and the busy cores of total of the build and of the checks (cgroup CPU time, else /proc/stat).
 #
@@ -343,22 +345,153 @@ mem_kb=$(alloc_mem_kb)
 # measured per check says fewer (the build's RSS is not a check's and is not in this figure)
 check_kb=$(( ${NC_CHECK_PEAK_MB:-2048} * 1024 ))
 bymem=$(( mem_kb * 8 / 10 / check_kb ))
-K=${NC_JOBS:-$(( bymem < cores ? bymem : cores ))}
+
+# ---- THE DEVICE'S SHARE OF K (lane w492, 2026-12-18) ----
+# Every check of this job opens a device context on the ONE GPU of the machine, so host memory and cores alone do not
+# bound K. Release gate 0.9.1 on AMD (70f9a2d20f23 gate-amd/final/fast-checks, notes.txt "K=20 ... K = min(cores,
+# memory / 2048 MB)"): arima_state aborted with HSA_STATUS_ERROR_OUT_OF_RESOURCES and forest_fit_loop_gpu /
+# gbdt_ordered_ctr_host_check got hipErrorOutOfMemory on 8-16 MB requests, on a 192 GB MI300X; arima_state passed
+# alone. The cause: MAX's device memory manager reserves 90 % of the FREE device memory in every process unless
+# MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE bounds it (docs/MODULAR_ASKS.md "DeviceContext memory manager reserves 90%
+# of free VRAM per process on AMD"), and the check programs open their device context directly, never through the
+# library's process_setup (src/core/process_setup.mojo), which sets that bound in every product process on AMD. So:
+#  1. AMD: the check processes get the PRODUCT's bound, the same number (src/core/process_setup.mojo
+#     AMD_MEMORY_MANAGER_BYTES, 1 GiB; adapters/select/mojolearn_select.c SEL_AMD_MEMORY_MANAGER_BYTES), set before
+#     any check starts, unless the caller set it (the caller's value wins, as in the product). NVIDIA keeps MAX's
+#     defaults, as the product does (process_setup.mojo: pool-only overrides refused small CUDA allocations there).
+#  2. K is also at most the device's memory x 0.8 / one check's device memory (NC_CHECK_DEVICE_MB). THE MEASURE: the
+#     largest device peak of the checks to run recorded by earlier jobs on this machine ($DEV_PEAK_FILE, written by
+#     the sampler below: per check, the most device memory its process held, read every 2 s from
+#     `nvidia-smi --query-compute-apps` or the AMD kernel driver's /sys/class/kfd/kfd/proc/<pid>/vram_*), when every
+#     check to run has one; else 2048 MB: on AMD the measured 1521 MiB a linked program held under the 1 GiB bound
+#     (gate-amd/final/install-linked/detail/bound-hip of the 0.9.1 gate), rounded up; on NVIDIA no per-check figure
+#     existed before this job's sampler, and 14 checks at once ran on the 48 GB L40S with no device out-of-memory
+#     (gate-nvidia/final/fast-checks), so the same 2048 MB stands until the machine's file holds the measure.
+#  3. K is also at most the vendor runtime's limit on processes that run on the device at once: NVIDIA's compute mode
+#     (Exclusive_Process: one process; Prohibited: none, a setup failure); AMD's hardware scheduler
+#     (/sys/module/amdgpu/parameters/hws_max_conc_proc: processes past it are not run at once but swapped in and out of
+#     the hardware's run list; its default -1 means the number of VMIDs the kernel gives the compute driver, 8 on gfx9
+#     (VMIDs 8-15), which the kernel does not export). NC_DEVICE_PROCS overrides the limit read.
+#  4. A check that still fails with a device out-of-memory or out-of-resources while other checks ran is run again
+#     ALONE after the parallel pass, before it is judged; its first attempt is kept (logs/<check>.parallel.log and
+#     logs/<check>.parallel-result.txt) and notes.txt, SUMMARY.md and REPORT.txt name every such rerun and its outcome.
+# Still parallel: the device bounds only lower K where the device says so; never serial by default.
+dev_total_mb=""; dev_procs=""; dev_vendor=""
+if command -v nvidia-smi > /dev/null 2>&1; then
+    dev_vendor=nvidia
+    IFS=, read -r dev_total_mb nv_mode < <(nvidia-smi --query-gpu=memory.total,compute_mode --format=csv,noheader,nounits \
+        2> /dev/null | head -n 1)
+    dev_total_mb=$(printf '%s' "${dev_total_mb:-}" | tr -dc 0-9)
+    case "$(printf '%s' "${nv_mode:-}" | tr -d ' ')" in
+        Exclusive_Process|E.Process) dev_procs=1 ;;
+        Prohibited) say "the GPU's compute mode is Prohibited: no process may use it"; exit 2 ;;
+    esac
+elif ls /sys/class/drm/card*/device/mem_info_vram_total > /dev/null 2>&1; then
+    dev_vendor=amd
+    for f in /sys/class/drm/card*/device/mem_info_vram_total; do   # the first GPU: the device the checks open
+        read -r v < "$f" 2> /dev/null || continue
+        case "$v" in ''|*[!0-9]*|0) continue ;; esac
+        dev_total_mb=$(( v / 1048576 )); break
+    done
+    hws=$(cat /sys/module/amdgpu/parameters/hws_max_conc_proc 2> /dev/null | tr -dc '0-9-')
+    case "$hws" in ''|-*) dev_procs=8 ;; 0) dev_procs=1 ;; *) dev_procs=$hws ;; esac
+    if [ -z "${MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE:-}" ]; then
+        export MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824   # = process_setup.mojo AMD_MEMORY_MANAGER_BYTES
+    fi
+    say "AMD: each check's device memory manager is bounded to $MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE bytes (the product's bound)"
+fi
+[ -n "${NC_DEVICE_PROCS:-}" ] && dev_procs=$NC_DEVICE_PROCS
+DEV_PEAK_FILE=${NC_DEVICE_PEAK_FILE:-$TABLE_HOME/$COLUMN/device-peak-mb.tsv}
+dev_check_mb=${NC_CHECK_DEVICE_MB:-}; dev_check_from="NC_CHECK_DEVICE_MB"
+if [ -z "$dev_check_mb" ]; then
+    dev_check_mb=2048; dev_check_from="the default 2048 MB (no device peak recorded on this machine for every check to run)"
+    if [ -s "$DEV_PEAK_FILE" ]; then
+        # "<check> <MiB>" per line; the largest over the checks to run, only when every one of them has a figure
+        known=$(awk 'NR == FNR { p[$1] = $2; next } NF { n++; if ($1 in p) { k++; if (p[$1] > m) m = p[$1] } }
+                     END { if (n && k == n) print m + 0 }' "$DEV_PEAK_FILE" "$RUN_LIST")
+        if [ -n "$known" ]; then
+            # a 2 s sample can miss a short peak: a quarter more, and never under 256 MB (the runtime's own share)
+            dev_check_mb=$(( known * 5 / 4 )); [ "$dev_check_mb" -lt 256 ] && dev_check_mb=256
+            dev_check_from="the largest measured device peak of the checks to run, ${known} MiB ($DEV_PEAK_FILE), plus a quarter"
+        fi
+    fi
+fi
+bydev=$cores; [ -n "$dev_total_mb" ] && [ "$dev_total_mb" -gt 0 ] && bydev=$(( dev_total_mb * 8 / 10 / dev_check_mb ))
+byprocs=${dev_procs:-$cores}
+K=$(( bymem < cores ? bymem : cores ))
+[ "$bydev" -lt "$K" ] && K=$bydev
+[ "$byprocs" -lt "$K" ] && K=$byprocs
+K=${NC_JOBS:-$K}
 [ "$K" -lt 1 ] && K=1
-say "$n checks, filter $FILTER, cores $cores, K=$K (memory alone allows $bymem at ${NC_CHECK_PEAK_MB:-2048} MB a check), memory available $(( mem_kb / 1048576 )) GB, timeout ${NC_TIMEOUT:-900}s"
+say "$n checks, filter $FILTER, cores $cores, K=$K (memory alone allows $bymem at ${NC_CHECK_PEAK_MB:-2048} MB a check; device memory ${dev_total_mb:-unknown} MB allows $bydev at $dev_check_mb MB a check, from $dev_check_from; the device runs ${dev_procs:-any number of} processes at once), memory available $(( mem_kb / 1048576 )) GB, timeout ${NC_TIMEOUT:-900}s"
 sampler=$(busy_sampler "$RES/busy_cores.txt")
+# THE DEVICE MEMORY OF EACH CHECK (point 2 above): every 2 s, the device memory each running check process holds, the
+# process named by the NC_CHECK_KEEP its runner exports (tools/ops/native_testsuite.sh run: logs/<check>.kept), into
+# device_mem.txt ("<check> <MiB>" per reading). Part of this job, ended with it: not a watcher.
+dev_sampler=""
+if [ -n "$dev_vendor" ]; then
+    ( while sleep 2; do
+          if [ "$dev_vendor" = nvidia ]; then
+              nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2> /dev/null | tr -d ' ' \
+                  | awk -F, '{print $1, $2}'
+          else
+              for d in /sys/class/kfd/kfd/proc/*; do
+                  [ -d "$d" ] || continue
+                  b=0; for f in "$d"/vram_*; do [ -r "$f" ] && read -r v < "$f" && b=$(( b + ${v:-0} )); done
+                  echo "${d##*/} $(( b / 1048576 ))"
+              done
+          fi | while read -r pid mib; do
+              k=$(tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | sed -n 's/^NC_CHECK_KEEP=//p' | head -n 1)
+              [ -n "$k" ] && [ -n "$mib" ] && echo "$(basename "$k" .kept) $mib"
+          done
+      done ) >> "$RES/device_mem.txt" 2> /dev/null &
+    dev_sampler=$!
+fi
 
 
 started=$(date +%s)
+reruns=""
 if [ "$nrun" -eq 0 ]; then
     say "no check to run: every planned check's result is its carried run's (marked reused)"
 elif [ "$brc" -eq 0 ]; then
     xargs -a "$RUN_LIST" -P "$K" -I{} bash "$SELF" --one {} "$RES" "$BIN_DIR" > "$RES/progress.log" 2>&1
+    # point 4 above: a device out-of-memory or out-of-resources while other checks ran is not judged on that run
+    if [ "$K" -gt 1 ]; then
+        dev_err='hipErrorOutOfMemory|HSA_STATUS_ERROR_OUT_OF_RESOURCES|CUDA_ERROR_OUT_OF_MEMORY|cudaErrorMemoryAllocation|hipErrorMemoryAllocation'
+        while read -r c; do
+            [ -n "$c" ] && [ -f "$RES/results/$c.txt" ] || continue
+            [ "$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" | head -n 1)" = 0 ] && continue
+            grep -qE "$dev_err" "$RES/results/$c.txt" "$RES/logs/$c.log" 2> /dev/null || continue
+            mv "$RES/results/$c.txt" "$RES/logs/$c.parallel-result.txt"
+            mv "$RES/logs/$c.log" "$RES/logs/$c.parallel.log" 2> /dev/null
+            say "$c: a device out-of-memory or out-of-resources while $K checks ran at once: run again alone"
+            # serial by nature: alone on the device is the point of this run
+            bash "$SELF" --one "$c" "$RES" "$BIN_DIR" >> "$RES/progress.log" 2>&1
+            reruns="$reruns $c=rc$(sed -n 's/^rc: *//p' "$RES/results/$c.txt" 2> /dev/null | head -n 1)"
+        done < "$RUN_LIST"
+    fi
 else
     say "build could not start: no check runs (every planned check reads MISSING); $RES/results/build-gpu.txt, full log $RES/logs/build-gpu.log"
 fi
 kill "$sampler" 2>/dev/null
+[ -n "$dev_sampler" ] && kill "$dev_sampler" 2> /dev/null
 wall=$(( $(date +%s) - started ))
+# the device peak of each check: this job's file, and the machine's (the largest per check of every job: the measure
+# point 2 reads next time)
+dev_peak_line="device memory per check: not sampled (no nvidia-smi and no AMD kernel driver count)"
+if [ -s "$RES/device_mem.txt" ]; then
+    awk '{ if ($2 + 0 > p[$1]) p[$1] = $2 + 0 } END { for (c in p) print c, p[c] }' "$RES/device_mem.txt" | sort \
+        > "$RES/device_peak_mb.tsv"
+    big=$(sort -k2,2n "$RES/device_peak_mb.tsv" | tail -n 1)
+    dev_peak_line="device memory per check (most held, read every 2 s; device_peak_mb.tsv): largest ${big#* } MiB (${big%% *}), $(grep -c . "$RES/device_peak_mb.tsv") checks read"
+    mkdir -p "$(dirname "$DEV_PEAK_FILE")"
+    cat "$RES/device_peak_mb.tsv" "$DEV_PEAK_FILE" 2> /dev/null \
+        | awk '{ if (!($1 in p) || $2 + 0 > p[$1]) p[$1] = $2 + 0 } END { for (c in p) print c, p[c] }' | sort \
+        > "$DEV_PEAK_FILE.new" && mv "$DEV_PEAK_FILE.new" "$DEV_PEAK_FILE"
+elif [ -n "$dev_vendor" ]; then
+    dev_peak_line="device memory per check: no reading (no check process held device memory at a 2 s reading)"
+fi
+rerun_line="rerun alone after a device out-of-memory or out-of-resources while $K ran: ${reruns:- none}"
 
 # the checks only: results/build-gpu.txt holds the build's RSS, not a check's
 checkfiles=(); for f in "$RES"/results/*.txt; do [ "$(basename "$f")" = build-gpu.txt ] || checkfiles+=("$f"); done
@@ -373,7 +506,10 @@ say "BUSY build: $bbusy of $cores cores; checks: $busy of $cores cores"
     echo "source: $SOURCE ($SOURCE_NOTE) compiler: $(grep -m 1 '^Mojo ' "$RES/compiler-version.log" || head -n 1 "$RES/compiler-version.log")"
     echo "filter: $FILTER; checks: $n; build rc $brc; wall: ${wall}s; timeout per check: ${NC_TIMEOUT:-900}s"
     echo "evidence: column $COLUMN; $nrun checks really run, $(( n - nrun )) carried at their key ($([ "$KEYED" = 1 ] && echo 'verdict-table/plan.txt' || echo 'no keys: logs/keys.log'))"
-    echo "parallel: K=$K concurrent checks on $cores cores (K = min(cores, memory / ${NC_CHECK_PEAK_MB:-2048} MB) unless NC_JOBS); busy cores of $cores: checks $busy, build $bbusy"
+    echo "parallel: K=$K concurrent checks on $cores cores (K = min(cores, memory / ${NC_CHECK_PEAK_MB:-2048} MB, device memory ${dev_total_mb:-unknown} MB x 0.8 / $dev_check_mb MB, the device's ${dev_procs:-unlimited} processes at once) unless NC_JOBS); busy cores of $cores: checks $busy, build $bbusy"
+    echo "device: one check's device memory $dev_check_mb MB from $dev_check_from"
+    echo "$dev_peak_line"
+    echo "$rerun_line"
     if [ -n "${brss:-}" ]; then echo "build: largest compile's peak RSS $(( brss / 1024 )) MB (a group program; not a check's)"
     else echo "build: peak RSS not recorded"; fi
     if [ "$peak_kb" -gt 0 ]; then
@@ -399,5 +535,7 @@ if [ "$KEYED" = 1 ]; then
     echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated')" >> "$RES/SUMMARY.md"
 fi
 $PY tools/ops/native_checks_report.py report "$RES/results" > "$RES/REPORT.txt"
+# the reruns alone (THE DEVICE'S SHARE OF K, point 4) are named in the report too, not only in the notes
+echo "$rerun_line" >> "$RES/REPORT.txt"
 cat "$RES/notes.txt"; head -n 40 "$RES/REPORT.txt"
 exit "$rc"
