@@ -20,7 +20,7 @@
 #                                                      unused second L40S for the measurement).
 #   tools/nvidia_central.sh sync   <lane> <worktree>   patch-sync to /root/mojolearn-<lane> on the lane's pod
 #                                                      (a lane is assigned to one pod at its first sync)
-#   tools/nvidia_central.sh submit <lane> [--gpus N] [--cap MIN] [--note TEXT] [--results DIR] [--env K=V]... [--no-persist] [--no-preflight] <script-on-box>
+#   tools/nvidia_central.sh submit <lane> [--gpus N] [--cap MIN] [--note TEXT] [--results DIR] [--env K=V]... [--records-r2 FILE] [--no-persist] [--no-preflight] <script-on-box>
 #                                                      First a PREFLIGHT on the pod (tools/ops/job_preflight.sh: the
 #                                                      script parses, --env paths exist, the script's own --preflight
 #                                                      when it declares one); a FAIL queues nothing.
@@ -389,8 +389,17 @@ env_kv_ok() {  # an --env K=V the box job line can carry unquoted: K upper case,
 
 central_submit() {  # the `submit` command (a function so tools/cpu_central.sh check runs the same code)
     lane="${1:-}"; lane_ok "$lane"; shift; n=1; cap=$NVC_CAP_MIN; note=''; results=''; persist=1; jobenv=''; preflight=1
+    recmap=''
     while [ $# -gt 0 ]; do
         case "$1" in
+            # THE COLUMN RECORDS IN R2 (lane w504, audit w504a; tools/column_records.py): FILE is the 0600 map of
+            # presigned links `column_records.py r2-map --out FILE` wrote on this Mac. It is staged beside job.sh as a
+            # 0600 file over ssh stdin, like the unit store's map, and the job gets only its PATH (CORE_RECORDS_R2):
+            # never a link in an argument, the job line, an environment value or the results
+            --records-r2)
+                recmap="${2:?--records-r2 FILE}"
+                [ -f "$recmap" ] || die "--records-r2 $recmap: no such map file (tools/column_records.py r2-map --out)"
+                shift 2 ;;
             --gpus) n="${2:?--gpus N}"; shift 2 ;;
             --cap) cap="${2:?--cap MIN}"; shift 2 ;;
             --note) note="${2:?--note TEXT}"; shift 2 ;;
@@ -401,12 +410,14 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                 kv="${2:?--env K=V}"
                 env_kv_ok "$kv" \
                     || die "--env $kv: K must be upper case and V plain characters (no spaces or quotes)"
+                case "$kv" in CORE_RECORDS_R2=*) die "--env CORE_RECORDS_R2: pass the map file as --records-r2 FILE (a link in the job line is in every process list)" ;; esac
                 jobenv="$jobenv $kv"; shift 2 ;;
             *) break ;;
         esac
     done
-    [ $# -eq 1 ] || die "submit <lane> [--gpus N] [--cap MIN] [--note TEXT] [--results DIR] [--env K=V]... [--no-persist] [--no-preflight] <script-on-box> (one script path; put arguments inside the script)"
+    [ $# -eq 1 ] || die "submit <lane> [--gpus N] [--cap MIN] [--note TEXT] [--results DIR] [--env K=V]... [--records-r2 FILE] [--no-persist] [--no-preflight] <script-on-box> (one script path; put arguments inside the script)"
     [ -z "$jobenv" ] || [ "$persist" = 1 ] || die "--env applies to a persisted job only (drop --no-persist)"
+    [ -z "$recmap" ] || [ "$persist" = 1 ] || die "--records-r2 applies to a persisted job only (drop --no-persist)"
     need_lane_pod "$lane"
     script=$1
     # SUBMIT-TIME PREFLIGHT (lane fx-pod-job, 2026-11-18: a call-profile job failed three times in 90 s on inputs that
@@ -484,6 +495,14 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         . "$ROOT/tools/ops/unit_store_mint.sh"
         unit_store_plan "$(basename "$1")" "$TMPD"
         [ -z "$LSMAP" ] || jobenv="$jobenv MOJOLEARN_UNIT_STORE_URLS=$LSMAP"
+        # THE COLUMN RECORDS IN R2 (--records-r2 above): the map's copy in this submit's scratch, staged below
+        rcmap=''
+        if [ -n "$recmap" ]; then
+            rcmap=$BP_BOX_ROOT/jobs/$BP_TAG/records-urls.tsv
+            (umask 077; cp "$recmap" "$TMPD/records-urls.tsv") || die "cannot read the map file $recmap"
+            jobenv="$jobenv CORE_RECORDS_R2=$rcmap"
+            say "column records in R2: $(grep -c '^get	' "$TMPD/records-urls.tsv") to reuse, map staged with the job (CORE_RECORDS_R2)" >&2
+        fi
         # THE DEVICE COLUMN'S EVIDENCE TABLE (lane w100-gpu-evidence; tools/ops/native_checks_gpu_job.sh header): the
         # Mac's copy of the column's table ($NVC_HOME/tables/<column>/table, which `evidence` and `verdict_table.py
         # import` leave) goes with the job beside job.sh, so a new pod carries by key what an earlier pod proved (pods are
@@ -513,6 +532,11 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                 printf 'TS_MAP_EOF\n'
             fi
             unit_store_stage "$TMPD"
+            if [ -n "$rcmap" ]; then
+                printf '(umask 077; mkdir -p %s && cat > %s) <<'"'"'RECORDS_MAP_EOF'"'"'\n' "$(sq "$(dirname "$rcmap")")" "$(sq "$rcmap")"
+                cat "$TMPD/records-urls.tsv"
+                printf 'RECORDS_MAP_EOF\n'
+            fi
             printf "cat > %s <<'BOX_PERSIST_JOB_EOF'\n" "$(sq "$jobsh")"
             printf '#!/bin/bash\n# tools/nvidia_central.sh submit: %s under tools/box_persist_run.sh (results persist to R2 from the box)\n' "$abs"
             # --env values are checked plain above, so they need no quoting here
