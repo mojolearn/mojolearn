@@ -709,6 +709,17 @@ class Release:
         tree = self.tree_path
         want = git("rev-parse", self.commit + "^{commit}")
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
+        if head and head != want and self.state.get("tree_commit") == want and self.evidence_on(tree, want, head):
+            # (audit w505a) THIS freeze's tree with the record step's evidence commit on it (a record step retried after
+            # its commit: a refused push or a refused fast-forward of main). It was taken for another freeze's tree and
+            # moved back with `checkout --force` and `git clean`, which reset the evidence table to the frozen commit's
+            # and reseeded it from the release checkout: the retry then committed a table without the admitted columns,
+            # the fast tables and the linked rows. Kept as it is
+            changes = self.tree_changes(tree)
+            if changes:
+                raise Failed("the frozen tree %s holds the evidence commit %s with changes (%s)" % (
+                    tree, head[:12], ", ".join(changes[:4])))
+            return tree
         if head == want and self.state.get("tree_commit") == want:
             changes = self.tree_changes(tree)
             if not changes:
@@ -770,6 +781,19 @@ class Release:
         self.state["tree_commit"] = want
         self.save()
         return tree
+
+    @staticmethod
+    def evidence_on(tree, want, head):
+        """(audit w505a) True when HEAD of TREE is the record step's evidence on the frozen commit WANT: WANT is its
+        ancestor and every file that differs between them is under the evidence table (docs/tests/latest/) or the
+        release evidence set (tools/release_evidence_set.py EVIDENCE_DIR)."""
+        import release_evidence_set as ES
+        if subprocess.run(["git", "-C", str(tree), "merge-base", "--is-ancestor", want, head],
+                          capture_output=True).returncode != 0:
+            return False
+        changed = git("-C", str(tree), "diff", "--name-only", want, head, check=False).splitlines()
+        allowed = (LATEST_DIR.rstrip("/") + "/", str(ES.EVIDENCE_DIR).rstrip("/") + "/")
+        return bool(changed) and all(p.startswith(allowed) for p in changed)
 
     def mojo_compiler(self):
         """THE PINNED MOJO of the frozen tree's one laptop compile (native_archive.py mojo, build-macos), as its --mojo
@@ -3350,19 +3374,35 @@ class Release:
         # nothing staged fails): the commit is made only when something is staged
         if subprocess.run(["git", "-C", str(self.repo), "diff", "--cached", "--quiet"]).returncode != 0:
             self.repo_git("commit", "-q", "-m", "Release evidence for %s" % self.version)
-        if self.repo == ROOT:
-            git("push", "-q", "origin", "HEAD")
-        else:
-            self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)
+        try:
+            if self.repo == ROOT:
+                git("push", "-q", "origin", "HEAD")
+            else:
+                self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)
+        except subprocess.CalledProcessError as e:
+            # (audit w505a) was uncaught (a traceback); the retry keeps the tree with its evidence commit (ensure_tree
+            # evidence_on) and commits nothing new
+            raise Failed("the evidence commit was not pushed to %s: %s; retry the record step" % (
+                self.freeze_branch, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-300:]))
         # the release's tag and THE GO MODULE's (docs/release/GO.md: github.com/mojolearn/mojolearn/go/mojolearn lives
         # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen
         # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
         # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
         # or neither (never the release's tag without the module's)
         go_tag = go_module_tag(self.version)
-        git("tag", "v" + self.version, self.commit)
-        git("tag", go_tag, self.commit)
-        git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
+        for t in ("v" + self.version, go_tag):
+            # (audit w505a) a retry after a failed push finds its own local tags: taken when they name the frozen
+            # commit (`git tag` refused them, uncaught); a tag of another commit is never moved
+            have = git("rev-parse", "-q", "--verify", "refs/tags/%s^{commit}" % t, check=False)
+            if have and have != git("rev-parse", self.commit + "^{commit}"):
+                raise Failed("the tag %s exists at %s, not the frozen %s: never moved" % (t, have[:12], self.commit[:12]))
+            if not have:
+                git("tag", t, self.commit)
+        try:
+            git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
+        except subprocess.CalledProcessError as e:
+            raise Failed("the tags v%s and %s were not pushed: %s; retry the record step" % (
+                self.version, go_tag, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-300:]))
         return "evidence committed (%d items, branch %s); tagged v%s and %s at %s" % (
             len(manifest["items"]), self.freeze_branch, self.version, go_tag, self.commit[:12])
 

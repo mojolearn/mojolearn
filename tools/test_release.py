@@ -1968,6 +1968,19 @@ def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_pat
     REAL_ENSURE_TREE(r)
     assert (tree / "tools" / "x.sh").read_text() == "one\n"
     assert "install rows" in (tree / RC.LATEST_DIR / "verdicts.tsv").read_text()
+    # (audit w505a) the record step's evidence commit on this freeze's tree (a record retried after its commit) is
+    # kept: never moved back to the frozen commit and reseeded, which dropped the admitted columns from the table
+    put(tree / RC.LATEST_DIR / "verdicts.tsv", "# + the admitted columns\n")
+    put(tree / "bench" / "results" / "release_evidence" / "manifest.json", "{}\n")
+    gt = ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(gt + ["add", "-A", RC.LATEST_DIR, "bench"], check=True, capture_output=True)
+    subprocess.run(gt + ["commit", "-q", "-m", "Release evidence"], check=True, capture_output=True)
+    evidence_commit = r.repo_git("rev-parse", "HEAD")
+    assert evidence_commit != frozen
+    assert REAL_ENSURE_TREE(r) == tree and r.repo_git("rev-parse", "HEAD") == evidence_commit
+    assert "admitted columns" in (tree / RC.LATEST_DIR / "verdicts.tsv").read_text()
+    assert RC.Release.evidence_on(tree, frozen, evidence_commit) is True
+    assert RC.Release.evidence_on(tree, frozen, later) is False                # a commit of other files: not evidence
     # (audit w501a) the old freeze's install rows (a GPU gate's linked rows among them) go with the tree to the next
     # freeze, judged there by their keys; whatever else the old freeze left untracked goes
     put(tree / RC.LATEST_DIR / RC.VT.INSTALL_TABLE, "# install rows of %s\n" % frozen)
