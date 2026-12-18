@@ -14,38 +14,59 @@ leftovers-tools, 2026-12-09); this page's old text is recoverable at 6911e48025 
 ## The one command
 
 ```sh
-pixi run release <version> --plan                  # the steps, what each runs and what is done; runs nothing
-pixi run release <version>                         # every step up to publication (resumable: a rerun does what is left)
+pixi run python tools/release_rehearsal.py --plan  # weeks before: the rehearsal's units (docs/release/REHEARSAL.md); runs nothing
+pixi run python tools/release_rehearsal.py         # every first-run step without a freeze, a box or a publication
+pixi run release <version> --plan                  # the steps, what each runs and what is done, THE CARRY, the preflight; runs nothing
+pixi run release <version> [--fast-pass]           # every step up to publication (resumable: a rerun does what is left)
 pixi run release <version> --publish testpypi|pypi # ... and the publication, the published check, the record
 pixi run release candidate --commit <sha>          # a measurement build: build-linux only (never a release candidate)
 ```
 
 State: `~/mojolearn-evidence/release/<version>/capi-state.json`; a step is done when its output checks out. Write the
 CHANGELOG entry (`## <version>`) first: the prose is the releaser's, and a missing entry stops `freeze-changelog`.
+Run the release from THE INTEGRATION BRANCH (AGENTS.md "Main moves only to a commit whose CPU run is green"): the
+freeze pushes to that branch and to the freeze branch `release/<version>-frozen-<sha10>`; the tool moves main in one
+place only, the record step, fast-forward to the evidence commit.
+
+THE ORDER (the tool's module note, PARALLEL PLAN, tells the same story):
+
+```
+freeze-version -> freeze-changelog -> (preflight) -> [fast-pass] -> freeze-commit
+  -> build-linux (CPU box) | build-macos (the Apple build, in the background on this Mac)
+  -> stage-linux -> gate-nvidia | gate-amd            (the Apple build still running: three machines at once)
+  -> audit -> candidate -> toolbox (GitHub) | smoke-macos (this Mac)
+  -> admit -> publish -> published -> crates -> record (main moves here) -> the channels by hand
+```
 
 | step | what it does |
 |---|---|
 | freeze-version | every version source (`src/capi/VERSION.txt`, `src/capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>` and `tools/ops/check_versions.py` finds every other place agreeing; else edited, the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) and the Rust / Julia / R / C++ manifests set (`check_versions.py --write`) |
 | freeze-changelog | `CHANGELOG.md` has `## <version>` |
-| freeze-commit | the files above committed if they changed, pushed; HEAD is frozen only when THE RELEASE GATE passes for exactly HEAD (`tools/ops/check_tiers.py gate`): the release tier's verdict table (`docs/tests/latest/release/verdicts.tsv`) shows every native check of the CPU column passed (the linked suites of `tests/native` included), all ten adapters green with every conformance case replayed and the CPU column's strict verify passed. Without that record the step submits the release run once (`MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release`); a rerun reads it, writes `docs/tests/latest/` (`check_tiers.py latest`) and gates. No waiver |
-| build-linux | `tools/cpu_central.sh build <commit> --version <version>` on the CPU box (`tools/ops/capi_release_build_job.sh`): every Linux column x mode of the release built (`tools/ops/capi_wheel.py` MODES_OF: the CPU column and sm_89 `identical` only, sm_80 and gfx942 in both modes; NVIDIA's one `fast` library is sm_80's), the Linux wheels packed (every library stripped with `strip --strip-unneeded` before `patchelf`), audited and smoked; its full CPU verify is THE CPU COLUMN; green, it dispatches `.github/workflows/verify-smoke.yml` once on the frozen commit's core wheel (`tools/ops/verify_smoke_dispatch.py`; its run-name token is kept in the step's record) |
+| (preflight) | before the first step that submits anything for a freeze: `preflight(version)` in `tools/release_capi.py`, each step's preconditions read on this machine without running it (not on main or a detached HEAD, the box tools, the Apple build tool, gh, brew, the toolbox workflow's `token` input, ...). A red row fails the step and nothing is built. The rehearsal runs the same function |
+| fast-pass | optional, `--fast-pass` (the orchestrator brings the NVIDIA pod and the AMD droplet up first; the step rents nothing): the release run of HEAD is submitted with `--fast-pass` (it compiles the fast programs and packs the CPU box's library bytes), then `tools/ops/fast_pass.sh submit nvidia\|amd HEAD --cpu-tag <its tag>`; a rerun reads both. Red stops the freeze. Its rows reach the gates only as rows to carry, over equal library store keys |
+| freeze-commit | the files above committed if they changed, pushed to the integration branch; HEAD is frozen only when THE RELEASE GATE passes for exactly HEAD (`tools/ops/verdict_table.py` `release_gate`): the evidence table `docs/tests/latest/verdicts.tsv` shows every native check of the CPU column passed (the linked suites of `tests/native` included), the C program's replay green with every case, every language's forms row and the CPU column's strict verify passed. Without that record the step submits the release run once (`MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release`); a rerun reads it, writes `docs/tests/latest/` and gates. Then it pushes the freeze branch. No waiver |
+| build-linux | `tools/cpu_central.sh build <commit> --version <version> --records-r2 <map>` on the CPU box (`tools/ops/capi_release_build_job.sh`; the map: THE COLUMN RECORDS IN R2, `tools/column_records.py`, a 0600 file minted and removed by the step): every Linux column x mode of the release built (`tools/ops/capi_wheel.py` MODES_OF: the CPU column and sm_89 `identical` only, sm_80 and gfx942 in both modes; NVIDIA's one `fast` library is sm_80's), units of the box's store copied, not compiled; the fast checks' programs taken from the set the release run packed (`tools/ops/fast_check_sets.py`), with each target's program keys and library store keys written beside them; the Linux wheels packed (every library stripped with `strip --strip-unneeded` before `patchelf`), audited and smoked; its full CPU verify is THE CPU COLUMN; green, it dispatches `.github/workflows/verify-smoke.yml` once, on the freeze branch, on the frozen commit's core wheel (`tools/ops/verify_smoke_dispatch.py`; its run-name token is kept in the step's record) |
 | (wheel sizes) | the audit prints each wheel's size and its share of PyPI's limit (`packaging/pypi_limits.json`), warns at 90 % and fails past the limit; its JSON (`audit.json`) holds the same under `sizes` and `warnings` |
 | (packed sets) | the sets of `tools/ops/packed_sets.py` PACKED (NVIDIA's sm_80 `fast` and Apple's Metal `fast`) travel as one xz archive each, `lib/libmojolearn_core_<target>_<mode>.tar.xz`, written by pack from the final bytes and listed in columns.json `packs` (its sha256, each member's sha256 and size); the audit reads every member as a library and prints each archive's packed and unpacked size (`audit.json` `packed`); the smoke and the Python install check run `mojolearn unpack-fast --check`; `release_core_columns.py unpack` and the native archives carry the members unpacked. The projects and what `pip install` installs are unchanged |
-| build-macos | the Apple wheel from the Apple libraries of the frozen commit (`--macos-libs DIR`); without them the step stops owed. No Apple machine is rented without Andrew's word (AGENTS.md hard rule) |
+| build-macos | started right after build-linux: `tools/ops/apple_release_build.sh <commit> <rel>/apple` in the background on this Mac (its own worktree `~/mojolearn-wt/apple-release`, its unit store `~/mojolearn-evidence/unit-store-apple`, one compiler worker, the Mac GPU check with priors); a rerun reads its status (done: the libraries; FAILED: the step fails; else owed while its lock's process lives), then packs the Apple wheel and its native archive. `--macos-libs DIR` still takes libraries built elsewhere on this Mac. No Apple machine is ever rented (AGENTS.md hard rule) |
+| stage-linux | the gates' own inputs on the immutable prerelease `gate-linux-<version>-<commit12>` (below) |
+| gate-nvidia, gate-amd | each vendor's parts that are not carried, on its held box (below) |
 | audit | `tools/ops/capi_wheel.py audit` over every wheel of both platforms; then THE VERIFY SMOKE GATE: the one verify-smoke run build-linux dispatched, found by its run-name token (`verify_smoke_dispatch.py` smoke_verdict), must have concluded success; the step is owed while it runs and fails, naming the run's failed steps and the smoke's own (its `overall rc=1 failed: ...`), when it is red. Nothing reruns it: a fix is a new freeze |
-| smoke-macos | THE APPLE COLUMN on this Mac (`tools/ops/core_verify_column.sh --target metal`, Metal lock), then the macOS wheel in a fresh venv |
-| candidate | one GitHub prerelease `release-candidate-<version>-<commit12>` holding every wheel and `SHA256SUMS`: the exact bytes the gates install and the publication uploads |
-| gate-nvidia, gate-amd | each vendor's core verify columns on its held box, then the installed wheels smoked (below) |
-| admit | THE RELEASE'S ONE VERIFICATION: every column admitted by `tools/ops/core_verify_admit.py`, then the ledger over those records (`tools/release_core_columns.py`); the admitted columns join the release verdict table as its `verify` rows |
-| publish | `--publish testpypi\|pypi`: THE RELEASE GATE again over every device column (cpu, metal, cuda, ptx, hip), then `.github/workflows/release-provenance.yml` with the candidate tag and the `SHA256SUMS` digest (core first, then the vendors, then `mojolearn`) |
+| candidate | the immutable prerelease `gate-inputs-<version>-<commit12>`: every wheel and `SHA256SUMS`, the keys bundle, the native archives of both platforms, the Homebrew formula and the fast checks' programs; every Linux file stage-linux staged must be there with the same sha256. It needs the audit only, so it comes before smoke-macos |
+| toolbox | `.github/workflows/matlab-toolbox.yml` dispatched once on the candidate's tag with `-f token=<word>`, its run found by that token, read on a rerun; green, its `mltbx-result` is written as the install row `mltbx` (docs/release/MATLAB.md). It runs on GitHub's runners while this Mac runs smoke-macos |
+| smoke-macos | THE APPLE COLUMN on this Mac (`tools/ops/core_verify_column.sh --target metal`, Metal lock) over the bytes the macOS wheel ships, then the macOS wheel in a fresh venv, then the brew row |
+| admit | THE RELEASE'S ONE VERIFICATION: the gated bytes are the candidate's, every column admitted by `tools/ops/core_verify_admit.py`, then the ledger over those records (`tools/release_core_columns.py`); the admitted columns join the release verdict table as its `verify` rows |
+| publish | `--publish testpypi\|pypi`: needs every step above done (the toolbox included); THE RELEASE GATE again over every device column (cpu, metal, cuda, ptx, hip), every install row and each gate's own fast table; seal `release-candidate-<version>-<commit12>`; then `.github/workflows/release-provenance.yml` with that tag and the `SHA256SUMS` digest (TestPyPI first, once per manifest; core first, then the vendors, then `mojolearn`) |
 | published | `--publish pypi`: `.github/workflows/published-check.yml` (one CPU job on a free runner: sha256 of every file, `pip install mojolearn==<version>`, import, `python -m mojolearn verify --quick`) |
-| record | `--publish pypi`: the release evidence set (`tools/release_evidence_set.py`) at `bench/results/release_evidence/`, committed with `docs/tests/latest/` (the release run's logs and verdict table, written after the freeze), pushed, tagged `v<version>` |
+| crates | `--publish pypi --crates`: the Rust crates on crates.io (docs/release/RUST.md) |
+| record | `--publish pypi`: the release evidence set (`tools/release_evidence_set.py`) at `bench/results/release_evidence/`, committed with `docs/tests/latest/` on the freeze branch, pushed, tagged `v<version>` and `go/mojolearn/v<semver>`; then MAIN is fast-forwarded to that evidence commit (never forced; a refused fast-forward leaves the step owed and names the branch to merge by hand) |
+| (by hand) | the channels no step publishes: docs/release/REHEARSAL.md's channel table |
 
-PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
-are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one (a
-rerun reads them). Inside each job the units are spread over the box's cores. The boxes are brought up and down by the
-orchestrator (`tools/cpu_central.sh up`, `tools/nvidia_central.sh up 1`, `tools/do_amd_steward.sh up`);
-`tools/release_capi.py` rents nothing.
+PARALLEL PLAN: build-linux (the CPU box), the Apple build, audit and smoke-macos (this Mac), the toolbox (GitHub) and
+the two gates (their boxes) are independent once their inputs exist: a run launches every job that is owed at once and
+never waits on one (a rerun reads them). Inside each job the units are spread over the box's cores; the Apple build is
+serial by the laptop's one-compiler rule. The boxes are brought up and down by the orchestrator (`tools/cpu_central.sh
+up`, `tools/nvidia_central.sh up 1`, `tools/do_amd_steward.sh up`); `tools/release_capi.py` rents nothing.
 
 ## The release's one verification: the core verify on every device (2026-12-08)
 
@@ -58,10 +79,10 @@ one module, `tools/release_core_columns.py`.
 | column | library | where it comes from | where and how it runs |
 |---|---|---|---|
 | cpu | `libmojolearn_core.so` (Linux host) | the release build on the CPU box (`tools/ops/capi_release_build_job.sh`, `release_capi.py build-linux`) | on that box, by the build itself |
-| metal | `libmojolearn_core_metal_identical.dylib` | the Mac build (`--macos-libs`) | this Mac, Metal lock: `tools/ops/core_verify_column.sh --target metal` |
-| cuda | `libmojolearn_core_sm_89_identical.so` | the candidate GitHub release (`release_capi.py candidate`) | the held NVIDIA pod: `bash tools/release_core_columns.py job` |
-| ptx | `libmojolearn_core_sm_80_identical.so` | the candidate GitHub release | the held NVIDIA pod, after cuda |
-| hip | `libmojolearn_core_gfx942_identical.so` | the candidate GitHub release | the held AMD box: `bash tools/release_core_columns.py job` |
+| metal | `libmojolearn_core_metal_identical.dylib` | the Apple build (`tools/ops/apple_release_build.sh`, or `--macos-libs`), as the macOS wheel ships it | this Mac, Metal lock: `tools/ops/core_verify_column.sh --target metal` |
+| cuda | `libmojolearn_core_sm_89_identical.so` | the gates' Linux inputs (`release_capi.py stage-linux`) | the held NVIDIA pod: `bash tools/release_core_columns.py job` |
+| ptx | `libmojolearn_core_sm_80_identical.so` | the gates' Linux inputs | the held NVIDIA pod, after cuda |
+| hip | `libmojolearn_core_gfx942_identical.so` | the gates' Linux inputs | the held AMD box: `bash tools/release_core_columns.py job` |
 
 - The CPU column (`build-linux`): a lane it reports OWED (no recorded reference) or DIFFERS HOLDS the release: record
   the references from that evidence document (`python3 tools/ops/gen_verify_table.py --record <core-verify.json>`),
@@ -84,11 +105,21 @@ state under the content key of everything it consumed (THE CARRY in its module n
 its units and every other file of every wheel's `mojolearn/lib/`, its rows of `columns.json` and `units.json`, the
 verify harness, the scripts and data the column runs with, the version and the column), and a later freeze of the same
 version takes it by that key, only on the vendor's gate GPU model, and only while the kept evidence is still its
-bytes (re-hashed when taken, at `admit` and at `publish`). A gate's linked rows and fast table of an earlier freeze
-count only when nothing they ran over moved (`tools/ops/verdict_table.py` `install_carry`, `carry_fast_table`); the brew
-row and the MATLAB toolbox row run at every freeze. `pixi run release <v> --plan` prints what is carried and what will
-run. Never across versions; never a red part (a red run drops the green of the same key); `--redo <step>` runs the step
-whole. Where each carried part came from is in the evidence set's manifest (`tools.carried`).
+bytes (re-hashed when taken, at `admit` and at `publish`). A gate's linked rows of an earlier freeze count only when
+nothing they ran over moved (`tools/ops/verdict_table.py` `install_carry`); its fast table only when every program key
+of the fast checks (`tools/ops/fast_check_sets.py` key fields, the one key the set store uses too) and every file of
+`FAST_TOOLS` are unchanged (`carry_fast_table`); the brew row and the MATLAB toolbox row run at every freeze. A gate
+whose every part is carried submits no job only when all its parts ran on one GPU model and driver, which the step's
+line and the evidence set state; parts of two drivers run again, all of them. `pixi run release <v> --plan` prints what
+is carried and what will run. Never across versions; never a red part (a red run drops the green of the same key);
+`--redo <step>` runs the step whole. Where each carried part came from is in the evidence set's manifest
+(`tools.carried`).
+
+Inside a job the same rule holds per unit: a column on a fresh box takes the units an earlier box of this version
+recorded in R2 (`tools/column_records.py`; the build-linux and gate steps hand the box a 0600 map file), and the gate's
+fast part carries a row the pre-freeze pass proved at the same key only when the release build's library store keys are
+the pass's (`fast_carry_ok`; else `CAPI_FAST_CARRY=0` and every fast check runs). A fast table a pass wrote never counts
+as a gate's own (`fast_owed` counts only the table this freeze's gate wrote or carried).
 
 ## The release gate on the boxes (the `gate-nvidia` and `gate-amd` steps)
 
@@ -96,8 +127,10 @@ As soon as `build-linux` is green, `stage-linux` puts the gates' own inputs (the
 Linux native archives, the fast checks' programs) on the immutable prerelease `gate-linux-<v>-<commit12>`, and the
 gates are submitted from it while the Mac builds; the candidate step later seals the same Linux bytes with the macOS
 wheel, and `admit` refuses a gated wheel whose sha256 is not the candidate's. The box job is given the staged sums'
-sha256 (`CAPI_SUMS_SHA256`, `CAPI_NATIVE_SUMS_SHA256`, `CAPI_FAST_SUMS_SHA256`), refuses other bytes and names the
-inputs it ran (`inputs:` in its summary); the gate step keeps nothing of a job of other inputs. Each vendor's gate is
+sha256 (`CAPI_SUMS_SHA256`, `CAPI_NATIVE_SUMS_SHA256`, `CAPI_FAST_SUMS_SHA256`), refuses other bytes (the column job
+refuses a downloaded `SHA256SUMS` of other bytes before it fetches a wheel) and names the inputs it ran (`inputs:` in
+its summary); the gate step keeps nothing of a job of other inputs. The job's words are `Release.gate_env` (the
+rehearsal's dry submit uses the same function). Each vendor's gate is
 the parts that are not carried: that vendor's core verify
 columns on its held box: `bash tools/release_core_columns.py job` with `CAPI_CANDIDATE_TAG`, `CORE_COLUMNS`
 (`cuda,ptx` on the NVIDIA pod, `hip` on the AMD droplet) and, from `tools/release_capi.py`, `CORE_THEN_GATE=1` so the
