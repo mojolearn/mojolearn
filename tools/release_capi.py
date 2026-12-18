@@ -123,7 +123,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   toolbox           (lane w505; was a manual step of docs/release/MATLAB.md) .github/workflows/matlab-toolbox.yml dispatched
                     once on the gate-inputs tag with a run-name token (`-f token=`), its run found by that token, read
                     on a rerun: owed while it runs, failed when red, and green its mltbx-result written as the install
-                    row mltbx (verdict_table.py write_install --unit mltbx, job gh-<run id>), which publish requires
+                    row mltbx (verdict_table.py write_install --unit mltbx, job gh-<run id>), which publish requires.
+                    (audit w505a) Every macOS job of the run must have passed: one no hosted runner took is rerun with
+                    its dependents (TOOLBOX_RERUNS), any other macOS failure fails the step, and a Linux-only toolbox is
+                    taken only with --toolbox-linux-only
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel

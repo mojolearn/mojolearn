@@ -28,7 +28,9 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
 
 - Linux decides the row; macOS never blocks it. When MATLAB, its `mex` or the library cannot run on the free macOS
   runner, the row's detail says `maca64 NOT QUALIFIED (...)`, and when the macOS MEX was not built the toolbox carries
-  Linux only (the detail says `glnxa64 only`). Whether such a toolbox is attached is Andrew's call.
+  Linux only (the detail says `glnxa64 only`). Whether such a toolbox is attached is Andrew's call: the release's
+  toolbox step reruns a macOS job no hosted runner took, fails on any other macOS failure, and takes a Linux-only
+  toolbox only with `pixi run release <version> --toolbox-linux-only`.
 - What the row records: `logs/install/mltbx.log` opens with one `SUMMARY` line per platform (the runner's OS and image,
   `matlabRelease` with its update, `version`, `computer('arch')`, each job's outcome), then every job's log.
 - What the toolbox holds: `+mojolearn/` with the MEX of each platform carried, `lib/glnxa64/` and `lib/maca64/` (each
