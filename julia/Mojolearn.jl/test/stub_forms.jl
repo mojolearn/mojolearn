@@ -490,6 +490,6 @@ end
         @test line(rec, "out") == "out dst=0 result=1"
         @test Matrix(out) == [0.5 0.0 1.5; 0.0 2.5 0.0]
     end
-    @test m.fitted
+    @test getfield(m, :fitted)
     close(m)
 end
