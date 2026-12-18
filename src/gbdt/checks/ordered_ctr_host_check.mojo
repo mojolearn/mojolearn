@@ -42,8 +42,32 @@ Checked, host against device:
 
 The suite needs a GPU for the device arm; the host arm runs on the calling
 host. Serial by nature: pairs of fits, each pair compared whole.
+
+UNDER `fast` (lane w490, 2026-12-18). The 0.9.1 gate on the L40S: "Logloss,
+four permutations", 11186 host bytes against 11183, first difference
+`leaf 0 5 0.3441646/3eb03658` (device) against `0.34416458/3eb03657` (host):
+one ulp in one leaf, and the byte count moves only because the shortest
+decimal of the word is one digit shorter. Not a decision crossed: the trees
+are the same up to that leaf. In a `fast` build the Newton leaf and every
+loss go through the vendor's division, exp and log and free contraction
+(checks/numerics.mojo `identical_div` :1123, `identical_exp` :468,
+`identical_log` :477, `identical_mul` :283; the loss terms through
+gbdt/targets/pointwise_bodies.mojo:65 and :87), which are libdevice / OCML
+on the device and the host libm on the CPU, so the host column is not the
+device's bits and `fast` does not promise it. What `fast` promises is the model's
+quality: under `fast` every case is judged by its loss curves (learn, and
+held-out where the case has an eval set; the text-only cases gain their learn
+curve), within the float32 fold bound stated in `_same_losses`, and the two
+texts must hold the same model (`_same_model_fast`, lane w490a): every record
+and every split (feature and bin), border count and CTR entry count equal, and
+the float words (leaves, weights, losses, borders, CTR values) within the
+bounds stated there, so a wrong tree with a similar loss still fails. A split
+that a near tie turns another way is a different model and fails too. The device-only checks (a CTR
+column, a chosen combination, complexity 2 differing from 1) are unchanged.
+Under `identical` the check is byte for byte, as before.
 """
 
+from std.memory import bitcast
 from max.gpu.host import DeviceContext
 
 from gbdt.data.ordered_plan import (
@@ -71,6 +95,7 @@ from gbdt.options.catboost_options import TCatFeatureParams
 from gbdt.options.data_processing_options import NAN_MODE_MIN
 from gbdt.overfitting_detector.overfitting_detector import OD_NONE
 from gbdt.train import TrainedModel, train
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 comptime OH_CATS = 10
 comptime OH_REPEATS = 12
@@ -239,8 +264,109 @@ def _line_at(text: String, start: Int) -> String:
     return String(StringSlice(unsafe_from_utf8=bytes[lo:hi]))
 
 
+comptime _EPS32 = 1.1920928955078125e-07  # 2^-23
+
+
+def _pieces(text: String, sep: String) raises -> List[String]:
+    """`text` split on `sep`, empty pieces kept (so two texts' lines and fields stay aligned)."""
+    var pieces = List[String]()
+    for piece in text.split(sep):
+        pieces.append(String(piece))
+    return pieces^
+
+
+def _float_token(tok: String) raises -> Float64:
+    """The authoritative word of a `<decimal>/<hex>` token (gbdt/models/model_text.mojo `f32_token`: 8 hex digits,
+    `f64_token`: 16), as a Float64."""
+    var at = tok.find("/")
+    _need(at >= 0, "not a float token: '" + tok + "'")
+    var bytes = tok.as_bytes()
+    var digits = len(bytes) - at - 1
+    _need(digits == 8 or digits == 16, "a float token wants 8 or 16 hex digits: '" + tok + "'")
+    var bits = UInt64(0)
+    for i in range(at + 1, len(bytes)):  # small-loop(hex digits)
+        var c = Int(bytes[i])
+        var v = 0
+        if c >= 48 and c <= 57:
+            v = c - 48
+        elif c >= 97 and c <= 102:
+            v = c - 87
+        elif c >= 65 and c <= 70:
+            v = c - 55
+        else:
+            raise Error("not a hex digit in the float token '" + tok + "'")
+        bits = (bits << 4) | UInt64(v)
+    if digits == 8:
+        return Float64(bitcast[DType.float32](UInt32(bits)))
+    return bitcast[DType.float64](bits)
+
+
+def _same_model_fast(device: String, host: String, what: String) raises:
+    """`fast` (lanes w490 and w490a, 2026-12-18; module docstring "UNDER `fast`"): the two model texts hold the SAME
+    MODEL up to the float words the arithmetic may move. Line for line and field for field the texts must agree, so
+    every record kind, tree count, depth, split (feature and bin), border count, one-hot flag and CTR entry count is
+    equal. A field that differs must be a float word on both sides, and within:
+      - `leaf`: OH_ROWS eps32 (|host leaf| + the largest |leaf| of the host model). A leaf is the rate times a sum of
+        at most OH_ROWS gradients over a sum of hessians plus l2; any two fold orders of that sum are within
+        (OH_ROWS - 1) eps32 sum|g| of each other, and sum|g| / (sum h + l2), times the rate, is bounded by the scale of
+        the model's leaves; the predictions an earlier leaf moved by ulps move a gradient by ulps too.
+      - `weight`, `loss`, `bias`: OH_ROWS eps32 relative (one fold of at most OH_ROWS terms of one sign).
+      - any other float word (a border, a CTR prior or value): 4 eps32 relative (a quotient and the prior's shift and
+        scale, each one vendor rounding).
+    A split on another feature or bin, a tree more or less, or a leaf off by a dropped l2 term or a missing rate (a
+    relative move of l2 / (sum h + l2) or 1 / rate - 1, far above these bounds) fails."""
+    var dl = _pieces(device, String("\n"))
+    var hl = _pieces(host, String("\n"))
+    _need(
+        len(dl) == len(hl),
+        what + " (fast): the texts have " + String(len(dl)) + " device lines and " + String(len(hl)) + " host lines",
+    )
+    var leaf_scale = 0.0
+    for i in range(len(hl)):  # small-loop(model text lines)
+        if hl[i].startswith("leaf "):
+            var ht = _pieces(hl[i], String(" "))
+            leaf_scale = max(leaf_scale, abs(_float_token(ht[len(ht) - 1])))
+    var moved = 0
+    for i in range(len(hl)):  # small-loop(model text lines)
+        if dl[i] == hl[i]:
+            continue
+        var dt = _pieces(dl[i], String(" "))
+        var ht = _pieces(hl[i], String(" "))
+        _need(
+            len(dt) == len(ht) and len(ht) > 0 and dt[0] == ht[0],
+            what + " (fast): line " + String(i + 1) + " is another record: device '" + dl[i] + "', host '" + hl[i]
+            + "'",
+        )
+        for j in range(len(ht)):  # small-loop(record fields)
+            if dt[j] == ht[j]:
+                continue
+            _need(
+                ht[j].find("/") >= 0 and dt[j].find("/") >= 0,
+                what + " (fast): line " + String(i + 1) + " field " + String(j)
+                + " differs and is not a float word (the model's structure moved): device '" + dl[i] + "', host '"
+                + hl[i] + "'",
+            )
+            var hv = _float_token(ht[j])
+            var dv = _float_token(dt[j])
+            var tol = 4.0 * _EPS32 * abs(hv)
+            if ht[0] == "leaf":
+                tol = Float64(OH_ROWS) * _EPS32 * (abs(hv) + leaf_scale)
+            elif ht[0] == "weight" or ht[0] == "loss" or ht[0] == "bias":
+                tol = Float64(OH_ROWS) * _EPS32 * abs(hv)
+            _need(
+                abs(dv - hv) <= tol,
+                what + " (fast): line " + String(i + 1) + " field " + String(j) + " moved by " + String(abs(dv - hv))
+                + ", beyond " + String(tol) + ": device '" + dl[i] + "', host '" + hl[i] + "'",
+            )
+            moved += 1
+    print("  " + what + " (fast): the same model; " + String(moved) + " float words within their bounds")
+
+
 def _same_text(device: String, host: String, what: String) raises:
     if device == host:
+        return
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        _same_model_fast(device, host, what)
         return
     var a = device.as_bytes()
     var b = host.as_bytes()
@@ -272,11 +398,35 @@ def _same_losses(
         + String(len(device)),
     )
     for t in range(len(device)):
-        if device[t] != host[t]:
-            raise Error(
-                "ordered CTR host check: " + what + " of tree " + String(t)
-                + ": host " + String(host[t]) + ", device " + String(device[t])
-            )
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            # `fast`: each loss is a float32 sum of OH_ROWS same-signed per-row terms (Logloss and squared error).
+            # The terms move by a few ulps each (vendor exp / log / division, the leaves' ulp moves through the
+            # cursor), which moves the sum by a few eps32 relative; the sum's own roundings then differ by at most
+            # the recursive-sum bound (OH_ROWS - 1) u, u = 2^-24, relative to the sum of the terms. OH_ROWS eps32
+            # (eps32 = 2^-23) covers both with room; a split taken other than at a near tie moves the curve by
+            # more and fails here.
+            var tol = Float64(OH_ROWS) * 1.1920928955078125e-07 * abs(host[t])
+            if not (abs(device[t] - host[t]) <= tol):
+                raise Error(
+                    "ordered CTR host check: " + what + " of tree " + String(t)
+                    + " (fast): host " + String(host[t]) + ", device " + String(device[t])
+                    + ", beyond OH_ROWS eps32 relative"
+                )
+        else:
+            if device[t] != host[t]:
+                raise Error(
+                    "ordered CTR host check: " + what + " of tree " + String(t)
+                    + ": host " + String(host[t]) + ", device " + String(device[t])
+                )
+
+
+def _fast_losses(
+    device: List[Float64], host: List[Float64], what: String
+) raises:
+    """The learn-loss curve of a case whose `identical` check is the text alone: under `fast` the text no longer
+    carries the verdict (`_same_text`), so the curve does; under `identical` nothing is added."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        _same_losses(device, host, what)
 
 
 def check_ordered_ctr_host() raises:
@@ -312,6 +462,7 @@ def check_ordered_ctr_host() raises:
     var dev_one = _device_fit(ctx, x, y, String("Logloss"), 1, False, 1)
     var host_one = _host_fit(x, y, True, 1, False, 1)
     _same_text(model_text(dev_one), host_one.text, "one permutation")
+    _fast_losses(dev_one.losses, host_one.losses, "one permutation learn loss")
     print("  one permutation: same text")
 
     # a one-hot column (b has two categories): the host fold searcher's
@@ -331,6 +482,7 @@ def check_ordered_ctr_host() raises:
     var dev_oh_rmse = _device_fit(ctx, bx, by, String("RMSE"), 4, False, 1)
     var host_oh_rmse = _host_fit(bx, by, False, 4, False, 1)
     _same_text(model_text(dev_oh_rmse), host_oh_rmse.text, "a one-hot column, RMSE")
+    _fast_losses(dev_oh_rmse.losses, host_oh_rmse.losses, "one-hot RMSE learn loss")
     print("  a one-hot column under Ordered: same text, same losses")
 
     # FEATURE COMBINATIONS under Ordered: the fold searcher's level driver
@@ -382,6 +534,10 @@ def check_ordered_ctr_host() raises:
     _same_text(
         model_text(dev_tc_one), host_tc_one.text,
         "combinations, one permutation",
+    )
+    _fast_losses(
+        dev_tc_one.losses, host_tc_one.losses,
+        "combinations, one permutation learn loss",
     )
     print("  combinations, one permutation: same text")
 

@@ -41,6 +41,7 @@ from hdbscan.native_fit_host import hdbscan_fit_host_v1
 from hdbscan.native_query_host import hdbscan_query_host_v1
 from hdbscan.native_fit_device import hdbscan_fit_device_v1
 from hdbscan.native_query_device import hdbscan_query_device_v1
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 
 # The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
@@ -61,12 +62,54 @@ def _same_labels(a: List[Int32], b: List[Int32], where: String) raises:
         require(a[i] == b[i], where + ": label " + String(i) + " differs")
 
 
+def _query_oracle(operation: Int, nq: Int, row_start: Int, half: Int, wide: Bool, left: Int32, right: Int32,
+                  labels: List[Int32], probabilities: List[Float32], membership: List[Float32], where: String) raises:
+    """The analytic oracle of one query's outputs (module docstring): interior exemplars keep their label with
+    strength 1, the far query is noise with strength 0; membership is one-hot at an exemplar, and at a wide chain's
+    endpoint (not an exemplar) totals 1/2 with its own chain the larger share."""
+    if operation == HDBSCAN_QUERY_APPROXIMATE:
+        require(labels[0] == left and labels[1] == right and labels[2] == -1,
+            where + ": exact interior exemplars retain labels and distant query is noise")
+        require(abs(probabilities[0] - 1) < 0.000001 and abs(probabilities[1] - 1) < 0.000001
+            and probabilities[2] == 0, where + ": approximate prediction strength oracle")
+        return
+    var mp = membership.unsafe_ptr()
+    var verdicts = List[Int](length=nq, fill=0)
+    var vp = verdicts.unsafe_ptr()
+    var all_points = operation == HDBSCAN_QUERY_ALL_POINTS
+    def check_membership(row: Int) {imm mp, imm vp, imm half, imm wide, imm left, imm right, imm row_start, imm all_points}:
+        var source_row = row + row_start
+        var label = (left if source_row < half else right) if all_points else (left if row == 0 else right)
+        var own = mp[row * 2 + Int(label)]
+        var other = mp[row * 2 + 1 - Int(label)]
+        var endpoint = source_row % half == 0 or source_row % half == half - 1
+        if all_points and wide and endpoint:
+            # These endpoints are not exemplars; their total membership
+            # is 1/2, and their own chain remains most probable.
+            if abs(own + other - 0.5) > 0.00001 or own <= other or other < 0:
+                vp[row] = 1
+        elif abs(own - 1) > 0.00001 or abs(other) > 0.00001:
+            vp[row] = 1
+    host_parallelize(check_membership, nq)
+    check_flags(verdicts, where + ": membership exact exemplars/endpoint probability")
+    _ = verdicts
+
+
 def _snapshot_columns(query_driver: HdbscanQueryDriver, request: HdbscanQueryRequest, operation: Int,
                       nq: Int, clusters: Int, labels: List[Int32], probabilities: List[Float32],
-                      membership: List[Float32]) raises:
+                      membership: List[Float32], half: Int, wide: Bool, left: Int32, right: Int32) raises:
     """Lane vdf-misc4: the device image's fitted-snapshot route (PREPARE once,
     then the query on the handle) and the CPU column (the host image's query
-    on the same fitted arrays) write the per-call device route's bytes."""
+    on the same fitted arrays) write the per-call device route's bytes.
+
+    That holds in an `identical` build only. In a `fast` build (lane w490, 2026-12-18; the 0.9.1 gate on the L40S:
+    fixture row 5, CPU column membership word 117, an endpoint's share) the soft-clustering seams take the vendor's
+    forms: `identical_exp` of the outlier membership (hdbscan/impl/detail/soft_clustering.mojo:364, :373),
+    `identical_div` of the distance membership and the normalization (:236, :164), `identical_sqrt` of the exemplar
+    distance (:222) and `identical_mul_add` of its folds (:187, :217) are libdevice / OCML on the device and the
+    host libm on the CPU column, free to contract, so a share moves by ulps and in no fixed direction. `fast`
+    promises the right answer, not the host's bits: each column then passes the same analytic oracle the per-call
+    route passes (labels exact, strengths within 1e-6, memberships within 1e-5), which no ulp-level move reaches."""
     var approximate = operation == HDBSCAN_QUERY_APPROXIMATE
     var cells = nq if approximate else nq * clusters
     for column in range(2):  # metadata: two columns, the snapshot route then the CPU column
@@ -97,16 +140,20 @@ def _snapshot_columns(query_driver: HdbscanQueryDriver, request: HdbscanQueryReq
             var plan = HdbscanQueryPlan(r.copy(), operation, True)
             require(host_driver.run(plan) == nq, where + ": consumed row count")
             _ = plan
-        if approximate:
-            _same_labels(got_labels, labels, where + " labels vs the per-call device route")
-            _same_words(got_probabilities, probabilities, where + " probabilities vs the per-call device route")
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            if approximate:
+                _same_labels(got_labels, labels, where + " labels vs the per-call device route")
+                _same_words(got_probabilities, probabilities, where + " probabilities vs the per-call device route")
+            else:
+                var want = List[Float32](capacity=cells)
+                var got = List[Float32](capacity=cells)
+                for i in range(cells):  # metadata: the compared prefix of the per-call output
+                    want.append(membership[i])
+                    got.append(got_membership[i])
+                _same_words(got, want, where + " membership vs the per-call device route")
         else:
-            var want = List[Float32](capacity=cells)
-            var got = List[Float32](capacity=cells)
-            for i in range(cells):  # metadata: the compared prefix of the per-call output
-                want.append(membership[i])
-                got.append(got_membership[i])
-            _same_words(got, want, where + " membership vs the per-call device route")
+            _query_oracle(operation, nq, request.row_start, half, wide, left, right, got_labels, got_probabilities,
+                          got_membership, where + " (fast)")
         _ = got_labels
         _ = got_probabilities
         _ = got_membership
@@ -244,32 +291,9 @@ def fixture(fit_driver: HdbscanFitDriver, query_driver: HdbscanQueryDriver, unit
         require(query_driver.run(plan) == nq, "query returns consumed row count")
         if not host:
             _snapshot_columns(query_driver, query_request, operation, nq, clusters, output_labels,
-                              output_probabilities, output_membership)
-        if operation == HDBSCAN_QUERY_APPROXIMATE:
-            require(output_labels[0] == left and output_labels[1] == right and output_labels[2] == -1,
-                "exact interior exemplars retain labels and distant query is noise")
-            require(abs(output_probabilities[0] - 1) < 0.000001 and abs(output_probabilities[1] - 1) < 0.000001
-                and output_probabilities[2] == 0, "approximate prediction strength oracle")
-        else:
-            var mp = output_membership.unsafe_ptr()
-            var verdicts = List[Int](length=nq, fill=0)
-            var vp = verdicts.unsafe_ptr()
-            var all_points = operation == HDBSCAN_QUERY_ALL_POINTS
-            def check_membership(row: Int) {imm mp, imm vp, imm half, imm wide, imm left, imm right, imm row_start, imm all_points}:
-                var source_row = row + row_start
-                var label = (left if source_row < half else right) if all_points else (left if row == 0 else right)
-                var own = mp[row * 2 + Int(label)]
-                var other = mp[row * 2 + 1 - Int(label)]
-                var endpoint = source_row % half == 0 or source_row % half == half - 1
-                if all_points and wide and endpoint:
-                    # These endpoints are not exemplars; their total membership
-                    # is 1/2, and their own chain remains most probable.
-                    if abs(own + other - 0.5) > 0.00001 or own <= other or other < 0:
-                        vp[row] = 1
-                elif abs(own - 1) > 0.00001 or abs(other) > 0.00001:
-                    vp[row] = 1
-            host_parallelize(check_membership, nq)
-            check_flags(verdicts, "membership exact exemplars/endpoint probability")
+                              output_probabilities, output_membership, half, wide, left, right)
+        _query_oracle(operation, nq, row_start, half, wide, left, right, output_labels, output_probabilities,
+                      output_membership, "query")
         _ = plan
         _ = query
         _ = output_labels

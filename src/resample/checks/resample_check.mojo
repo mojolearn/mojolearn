@@ -1753,6 +1753,46 @@ def _perm_null_device(
     return out^
 
 
+def _perm_fold_close(
+    got: Float32, want: Float32, pooled: List[Float32], n_x: Int, stat: Int
+) -> Bool:
+    """Under FAST: `got` (the device's null value) within the fold bound of
+    `want` (the host replay of the IDENTICAL tree), lane w490, 2026-12-18.
+
+    Under FAST `virtual_block_sum` (metrics/checks/pinned_sum.mojo:143-146)
+    folds each thread's slots serially and then through `block.sum` at the
+    hardware's warp width, where the replay walks the slab tree; `_mean_of_sum`
+    is a plain `/` and the std's square, division and root are the vendor's
+    (checks/numerics.mojo `identical_mul` :283, `identical_div` :1123,
+    `identical_sqrt` :980). Both folds have depth at most log2(W) + chunks
+    (W = PINNED_SUM_W = 256: the slab tree or the per-thread run plus the warp
+    and block stages, then the serial chunk totals), so each sum is within
+    (log2 W + chunks) u sum|x| of the exact one (u = 2^-24) and the two within
+    twice that. A mean divides that by its count, plus 4 ulps of the result
+    for the two divisions; diff_means is two means. The std's terms are
+    squares (one sign), so its sum is within that bound RELATIVE to itself; a
+    root halves it, and 4 more ulps cover the square, the division and the
+    root. sum|x| is taken over the whole pooled sample, which bounds either
+    group's. The bound is the arithmetic's, not a margin picked from a run."""
+    comptime U = 5.9604644775390625e-08  # 2^-24
+    var n = len(pooled)
+    var depth = Float64(8 + chunk_count(n))  # log2(PINNED_SUM_W) = 8
+    var g = Float64(got)
+    var w = Float64(want)
+    var ulps4 = 4.0 * 2.0 * U * abs(w)  # 4 ulps of the result (ulp <= 2u|w|)
+    if stat == STAT_STD:
+        return abs(g - w) <= (2.0 * depth * U + 8.0 * U) * abs(w) + ulps4
+    var s_abs = Float64(0.0)
+    for j in range(n):  # check-sized: one pass over the fixture's pooled values
+        s_abs += abs(Float64(pooled[j]))
+    var tol_x = 2.0 * depth * U * s_abs / Float64(n_x)
+    if stat == STAT_MEAN:
+        return abs(g - w) <= tol_x + ulps4
+    # STAT_DIFF_MEANS: the two means' bounds, and the subtraction's rounding
+    var tol_y = 2.0 * depth * U * s_abs / Float64(n - n_x)
+    return abs(g - w) <= tol_x + tol_y + ulps4
+
+
 def check_permutation_select() raises:
     """The radix-select null (`perm_select_stat_kernel`) is main's counting
     null bit for bit, at every pooled length (gap-fails2, 2026-10-02).
@@ -1764,6 +1804,17 @@ def check_permutation_select() raises:
       3. THE TIE PATH: a 4-bit key mask makes most keys collide, so the
          threshold splits a run of equal keys and the position passes run;
          select == the oracle fold over the counted (key & 15, j) ranks.
+
+    Under FAST (lane w490, 2026-12-18; the 0.9.1 gate on the L40S: n=3201
+    std replicate 0, device 0x4213ca0d against the replay's 0x4213ca0e) 2
+    and 3 compare the device to the host replay of the IDENTICAL tree, which
+    FAST does not promise: they assert `_perm_fold_close`, the fold bound, and
+    a wrong mask (another group) still fails, since moving one value between
+    groups moves a mean by |x| / n_x, above that bound for any |x| over
+    about 0.3 here. 1 stays bit for
+    bit in both modes: the select and the counting kernels fold the same
+    positions through the same `virtual_block_sum` on one device, so equal
+    masks give equal words.
     """
     var ctx = DeviceContext()
     var key = resample_key(CHECK_SEED, RESAMPLE_KIND_PERMUTATION)
@@ -1799,7 +1850,12 @@ def check_permutation_select() raises:
             var want = oracle_permutation_statistic_f32(
                 big, key, r, len(big), 1500, stats[si]
             )
-            if _bits(d[r]) != _bits(want):
+            var agree: Bool
+            comptime if IDENTICAL_BUILD:
+                agree = _bits(d[r]) == _bits(want)
+            else:
+                agree = _perm_fold_close(d[r], want, big, 1500, stats[si])
+            if not agree:
                 raise Error(
                     "check_permutation_select: n=3201 stat "
                     + stat_name(stats[si])
@@ -1852,7 +1908,12 @@ def check_permutation_select() raises:
         var want = oracle_permutation_statistic_from_ranks(
             tie, ranks, n_t, n_xt, STAT_DIFF_MEANS
         )
-        if _bits(dt[r]) != _bits(want):
+        var agree_t: Bool
+        comptime if IDENTICAL_BUILD:
+            agree_t = _bits(dt[r]) == _bits(want)
+        else:
+            agree_t = _perm_fold_close(dt[r], want, tie, n_xt, STAT_DIFF_MEANS)
+        if not agree_t:
             raise Error(
                 "check_permutation_select: tie probe replicate "
                 + String(r)
@@ -1868,8 +1929,11 @@ def check_permutation_select() raises:
         "check_permutation_select OK ["
         + _mode_name()
         + "]: select == counting rank at n=700 (64 replicates x 3"
-        " statistics), == the oracle at n=3201 above PERM_MAX_POOLED, and =="
-        " the oracle on the 4-bit-key tie probe"
+        " statistics), "
+        + ("==" if IDENTICAL_BUILD else "within the fold bound of")
+        + " the oracle at n=3201 above PERM_MAX_POOLED, and "
+        + ("==" if IDENTICAL_BUILD else "within the fold bound of")
+        + " the oracle on the 4-bit-key tie probe"
     )
 
 
