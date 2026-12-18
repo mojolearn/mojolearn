@@ -412,8 +412,12 @@ run)
     # is tools/dataset_store.sh release-job's one rule (its words: the command's, NC_FILTER and NC_KEYS_ONLY among them)
     if sh "$ROOT/tools/dataset_store.sh" release-job "$cmd"; then
         sh "$ROOT/tools/dataset_store.sh" stage-release "$SSH_OPTS root@$IP" > "$TMPD/stage-release.log" 2>&1 \
-            || { grep -m 8 -i 'fail\|no pin\|could not' "$TMPD/stage-release.log" >&2 || true
-                 die "the release checks' files could not be staged on the droplet (tools/dataset_store.sh stage-release); nothing ran"; }
+            || { # the cause is the log's first lines (w496: "no .../manifest.tsv; run 'manifest' first", from a lean
+                 # worktree, matched none of the words below and was lost with $TMPD); later failure lines after it
+                 sed -n '1,12p' "$TMPD/stage-release.log" | sed 's/^/  stage-release: /' >&2 || true
+                 sed -n '13,$p' "$TMPD/stage-release.log" | grep -m 8 -i 'fail\|no pin\|could not\|manifest' \
+                     | sed 's/^/  stage-release: /' >&2 || true
+                 die "the release checks' files could not be staged on the droplet (tools/dataset_store.sh stage-release: its lines above); nothing ran"; }
         say "$(tail -n 1 "$TMPD/stage-release.log") (the release checks' files)" >&2
     fi
     if [ "$persist" = 1 ]; then

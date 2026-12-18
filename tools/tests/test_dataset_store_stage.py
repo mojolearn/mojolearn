@@ -278,3 +278,49 @@ def test_both_submits_ask_the_one_rule_and_refuse_on_a_failed_staging():
         assert 'stage-release "$SSH_OPTS' in text and "release_core_columns.py)" not in text
     assert "nothing was queued" in central.split('stage-release "$SSH_OPTS', 1)[1].split("fi\n", 1)[0]
     assert "nothing ran" in steward.split('stage-release "$SSH_OPTS', 1)[1].split("fi\n", 1)[0]
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_missing_manifest_is_said_first_and_both_submits_print_the_first_lines(store, shell, tmp_path):
+    """(w496, 2026-12-18) both 0.9.1 gate submits failed with only "could not be staged": the cause, "no
+    .../manifest.tsv; run 'manifest' first" (the release worktree was a lean one, with no bench/results/), was the
+    log's first line and matched none of the words the callers grepped for. The callers print the first lines."""
+    env, models, blobs, log = store
+    env = dict(env, MOJOLEARN_DATASET_MANIFEST=str(tmp_path / "absent" / "manifest.tsv"))
+    r = _run(shell, env, "stage-release", "-p 22 root@fakebox")
+    assert r.returncode != 0
+    first = r.stderr.splitlines()[:12]
+    assert any("absent/manifest.tsv; run 'manifest' first" in ln for ln in first), r.stderr
+    assert not (log / "ssh.argv").exists()
+    for name, words in (("nvidia_central.sh", "nothing was queued"), ("do_amd_steward.sh", "nothing ran")):
+        block = (ROOT / "tools" / name).read_text().split('stage-release "$SSH_OPTS', 1)[1].split("fi\n", 1)[0]
+        head = block.index("sed -n '1,12p' \"$TMPD/stage-release.log\"")
+        assert head < block.index("die ") and words in block and "its lines above" in block
+
+
+def test_a_lean_worktree_keeps_the_dataset_pins(tmp_path):
+    """tools/lean_worktree.sh leaves bench/results/ out but keeps bench/results/dataset_store/ (manifest.tsv, groups/,
+    repo-data/), which tools/dataset_store.sh stage-release reads when a release gate is submitted from it."""
+    if not shutil.which("git") or not shutil.which("bash"):
+        pytest.skip("needs git and bash")
+    repo, wt = tmp_path / "repo", tmp_path / "wt"
+    files = ["src/a.txt", "bench/results/dataset_store/manifest.tsv", "bench/results/dataset_store/groups/g.txt",
+             "bench/results/dataset_store/repo-data/r.txt", "bench/results/old-run/log.txt",
+             "bench/results/bench_board/m3ultra-0834/board.json", "verification/records/rec.json"]
+    for f in files:
+        (repo / f).parent.mkdir(parents=True, exist_ok=True)
+        (repo / f).write_text(f + "\n")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    # no inherited GIT_* (a git hook running these tests sets GIT_DIR, GIT_INDEX_FILE, ...: they would point the
+    # scratch init, commit and worktree add at the real repository)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "x"],
+                 ["branch", "lane"]):
+        subprocess.run(git + args, cwd=repo, env=env, check=True, capture_output=True)
+    r = subprocess.run(["bash", str(ROOT / "tools" / "lean_worktree.sh"), str(wt), "lane"], cwd=repo, env=env,
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    for f in files:
+        kept = not f.startswith(("bench/results/old-run/", "verification/records/"))
+        assert (wt / f).is_file() == kept, f

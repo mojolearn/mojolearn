@@ -27,8 +27,8 @@
 #                           candidate, FAST-SHA256SUMS): nothing is compiled here. The tree must be that commit. Their
 #                           table (<target>_fast) is written by the gate step; a red check makes this job red
 #
-# Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3 "result: green | red: ..."), downloads.txt, smoke/smoke.json and
-# smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
+# Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 4 "result: green | red: <the part>: ..."; its readers search
+# ^result:), downloads.txt, smoke/smoke.json and smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
 # install-linked/ (CAPI_INSTALL_LINKED: the install checks' own results, its SUMMARY.md, rc/, seconds/, detail/, logs/).
 # What becomes the column's record is lane verify-in-core's (tools/release_capi.py admit reads these reports).
 #
@@ -181,7 +181,9 @@ rm -rf "$RES/smoke/venv"
     if [ "$fail" = 0 ]; then echo "result: green"
     elif [ -n "$LINKED_RED" ]; then echo "result: red: the linked languages on this GPU: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
     elif [ -n "$FAST_RED" ]; then echo "result: red: the fast checks on this GPU: $(printf '%s' "$FAST_RED" | cut -c1-300)"
-    else echo "result: red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | tr '\n' ' ' | cut -c1-200)"
+    # the part that is red is named first (tools/release_core_columns.py gate_result repeats this line's words)
+    elif [ -f "$RES/download-failed" ]; then echo "result: red: the downloads: $(grep -m 3 '^FAILED ' "$RES/downloads.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-200)(downloads.txt)"
+    else echo "result: red: the installed smoke: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | sed 's/^result: red: //' | tr '\n' ' ' | cut -c1-200)(smoke.log)"
     fi
     echo
     echo "linked languages: $LINKED_RESULT"

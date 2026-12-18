@@ -49,6 +49,7 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.request
@@ -404,6 +405,25 @@ def column_python(where):
     return str(py), "the column's python: %s (a venv with %s)" % (py, " ".join(numpy_extra()))
 
 
+def gate_result(rc, summary):
+    """The GPU gate's verdict in this job's SUMMARY.md: "green", or "red (rc N): <the part that is red>" taken from the
+    gate's own "result:" line (tools/ops/capi_gpu_gate_job.sh SUMMARY.md, kept as gate-SUMMARY.md), which names the part
+    that failed: the downloads, the installed smoke, the linked languages or the fast checks. WRONG LABEL FIX (w496,
+    2026-12-18): this was "red (rc N, smoke.log)" for every red gate, printed as "installed smoke red" although the
+    0.9.1 gates' smoke passed and the fast checks were red."""
+    if rc == 0:
+        return "green"
+    said = None
+    if summary is not None and Path(summary).is_file():
+        m = re.search(r"^result: (.*)$", Path(summary).read_text(errors="replace"), re.M)
+        said = m.group(1).strip() if m else None
+    if not said:
+        return "red (rc %d): the GPU gate job wrote no result line (gate-SUMMARY.md; the job's log)" % rc
+    if said == "green":
+        return "red (rc %d): the GPU gate job failed after its summary said green (the job's log)" % rc
+    return "red (rc %d): %s" % (rc, said[len("red: "):] if said.startswith("red: ") else said)
+
+
 def job(argv):
     ap = argparse.ArgumentParser(prog="release_core_columns.py job")
     ap.add_argument("--candidate-tag", default=os.environ.get("CAPI_CANDIDATE_TAG", ""))
@@ -477,14 +497,15 @@ def job(argv):
         env = dict(os.environ, MOJOLEARN_RESULTS_DIR=str(res), CAPI_CANDIDATE_TAG=args.candidate_tag,
                    CAPI_REPO=args.repo, CAPI_VERIFY="quick")
         g = subprocess.run(["bash", str(ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh")], cwd=str(ROOT), env=env)
-        gate = "green" if g.returncode == 0 else "red (rc %d, smoke.log)" % g.returncode
+        # the gate's own result line names the red part (downloads, installed smoke, linked languages, fast checks)
+        gate = gate_result(g.returncode, res / "SUMMARY.md")
         if (res / "SUMMARY.md").is_file():
             (res / "SUMMARY.md").replace(res / "gate-SUMMARY.md")
         rc_all = rc_all or (1 if g.returncode else 0)
     result = "green" if rc_all == 0 else "red: " + "; ".join(
         lines + ["%s rc %d" % (c, r["rc"]) for c, r in record.items() if r["rc"]] +
-        ([] if gate in ("green", "not run") else ["installed smoke " + gate]))[:300]
-    (res / "SUMMARY.md").write_text("# core verify columns %s\n\nresult: %s\n\ncolumns: %s\ninstalled smoke: %s\n" % (
+        ([] if gate in ("green", "not run") else ["GPU gate " + gate]))[:600]
+    (res / "SUMMARY.md").write_text("# core verify columns %s\n\nresult: %s\n\ncolumns: %s\nGPU gate: %s\n" % (
         args.candidate_tag, result, ", ".join(columns), gate))
     print("result: " + result)
     return rc_all

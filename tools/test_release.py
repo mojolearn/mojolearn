@@ -1475,3 +1475,47 @@ def test_release_sbom_is_stable_and_sealed_with_the_gated_assets(tmp_path, monke
     assert sealed[1][2][sbom] == hashes[sbom]
     with pytest.raises(ValueError, match="version"):
         RC.release_sbom.inventory("9.9.9", COMMIT, {wheel: hashes[wheel]})
+
+
+# ---------------------------------------------------------------- the GPU gate's verdict names the red part (w496)
+GATE_FAST_RED = ("result: red: the fast checks on this GPU: 8 of 31 failed ## mcrisk_copula ## hdbscan_native "
+                 "(rc 1; fast-checks.log)")
+
+
+@pytest.mark.parametrize("line, words", [
+    (GATE_FAST_RED, "red (rc 1): the fast checks on this GPU: 8 of 31 failed"),
+    ("result: red: the linked languages on this GPU: go-cuda: red: x", "red (rc 1): the linked languages on this GPU"),
+    ("result: red: the installed smoke: verify failed (smoke.log)", "red (rc 1): the installed smoke: verify failed"),
+    ("result: red: the downloads: FAILED a.whl (downloads.txt)", "red (rc 1): the downloads: FAILED a.whl"),
+])
+def test_a_red_gate_is_reported_by_the_part_the_gate_names(tmp_path, line, words):
+    """tools/release_core_columns.py gate_result: the 0.9.1 gates' smoke passed and the fast checks were red, yet the
+    job's SUMMARY.md (and tools/release_capi.py after it) said "installed smoke red". The gate's own result line is
+    the verdict; the smoke is named only when the gate names it."""
+    summary = put(tmp_path / "SUMMARY.md", "# CPU box checks t suite capi-gpu-gate\n\ncolumns: c verify: quick\n%s\n\n"
+                  "linked languages: green\nfast checks: red\n" % line)
+    said = CC.gate_result(1, summary)
+    assert said.startswith(words)
+    if "installed smoke" not in line:
+        assert "smoke" not in said
+
+
+def test_a_gate_with_no_result_line_or_a_green_one_is_red_by_its_rc_and_never_a_smoke(tmp_path):
+    assert CC.gate_result(0, tmp_path / "missing.md") == "green"
+    for summary in (tmp_path / "missing.md", put(tmp_path / "empty.md", "# no result here\n")):
+        said = CC.gate_result(2, summary)
+        assert said.startswith("red (rc 2): the GPU gate job wrote no result line") and "smoke" not in said
+    said = CC.gate_result(3, put(tmp_path / "green.md", "result: green\n"))
+    assert said.startswith("red (rc 3)") and "smoke" not in said
+
+
+def test_the_columns_job_and_the_gate_job_name_the_red_part():
+    import inspect
+    source = inspect.getsource(CC.job)
+    assert 'gate_result(g.returncode, res / "SUMMARY.md")' in source and '["GPU gate " + gate]' in source
+    assert "installed smoke " not in source and "smoke.log" not in source
+    assert source.index("gate_result(g.returncode") < source.index('.replace(res / "gate-SUMMARY.md")')
+    gate = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert 'echo "result: red: the downloads: ' in gate and 'echo "result: red: the installed smoke: ' in gate
+    assert 'echo "result: red: the fast checks on this GPU: ' in gate
+    assert 'echo "result: red: the linked languages on this GPU: ' in gate
