@@ -2504,6 +2504,13 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
     assert dispatch[dispatch.index("--ref") + 1] == r.gate_tag and "tag=" + r.gate_tag in dispatch
     assert "token=" + token in dispatch and "trial=true" not in dispatch
     title = "matlab-toolbox %s R2024b %s" % (r.gate_tag, token)
+    # (audit w505a) the run's jobs: every macOS leg passed
+    jobs = [dict(id=1, name="mex and tests (glnxa64)", conclusion="success"),
+            dict(id=2, name="mex and tests (maca64)", conclusion="success"),
+            dict(id=3, name="install into a clean MATLAB (maca64)", conclusion="success")]
+    notes = {}
+    r.github = lambda endpoint, *a: ({"jobs": jobs} if endpoint.startswith("actions/runs/77/jobs")
+                                     else notes.get(endpoint, []))
     for runs, raises, match in (
             ([], RC.Owed, "is not listed yet"),
             ([dict(databaseId=70, displayTitle="matlab-toolbox %s R2024b other0000000" % r.gate_tag,
@@ -2518,13 +2525,6 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
             r.step_toolbox()
     assert sum(c[:3] == ["gh", "workflow", "run"] for c in calls) == 1   # dispatched once
     listed.append([dict(databaseId=77, displayTitle=title, status="completed", conclusion="success")])
-    # (audit w505a) the run's jobs: every macOS leg passed
-    jobs = [dict(id=1, name="mex and tests (glnxa64)", conclusion="success"),
-            dict(id=2, name="mex and tests (maca64)", conclusion="success"),
-            dict(id=3, name="install into a clean MATLAB (maca64)", conclusion="success")]
-    notes = {}
-    r.github = lambda endpoint, *a: ({"jobs": jobs} if endpoint.startswith("actions/runs/77/jobs")
-                                     else notes.get(endpoint, []))
     assert "run 77 green;" in r.step_toolbox()
     assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
     assert "token" in RC.KEPT and "reruns" in RC.KEPT
@@ -2553,6 +2553,16 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
     r.args.toolbox_linux_only = True
     assert "LINUX ONLY, accepted by --toolbox-linux-only" in r.step_toolbox()
     assert written == [("mltbx-result-77", "gh-77", RC.VT.MLTBX)]
+    # a run that ended RED only because no hosted runner took its macOS job is rerun (even with the flag: a red run
+    # is never published); a red Linux job fails it
+    listed.append([dict(databaseId=77, displayTitle=title, status="completed", conclusion="failure")])
+    notes["check-runs/2/annotations"] = [dict(message="The job was not acquired by Runner of type hosted")]
+    notes["check-runs/3/annotations"] = [dict(message="The job was not acquired by Runner of type hosted")]
+    with pytest.raises(RC.Owed, match=r"rerun with its dependents \(1 of"):
+        r.step_toolbox()
+    jobs[0] = dict(id=1, name="mex and tests (glnxa64)", conclusion="failure")
+    with pytest.raises(RC.Failed, match="run 77 ended failure"):
+        r.step_toolbox()
 
 
 def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch):

@@ -2216,20 +2216,22 @@ class Release:
         run_id = str(mine[0]["databaseId"])
         if mine[0].get("status") != "completed":
             raise Owed("%s run %s is %s" % (TOOLBOX_WORKFLOW, run_id, mine[0].get("status")))
-        if mine[0].get("conclusion") != "success":
-            raise Failed("%s run %s ended %s (gh run view %s --repo %s): a fix is a new freeze, or --redo toolbox" % (
-                TOOLBOX_WORKFLOW, run_id, mine[0].get("conclusion"), run_id, REPO))
         # (audit w505a) THE macOS LEGS: the workflow concludes success with its macOS jobs failed or never run
         # (continue-on-error: Linux decides its row), and its toolbox then carries Linux only. The release never takes
         # that by itself: a macOS job no hosted runner took is rerun (with its dependents; a few times), any other
-        # macOS failure FAILS the step, and only the orchestrator's --toolbox-linux-only accepts a Linux-only toolbox
-        mac = self.toolbox_macos(run_id)
+        # macOS failure FAILS the step, and only the orchestrator's --toolbox-linux-only accepts a Linux-only toolbox.
+        # A run that ended red only because no hosted runner took a macOS job is rerun the same way
+        mac, others = self.toolbox_macos(run_id)
+        green = mine[0].get("conclusion") == "success"
         linux_only = bool(getattr(self.args, "toolbox_linux_only", False))
-        if mac and not linux_only:
+        if not green and (others or not mac or not all(job[3] for job in mac)):
+            raise Failed("%s run %s ended %s (gh run view %s --repo %s): a fix is a new freeze, or --redo toolbox" % (
+                TOOLBOX_WORKFLOW, run_id, mine[0].get("conclusion"), run_id, REPO))
+        if mac and (not linux_only or not green):
             said = "; ".join("%s %s%s" % (name, concl, " (no hosted runner took it)" if cap else "")
                              for _jid, name, concl, cap in mac)
             reruns = int(st.get("reruns") or 0)
-            if all(cap for *_x, cap in mac) and reruns < TOOLBOX_RERUNS:
+            if all(job[3] for job in mac) and reruns < TOOLBOX_RERUNS:
                 first = sorted(mac, key=lambda j: (0 if j[1].startswith("mex") else 1, j[1]))[0]
                 run(["gh", "run", "rerun", run_id, "--job", str(first[0]), "--repo", REPO],
                     logs / ("toolbox-rerun-%d.log" % (reruns + 1)))
@@ -2261,12 +2263,17 @@ class Release:
     RUNNER_CAPACITY_RE = re.compile(r"not acquired by Runner of type hosted", re.I)
 
     def toolbox_macos(self, run_id):
-        """(audit w505a) The macOS jobs (matrix arch maca64) of toolbox run RUN_ID's latest attempt that did not
-        succeed: [(job id, name, conclusion, whether GitHub's annotation says no hosted runner took it)]."""
+        """(audit w505a) The jobs of toolbox run RUN_ID's latest attempt that did not succeed: ([(job id, name,
+        conclusion, whether GitHub's annotation says no hosted runner took it)] of the macOS jobs (matrix arch maca64),
+        [names of every other job that neither succeeded nor was skipped])."""
         doc = self.github("actions/runs/%s/jobs?per_page=100" % run_id)
-        out = []
+        out, others = [], []
         for job in (doc.get("jobs") or []) if isinstance(doc, dict) else []:
-            if "maca64" not in (job.get("name") or "") or job.get("conclusion") == "success":
+            if job.get("conclusion") == "success":
+                continue
+            if "maca64" not in (job.get("name") or ""):
+                if job.get("conclusion") != "skipped":
+                    others.append(job.get("name") or "?")
                 continue
             try:
                 notes = self.github("check-runs/%s/annotations" % job.get("id"))
@@ -2275,7 +2282,7 @@ class Release:
             cap = any(self.RUNNER_CAPACITY_RE.search(str(n.get("message") or "")) for n in notes or []
                       if isinstance(n, dict))
             out.append((job.get("id"), job.get("name") or "?", job.get("conclusion") or job.get("status") or "?", cap))
-        return out
+        return out, others
 
     def gated_problems(self):
         """THE GATED BYTES (admit, lane w501): what makes the gates' evidence not the candidate's. Every Linux wheel
