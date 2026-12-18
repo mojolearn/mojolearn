@@ -326,7 +326,14 @@ def _pack(adata, pack, model, result, objects):
         return _np.asarray(result)
     if kind in ("attr", "attr?"):
         item = getattr(model, what, None) if kind == "attr?" else getattr(model, what)
-        return None if item is None else _np.asarray(item)
+        if item is None:
+            return None
+        item = _np.asarray(item)
+        # an optional statistic the fit did not make is answered EMPTY by the core ("empty when there is none":
+        # HighlyVariableGenes' highly_variable_nbatches_ without batches, highly_variable_rank_ outside seurat_v3):
+        # nothing is written, as for None (was: the empty array went to var, "Length of values (0) does not match
+        # length of index"). One length test per optional output
+        return None if kind == "attr?" and item.size == 0 else item
     if kind == "attr_T":
         return _np.asarray(getattr(model, what)).T
     if kind == "mask":

@@ -193,6 +193,17 @@ def test_highly_variable_genes_writes_a_bool_column_and_the_statistics():
     assert adata.X.shape == (200, 40)
 
 
+def test_highly_variable_genes_default_flavor_writes_only_its_statistics():
+    # 'seurat' without batches: the statistics it makes, and no column for the ones it does not (answered empty)
+    adata = D.counts()
+    mla.pp.log1p(adata)
+    mla.pp.highly_variable_genes(adata, n_top_genes=10)
+    direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(adata.X)
+    assert same(adata.var["highly_variable"].to_numpy().astype(np.int32), direct.highly_variable_)
+    assert same(adata.var["dispersions_norm"].to_numpy(), direct.dispersions_norm_)
+    assert "highly_variable_nbatches" not in adata.var
+
+
 def test_highly_variable_genes_per_batch():
     adata = D.counts()
     mla.pp.log1p(adata)
