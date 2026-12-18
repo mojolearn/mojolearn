@@ -693,13 +693,19 @@ static char *ml_text(const mxArray *a, const char *what) {
 
 /* `n` UTF-8 bytes as a MATLAB char row (invalid bytes as U+FFFD). */
 static mxArray *ml_str(const char *s, size_t n) {
+    /* An empty text is '' (0 x 0) under MATLAB and GNU Octave alike, the language's own empty literal, so
+     * isequal(x, '') holds for an empty text read back (lane w498: MATLAB's build made a 1 x 0 char here, Octave's
+     * 0 x 0, and t_dtypes_read's text {'a', 'bc', ''} failed on real MATLAB only). */
+    if (n == 0) {
+        mwSize none[2] = {0, 0};
+        return mxCreateCharArray(2, none);
+    }
 #ifdef ML_OCTAVE
     /* the n bytes as held (Octave's mxChar is char), a NUL among them kept: mxCreateString's strlen cut the text at
      * its first NUL */
-    if (n == 0) return mxCreateString("");  /* ('' as before: 0 x 0) */
     mwSize dims[2] = {1, (mwSize)n};
     mxArray *a = mxCreateCharArray(2, dims);
-    if (n) memcpy(mxGetChars(a), s, n);
+    memcpy(mxGetChars(a), s, n);
     return a;
 #else
     mxChar *units = (mxChar *)mxMalloc(sizeof(mxChar) * (n + 1));
@@ -733,7 +739,9 @@ static mxArray *ml_str(const char *s, size_t n) {
     }
     mwSize dims[2] = {1, (mwSize)m};
     mxArray *a = mxCreateCharArray(2, dims);
-    if (m) memcpy(mxGetChars(a), units, sizeof(mxChar) * m);
+    memcpy(mxGetChars(a), units, sizeof(mxChar) * m);  /* (m >= 1: n >= 1 bytes make at least one unit) */
+    mxFree(units);  /* (w498a: the conversion buffer was released only when the MEX call returned, so a cell of k
+                     * texts held k buffers at once) */
     return a;
 #endif
 }

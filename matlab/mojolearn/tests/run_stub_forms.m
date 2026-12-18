@@ -574,7 +574,11 @@ end
 
 function t_error_fields_and_mat_file()
 % MATLAB only (Octave has no MException class to extend and saves no classdef object): a refusal's fields are a
-% mojolearn.Error's Fields; a model loaded from a MAT file has no state and is refused in words
+% mojolearn.Error's Fields; a model loaded from a MAT file has no state (Model.m's Handle is Transient) and is refused
+% by the core in its words for a closed model, "RuntimeError: this <Class> has been closed" (SCHEMA_CLOSED_TEXT,
+% matlab/README.md "Lifetime"), as every adapter's forms test asks; the adapter passes the handle 0 and adds no words
+% (lane w498: the test still asked for the adapter's old own words "has no native state", deleted when the refusal
+% moved into the core; GNU Octave omits this test, so the first run on real MATLAB was the first to read it)
 if exist('OCTAVE_VERSION', 'builtin') > 0
     global ML_FORMS_OMITTED
     ML_FORMS_OMITTED{end + 1} = ['t_error_fields_and_mat_file: GNU Octave has no MException class to extend and ' ...
@@ -590,7 +594,8 @@ cleanup = onCleanup(@() delete(file));
 save(file, 'm');
 loaded = load(file);
 check(loaded.m.Handle == 0, 'a loaded model has a state handle');
-expect_refusal(@() loaded.m.predict([1 2]), 'has no native state');
+err = expect_refusal(@() loaded.m.predict([1 2]), 'this KMeans has been closed');
+check(strcmp(err.identifier, 'mojolearn:RuntimeError'), ['a closed model''s refusal is ' err.identifier]);
 end
 
 function t_verify_call_and_rows()

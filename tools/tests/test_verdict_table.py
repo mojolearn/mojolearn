@@ -1170,6 +1170,12 @@ def test_the_mltbx_row_is_written_from_the_toolbox_workflow_beside_the_install_c
     assert rc == 1 and "install mltbx: rc 1" in line
     rc, line = VT.write_install(repo, _mltbx_run(tmp_path / "mother", commit="e" * 40), unit=VT.MLTBX)
     assert rc == 1 and f"not the checkout's {head[:12]}" in line
+    # a trial of the workflow from a branch (input trial: its result holds `trial`) is never the row, green and at HEAD
+    trial = _mltbx_run(tmp_path / "mtrial", commit=head)
+    (trial / "trial").write_text("trial on branch lane/x at " + head + ", run 8\n")
+    rc, line = VT.write_install(repo, trial, unit=VT.MLTBX)
+    assert rc == 1 and "is a trial run of matlab-toolbox.yml" in line and "never makes the publish gate's row" in line
+    assert VT.main(["--repo", str(repo), "install", "--unit", "mltbx", "--run", str(trial), "--job", "gh-8"]) != 0
     assert VT.install_gate(repo, head, ARTIFACTS, native=NATIVE)[0].startswith(
         "install mltbx: no verdict in the install table")
     assert VT.main(["--repo", str(repo), "install", "--unit", "mltbx", "--run", str(_mltbx_run(tmp_path / "m", commit=head)),
