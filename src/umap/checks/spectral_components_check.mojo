@@ -38,7 +38,7 @@ Each prints SPECTRAL_COMPONENTS_PASS <case> and exits non-zero on a failure.
 
 from max.gpu.host import DeviceContext
 from std.memory import bitcast
-from std.math import isfinite
+from std.math import isfinite, sqrt
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 from core.identity_trace import IdentityTrace
@@ -105,33 +105,137 @@ def _same_bits(a: List[Float32], b: List[Float32], tag: String) raises:
             raise Error("spectral components: bits differ " + tag + " at " + String(i))
 
 
-#: The `fast` agreement bound for one embedding cell (lane w491, 2026-12-18). `fast` promises a correct answer, not
-#: the host's or another route's bits, so a fast build holds the device to the host column (and the component route
-#: to the whole-graph route) within the solver's own accuracy instead of bit for bit. Every solve stops at a
-#: relative residual of `_sc_params`' tolerance, 1e-5; a converged eigenvector of the normalized Laplacian
-#: (norm <= 2) is then within 2 * 1e-5 * 2 / gap of the exact one, on either column, so two converged answers are
-#: within twice that. The fixture components are 16-vertex band graphs (each vertex to the next three), whose
-#: low eigenvalues are spaced about (pi / 16)^2 = 0.04 apart; the post-pass scales every column to magnitude 10.
-#: 10 * 2 * (4e-5 / 0.04) = 2e-2 per cell. The canonical sign is part of the answer, so a sign flip still fails.
-comptime SC_FAST_CELL_TOL = Float32(2.0e-2)
+#: THE `fast` JUDGMENT OF A SOLVED START (lanes w491, w491a, 2026-12-18). `fast` promises a correct answer, not the
+#: host's or another route's bits, so a fast build does not compare cells: it asks each start (device, host column,
+#: previous and default routes) whether its columns ARE the wanted eigenvectors, by the residual, which needs no
+#: estimate of the eigenvalue spacing, and holds the eigenvalues of two starts together.
+#:
+#: WHAT THE COLUMNS ARE. With `norm_laplacian` every solve returns `y = u / sqrt(deg)` for unit eigenvectors `u` of
+#: `L_sym = I - D^-1/2 W D^-1/2` (spectral_embedding.mojo `embedding_gather_kernel`; `diagonal = sqrt(degree)`,
+#: laplacian.mojo `laplacian_normalized`), so `(D - W) y = lambda D y`. Inside one component and one column the
+#: start then applies an affine map: the component's data_range scale, its centring and centroid, the post-pass's
+#: signed scale to magnitude 10. The check undoes the offset by removing the column's degree-weighted mean (every
+#: non-trivial `y` is D-orthogonal to the trivial vector 1) and is blind to the scale and the sign.
+#:
+#: THE RESIDUAL BOUND. Lanczos stops when `||beta_k|| <= tol` (lanczos.mojo, module note); `||beta_k||` bounds
+#: `||L_sym u_j - theta_j u_j||` for every unit Ritz vector. `tol` is `_sc_params`' 1e-5; a component solve stopped at
+#: `SC_MAX_RESTARTS` is still accepted up to `SC_ACCEPT_RESIDUAL` = 1e-4, the larger, taken here. The checked
+#: quantity `rho = ||D^-1/2 ((D - W) y - theta D y)|| / sqrt(y^T D y)` is exactly that residual in `u`, with the
+#: Rayleigh quotient `theta` (which minimises it). Removing the mean projects `u` off the trivial eigenvector, which
+#: can only lower the residual's numerator; the denominator falls by sqrt(1 - c^2) for the column's trivial share c.
+#: The Ritz vectors are orthonormal and the dropped first one (`drop_first`) is the trivial one, so the shares of
+#: all of them sum to at most 1 and a kept column's c^2 is at most 1/2: a factor 2 at most. The fp32 words add
+#: about n * 2^-24 * ||L|| <= 32 * 6e-8 * 2 = 4e-6 (a matvec in fp32, the divide by sqrt(deg), the post-pass): so
+#: `rho <= 2 * 1e-4 + 4e-6`, held at 2.1e-4.
+#:
+#: THE EIGENVALUES. By Bauer-Fike for a symmetric matrix each `theta` is within `rho` of an eigenvalue of `L_sym`, so
+#: two starts that found the same eigenpairs give per-component sorted `theta`s within `2 * 2.1e-4`. A start that took
+#: another part of the spectrum fails there. `identical` keeps the bit-for-bit comparison.
+comptime SC_FAST_RESIDUAL_TOL = Float64(2.1e-4)
+comptime SC_FAST_THETA_TOL = Float64(4.2e-4)
+#: The sabotaged component solves fall back to the uniform draw (no eigenvectors to judge): integer draws, then at
+#: most eight fp32 roundings (draw scale, data_range, centring, centroid, the post-pass divide and multiply), each
+#: at most half an ulp of a word below 16 (2^-20): 8 * 2^-20 = 7.6e-6 per cell, held at 1e-5.
+comptime SC_FAST_FALLBACK_TOL = Float32(1.0e-5)
 
 
-def _agree(a: List[Float32], b: List[Float32], tag: String) raises:
-    """Bit for bit in an `identical` build; within `SC_FAST_CELL_TOL` per cell (both finite) in a `fast` one."""
+def _eigen_thetas(g: CooGraph, emb: List[Float32], dim: Int, n_comp: Int, tag: String) raises -> List[Float64]:
+    """The Rayleigh quotient of every column in every component (vertex `v` is in component `v % n_comp`, the
+    fixtures' grouping), each component's `dim` values sorted ascending at `[k * dim ..]`, after refusing a column
+    whose residual passes `SC_FAST_RESIDUAL_TOL` or that is (almost) the trivial vector. Float64 throughout."""
+    var n = g.n
+    if len(emb) != n * dim:
+        raise Error("spectral components: length differs " + tag)
+    var deg = List[Float64](length=n, fill=Float64(0.0))
+    for e in range(g.nnz()):
+        deg[Int(g.rows[e])] += Float64(g.vals[e])
+    var thetas = List[Float64](length=n_comp * dim, fill=Float64(0.0))
+    var y = List[Float64](length=n, fill=Float64(0.0))
+    var ly = List[Float64](length=n, fill=Float64(0.0))
+    for k in range(n_comp):
+        for c in range(dim):
+            var dsum = Float64(0.0)
+            var dz = Float64(0.0)
+            var dzz = Float64(0.0)
+            for v in range(n):
+                if v % n_comp == k:
+                    var z = Float64(emb[v * dim + c])
+                    if not isfinite(z):
+                        raise Error("spectral components: non-finite cell " + tag + " at " + String(v * dim + c))
+                    dsum += deg[v]
+                    dz += deg[v] * z
+                    dzz += deg[v] * z * z
+            var mean_d = dz / dsum
+            for v in range(n):
+                if v % n_comp == k:
+                    y[v] = Float64(emb[v * dim + c]) - mean_d
+                else:
+                    y[v] = Float64(0.0)
+                ly[v] = deg[v] * y[v]
+            for e in range(g.nnz()):
+                ly[Int(g.rows[e])] -= Float64(g.vals[e]) * y[Int(g.cols[e])]
+            var ydy = Float64(0.0)
+            var yly = Float64(0.0)
+            for v in range(n):
+                ydy += deg[v] * y[v] * y[v]
+                yly += y[v] * ly[v]
+            # a column that is constant over the component (nothing left after the mean) is no eigenvector
+            if not (ydy > Float64(1e-12) * dzz):
+                raise Error("spectral components: column " + String(c) + " of component " + String(k)
+                            + " is constant " + tag)
+            var theta = yly / ydy
+            var rr = Float64(0.0)
+            for v in range(n):
+                if v % n_comp == k and deg[v] > Float64(0.0):
+                    var r = ly[v] - theta * deg[v] * y[v]
+                    rr += r * r / deg[v]
+            var rho = sqrt(rr / ydy)
+            if not (rho <= SC_FAST_RESIDUAL_TOL):
+                raise Error("spectral components: fast column " + String(c) + " of component " + String(k)
+                            + " is not an eigenvector " + tag + " (residual " + String(rho) + ")")
+            thetas[k * dim + c] = theta
+        # sort this component's dim values (dim is 2 or 3 in the fixtures): insertion
+        for i in range(1, dim):
+            var j = i
+            while j > 0 and thetas[k * dim + j - 1] > thetas[k * dim + j]:
+                var t = thetas[k * dim + j]
+                thetas[k * dim + j] = thetas[k * dim + j - 1]
+                thetas[k * dim + j - 1] = t
+                j -= 1
+    return thetas^
+
+
+def _agree(
+    a: List[Float32], b: List[Float32], g: CooGraph, dim: Int, n_comp: Int, solved: Bool, tag: String
+) raises:
+    """Bit for bit in an `identical` build. In a `fast` one: a solved start's columns are eigenvectors on both sides
+    (`SC_FAST_RESIDUAL_TOL`) with the same eigenvalues (`SC_FAST_THETA_TOL`); a fallen-back start's cells agree
+    within `SC_FAST_FALLBACK_TOL`."""
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         _same_bits(a, b, tag)
     else:
         if len(a) != len(b):
             raise Error("spectral components: length differs " + tag)
-        for i in range(len(a)):
-            if not isfinite(a[i]) or not isfinite(b[i]):
-                raise Error("spectral components: non-finite cell " + tag + " at " + String(i))
-            var gap = a[i] - b[i]
-            if gap < Float32(0.0):
-                gap = -gap
-            if gap > SC_FAST_CELL_TOL:
-                raise Error("spectral components: fast cell beyond the solver bound " + tag + " at " + String(i)
-                            + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
+        if not solved:
+            for i in range(len(a)):
+                if not isfinite(a[i]) or not isfinite(b[i]):
+                    raise Error("spectral components: non-finite cell " + tag + " at " + String(i))
+                var gap = a[i] - b[i]
+                if gap < Float32(0.0):
+                    gap = -gap
+                if gap > SC_FAST_FALLBACK_TOL:
+                    raise Error("spectral components: fast fallback cell " + tag + " at " + String(i)
+                                + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
+            return
+        var ta = _eigen_thetas(g, a, dim, n_comp, tag + ".a")
+        var tb = _eigen_thetas(g, b, dim, n_comp, tag + ".b")
+        for i in range(len(ta)):
+            var d = ta[i] - tb[i]
+            if d < Float64(0.0):
+                d = -d
+            if d > SC_FAST_THETA_TOL:
+                raise Error("spectral components: fast eigenvalue " + String(i) + " differs " + tag + " ("
+                            + String(ta[i]) + " vs " + String(tb[i]) + ")")
 
 
 def _all_finite(a: List[Float32], tag: String) raises:
@@ -172,7 +276,7 @@ def two_components(ctx: DeviceContext) raises:
     if not (gap > Float32(2.0)):
         raise Error("two components: not separated, mean gap " + String(gap))
     var host = host_spectral_initialize_report(g, dim, seed)
-    _agree(rep.embedding, host.embedding, "two.host")
+    _agree(rep.embedding, host.embedding, g, dim, 2, not SC_SABOTAGE_SOLVE, "two.host")
     print("SPECTRAL_COMPONENTS_PASS two_components gap", gap)
 
 
@@ -206,15 +310,15 @@ def one_component(ctx: DeviceContext) raises:
         if n_out != dim:
             raise Error("one component: previous route shape")
         var before = _spectral_post_pass_device(ctx, d_emb, g.n, dim)
-        _agree(rep.embedding, before, "one.previous")
+        _agree(rep.embedding, before, g, dim, 1, True, "one.previous")
         # the DEFAULT start (lane umap-optin-1): the previous route itself
         var plain = spectral_initialize_device_coo(
             ctx, g.n, g.nnz(), upload_i32(ctx, g.rows), upload_i32(ctx, g.cols), upload_f32(ctx, g.vals),
             dim, 15, seed,
         )
-        _agree(plain, before, "one.default")
+        _agree(plain, before, g, dim, 1, True, "one.default")
     var host = host_spectral_initialize_report(g, dim, seed)
-    _agree(rep.embedding, host.embedding, "one.host")
+    _agree(rep.embedding, host.embedding, g, dim, 1, True, "one.host")
     print("SPECTRAL_COMPONENTS_PASS one_component")
 
 
