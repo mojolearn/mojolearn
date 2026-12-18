@@ -733,7 +733,7 @@ class Release:
         if kind == "column":
             src = COLUMNS.get(what, ("", ""))[0]
             return src[len("gate-"):] if src.startswith("gate-") else None
-        return what if kind in ("smoke", "fast") and what in GATE_GPU else None
+        return what if kind in ("smoke", "fast", "linked") and what in GATE_GPU else None
 
     @staticmethod
     def kept_sha(path):
@@ -1918,7 +1918,7 @@ class Release:
         forced = ["--redo %s" % step] if step in self.redo_steps else []
         # (audit w501a) the linked rows of an earlier commit are this commit's when verdict_table.install_gate finds
         # their keys and every file they ran over unchanged (the rows themselves travel with the frozen tree)
-        plan["linked"] = forced or self.linked_owed(vendor)
+        plan["linked"] = forced or self.linked_owed(vendor) or self.linked_carry(vendor)
         plan["fast"] = forced or self.fast_owed(vendor)
         # (audit w501a) THE FAST TABLE of an earlier freeze, kept under fast_key: offered for this commit when the
         # table is owed; gate() restores it only when verdict_table.carry_fast_table finds no source a fast check
@@ -1928,6 +1928,26 @@ class Release:
             (None, "; ".join(forced) or "in the evidence table for this commit")
         plan["fast_carry"] = (key, entry, why)
         return plan
+
+    def linked_carry(self, vendor):
+        """(audit w501a) [] when every linked row of VENDOR in the evidence table was executed at this commit, or at the
+        one earlier commit of this version whose gate job THE CARRY recorded (linked:<vendor>: that commit, the job's
+        tag and GPU) on the vendor's gate GPU model; else why the linked rows run (a row of another GPU model, or of a
+        run this tool did not record, is never carried)."""
+        _head, rows = VT.read_table(self.repo / LATEST_DIR, VT.INSTALL_TABLE)
+        word = LINKED_WORD[vendor]
+        older = sorted({row["ran_sha"] for (kind, name), row in rows.items() if kind == "install"
+                        and name in VT.LINKED_ROWS and name.endswith("-" + word) and row["ran_sha"] != self.commit})
+        if not older:
+            return []
+        entry = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
+        if entry.get("version") != self.version or [entry.get("key")] != older:
+            return ["the linked rows of %s were not recorded by a gate of %s (THE CARRY)" % (
+                ", ".join(s[:12] for s in older), self.version)]
+        if GATE_GPU[vendor] not in (entry.get("gpu") or ""):
+            return ["the linked rows of %s ran on %s, not the %s gate's %s" % (
+                older[0][:12], (entry.get("gpu") or "an unrecorded GPU")[:60], vendor, GATE_GPU[vendor])]
+        return []
 
     def fast_column(self, vendor):
         """The fast column word of VENDOR's gate (sm_80_fast, gfx942_fast): its one *_fast library's target."""
@@ -2244,8 +2264,13 @@ class Release:
         restored = (self.state.get("carried") or {}).get("fast:" + vendor)
         if restored and not asked.get("fast"):
             self.same_gpu(step, "the fast table", restored, gpu)
+        linked_from = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
+        if not asked.get("linked") and linked_from.get("key") not in (None, self.commit):
+            self.same_gpu(step, "the linked rows", linked_from, gpu)
         if asked.get("linked"):
             self.write_linked(vendor, st["tag"], dest)
+            # (audit w501a) the commit, job and GPU of these linked rows, for a later freeze's linked_carry
+            self.carry_put("linked:" + vendor, self.commit, tag=st["tag"], gpu=gpu)
         if asked.get("fast"):
             self.write_fast(vendor, st["tag"], dest)
             # (audit w501a) the green fast table kept under the key it was submitted with, for a later freeze
