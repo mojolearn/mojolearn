@@ -756,9 +756,11 @@ class Release:
             raise Failed("HEAD %s is not on any pushed branch" % head[:12])
         # THE RELEASE GATE: nothing is frozen without the release run's green record for exactly this commit
         line = self.release_tier(head, ("cpu",))
+        # THE FREEZE BRANCH (lane w501): the ref this freeze's workflows are dispatched on and its evidence goes to
+        branch = self.push_freeze_branch(head)
         self.state["commit"] = head
         self.save()
-        return "frozen at %s; %s" % (head, line)
+        return "frozen at %s (branch %s); %s" % (head, branch, line)
 
     # ---- THE RELEASE GATE (lane w11-release-gate; AGENTS.md "Test tiers": "Nothing publishes unless all of it is green
     # for the exact sha"). One gate, one record: THE EVIDENCE TABLE of exactly the commit (lane w26-evidence,
@@ -1049,17 +1051,18 @@ class Release:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the install checks of %s installed other wheels (%s) than the release's dist/linux/SHA256SUMS "
                          "(%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Failed("the checkout is at %s, not the frozen %s: the install rows are written at the frozen commit" % (
-                git("rev-parse", "HEAD")[:12], self.commit[:12]))
-        rc, written = VT.write_install(ROOT, run_dir, job=job)
+        # (lane w501) in THE FROZEN TREE: a commit on the release checkout's branch while the box job ran changes nothing
+        if self.repo_git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout %s is at %s, not the frozen %s: the install rows are written at the frozen "
+                         "commit" % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(self.repo, run_dir, job=job)
         if rc != 0:
             summary = run_dir / "SUMMARY.md"
             red = [ln for ln in summary.read_text(errors="replace").splitlines() if ln.startswith("- ") and ": red:" in ln] \
                 if summary.is_file() else []
             raise Failed("the install checks of %s (%s): %s%s" % (job, run_dir, written,
                                                                   (" | " + " | ".join(red[:9])) if red else ""))
-        problems = VT.install_gate(ROOT, self.commit, want)
+        problems = VT.install_gate(self.repo, self.commit, want)
         if problems:
             raise Failed("the install rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
         return "every language's install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
@@ -1075,7 +1078,8 @@ class Release:
             return "release workflows dispatched (run-name token %s)" % st["verify_smoke"]
         import verify_smoke_dispatch as VS   # tools/ops is on sys.path (module top)
         try:
-            token = VS.dispatch(self.dist("linux"), commit=self.commit, release=self.version)
+            # on THE FREEZE BRANCH (lane w501: a detached release checkout has no HEAD ref, "No ref found for: HEAD")
+            token = VS.dispatch(self.dist("linux"), ref=self.freeze_branch, commit=self.commit, release=self.version)
         except SystemExit as e:
             raise Failed("the release workflows of %s %s were not dispatched: %s" % (self.version, self.commit[:12], e))
         st["verify_smoke"] = token
@@ -1094,12 +1098,13 @@ class Release:
         if out.exists():
             shutil.rmtree(out)
         # the Apple libraries of the frozen commit: smoke-macos runs the Apple column over these exact files
-        self.state["macos_libs"] = str(Path(libs).resolve())
+        libs = str(Path(libs).resolve())   # (absolute: the scripts below run in THE FROZEN TREE, lane w501)
+        self.state["macos_libs"] = libs
         self.save()
         runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
              "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
-            self.rel / "logs" / "pack-macos.log")
+            self.rel / "logs" / "pack-macos.log", cwd=self.repo)
         # THE macOS NATIVE ARCHIVE (docs/release/HOMEBREW.md): the wheel just packed, repackaged (its library files byte
         # for byte, the frozen commit's headers), as the Linux build job does for its wheels
         # (archive itself refuses wheels that do not match out/SHA256SUMS and a set with no core archive)
@@ -1111,9 +1116,10 @@ class Release:
         mojo = self.rel / "mojo-package" / "macos"
         if mojo.exists():
             shutil.rmtree(mojo)
-        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo], self.rel / "logs" / "mojo-package-macos.log")
+        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo], self.rel / "logs" / "mojo-package-macos.log",
+            cwd=self.repo)
         run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native,
-             "--mojo-package", mojo / "mojo_api.mojoc"], self.rel / "logs" / "native-macos.log")
+             "--mojo-package", mojo / "mojo_api.mojoc"], self.rel / "logs" / "native-macos.log", cwd=self.repo)
         return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
 
     def step_audit(self):
@@ -1122,7 +1128,7 @@ class Release:
         if platforms != {"linux", "macos"}:
             raise Owed("the wheels of %s are not built yet" % ", ".join(sorted({"linux", "macos"} - platforms)))
         run([PY, "tools/ops/capi_wheel.py", "audit", *wheels, "--version", self.version,
-             "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log")
+             "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log", cwd=self.repo)
         return "%d wheels audited; %s" % (len(wheels), self.verify_smoke_gate())
 
     def smoke_token(self):
@@ -1170,11 +1176,43 @@ class Release:
         # checked against columns.json by the unpack (tools/release_core_columns.py unpack, as the Linux gates do), and
         # the column runs over THAT directory. The keys beside --macos-libs are bound to the unstripped bytes, so
         # nothing is taken from a prior record here: every unit of the Apple column runs (minutes).
+        # THE CARRY (lane w501): the Apple column of an earlier freeze of this version whose Metal library set (the
+        # shipped bytes of the macOS wheel) and verify harness are this freeze's is taken with its evidence document
+        key = self.column_key("metal")
+        entry, why = self.carried("column:metal", key, "smoke-macos")
+        if entry:
+            self.keep_report("metal", Path(entry["report"]))
+            self.keep_record("metal", Path(entry.get("record") or self.rel / "no-record"))
+            column_line = "Apple column %s" % why
+        else:
+            column = self.metal_column(out, lib)
+            column_line = "Apple column verified (%s; %s)" % (column, why)
+        # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once);
+        # carried when the macOS wheel is byte-equal to a smoked one of this version (its SHA256SUMS' sha256)
+        smoke_key = self.macos_artifacts()
+        entry, why = self.carried("smoke:macos", smoke_key, "smoke-macos")
+        if entry:
+            smoke_line = "macOS wheel's smoke %s" % why
+        else:
+            modes = (self.args.modes or "identical,fast").split(",")
+            cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
+                   "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical",
+                   "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
+            if "fast" in modes:
+                cmd += ["--import-column", "mojolearn_core_metal_fast"]
+            run(cmd, self.rel / "logs" / "smoke-macos.log", cwd=self.repo)
+            self.carry_put("smoke:macos", smoke_key)
+            smoke_line = "macOS wheel installed and smoked (%s; %s)" % (out, why)
+        return "%s; %s; %s" % (column_line, smoke_line, self.release_brew())
+
+    def metal_column(self, out, lib):
+        """THE APPLE COLUMN run over the bytes the macOS wheel ships; kept (keep_report, keep_record) and, green, put in
+        THE CARRY under the column's key. Returns the column's directory; FAILS when the column is red."""
         shipped_lib = out / "shipped-lib"
         if shipped_lib.exists():
             shutil.rmtree(shipped_lib)
         run([PY, "tools/release_core_columns.py", "unpack", "--wheels", self.dist("macos"), "--out", shipped_lib],
-            self.rel / "logs" / "smoke-macos-unpack.log")
+            self.rel / "logs" / "smoke-macos-unpack.log", cwd=self.repo)
         shipped = self.library_sha(CC.library("metal"))
         got = shipped_lib / lib.name
         if not got.is_file() or (shipped and sha256(got) != shipped):
@@ -1190,23 +1228,19 @@ class Release:
         reuse = []   # (2026-12-18) the shipped bytes carry no keys: no unit is taken from a prior record
         rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
                   "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, *reuse, column],
-                 self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False)
+                 self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False,
+                 cwd=self.repo)
         if rc != 0:
             raise Failed("the Apple column (tools/ops/core_verify_column.sh --target metal) exited %d: %s" % (
                 rc, column / "SUMMARY.txt"))
         CHANGED.store(column, "metal")   # this Mac's record of the column, for its next run
         self.keep_report("metal", column / "core-verify.json")
         self.keep_record("metal", column / "column.record.json.gz")
-        # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once)
-        modes = (self.args.modes or "identical,fast").split(",")
-        cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
-               "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical",
-               "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
-        if "fast" in modes:
-            cmd += ["--import-column", "mojolearn_core_metal_fast"]
-        run(cmd, self.rel / "logs" / "smoke-macos.log")
-        return "Apple column verified (%s); macOS wheel installed and smoked (%s); %s" % (column, out,
-                                                                                         self.release_brew())
+        # (an OWED lane is no green column: the admission holds it; never carried)
+        if not CC.held_lanes(json.loads((column / "core-verify.json").read_text())):
+            self.carry_put("column:metal", self.column_key("metal"), report=column / "core-verify.json",
+                           record=column / "column.record.json.gz")
+        return column
 
     def macos_artifacts(self):
         """The sha256 of the release's dist/macos/SHA256SUMS (the macOS wheel build-macos packed), "" before it exists:
@@ -1226,16 +1260,16 @@ class Release:
         if not want or not (native / "NATIVE-SHA256SUMS").is_file():
             raise Failed("the brew install check needs the macOS wheel and its native archive (build-macos): %s, %s"
                          % (self.dist("macos") / "SHA256SUMS", native / "NATIVE-SHA256SUMS"))
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Failed("the checkout is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
-                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        if self.repo_git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout %s is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
+                self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
         run_dir = self.rel / "brew-check"
         if run_dir.exists():
             shutil.rmtree(run_dir)
         rc = run(["bash", "tools/ops/install_checks.sh", "brew"], self.rel / "logs" / "brew-check.log",
                  env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(run_dir), INSTALL_DIST=str(self.dist("macos")),
                           INSTALL_NATIVE=str(native), INSTALL_PYTHON=PY,
-                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False)
+                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False, cwd=self.repo)
         summary = run_dir / "SUMMARY.md"
         lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
         if rc != 0:
@@ -1256,7 +1290,7 @@ class Release:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
                          "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
-        rc, written = VT.write_brew(ROOT, run_dir, job="laptop")
+        rc, written = VT.write_brew(self.repo, run_dir, job="laptop")
         if rc != 0:
             raise Failed("the brew row (%s): %s" % (run_dir, written))
         return "brew install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
