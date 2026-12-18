@@ -23,8 +23,14 @@
 #       fetches the pass's results, prints its SUMMARY line 3 (`checks: N passed: N failed: N missing: N reused: N`) and
 #       REPORT.txt's head (the first assertion line of each failing test: tools/ops/native_checks_report.py first_error),
 #       then `tools/nvidia_central.sh evidence --run <results>`: the rows go into the Mac's copy of the fast column's table
-#       (staged with the next NVIDIA submit) and, only when every row is green, into docs/tests/latest/
-#       verdicts-<target>_fast.tsv of this checkout, which the orchestrator commits with the freeze
+#       (staged with the next gate submit: NVIDIA by nvidia_central.sh, AMD by tools/release_capi.py
+#       stage_amd_fast_seed) and, only when every row is green, into docs/tests/latest/verdicts-<target>_fast.tsv of this
+#       checkout. (lane w505) That table is never the gate's own: tools/release_capi.py counts only the table its gate
+#       wrote or carried (fast_owed), so the gate's fast part runs, carrying the pass's rows by key ("reused: N") when
+#       the release build's library store keys are the pass's (fast_carry_ok)
+#
+# THE RELEASE runs this itself (lane w505): `pixi run release <v> --fast-pass` (its fast-pass step, before freeze-commit)
+# submits both vendors with the release run's own CPU job (--cpu-tag) and reads them; by hand only outside a release.
 #
 # WHAT IT IS NOT: not the release's verification. No identical verify, no installed-wheel smoke, no linked languages; it
 # writes no verify column and no admit row (native_checks_gpu_job.sh writes only the fast column's evidence rows). The
@@ -43,7 +49,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 die() { echo "fast_pass: $*" >&2; exit 1; }
 say() { echo "fast_pass: $*"; }
-usage() { sed -n 10,27p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n 10,34p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 PERSIST_HOME=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}
 PASS_HOME=${MOJOLEARN_FAST_PASS_HOME:-$HOME/mojolearn-evidence/fast-pass}
 NVC_HOME=${MOJOLEARN_NVC_HOME:-$HOME/mojolearn-evidence/nvidia_central}
