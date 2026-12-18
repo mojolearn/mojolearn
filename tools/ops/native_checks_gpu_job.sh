@@ -25,9 +25,10 @@
 #   NC_FAST_LIST=<file>   the cover those programs were built for, in place of one computed here
 # Each check asserts its own values; nothing is compared with another vendor. On a Mac it builds for Metal.
 # THE PRE-FREEZE GPU PASS (lane w503, 2026-12-18; tools/ops/fast_pass.sh, orchestrator only) runs exactly this part with
-# the programs a CPU check job compiled for a commit (its fast-checks/fast-checks-<target>.tar.gz, staged on this box) and
-# NC_LINK_BUILD_LIB=1: the target's fast library and the CPU column's beside it are assembled here from the unit store
-# by key (native_testsuite.sh place: link_prepare), as that CPU job stored them. Same runner limits (THE DEVICE'S SHARE OF
+# the programs a CPU check job compiled for a commit (its fast-checks/fast-checks-<target>.tar.gz, staged on this box)
+# beside that job's library directory (fast-checks/fast-lib-<target>.tar.gz: the CPU box's bytes of the target's fast
+# library and the CPU library, staged as MOJOLEARN_LIB_DIR with NC_LINK_BUILD_LIB=0 and NC_TS_LIB_COMMIT, as the gate
+# stages the wheel's; nothing is assembled or built here, audit w503a). Same runner limits (THE DEVICE'S SHARE OF
 # K) and rerun-alone rule, same REPORT.txt; no identical verify, no smoke, no linked languages; no verify column and no
 # admit row is written. Its rows land in the fast column's table on this machine and, through `tools/nvidia_central.sh
 # evidence` (fast_pass.sh read), in the Mac's copy and docs/tests/latest/verdicts-<target>_fast.tsv: the release gate's
@@ -331,9 +332,7 @@ if [ "$nrun" -gt 0 ]; then
     # libraries are built only when one of them needs them (native_testsuite.sh link_prepare)
     if [ -n "${NC_PROGRAMS:-}" ]; then   # (header) compiled on the CPU box: a check with no program there reads red
         BIN_DIR=$NC_PROGRAMS
-        # (NC_LINK_BUILD_LIB=1, THE PRE-FREEZE GPU PASS: the column's library assembled first from the unit store when
-        # it is not there; the gate gives its candidate's and 0)
-        bash tools/ops/native_testsuite.sh place gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
+        bash tools/ops/native_testsuite.sh place gpu "$BIN_DIR" > "$RES/logs/build-gpu.log" 2>&1
         brc=$?
         say "$(tail -n 1 "$RES/logs/build-gpu.log")"
     else
