@@ -323,7 +323,8 @@ OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
 #: write when core/member_abi.mojo does not declare its MEMBER_ word yet (W2-CORE adds them; `dtype_code`)
 DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "text": 5, "F16": 6, "BF16": 7, "U32": 9,
-               "I8": 10, "C64": 11, "C128": 12, "ESTIMATOR": 13, "NONE": 14, "DATETIME_NS": 15}
+               "I8": 10, "C64": 11, "C128": 12, "ESTIMATOR": 13, "NONE": 14, "DATETIME_NS": 15,
+               "I16": 17, "U16": 18}  # (lane w484: a verify lane's int16 / uint16 labels array; MEMBER_I16 / _U16)
 
 
 def dtype_code(abi, name):

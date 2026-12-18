@@ -4419,6 +4419,16 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
     var block = _CBlock()
     for k in range(len(arrays)):  # small-loop(the lane's arrays)
         block.keys.append(arrays[k].key.copy())
+        if arrays[k].dtype == VERIFY_ARRAY_CSR:
+            # lane w484 (F): a CSR array of a function lane, handed as the C caller hands one (its twelve-word
+            # descriptor over the lane's bytes in place, the dtype word MEMBER_LAYOUT_SPARSE, rank 2 with its
+            # [rows, cols]), as `_declared_block` hands a method's; was passed with the dtype word -9
+            block.descs.append(_csr_words(arrays[k]))
+            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
+            block.ranks.append(Int64(2))
+            block.shapes.append(Int(arrays[k].shape.unsafe_ptr()))
+            block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            continue
         block.ptrs.append(Int(arrays[k].bytes.unsafe_ptr()))
         block.ranks.append(Int64(len(arrays[k].shape)))
         block.shapes.append(Int(arrays[k].shape.unsafe_ptr()) if len(arrays[k].shape) > 0 else 0)
