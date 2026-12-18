@@ -2296,8 +2296,9 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None, l
     that sha256, "" refused as not named. NATIVE (THE MLTBX ROW): None leaves it out (build-linux: the toolbox
     is made later, from the candidate); a string (the publish gate) also wants the toolbox's row, of the native
     archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. LINKED (THE LINKED ROWS): the vendors
-    whose rows are wanted, of ARTIFACTS (none at build-linux; a gate step its own; the publish gate LINKED_VENDORS). LANGUAGES False: the languages' own rows are not asked for (a gate step's question). No
-    ARTIFACTS ("") checks nothing and says so."""
+    whose rows are wanted, of ARTIFACTS (none at build-linux; a gate step its own; the publish gate LINKED_VENDORS).
+    LANGUAGES False: the languages' own rows are not asked for (a gate step's question). No ARTIFACTS ("") checks
+    nothing and says so."""
     unnamed = []
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
         unnamed.append("install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): no "
@@ -2523,6 +2524,61 @@ def release_fast_gate(repo: Path, sha: str, columns, tier=None) -> list[str]:
         problems += [f"fast file {f} on {column}: no passed check stands for it ({CT.FAST_LIST})"
                      for f in CT.fast_gaps(tier, passed)]
     return problems
+
+
+# A FAST TABLE OF ANOTHER COMMIT (audit w501a, 2026-12-18; tools/release_capi.py THE CARRY). A fast column's table is
+# written for exactly one commit (release_fast_gate wants its head's sha to be the release's), and its programs are
+# compiled at that commit by the release's Linux build (their archive names it), so no program key spans two commits.
+# A table of an earlier freeze of the release is made the release commit's table (its head's sha moved, every row kept
+# as it ran: ran_sha, key, log; the head names `carried_from`) only when every row passed and NO FILE A FAST CHECK CAN
+# READ moved between the two commits: every file but those under FAST_NOT_READ (the documentation, the other languages'
+# adapters, the packaging, the workflows, the benchmark results) and, under tools/, every file but FAST_TOOLS (what
+# selects, builds, runs and writes the fast checks). The fast library's bytes are not seen here: tools/release_capi.py
+# offers a table only under its key, which holds the fast library set the table ran beside, and the GPU it ran on.
+FAST_NOT_READ = ("docs/", "bench/", ".github/", "r/", "julia/", "go/", "rust/", "matlab/", "lean/", "python_capi/",
+                 "packaging/", "homebrew/", "CHANGELOG.md", "README.md", "AGENTS.md", "CLAUDE.md", "tools/")
+FAST_TOOLS = ("tools/ops/check_tiers.py", "tools/ops/native_checks_gpu_job.sh", "tools/ops/native_testsuite.sh",
+              "tools/ops/native_checks_report.py", "tools/ops/verdict_table.py", "tools/ops/capi_gpu_gate_job.sh",
+              "tools/ops/capi_release_build_job.sh", "tools/ops/capi_build.sh", "tools/ops/capi_split.py",
+              "tools/ops/capi_units.json", "tools/ops/box_cores_lib.sh", "tools/ops/check_overlay.py",
+              "tools/release_core_columns.py")
+
+
+def fast_reads(path: str) -> bool:
+    """True when a fast check can read PATH (A FAST TABLE OF ANOTHER COMMIT): every file but FAST_NOT_READ's, and of
+    tools/ FAST_TOOLS."""
+    return path in FAST_TOOLS or not CT._under(path, FAST_NOT_READ)
+
+
+def carry_fast_table(repo: Path, sha: str, column: str, ran: str) -> str:
+    """A FAST TABLE OF ANOTHER COMMIT: the table of COLUMN (a fast column) in REPO's evidence table, written for RAN,
+    rewritten for SHA when every row passed and no file a fast check reads moved from RAN to SHA (git: both commits'
+    files); "" when it is (or already was) SHA's table, else why not (nothing is written)."""
+    if not column.endswith("_fast"):
+        return f"{column} is not a fast column"
+    dest = Path(repo) / LATEST
+    head, rows = read_table(dest, column_table(column))
+    if head.get("format") != FORMAT or not rows:
+        return f"no table of {column} ({LATEST}/{column_table(column)})"
+    if head.get("sha") == sha:
+        return ""
+    if not ran or head.get("sha") != ran:
+        return f"the table is of {head.get('sha', '?')[:12]}, not the carried run's {ran[:12] or '?'}"
+    red = [n for (_k, n), row in sorted(rows.items()) if row["verdict"] != "passed"]
+    if red:
+        return f"{len(red)} rows are not passed ({', '.join(red[:3])})"
+    try:
+        then, now = tree_blobs(Path(repo), ran), tree_blobs(Path(repo), sha)
+    except (subprocess.CalledProcessError, OSError) as e:
+        return f"the two commits' files cannot be read ({str(e)[:80]})"
+    if not then or not now:
+        return "a commit holds no files"
+    moved = sorted(p for p in set(then) | set(now) if fast_reads(p) and then.get(p) != now.get(p))
+    if moved:
+        return f"{len(moved)} files a fast check reads moved since {ran[:12]} ({', '.join(moved[:3])})"
+    words = {k: v for k, v in head.items() if k not in ("format", "sha", "carried_from")}
+    write_table(dest, rows, column_table(column), sha=sha, **words, carried_from=ran)
+    return ""
 
 
 def cmd_gate(a) -> int:
