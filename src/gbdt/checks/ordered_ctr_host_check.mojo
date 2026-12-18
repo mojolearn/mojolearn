@@ -66,8 +66,10 @@ that a near tie turns another way (lane w494: the 26f7ee572c gate's RMSE case
 took the prior-0 Borders column of a where the host took the prior-0.5 one,
 two columns of the same ordered counts; `_same_model_fast` shows why that is a
 tie, lane w494a) is a legitimate `fast` answer: from the first record whose
-structure moved, both models must be well formed with the same trees and
-depths, and the device's loss curves (learn, and held-out where the case has
+structure moved, both models must be well formed with the same tree count,
+depths from that tree on within 1..OH_DEPTH (lane w497: after a move a level's
+best split may repeat one of the tree's splits on one side only, which ends
+that tree there on both trainers), and the device's loss curves (learn, and held-out where the case has
 an eval set) less than one tree behind the host's at every tree beyond the
 fold bound (`_same_losses`: a device one whole tree behind fails); every
 record before it stays compared field for field. The device-only checks (a CTR
@@ -319,22 +321,148 @@ def _tree_of(fields: List[String]) raises -> Int:
     return 0
 
 
-def _model_shape(text: String, what: String, arm: String) raises -> List[String]:
-    """The `trees` header and every `tree <t> depth <d> dim <k> weights <w>` record of `text`, after every float
-    word of every record has parsed as a `<decimal>/<hex>` token (the model is well formed)."""
-    var shape = List[String]()
+#: Words per tree in `_model_trees`: t, depth, dim, weights.
+comptime _TREE_WORDS = 4
+
+
+def _tree_closes(
+    trees: List[Int], splits: Int, leaves: Int, weights: Int, what: String, arm: String
+) raises:
+    """The last tree of `trees` holds the records its `tree` record declares: `depth` split records, `dim << depth`
+    leaf records, and `1 << depth` weight records when `weights` is 1 (none when 0; gbdt/models/model_text.mojo
+    `model_text`)."""
+    var at = len(trees) - _TREE_WORDS
+    var depth = trees[at + 1]
+    var dim = trees[at + 2]
+    var n_weights = (1 << depth) if trees[at + 3] == 1 else 0
+    _need(
+        splits == depth and leaves == dim * (1 << depth) and weights == n_weights,
+        what + " (fast): the " + arm + " text's tree " + String(trees[at]) + " declares depth " + String(depth)
+        + " dim " + String(dim) + " weights " + String(trees[at + 3]) + " and holds " + String(splits)
+        + " split, " + String(leaves) + " leaf and " + String(weights) + " weight records",
+    )
+
+
+def _model_trees(text: String, what: String, arm: String) raises -> List[Int]:
+    """`text` as a well formed model: every float word of every record parses as a `<decimal>/<hex>` token, the
+    `tree <t> depth <d> dim <k> weights <w>` records run t = 0, 1, ... and their count is the `trees` header, each
+    depth is 0..16 (the loader's bound), and each tree holds the split (levels 0..d-1 in order), leaf and weight
+    records it declares (`_tree_closes`). Returns (t, depth, dim, weights) per tree, `_TREE_WORDS` words each.
+    The record forms are the writer's (gbdt/models/model_text.mojo `model_text`: `tree`, then `split <t> <level>
+    <feature> <bin>` with an optional trailing `split_type take_bin`, `leaf <t> <i> <tok>` for i < dim << depth,
+    `weight <t> <i> <tok>` for i < 1 << depth when weights is 1, then the `loss` records); from the first `tree`
+    record on, a line of any other kind or a comment, an `ntree`/`node` record (this check's models are oblivious), a second
+    `trees` header or a blank line among the trees other than the text's last fails (lane w497a: nothing is skipped silently)."""
+    var trees = List[Int]()
+    var header = -1
+    var splits = 0
+    var leaves = 0
+    var weights = 0
+    var in_losses = False
     var lines = _pieces(text, String("\n"))
     for i in range(len(lines)):  # small-loop(model text lines)
         if lines[i].startswith("#"):
+            _need(
+                len(trees) == 0,
+                what + " (fast): the " + arm + " text has a comment line " + String(i + 1) + " among its trees",
+            )
+            continue
+        if len(lines[i]) == 0:
+            _need(
+                i == len(lines) - 1 or len(trees) == 0,
+                what + " (fast): the " + arm + " text has a blank line " + String(i + 1) + " among its trees",
+            )
             continue
         var fields = _pieces(lines[i], String(" "))
         for j in range(len(fields)):  # small-loop(record fields)
             if fields[j].find("/") >= 0:
                 _ = _float_token(fields[j])
-        if lines[i].startswith("trees ") or lines[i].startswith("tree "):
-            shape.append(lines[i])
-    _need(len(shape) > 0, what + " (fast): the " + arm + " text carries no trees header")
-    return shape^
+        var kind = fields[0].copy()
+        _need(
+            not (kind == "ntree" or kind == "node"),
+            what + " (fast): the " + arm + " text holds a non-symmetric record '" + lines[i] + "'",
+        )
+        if in_losses:
+            _need(
+                kind == "loss",
+                what + " (fast): the " + arm + " text's record '" + lines[i] + "' follows its loss records",
+            )
+        if kind == "trees":
+            _need(
+                len(fields) == 2 and header < 0 and len(trees) == 0,
+                what + " (fast): the " + arm + " text's trees header is '" + lines[i] + "' (one, before the trees)",
+            )
+            header = Int(fields[1])
+        elif kind == "tree":
+            _need(
+                len(fields) == 8 and fields[2] == "depth" and fields[4] == "dim" and fields[6] == "weights",
+                what + " (fast): the " + arm + " text's tree record is '" + lines[i] + "'",
+            )
+            if len(trees) > 0:
+                _tree_closes(trees, splits, leaves, weights, what, arm)
+            var t = Int(fields[1])
+            var depth = Int(fields[3])
+            var dim = Int(fields[5])
+            var has_weights = Int(fields[7])
+            _need(
+                t == len(trees) // _TREE_WORDS and depth >= 0 and depth <= 16 and dim >= 1
+                and (has_weights == 0 or has_weights == 1),
+                what + " (fast): the " + arm + " text's tree record '" + lines[i] + "' is out of order, or its depth"
+                + " is out of 0..16, its dim below 1 or its weights flag not 0 or 1",
+            )
+            trees.append(t)
+            trees.append(depth)
+            trees.append(dim)
+            trees.append(has_weights)
+            splits = 0
+            leaves = 0
+            weights = 0
+        elif kind == "split" or kind == "leaf" or kind == "weight":
+            var arity = len(fields) == 4
+            if kind == "split":
+                arity = len(fields) == 5 or (
+                    len(fields) == 7 and fields[5] == "split_type" and fields[6] == "take_bin"
+                )
+            _need(
+                arity and len(trees) > 0 and Int(fields[1]) == trees[len(trees) - _TREE_WORDS],
+                what + " (fast): the " + arm + " text's record '" + lines[i] + "' is malformed or not inside its tree",
+            )
+            # the record's index: the level of a split, the flat leaf index of a leaf or weight, written in order
+            var index = Int(fields[2])
+            if kind == "split":
+                _need(
+                    index == splits,
+                    what + " (fast): the " + arm + " text's split record '" + lines[i] + "' is out of level order",
+                )
+                splits += 1
+            elif kind == "leaf":
+                _need(
+                    index == leaves,
+                    what + " (fast): the " + arm + " text's leaf record '" + lines[i] + "' is out of leaf order",
+                )
+                leaves += 1
+            else:
+                _need(
+                    index == weights,
+                    what + " (fast): the " + arm + " text's weight record '" + lines[i] + "' is out of leaf order",
+                )
+                weights += 1
+        elif kind == "loss":
+            in_losses = True
+        else:
+            _need(
+                len(trees) == 0,
+                what + " (fast): the " + arm + " text's record '" + lines[i] + "' is not a tree, split, leaf,"
+                + " weight or loss record and stands among the trees",
+            )
+    if len(trees) > 0:
+        _tree_closes(trees, splits, leaves, weights, what, arm)
+    _need(
+        header >= 0 and header == len(trees) // _TREE_WORDS,
+        what + " (fast): the " + arm + " text's trees header says " + String(header) + " and it holds "
+        + String(len(trees) // _TREE_WORDS) + " tree records",
+    )
+    return trees^
 
 
 def _same_model_fast(device: String, host: String, what: String) raises -> Int:
@@ -386,10 +514,33 @@ def _same_model_fast(device: String, host: String, what: String) raises -> Int:
     splits route the search rows alike, an exact tie broken by the order of the score's sums (the host sums column
     0's bins 0..9 and column 1's bins 0..11, the same rows in other groupings). So this is not a product defect in the
     device's RMSE path; under `identical` the fold order is fixed and the tie breaks the same way on every column;
-    under `fast` either answer is correct. From the first record whose structure moved, the texts are judged as two
-    well formed models (every float word parses; the same `trees` header and the same tree, depth and dim records) and
-    the caller judges their quality by the loss curves (`_same_losses`: less than one tree behind at every tree);
-    every record before it stays compared as above."""
+    under `fast` either answer is correct.
+
+    WHY A LATER TREE MAY BE SHALLOWER (lane w497, the 52e3809cde gate: RMSE, four permutations, NVIDIA moved at tree 1
+    as above, then device `tree 4 depth 3` against the host's `tree 4 depth 4`). Neither trainer has a gain threshold:
+    a tree stops growing before `max_depth` only when a level's best split is one the tree already holds (CatBoost's
+    `structure.HasSplit(bestSplit)`: the level found nothing that scores better than the partition it has), or, with
+    feature combinations, when the winner is a candidate slot that holds no column (every row in bin 0: no split).
+    Host: gbdt/host/gbdt_oracle_ordered.mojo:1553-1558 (the repeat) and :1564-1566 (the empty slot). Device (the
+    doc-parallel searcher Ordered boosting runs): gbdt/methods/kernel/tree_gate_walk.mojo:88-95 (the repeat, the
+    blind loop's gate walk; integer compares of (feature, bin), the same walk on every column) and
+    gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo:1324-1326 and :1336-1339 (the level driver's
+    repeat and empty slot). The same rule on both sides, decided on integers, so before any move the depths agree and
+    are compared exactly. After a move the two models are different models: their gradients differ, so a later
+    level's best split may be a repeat on one side and a new split on the other, and their later trees may differ in
+    depth. Level 0 can do neither (the structure is empty and a tree's candidate slots are minted only after its first
+    level), so every depth from the moved tree on lies in 1..OH_DEPTH. A device whose trees from the move on are ALL
+    stumps where the host grew deeper ones fails here (a level-1 repeat means no second split beats the root's
+    partition: once is possible, every tree is a defect); a device that loses levels more quietly falls behind on the
+    loss curve, which the caller judges.
+
+    From the first record whose structure moved, the texts are judged as two well formed models (`_model_trees`: every
+    float word parses; the same `trees` header; every tree holds the split, leaf and weight records its `tree` record
+    declares; the same dim and weights flag per tree; depths as above) and the caller judges their quality by the loss
+    curves (`_same_losses`: less than one tree behind at every tree); every record before it stays compared as
+    above. Every record after the move may differ: the trees' splits, leaf counts and leaf values, and every record
+    written before the trees that the chosen splits decide (a combination, its table and border list, the feature
+    count of a tree-CTR model: those moves put the move at tree 0)."""
     var dl = _pieces(device, String("\n"))
     var hl = _pieces(host, String("\n"))
     var leaf_scale = 0.0
@@ -440,17 +591,50 @@ def _same_model_fast(device: String, host: String, what: String) raises -> Int:
     if moved_line < 0:
         print("  " + what + " (fast): the same model; " + String(moved) + " float words within their bounds")
         return -1
-    var ds = _model_shape(device, what, String("device"))
-    var hs = _model_shape(host, what, String("host"))
+    var ds = _model_trees(device, what, String("device"))
+    var hs = _model_trees(host, what, String("host"))
     _need(
         len(ds) == len(hs),
-        what + " (fast): the device text has " + String(len(ds)) + " tree records and the host text " + String(len(hs)),
+        what + " (fast): the device text has " + String(len(ds) // _TREE_WORDS) + " trees and the host text "
+        + String(len(hs) // _TREE_WORDS),
     )
-    for k in range(len(hs)):  # small-loop(tree records)
+    # depths (lane w497, "WHY A LATER TREE MAY BE SHALLOWER" above): exact before the move; from the moved tree on,
+    # 1..OH_DEPTH on both sides, and not every device tree a stump where the host grew deeper ones
+    var after = 0
+    var device_stumps = 0
+    var host_deeper = False
+    for k in range(len(hs) // _TREE_WORDS):  # small-loop(trees)
+        var at = k * _TREE_WORDS
+        var dd = ds[at + 1]
+        var hd = hs[at + 1]
+        var d_rec = "tree " + String(k) + " depth " + String(dd) + " dim " + String(ds[at + 2]) + " weights " + String(ds[at + 3])
+        var h_rec = "tree " + String(k) + " depth " + String(hd) + " dim " + String(hs[at + 2]) + " weights " + String(hs[at + 3])
         _need(
-            ds[k] == hs[k],
-            what + " (fast): the models' trees differ in count or depth: device '" + ds[k] + "', host '" + hs[k] + "'",
+            ds[at + 2] == hs[at + 2] and ds[at + 3] == hs[at + 3],
+            what + " (fast): the models' trees differ in dim or weights: device '" + d_rec + "', host '" + h_rec + "'",
         )
+        if k < moved_at:
+            _need(
+                dd == hd,
+                what + " (fast): the models' trees differ in depth before the move (tree " + String(moved_at)
+                + "): device '" + d_rec + "', host '" + h_rec + "'",
+            )
+        else:
+            _need(
+                dd >= 1 and dd <= OH_DEPTH and hd >= 1 and hd <= OH_DEPTH,
+                what + " (fast): a tree's depth is outside 1.." + String(OH_DEPTH) + " after the move (tree "
+                + String(moved_at) + "): device '" + d_rec + "', host '" + h_rec + "'",
+            )
+            after += 1
+            if dd == 1:
+                device_stumps += 1
+            if hd > 1:
+                host_deeper = True
+    _need(
+        not (after >= 2 and device_stumps == after and host_deeper),
+        what + " (fast): every device tree from the move (tree " + String(moved_at) + ") on is a stump ("
+        + String(after) + " trees) where the host grew deeper ones",
+    )
     var d_line = String("<end>")
     if moved_line < len(dl):
         d_line = dl[moved_line].copy()
@@ -517,7 +701,12 @@ def _same_losses(
     # do not widen it. A device ONE WHOLE TREE BEHIND at every tree (device[t] = host[t - 1]) has device[t] - host[t]
     # = d_t and FAILS; so does a curve that stops improving, a wrong statistic, prior or missing term paid on every
     # tree, and a NaN or inf loss (every comparison is written so that NaN fails). Before the move the bound is
-    # two-sided, as before.
+    # two-sided, as before. A later tree one level shallower than the host's (lane w497: a level whose best split
+    # repeats one of the tree's, `_same_model_fast` "WHY A LATER TREE MAY BE SHALLOWER") costs at most what that
+    # level would have gained, a part of the tree's progress d_t, since a repeat is chosen only when no new split
+    # scores better; the trees after it fit the residual the missing level left as part of the remaining loss, which
+    # each tree reduces by about the same fraction that sets d_t, so the deficit and d_t shrink together and the
+    # bound is not tightened or widened for it. A device that drops levels on tree after tree falls behind and fails.
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         _need(len(host) > 0, what + " (fast): the host curve is empty, nothing to judge the device by")
     for t in range(len(device)):
