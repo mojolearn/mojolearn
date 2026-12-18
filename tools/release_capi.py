@@ -1266,7 +1266,22 @@ class Release:
             env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
         if not st.get("tag"):
             if vendor == "nvidia":
-                run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, ROOT], logs / "gate-nvidia-sync.log", env=self.orch)
+                # EXACTLY THE FROZEN COMMIT (lane w492, 2026-12-18): a clean worktree of self.commit is synced, never
+                # this checkout. By this step the checkout's docs/tests/latest/ is rewritten (the evidence table is
+                # written after the freeze, by design), so syncing ROOT shipped a dirty tree and the pod's jobs refused
+                # it (tools/ops/tree_commit.sh sync_state_ok); the 0.9.1 gate needed it done by hand. As the AMD side
+                # (`do_amd_steward.sh update <commit>`), the box gets the commit's bytes and nothing else, and no job
+                # is told to accept a dirty sync (BOX_EXPECT_DIRTY_SYNC is never set here).
+                tree = self.rel / "gate-nvidia-tree"
+                if tree.exists():
+                    git("worktree", "remove", "--force", str(tree), check=False)
+                    shutil.rmtree(tree, ignore_errors=True)
+                git("worktree", "add", "--detach", str(tree), self.commit)
+                try:
+                    run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, tree], logs / "gate-nvidia-sync.log",
+                        env=self.orch)
+                finally:
+                    git("worktree", "remove", "--force", str(tree), check=False)
                 cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
                 for e in env:
                     cmd += ["--env", e]
