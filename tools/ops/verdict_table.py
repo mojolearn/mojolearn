@@ -2278,9 +2278,10 @@ INSTALL_HOW = ("the release's Linux build runs them (tools/ops/install_checks.sh
                "tools/release_capi.py build-linux writes them (python3 tools/ops/verdict_table.py install --run "
                "<the build's install-checks/>); the brew row: tools/release_capi.py smoke-macos on the Mac "
                "(install_checks.sh brew, then python3 tools/ops/verdict_table.py brew --run <its install-checks/>)")
-MLTBX_HOW = ("after the candidate: gh workflow run matlab-toolbox.yml --ref <candidate tag> -f tag=<candidate tag>, "
-             "then gh run download <run id> -n mltbx-result -D <dir> and python3 tools/ops/verdict_table.py install "
-             "--unit mltbx --run <dir> --job gh-<run id> (docs/release/MATLAB.md)")
+MLTBX_HOW = ("after the candidate: tools/release_capi.py toolbox dispatches matlab-toolbox.yml on the candidate tag and "
+             "writes it from the run's mltbx-result (by hand: gh run download <run id> -n mltbx-result -D <dir> and "
+             "python3 tools/ops/verdict_table.py install --unit mltbx --run <dir> --job gh-<run id>; "
+             "docs/release/MATLAB.md)")
 LINKED_HOW = ("tools/release_capi.py %s runs them on the GPU and writes them (python3 tools/ops/verdict_table.py install "
               "--unit %s --run <the job's install-linked/>)")
 

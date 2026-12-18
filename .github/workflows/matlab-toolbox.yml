@@ -57,9 +57,10 @@ name: MATLAB toolbox
 #
 # MANUAL ONLY (no push, no schedule: light-checks.yml refuses them), reports and gates nothing on pushes. Dispatched on
 # the release's tag, once the candidate prerelease holds the native archives (tools/release_capi.py candidate):
-#   gh workflow run matlab-toolbox.yml --ref <tag> -f tag=<tag>
+#   gh workflow run matlab-toolbox.yml --ref <tag> -f tag=<tag> -f token=<word>   (tools/release_capi.py toolbox does it)
 # A TRIAL from a branch (this workflow and the branch's MATLAB files over an existing candidate's native archives):
-#   gh workflow run matlab-toolbox.yml --ref <branch> -f tag=<candidate tag> -f trial=true
+#   gh workflow run matlab-toolbox.yml --ref <branch> -f tag=<candidate tag> -f trial=true -f token=<word>
+# (the optional token ends the run-name, so the dispatcher finds its own run: tools/release_rehearsal.py matlab-trial)
 # skips only the check that the ref is the tag; its result is the artifact mltbx-trial-result with a `trial` file, which
 # verdict_table.py refuses, and the publish step takes the toolbox only from a run on the gate tag (head_branch), so a
 # trial never makes or feeds the publish gate's row. The MEX is built against the archive's header (its schema hash is
@@ -88,8 +89,13 @@ on:
         required: false
         type: boolean
         default: false
+      token:
+        description: "a word the dispatcher chooses (letters and digits) and finds its own run by: it ends the run-name (tools/release_capi.py toolbox, tools/release_rehearsal.py matlab-trial); it changes nothing the run does"
+        required: false
+        default: ""
 
-run-name: "matlab-toolbox ${{ inputs.trial && 'TRIAL ' || '' }}${{ inputs.tag }} ${{ inputs.matlab_release }}"
+# (lane w505) the dispatcher's token last, so `gh run list` finds exactly the run it dispatched
+run-name: "matlab-toolbox ${{ inputs.trial && 'TRIAL ' || '' }}${{ inputs.tag }} ${{ inputs.matlab_release }}${{ inputs.token && format(' {0}', inputs.token) || '' }}"
 
 permissions:
   contents: read

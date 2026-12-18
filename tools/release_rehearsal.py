@@ -442,7 +442,8 @@ def workflow_inputs():
         "release-provenance.yml": {"publish", "candidate_tag", "manifest_sha256"},
         "published-check.yml": {"version", "candidate_tag"},
         VS.WORKFLOW: smoke,
-        "matlab-toolbox.yml": {"tag", "trial"},
+        # (lane w505) token: the dispatcher's word at the end of the run-name (the release's toolbox step and the trial)
+        "matlab-toolbox.yml": {"tag", "trial", "token"},
         "apple-release-build.yml": {"commit"},
     }
 
@@ -925,8 +926,12 @@ def u_matlab(ctx, log, poll=60, limit=4 * 3600):
     if not actor:
         raise Red("gh api user named no login (the trial is found by the user who dispatched it)")
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=30)
+    # (lane w505, w502a's NEED) a token of this dispatch at the end of the run-name (matlab-toolbox.yml `token`): the
+    # trial is found by it, not by user and time alone
+    import secrets
+    token = secrets.token_hex(6)
     rc, text = sh(["gh", "workflow", "run", "matlab-toolbox.yml", "--repo", RC.REPO, "--ref", branch,
-                   "-f", "tag=" + tag, "-f", "trial=true"], log)
+                   "-f", "tag=" + tag, "-f", "trial=true", "-f", "token=" + token], log)
     if rc != 0:
         raise Red("not dispatched: %s" % tail(text))
     run_id, start, reruns, want_attempt = None, time.time(), 0, 1
@@ -934,7 +939,7 @@ def u_matlab(ctx, log, poll=60, limit=4 * 3600):
         runs = gh_json(["run", "list", "--repo", RC.REPO, "--workflow", "matlab-toolbox.yml", "--branch", branch,
                         "--event", "workflow_dispatch", "--user", actor, "--limit", "20",
                         "--json", "databaseId,createdAt,displayTitle"], log) or []
-        run_id = find_trial(runs, tag, since)
+        run_id = find_trial(runs, tag, since, token)
         if run_id is None:
             if time.time() - start > 600:
                 raise Red("the dispatched trial never appeared in the run list")
@@ -981,12 +986,14 @@ def u_matlab(ctx, log, poll=60, limit=4 * 3600):
             if view.get("conclusion") == "success" else ""))
 
 
-def find_trial(runs, tag, since):
+def find_trial(runs, tag, since, token=""):
     """THE TRIAL THIS DISPATCH MADE among `gh run list`'s RUNS (already this branch's, workflow_dispatch, this gh
-    user's): run-name `matlab-toolbox TRIAL <TAG> [<matlab release>]` (matlab-toolbox.yml run-name), created at or after
-    SINCE (the dispatch time less 30 s for the clocks). Its databaseId, None when not listed yet; Red when two match
-    (two trials of one tag dispatched together: the rehearsal cannot tell which is its own)."""
+    user's): run-name `matlab-toolbox TRIAL <TAG> [<matlab release>] [<TOKEN>]` (matlab-toolbox.yml run-name), created
+    at or after SINCE (the dispatch time less 30 s for the clocks), and, with TOKEN (lane w505: the dispatch's own word),
+    the run-name's last word is TOKEN. Its databaseId, None when not listed yet; Red when two match (two trials of one
+    tag dispatched together: the rehearsal cannot tell which is its own)."""
     mine = [r for r in runs if (r.get("displayTitle") or "").split()[:3] == ["matlab-toolbox", "TRIAL", tag]
+            and (not token or (r.get("displayTitle") or "").split()[-1] == token)
             and dt.datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")) >= since]
     if len(mine) > 1:
         raise Red("%d matlab-toolbox TRIAL %s runs were dispatched by this user since %s (runs %s): the rehearsal cannot "

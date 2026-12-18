@@ -244,6 +244,10 @@ def test_find_trial_takes_only_this_dispatch_and_refuses_two():
     runs.append({"databaseId": 5, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s" % tag})
     with pytest.raises(RR.Red, match="2 matlab-toolbox TRIAL .* the rehearsal cannot tell which is its own"):
         RR.find_trial(runs, tag, since)
+    # (lane w505) with the dispatch's token, only the run whose run-name ends with it is its own
+    runs.append({"databaseId": 6, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s R2024b 0a1b2c" % tag})
+    assert RR.find_trial(runs, tag, since, "0a1b2c") == "6"
+    assert RR.find_trial(runs, tag, since, "ffffff") is None
 
 
 def _fake_github(monkeypatch, views, artifacts=("mltbx-trial-result", "mltbx")):
@@ -257,7 +261,13 @@ def _fake_github(monkeypatch, views, artifacts=("mltbx-trial-result", "mltbx")):
         if argv[:2] == ["api", "user"]:
             return {"login": "me"}
         if argv[:2] == ["run", "list"]:
-            return [{"databaseId": 5, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s " % tag},
+            # (lane w505) the run-name ends with the dispatch's token (matlab-toolbox.yml `token`); an older run of the
+            # same tag by this user carries another
+            dispatch = next(c for c in calls if c[:3] == ["gh", "workflow", "run"])
+            token = dispatch[dispatch.index("-f", dispatch.index("trial=true")) + 1].split("=", 1)[1]
+            return [{"databaseId": 5, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s R2024b %s" % (
+                        tag, token)},
+                    {"databaseId": 6, "createdAt": _iso(0), "displayTitle": "matlab-toolbox TRIAL %s R2024b other1" % tag},
                     {"databaseId": 4, "createdAt": _iso(7200), "displayTitle": "matlab-toolbox TRIAL %s " % tag}]
         if argv[:2] == ["run", "view"]:
             return next(views)
@@ -293,7 +303,8 @@ def test_matlab_trial_reruns_an_idle_mac_job_and_reads_the_new_attempt(tmp_path,
     assert row["line"] == "run 5 green (attempt 2; 1 runner reruns; artifact mltbx-trial-result)"
     assert [c for c in calls if c[:2] == ["gh", "run"]] == [["gh", "run", "rerun", "5", "--failed", "--repo", RC.REPO]]
     dispatch = next(c for c in calls if c[:3] == ["gh", "workflow", "run"])
-    assert ["-f", "trial=true"] == dispatch[-2:] and dispatch[dispatch.index("--ref") + 1] == "lane/x"
+    assert ["-f", "trial=true"] == dispatch[-4:-2] and dispatch[dispatch.index("--ref") + 1] == "lane/x"
+    assert dispatch[-2] == "-f" and dispatch[-1].startswith("token=") and len(dispatch[-1]) == len("token=") + 12
     listing = next(c for c in calls if c[:2] == ["run", "list"])
     assert listing[listing.index("--user") + 1] == "me"
 

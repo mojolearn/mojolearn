@@ -1011,7 +1011,8 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     assert [p for p in problems if p.startswith("install brew:")][0].startswith(
         "install brew: the macOS release's artifacts are not named")
     assert [p for p in problems if p.startswith("install mltbx:")][0].startswith(
-        "install mltbx: no verdict in the install table: after the candidate: gh workflow run matlab-toolbox.yml")
+        "install mltbx: no verdict in the install table: after the candidate: tools/release_capi.py toolbox "
+        "dispatches matlab-toolbox.yml")
     # of other wheels than the release's: every language named                                                 (4)
     problems = VT.install_gate(repo, head, "b" * 64)
     assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
