@@ -809,6 +809,40 @@ def run_build(cmd: list[str], env: dict, plan: str, repo: Path = REPO) -> int:
 
 # ---------------------------------------------------------------- assemble
 
+#: capi_split.py build arguments that decide only WHEN and HOW MANY compiles run, never what a compile writes (lane
+#: w504, 2026-12-18; the laptop's Apple build, tools/ops/apple_release_build.sh, passes `--slot --workers 1`, the
+#: laptop rule): --slot runs each compile through tools/compile_slot.sh (a semaphore; on macOS it sets
+#: MOJOLEARN_COMPILE_JOBS=1 when unset, which is the value the key reads when unset: capi_split.KEY_ENV_DEFAULTS, so the
+#: compile and its key agree), --workers N is how many units compile at once. Each unit is still one compile of its
+#: own staged closure with the column's flags. Any other argument keeps the refusal above.
+SCHEDULE_ONLY_FLAGS = {"--slot": False, "--workers": True}
+
+
+def schedule_only(split_args: str) -> bool:
+    """Whether SPLIT_ARGS holds only SCHEDULE_ONLY_FLAGS (with a positive integer after --workers)."""
+    import shlex
+    try:
+        words = shlex.split(split_args)
+    except ValueError:
+        return False
+    i = 0
+    while i < len(words):
+        w = words[i]
+        name, eq, val = w.partition("=")
+        if name not in SCHEDULE_ONLY_FLAGS:
+            return False
+        if SCHEDULE_ONLY_FLAGS[name]:
+            if not eq:
+                i += 1
+                val = words[i] if i < len(words) else ""
+            if not val.isdigit() or int(val) < 1:
+                return False
+        elif eq:
+            return False
+        i += 1
+    return bool(words)
+
+
 def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | None = None, wanted=None,
              split_args: str = "", stores: list | None = None, keys: Keys | None = None, run=None, finish=None,
              record=None, repoint=None, prefix=(), put_all: bool = False, workers: int | None = None,
@@ -833,7 +867,7 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     env = dict(os.environ if env is None else env)
     out_dir = Path(out_dir).resolve()
     stores = stores_from_env(env) if stores is None else stores
-    if stores and split_args.strip():
+    if stores and split_args.strip() and not schedule_only(split_args):
         # audit w101a-unit-store: more capi_split.py build arguments (--flags, a --define arm through them) can change
         # what is built and are in no store key: such a build neither fetches nor puts
         say("--split-args %r: no store (its arguments are not in the store key): building as before" % split_args)

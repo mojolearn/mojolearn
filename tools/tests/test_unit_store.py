@@ -514,6 +514,29 @@ def test_more_split_arguments_use_no_store(tmp_path):
     assert not any(out.glob("libmojolearn_*"))  # nothing fetched
 
 
+def test_the_laptops_schedule_arguments_keep_the_store(tmp_path):
+    # (lane w504) tools/ops/apple_release_build.sh builds with `--slot --workers 1` (the laptop rule): those decide only
+    # when and how many compiles run, so the store is kept and they reach the build of the misses; any other argument
+    # beside them still refuses the store
+    assert us.schedule_only("--slot --workers 1") and us.schedule_only("--workers=2") and us.schedule_only("--slot")
+    for bad in ("", "--workers 0", "--workers", "--workers x", "--slot=1", "--slot --flags=-D X=1",
+                "--slot --units alpha", "--reserve-gib 4", "'unclosed"):
+        assert not us.schedule_only(bad), bad
+    store = us.DirStore(tmp_path / "store")
+    keys = _keys()
+    _assemble(tmp_path / "a", [store], keys)
+    shutil.rmtree(store.home(keys.key["beta"], keys.fields["beta"]))
+    rc, build, _ = _assemble(tmp_path / "b", [store], keys, split_args="--slot --workers 1")
+    assert rc == 0 and [plan for _cmd, plan in build.calls] == ["beta"]
+    cmd = build.calls[0][0]
+    assert cmd[cmd.index("--split-args") + 1] == "--units beta --slot --workers 1"
+    calls = []
+    run = lambda cmd, env, plan: calls.append((cmd, plan)) or 0  # noqa: E731
+    out = tmp_path / "c"
+    us.assemble(TARGET, MODE, out, stores=[store], keys=keys, run=run, split_args="--slot --workers 1 --flags=-D X=1")
+    assert [plan for _c, plan in calls] == ["all"] and not any(out.glob("libmojolearn_*"))
+
+
 def test_the_put_command_is_gone_and_the_build_step_puts():
     # (2026-12-16: no job called `unit_store.py put` any more; `assemble` puts what it compiled, check_tiers.py lib
     # calls the function)

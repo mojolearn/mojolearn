@@ -59,6 +59,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import release_changed as RC  # noqa: E402  (THE ONE DECISION of what changed: the priors and the column records)
+import column_records as CR  # noqa: E402  (the priors with the records of this version in R2; the store and the put)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: a fast set's archive is unpacked into its members)
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
@@ -471,17 +472,23 @@ def job(argv):
             lines.append("%s: lib%s.so %s" % (c, name, "missing" if have is None else "is not columns.json's bytes"))
         else:
             # THE CHANGED-ONLY COLUMN (lane changed-only, 2026-12-10): the priors are this box's own records of the
-            # column and the last recorded release's (tools/release_changed.py prior_records); each unit UNCHANGED
-            # against one of them is taken, the others run. --record-all (CORE_RECORD_ALL=1) passes none
-            priors = [] if args.record_all else RC.prior_records(c)
+            # column, the records of this version earlier boxes put in R2 (lane w504: the Mac stages a 0600 map file
+            # with the job and CORE_RECORDS_R2 names its path; a fresh box found "0 priors" on every gate of 0.9.1) and
+            # the last recorded release's (tools/column_records.py priors); each unit UNCHANGED against one of them by
+            # tools/release_changed.py decide is taken, the others run. --record-all (CORE_RECORD_ALL=1) passes none
+            # and fetches nothing
+            priors = [] if args.record_all else CR.priors(c)
             reuse = [a for p in priors for a in ("--reuse-unchanged", str(p))]
             with open(out / ("%s.log" % c), "w") as log:
                 rc = subprocess.run(["bash", str(ROOT / COLUMN_TOOL), "--target", target(c), "--mode", "identical",
                                      "--lib-dir", str(lib), *reuse, str(out / c)], stdout=log,
                                     stderr=subprocess.STDOUT, cwd=str(ROOT),
                                     env=dict(os.environ, PYTHON=colpy)).returncode
-            stored = RC.store(out / c, c)   # this box's record of the column, for its next run
-            print("release_core_columns: %s %d priors; record %s" % (c, len(priors), stored or "not stored (no bound keys)"))
+            # this box's record of the column, for its next run, and (with the map, a green column only) put in R2 for
+            # the next box of the version (tools/column_records.py store)
+            stored = CR.store(out / c, c, rc)
+            print("release_core_columns: %s %s; record %s" % (c, CR.priors_line(priors), stored or "not stored (no bound keys)"),
+                  flush=True)
         record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))
         # the line tools/release.py reads (CORE_RECORDED_RE)
         print("RECORDED %s rc=%d admissible=%s" % (out / c / "core-verify.json", rc, "yes" if rc == 0 else "NO"),
