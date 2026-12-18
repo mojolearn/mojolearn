@@ -740,6 +740,8 @@ static mxArray *ml_str(const char *s, size_t n) {
     mwSize dims[2] = {1, (mwSize)m};
     mxArray *a = mxCreateCharArray(2, dims);
     memcpy(mxGetChars(a), units, sizeof(mxChar) * m);  /* (m >= 1: n >= 1 bytes make at least one unit) */
+    mxFree(units);  /* (w498a: the conversion buffer was released only when the MEX call returned, so a cell of k
+                     * texts held k buffers at once) */
     return a;
 #endif
 }
