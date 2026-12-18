@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/ops/apple_release_build.sh -- THE APPLE LIBRARIES OF A COMMIT, ON THIS MAC (lane w504, 2026-12-18; was the
+# session script ~/mojolearn-evidence/release/0.9.1/apple/build.sh, which rebuilt every unit and re-ran every lane of the
+# Mac GPU check on each freeze: about 1.8 hours even when the commit changed no library source).
+#
+#   tools/ops/apple_release_build.sh <commit> <out dir>
+#
+# THE LOCAL MAC ONLY. No Apple machine is rented, created or extended by this tool or anything it calls (AGENTS.md hard
+# rule, 2026-09-27); it refuses to run off macOS. The laptop rules hold: one heavy job at a time (a lock: a second run
+# is refused while the first lives), one compiler worker (`--split-args "--slot --workers 1"`: every compile through
+# tools/compile_slot.sh, which decides the slots and the laptop's -j 1), and nothing under /tmp or /private/tmp.
+#
+# What it does, in order (status in <out>/status, one line a step in <out>/builds.txt, each step's log beside them):
+#   1. a CLEAN WORKTREE OF THE COMMIT: the tool's own worktree ($APPLE_RELEASE_TREE, default ~/mojolearn-wt/apple-release,
+#      marked by the untracked file .apple-release-build-tree; a directory there without the mark is refused, never
+#      touched) is moved to the commit (checkout --force of the tool's own tree, untracked non-ignored files removed;
+#      ignored ones, the pixi environment and caches, kept) and refused unless HEAD is the commit with no tracked change;
+#      then `pixi install`.
+#   2. THE LIBRARIES, one target and mode at a time: metal identical, host identical, metal fast, each by
+#      tools/ops/unit_store.py build into <out>/libs with ONE STORE ACROSS COMMITS ($APPLE_UNIT_STORE, default
+#      ~/mojolearn-evidence/unit-store-apple: the unit store's directory form, as the Linux box keeps its own): every
+#      front and unit whose store key the store holds is copied, only the rest compiled, and what compiled is put. Per
+#      library the line `<library>: units: N reused, M compiled`.
+#   3. THE MAC GPU CHECK, right after metal identical (before the next build: one heavy job at a time): the core verify
+#      of the metal column (tools/ops/core_verify_column.sh --target metal --allow-owed) under the Metal lock
+#      (tools/mac_slot.py metal), with the priors `tools/release_changed.py priors --column metal` names (this Mac's
+#      records of the column, the tree's last release). A unit is taken only by THE ONE DECISION (tools/release_changed.py
+#      decide: keys bound to these bytes, the same bytes and key as a passed whole record, same harness): units whose
+#      libraries did not change since a green check are not run again; every other unit runs. The run's record is then
+#      stored for the next run (release_changed.py store). The line `verify metal: N taken, M run (lanes a taken,
+#      b run)`. A red check is red: the build continues to the remaining libraries (they are needed for the wheel and
+#      their own build tells its own state), and the tool exits non-zero at the end.
+#   <out>/macos-libs.txt then names the directory tools/release_capi.py build-macos packs (--macos-libs).
+#
+# Environment (tests set them): APPLE_RELEASE_TREE, APPLE_UNIT_STORE, APPLE_RELEASE_LOCK (default
+# ~/mojolearn-evidence/apple-release-build.lock), APPLE_BUILD_PIXI (default pixi), APPLE_RELEASE_BUILD_ANY_OS=1 (the
+# tool's own tests only: the macOS check is skipped; nothing else changes).
+#
+# PARALLEL PLAN (AGENTS.md hard rules): SERIAL BY THE LAPTOP RULE, said here as the rules ask. The laptop compiles with
+# one compiler worker (2026-11-29, after crashes; a full library does not fit the laptop's memory twice) and runs one
+# heavy job at a time, so the three libraries and the check run one after another. The work that is not repeated is the
+# gain: a unit whose key the store holds is copied (seconds), and a verify unit taken from a passed record is not run.
+# Inside the check the units run side by side over the cores (core_verify_column.sh THE COLUMN IN PARTS); the store's
+# fetches run side by side (unit_store.py).
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+say() { echo "apple_release_build: $*"; }
+die() { echo "apple_release_build: $*" >&2; exit "${2:-2}"; }
+[ $# -eq 2 ] || die "usage: tools/ops/apple_release_build.sh <commit> <out dir>"
+commit=$1; out=$2
+if [ "$(uname -s)" != Darwin ] && [ "${APPLE_RELEASE_BUILD_ANY_OS:-0}" != 1 ]; then
+    die "this builds the Apple libraries on this Mac only (no Apple machine is ever rented for it); $(uname -s) is not macOS"
+fi
+no_tmp() {  # <path> <what>: refused under /tmp or /private/tmp (wiped on reboot; AGENTS.md "Nothing in /private/tmp")
+    case "$1/" in /tmp/*|/private/tmp/*) die "$2 $1 is under /tmp: it is wiped on reboot (use ~/mojolearn-evidence)" ;; esac
+}
+no_tmp "$out" "the out dir"
+mkdir -p "$out" || die "cannot make the out dir $out"
+out=$(cd "$out" && pwd -P)
+no_tmp "$out" "the out dir"
+sha=$(git -C "$ROOT" rev-parse --verify -q "$commit^{commit}") || die "no commit $commit in $ROOT (fetch it first)"
+TREE=${APPLE_RELEASE_TREE:-$HOME/mojolearn-wt/apple-release}
+STORE=${APPLE_UNIT_STORE:-$HOME/mojolearn-evidence/unit-store-apple}
+LOCK=${APPLE_RELEASE_LOCK:-$HOME/mojolearn-evidence/apple-release-build.lock}
+PIXI=${APPLE_BUILD_PIXI:-pixi}
+no_tmp "$TREE" "the build tree"
+no_tmp "$STORE" "the unit store"
+MARK=.apple-release-build-tree
+LIBS=$out/libs
+
+# ---- one heavy job at a time: the lock (a dead holder's lock is taken over)
+mkdir -p "$(dirname "$LOCK")"
+if ! mkdir "$LOCK" 2> /dev/null; then
+    holder=$(cat "$LOCK/pid" 2> /dev/null)
+    if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
+        die "another Apple build (pid $holder) holds $LOCK: one heavy job at a time on this Mac" 3
+    fi
+    rm -rf "$LOCK"; mkdir "$LOCK" || die "cannot take $LOCK" 3
+fi
+echo $$ > "$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
+: > "$out/builds.txt"
+status() { echo "$*" > "$out/status"; }
+fail() { status "FAILED: $1"; echo "FAILED $1" >> "$out/builds.txt"; die "$1" "${2:-1}"; }
+
+# ---- 1. the clean worktree of the commit
+if [ -e "$TREE" ]; then
+    [ -f "$TREE/$MARK" ] || fail "$TREE exists and is not this tool's tree (no $MARK): it is never touched; set APPLE_RELEASE_TREE" 2
+    common_root=$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)" && pwd -P)
+    common_tree=$(cd "$TREE" && cd "$(git rev-parse --git-common-dir)" 2> /dev/null && pwd -P)
+    [ "$common_root" = "$common_tree" ] || fail "$TREE is not a worktree of $ROOT" 2
+    git -C "$TREE" checkout -q --force --detach "$sha" > "$out/tree.log" 2>&1 || fail "cannot move $TREE to $sha ($out/tree.log)"
+    git -C "$TREE" clean -fdq -e "$MARK" >> "$out/tree.log" 2>&1 || fail "cannot clean $TREE ($out/tree.log)"
+else
+    mkdir -p "$(dirname "$TREE")"
+    git -C "$ROOT" worktree prune > "$out/tree.log" 2>&1
+    git -C "$ROOT" worktree add -q --detach "$TREE" "$sha" >> "$out/tree.log" 2>&1 || fail "cannot add the worktree $TREE ($out/tree.log)"
+    : > "$TREE/$MARK"
+fi
+head=$(git -C "$TREE" rev-parse HEAD)
+dirty=$(git -C "$TREE" status --porcelain --untracked-files=no)
+[ "$head" = "$sha" ] && [ -z "$dirty" ] || fail "$TREE is at ${head:0:12}${dirty:+ with changes}, not exactly $sha" 2
+echo "$sha" > "$out/build-source.sha"
+# libraries of another commit in this out dir are not this build's (the store keeps every unit by key across commits)
+if [ -f "$out/libs.sha" ] && [ "$(cat "$out/libs.sha")" != "$sha" ]; then rm -rf "$LIBS"; fi
+mkdir -p "$LIBS"; echo "$sha" > "$out/libs.sha"
+say "commit ${sha:0:12} in $TREE; libraries into $LIBS; unit store $STORE"
+status "pixi install"
+(cd "$TREE" && "$PIXI" install) > "$out/pixi-install.log" 2>&1 || fail "pixi install failed ($out/pixi-install.log)"
+ENV_DIR=$TREE/.pixi/envs/default
+PY=$ENV_DIR/bin/python3
+[ -x "$PY" ] || fail "no python in $ENV_DIR after pixi install"
+
+library_of() {  # <target> <mode>: the front library's name (tools/release_core_columns.py COLUMNS; capi_build.sh)
+    if [ "$1" = host ]; then echo mojolearn_core; else echo "mojolearn_core_$1_$2"; fi
+}
+units_line() {  # <target> <mode> <log>: `units: N reused, M compiled` from unit_store.py's summary line
+    local line f b
+    line=$(grep -E "^unit_store: $1 $2: libraries [0-9]+: fetched [0-9]+ " "$3" | tail -n 1)
+    if [ -z "$line" ]; then
+        echo "units: not counted (no unit_store summary line in $3)"
+        return
+    fi
+    f=$(printf '%s' "$line" | sed -E 's/.*: fetched ([0-9]+) .*/\1/')
+    b=$(printf '%s' "$line" | sed -E 's/.*, built ([0-9]+) .*/\1/')
+    echo "units: $f reused, $b compiled"
+}
+verify_line() {  # <column OUT>: `verify metal: N taken, M run (...)` from the column's reuse-plan.json
+    "$PY" - "$1/reuse-plan.json" << 'PY' 2> /dev/null || echo "verify metal: not counted (no reuse-plan.json in $1)"
+import json, sys
+p = json.load(open(sys.argv[1]))
+print("verify metal: %d taken, %d run (lanes %d taken, %d run)" % (
+    len(p.get("unchanged") or []), len(p.get("changed") or []), p.get("lanes_unchanged") or 0,
+    p.get("lanes_changed") or 0))
+PY
+}
+
+# ---- 2. and 3. the libraries, and the Mac GPU check after metal identical
+check_rc=0
+mkdir -p "$STORE"
+for tm in "metal identical" "host identical" "metal fast"; do
+    set -- $tm
+    t=$1; m=$2; lib=$(library_of "$t" "$m"); log="$out/build-$t-$m.log"
+    status "building $t $m since $(date -u +%H:%M)Z"
+    s=$(date +%s)
+    # the store's directory form only (no R2 map on this Mac), one compiler worker through the slot script
+    (cd "$TREE" && env -u MOJOLEARN_UNIT_STORE_URLS MOJOLEARN_INTEG_BUILD=1 MOJOLEARN_UNIT_STORE="$STORE" \
+        "$PIXI" run python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$LIBS" \
+        --split-args "--slot --workers 1") > "$log" 2>&1
+    rc=$?
+    line="$lib: $(units_line "$t" "$m" "$log")"
+    echo "$t $m rc=$rc seconds=$(( $(date +%s) - s )) $line" >> "$out/builds.txt"
+    say "$line"
+    [ $rc = 0 ] || fail "$t $m rc=$rc ($log)" "$rc"
+    if [ "$t $m" = "metal identical" ]; then
+        O=$out/pre-gate/metal
+        rm -rf "$O"; mkdir -p "$O"
+        status "verifying on the Mac GPU since $(date -u +%H:%M)Z"
+        reuse=()
+        while IFS= read -r p; do [ -n "$p" ] && reuse+=(--reuse-unchanged "$p"); done \
+            < <(cd "$TREE" && "$PY" tools/release_changed.py priors --column metal 2> "$out/priors-metal.log")
+        s=$(date +%s)
+        # (perl's alarm: a whole-check bound of an hour, as the session script had; each unit has its own timeout)
+        (cd "$TREE" && PYTHON="$PY" MOJOLEARN_RUNTIME_LIB_DIR="$ENV_DIR/lib" perl -e 'alarm shift; exec @ARGV' 3600 \
+            "$PY" tools/mac_slot.py --wait-timeout 3600 metal -- \
+            bash tools/ops/core_verify_column.sh --target metal --mode identical --lib-dir "$LIBS" --allow-owed \
+            ${reuse[@]+"${reuse[@]}"} "$O") > "$O.log" 2>&1
+        check_rc=$?
+        (cd "$TREE" && "$PY" tools/release_changed.py store "$O" --column metal) >> "$O.log" 2>&1
+        vline=$(verify_line "$O")
+        echo "verify rc=$check_rc seconds=$(( $(date +%s) - s )) $vline; $(tail -n 1 "$out/priors-metal.log" 2> /dev/null)" >> "$out/builds.txt"
+        say "$vline (rc $check_rc; $O/SUMMARY.txt)"
+    fi
+done
+echo "$LIBS" > "$out/macos-libs.txt"
+missing=""
+for f in libmojolearn_core.dylib libmojolearn_core_metal_identical.dylib libmojolearn_core_metal_fast.dylib mojolearn_select; do
+    [ -e "$LIBS/$f" ] || missing="$missing $f"
+done
+[ -z "$missing" ] || say "WARNING: $LIBS lacks${missing}: tools/release_capi.py build-macos needs them"
+if [ "$check_rc" != 0 ]; then
+    status "FAILED: the Mac GPU check (rc $check_rc: $out/pre-gate/metal/SUMMARY.txt); libraries built in $LIBS"
+    say "the Mac GPU check is red (rc $check_rc): $out/pre-gate/metal/SUMMARY.txt"
+    exit 1
+fi
+status "done ${sha:0:12} $(date -u +%H:%M)Z: $LIBS"
+say "done: $LIBS (--macos-libs)"
+exit 0
