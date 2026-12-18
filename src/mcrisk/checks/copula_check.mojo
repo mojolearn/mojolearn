@@ -14,14 +14,32 @@ external oracle.
      Gumbel and Frank log densities and Clayton, Gumbel and Frank distribution functions, within 2e-4 absolute;
      Frank also at theta = +-120 (past float32's unscaled e^{-theta u}) against its two-term float64 form.
   3. A correlation matrix that is not positive definite answers 1.
-  4. THE COLUMNS: every call above gives the same words on the host table and (on a GPU build) the device table.
+  4. THE COLUMNS: in an `identical` build every call above gives the same words on the host table and (on a GPU
+     build) the device table. In a `fast` build (lane w490, 2026-12-18) the device words are judged by what `fast`
+     promises, a correct answer, with the measure the host column is judged by in 1-3: see `_device_value` and
+     `_device_draws`.
+
+WHY `fast` DEVICE WORDS ARE NOT THE HOST'S (the 0.9.1 gate, 2026-12-18: gaussian rvs word 0 0.16032585 on the host,
+0.16032588 on the L40S, 0.16032583 on the MI300X). Every operation of mcrisk/arith.mojo goes through a seam of
+checks/numerics.mojo whose `fast` arm is the vendor's own: `identical_mul` (numerics.mojo:283) is a plain product
+free to contract into the next add (row CONTRACT_FREE), and `identical_exp` / `identical_log` / `identical_sqrt` /
+`identical_div` / `identical_pow` (numerics.mojo:468, 477, 980, 1123, 998) are the stdlib's forms, which are
+libdevice on NVIDIA, OCML on AMD and the host libm on the CPU (row VENDOR_MATH). Each moves a word by an ulp or two
+per call, in a direction of its own per vendor: the signature in the log. In the samplers a moved word can also cross
+a decision (the Gamma draw's rejection test `mc_log(u) < rhs`, mcrisk/sampling.mojo:40; the logarithmic series'
+`u1 < q q`, mcrisk/copula.mojo:215), which replaces that one draw by another correct draw of the same law. So no
+ulp bound holds word by word for the draws: under `fast` the device draws pass the sample's own quality tests (margins
+and the fit back), and the closed-form values pass the same float64 reference at the same tolerance as the host's.
+The Kendall counts of the fit are integers and its finish runs on the host for both columns, so the Frank fit stays
+equal word for word in both modes.
 """
-from std.math import exp, log, pow, lgamma
+from std.math import exp, log, pow, lgamma, sqrt
 from mcrisk.host_run import mcrisk_copula_host
 from mcrisk.device_run import mcrisk_copula_device
 from mcrisk.copula import COP_GAUSS, COP_T, COP_CLAYTON, COP_GUMBEL, COP_FRANK, COP_RVS, COP_LOGPDF, COP_CDF, COP_FIT
 from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 comptime _S = "MCRISK_COPULA"
 
@@ -57,45 +75,83 @@ def _fit(family: Int, d: Int, sample: List[Float32], n: Int, device: Bool) raise
     return y_out^
 
 
-def _margin_means(name: String, u: List[Float32], n: Int, d: Int) raises:
+def _margin_means(name: String, u: List[Float32], n: Int, d: Int, tol: Float64) raises:
     for j in range(d):  # small-loop(margins)
         var s = 0.0
         for i in range(n):  # small-loop(check data)
             s += Float64(u[i * d + j])
-        mc_close(_S, name + " margin " + String(j), s / Float64(n), 0.5, 0.02, 0.0)
+        mc_close(_S, name + " margin " + String(j), s / Float64(n), 0.5, tol, 0.0)
+
+
+def _device_value(name: String, host: List[Float32], dev: List[Float32], want: Float64, tol: Float64) raises:
+    """One closed-form word of the device column. `identical`: the host's word, bit for bit. `fast`: the float64
+    reference `want` within the tolerance the host word is held to (module docstring: vendor math moves the word by
+    ulps, far inside every tolerance used here, the smallest of which is 1e-6 on words of at most a few units)."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        mc_same_words(_S, name, host, dev)
+    else:
+        mc_require(_S, len(dev) == len(host), name + ": word counts differ")
+        mc_close(_S, name + " (device, fast)", Float64(dev[0]), want, tol, 0.0)
+
+
+def _device_draws(name: String, family: Int, host: List[Float32], dev: List[Float32], n: Int, d: Int,
+                  margin_tol: Float64, fit_word: Int, want: Float64, fit_tol: Float64) raises:
+    """The device column's draws. `identical`: the host's words, bit for bit. `fast`: the same count, every draw in
+    (0, 1), and the quality tests the host draws pass (margin means within `margin_tol` of 1/2 and, for d = 2, the
+    fit back from Kendall's tau within `fit_tol` of the parameter); module docstring for why no word bound holds.
+    `fit_word` < 0 skips the fit (the 3-d Clayton sample has no tau fit)."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        mc_same_words(_S, name, host, dev)
+    else:
+        mc_require(_S, len(dev) == len(host), name + ": word counts differ")
+        for i in range(len(dev)):  # small-loop(check draws)
+            mc_require(_S, dev[i] > Float32(0) and dev[i] < Float32(1),
+                       name + " (device, fast): draw " + String(i) + " not in (0, 1): " + String(dev[i]))
+        _margin_means(name + " (device, fast)", dev, n, d, margin_tol)
+        if fit_word >= 0:
+            mc_close(_S, name + " (device, fast) fit", _fit(family, d, dev, n, False)[fit_word], want, fit_tol, 0.0)
 
 
 def check_fit_back(mut words: List[Float32]) raises:
     var n = 4000
     var corr: List[Float32] = [1.0, 0.6, 0.6, 1.0]
     var g = _call(COP_GAUSS, COP_RVS, n, 2, corr, List[Float32](), n * 2, False)
-    _margin_means("gaussian", g[1], n, 2)
+    # 0.02 on a margin mean of 4000 uniforms is 4.4 standard errors (1 / sqrt(12 n) = 0.0046)
+    var mtol = 0.02
+    _margin_means("gaussian", g[1], n, 2, mtol)
     mc_close(_S, "gaussian fit", _fit(COP_GAUSS, 2, g[1], n, False)[1], 0.6, 0.04, 0.0)
     var traw: List[Float32] = [1.0, 0.6, 0.6, 1.0, 4.0]
     var t = _call(COP_T, COP_RVS, n, 2, traw, List[Float32](), n * 2, False)
-    _margin_means("t", t[1], n, 2)
+    _margin_means("t", t[1], n, 2, mtol)
     mc_close(_S, "t fit", _fit(COP_T, 2, t[1], n, False)[1], 0.6, 0.04, 0.0)
     var c = _call(COP_CLAYTON, COP_RVS, n, 2, [Float32(2)], List[Float32](), n * 2, False)
-    _margin_means("clayton", c[1], n, 2)
+    _margin_means("clayton", c[1], n, 2, mtol)
     mc_close(_S, "clayton fit", _fit(COP_CLAYTON, 2, c[1], n, False)[0], 2.0, 0.25, 0.0)
     var gu = _call(COP_GUMBEL, COP_RVS, n, 2, [Float32(2)], List[Float32](), n * 2, False)
-    _margin_means("gumbel", gu[1], n, 2)
+    _margin_means("gumbel", gu[1], n, 2, mtol)
     mc_close(_S, "gumbel fit", _fit(COP_GUMBEL, 2, gu[1], n, False)[0], 2.0, 0.2, 0.0)
     var fr = _call(COP_FRANK, COP_RVS, n, 2, [Float32(5)], List[Float32](), n * 2, False)
-    _margin_means("frank", fr[1], n, 2)
+    _margin_means("frank", fr[1], n, 2, mtol)
     mc_close(_S, "frank fit", _fit(COP_FRANK, 2, fr[1], n, False)[0], 5.0, 0.6, 0.0)
     var c3 = _call(COP_CLAYTON, COP_RVS, 512, 3, [Float32(1.5)], List[Float32](), 512 * 3, False)
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "gaussian rvs", g[1], _call(COP_GAUSS, COP_RVS, n, 2, corr, List[Float32](), n * 2, True)[1])
-        mc_same_words(_S, "t rvs", t[1], _call(COP_T, COP_RVS, n, 2, traw, List[Float32](), n * 2, True)[1])
-        mc_same_words(_S, "clayton rvs", c[1],
-                      _call(COP_CLAYTON, COP_RVS, n, 2, [Float32(2)], List[Float32](), n * 2, True)[1])
-        mc_same_words(_S, "gumbel rvs", gu[1],
-                      _call(COP_GUMBEL, COP_RVS, n, 2, [Float32(2)], List[Float32](), n * 2, True)[1])
-        mc_same_words(_S, "frank rvs", fr[1],
-                      _call(COP_FRANK, COP_RVS, n, 2, [Float32(5)], List[Float32](), n * 2, True)[1])
-        mc_same_words(_S, "clayton 3-d rvs", c3[1],
-                      _call(COP_CLAYTON, COP_RVS, 512, 3, [Float32(1.5)], List[Float32](), 512 * 3, True)[1])
+        _device_draws("gaussian rvs", COP_GAUSS, g[1],
+                      _call(COP_GAUSS, COP_RVS, n, 2, corr, List[Float32](), n * 2, True)[1], n, 2, mtol, 1, 0.6, 0.04)
+        _device_draws("t rvs", COP_T, t[1],
+                      _call(COP_T, COP_RVS, n, 2, traw, List[Float32](), n * 2, True)[1], n, 2, mtol, 1, 0.6, 0.04)
+        _device_draws("clayton rvs", COP_CLAYTON, c[1],
+                      _call(COP_CLAYTON, COP_RVS, n, 2, [Float32(2)], List[Float32](), n * 2, True)[1], n, 2, mtol,
+                      0, 2.0, 0.25)
+        _device_draws("gumbel rvs", COP_GUMBEL, gu[1],
+                      _call(COP_GUMBEL, COP_RVS, n, 2, [Float32(2)], List[Float32](), n * 2, True)[1], n, 2, mtol,
+                      0, 2.0, 0.2)
+        _device_draws("frank rvs", COP_FRANK, fr[1],
+                      _call(COP_FRANK, COP_RVS, n, 2, [Float32(5)], List[Float32](), n * 2, True)[1], n, 2, mtol,
+                      0, 5.0, 0.6)
+        # The 3-d sample has 512 draws and no tau fit: its margins at the same 4.4 standard errors, 4.4 / sqrt(12 512)
+        _device_draws("clayton 3-d rvs", COP_CLAYTON, c3[1],
+                      _call(COP_CLAYTON, COP_RVS, 512, 3, [Float32(1.5)], List[Float32](), 512 * 3, True)[1], 512, 3,
+                      4.4 / sqrt(12.0 * 512.0), -1, 0.0, 0.0)
         var hf = _fit(COP_FRANK, 2, fr[1], n, False)
         var df = _fit(COP_FRANK, 2, fr[1], n, True)
         mc_require(_S, hf[0] == df[0], "the Frank fit differs between the columns")
@@ -182,12 +238,14 @@ def check_frank_wide() raises:
         var v = Float64(p[1])
         var name = "frank theta " + String(th) + " at (" + String(u) + ", " + String(v) + ")"
         var fl = _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, p, 1, False)
-        mc_close(_S, name + " logpdf", Float64(fl[1][0]), _frank_log_wide(u, v, th), 2e-4, 0.0)
+        var want_l = _frank_log_wide(u, v, th)
+        mc_close(_S, name + " logpdf", Float64(fl[1][0]), want_l, 2e-4, 0.0)
         var fc = _call(COP_FRANK, COP_CDF, 1, 2, raw, p, 1, False)
-        mc_close(_S, name + " cdf", Float64(fc[1][0]), _frank_cdf_wide(u, v, th), 2e-4, 0.0)
+        var want_c = _frank_cdf_wide(u, v, th)
+        mc_close(_S, name + " cdf", Float64(fc[1][0]), want_c, 2e-4, 0.0)
         comptime if not CPU_COLUMN_BUILD:
-            mc_same_words(_S, name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, p, 1, True)[1])
-            mc_same_words(_S, name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, p, 1, True)[1])
+            _device_value(name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, p, 1, True)[1], want_l, 2e-4)
+            _device_value(name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, p, 1, True)[1], want_c, 2e-4)
 
 
 def check_frank_small() raises:
@@ -208,12 +266,16 @@ def check_frank_small() raises:
             var v = Float64(pt[1])
             var name = "frank small theta " + String(th) + " at (" + String(u) + ", " + String(v) + ")"
             var fl = _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, pt, 1, False)
-            mc_close(_S, name + " logpdf", Float64(fl[1][0]), _frank_log_wide(u, v, th), 2e-6, 0.0)
+            var want_l = _frank_log_wide(u, v, th)
+            mc_close(_S, name + " logpdf", Float64(fl[1][0]), want_l, 2e-6, 0.0)
             var fc = _call(COP_FRANK, COP_CDF, 1, 2, raw, pt, 1, False)
-            mc_close(_S, name + " cdf", Float64(fc[1][0]), _frank_cdf_wide(u, v, th), 1e-6, 0.0)
+            var want_c = _frank_cdf_wide(u, v, th)
+            mc_close(_S, name + " cdf", Float64(fc[1][0]), want_c, 1e-6, 0.0)
             comptime if not CPU_COLUMN_BUILD:
-                mc_same_words(_S, name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, pt, 1, True)[1])
-                mc_same_words(_S, name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, pt, 1, True)[1])
+                _device_value(name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, pt, 1, True)[1],
+                              want_l, 2e-6)
+                _device_value(name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, pt, 1, True)[1], want_c,
+                              1e-6)
     var n = 64
     var a = _call(COP_FRANK, COP_RVS, n, 2, [Float32(1.0e-6)], List[Float32](), n * 2, False)
     var b = _call(COP_FRANK, COP_RVS, n, 2, [Float32(2.0e-6)], List[Float32](), n * 2, False)
@@ -222,8 +284,18 @@ def check_frank_small() raises:
         mc_require(_S, x > 0.0 and x < 1.0, "frank small theta rvs in (0, 1) at " + String(i))
         mc_close(_S, "frank rvs theta 1e-6 vs 2e-6 at " + String(i), x, Float64(b[1][i]), 2e-5, 0.0)
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "frank small theta rvs", a[1],
-                      _call(COP_FRANK, COP_RVS, n, 2, [Float32(1.0e-6)], List[Float32](), n * 2, True)[1])
+        var da = _call(COP_FRANK, COP_RVS, n, 2, [Float32(1.0e-6)], List[Float32](), n * 2, True)
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            mc_same_words(_S, "frank small theta rvs", a[1], da[1])
+        else:
+            # `fast`: the device draws pass the host draws' own test above (in (0, 1), and within 2e-5 of the same
+            # seed's draws at theta 2e-6: both are e^{-E} to O(theta)); module docstring for why no word bound holds
+            mc_require(_S, len(da[1]) == len(a[1]), "frank small theta rvs: word counts differ")
+            for i in range(n * 2):  # small-loop(check draws)
+                var x = Float64(da[1][i])
+                mc_require(_S, x > 0.0 and x < 1.0, "frank small theta rvs (device, fast) in (0, 1) at " + String(i))
+                mc_close(_S, "frank rvs (device, fast) theta 1e-6 vs 2e-6 at " + String(i), x, Float64(b[1][i]), 2e-5,
+                         0.0)
 
 
 def check_densities(mut words: List[Float32]) raises:
@@ -236,7 +308,8 @@ def check_densities(mut words: List[Float32]) raises:
     var tl = _call(COP_T, COP_LOGPDF, 1, 2, traw, mid, 1, False)
     var nu = 4.0
     var c0 = lgamma((nu + 2.0) / 2.0) + lgamma(nu / 2.0) - 2.0 * lgamma((nu + 1.0) / 2.0)
-    mc_close(_S, "t logpdf", Float64(tl[1][0]), c0 - 0.5 * log(1.0 - 0.36), 2e-4, 0.0)
+    var want_tl = c0 - 0.5 * log(1.0 - 0.36)
+    mc_close(_S, "t logpdf", Float64(tl[1][0]), want_tl, 2e-4, 0.0)
     var cl = _call(COP_CLAYTON, COP_LOGPDF, 1, 2, [Float32(2)], pt, 1, False)
     var pt64: List[Float64] = [Float64(Float32(0.3)), Float64(Float32(0.6))]
     mc_close(_S, "clayton logpdf", Float64(cl[1][0]), _clayton_log(pt64, 2.0), 2e-4, 0.0)
@@ -245,7 +318,8 @@ def check_densities(mut words: List[Float32]) raises:
     var cl3 = _call(COP_CLAYTON, COP_LOGPDF, 1, 3, [Float32(1.5)], pt3, 1, False)
     mc_close(_S, "clayton 3-d logpdf", Float64(cl3[1][0]), _clayton_log(p3, 1.5), 2e-4, 0.0)
     var gul = _call(COP_GUMBEL, COP_LOGPDF, 1, 2, [Float32(2)], pt, 1, False)
-    mc_close(_S, "gumbel logpdf", Float64(gul[1][0]), _gumbel_log(pt64[0], pt64[1], 2.0), 2e-4, 0.0)
+    var want_gul = _gumbel_log(pt64[0], pt64[1], 2.0)
+    mc_close(_S, "gumbel logpdf", Float64(gul[1][0]), want_gul, 2e-4, 0.0)
     var frl = _call(COP_FRANK, COP_LOGPDF, 1, 2, [Float32(5)], pt, 1, False)
     mc_close(_S, "frank logpdf", Float64(frl[1][0]), _frank_log(pt64[0], pt64[1], 5.0), 2e-4, 0.0)
     var cc = _call(COP_CLAYTON, COP_CDF, 1, 2, [Float32(2)], pt, 1, False)
@@ -261,9 +335,10 @@ def check_densities(mut words: List[Float32]) raises:
     mc_require(_S, _call(COP_GAUSS, COP_LOGPDF, 1, 2, bad, mid, 1, False)[0] == 1,
                "a correlation matrix that is not positive definite was not refused")
     comptime if not CPU_COLUMN_BUILD:
-        mc_same_words(_S, "t logpdf", tl[1], _call(COP_T, COP_LOGPDF, 1, 2, traw, mid, 1, True)[1])
-        mc_same_words(_S, "gumbel logpdf", gul[1], _call(COP_GUMBEL, COP_LOGPDF, 1, 2, [Float32(2)], pt, 1, True)[1])
-        mc_same_words(_S, "frank cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, [Float32(5)], pt, 1, True)[1])
+        _device_value("t logpdf", tl[1], _call(COP_T, COP_LOGPDF, 1, 2, traw, mid, 1, True)[1], want_tl, 2e-4)
+        _device_value("gumbel logpdf", gul[1], _call(COP_GUMBEL, COP_LOGPDF, 1, 2, [Float32(2)], pt, 1, True)[1],
+                      want_gul, 2e-4)
+        _device_value("frank cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, [Float32(5)], pt, 1, True)[1], fw, 2e-4)
     words.append(gl[1][0])
     words.append(tl[1][0])
     words.append(cl[1][0])
