@@ -16,7 +16,8 @@ of the whole repository.
 The workflow takes the two core native archives (`docs/release/HOMEBREW.md`) from the candidate prerelease, checks
 them against `NATIVE-SHA256SUMS` (no library is compiled), and on each platform: prints what the libraries need from
 the system (Linux: the highest GLIBCXX the libraries ask for against the libstdc++ MATLAB bundles, since MATLAB's copy
-is the one loaded; macOS: each CPU library's minimum macOS against the runner's), runs the MATLAB adapter's forms test
+is the one loaded, a need above it a warning and the loads below the judge; macOS: each CPU library's minimum macOS
+against the runner's, a need above it an error), runs the MATLAB adapter's forms test
 on real MATLAB (`matlab/mojolearn/tests/run_stub_forms.m`, the test GNU Octave runs, over its stand-in library that
 computes nothing), builds the MEX with MATLAB's `mex` against the archive's header (`build_mojolearn('-relocatable')`),
 packages the toolbox, installs it into a clean MATLAB (`matlab.addons.toolbox.installToolbox`; no `MOJOLEARN_*`
@@ -62,6 +63,10 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
 2. Orchestrator: run the workflow on that tag:
    `gh workflow run matlab-toolbox.yml --repo mojolearn/mojolearn --ref <tag> -f tag=<tag>`
    (optional: `-f matlab_release=R2024a`; the macOS runner is `macos-15`, the Mojo runtime's floor).
+   A trial from a branch, over an existing candidate's native archives:
+   `gh workflow run matlab-toolbox.yml --repo mojolearn/mojolearn --ref <branch> -f tag=<candidate tag> -f trial=true`.
+   It skips only the check that the ref is the tag; its result is the artifact `mltbx-trial-result`, marked `trial`,
+   which `verdict_table.py` refuses, so a trial never makes the publish gate's row. Branch off the candidate's commit.
 3. When it is green: `gh run download <run id> --repo mojolearn/mojolearn -n mltbx-result -D <dir>` and, on the frozen
    checkout, `python3 tools/ops/verdict_table.py install --unit mltbx --run <dir> --job gh-<run id>`. The publish gate
    (`tools/release_capi.py --publish`) refuses until this row is passed, of that commit and of these native archives.
