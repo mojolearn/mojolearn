@@ -16,6 +16,7 @@
 
 using Test
 using Mojolearn
+using SparseArrays: sparse  # (lane w481: a sparse X's transform and fit_transform; loads MojolearnSparseArraysExt)
 const ML = Mojolearn
 
 stubcall(path; arrays = NamedTuple(), values = NamedTuple()) =
@@ -473,4 +474,22 @@ end
     cov = Mojolearn._verify_columns(true, Int64(0), ("name", "lane"))
     @test startswith(last_call(), "verify_coverage")
     @test collect(String, cov["name"]) == ["StubEstimator"] && Int.(collect(cov["lane"])) == [1]
+end
+
+# lane w481: a sparse X's transform and fit_transform! are each ONE call with no dst and a RESULT ("out dst=0 result=1"
+# in the stand-in's record), answered in X's sparse form from the RESULT's parts (the stand-in's canned group
+# "sparse_same"). fit_transform! sized a dense dst, which the core refuses for a sparse X.
+@testset "transform and fit_transform! of a sparse X: no dst, a RESULT, a sparse answer" begin
+    X = sparse([1, 1, 2], [1, 3, 2], [1.0, 2.0, 3.0], 2, 3)
+    m = ML.Log1pTransformer()
+    for (what, op, run) in (("fit_transform!", ML._OP_FIT, () -> ML.fit_transform!(m, X)),
+                            ("transform", ML._OP_TRANSFORM, () -> ML.transform(m, X)))
+        out = run()
+        rec = last_call()
+        @test startswith(rec, "member op=$(op)\n")
+        @test line(rec, "out") == "out dst=0 result=1"
+        @test Matrix(out) == [0.5 0.0 1.5; 0.0 2.5 0.0]
+    end
+    @test m.fitted
+    close(m)
 end
