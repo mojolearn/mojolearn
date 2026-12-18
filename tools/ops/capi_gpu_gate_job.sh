@@ -5,8 +5,9 @@
 # that vendor run through the core verify. Launched by tools/release_capi.py gate-nvidia (tools/nvidia_central.sh submit)
 # or gate-amd (tools/do_amd_steward.sh run); results persist to R2 from the box (tools/box_persist_run.sh).
 #
-#   env CAPI_CANDIDATE_TAG  the GitHub release holding the candidate wheels and SHA256SUMS (tools/release_capi.py
-#                           candidate); every file is checked against SHA256SUMS before it is installed
+#   env CAPI_CANDIDATE_TAG  the GitHub release holding the Linux wheels and SHA256SUMS (tools/release_capi.py
+#                           stage-linux's gate-linux-<version>-<commit12>, staged before the Mac build: lane w501); every
+#                           file is checked against SHA256SUMS before it is installed
 #       CAPI_COLUMNS        comma list of core library names to verify (mojolearn_core_sm_89_identical, ...); its one
 #                           *_fast name is the library the fast checks run beside (NVIDIA: mojolearn_core_sm_80_fast)
 #       CAPI_VERIFY         full (default: every lane, the release's one verification) or quick
@@ -26,6 +27,19 @@
 #                           Their programs were compiled by the release's CPU build (fast-checks-<target>.tar.gz of the
 #                           candidate, FAST-SHA256SUMS): nothing is compiled here. The tree must be that commit. Their
 #                           table (<target>_fast) is written by the gate step; a red check makes this job red
+#       CAPI_SMOKE          run (default) or carried (lane w501: tools/release_capi.py gate sets it when the installed
+#                           smoke of these very wheels, the sha256 of their SHA256SUMS, was green in an earlier freeze of
+#                           the version): the smoke is not run again; the downloads are still checked, and the linked
+#                           languages and the fast checks go on as after a green smoke
+#       CAPI_SUMS_SHA256, CAPI_NATIVE_SUMS_SHA256, CAPI_FAST_SUMS_SHA256 (audit w501a; tools/release_capi.py gate sets
+#                           them): the sha256 stage-linux staged SHA256SUMS, NATIVE-SHA256SUMS and FAST-SHA256SUMS with.
+#                           A downloaded sums file of other bytes makes its part red. The summary's `inputs: <sha256>`
+#                           line names the SHA256SUMS this job ran; the gate step keeps nothing of a job whose inputs
+#                           are not the staged ones
+#
+# THE PARTS' VERDICTS (lane w501, 2026-12-18): SUMMARY.md has one line per part, `verdict <part>: green | red: ... |
+# carried: ... | not run: ...` for downloads, smoke, linked and fast, so tools/release_capi.py keeps each green part
+# under its own key and a later freeze reruns only the parts whose inputs changed (THE CARRY).
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 4 "result: green | red: <the part>: ..."; its readers search
 # ^result:), downloads.txt, smoke/smoke.json and smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
@@ -49,6 +63,15 @@ say() { echo "[$(date -u +%H:%M:%S) capi-gpu-gate] $*"; }
 URL="https://github.com/$REPO/releases/download/$TAG"
 curl -fsSL -o "$RES/dist/SHA256SUMS" "$URL/SHA256SUMS" || { say "no SHA256SUMS in $TAG"; exit 2; }
 fail=0
+# THE STAGED SUMS, PINNED (audit w501a): CAPI_SUMS_SHA256 is the sha256 of the SHA256SUMS tools/release_capi.py
+# stage-linux staged; a SHA256SUMS of other bytes makes the downloads red, and the summary names the one this job ran
+# (`inputs: <sha256>`), which the gate step and admit compare with the staged one
+INPUTS=$(sha256sum "$RES/dist/SHA256SUMS" | cut -d' ' -f1)
+if [ -n "${CAPI_SUMS_SHA256:-}" ] && [ "$INPUTS" != "$CAPI_SUMS_SHA256" ]; then
+    say "SHA256SUMS of $TAG is $INPUTS, not the staged $CAPI_SUMS_SHA256"
+    echo "FAILED SHA256SUMS is ${INPUTS:0:12}, not the staged ${CAPI_SUMS_SHA256:0:12}" >> "$RES/downloads.txt"
+    touch "$RES/download-failed"
+fi
 while read -r sum name; do
     [ -n "$name" ] || continue
     case "$name" in *manylinux*) ;; *) continue ;; esac   # the Linux wheels only
@@ -57,6 +80,11 @@ while read -r sum name; do
 done < "$RES/dist/SHA256SUMS"
 wait
 [ -f "$RES/download-failed" ] && { say "a download failed or did not match SHA256SUMS ($RES/downloads.txt)"; fail=1; }
+DL_VERDICT=green
+[ -f "$RES/download-failed" ] && DL_VERDICT="red: $(grep -m 3 '^FAILED ' "$RES/downloads.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-200)(downloads.txt)"
+SMOKE=${CAPI_SMOKE:-run}
+case "$SMOKE" in run|carried) ;; *) say "CAPI_SMOKE=$SMOKE: run or carried"; exit 2 ;; esac
+SMOKE_VERDICT="not run: the downloads are not green"
 cols=()
 IFS=, read -ra CS <<< "$COLUMNS"
 # an identical column is verified; a fast column is imported only (fast is never compared against references)
@@ -66,17 +94,26 @@ PY=$(command -v python3)
 # the smoke's venv (tools/ops/capi_wheel.py venv: `$PY -m venv`) needs the venv module, which Ubuntu ships apart
 # (python3-venv): the 0.9.1 AMD gate's smoke failed on `python3 -m venv` with a traceback. Said in one line here; the
 # droplet installs it (tools/do_amd_steward.sh box_packages, at `up` and every `update`)
-if [ "$fail" = 0 ] && ! "$PY" -c 'import ensurepip, venv' > /dev/null 2>&1; then
+if [ "$fail" = 0 ] && [ "$SMOKE" = carried ]; then
+    # (lane w501) the installed smoke of these very wheels was green in an earlier freeze: not run again
+    SMOKE_VERDICT="carried: the installed smoke of these wheels was green in an earlier freeze (tools/release_capi.py)"
+    echo "result: carried (CAPI_SMOKE=carried)" > "$RES/smoke.log"
+elif [ "$fail" = 0 ] && ! "$PY" -c 'import ensurepip, venv' > /dev/null 2>&1; then
     say "$PY has no venv module (ensurepip): install python3-venv on this box (tools/do_amd_steward.sh update does on the AMD droplet)"
     echo "result: red: $PY has no venv module: install python3-venv" > "$RES/smoke.log"
+    SMOKE_VERDICT="red: $PY has no venv module: install python3-venv"
     fail=1
-fi
-if [ "$fail" = 0 ]; then
+elif [ "$fail" = 0 ]; then
     extra=(--verify-must-pass); [ "$VERIFY" = full ] && extra+=(--full)
     # the library choice with no MOJOLEARN_LIB_NAME (adapters/select/mojolearn_select.c): this box's GPU library
     [ -n "${CAPI_EXPECT_AUTO:-}" ] && extra+=(--expect-auto "$CAPI_EXPECT_AUTO")
-    "$PY" "$TREE/tools/ops/capi_wheel.py" smoke --python "$PY" --wheels "$RES/dist" --out "$RES/smoke" "${cols[@]}" \
-        "${extra[@]}" > "$RES/smoke.log" 2>&1 || fail=1
+    if "$PY" "$TREE/tools/ops/capi_wheel.py" smoke --python "$PY" --wheels "$RES/dist" --out "$RES/smoke" "${cols[@]}" \
+        "${extra[@]}" > "$RES/smoke.log" 2>&1; then
+        SMOKE_VERDICT=green
+    else
+        SMOKE_VERDICT="red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | sed 's/^result: red: //' | tr '\n' ' ' | cut -c1-200)(smoke.log)"
+        fail=1
+    fi
 fi
 # THE LINKED LANGUAGES ON THIS GPU (CAPI_INSTALL_LINKED=1, the header): tools/ops/install_checks.sh with
 # INSTALL_EXPECT_AUTO over the candidate's own bytes: the Linux wheels downloaded and checked above (with the lines of
@@ -93,7 +130,10 @@ if [ "${CAPI_INSTALL_LINKED:-0}" = 1 ] && [ -n "${CAPI_EXPECT_AUTO:-}" ]; then
         mkdir -p "$RES/linked/dist" "$RES/linked/native"
         grep manylinux "$RES/dist/SHA256SUMS" > "$RES/linked/dist/SHA256SUMS"
         cp "$RES"/dist/*.whl "$RES/linked/dist/"
-        if curl -fsSL -o "$RES/linked/NATIVE-SHA256SUMS" "$URL/NATIVE-SHA256SUMS"; then
+        if curl -fsSL -o "$RES/linked/NATIVE-SHA256SUMS" "$URL/NATIVE-SHA256SUMS" \
+                && { [ -z "${CAPI_NATIVE_SUMS_SHA256:-}" ] \
+                     || [ "$(sha256sum "$RES/linked/NATIVE-SHA256SUMS" | cut -d' ' -f1)" = "$CAPI_NATIVE_SUMS_SHA256" ]; }; then
+            # (audit w501a: NATIVE-SHA256SUMS pinned to the staged bytes, CAPI_NATIVE_SUMS_SHA256)
             grep manylinux "$RES/linked/NATIVE-SHA256SUMS" > "$RES/linked/native/NATIVE-SHA256SUMS"
             while read -r sum name; do
                 [ -n "$name" ] || continue
@@ -105,7 +145,7 @@ if [ "${CAPI_INSTALL_LINKED:-0}" = 1 ] && [ -n "${CAPI_EXPECT_AUTO:-}" ]; then
             touch "$RES/linked/download-failed"
         fi
         if [ -f "$RES/linked/download-failed" ]; then
-            LINKED_RED="the candidate's native archives (NATIVE-SHA256SUMS and its Linux archives in $TAG) did not download ($RES/downloads.txt)"
+            LINKED_RED="the candidate's native archives (NATIVE-SHA256SUMS and its Linux archives in $TAG) did not download, or NATIVE-SHA256SUMS is not the staged one ($RES/downloads.txt)"
         else
             ( cd "$TREE" && INSTALL_EXPECT_AUTO="$CAPI_EXPECT_AUTO" INSTALL_DIST="$RES/linked/dist" \
                 INSTALL_NATIVE="$RES/linked/native" MOJOLEARN_RESULTS_DIR="$RES/install-linked" INSTALL_PYTHON="$PY" \
@@ -133,6 +173,10 @@ fast_programs() {  # <target> <dir>: the candidate's programs for the target, ch
     local name="fast-checks-$1.tar.gz" want
     curl -fsSL -o "$RES.work/FAST-SHA256SUMS" "$URL/FAST-SHA256SUMS" && curl -fsSL -o "$RES.work/$name" "$URL/$name" \
         || { echo "the candidate's $name or FAST-SHA256SUMS did not download"; return 1; }
+    # (audit w501a) FAST-SHA256SUMS pinned to the staged bytes (CAPI_FAST_SUMS_SHA256)
+    [ -z "${CAPI_FAST_SUMS_SHA256:-}" ] \
+        || [ "$(sha256sum "$RES.work/FAST-SHA256SUMS" | cut -d' ' -f1)" = "$CAPI_FAST_SUMS_SHA256" ] \
+        || { echo "FAST-SHA256SUMS is not the staged one (CAPI_FAST_SUMS_SHA256)"; return 1; }
     want=$(awk -v n="$name" '$2 == n {print $1}' "$RES.work/FAST-SHA256SUMS")
     [ -n "$want" ] && echo "$want  $RES.work/$name" | sha256sum -c --quiet > /dev/null 2>&1 \
         || { echo "$name does not match FAST-SHA256SUMS"; return 1; }
@@ -188,6 +232,18 @@ rm -rf "$RES/smoke/venv"
     echo
     echo "linked languages: $LINKED_RESULT"
     echo "fast checks: $FAST_RESULT"
+    echo
+    # THE PARTS' VERDICTS (the header): one line a part, read by tools/release_capi.py gate_parts
+    echo "verdict downloads: $DL_VERDICT"
+    echo "verdict smoke: $SMOKE_VERDICT"
+    if [ -n "$LINKED_RED" ]; then echo "verdict linked: red: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
+    elif [ "${lrc:-x}" = 0 ]; then echo "verdict linked: green"
+    else echo "verdict linked: not run: $LINKED_RESULT"; fi
+    if [ -n "$FAST_RED" ]; then echo "verdict fast: red: $(printf '%s' "$FAST_RED" | cut -c1-300)"
+    elif [ "${frc:-x}" = 0 ]; then echo "verdict fast: green"
+    else echo "verdict fast: not run: $FAST_RESULT"; fi
+    # the inputs this job ran: the sha256 of the SHA256SUMS every wheel was checked against (audit w501a)
+    echo "inputs: $INPUTS"
     echo
     cat "$RES/box.txt"
 } > "$RES/SUMMARY.md"

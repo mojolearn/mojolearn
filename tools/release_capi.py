@@ -63,8 +63,17 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     install rows of the frozen commit and these wheels (verdict_table.py install, release_installs),
                     which the publish gate requires: a red language stops the step by name. Green, it dispatches THE
                     RELEASE-ONLY GITHUB WORKFLOWS once, with the frozen sha and the version: verify-smoke.yml (the
-                    built core wheel installed, verify run; its run-name token kept in the step's record); the audit
-                    step stops the release on that run (a measurement build dispatches none)
+                    built core wheel installed, verify run; its run-name token kept in the step's record), on THE FREEZE
+                    BRANCH release/<version>-frozen-<sha10> (freeze-commit pushes it: a ref that exists, never the
+                    checkout's HEAD); the audit step stops the release on that run (a measurement build dispatches none)
+  stage-linux       THE GATES' OWN INPUTS (lane w501, 2026-12-18: the gates waited on the Mac build, though a GPU box
+                    installs only the Linux packages): the Linux wheels and their SHA256SUMS, the keys bundle, the Linux
+                    native archives and their NATIVE-SHA256SUMS and the fast checks' programs, staged on the immutable
+                    prerelease gate-linux-<version>-<commit12> as soon as build-linux is green; their sha256 are kept
+                    (state linux_assets). The candidate step later seals the same bytes into the full candidate and
+                    refuses any that changed; admit refuses a gated wheel whose sha256 is not the candidate's
+  gate-nvidia, gate-amd   (described below; they come here, right after stage-linux, so a run submits both box jobs
+                    BEFORE the Mac steps start, and the Mac work runs while the GPU boxes do)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
                     commit, with the selector's program mojolearn_select), then its native archive
@@ -84,11 +93,16 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported); then
                     THE BREW ROW: tools/ops/install_checks.sh brew over dist/macos and native/macos (the Homebrew
                     formula from a local tap, brew install, brew test), written by tools/ops/verdict_table.py brew;
-                    the publish gate wants it (docs/release/HOMEBREW.md)
-  candidate         Stage the frozen wheels, keys, native archives, formula and fast checks on an immutable
-                    gate-inputs-<version>-<commit12> prerelease. Its downloads need no credentials.
+                    the publish gate wants it (docs/release/HOMEBREW.md). The Apple column and the wheel's smoke are
+                    carried by their keys from an earlier freeze of this version when their inputs are unchanged
+                    (THE CARRY); the brew row is written at every freeze (verdict_table.py INSTALL_PER_COMMIT)
+  candidate        Stage the frozen wheels (all five), keys, native archives of both platforms, the formula and the fast
+                    checks on an immutable gate-inputs-<version>-<commit12> prerelease (the MATLAB toolbox's input). Its
+                    downloads need no credentials. Every Linux file stage-linux staged must be there with the same sha256
+                    (else it FAILS: "a gated Linux input changed")
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
-                    to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
+                    to the frozen source), on stage-linux's gate-linux tag: only the PARTS THAT ARE NOT CARRIED (THE
+                    CARRY below): tools/release_core_columns.py job: the staged Linux wheels unpacked
                     (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
                     tools/ops/capi_gpu_gate_job.sh smokes the installed wheels (quick verify, the library choice, the
                     fast libraries imported) and runs the install checks of the languages that link the core when a
@@ -97,14 +111,19 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     bound-hip, the device memory a linked program holds) and THE FAST CHECKS (tools/ops/check_tiers.py
                     THE FAST CHECKS: the few native checks that cover the code only a `fast` build compiles, their
                     programs compiled by build-linux, run on this GPU beside the candidate's fast library; the table
-                    verdicts-<target>_fast.tsv); submitted, then read on a rerun
+                    verdicts-<target>_fast.tsv); submitted, then read on a rerun. Each part's verdict is its own line of
+                    the gate's summary (`verdict <part>: ...`), so a part that was green is carried by its key and a
+                    rerun runs only the parts that are not
   gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip)
-  admit             THE RELEASE'S ONE VERIFICATION: the core verify evidence of every column (cpu from build-linux's
+  admit             THE RELEASE'S ONE VERIFICATION: first THE GATED BYTES (gated_problems): every Linux wheel the gates
+                    ran (stage-linux) is the candidate's, by sha256, and each gate's record names those staged inputs;
+                    a gated wheel whose sha256 is not the candidate's REFUSES the admission. Then the core verify
+                    evidence of every column (cpu from build-linux's
                     box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) admitted by
                     tools/ops/core_verify_admit.py (format mojolearn.core-verify-admit.v1), then THE LEDGER over those
                     records (tools/release_core_columns.py: a row per column and one for the admission, ledger.json);
-                    a column whose library bytes were recorded before is taken by its content key (the library's
-                    sha256: AGENTS.md "every check runs once per content"). publish and record read the same ledger.
+                    a column carried from an earlier freeze of this version (THE CARRY) is admitted like one run now:
+                    AGENTS.md "every check runs once per content". publish and record read the same ledger.
                     The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
                     add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
@@ -155,9 +174,84 @@ taken from the previous release's record only when that fact holds every lane of
 (tools/release_changed.py THE VERSION PROBE; the GPU columns read the CPU column's fact by the unit's source key, in
 `identical` only). A unit with no fact, or any lane that moved or could not be compared, is recorded.
 
+THE CARRY: EACH STEP KEYED ON WHAT IT CONSUMES (lane w501, 2026-12-18; AGENTS.md "Every check runs once per content").
+The 0.9.1 release froze five times in a day, three times for a check program, tooling or a description text, and every
+freeze reran both GPU gates whole: --refreeze dropped every record, and the gates' column priors are kept on the box,
+which is new each wave. Now a green part of a freeze is kept in the release's state (state["carry"], per version: never
+across versions; never written for a red part) under the CONTENT KEY of what it consumed, and a later freeze of the
+same version takes it when its key is equal, keeping its evidence document as this freeze's. `--redo <step>` and
+`--record-all` take nothing. `--plan` prints, for the current freeze, what is carried and from which freeze, and what
+will run and why (carry_plan).
+
+    step / part            consumes (its key)                                      carried when
+    freeze-commit          the release run's rows (tools/ops/verdict_table.py)     its own rule: a row whose key is
+                                                                                   unchanged is carried by the table
+    build-linux            the commit's library sources                           never by this tool: the box job
+                                                                                   copies every unit it built before
+                                                                                   from its store and verifies the CPU
+                                                                                   column with priors (CHANGED ONLY)
+    stage-linux            build-linux's Linux files                              never (seconds; the sha256 kept)
+    column cuda, ptx, hip  column_key: the column's library set in the Linux      the key equals an earlier green
+                           wheels (its front, its units, every other file of      freeze's, the kept evidence is still
+                           mojolearn/lib/ of every wheel by wheel: the runtime,   its bytes, it ran on the vendor's
+                           the owned math, the selector; sha256 each), its rows   GATE_GPU model with no owed lane:
+                           of columns.json and units.json, the verify harness     no box column runs; the document is
+                           (release_changed harness_digest) and COLUMN_RUNNER     that freeze's. A job of this freeze
+                           (the column job, the column script, the merge, the     on another GPU or driver refuses it
+                           catalog and its model, the verify index and
+                           references, python_capi whole) of the frozen tree,
+                           the version, the column word (its target)
+    gate smoke (vendor)    smoke_key: the staged wheels (sha256 of SHA256SUMS),   as a column
+                           the libraries it verifies and must choose,
+                           SMOKE_RUNNER, the version
+    gate linked rows       verdict_table.py install_key (the language's files     verdict_table.install_gate takes a
+                           and program, the install script, the wheels) and       row of an earlier commit when its key
+                           INSTALL_CARRY_ALSO (the toolchain, the archive's       and every INSTALL_CARRY_ALSO file are
+                           sources, the selector, the gate job)                   this commit's, and THE CARRY recorded
+                                                                                   its gate job on the GATE_GPU model
+                                                                                   (linked_carry); never bound-hip
+    gate fast checks       fast_key: the fast library set (as a column) and        the key is equal and no file a fast
+                           FAST_RUNNER; then verdict_table.carry_fast_table:      check reads moved since the table
+                           every file a fast check reads (git), every row passed  ran (restore_fast); else they run
+    a whole gate           every part above                                       every part carried: NO box job is
+                                                                                   submitted
+    column metal           column_key of the Metal library set in the macOS       as the GPU columns (no GPU model:
+                           wheel                                                  this Mac)
+    smoke-macos wheel      macos_smoke_key: the macOS wheel, the modes,            the key is equal
+                           MAC_SMOKE_RUNNER
+    brew row               the frozen commit (verdict_table.py THE BREW ROW)      never (run on this Mac each freeze)
+    audit, candidate,      the wheels, the gate inputs                            never (seconds, or a GitHub release
+    admit, publish, ...                                                           that must be of this commit)
+
+A carried part's kept files (carry/) are re-hashed when taken and again at admit and publish (carried_problems); this
+freeze's state["carried"] names, for each, its freeze, box tag, GPU, key and the kept files' sha256, and the record
+step writes that into the evidence set's manifest (its tools.carried) beside the evidence documents themselves. Only a
+real run puts a part in THE CARRY (a carried part is never put again, so every pointer resolves to a run); a part that
+runs red, or a column with an owed lane, drops a green entry of the same key. The gates download stage-linux's files
+with their sums pinned (CAPI_SUMS_SHA256, CAPI_NATIVE_SUMS_SHA256, CAPI_FAST_SUMS_SHA256), the job names the inputs it
+ran, and nothing of a job whose inputs are not the staged ones is kept.
+
+THE FROZEN TREE AND THE FREEZE BRANCH (lane w501; 2026-12-18: build-linux's read failed "the checkout is at X, not the
+frozen Y" because a tooling commit landed on the branch while the box job ran, and the verify-smoke dispatch failed
+"No ref found for: HEAD" from a detached checkout). freeze-commit pushes release/<version>-frozen-<sha10> at the frozen
+commit; every later step works in THE FROZEN TREE, a clean worktree of exactly that commit which this tool creates
+under the release's directory and reuses (moved to the new commit by a --refreeze): the evidence table
+(docs/tests/latest/, seeded from the checkout's, which freeze-commit just wrote), the laptop's scripts (the macOS pack,
+the native archive, the Apple column, the brew row, the audit) and every check of "the checkout is at the frozen commit"
+read that tree, so a commit on the release checkout's branch changes nothing of a running release. Workflows are
+dispatched on the freeze branch; the record step commits the evidence on it and pushes it there (merge it into main
+after the release). The box tools (cpu_central, nvidia_central, do_amd_steward, box_persist) are given the commit and
+run from the release checkout, as before. (audit w501a) The tree lives under ~/mojolearn-evidence/release/<version>/
+(never /private/tmp), with the release's state beside it, not in it. Moved by a --refreeze, it is cleaned of whatever
+the old freeze left (git clean, its own .pixi aside) and keeps the old freeze's install rows, which verdict_table judges
+by key. No laptop step runs pixi in it: the one compile (native_archive.py mojo) is given the checkout's pinned Mojo by
+name when the tree's pixi.toml and pixi.lock are the checkout's (mojo_compiler), else the tree's own environment.
+
 PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
-are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one
-(a rerun reads them). Inside each job the units are spread over the box's cores (the job scripts' headers).
+are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then (on its
+rerun, green) both gate jobs, and goes on to the Mac steps while the boxes work; a run never waits on a box job (a
+rerun reads it). The library digests of the carry keys are read in a thread pool, one wheel a thread. Inside each job
+the units are spread over the box's cores (the job scripts' headers).
 """
 
 import argparse
@@ -188,12 +282,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 import release_core_columns as CC  # noqa: E402  (the columns, the ledger over the new records, the box job)
 import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import capi_wheel as CW  # noqa: E402  (the shipped library names: a column's front, its units, the shared libraries)
 import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
+#: (lane w501) the gate job alone: submitted when every column of the vendor is carried and some other part runs
+GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
 COLUMNS = {
     "cpu": ("build-linux", "mojolearn_core"),
@@ -218,8 +315,61 @@ LINKED_WORD = {step[len("gate-"):]: word for word, step in VT.LINKED_VENDORS.ite
 #: and of their programs under the release build's (capi_release_build_job.sh CAPI_FAST_CHECKS), with the digests' file
 FAST_DIR = "fast-checks"
 FAST_SUMS = "FAST-SHA256SUMS"
-STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
-         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
+#: (lane w501) the gates come right after stage-linux, before the Mac steps: one run submits both box jobs and goes on to
+#: the Mac work while the boxes run (they need only the Linux packages); the candidate still seals every wheel, the
+#: formula and the MATLAB input before admit and publish
+STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "stage-linux", "gate-nvidia", "gate-amd",
+         "build-macos", "audit", "smoke-macos", "candidate", "admit", "publish", "published", "crates", "record")
+#: the state of ONE freeze (with "commit" and "steps"): set aside by a --refreeze (refreeze), never carried as such
+#: ("carried": the parts this freeze took from THE CARRY, with where they came from: admit re-hashes them, record
+#: writes them into the evidence set's manifest)
+PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "manifest_sha256", "keys_bundle_sha256",
+              "native_sha256", "macos_libs", "tree_commit", "carried")
+#: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
+#: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
+#: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it
+GATE_GPU = {"nvidia": "L40S", "amd": "MI300X"}
+#: (audit w501a) WHAT A COLUMN'S RUN READS beside its libraries, hashed whole (every file, not only .py) into its key:
+#: the box's column job and the unpack (release_core_columns.py), the column script, the merge, the catalog model and
+#: its file, the probe, the slow-lane report, the cores helper, the changed-only decision, the Metal lock, the verify
+#: index and references the units are listed and compared from, and the adapter the runner is (python_capi, its model
+#: files included: release_changed.harness_digest hashes its .py files only)
+COLUMN_RUNNER = ("tools/release_core_columns.py", "tools/release_changed.py", "tools/ops/core_verify_column.sh",
+                 "tools/ops/core_verify_merge.py", "tools/ops/core_verify_catalog.py", "tools/ops/core_verify_probe.py",
+                 "tools/ops/verify_fixture_cost.py", "tools/ops/box_cores_lib.sh", "tools/mac_slot.py",
+                 "src/core/verify_table.mojo", "src/core/verify_references.json", "src/core/verify_references/",
+                 "src/transformer/model_catalog.json", "python_capi/mojolearn_capi/")
+#: what a GPU gate's installed smoke runs beside the wheels (the gate job, the smoke itself, the unpack)
+SMOKE_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/capi_wheel.py", "tools/release_core_columns.py")
+#: what the macOS wheel's smoke runs beside the wheel
+MAC_SMOKE_RUNNER = ("tools/ops/capi_wheel.py",)
+#: what the fast checks' run on a gate reads beside the fast library and the programs (the programs are rebuilt at every
+#: commit, so a carried fast table also needs every source a fast check program reads unchanged since it ran:
+#: verdict_table.carry_fast_table decides that from git)
+FAST_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/check_tiers.py",
+               "tools/ops/verdict_table.py", "tools/ops/native_checks_report.py", "tools/release_core_columns.py")
+
+
+def files_digest(root, paths):
+    """sha256 over PATHS of the tree ROOT (a path ending in / is every file under it, __pycache__ and .pyc aside): each
+    file's path and sha256 in path order, a missing one as "-". What a carry key holds of the scripts and data a part
+    runs with (audit w501a)."""
+    root = Path(root)
+    files = set()
+    for p in paths:
+        if p.endswith("/"):
+            files.update(f for f in (root / p).rglob("*") if f.is_file() and "__pycache__" not in f.parts
+                         and f.suffix != ".pyc")
+        else:
+            files.add(root / p)
+    h = hashlib.sha256()
+    for f in sorted(files):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + (sha256(f).encode() if f.is_file() else b"-")
+                 + b"\n")
+    return h.hexdigest()
+#: the parts of a GPU gate whose verdict lines (`verdict <part>: ...`) tools/ops/capi_gpu_gate_job.sh writes
+GATE_PARTS = ("downloads", "smoke", "linked", "fast")
+VERDICT_RE = re.compile(r"^verdict (%s): (.*)$" % "|".join(GATE_PARTS), re.M)
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
 CRATES = ("mojolearn-sys", "mojolearn")
 #: crates.io's sparse index (https://doc.rust-lang.org/cargo/reference/registry-index.html): one file per crate, one JSON
@@ -228,7 +378,10 @@ CRATES_INDEX = "https://index.crates.io"
 #: what a step's record keeps across reruns (go: the box job, its R2 tag, and build-linux's verify-smoke run-name token,
 #: which the audit step's gate reads: lane w483, it was dropped when build-linux was marked done). The release run's job
 #: lives in state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
-KEPT = ("job", "tag", "verify_smoke")
+KEPT = ("job", "tag", "verify_smoke",
+        # (lane w501) a gate's submitted record: the staged Linux inputs it ran (admit compares them with the
+        # candidate's), the carry keys of the parts it was asked to run, and which parts those are
+        "inputs", "keys", "parts")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
@@ -402,6 +555,372 @@ class Release:
     def wheels(self):
         return sorted(self.rel.glob("dist/*/*.whl"))
 
+    # ---- THE FROZEN TREE AND THE FREEZE BRANCH (lane w501; the module note)
+    #: a measurement build (Candidate) works in the checkout; a release in its frozen tree
+    uses_tree = True
+
+    @property
+    def freeze_branch(self):
+        """The branch freeze-commit pushes at the frozen commit: the ref every workflow of this freeze is dispatched on
+        (never the checkout's HEAD, which a detached checkout does not have) and the record step's evidence goes to."""
+        return "release/%s-frozen-%s" % (self.version, (self.commit or "")[:10])
+
+    @property
+    def tree_path(self):
+        """Where THE FROZEN TREE lives: one per version, moved from freeze to freeze (its .pixi stays with it)."""
+        return self.dir / "frozen-tree"
+
+    @property
+    def repo(self):
+        """The checkout every step after freeze-commit reads and writes: THE FROZEN TREE once ensure_tree made it for
+        this commit, else the release checkout (ROOT: the freeze itself, a measurement build, a step called alone)."""
+        if self.state.get("tree_commit") and self.state.get("tree_commit") == self.commit:
+            return self.tree_path
+        return ROOT
+
+    def repo_git(self, *args, check=True):
+        """git in self.repo (the plain git() when that is the release checkout)."""
+        repo = self.repo
+        kw = {} if check else {"check": False}
+        return git(*args, **kw) if repo == ROOT else git("-C", str(repo), *args, **kw)
+
+    @staticmethod
+    def tree_changes(tree):
+        """The tracked changes of TREE outside the evidence table (written after the freeze, by design)."""
+        out = git("-C", str(tree), "status", "--porcelain", "--untracked-files=no", check=False)
+        return [ln for ln in out.splitlines() if ln.strip()
+                and not ln.split(None, 1)[-1].startswith(LATEST_DIR + "/")]
+
+    def ensure_tree(self):
+        """THE FROZEN TREE of this freeze: a clean worktree of exactly self.commit at tree_path, made by this tool and
+        reused. A tree at another commit (a --refreeze) is moved to this one (`checkout --force --detach`: it holds
+        nothing but the evidence table of the old freeze, which is of that commit only); a missing or broken one is made
+        again. When it is made or moved, its evidence table is seeded from the release checkout's (freeze-commit wrote
+        the release run's table there, for exactly this commit). FAILS when the tree is not exactly the commit after
+        that. Returns the tree."""
+        try:
+            return self._ensure_tree()
+        except subprocess.CalledProcessError as e:
+            raise Failed("the frozen tree %s could not be made at %s: %s" % (
+                self.tree_path, (self.commit or "?")[:12], ((e.stderr or "") if isinstance(e.stderr, str)
+                                                            else "").strip()[-300:] or e))
+
+    def _ensure_tree(self):
+        tree = self.tree_path
+        want = git("rev-parse", self.commit + "^{commit}")
+        head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
+        if head == want and self.state.get("tree_commit") == want:
+            changes = self.tree_changes(tree)
+            if not changes:
+                return tree
+            # this freeze's tree with a stray change outside the evidence table: those files restored from the commit
+            # (the table, written by this freeze's steps, is kept)
+            git("-C", str(tree), "checkout", "-q", want, "--", *[ln.split(None, 1)[-1] for ln in changes])
+        else:
+            kept = None
+            if head and (tree / ".git").exists():
+                # (audit w501a) THE INSTALL ROWS of the old freeze (the GPU gates' linked rows among them) are kept
+                # beside the new freeze's table: verdict_table.install_gate takes a row executed at another commit only
+                # when its key and every file it ran over are this commit's, else it is stale and the part runs
+                kept = self.dir / "frozen-tree-install-rows"
+                if kept.exists():
+                    shutil.rmtree(kept)
+                for rel in (VT.INSTALL_TABLE, VT.INSTALL_LOGS.rstrip("/")):
+                    src = tree / LATEST_DIR / rel
+                    if src.is_file():
+                        kept.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, kept / rel)
+                    elif src.is_dir():
+                        shutil.copytree(src, kept / rel)
+                # another freeze's tree (a --refreeze): moved; it holds nothing of this commit. (audit w501a) Every
+                # untracked or ignored file the old freeze's steps left goes too (a stray build output is never read by
+                # this freeze's steps), the tree's own pixi environment aside
+                git("-C", str(tree), "checkout", "-q", "--force", "--detach", want)
+                git("-C", str(tree), "clean", "-q", "-ffdx", "-e", ".pixi")
+            else:
+                if tree.exists():
+                    shutil.rmtree(tree, ignore_errors=True)
+                # (a registration whose directory is gone makes `worktree add` refuse the path: pruned first)
+                git("worktree", "prune", check=False)
+                tree.parent.mkdir(parents=True, exist_ok=True)
+                git("worktree", "add", "--detach", str(tree), want)
+            # the evidence table of this freeze: the one freeze-commit wrote in the release checkout
+            seeded = tree / LATEST_DIR
+            source = ROOT / LATEST_DIR
+            if source.is_dir():
+                if seeded.exists():
+                    shutil.rmtree(seeded)
+                shutil.copytree(source, seeded)
+            if kept is not None and (kept / VT.INSTALL_TABLE).is_file():
+                # (the old freeze's rows are of this version and newer than the checkout's committed table, which is the
+                # last release's: they replace it, logs with them; each row is judged by its key, never taken as such)
+                seeded.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(kept / VT.INSTALL_TABLE, seeded / VT.INSTALL_TABLE)
+                logs = seeded / VT.INSTALL_LOGS.rstrip("/")
+                if logs.exists():
+                    shutil.rmtree(logs)
+                if (kept / VT.INSTALL_LOGS.rstrip("/")).is_dir():
+                    shutil.copytree(kept / VT.INSTALL_LOGS.rstrip("/"), logs)
+        head = git("-C", str(tree), "rev-parse", "HEAD", check=False)
+        changes = self.tree_changes(tree)
+        if head != want or changes:
+            raise Failed("the frozen tree %s is at %s%s, not exactly the frozen commit %s" % (
+                tree, head[:12] or "nothing", " with changes (%s)" % ", ".join(changes[:4]) if changes else "",
+                want[:12]))
+        self.state["tree_commit"] = want
+        self.save()
+        return tree
+
+    def mojo_compiler(self):
+        """THE PINNED MOJO of the frozen tree's one laptop compile (native_archive.py mojo, build-macos), as its --mojo
+        arguments. (audit w501a: the lane linked the tree's .pixi to the checkout's, and `pixi run --manifest-path
+        <tree>/pixi.toml` through that link could rewrite the checkout's environment's records, or make a second
+        multi-GB environment when it judged the link unsatisfied.) When the tree's pixi.toml and pixi.lock are the
+        checkout's, the compiler is the checkout's environment, named explicitly: a script in the release's directory
+        that runs `pixi run --frozen --manifest-path <checkout>/pixi.toml mojo`; otherwise [] and native_archive.py uses
+        the tree's own (pixi makes it once, at its first use, and it stays with the tree across freezes: `git clean`
+        spares .pixi). Every other laptop step runs this tool's Python (PY) and the checkout's runtime libraries."""
+        tree = self.repo
+        same = tree == ROOT or all((ROOT / f).is_file() and (tree / f).is_file()
+                                   and (ROOT / f).read_bytes() == (tree / f).read_bytes()
+                                   for f in ("pixi.toml", "pixi.lock"))
+        if not same:
+            return []
+        wrapper = self.dir / "mojo-of-the-checkout.sh"
+        wrapper.parent.mkdir(parents=True, exist_ok=True)
+        wrapper.write_text("#!/bin/sh\n# tools/release_capi.py mojo_compiler: the release checkout's pinned Mojo\n"
+                           "exec pixi run --frozen --manifest-path '%s' mojo \"$@\"\n" % (ROOT / "pixi.toml"))
+        wrapper.chmod(0o755)
+        return ["--mojo", str(wrapper)]
+
+    def push_freeze_branch(self, head):
+        """THE FREEZE BRANCH: release/<version>-frozen-<sha10> pushed at HEAD (a branch of that name at another commit
+        cannot exist: the name holds the sha). FAILS naming git's words when the push is refused."""
+        branch = "release/%s-frozen-%s" % (self.version, head[:10])
+        try:
+            git("push", "-q", "origin", "%s:refs/heads/%s" % (head, branch))
+        except subprocess.CalledProcessError as e:
+            raise Failed("the freeze branch %s was not pushed: %s" % (branch, (e.stderr or "").strip()[-300:]))
+        return branch
+
+    def refreeze(self):
+        """--refreeze: the state of the old freeze (PER_FREEZE, every step's record) is set aside under "freezes" (its
+        commit, when, each step's status and line) and dropped; what is kept is per version and keyed by content: THE
+        CARRY, the release run's record (by commit), the TestPyPI record (by manifest), the crates and tags records."""
+        old = self.state.get("commit")
+        if old:
+            self.state.setdefault("freezes", []).append(dict(
+                commit=old, at=now(), steps={s: {k: st[k] for k in ("status", "line", "tag", "inputs") if k in st}
+                                             for s, st in (self.state.get("steps") or {}).items()}))
+        for k in PER_FREEZE:
+            self.state.pop(k, None)
+        self.state["steps"] = {}
+
+    # ---- THE CARRY (lane w501; the module note): a green part of a freeze, kept under the content key it consumed
+    @property
+    def redo_steps(self):
+        return set(s for s in (getattr(getattr(self, "args", None), "redo", "") or "").split(",") if s)
+
+    def carried(self, name, key, step):
+        """(entry, why): the carried green part NAME of an earlier freeze of this version whose key is KEY, or (None,
+        why it runs). Nothing is carried for a step given to --redo, under --record-all, with no key, or when the kept
+        evidence document is gone."""
+        if step in self.redo_steps:
+            return None, "--redo %s" % step
+        if self.record_all:
+            return None, "--record-all"
+        if not key:
+            return None, "its inputs are not there yet"
+        entry = (self.state.get("carry") or {}).get(name)
+        if not entry:
+            return None, "no green %s in a freeze of %s yet" % (name, self.version)
+        if entry.get("version") != self.version:
+            return None, "the green %s is of %s, not %s" % (name, entry.get("version"), self.version)
+        if entry.get("key") != key:
+            return None, "its inputs changed since the green run at %s" % str(entry.get("commit"))[:12]
+        # (audit w501a) the kept evidence is still the bytes that were kept: a pointer to a deleted or edited file is
+        # refused (the part runs)
+        for f in ("report", "record", "table"):
+            if entry.get(f) and (not Path(entry[f]).exists() or self.kept_sha(entry[f]) != entry.get(f + "_sha256")):
+                return None, "the kept evidence of %s is gone or changed (%s)" % (name, entry[f])
+        if name.startswith("column:") and not entry.get("report"):
+            return None, "the green %s kept no evidence document" % name
+        # (audit w501a) a gate part is carried only for the vendor's gate GPU model: one that ran on another is not
+        vendor = self.gate_vendor(name)
+        if vendor and GATE_GPU[vendor] not in (entry.get("gpu") or ""):
+            return None, "the green %s ran on %s, not the %s gate's %s" % (
+                name, (entry.get("gpu") or "an unrecorded GPU")[:60], vendor, GATE_GPU[vendor])
+        return entry, "carried from the freeze at %s (%s)" % (str(entry.get("commit"))[:12], entry.get("tag") or "-")
+
+    @staticmethod
+    def gate_vendor(name):
+        """The GPU gate a carried part NAME belongs to (column:cuda -> nvidia, smoke:amd, fast:nvidia), None else."""
+        kind, _, what = name.partition(":")
+        if kind == "column":
+            src = COLUMNS.get(what, ("", ""))[0]
+            return src[len("gate-"):] if src.startswith("gate-") else None
+        return what if kind in ("smoke", "fast", "linked") and what in GATE_GPU else None
+
+    @staticmethod
+    def kept_sha(path):
+        """sha256 of a kept file, or of a kept directory (every file's path and sha256 in path order)."""
+        path = Path(path)
+        if path.is_dir():
+            return files_digest(path, [p.relative_to(path).as_posix() for p in path.rglob("*") if p.is_file()])
+        return sha256(path) if path.is_file() else ""
+
+    def carry_put(self, name, key, report=None, record=None, table=None, **info):
+        """Keep a GREEN part (never called for a red one) under its KEY: its evidence document and column record (a fast
+        part: its table directory) copied to the release's carry/ directory with their sha256 (a later freeze keeps them
+        as its own; carried and admit re-hash them), with the commit, the box tag and the GPU it ran on."""
+        if not key:
+            return
+        entry = dict(info, key=key, version=self.version, commit=self.commit, at=now())
+        keep = self.dir / "carry"
+        for field, path in (("report", report), ("record", record), ("table", table)):
+            if path and Path(path).exists():
+                keep.mkdir(parents=True, exist_ok=True)
+                dst = keep / ("%s-%s%s" % (name.replace(":", "-"), key[:16], "".join(Path(path).suffixes)
+                                           if Path(path).is_file() else ""))
+                if dst.is_dir():
+                    shutil.rmtree(dst)
+                (shutil.copytree if Path(path).is_dir() else shutil.copy2)(path, dst)
+                entry[field] = str(dst)
+                entry[field + "_sha256"] = self.kept_sha(dst)
+        self.state.setdefault("carry", {})[name] = entry
+        self.save()
+
+    def carry_drop(self, name, key):
+        """(audit w501a) A part that ran RED under KEY: a green entry of the same key is dropped, so a later freeze
+        runs it again (never a green of the same inputs carried past a red)."""
+        entry = (self.state.get("carry") or {}).get(name)
+        if key and entry and entry.get("key") == key:
+            del self.state["carry"][name]
+            self.save()
+
+    def library_files(self, platform):
+        """{library file: sha256} of every library the PLATFORM's wheels of this freeze ship (mojolearn/lib/): the
+        sha256 of the bytes, and for a packed set's archive its members' (columns.json "packs", which the audit and
+        every unpack check against the bytes). Read in a thread pool, one wheel a thread; kept for this run."""
+        return self._library_scan(platform)[0]
+
+    def library_meta(self, platform):
+        """(columns.json "columns" rows, units.json "units" rows) of the PLATFORM's wheels of this freeze."""
+        return self._library_scan(platform)[1]
+
+    def _library_scan(self, platform):
+        """(files, (column rows, unit rows)): library_files' map, where a front or a unit is named by its file name and
+        every other file of mojolearn/lib/ by "<wheel>/<file>" (audit w501a: two wheels may each ship a runtime library
+        of one name; by file name alone the second hid the first), and the two manifests' rows."""
+        cache = self.__dict__.setdefault("_library_files", {})
+        wheels = sorted(self.dist(platform).glob("*.whl"))
+        stamp = tuple((str(w), w.stat().st_size, w.stat().st_mtime_ns) for w in wheels)
+        if cache.get(platform, (None,))[0] == stamp:
+            return cache[platform][1], cache[platform][2]
+
+        def one(wheel):
+            found, packs, columns, units = {}, {}, [], []
+            with zipfile.ZipFile(wheel) as z:
+                names = [n for n in z.namelist() if n.startswith("mojolearn/lib/") and not n.endswith("/")]
+                for n in names:
+                    if Path(n).name == "columns.json":
+                        doc = json.loads(z.read(n))
+                        packs.update({p.get("archive"): p for p in doc.get("packs") or []})
+                        columns += [c for c in doc.get("columns") or [] if isinstance(c, dict)]
+                    elif Path(n).name == CW.UNITS_FILE:
+                        units += [u for u in json.loads(z.read(n)).get("units") or [] if isinstance(u, dict)]
+                for n in names:
+                    base = Path(n).name
+                    if base in ("columns.json", CW.UNITS_FILE):
+                        continue
+                    if CW.PS.ARCHIVE_RE.match(base):
+                        found[base] = ("pack", base)
+                        continue
+                    h = hashlib.sha256()
+                    with z.open(n) as fh:
+                        for block in iter(lambda: fh.read(1 << 22), b""):
+                            h.update(block)
+                    name = base if (CW.LIB_RE.match(base) or CW.UNIT_RE.match(base)) else "%s/%s" % (wheel.name, base)
+                    found[name] = h.hexdigest()
+            return found, packs, columns, units
+        files, packs, columns, units = {}, {}, [], []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(wheels), os.cpu_count() or 1))) as pool:
+            for found, p, c, u in pool.map(one, wheels):
+                files.update(found)
+                packs.update(p)
+                columns += c
+                units += u
+        for base, value in list(files.items()):
+            if isinstance(value, tuple):
+                del files[base]
+                row = packs.get(base)
+                if row is None:
+                    raise Failed("%s ships the packed set %s with no row in columns.json" % (platform, base))
+                for m in row.get("members") or []:
+                    files[m["file"]] = m["sha256"]
+        cache[platform] = (stamp, files, (columns, units))
+        return files, (columns, units)
+
+    def library_set_key(self, platform, library, runner, **more):
+        """THE CONTENT KEY of a part that runs the core library LIBRARY of PLATFORM's wheels: sha256 over the version,
+        the library set it loads (its front, its units, every other file of mojolearn/lib/ in every wheel of the
+        platform: the runtime, the owned math, the selector; sha256 each), its rows of columns.json and units.json
+        (audit w501a: what the manifests say of those files, which unit serves what, is read at run time), the verify
+        harness (release_changed.harness_digest) and every file of RUNNER (files_digest) in the frozen tree, and MORE.
+        "" when LIBRARY's front is not in this freeze's wheels."""
+        files = self.library_files(platform)
+        front = next((f for f in files if CW.LIB_RE.match(f) and f.rsplit(".", 1)[0] == "lib" + library), None)
+        if front is None:
+            return ""
+        suffix = front[len("libmojolearn_core"):]
+        mine = {f: h for f, h in files.items()
+                if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)
+                or "/" in f}
+        columns, units = self.library_meta(platform)
+        rows = dict(columns=sorted((c for c in columns if c.get("library") == library or c.get("file") == front),
+                                   key=lambda c: json.dumps(c, sort_keys=True)),
+                    units=sorted((u for u in units if u.get("file") in mine or front in (u.get("front"), )
+                                  or library in (u.get("front"), u.get("library"))),
+                                 key=lambda u: json.dumps(u, sort_keys=True)))
+        doc = dict(more, version=self.version, library=library, libraries=mine, manifests=rows,
+                   harness=CHANGED.harness_digest(self.repo), runner=files_digest(self.repo, runner))
+        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+    def column_key(self, column):
+        """THE COLUMN'S CONTENT KEY (library_set_key): the column's library set, its manifests' rows, the harness and
+        COLUMN_RUNNER, the version and the column word (its target). "" when its front is not in this freeze's
+        wheels."""
+        return self.library_set_key("macos" if column == "metal" else "linux", COLUMNS[column][1], COLUMN_RUNNER,
+                                    column=column)
+
+    def smoke_key(self, vendor):
+        """THE INSTALLED SMOKE'S KEY of VENDOR's gate (audit w501a; was the Linux wheels' SHA256SUMS alone): the staged
+        wheels (the sha256 of their SHA256SUMS: every wheel byte, the adapter's Python included), the libraries it
+        verifies and imports and the one it must choose (GATE_COLUMNS, CAPI_EXPECT_AUTO), and SMOKE_RUNNER. "" before
+        stage-linux."""
+        sums = self.state.get("linux_sums_sha256") or ""
+        if not sums:
+            return ""
+        doc = dict(version=self.version, vendor=vendor, wheels=sums, columns=GATE_COLUMNS[vendor],
+                   expect_auto=GATE_COLUMNS[vendor][0], verify="quick", runner=files_digest(self.repo, SMOKE_RUNNER))
+        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+    def macos_smoke_key(self):
+        """THE macOS WHEEL SMOKE'S KEY (audit w501a): the wheel (the sha256 of dist/macos/SHA256SUMS), the modes it
+        imports, MAC_SMOKE_RUNNER. "" before build-macos."""
+        sums = self.macos_artifacts()
+        if not sums:
+            return ""
+        doc = dict(version=self.version, wheels=sums, modes=self.args.modes or "identical,fast",
+                   runner=files_digest(self.repo, MAC_SMOKE_RUNNER))
+        return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+    def fast_key(self, vendor):
+        """THE FAST CHECKS' KEY of VENDOR's gate (audit w501a): the fast library set (library_set_key of the vendor's one
+        *_fast library) and FAST_RUNNER. The programs are rebuilt at every commit, so a fast table carried under this
+        key is still refused unless no source a fast check reads moved since it ran (verdict_table.carry_fast_table)."""
+        return self.library_set_key("linux", GATE_COLUMNS[vendor][-1], FAST_RUNNER, vendor=vendor, part="fast")
+
     # ---- freeze
     def step_freeze_version(self):
         # the Go module's tag (made by record, after publication) is refused here, before anything, when the version
@@ -458,9 +977,11 @@ class Release:
             raise Failed("HEAD %s is not on any pushed branch" % head[:12])
         # THE RELEASE GATE: nothing is frozen without the release run's green record for exactly this commit
         line = self.release_tier(head, ("cpu",))
+        # THE FREEZE BRANCH (lane w501): the ref this freeze's workflows are dispatched on and its evidence goes to
+        branch = self.push_freeze_branch(head)
         self.state["commit"] = head
         self.save()
-        return "frozen at %s; %s" % (head, line)
+        return "frozen at %s (branch %s); %s" % (head, branch, line)
 
     # ---- THE RELEASE GATE (lane w11-release-gate; AGENTS.md "Test tiers": "Nothing publishes unless all of it is green
     # for the exact sha"). One gate, one record: THE EVIDENCE TABLE of exactly the commit (lane w26-evidence,
@@ -751,17 +1272,18 @@ class Release:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the install checks of %s installed other wheels (%s) than the release's dist/linux/SHA256SUMS "
                          "(%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Failed("the checkout is at %s, not the frozen %s: the install rows are written at the frozen commit" % (
-                git("rev-parse", "HEAD")[:12], self.commit[:12]))
-        rc, written = VT.write_install(ROOT, run_dir, job=job)
+        # (lane w501) in THE FROZEN TREE: a commit on the release checkout's branch while the box job ran changes nothing
+        if self.repo_git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout %s is at %s, not the frozen %s: the install rows are written at the frozen "
+                         "commit" % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(self.repo, run_dir, job=job)
         if rc != 0:
             summary = run_dir / "SUMMARY.md"
             red = [ln for ln in summary.read_text(errors="replace").splitlines() if ln.startswith("- ") and ": red:" in ln] \
                 if summary.is_file() else []
             raise Failed("the install checks of %s (%s): %s%s" % (job, run_dir, written,
                                                                   (" | " + " | ".join(red[:9])) if red else ""))
-        problems = VT.install_gate(ROOT, self.commit, want)
+        problems = VT.install_gate(self.repo, self.commit, want)
         if problems:
             raise Failed("the install rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
         return "every language's install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
@@ -777,7 +1299,8 @@ class Release:
             return "release workflows dispatched (run-name token %s)" % st["verify_smoke"]
         import verify_smoke_dispatch as VS   # tools/ops is on sys.path (module top)
         try:
-            token = VS.dispatch(self.dist("linux"), commit=self.commit, release=self.version)
+            # on THE FREEZE BRANCH (lane w501: a detached release checkout has no HEAD ref, "No ref found for: HEAD")
+            token = VS.dispatch(self.dist("linux"), ref=self.freeze_branch, commit=self.commit, release=self.version)
         except SystemExit as e:
             raise Failed("the release workflows of %s %s were not dispatched: %s" % (self.version, self.commit[:12], e))
         st["verify_smoke"] = token
@@ -796,12 +1319,13 @@ class Release:
         if out.exists():
             shutil.rmtree(out)
         # the Apple libraries of the frozen commit: smoke-macos runs the Apple column over these exact files
-        self.state["macos_libs"] = str(Path(libs).resolve())
+        libs = str(Path(libs).resolve())   # (absolute: the scripts below run in THE FROZEN TREE, lane w501)
+        self.state["macos_libs"] = libs
         self.save()
         runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
              "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
-            self.rel / "logs" / "pack-macos.log")
+            self.rel / "logs" / "pack-macos.log", cwd=self.repo)
         # THE macOS NATIVE ARCHIVE (docs/release/HOMEBREW.md): the wheel just packed, repackaged (its library files byte
         # for byte, the frozen commit's headers), as the Linux build job does for its wheels
         # (archive itself refuses wheels that do not match out/SHA256SUMS and a set with no core archive)
@@ -813,9 +1337,10 @@ class Release:
         mojo = self.rel / "mojo-package" / "macos"
         if mojo.exists():
             shutil.rmtree(mojo)
-        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo], self.rel / "logs" / "mojo-package-macos.log")
+        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo, *self.mojo_compiler()],
+            self.rel / "logs" / "mojo-package-macos.log", cwd=self.repo)
         run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native,
-             "--mojo-package", mojo / "mojo_api.mojoc"], self.rel / "logs" / "native-macos.log")
+             "--mojo-package", mojo / "mojo_api.mojoc"], self.rel / "logs" / "native-macos.log", cwd=self.repo)
         return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
 
     def step_audit(self):
@@ -824,7 +1349,7 @@ class Release:
         if platforms != {"linux", "macos"}:
             raise Owed("the wheels of %s are not built yet" % ", ".join(sorted({"linux", "macos"} - platforms)))
         run([PY, "tools/ops/capi_wheel.py", "audit", *wheels, "--version", self.version,
-             "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log")
+             "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log", cwd=self.repo)
         return "%d wheels audited; %s" % (len(wheels), self.verify_smoke_gate())
 
     def smoke_token(self):
@@ -872,11 +1397,50 @@ class Release:
         # checked against columns.json by the unpack (tools/release_core_columns.py unpack, as the Linux gates do), and
         # the column runs over THAT directory. The keys beside --macos-libs are bound to the unstripped bytes, so
         # nothing is taken from a prior record here: every unit of the Apple column runs (minutes).
+        # THE CARRY (lane w501): the Apple column of an earlier freeze of this version whose Metal library set (the
+        # shipped bytes of the macOS wheel) and verify harness are this freeze's is taken with its evidence document
+        key = self.column_key("metal")
+        entry, why = self.carried("column:metal", key, "smoke-macos")
+        if entry:
+            self.take_carried("metal", entry, key)
+            column_line = "Apple column %s" % why
+        else:
+            column = self.metal_column(out, lib, key)
+            column_line = "Apple column verified (%s; %s)" % (column, why)
+        # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once);
+        # carried when the macOS wheel is byte-equal to a smoked one of this version (macos_smoke_key)
+        smoke_key = self.macos_smoke_key()
+        entry, why = self.carried("smoke:macos", smoke_key, "smoke-macos")
+        if entry:
+            self.state.setdefault("carried", {})["smoke:macos"] = {k: entry.get(k) for k in ("key", "commit", "at")}
+            self.save()
+            smoke_line = "macOS wheel's smoke %s" % why
+        else:
+            modes = (self.args.modes or "identical,fast").split(",")
+            cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
+                   "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical",
+                   "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
+            if "fast" in modes:
+                cmd += ["--import-column", "mojolearn_core_metal_fast"]
+            try:
+                run(cmd, self.rel / "logs" / "smoke-macos.log", cwd=self.repo)
+            except Failed:
+                self.carry_drop("smoke:macos", smoke_key)
+                raise
+            self.state.setdefault("carried", {}).pop("smoke:macos", None)
+            self.carry_put("smoke:macos", smoke_key)
+            smoke_line = "macOS wheel installed and smoked (%s; %s)" % (out, why)
+        return "%s; %s; %s" % (column_line, smoke_line, self.release_brew())
+
+    def metal_column(self, out, lib, key):
+        """THE APPLE COLUMN run over the bytes the macOS wheel ships; kept (keep_report, keep_record) and, green, put in
+        THE CARRY under the column's KEY (computed before it ran); red or with an owed lane, a green of that key is
+        dropped. Returns the column's directory; FAILS when the column is red."""
         shipped_lib = out / "shipped-lib"
         if shipped_lib.exists():
             shutil.rmtree(shipped_lib)
         run([PY, "tools/release_core_columns.py", "unpack", "--wheels", self.dist("macos"), "--out", shipped_lib],
-            self.rel / "logs" / "smoke-macos-unpack.log")
+            self.rel / "logs" / "smoke-macos-unpack.log", cwd=self.repo)
         shipped = self.library_sha(CC.library("metal"))
         got = shipped_lib / lib.name
         if not got.is_file() or (shipped and sha256(got) != shipped):
@@ -892,23 +1456,25 @@ class Release:
         reuse = []   # (2026-12-18) the shipped bytes carry no keys: no unit is taken from a prior record
         rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
                   "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, *reuse, column],
-                 self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False)
+                 self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False,
+                 cwd=self.repo)
         if rc != 0:
+            self.carry_drop("column:metal", key)
             raise Failed("the Apple column (tools/ops/core_verify_column.sh --target metal) exited %d: %s" % (
                 rc, column / "SUMMARY.txt"))
         CHANGED.store(column, "metal")   # this Mac's record of the column, for its next run
         self.keep_report("metal", column / "core-verify.json")
         self.keep_record("metal", column / "column.record.json.gz")
-        # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once)
-        modes = (self.args.modes or "identical,fast").split(",")
-        cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
-               "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical",
-               "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
-        if "fast" in modes:
-            cmd += ["--import-column", "mojolearn_core_metal_fast"]
-        run(cmd, self.rel / "logs" / "smoke-macos.log")
-        return "Apple column verified (%s); macOS wheel installed and smoked (%s); %s" % (column, out,
-                                                                                         self.release_brew())
+        self.state.setdefault("carried", {}).pop("metal", None)   # run now: no carried evidence stands for it
+        # (an OWED lane is no green column: the admission holds it; never carried). The key is the one computed before
+        # the run: the inputs it ran over
+        if not CC.held_lanes(json.loads((column / "core-verify.json").read_text())):
+            self.carry_put("column:metal", key, report=column / "core-verify.json",
+                           record=column / "column.record.json.gz")
+        else:
+            self.carry_drop("column:metal", key)
+        self.save()
+        return column
 
     def macos_artifacts(self):
         """The sha256 of the release's dist/macos/SHA256SUMS (the macOS wheel build-macos packed), "" before it exists:
@@ -928,16 +1494,16 @@ class Release:
         if not want or not (native / "NATIVE-SHA256SUMS").is_file():
             raise Failed("the brew install check needs the macOS wheel and its native archive (build-macos): %s, %s"
                          % (self.dist("macos") / "SHA256SUMS", native / "NATIVE-SHA256SUMS"))
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Failed("the checkout is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
-                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        if self.repo_git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout %s is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
+                self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
         run_dir = self.rel / "brew-check"
         if run_dir.exists():
             shutil.rmtree(run_dir)
         rc = run(["bash", "tools/ops/install_checks.sh", "brew"], self.rel / "logs" / "brew-check.log",
                  env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(run_dir), INSTALL_DIST=str(self.dist("macos")),
                           INSTALL_NATIVE=str(native), INSTALL_PYTHON=PY,
-                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False)
+                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False, cwd=self.repo)
         summary = run_dir / "SUMMARY.md"
         lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
         if rc != 0:
@@ -958,7 +1524,7 @@ class Release:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
                          "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
-        rc, written = VT.write_brew(ROOT, run_dir, job="laptop")
+        rc, written = VT.write_brew(self.repo, run_dir, job="laptop")
         if rc != 0:
             raise Failed("the brew row (%s): %s" % (run_dir, written))
         return "brew install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
@@ -987,7 +1553,8 @@ class Release:
         """THE KEYS BUNDLE (release_core_columns.KEYS_BUNDLE; lane changed-only): {library file: its SHIPPED keys} of
         every Linux library the build-linux job packed (tools/ops/capi_wheel.py pack wrote them into dist/unit-keys/
         AFTER relocating the libraries: audit changed-only D3; the built keys in libs/ name bytes no wheel carries and
-        are never bundled), as one file the candidate carries beside its wheels. The gates unpack the Linux wheels
+        are never bundled), as one file stage-linux stages beside the Linux wheels (and the candidate carries again,
+        the same bytes: lane w501). The gates unpack the Linux wheels
         only, so no Apple keys belong here (the Apple column binds the keys beside --macos-libs itself). It ships
         nothing (no wheel, no SHA256SUMS line); its own sha256 is kept in the state, given to the gates
         (CORE_KEYS_SHA256: a fetched bundle of other bytes is not used) and committed with the evidence set. A gate
@@ -1031,7 +1598,7 @@ class Release:
         formula = self.rel / "homebrew" / "Formula" / "mojolearn.rb"
         run([PY, "tools/ops/native_archive.py", "formula", "--native", self.native("linux"), "--native", self.native("macos"),
              "--url-base", "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag), "--out", formula],
-            self.rel / "logs" / "formula.log")
+            self.rel / "logs" / "formula.log", cwd=self.repo)
         self.state["native_sha256"] = sha256(path)
         return [lines[n][1] for n in sorted(lines)] + [path, formula]
 
@@ -1039,6 +1606,11 @@ class Release:
     def gate_tag(self):
         # The rented machines download public assets without GitHub credentials.
         return "gate-inputs-%s-%s" % (self.version, self.commit[:12])
+
+    @property
+    def linux_tag(self):
+        """THE GATES' OWN INPUTS (stage-linux): the immutable prerelease of the Linux files the GPU gates install."""
+        return "gate-linux-%s-%s" % (self.version, self.commit[:12])
 
     def github(self, endpoint, *args):
         log = self.rel / "logs" / "release-api.log"
@@ -1098,7 +1670,7 @@ class Release:
 
     def toolbox_assets(self):
         """Use the artifact of the exact MATLAB run that supplied the passed install row."""
-        _, rows = VT.read_table(ROOT / LATEST_DIR, VT.INSTALL_TABLE)
+        _, rows = VT.read_table(self.repo / LATEST_DIR, VT.INSTALL_TABLE)
         match = re.fullmatch(r"gh-([0-9]+)", rows.get(("install", VT.MLTBX), {}).get("job", ""))
         if not match:
             raise Failed("the MATLAB install row needs its gh-<run id>")
@@ -1137,26 +1709,113 @@ class Release:
         hashes[sbom] = sha256(sbom)
         self.seal_release(self.candidate_tag, assets, hashes, "Mojolearn %s" % self.version)
 
+    def linux_inputs(self):
+        """THE GATES' OWN INPUTS (stage-linux): the Linux wheels and their SHA256SUMS (dist/linux/), the keys bundle,
+        the Linux native archives and their NATIVE-SHA256SUMS (native/linux/: the gate's linked languages read its
+        manylinux lines) and the fast checks' programs: everything a GPU gate downloads, nothing of the Mac."""
+        wheels = sorted(self.dist("linux").glob("*.whl"))
+        sums = self.dist("linux") / "SHA256SUMS"
+        if not wheels or not sums.is_file():
+            raise Owed("the Linux wheels are not fetched yet (build-linux)")
+        native_sums = self.native("linux") / "NATIVE-SHA256SUMS"
+        if not native_sums.is_file():
+            raise Owed("the Linux native archives are not fetched yet (build-linux)")
+        archives = [self.native("linux") / ln.split(None, 1)[1].strip()
+                    for ln in native_sums.read_text().splitlines() if ln.strip()]
+        return [*wheels, sums, self.keys_bundle(), *archives, native_sums, *self.fast_assets()]
+
+    def step_stage_linux(self):
+        """THE GATES' OWN INPUTS on the immutable prerelease gate-linux-<version>-<commit12>, staged as soon as
+        build-linux is green: the gates are submitted from them while the Mac builds (lane w501). Their sha256 are kept
+        (linux_assets, linux_sums_sha256): the candidate must hold the same bytes, and admit refuses a gated wheel that
+        is not the candidate's."""
+        if not self.done("build-linux"):
+            raise Owed("build-linux has not passed")
+        assets = self.linux_inputs()
+        hashes = asset_hashes(assets)
+        self.seal_release(self.linux_tag, assets, hashes, "Gate inputs (Linux) for Mojolearn %s" % self.version)
+        self.state["linux_assets"] = {str(p.relative_to(self.rel)): hashes[p] for p in assets}
+        self.state["linux_sums_sha256"] = hashes[self.dist("linux") / "SHA256SUMS"]
+        self.save()
+        return "%s holds %d Linux wheels (SHA256SUMS %s), the keys bundle, the Linux native archives and the fast " \
+               "checks' programs" % (self.linux_tag, len([p for p in assets if p.suffix == ".whl"]),
+                                     self.state["linux_sums_sha256"][:12])
+
+    def staged_sha(self, path):
+        """The sha256 stage-linux staged PATH (a file under this freeze's directory) with, "" when it staged none."""
+        return (self.state.get("linux_assets") or {}).get(str(Path(path).relative_to(self.rel)), "")
+
+    def staged_changes(self, sealed):
+        """Every file stage-linux staged for the gates (but its two Linux-only sums files, which the candidate replaces
+        by its own over both platforms) that SEALED ({path under rel: sha256}) does not hold with the same sha256."""
+        staged = self.state.get("linux_assets") or {}
+        if not staged:
+            return ["no staged Linux inputs are recorded (stage-linux)"]
+        own = {str(self.dist("linux").relative_to(self.rel) / "SHA256SUMS"),
+               str(self.native("linux").relative_to(self.rel) / "NATIVE-SHA256SUMS")}
+        changed = ["%s: staged %s, now %s" % (n, h[:12], (sealed.get(n) or "missing")[:12])
+                   for n, h in sorted(staged.items()) if n not in own and sealed.get(n) != h]
+        # (audit w501a) the two Linux sums files are not sealed again, but they are what the gates checked their
+        # downloads against and what every install row's artifacts are: still those bytes on disk
+        for n in sorted(own):
+            if n in staged and (not (self.rel / n).is_file() or sha256(self.rel / n) != staged[n]):
+                changed.append("%s: staged %s, now %s on disk" % (n, staged[n][:12], (
+                    sha256(self.rel / n) if (self.rel / n).is_file() else "missing")[:12]))
+        return changed
+
     def step_candidate(self):
         if not self.done("audit"):
             raise Owed("the audit has not passed")
+        if not self.done("stage-linux"):
+            raise Owed("the gates' Linux inputs are not staged (stage-linux)")
         sums = self.sums()
-        keys = self.keys_bundle()
+        keys = self.rel / CC.KEYS_BUNDLE   # stage-linux wrote it; its bytes are checked with the other staged files
         native = self.native_assets()
         fast = self.fast_assets()
         assets = [*self.wheels(), sums, keys, *native, *fast]
         hashes = asset_hashes(assets)
+        # THE SAME LINUX BYTES THE GATES RAN (lane w501): every staged file, before anything is uploaded
+        changed = self.staged_changes({str(p.relative_to(self.rel)): hashes[p] for p in assets})
+        if changed:
+            raise Failed("a gated Linux input changed after the gates were submitted (%s): %s; --refreeze" % (
+                self.linux_tag, "; ".join(changed[:6])))
         self.seal_release(self.gate_tag, assets, hashes, "Gate inputs for Mojolearn %s" % self.version)
         self.state["gate_assets"] = {str(p.relative_to(self.rel)): hashes[p] for p in assets}
         self.state["manifest_sha256"] = sha256(sums)
         self.save()
-        return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s" % (
-            self.gate_tag, len(self.wheels()), self.state["manifest_sha256"][:12], len(native) - 2, native[-1])
+        return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s; the Linux files are the " \
+               "gated ones of %s" % (self.gate_tag, len(self.wheels()), self.state["manifest_sha256"][:12],
+                                      len(native) - 2, native[-1], self.linux_tag)
 
-    def taken_by_content(self, vendor):
-        """Every identical column of `vendor` already recorded for these library bytes: the gate is not run again."""
-        cols = [c for c, (src, _lib) in COLUMNS.items() if src == "gate-" + vendor]
-        return all(self.advance(c) for c in cols)
+    def gated_problems(self):
+        """THE GATED BYTES (admit, lane w501): what makes the gates' evidence not the candidate's. Every Linux wheel
+        stage-linux staged must be in the candidate (gate_assets) with the same sha256 and still on disk with it, the
+        candidate may hold no Linux wheel the gates did not run, and each gate step's record must name the staged
+        inputs (the sha256 of the staged dist/linux/SHA256SUMS). [] when the gates ran exactly the candidate's
+        Linux wheels."""
+        staged = self.state.get("linux_assets") or {}
+        sealed = self.state.get("gate_assets") or {}
+        problems = []
+        wheels = {n: h for n, h in staged.items() if n.endswith(".whl")}
+        if not wheels:
+            problems.append("no gated Linux wheel is recorded (stage-linux)")
+        for n, h in sorted(wheels.items()):
+            if sealed.get(n) != h:
+                problems.append("the gated wheel %s is %s, the candidate's is %s" % (
+                    Path(n).name, h[:12], (sealed.get(n) or "missing")[:12]))
+            elif not (self.rel / n).is_file() or sha256(self.rel / n) != h:
+                problems.append("the gated wheel %s is no longer those bytes on disk (%s)" % (Path(n).name,
+                                                                                              self.rel / n))
+        linux = str(self.dist("linux").relative_to(self.rel)) + "/"
+        problems += ["the candidate's wheel %s was not gated" % Path(n).name for n in sorted(sealed)
+                     if n.startswith(linux) and n.endswith(".whl") and n not in wheels]
+        want = self.state.get("linux_sums_sha256")
+        for vendor in GATE_COLUMNS:
+            got = (self.state["steps"].get("gate-" + vendor) or {}).get("inputs")
+            if not want or got != want:
+                problems.append("gate-%s ran the Linux inputs %s, not the staged %s" % (
+                    vendor, (got or "none")[:12], (want or "none")[:12]))
+        return problems
 
     def library_sha(self, library):
         for wheel in self.wheels():
@@ -1168,27 +1827,18 @@ class Release:
                                 return c["sha256"]
         return None
 
-    def advance(self, column):
-        lib_sha = self.library_sha(COLUMNS[column][1])
-        if not lib_sha:
-            return None
-        path = EVIDENCE / "release" / "advance-records" / ("capi-%s-%s.json" % (column, lib_sha[:16]))
-        return path if path.is_file() else None
+    # (advance and taken_by_content, the "advance records" under release/advance-records/ keyed by the front library's
+    # sha256 alone, went with lane w501: that key named neither the units nor the shared libraries a column runs, nor the
+    # harness, nor the version (a record of another version was taken). THE CARRY replaces them: column_key, carried)
 
     def keep_report(self, column, report):
-        """A column's core verify report, kept under its content key (the library's sha256) for any later release of
-        the same bytes, and in this release's directory."""
+        """A column's core verify report in this release's directory (reports/<column>.json): what admit admits."""
         report = Path(report)
         if not report.is_file():
             raise Failed("no core verify report %s" % report)
-        lib_sha = self.library_sha(COLUMNS[column][1])
         dst = self.rel / "reports" / ("%s.json" % column)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(report, dst)
-        if lib_sha:
-            adv = EVIDENCE / "release" / "advance-records" / ("capi-%s-%s.json" % (column, lib_sha[:16]))
-            adv.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(report, adv)
 
     def keep_record(self, column, record):
         """A column's record file (tools/release_changed.py pack: its passed units, its keys when bound) in this
@@ -1225,7 +1875,8 @@ class Release:
     def linked_owed(self, vendor):
         """What is missing among this release's linked rows of VENDOR's GPU gate (verdict_table.install_gate, THE LINKED
         ROWS: executed at the frozen commit, of the release's Linux wheels); [] when every one is there."""
-        return VT.install_gate(ROOT, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],), languages=False)
+        return VT.install_gate(self.repo, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],),
+                               languages=False)
 
     def write_linked(self, vendor, job, dest):
         """THE LINKED ROWS from a green gate job's install-linked/ (verdict_table.write_install): written at the frozen
@@ -1236,10 +1887,10 @@ class Release:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the linked install checks of %s installed other wheels (%s) than the release's "
                          "dist/linux/SHA256SUMS (%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none named", want[:12]))
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Failed("the checkout is at %s, not the frozen %s: the linked rows are written at the frozen commit" % (
-                git("rev-parse", "HEAD")[:12], self.commit[:12]))
-        rc, written = VT.write_install(ROOT, run_dir, job=job, unit=LINKED_WORD[vendor])
+        if self.repo_git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout %s is at %s, not the frozen %s: the linked rows are written at the frozen "
+                         "commit" % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(self.repo, run_dir, job=job, unit=LINKED_WORD[vendor])
         if rc != 0:
             raise Failed("the linked install checks of %s (%s): %s" % (job, run_dir, written))
         problems = self.linked_owed(vendor)
@@ -1251,8 +1902,8 @@ class Release:
         fast column written for the frozen commit, every check that runs there passed); [] when it is all there. The
         selection is read from this checkout once per release run."""
         if self._fast_checks is None:
-            self._fast_checks = VT.CT.fast_checks(ROOT)
-        return VT.release_fast_gate(ROOT, self.commit, (LINKED_WORD[vendor],), self._fast_checks)
+            self._fast_checks = VT.CT.fast_checks(self.repo)
+        return VT.release_fast_gate(self.repo, self.commit, (LINKED_WORD[vendor],), self._fast_checks)
 
     #: check_tiers.fast_checks of the checkout, read when first asked for (fast_owed)
     _fast_checks = None
@@ -1268,50 +1919,261 @@ class Release:
         sha = VT.read_keys(found[-1])[0].get("sha")
         if sha != self.commit:
             raise Failed("the fast checks of %s ran at %s, not the frozen %s" % (job, str(sha)[:12], self.commit[:12]))
-        rc, written = VT.write_latest(ROOT, run_dir, device_only=True)
+        rc, written = VT.write_latest(self.repo, run_dir, device_only=True)
         if rc != 0:
             raise Failed("the fast checks of %s (%s): %s" % (job, run_dir, written))
         problems = self.fast_owed(vendor)
         if problems:
             raise Failed("the fast checks of %s after the write: %s" % (self.commit[:12], "; ".join(problems[:15])))
 
+    def gate_plan(self, vendor):
+        """THE CARRY of VENDOR's GPU gate (lane w501; the module note): {"columns": {column: (key, entry, why)},
+        "smoke": (key, entry, why), "linked": [what is owed], "fast": [what is owed]}. A column or the smoke with an
+        entry is carried from an earlier green freeze of this version; the linked rows and the fast table run unless
+        the evidence table already holds them for this commit (verdict_table.py decides: linked_owed, fast_owed).
+        --redo of the gate runs every part."""
+        step = "gate-" + vendor
+        plan = {"columns": {}}
+        for c in (c for c, (src, _lib) in COLUMNS.items() if src == step):
+            key = self.column_key(c)
+            entry, why = self.carried("column:" + c, key, step)
+            plan["columns"][c] = (key, entry, why)
+        key = self.smoke_key(vendor)
+        entry, why = self.carried("smoke:" + vendor, key, step)
+        plan["smoke"] = (key, entry, why)
+        forced = ["--redo %s" % step] if step in self.redo_steps else []
+        # (audit w501a) the linked rows of an earlier commit are this commit's when verdict_table.install_gate finds
+        # their keys and every file they ran over unchanged (the rows themselves travel with the frozen tree)
+        plan["linked"] = forced or self.linked_owed(vendor) or self.linked_carry(vendor)
+        plan["fast"] = forced or self.fast_owed(vendor)
+        # (audit w501a) THE FAST TABLE of an earlier freeze, kept under fast_key: offered for this commit when the
+        # table is owed; gate() restores it only when verdict_table.carry_fast_table finds no source a fast check
+        # reads moved since it ran
+        key = self.fast_key(vendor)
+        entry, why = self.carried("fast:" + vendor, key, step) if plan["fast"] and not forced else \
+            (None, "; ".join(forced) or "in the evidence table for this commit")
+        plan["fast_carry"] = (key, entry, why)
+        return plan
+
+    def linked_carry(self, vendor):
+        """(audit w501a) [] when every linked row of VENDOR in the evidence table was executed at this commit, or at the
+        one earlier commit of this version whose gate job THE CARRY recorded (linked:<vendor>: that commit, the job's
+        tag and GPU) on the vendor's gate GPU model; else why the linked rows run (a row of another GPU model, or of a
+        run this tool did not record, is never carried)."""
+        _head, rows = VT.read_table(self.repo / LATEST_DIR, VT.INSTALL_TABLE)
+        word = LINKED_WORD[vendor]
+        older = sorted({row["ran_sha"] for (kind, name), row in rows.items() if kind == "install"
+                        and name in VT.LINKED_ROWS and name.endswith("-" + word) and row["ran_sha"] != self.commit})
+        if not older:
+            return []
+        entry = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
+        if entry.get("version") != self.version or [entry.get("key")] != older:
+            return ["the linked rows of %s were not recorded by a gate of %s (THE CARRY)" % (
+                ", ".join(s[:12] for s in older), self.version)]
+        if GATE_GPU[vendor] not in (entry.get("gpu") or ""):
+            return ["the linked rows of %s ran on %s, not the %s gate's %s" % (
+                older[0][:12], (entry.get("gpu") or "an unrecorded GPU")[:60], vendor, GATE_GPU[vendor])]
+        return []
+
+    def fast_column(self, vendor):
+        """The fast column word of VENDOR's gate (sm_80_fast, gfx942_fast): its one *_fast library's target."""
+        return GATE_COLUMNS[vendor][-1][len("mojolearn_core_"):]
+
+    def restore_fast(self, vendor, entry):
+        """THE FAST TABLE carried (audit w501a): the kept table and logs of ENTRY copied into this freeze's evidence
+        table, then verdict_table.carry_fast_table makes it this commit's only when every row passed and no source a
+        fast check reads moved since the run (else the copy is removed and the fast checks run). "" when carried, else
+        why not."""
+        column = self.fast_column(vendor)
+        dest = self.repo / LATEST_DIR
+        src = Path(entry["table"])
+        table, logs = VT.column_table(column), VT.column_logs(column).rstrip("/")
+        if not (src / table).is_file():
+            return "the kept fast table %s is not there" % (src / table)
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / table, dest / table)
+        if (dest / logs).exists():
+            shutil.rmtree(dest / logs)
+        if (src / logs).is_dir():
+            shutil.copytree(src / logs, dest / logs)
+        why = VT.carry_fast_table(self.repo, self.commit, column, str(entry.get("commit") or ""))
+        if why:
+            (dest / table).unlink()
+            shutil.rmtree(dest / logs, ignore_errors=True)
+            return why
+        self.state.setdefault("carried", {})["fast:" + vendor] = {k: entry.get(k) for k in (
+            "key", "commit", "tag", "gpu", "at", "table", "table_sha256")}
+        self.save()
+        return ""
+
+    def keep_fast(self, vendor, key, tag, gpu):
+        """A green fast table of this freeze (write_fast wrote it) kept in THE CARRY under KEY: the table and its logs."""
+        column = self.fast_column(vendor)
+        src = self.repo / LATEST_DIR
+        table, logs = VT.column_table(column), VT.column_logs(column).rstrip("/")
+        with tempfile.TemporaryDirectory(dir=str(self.dir)) as stage:
+            shutil.copy2(src / table, Path(stage) / table)
+            if (src / logs).is_dir():
+                shutil.copytree(src / logs, Path(stage) / logs)
+            self.carry_put("fast:" + vendor, key, table=stage, tag=tag, gpu=gpu)
+
+    def carry_plan(self):
+        """`--plan`'s lines on THE CARRY of the current freeze (lane w501): for every column and part, carried from
+        which freeze or run, and why; the freezes set aside before this one. Reads local files only (the wheels'
+        library digests, the state, the evidence table); runs and submits nothing."""
+        lines = ["", "THE CARRY of %s %s (state %s):" % (self.version, (self.commit or "unfrozen")[:12],
+                                                       self.state_path)]
+        for f in self.state.get("freezes") or []:
+            lines.append("  earlier freeze %s at %s: %s" % (str(f.get("commit"))[:12], f.get("at"), ", ".join(
+                "%s %s" % (s, st.get("status")) for s, st in sorted((f.get("steps") or {}).items())) or "no step"))
+        if not self.commit:
+            return lines + ["  not frozen: nothing to plan"]
+        lines.append("  cpu column          runs in build-linux's box job (units copied from the box's store, "
+                     "changed-only priors: tools/ops/capi_release_build_job.sh)")
+
+        def say(what, entry, why):
+            lines.append("  %-19s %s" % (what, ("CARRIED: " + why) if entry else ("RUNS: " + why)))
+        try:
+            for vendor in GATE_COLUMNS:
+                if not self.dist("linux").is_dir():
+                    lines.append("  gate-%-14s RUNS: the Linux wheels are not built yet" % vendor)
+                    continue
+                plan = self.gate_plan(vendor)
+                for c, (key, entry, why) in plan["columns"].items():
+                    say("%s column" % c, entry, why)
+                say("%s smoke" % vendor, plan["smoke"][1], plan["smoke"][2])
+                for part in ("linked", "fast"):
+                    owed = plan[part]
+                    lines.append("  %-19s %s" % ("%s %s" % (vendor, part), ("RUNS: " + "; ".join(owed[:2])) if owed
+                                                 else "in the evidence table for this commit"))
+                if plan["fast"] and plan["fast_carry"][1]:
+                    lines.append("  %-19s offered: %s (taken only when no source a fast check reads moved since: "
+                                 "verdict_table.carry_fast_table)" % ("%s fast table" % vendor, plan["fast_carry"][2]))
+                runs = any(not e for _k, e, _w in plan["columns"].values()) or not plan["smoke"][1] \
+                    or plan["linked"] or (plan["fast"] and not plan["fast_carry"][1])
+                lines.append("  %-19s %s" % ("gate-" + vendor, "a box job is submitted" if runs
+                                             else "NO box job: every part carried"))
+            if self.dist("macos").is_dir():
+                key = self.column_key("metal")
+                say("metal column", *self.carried("column:metal", key, "smoke-macos"))
+                say("macos smoke", *self.carried("smoke:macos", self.macos_smoke_key(), "smoke-macos"))
+            else:
+                lines.append("  %-19s RUNS: the macOS wheel is not built yet" % "metal column")
+        except (Owed, Failed, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:
+            lines.append("  (the plan could not read this freeze's files: %s)" % e)
+        lines.append("  brew, install rows  run at every freeze (the Linux build's languages, the Mac's brew, the "
+                     "toolbox); a GPU gate's linked rows of an earlier freeze count when their keys and files are "
+                     "this commit's (verdict_table.install_gate)")
+        if self.repo == ROOT:
+            lines.append("  (read in the release checkout: the frozen tree is made at the next run, and a key that "
+                         "hashes a runner file may then differ)")
+        return lines
+
+    def take_carried(self, column, entry, key):
+        """A carried column's evidence document and record kept as this freeze's (keep_report, keep_record), after
+        checking once more that the kept files are the bytes kept under KEY; where it came from (the freeze, the box
+        tag, the GPU, the kept files and their sha256) goes into state["carried"], which admit re-hashes and record
+        writes into the evidence set's manifest. FAILS when the kept evidence is not what was kept."""
+        if entry.get("key") != key or self.kept_sha(entry.get("report") or "") != entry.get("report_sha256"):
+            raise Failed("the carried %s column's evidence (%s) is not what was kept under its key: --redo the step"
+                         % (column, entry.get("report")))
+        self.keep_report(column, Path(entry["report"]))
+        self.keep_record(column, Path(entry.get("record") or self.rel / "no-record"))
+        self.state.setdefault("carried", {})[column] = {k: entry.get(k) for k in (
+            "key", "commit", "tag", "gpu", "at", "report", "report_sha256", "record", "record_sha256")}
+        self.save()
+
+    @staticmethod
+    def gate_parts(dest):
+        """{part: its verdict words} of a fetched gate job: the `verdict <part>: ...` lines of its gate summary
+        (tools/ops/capi_gpu_gate_job.sh; gate-SUMMARY.md under the columns' job, SUMMARY.md when the gate ran alone)."""
+        found = sorted(p for p in Path(dest).rglob("*SUMMARY.md") if p.name in ("gate-SUMMARY.md", "SUMMARY.md")
+                       and p.parent.name not in (LINKED_DIR, FAST_DIR))
+        parts = {}
+        for p in found:
+            parts.update(dict(VERDICT_RE.findall(p.read_text(errors="replace"))))
+        return parts
+
     def gate(self, vendor):
         step = "gate-" + vendor
-        if not self.done("candidate"):
-            raise Owed("the candidate is not published to its GitHub release yet")
-        # (the linked rows are of this release's packages, never carried, and the fast checks' table is of this commit:
-        # without either the job runs, and its columns are reused by their keys)
-        if self.taken_by_content(vendor) and not self.linked_owed(vendor) and not self.fast_owed(vendor):
-            for c, (src, _lib) in COLUMNS.items():
-                if src == step:
-                    self.keep_report(c, self.advance(c))
-            return "taken: every %s column was recorded for these library bytes" % vendor
+        if not self.done("stage-linux"):
+            raise Owed("the gates' Linux inputs are not staged yet (stage-linux)")
         st = self.state["steps"].get(step) or {}
         logs = self.rel / "logs"
         cols = [c for c, (src, _lib) in COLUMNS.items() if src == step]
-        # THE BOX JOB (tools/release_core_columns.py job): the vendor's GPU columns through
-        # tools/ops/core_verify_column.sh over the candidate's own library bytes, then the installed-wheel smoke
-        # (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full verify ran once, in the columns)
-        env = ["CAPI_CANDIDATE_TAG=" + self.gate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
-               "CAPI_REPO=" + REPO, "CORE_COLUMNS=" + ",".join(cols), "CORE_THEN_GATE=1",
-               # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
-               "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0],
-               # THE LINKED LANGUAGES ON THE GPU (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): after the smoke,
-               # tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO = that library over the candidate's wheels and
-               # native archives: go, rust, cpp and mojo must take the GPU library with no library named (rows
-               # <language>-<vendor>: never the Linux build's install rows) and, on AMD, the row bound-hip measures
-               # the device memory a linked program holds (the linked default's deciding measurement); read below
-               "CAPI_INSTALL_LINKED=1",
-               # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a `fast`
-               # build compiles, over the candidate's fast library of this commit; their table is written below
-               "CAPI_FAST_CHECKS=" + self.commit]
-        if self.record_all:
-            env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
-        elif self.state.get("keys_bundle_sha256"):
-            # audit changed-only: the keys bundle's sha256 as the candidate step wrote it; the gate uses a fetched
-            # bundle only when it has these bytes (else every unit is recorded: never an error, never a silent reuse)
-            env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
+        inputs = self.state.get("linux_sums_sha256")
+        # (audit w501a) the Linux files on disk are still the staged ones: the keys below are computed from them and
+        # the box downloads the staged bytes (a --redo build-linux after stage-linux would key one set and run another)
+        # (hashed in parallel, one file a thread: asset_hashes)
+        present = [self.rel / n for n in (self.state.get("linux_assets") or {}) if (self.rel / n).is_file()]
+        moved = self.staged_changes({str(p.relative_to(self.rel)): h for p, h in
+                                     (asset_hashes(present) if present else {}).items()})
+        if moved:
+            raise Failed("%s: the Linux files changed after stage-linux staged them (%s): --refreeze" % (
+                step, "; ".join(moved[:4])))
         if not st.get("tag"):
+            # THE CARRY (lane w501): only the parts whose inputs changed since a green freeze of this version run
+            plan = self.gate_plan(vendor)
+            run_cols = [c for c in cols if not plan["columns"][c][1]]
+            smoke, linked, fast = not plan["smoke"][1], bool(plan["linked"]), bool(plan["fast"])
+            carried = ["%s %s" % (c, plan["columns"][c][2]) for c in cols if c not in run_cols]
+            if not smoke:
+                carried.append("the installed smoke %s" % plan["smoke"][2])
+            if fast and plan["fast_carry"][1]:
+                why = self.restore_fast(vendor, plan["fast_carry"][1])
+                if not why:
+                    fast = bool(self.fast_owed(vendor))
+                    if not fast:
+                        carried.append("the fast table %s" % plan["fast_carry"][2])
+            if not (run_cols or smoke or linked or fast):
+                for c in cols:
+                    self.take_carried(c, plan["columns"][c][1], plan["columns"][c][0])
+                self.state.setdefault("carried", {})["smoke:" + vendor] = {
+                    k: plan["smoke"][1].get(k) for k in ("key", "commit", "tag", "gpu", "at")}
+                self.state["steps"][step] = dict(st, inputs=inputs)
+                self.save()
+                return "carried, no box job: %s; the linked rows and the fast table of %s are in the evidence " \
+                       "table" % ("; ".join(carried), self.commit[:12])
+            # THE BOX JOB: the columns that run (tools/release_core_columns.py job: tools/ops/core_verify_column.sh over
+            # the staged library bytes) and then the gate (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full
+            # verify ran once, in the columns); with every column carried, the gate job alone
+            env = ["CAPI_CANDIDATE_TAG=" + self.linux_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
+                   "CAPI_REPO=" + REPO, "CAPI_VERIFY=quick",
+                   # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
+                   "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0],
+                   # (audit w501a) THE STAGED SUMS, pinned: the job refuses a SHA256SUMS, NATIVE-SHA256SUMS or
+                   # FAST-SHA256SUMS of other bytes than stage-linux staged, and names the SHA256SUMS it ran in its
+                   # summary (`inputs: <sha256>`), which the read below and admit compare with the staged one
+                   "CAPI_SUMS_SHA256=" + str(inputs),
+                   "CAPI_NATIVE_SUMS_SHA256=" + self.staged_sha(self.native("linux") / "NATIVE-SHA256SUMS"),
+                   "CAPI_FAST_SUMS_SHA256=" + self.staged_sha(self.rel / FAST_DIR / FAST_SUMS)]
+            if run_cols:
+                env += ["CORE_COLUMNS=" + ",".join(run_cols), "CORE_THEN_GATE=1"]
+            if not smoke:
+                # (lane w501) the installed smoke of these very wheels was green in an earlier freeze of this version
+                env.append("CAPI_SMOKE=carried")
+            if linked:
+                # THE LINKED LANGUAGES ON THE GPU (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): after the smoke,
+                # tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO = that library over the staged wheels and
+                # native archives: go, rust, cpp and mojo must take the GPU library with no library named (rows
+                # <language>-<vendor>: never the Linux build's install rows) and, on AMD, the row bound-hip measures
+                # the device memory a linked program holds (the linked default's deciding measurement); read below
+                env.append("CAPI_INSTALL_LINKED=1")
+            if fast:
+                # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a
+                # `fast` build compiles, over the staged fast library of this commit; their table is written below
+                env.append("CAPI_FAST_CHECKS=" + self.commit)
+            if self.record_all:
+                env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
+            elif self.state.get("keys_bundle_sha256"):
+                # audit changed-only: the keys bundle's sha256 as stage-linux wrote it; the gate uses a fetched bundle
+                # only when it has these bytes (else every unit is recorded: never an error, never a silent reuse)
+                env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
+            script = COLUMN_JOB if run_cols else GATE_JOB
+            keys = {"column:" + c: plan["columns"][c][0] for c in cols}
+            keys["smoke:" + vendor] = plan["smoke"][0]
+            keys["fast:" + vendor] = plan["fast_carry"][0]
+            parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast)
             if vendor == "nvidia":
                 # EXACTLY THE FROZEN COMMIT (lane w492, 2026-12-18): a clean worktree of self.commit is synced, never
                 # this checkout. By this step the checkout's docs/tests/latest/ is rewritten (the evidence table is
@@ -1342,20 +2204,28 @@ class Release:
                 cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
                 for e in env:
                     cmd += ["--env", e]
-                run(cmd + [COLUMN_JOB], logs / "gate-nvidia-submit.log", env=self.orch)
+                run(cmd + [script], logs / "gate-nvidia-submit.log", env=self.orch)
                 job = re.search(r"\b(nvc\d+-\d+)\b", (logs / "gate-nvidia-submit.log").read_text(errors="replace"))
                 tag = tag_of_job(job.group(1), GATE_LANE) if job else None
             else:
                 # tools/do_amd_steward.sh run holds the ssh to the end of the job (the droplet runs one job at a time)
                 run(["bash", "tools/do_amd_steward.sh", "update", self.commit], logs / "gate-amd-update.log", env=self.orch)
                 prefix = "capi-gate-amd-%s" % self.commit[:12]
+                # (audit w501a) the tags of this prefix before the run: a run that made none (the ssh failed) must not
+                # be read as an earlier job of this commit, whose parts were other
+                before = {p.name for p in PERSIST_HOME.glob(prefix + "*")}
                 run(["bash", "tools/do_amd_steward.sh", "run", prefix, "box-out/" + prefix,
-                     " ".join(env) + " bash " + COLUMN_JOB], logs / "gate-amd-run.log", env=self.orch, check=False)
+                     " ".join(env) + " bash " + script], logs / "gate-amd-run.log", env=self.orch, check=False)
                 tag = newest_tag(prefix)
+                if tag in before:
+                    raise Failed("the AMD gate made no new job (its newest tag %s is an earlier one; %s)" % (
+                        tag, logs / "gate-amd-run.log"))
             if not tag:
                 raise Failed("the %s gate's R2 tag was not found under %s (%s)" % (vendor, PERSIST_HOME, logs))
-            self.mark(step, "owed", "submitted", tag=tag)
-            raise Owed("submitted; rerun the release to read it (tools/box_persist.py fetch --tag %s)" % tag)
+            self.mark(step, "owed", "submitted", tag=tag, inputs=inputs, keys=keys, parts=parts)
+            raise Owed("submitted (%s%s); rerun the release to read it (tools/box_persist.py fetch --tag %s)" % (
+                "runs: %s" % ", ".join(run_cols + [p for p in ("smoke", "linked", "fast") if parts[p]]),
+                ("; carried: " + "; ".join(carried)) if carried else "", tag))
         dest = self.rel / step
         rc = run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
                  logs / (step + "-fetch.log"), check=False)
@@ -1363,14 +2233,45 @@ class Release:
         summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name not in (LINKED_DIR, FAST_DIR))
         if rc != 0 or not summary:
             raise Owed("no final results of %s yet" % st["tag"])
+        # what the job was asked to run (a record of a job submitted before lane w501: every part)
+        asked = st.get("parts") or dict(columns=cols, smoke=True, linked=True, fast=True)
+        keys = st.get("keys") or {}
+        run_cols = [c for c in cols if c in asked.get("columns", cols)]
+        # (audit w501a) THE INPUTS THE JOB RAN: its summary's `inputs:` line (the sha256 of the SHA256SUMS it downloaded
+        # and checked every wheel against) must be the staged one this step submitted with; nothing of a job that ran
+        # other inputs is kept or written
+        ran_on = self.gate_inputs(dest)
         result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
-        linked = self.linked_installs(dest)
+        if ran_on != inputs or st.get("inputs") != inputs:
+            raise Failed("%s: the job %s ran the Linux inputs %s, not the staged %s (submitted with %s; its result: %s)"
+                         ": --redo %s" % (step, st["tag"], (ran_on or "unnamed")[:12], str(inputs)[:12],
+                                          str(st.get("inputs"))[:12], result.group(1) if result else "none", step))
+        gpu = self.gate_gpu(dest)
+        self.carry_green_parts(vendor, dest, run_cols, asked, keys, st["tag"], gpu)
+        linked = self.linked_installs(dest) if asked.get("linked") else ""
         if not result or result.group(1) != "green":
             raise Failed("%s: %s%s" % (step, result.group(1) if result else "no result line",
                                        (" | the linked languages: " + linked) if linked else ""))
         if linked:
             raise Failed("%s: the linked languages on the GPU: %s" % (step, linked))
+        carried = []
         for c in cols:
+            if c not in run_cols:
+                # carried at the submit: the same entry, still of this freeze's key, computed again now (audit w501a:
+                # the submit's key was taken as given, so a key that moved since was not seen)
+                key = self.column_key(c)
+                if keys.get("column:" + c) and keys["column:" + c] != key:
+                    raise Failed("%s: the %s column's key moved since the submit (%s, now %s): --redo %s" % (
+                        step, c, keys["column:" + c][:12], key[:12], step))
+                entry, why = self.carried("column:" + c, key, step)
+                if not entry:
+                    raise Failed("%s: the %s column was carried at the submit but is not now (%s): --redo %s" % (
+                        step, c, why, step))
+                self.same_gpu(step, "the %s column" % c, entry, gpu)
+                self.take_carried(c, entry, key)
+                carried.append("%s %s" % (c, why))
+                continue
+            self.state.setdefault("carried", {}).pop(c, None)   # run now: no carried evidence stands for it
             # the column's evidence document (tools/ops/core_verify_column.sh core-verify.json), whose library the
             # job checked against the candidate's columns.json (core-verify/columns.json)
             reports = sorted(dest.rglob("core-verify/%s/core-verify.json" % c))
@@ -1386,9 +2287,99 @@ class Release:
                     step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
             self.keep_report(c, reports[-1])
             self.keep_record(c, reports[-1].parent / "column.record.json.gz")
-        self.write_linked(vendor, st["tag"], dest)
-        self.write_fast(vendor, st["tag"], dest)
-        return "green (%s)" % st["tag"]
+        restored = (self.state.get("carried") or {}).get("fast:" + vendor)
+        if restored and not asked.get("fast"):
+            self.same_gpu(step, "the fast table", restored, gpu)
+        linked_from = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
+        if not asked.get("linked") and linked_from.get("key") not in (None, self.commit):
+            self.same_gpu(step, "the linked rows", linked_from, gpu)
+        if asked.get("linked"):
+            self.write_linked(vendor, st["tag"], dest)
+            # (audit w501a) the commit, job and GPU of these linked rows, for a later freeze's linked_carry
+            self.carry_put("linked:" + vendor, self.commit, tag=st["tag"], gpu=gpu)
+        if asked.get("fast"):
+            self.write_fast(vendor, st["tag"], dest)
+            # (audit w501a) the green fast table kept under the key it was submitted with, for a later freeze
+            if keys.get("fast:" + vendor):
+                self.keep_fast(vendor, keys["fast:" + vendor], st["tag"], gpu)
+            self.state.setdefault("carried", {}).pop("fast:" + vendor, None)
+        if not asked.get("smoke"):
+            key = self.smoke_key(vendor)
+            entry, why = self.carried("smoke:" + vendor, key, step)
+            if not entry or (keys.get("smoke:" + vendor) and keys["smoke:" + vendor] != key):
+                raise Failed("%s: the installed smoke was carried at the submit but is not now (%s): --redo %s" % (
+                    step, why if not entry else "its key moved since the submit", step))
+            self.same_gpu(step, "the installed smoke", entry, gpu)
+            self.state.setdefault("carried", {})["smoke:" + vendor] = {
+                k: entry.get(k) for k in ("key", "commit", "tag", "gpu", "at")}
+            carried.append("the installed smoke %s" % why)
+        else:
+            self.state.setdefault("carried", {}).pop("smoke:" + vendor, None)
+        self.save()
+        return "green (%s)%s" % (st["tag"], ("; carried: " + "; ".join(carried)) if carried else "")
+
+    @staticmethod
+    def _gate_files(dest, names):
+        """The files NAMES of a fetched gate job that are the job's own (not the linked languages' or the fast checks')."""
+        return sorted(p for p in Path(dest).rglob("*") if p.name in names and p.is_file()
+                      and p.parent.name not in (LINKED_DIR, FAST_DIR))
+
+    @classmethod
+    def gate_inputs(cls, dest):
+        """The sha256 of the SHA256SUMS a fetched gate job downloaded (its summary's `inputs:` line), "" when it names
+        none (tools/ops/capi_gpu_gate_job.sh, audit w501a)."""
+        for p in cls._gate_files(dest, ("gate-SUMMARY.md", "SUMMARY.md")):
+            found = re.search(r"^inputs: ([0-9a-f]{64})\s*$", p.read_text(errors="replace"), re.M)
+            if found:
+                return found.group(1)
+        return ""
+
+    @classmethod
+    def gate_gpu(cls, dest):
+        """The GPU a fetched gate job ran on: its box.txt (model and driver as nvidia-smi or rocm-smi state them),
+        without the host line, one space between words; "" when there is none."""
+        for p in cls._gate_files(dest, ("box.txt",)):
+            text = " ".join(ln.strip() for ln in p.read_text(errors="replace").splitlines()
+                            if ln.strip() and not ln.startswith("host "))
+            if text:
+                return " ".join(text.split())[:400]
+        return ""
+
+    @staticmethod
+    def same_gpu(step, what, entry, gpu):
+        """(audit w501a) A part carried into a job that ran on this freeze's box: the box's GPU (model and driver) must
+        be the one the carried part ran on, else the carried part is not this box's evidence and FAILS (--redo)."""
+        if gpu and " ".join((entry.get("gpu") or "").split()) != gpu:
+            raise Failed("%s: %s was carried from a run on %s, but this freeze's job ran on %s: --redo %s" % (
+                step, what, (entry.get("gpu") or "an unrecorded GPU")[:80], gpu[:80], step))
+
+    def carry_green_parts(self, vendor, dest, run_cols, asked, keys, tag, gpu):
+        """THE GREEN PARTS of a fetched gate job, each put in THE CARRY under the key it was submitted with, also when
+        another part of the job is red (a fix then reruns only that part): a column whose own run exited 0 over the
+        staged library bytes with no owed lane, and the installed smoke when its verdict line is green; each with the
+        GPU it ran on (GPU). A part that ran red drops a green entry of the same key (carry_drop). (The job's inputs
+        were checked to be the staged ones before this.)"""
+        ran_files = sorted(Path(dest).rglob("core-verify/columns.json"))
+        ran = json.loads(ran_files[-1].read_text()) if ran_files else {}
+        for c in run_cols:
+            rec = (ran.get("columns") or {}).get(c) or {}
+            reports = sorted(Path(dest).rglob("core-verify/%s/core-verify.json" % c))
+            try:
+                owed = CC.held_lanes(json.loads(reports[-1].read_text())) if reports else ["no report"]
+            except (OSError, ValueError):
+                owed = ["unreadable report"]
+            if rec.get("rc") == 0 and reports and not owed \
+                    and rec.get("library_sha256") == self.library_sha(COLUMNS[c][1]):
+                self.carry_put("column:" + c, keys.get("column:" + c), report=reports[-1],
+                               record=reports[-1].parent / "column.record.json.gz", tag=tag, gpu=gpu)
+            elif "rc" in rec:
+                self.carry_drop("column:" + c, keys.get("column:" + c))
+        if asked.get("smoke"):
+            verdict = self.gate_parts(dest).get("smoke") or ""
+            if verdict == "green":
+                self.carry_put("smoke:" + vendor, keys.get("smoke:" + vendor), tag=tag, gpu=gpu)
+            elif verdict.startswith("red"):
+                self.carry_drop("smoke:" + vendor, keys.get("smoke:" + vendor))
 
     def step_gate_nvidia(self):
         return self.gate("nvidia")
@@ -1403,6 +2394,18 @@ class Release:
             raise Owed("the core verify reports of %s" % ", ".join(missing))
         if not ADMIT_TOOL.is_file():
             raise Owed("%s does not exist yet (WIRING: lane verify-in-core)" % ADMIT_TOOL.relative_to(ROOT))
+        # THE GATED BYTES (lane w501): the gates ran stage-linux's files, staged before the candidate; nothing is
+        # admitted unless they are the candidate's, by sha256
+        if not self.done("candidate"):
+            raise Owed("the candidate is not sealed yet: the gated wheels are compared with it")
+        gated = self.gated_problems()
+        if gated:
+            raise Failed("admit refuses: the gates did not run the candidate's Linux wheels: %s" % "; ".join(gated[:6]))
+        # (audit w501a) THE CARRIED EVIDENCE, re-hashed: every column this freeze took from an earlier one is still the
+        # kept bytes, and this freeze's report is those bytes; a carried pointer to a deleted or edited file refuses
+        carried = self.carried_problems()
+        if carried:
+            raise Failed("admit refuses: carried evidence is not what was kept: %s" % "; ".join(carried[:6]))
         cmd = [PY, ADMIT_TOOL, "--version", self.version, "--out", self.rel / "admit.json"]
         for c, p in sorted(reports.items()):
             cmd += ["--report", "%s=%s" % (c, p)]
@@ -1412,11 +2415,36 @@ class Release:
             raise Failed("the release ledger over the core verify records: " + "; ".join(reasons)[:600])
         # the admitted columns join THE EVIDENCE TABLE of the frozen commit (its `verify <column>` rows; every other row
         # and log kept), which the publish step's gate reads over every column
-        rc, line = VT.add_columns(ROOT, reports, self.commit)
+        rc, line = VT.add_columns(self.repo, reports, self.commit)
         if rc != 0:
             raise Failed("the evidence table with the admitted columns: %s" % line)
         return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/verdicts.tsv" % (
             ", ".join(sorted(reports)), self.rel / "ledger.json", LATEST_DIR)
+
+    def carried_problems(self):
+        """(audit w501a) What is wrong with the evidence this freeze CARRIED (state["carried"]): for a column, its kept
+        report and record must still be there with the sha256 kept, this freeze's reports/<column>.json must be those
+        bytes, and THE CARRY must still hold the entry under the column's key now; for the fast table, its kept table;
+        a carried part's entry must be of this version and green (an entry exists only for a green run). [] when all
+        hold (or nothing was carried)."""
+        problems = []
+        carry = self.state.get("carry") or {}
+        for part, info in sorted((self.state.get("carried") or {}).items()):
+            name = part if ":" in part else "column:" + part
+            entry = carry.get(name) or {}
+            if not entry or entry.get("version") != self.version or entry.get("key") != info.get("key"):
+                problems.append("%s: no green %s of %s under the key it was carried with" % (part, name, self.version))
+                continue
+            for f in ("report", "record", "table"):
+                if info.get(f) and (not Path(info[f]).exists() or self.kept_sha(info[f]) != info.get(f + "_sha256")):
+                    problems.append("%s: the kept %s %s is gone or changed" % (part, f, info[f]))
+            if part in COLUMNS:
+                if info.get("key") != self.column_key(part):
+                    problems.append("%s: its key moved since it was carried" % part)
+                mine = self.rel / "reports" / ("%s.json" % part)
+                if not mine.is_file() or sha256(mine) != info.get("report_sha256"):
+                    problems.append("%s: reports/%s.json is not the carried evidence" % (part, part))
+        return problems
 
     def ledger(self):
         """THE LEDGER over the new records (tools/release_core_columns.py): a row per column (its evidence document
@@ -1457,6 +2485,11 @@ class Release:
         for s in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
                 raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
+        # (audit w501a) the gated bytes and the carried evidence read again: admit's refusals hold at publication too (a
+        # step redone between the two is not passed over)
+        again = self.gated_problems() + self.carried_problems()
+        if again:
+            raise Failed("the release gate blocks publication: %s" % "; ".join(again[:6]))
         # the ledger read again from the records themselves (a step's "done" is not the evidence)
         ok, reasons = self.ledger()
         if not ok:
@@ -1473,7 +2506,7 @@ class Release:
         # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit and
         # one asserted on a two-GPU machine (verdict_table.release_device_gate; the GPU columns of the byte LM, the
         # pretrained networks, the tree import and multi-GPU training, which the deleted byte-LM gate held for its one)
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+        ok, problems = VT.release_gate(self.repo, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
                                        brew=self.macos_artifacts(), native=self.native_artifacts(), devices=True)
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
@@ -1483,7 +2516,7 @@ class Release:
         # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
         # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
         # (with the device tables the gate read: release-provenance.yml gates them again, --devices)
-        directory = ROOT / LATEST_DIR
+        directory = self.repo / LATEST_DIR
         self.seal_candidate([directory / "verdicts.tsv", directory / VT.INSTALL_TABLE,
                              *(directory / VT.column_table(c) for c in VT.device_columns_in(directory))])
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
@@ -1620,19 +2653,27 @@ class Release:
         # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
         # the steps, at the one fixed directory, written only when the records still pass the ledger
         import release_evidence_set as ES
-        out = ROOT / ES.EVIDENCE_DIR
+        # (lane w501) in THE FROZEN TREE, on the freeze branch: the evidence commit's parent is the frozen commit, and a
+        # commit on the release checkout's branch meanwhile changes nothing here; merge the branch into main after
+        out = self.repo / ES.EVIDENCE_DIR
         try:
-            manifest = ES.write_set(self.evidence_context(), ROOT)
+            manifest = ES.write_set(self.evidence_context(), self.repo)
         except ES.EvidenceError as e:
             raise Failed(str(e))
-        git("add", "-A", str(out))
+        self.repo_git("add", "-A", str(out))
         # the release run's logs and verdict table (docs/tests/latest/, written after the freeze: AGENTS.md "Test
         # results in the repository: the latest release run only"), committed with the evidence
-        git("add", "-A", LATEST_DIR)
+        self.repo_git("add", "-A", LATEST_DIR)
         # (the byte-LM record's re-check went 2026-12-15 with verification/records/byte_lm: its run is the release
         # check release_byte_lm_check, a row of docs/tests/latest/ added above)
-        git("commit", "-q", "-m", "Release evidence for %s" % self.version)
-        git("push", "-q", "origin", "HEAD")
+        # (audit w501a) a record step retried after its commit and before its push commits nothing new (git commit with
+        # nothing staged fails): the commit is made only when something is staged
+        if subprocess.run(["git", "-C", str(self.repo), "diff", "--cached", "--quiet"]).returncode != 0:
+            self.repo_git("commit", "-q", "-m", "Release evidence for %s" % self.version)
+        if self.repo == ROOT:
+            git("push", "-q", "origin", "HEAD")
+        else:
+            self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)
         # the release's tag and THE GO MODULE's (docs/release/GO.md: github.com/mojolearn/mojolearn/go/mojolearn lives
         # in the repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen
         # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
@@ -1642,8 +2683,8 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
-                                                                          go_tag, self.commit[:12])
+        return "evidence committed (%d items, branch %s: merge it into main); tagged v%s and %s at %s" % (
+            len(manifest["items"]), self.freeze_branch, self.version, go_tag, self.commit[:12])
 
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
@@ -1667,7 +2708,10 @@ class Release:
             audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS", keys_bundle=self.rel / CC.KEYS_BUNDLE,
             published_check=published[-1] if published else None,
             logs=[self.rel / "logs"], box_tags=[st["tag"] for st in self.state["steps"].values() if st.get("tag")],
-            tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag))
+            # (audit w501a) where every carried part came from (its freeze, box tag, GPU, key and the sha256 of the kept
+            # evidence, which is this set's core-verify/<column>.json itself): the published record stands alone
+            tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag,
+                       carried=dict(self.state.get("carried") or {})))
 
     # ---- driver
     def go(self):
@@ -1679,6 +2723,8 @@ class Release:
             for s in STEPS:
                 st = self.state["steps"].get(s) or {}
                 print("%-17s %-6s %s" % (s, st.get("status", "owed"), st.get("line", "")))
+            for line in self.carry_plan():
+                print(line)
             return 0
         bad = 0
         # AUDIT cicd-eval (2026-12-10): publish, published and record are done FOR ONE --publish target. They were done
@@ -1700,6 +2746,10 @@ class Release:
                 print("== %s: owed (not frozen)" % s)
                 continue
             try:
+                if needs_commit and self.uses_tree:
+                    # THE FROZEN TREE (lane w501): every step after the freeze reads and writes a clean worktree of
+                    # exactly the frozen commit (made once, then reused)
+                    self.ensure_tree()
                 line = getattr(self, "step_" + s.replace("-", "_"))()
                 prev = self.state["steps"].get(s) or {}
                 kept = {k: v for k, v in prev.items() if k in KEPT}
@@ -1730,6 +2780,9 @@ class Candidate(Release):
     runs build-linux only, in its own state directory, and touches no tag, no main and no index. (Its native-checks
     step went with tools/release_native_checks.py: a commit's checks are the `affected` tier,
     tools/cpu_central.sh check <sha>, and the release's are the release tier the freeze gates.)"""
+
+    #: (lane w501) a measurement build works in the checkout: it has no freeze, no freeze branch and no frozen tree
+    uses_tree = False
 
     def __init__(self, args):
         super().__init__(args)
@@ -1777,8 +2830,8 @@ def main(argv=None):
         ap.error("version must look like 0.9.2 (or 0.9.2a1)")
     r = Release(args)
     if args.refreeze:
-        r.state.pop("commit", None)
-        r.state["steps"] = {}
+        # the old freeze set aside (refreeze); THE CARRY stays: a later freeze takes its green parts by their keys
+        r.refreeze()
     # Only a real release on the maintainer's machine. Keep inbox data out of the evidence and CI.
     selected = args.only.split(",") if args.only else STEPS
     starting = "freeze-commit" in selected and not r.commit
