@@ -4849,6 +4849,24 @@ impl Estimator {
         Ok(sparse)
     }
 
+    /// Lane w481: a FIT OUTPUT of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
+    /// TotalCountNormalizer, HighlyVariableGenes; C60 "output" "same" / "csr"): ONE mojolearn_member_call_named with op
+    /// MOJOLEARN_OP_FIT, the fit output in the flags' query field, the CSR X, no dst and a RESULT (the core's sparse
+    /// RESULT fit), read as `call_sparse` reads transform's. The model is fitted in place; its warnings are the fit's
+    /// (collected as every fit's). A dense dst (`fit_rows`) is refused by the core for a sparse X.
+    pub(crate) fn fit_sparse(&mut self, info: MethodInfo, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+        let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
+        self.noticed.set(false);
+        let mut value = f64::NAN;
+        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &YArg::none(), options, &mut value)?;
+        self.collect_warnings()?;
+        let (rows, cols) = (x.desc.rows as usize, x.desc.cols as usize);
+        if result.0 == 0 {
+            return Ok(SparseOutput { rows, cols, indptr: None, indices: None, data: Vec::new(), warnings: Vec::new() });
+        }
+        sparse_of(result.0, rows, cols)
+    }
+
     /// get_feature_names_out (ABI 11, op MOJOLEARN_OP_NAMES: answered by the core without a member call): one
     /// mojolearn_member_call_named with no X, the keyword `input_features` (texts; None: not sent) and a RESULT whose
     /// TEXT field "names" is read once (the RESULT freed).

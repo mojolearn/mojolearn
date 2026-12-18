@@ -1839,6 +1839,19 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
                 % sname,
                 "        self.inner.call_sparse(%s.get()?, x, options)" % cell,
                 "    }", ""]
+    elif (m.get("sparse") or {}).get("output") in ("same", "csr") and kind == "fit_rows" and detail != "labels":
+        # lane w481: the fit method's own form of it (fit_transform of a sparse X: Log1pTransformer,
+        # TotalCountNormalizer, HighlyVariableGenes): ONE fit call with the fit output, no dst and a RESULT
+        # (Estimator::fit_sparse), the estimator fitted in place, the answer the CSR `<method>_sparse` of transform gives
+        sname = names.take(name + "_sparse", "method %s" % m["name"])
+        out += [head,
+                "    ///",
+                "    /// For a sparse X: the model fitted on it and the answer in CSR form (`indptr` / `indices` `None`: "
+                "X's own structure).",
+                "    pub fn %s(&mut self, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {"
+                % sname,
+                "        self.inner.fit_sparse(%s.get()?, x, options)" % cell,
+                "    }", ""]
     return out
 
 

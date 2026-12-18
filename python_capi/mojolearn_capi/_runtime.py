@@ -1228,6 +1228,21 @@ def _sparse_in(X, layout, arg="X"):
                data.copied or minor.copied or major.copied, 2)
 
 
+def _pattern_in(X, arg="X"):
+    """Python's unweighted graph (indptr, indices, n) as the CSR descriptor with NULL data: the core's pattern form,
+    every edge weight 1 (core/member_csr_input.mojo `member_csr_admit` `pattern`; a NULL part stays NULL in
+    core/sparse_strided_parts.mojo). Louvain, Leiden and PageRank's fit(A). Lane w481, from w480 (row G). The two
+    parts are described by pointer (`_strided_in`), never copied here; the core refuses a bad part in its words."""
+    indptr, indices, n = X
+    n = int(n)
+    minor = _strided_in(indices, arg + ".indices")
+    major = _strided_in(indptr, arg + ".indptr")
+    d = _Sparse(SPARSE_CSR, n, n, int(len(indices)), None, 0, minor.addr, 0, major.addr, 0,
+                SPARSE_STRIDED_PARTS, 0)
+    return _In(ctypes.addressof(d), n, n, LAYOUT_SPARSE, (d, minor.keep, major.keep, X),
+               minor.copied or major.copied, 2)
+
+
 def _x_in(X, arg="X", xdtype=None):
     """X of a fit or a call: a sparse matrix as its descriptor; THE TABLE X; else its strided descriptor of any rank
     (a rank-3 X: the core reads its steps from the second extent; a CNN's rank-4 images: the core lays them out as n
@@ -1236,6 +1251,12 @@ def _x_in(X, arg="X", xdtype=None):
     descriptor too, never a table: the core admits it by pointer, a rank-1 X as one column n x 1
     (core/admission_array.mojo `admission_x_ranks`). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64
     branch deleted; lane last-py, core11 R2: `_x_given_in`, its dense-pointer path and `_GIVEN_CODES` deleted.)"""
+    if (type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not (_is_int(X[0]) or _is_real(X[0]))
+            and not (_is_int(X[1]) or _is_real(X[1]))):
+        # lane w481 (w480 row G): Python's unweighted graph (indptr, indices, n), Louvain / Leiden / PageRank's fit(A),
+        # as the core's pattern form (`_pattern_in`); it was laid out by numpy ("inhomogeneous shape"). One type test
+        # for every other X
+        return _pattern_in(X, arg)
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
@@ -2501,11 +2522,18 @@ def _library_of(t):
     m = _TYPE_MODULE(t)
     q = _TYPE_QUALNAME(t)
     if type(m) is str and type(q) is str and m.split(".")[0] in _ARRAY_LIBRARIES:
-        holder = sys.modules.get(m)
+        modules = sys.modules
+        holder = modules.get(m) if type(modules) is dict else None
+        if type(holder) is not types.ModuleType:
+            # lane w481 (w482's edit B): a missing or replaced module (a module subclass's __getattribute__ would run
+            # under vars()) is undecided and NOT cached, so the library's own class is recognised again once its module
+            # is back; was isinstance + vars() (the hook ran) and a cached None for the real class. Only such a class
+            # pays (a few dict reads per call)
+            return None
         for part in q.split("."):  # small-loop(the parts of one class's qualified name)
-            if isinstance(holder, types.ModuleType):
+            if type(holder) is types.ModuleType:
                 holder = vars(holder).get(part)
-            elif isinstance(holder, type):
+            elif issubclass(type(holder), type):  # (type(holder): never the object's own __class__ hook)
                 holder = _TYPE_DICT(holder).get(part)
             else:
                 holder = None
@@ -4772,7 +4800,10 @@ class _Method:
                  "grid",
                  # (2026-12-16, lane w407a: the manifest's method "python_result" "list" / "lists" / "bytes_list":
                  # Python's list as 0.9.0 answered it, `_python_list`)
-                 "python_list")
+                 "python_list",
+                 # lane w481 (from w482's doubt): a program's inputs given in input order where they may be named
+                 # (`inputs_either`), and a lone per-output output answered as one array or a tuple (`one_or_tuple`)
+                 "inputs_either", "one_or_tuple")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
@@ -4808,6 +4839,15 @@ class _Method:
         self.arrays = tuple(arrays)
         self.arrays_named = arrays_named
         self.out_specs = tuple(out_specs)
+        # lane w481: the program's run (ImportedProgram.run, the manifest's one variadic array "arrays", taken "one per
+        # declared input in input order, or named by the declared input names"): its inputs by name (a dict) or in input
+        # order (one array, or a list / tuple of them), as the public docs call it (`program.run(images)`)
+        self.inputs_either = (arrays_named and len(self.arrays) == 1 and self.arrays[0][4]
+                              and self.arrays[0][0] == "arrays")
+        # lane w481: a method whose ONE output is per-output (a program's run, run_if, run_torch, Session.run: "the
+        # program's outputs ... one per program output") answers one array for a one-output program, else a tuple, as
+        # the public docs use it (`logits = model.run(images)`) and as run_torch's device route answers; was the list
+        self.one_or_tuple = len(self.out_specs) == 1 and len(self.out_specs[0]) > 4 and bool(self.out_specs[0][4])
         self.texts = dict(texts or {})
         self.states = dict(states or {})
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
@@ -6160,6 +6200,12 @@ class _Estimator:
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
+        if slot.sparse_out and slot.fit_output and _sparse_layout(X) is not None:
+            # lane w481: a fit output of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
+            # TotalCountNormalizer, HighlyVariableGenes, ...) is the sparse matrix `transform` answers, from ONE fit
+            # call with no dst and a RESULT (`_sparse_call`); it was sized here as a dense dst, which the core refuses.
+            # One attribute test for every other fit
+            return self._sparse_call(slot, X, kw, y, w, inputs, fit=True)
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
         # (w2-python: X None is NO X (NULL), as the C runner passes it, whether or not the method takes one: the core
@@ -6702,7 +6748,14 @@ class _Estimator:
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
         x = _NO_IN if x is None else x
-        if slot.arrays_named:
+        if (slot.inputs_either and arrays is not None and not isinstance(arrays, dict)
+                and not hasattr(type(arrays), "keys")):
+            # lane w481: a program's inputs in input order (one array, or a list / tuple of them), sent with no keys as
+            # run_torch sends them; the core takes them one per declared input. Was `dict(arrays)`, which failed on an
+            # array. A few type tests per call (on the class: no hook of the caller's object runs)
+            seq = tuple(arrays) if type(arrays) in (list, tuple) else (arrays,)
+            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, (seq,))
+        elif slot.arrays_named:
             given = arrays if isinstance(arrays, dict) else dict(arrays or {})
             na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, given, named_keys=True)
         else:
@@ -6859,6 +6912,9 @@ class _Estimator:
             return into  # Python's: the dict (export_raw) or the buffer (export_gradients, fold_export) it was given
         if not out:
             return self if returns_self else None
+        if slot.one_or_tuple and type(out[0]) is list:
+            # lane w481: a lone per-output output (a program's outputs): one array for one output, else a tuple
+            return out[0][0] if len(out[0]) == 1 else tuple(out[0])
         return out[0] if len(out) == 1 else tuple(out)
 
     def _arrays_call(self, slot, arrays, kw=None):
@@ -6882,7 +6938,10 @@ class _Estimator:
         d = self.__dict__
         # (lane py-thin: the block is `_keyword_array_block`'s, the one keyword-array reader; this copy deleted)
         rest, (na, akeys, aaddr, aranks, ashapes, adtypes, akeep) = _keyword_array_block(slot, kw)
-        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, xdtype=slot.xdtype)
+        # (lane w481, w480 cause I: X None is NO X (NULL) for every fit, as `_fit` sends it; the core admits an absent
+        # optional X, UMAP.fit_transform(None, graph=...), and refuses a required one in its words. Was: None sent
+        # through `_x_in` whenever the method takes an X, refused here as an unreadable object)
+        x = _NO_IN if X is None else _x_in(X, xdtype=slot.xdtype)
         ya = self._call_y(slot, y)  # ABI 14: as the caller holds it
         wa = _w_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
@@ -6970,25 +7029,39 @@ class _Estimator:
         verdict = fn(self, X, method=method, fit=fit, fit_both=fit_both, max_rows=max_rows, library=library)
         return _json.loads(verdict) if isinstance(verdict, (str, bytes, bytearray)) else verdict
 
-    def _sparse_call(self, slot, X, kw):
+    def _sparse_call(self, slot, X, kw, y=None, w=None, inputs=None, fit=False):
         """sparse W.4 / wire-core contract A3.6: a method whose result keeps a sparse X's form (the manifest's method
         "sparse" "output" "same" / "csr": ClippedStandardScaler, HighlyVariableGenes.transform of a sparse X): the
         call kept in a RESULT, its fields data / indices / indptr / shape (absent structure fields: X's own, the
         result shares X's structure), returned as X's own sparse class (duck typed: no SciPy import), else a
-        SparseOutput."""
+        SparseOutput. `fit` (lane w481): the fit method's own form of it (fit_transform of a sparse X:
+        Log1pTransformer, TotalCountNormalizer, HighlyVariableGenes): ONE mojolearn_member_call_named of op FIT with
+        the fit output in the flags' query field, y, the weights and the fit's named values as `_fit` sends them, no
+        dst and a RESULT (the C root's sparse RESULT fit, src/capi/mojolearn_core_capi.mojo `member_state_fit_result`
+        with sparse True); the estimator is left fitted. Was: `_fit` sized and sent a DENSE dst, which the core refuses
+        for a sparse X (core/sparse_admit.mojo `sparse_same_open`)."""
         X = _sparse_native(X)  # (F14) a BSR / DIA / DOK / LIL X as its own CSR, once: the result takes CSR's class
         x = _x_in(X)
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_keywords(kw) or _EMPTY).c()
         d = self.__dict__
+        if fit:
+            ya, wa = self._call_y(slot, y), _w_in(w)
+            yw = (ya.addr, ya.rows, ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype)
+            named = _call_values(kw, inputs, None, None, X)  # (as `_fit`: the core forgets the old feature names)
+            op, flags = OP_FIT, slot.fit_output | CALL_NOTICES
+        else:
+            yw = (None, 0, 0, 0, None, 0, 0)
+            named = _keywords(kw)
+            op, flags = slot.op, slot.flags | CALL_NOTICES
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
         value = c_double(0.0)
         result = c_int64(0)
+        found = ()
         with d["_lock"]:
             h = self._live()
-            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0,
-                                    0, None, 0, 0, n, keys, kinds, numbers, integers, texts, tuples, handles, 0, None,
-                                    None, None, None, None, 0, None, None, None, None, slot.flags | CALL_NOTICES,
-                                    byref(value), byref(result))
-            if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
+            rc = _member_call_named(d["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, *yw, n, keys, kinds, numbers,
+                                    integers, texts, tuples, handles, 0, None, None, None, None, None, 0, None, None,
+                                    None, None, flags, byref(value), byref(result))
+            if fit or slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
                 self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (wire6 W6-2: MOJOLEARN_NOTICED is success; its warnings read below)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
@@ -7004,7 +7077,12 @@ class _Estimator:
             finally:
                 if result.value:
                     _result_free(result.value)
-            self._warn_noticed(h, rc, 4)  # (the user's line: _sparse_call <- _apply <- the method)
+            if fit:
+                self._fit_done()
+                found = self._call_notices(h, rc)  # (as `_fit`: a kind that keeps notices, or MOJOLEARN_NOTICED)
+            else:
+                self._warn_noticed(h, rc, 4)  # (the user's line: _sparse_call <- _apply <- the method)
+        _warn(found, 4)  # (a fit's: _warn <- _sparse_call <- _fit <- the method <- the user)
         # ABI 14 (core-labels-out row 25): the RESULT always answers its structure (a result sharing X's structure
         # carries X's indices / indptr itself); nothing is taken from X here
         data, indices, indptr = fields.get("data"), fields.get("indices"), fields.get("indptr")

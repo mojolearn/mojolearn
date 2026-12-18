@@ -2201,6 +2201,9 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                 var rank = _word(ranks, i)
                 var shape_at = _word(shapes, i) if shapes != 0 else 0
                 record += _describe_array(key, _word(arrays, i), rank, _extents(shape_at, rank), _word(array_dtypes, i))
+        # lane w481: the call's output form, the dst count and whether a RESULT was asked ("out dst=<n> result=<0|1>"): a
+        # sparse X's transform and fit output are asked with no dst and a RESULT
+        record += "out dst=" + String(n_dst) + " result=" + String(1 if result != 0 else 0) + "\n"
         _keep(_LAST, record)
         _keep(_MEMBER, record)
         if value != 0:
@@ -2209,6 +2212,15 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             return _fail(CAPI_REFUSED, _words("nan_refused"))
         var slot = _stand_in()
         var k = _method_for_call(slot, cls, op, flags)
+        if (k >= 0 and (x_dtype & H_LAYOUT_SPARSE) != 0 and n_dst == 0 and result != 0
+                and slot[].table.methods[k].output == H_OUTPUT_ROWS
+                and slot[].table.methods[k].call_form != H_CALL_FORM_RESULT
+                and slot[].table.methods[k].answer.byte_length() == 0):
+            # lane w481: a rows method of a SPARSE X asked with no dst and a RESULT (C60 "output" "same" / "csr": a
+            # transform, or a fit's fit output): the canned CSR parts data / indices / indptr / shape (canned.json group
+            # "sparse_same"; storage, no computation)
+            _put(result, result_mint(-1, _group(String("sparse_same"))))
+            return CAPI_OK
         if k >= 0 and slot[].table.methods[k].answer.byte_length() > 0:
             # a class's own method (canned.json "methods" with "class" and "answer"): `_method_answer`
             ref own = slot[].table.methods[k]

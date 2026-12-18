@@ -2545,6 +2545,12 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if m == nil {
 		return nil, nilModel()
 	}
+	if s, ok := x.(*CSR); ok && s != nil && md.sparseSame && md.op == opFit && md.fitOutput != 0 {
+		// lane w481: a fit output of a *CSR X that keeps its sparse form (Log1pTransformer's, TotalCountNormalizer's
+		// FitTransform) is the *CSR Transform answers, from ONE fit call with no dst and a RESULT (sparseCall -> callKeep,
+		// op FIT with the fit output in the flags); the dense dst sized below is refused by the core for a sparse X
+		return m.sparseCall(md, s, y, opts)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
@@ -2828,7 +2834,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 		return nil, nilModel()
 	}
 	if s, ok := x.(*CSR); ok && s != nil && md.sparseSame {
-		return m.sparseCall(md, s, opts)
+		return m.sparseCall(md, s, nil, opts)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -3116,14 +3122,16 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 
 // sparseCall (lane wire-gen2; C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's
 // form, called with the *CSR as X and its answer kept in a RESULT: the fields data, indices, indptr and shape, each
-// copied once (an absent structure field is X's own: the result shares X's structure). Decoding, never computing.
-func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, error) {
+// copied once (an absent structure field is X's own: the result shares X's structure). Decoding, never computing. y:
+// a fit's y (md.op opFit: callKeep makes the fit, its fit output in the flags, and leaves the model fitted), nil for
+// any other method.
+func (m *Model) sparseCall(md *methodInfo, x *CSR, y Array, opts []CallOption) (Array, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	result, err := m.callKeep(md, x, nil, opts)
+	result, err := m.callKeep(md, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
