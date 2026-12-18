@@ -215,20 +215,28 @@ from spectral.impl.sparse.solver.lanczos_types import (
     lanczos_which_name,
 )
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
-from core.accelerator_target import TARGET_HAS_NVIDIA_GPU
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA
 
 # ---------------------------------------------------------------------------
-# THE SOLVER'S PRODUCTS (lane w495, 2026-12-18). Every dot, re-orthogonalization
-# and Ritz product below goes through `_lz_gemm` / `_lz_gemm_into`. In a `fast`
-# build on NVIDIA, where the classical GEMM entry sends every product to MAX's
-# matmul with TF32 operands, they keep full fp32 operands: a 1e-5 eigensolver
-# cannot converge on products rounded to 2^-11 (umap_device_checks
-# `test_spectral_components`, NVIDIA sm_80 fast, residual 2.6e-4; the argument is
-# in spectral/impl/sparse/solver/detail/lanczos_fp32_fast.mojo, fast-only). AMD's
-# fp32 MFMA and Apple keep their route; an identical build compiles the `else`
-# lines, the calls this file made before.
+# THE SOLVER'S PRODUCTS (lane w495, audit w495a, 2026-12-18). Every GEMM-entry
+# product of this file goes through `_lz_gemm` / `_lz_gemm_into`. In a `fast`
+# build on NVIDIA the classical entry sends every product to MAX's matmul, whose
+# fp32 operands are TF32 there. The product that matters is the Ritz product
+# `ritz = E_k^T V` (OP_TN, `k x n x ncv`: transposed into the workspace, then
+# MAX's NN matmul): it becomes V[0..k) at every restart and is the returned
+# eigenvector block, so a TF32 operand (2^-11) moves each Ritz vector by about
+# 1e-3, the restarted basis loses orthogonality to that level, and a 1e-5 solve
+# cannot converge (umap_device_checks `test_spectral_components`, NVIDIA sm_80
+# fast at 26f7ee572c: residual 2.6e-4). On the LANCZOS_FAST route (the NVIDIA
+# and AMD fast default) the per-step dots and re-orthogonalizations are the
+# fp32 `fl_*` kernels and do not pass here; the start vector, a breakdown, the
+# careful restart and a traced solve do, and take the same rule so the solver
+# has one product rule. They keep full fp32 operands through the one fast-only
+# body, gemm/fp32_operands_fast.mojo (Nystroem's products use it too). AMD's
+# fp32 MFMA and Apple keep their route; the host column and an identical build
+# compile the `else` lines, the calls this file made before.
 # ---------------------------------------------------------------------------
-comptime LZ_FAST_FP32_PRODUCTS = GEMM_FAST_MAX_MATMUL and TARGET_HAS_NVIDIA_GPU
+comptime LZ_FAST_FP32_PRODUCTS = GEMM_FAST_MAX_MATMUL and TARGET_COLUMN == COLUMN_NVIDIA
 
 
 @always_inline
@@ -245,8 +253,8 @@ def _lz_gemm_into(
 ) raises:
     """A Lanczos product (`identical_gemm_into`'s contract: asynchronous, `ws` caller-owned)."""
     comptime if LZ_FAST_FP32_PRODUCTS:
-        from spectral.impl.sparse.solver.detail.lanczos_fp32_fast import lanczos_fp32_gemm_into
-        lanczos_fp32_gemm_into(ctx, c, a, b, ws, m, n, k, op)
+        from gemm.fp32_operands_fast import fp32_operands_gemm_into
+        fp32_operands_gemm_into(ctx, c, a, b, ws, m, n, k, op)
     else:
         identical_gemm_into(ctx, c, a, b, ws, m, n, k, op)
 
@@ -264,8 +272,8 @@ def _lz_gemm(
 ) raises:
     """A Lanczos product (`identical_gemm`'s contract: it waits before it returns)."""
     comptime if LZ_FAST_FP32_PRODUCTS:
-        from spectral.impl.sparse.solver.detail.lanczos_fp32_fast import lanczos_fp32_gemm
-        lanczos_fp32_gemm(ctx, c, a, b, m, n, k, op)
+        from gemm.fp32_operands_fast import fp32_operands_gemm
+        fp32_operands_gemm(ctx, c, a, b, m, n, k, op)
     else:
         identical_gemm(ctx, c, a, b, m, n, k, op)
 
