@@ -118,21 +118,35 @@ opts.Description = sprintf(['Mojolearn natively supports MATLAB and GNU Octave. 
 opts.AuthorName = 'Andrew Hendel';
 opts.ToolboxMatlabPath = string(stage);
 opts.MinimumMatlabRelease = ['R' version('-release')];
-platforms = opts.SupportedPlatforms;
-names = fieldnames(platforms);
-for k = 1:numel(names)   % (a handful of platform flags)
-    platforms.(names{k}) = false;
-end
-% (the flag of each carried platform: glnxa64 -> Glnxa64, maca64 -> Maca64)
-for p = 1:size(carried, 1)   % (one or two platforms)
-    flag = [upper(carried{p, 1}(1)) carried{p, 1}(2:end)];
-    if ~isfield(platforms, flag)
-        error('mojolearn:package', ['package_toolbox: this MATLAB''s ToolboxOptions has no SupportedPlatforms.%s: ' ...
-                                    'package with a later release'], flag);
+% THE PLATFORM FLAGS (w498a). A flag is set only where this release's ToolboxOptions has it, so no release stops the
+% packaging over a name. MathWorks' ToolboxOptions (R2023a on) has SupportedPlatforms fields Win64, Glnxa64, Maci64 and
+% MatlabOnline; R2026a removed Maci64 for Mac (MATLAB no longer runs on Intel Macs). No release has a Maca64 field: the
+% one macOS flag (Maci64 through R2025b, Mac from R2026a) is the toolbox's macOS, which on R2023b and later includes
+% Apple silicon (the lane's Maca64 flag failed the packaging on every release whenever the macOS MEX was built).
+% Each carried platform takes the first of its candidate fields this release has; none found: a line says the toolbox
+% carries the platform's files undeclared, and the packaging goes on.
+FLAGS = struct('glnxa64', {{'Glnxa64'}}, 'maca64', {{'Mac', 'Maca64', 'Maci64'}});
+if isprop(opts, 'SupportedPlatforms')
+    platforms = opts.SupportedPlatforms;
+    names = fieldnames(platforms);
+    for k = 1:numel(names)   % (a handful of platform flags)
+        platforms.(names{k}) = false;
     end
-    platforms.(flag) = true;
+    for p = 1:size(carried, 1)   % (one or two platforms)
+        candidates = FLAGS.(carried{p, 1});
+        flag = candidates(isfield(platforms, candidates));
+        if isempty(flag)
+            fprintf('TOOLBOX_UNDECLARED %s: this MATLAB''s ToolboxOptions.SupportedPlatforms has none of %s\n', ...
+                    carried{p, 1}, strjoin(candidates, ', '));
+        else
+            platforms.(flag{1}) = true;
+        end
+    end
+    opts.SupportedPlatforms = platforms;
+else
+    fprintf('TOOLBOX_UNDECLARED %s: this MATLAB''s ToolboxOptions has no SupportedPlatforms\n', ...
+            strjoin(carried(:, 1)', ' '));
 end
-opts.SupportedPlatforms = platforms;
 opts.OutputFile = output;
 matlab.addons.toolbox.packageToolbox(opts);
 
