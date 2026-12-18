@@ -51,8 +51,9 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
   `lib/<computer('arch')>/` once per session (`+mojolearn/Model.m` `toolbox_library`). A GPU user unpacks the release's
   native archives (the core archive, and on Linux the NVIDIA or AMD archive over it) and sets `MOJOLEARN_LIB_DIR` to
   their `lib/`; the variables keep winning, as in a checkout.
-- Its minimum MATLAB release is the release that built the MEX files (input `matlab_release`, R2023b by default: the
-  first MATLAB native on Apple silicon). The package's own code needs R2018b (`matlab/package_toolbox.m` says why).
+- Its minimum MATLAB release is the release that built the MEX files (input `matlab_release`, R2024b by default: the
+  first MATLAB whose bundled libstdc++ on Linux has the GLIBCXX_3.4.30 the core library needs; R2023b and R2024a
+  bundle GLIBCXX_3.4.28 and cannot load it, measured on GitHub's runners on 2026-12-18). The package's own code needs R2018b (`matlab/package_toolbox.m` says why).
 - Its identifier is fixed in `matlab/package_toolbox.m` and never changed: File Exchange and the Add-On Explorer offer
   updates by it.
 - Windows: the product has no Windows library; the toolbox declares Linux and macOS (Apple silicon) only. The flags

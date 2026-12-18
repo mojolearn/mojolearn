@@ -35,7 +35,8 @@ function out = package_toolbox(release_version, output, mexdir, libdirs)
 %   release that built it and later ones, not promised by earlier ones, and macOS on Apple silicon has a native MATLAB
 %   only from R2023b (mexext mexmaca64). So the toolbox's minimum is the release running this function, and every MEX
 %   file must have been built by that same release (its matlab_release.txt; refused otherwise): the workflow's input
-%   matlab_release, R2023b by default, never below R2023b.
+%   matlab_release, R2024b by default, never below R2024b (the first release whose
+%   bundled libstdc++ on Linux loads the core library).
 %
 %   macOS: the CPU libraries are linked for macOS 11.0, and the Mojo runtime they load supports macOS 15 and later
 %   (tools/ops/macos_floor.py SUPPORTED_RUNTIME_FLOOR); a toolbox cannot state a macOS minimum, so the description does.

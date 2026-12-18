@@ -42,8 +42,10 @@ name: MATLAB toolbox
 # a larger label, a self-hosted runner or a rented Mac: AGENTS.md hard rule on Apple machines). Not macos-14: the Mojo
 # runtime the toolbox carries supports macOS 15 and later (tools/ops/macos_floor.py SUPPORTED_RUNTIME_FLOOR).
 #
-# MATLAB RELEASE: one release builds and tests everything (input matlab_release, R2023b by default: the first MATLAB with
-# a native Apple silicon build); package_toolbox.m makes it the toolbox's minimum release and refuses a MEX built by
+# MATLAB RELEASE: one release builds and tests everything (input matlab_release, R2024b by default: the first MATLAB
+# whose bundled libstdc++ on Linux has the GLIBCXX_3.4.30 the core library and the Mojo runtime ask for; R2023b and
+# R2024a bundle GLIBCXX_3.4.28 and cannot load them: trial runs 50353191487 and 50355346200 of 2026-12-18. Andrew,
+# 2026-12-18: the minimum is the release that works on Linux); package_toolbox.m makes it the toolbox's minimum release and refuses a MEX built by
 # another (a MEX file is loaded by the release that built it and later ones). Products: MATLAB only (setup-matlab's
 # default; the toolbox needs no other product).
 #
@@ -74,9 +76,9 @@ on:
         description: "the release's tag (gate-inputs-<version>-<commit12>): its GitHub release holds the native archives; dispatch on the same tag (--ref)"
         required: true
       matlab_release:
-        description: "the MATLAB release that builds and tests (R2023b or later, or latest); it becomes the toolbox's minimum release"
+        description: "the MATLAB release that builds and tests (R2024b or later, or latest); it becomes the toolbox's minimum release"
         required: false
-        default: "R2023b"
+        default: "R2024b"
       macos_runner:
         description: "free standard macOS label: macos-15 (any other label is refused)"
         required: false
@@ -113,7 +115,7 @@ jobs:
         env:
           IN_TAG: ${{ inputs.tag }}
           IN_RUNNER: ${{ inputs.macos_runner || 'macos-15' }}
-          IN_RELEASE: ${{ inputs.matlab_release || 'R2023b' }}
+          IN_RELEASE: ${{ inputs.matlab_release || 'R2024b' }}
           IN_TRIAL: ${{ inputs.trial }}
         run: |
           set -euo pipefail
@@ -142,8 +144,8 @@ jobs:
             *) echo "::error::macos_runner '$IN_RUNNER' refused: only the free standard label macos-15 (the Mojo runtime needs macOS 15 or later)"; exit 1 ;;
           esac
           if [ "$IN_RELEASE" != latest ]; then
-            if ! printf '%s' "$IN_RELEASE" | grep -Eq '^R20[0-9]{2}[ab]$' || [[ "$IN_RELEASE" < R2023b ]]; then
-              echo "::error::matlab_release '$IN_RELEASE' refused: R2023b or later (the first MATLAB native on Apple silicon), or latest"
+            if ! printf '%s' "$IN_RELEASE" | grep -Eq '^R20[0-9]{2}[ab]$' || [[ "$IN_RELEASE" < R2024b ]]; then
+              echo "::error::matlab_release '$IN_RELEASE' refused: R2024b or later (the first MATLAB whose bundled libstdc++ on Linux loads the core library), or latest"
               exit 1
             fi
           fi

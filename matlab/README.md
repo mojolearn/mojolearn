@@ -17,7 +17,7 @@ The MATLAB classes are generated from the core's manifest (`src/capi/mojolearn_a
 
 ## Install the toolbox
 
-On Linux x86-64 and on macOS with Apple silicon, install the toolbox file `mojolearn-<version>.mltbx` (MATLAB R2023b
+On Linux x86-64 and on macOS with Apple silicon, install the toolbox file `mojolearn-<version>.mltbx` (MATLAB R2024b
 or later): from File Exchange or the Add-On Explorer, or from the release's assets with
 `matlab.addons.install('mojolearn-<version>.mltbx')`. It carries the prebuilt MEX gateway and the CPU core library of
 both platforms; nothing is compiled. `edit mojolearn_getting_started` shows a first example. For a GPU, unpack the
