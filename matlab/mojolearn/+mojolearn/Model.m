@@ -1774,7 +1774,7 @@ classdef Model < handle
             % "exog_series_from" layout and its attribute read.)
             if isfield(mi, 'sparse_out') && mi.sparse_out && issparse(X)
                 % lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse, from the RESULT
-                varargout = {obj.sparse_answer(core, mi, X, kw)};
+                varargout = {obj.sparse_answer(core, mi, X, y, w, kw)};
                 return;
             end
             if core(1) == mojolearn.Model.OP_FIT || core(1) == mojolearn.Model.OP_PARTIAL_FIT
@@ -1967,7 +1967,7 @@ classdef Model < handle
             end
         end
 
-        function v = sparse_answer(obj, core, mi, X, kw)
+        function v = sparse_answer(obj, core, mi, X, y, w, kw)
             % lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's
             % form, called with the sparse X (its CSC read in place) and its answer kept in a RESULT: `data` in X's
             % stored order when the core keeps X's structure (MATLAB's stored order is find(X)'s), else the logical
@@ -1983,9 +1983,13 @@ classdef Model < handle
                 % HighlyVariableGenes): op FIT with the fit output in the flags' query field, no dst and a RESULT (the
                 % core's sparse RESULT fit); was the query word only (none), a plain fit that answered nothing
                 flags = core(2);
+            else
+                % (audit w481a: a fit's y and weights go as `fit_method` sends them; a transform takes neither here)
+                y = [];
+                w = [];
             end
             [~, ~, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), obj.Family, core(1), ...
-                flags, X, [], 0, [], kk, kv, kt, {}, {}, zeros(1, 0), {}, 1, {});
+                flags, X, y, 0, w, kk, kv, kt, {}, {}, zeros(1, 0), {}, 1, {});
             mojolearn.internal.ml_warn(nt, nc);
             if fit
                 obj.warn_notices();

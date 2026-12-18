@@ -1989,6 +1989,15 @@ def class_lines(e, top, left_classes=None):
                         "    SparseResult %s(const SparseMatrix &X, const Keywords &keywords = {}) {" % method_name(m),
                         "        return call_sparse(%s, X, keywords);" % lit,
                         "    }"]
+                if (m["op"] == "FIT" and m.get("fit_output") is not None
+                        and any(i["name"] == "y" for i in m.get("inputs") or ())):
+                    # audit w481a: a fit method that takes y keeps it for a SparseMatrix X too (HighlyVariableGenes'
+                    # batch labels), as its dense overload does; the overload above sends none
+                    out += ["    /// %s of a SparseMatrix X and its y: the answer in CSR form." % m["public"],
+                            "    SparseResult %s(const SparseMatrix &X, const Input &y, const Keywords &keywords = {}) {"
+                            % method_name(m),
+                            "        return call_sparse(%s, X, y, keywords);" % lit,
+                            "    }"]
         except (Refused, KeyError) as why:
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))

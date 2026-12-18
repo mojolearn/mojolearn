@@ -4854,11 +4854,14 @@ impl Estimator {
     /// MOJOLEARN_OP_FIT, the fit output in the flags' query field, the CSR X, no dst and a RESULT (the core's sparse
     /// RESULT fit), read as `call_sparse` reads transform's. The model is fitted in place; its warnings are the fit's
     /// (collected as every fit's). A dense dst (`fit_rows`) is refused by the core for a sparse X.
-    pub(crate) fn fit_sparse(&mut self, info: MethodInfo, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+    /// `y`: the fit's y as the dense `fit_rows` form takes it (audit w481a: was dropped, HighlyVariableGenes' optional
+    /// y included; the core routes or ignores it by the method's schema).
+    pub(crate) fn fit_sparse(&mut self, info: MethodInfo, x: &SparseMatrix<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+        let yarg = Estimator::y_arg(y)?;
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let mut value = f64::NAN;
-        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &YArg::none(), options, &mut value)?;
+        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &yarg, options, &mut value)?;
         self.collect_warnings()?;
         let (rows, cols) = (x.desc.rows as usize, x.desc.cols as usize);
         if result.0 == 0 {

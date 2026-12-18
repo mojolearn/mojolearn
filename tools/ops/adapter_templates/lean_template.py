@@ -829,7 +829,12 @@ def method_text(e, m, slot):
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
     args.append("(kwargs : Kwargs := #[])")
     kw = "(Runtime.given #[%s] kwargs)" % ", ".join(given) if given else "kwargs"
-    call = "Runtime.call m.model %d %s %s %s %s %s" % (slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw)
+    # audit w481a: a method that keeps a sparse X's form (C60 "output" "same" / "csr") marks its slot with
+    # ML_SLOT_SPARSE_SAME (lean/c/mojolearn_lean.c): a sparse X is then answered as the CSR NDArray from a RESULT, a fit
+    # output too, as every other adapter answers it; a dense X is unchanged. The plain call only (the rich call's slot is
+    # never marked)
+    cslot = slot | 0x80000000 if m.get("sparse_output") in ("same", "csr") else slot
+    call = "Runtime.call m.model %d %s %s %s %s %s" % (cslot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw)
     if arrays_kw:
         blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(camel(q["name"])))
                           for q in arrays_kw)

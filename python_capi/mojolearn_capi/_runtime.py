@@ -1243,6 +1243,12 @@ def _pattern_in(X, arg="X"):
                minor.copied or major.copied, 2)
 
 
+def _is_scalar(x):
+    """One value, not an array (audit w481a, `_x_in`'s graph-tuple test): an int or real of Python or numpy, a bool, a
+    complex number or a text, by its exact type (no hook of the object runs)."""
+    return _is_int(x) or _is_real(x) or type(x) in (bool, complex, str, bytes)
+
+
 def _x_in(X, arg="X", xdtype=None):
     """X of a fit or a call: a sparse matrix as its descriptor; THE TABLE X; else its strided descriptor of any rank
     (a rank-3 X: the core reads its steps from the second extent; a CNN's rank-4 images: the core lays them out as n
@@ -1251,8 +1257,8 @@ def _x_in(X, arg="X", xdtype=None):
     descriptor too, never a table: the core admits it by pointer, a rank-1 X as one column n x 1
     (core/admission_array.mojo `admission_x_ranks`). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64
     branch deleted; lane last-py, core11 R2: `_x_given_in`, its dense-pointer path and `_GIVEN_CODES` deleted.)"""
-    if (type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not (_is_int(X[0]) or _is_real(X[0]))
-            and not (_is_int(X[1]) or _is_real(X[1]))):
+    if (type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not _is_scalar(X[0]) and not _is_scalar(X[1])):
+        # (audit w481a: any scalar first or second item, a bool, complex or text one too, keeps a tuple a row of values)
         # lane w481 (w480 row G): Python's unweighted graph (indptr, indices, n), Louvain / Leiden / PageRank's fit(A),
         # as the core's pattern form (`_pattern_in`); it was laid out by numpy ("inhomogeneous shape"). One type test
         # for every other X
@@ -2504,6 +2510,9 @@ _TYPE_MODULE = type.__dict__["__module__"].__get__
 
 
 _TYPE_QUALNAME = type.__dict__["__qualname__"].__get__
+#: a module's namespace read through the module type's own slot (audit w481a): a module subclass's __getattribute__
+#: never runs
+_MODULE_DICT = types.ModuleType.__dict__["__dict__"].__get__
 #: lane owed-py: {class: the array library it IS one of the own classes of, or None}, decided once per class
 _LIBRARY_OF = {}
 
@@ -2524,21 +2533,31 @@ def _library_of(t):
     if type(m) is str and type(q) is str and m.split(".")[0] in _ARRAY_LIBRARIES:
         modules = sys.modules
         holder = modules.get(m) if type(modules) is dict else None
-        if type(holder) is not types.ModuleType:
-            # lane w481 (w482's edit B): a missing or replaced module (a module subclass's __getattribute__ would run
-            # under vars()) is undecided and NOT cached, so the library's own class is recognised again once its module
-            # is back; was isinstance + vars() (the hook ran) and a cached None for the real class. Only such a class
-            # pays (a few dict reads per call)
+        # (audit w481a: a module SUBCLASS is read too, through the module type's own __dict__ slot (`_MODULE_DICT`),
+        # so no __getattribute__ of the subclass runs; was refused outright (w481), which left a library whose module
+        # sys.modules holds as a subclass (importlib's _LazyModule before its first read, a wrapper module) with its
+        # arrays unrecognised. A plain module answers exactly as before.)
+        plain = type(holder) is types.ModuleType
+        if not plain and not issubclass(type(holder), types.ModuleType):
+            # lane w481 (w482's edit B): a missing module is undecided and NOT cached, so the library's own class is
+            # recognised once its module is there; was a cached None for the real class. Only such a class pays (a few
+            # dict reads per call)
             return None
         for part in q.split("."):  # small-loop(the parts of one class's qualified name)
-            if type(holder) is types.ModuleType:
-                holder = vars(holder).get(part)
-            elif issubclass(type(holder), type):  # (type(holder): never the object's own __class__ hook)
+            th = type(holder)
+            if th is types.ModuleType or issubclass(th, types.ModuleType):
+                found_dict = _MODULE_DICT(holder)
+                holder = found_dict.get(part) if type(found_dict) is dict else None
+            elif issubclass(th, type):  # (type(holder): never the object's own __class__ hook)
                 holder = _TYPE_DICT(holder).get(part)
             else:
                 holder = None
         if holder is t:
             root = m.split(".")[0]
+        elif not plain:
+            # a module subclass that does not hold `t` (a replaced namespace): undecided, NOT cached (w482's edit B),
+            # so the real class is recognised once the library's own module is back
+            return None
     _LIBRARY_OF[t] = root
     return root
 
@@ -6748,11 +6767,12 @@ class _Estimator:
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
         x = _NO_IN if x is None else x
-        if (slot.inputs_either and arrays is not None and not isinstance(arrays, dict)
-                and not hasattr(type(arrays), "keys")):
+        if (slot.inputs_either and arrays is not None and not issubclass(type(arrays), dict)
+                and _type_lookup(type(arrays), "keys") is None):
             # lane w481: a program's inputs in input order (one array, or a list / tuple of them), sent with no keys as
             # run_torch sends them; the core takes them one per declared input. Was `dict(arrays)`, which failed on an
-            # array. A few type tests per call (on the class: no hook of the caller's object runs)
+            # array. A few type tests per call, through type's own slots (audit w481a: was isinstance, which reads the
+            # object's __class__, and hasattr on its class, a metaclass hook): no hook of the caller's object runs
             seq = tuple(arrays) if type(arrays) in (list, tuple) else (arrays,)
             na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, (seq,))
         elif slot.arrays_named:

@@ -1394,8 +1394,12 @@ def method_go_lines(t, m, var, call_options, record=None):
         lines.append("}")
     elif m["op"] == "FIT":
         rt = fit_output_type(m, o)
+        # (audit w481a: the doc says the *CSR answer, as Transform's does)
+        csr_doc = (" A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
+                   if rt == "Array" else "")
         lines.append("// %s fits the model%s and returns the output of %s for its rows, in the same call (the "
-                     "Python method %s).%s%s%s" % (go, on, m["fit_output"].lower(), m["name"], y_doc, weights, opts))
+                     "Python method %s).%s%s%s%s" % (go, on, m["fit_output"].lower(), m["name"], csr_doc, y_doc,
+                                                    weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
         # thin5-g1 (D3): the typed answer through the runtime's answerAs (was out, err / if / assertion, five lines)
         lines.append("\treturn answerAs[%s](modelOf(e).fit(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))

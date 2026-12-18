@@ -4549,7 +4549,13 @@ protected:
     /// called with the SparseMatrix as X and its RESULT read once: data, and indices / indptr / shape when the core
     /// gives them (absent: X's own structure, `same_structure` true, nothing copied). The RESULT is a call_result's.
     SparseResult call_sparse(const detail::Method &m, const SparseMatrix &X, const Keywords &keywords) {
-        Outputs out = call_result(m, Input(X), Input(), keywords);
+        return call_sparse(m, X, Input(), keywords);
+    }
+
+    /// The same with a fit's y (audit w481a: fit_transform of a sparse X for a method that takes y,
+    /// HighlyVariableGenes' batch labels; the core routes it as given). The one call_result.
+    SparseResult call_sparse(const detail::Method &m, const SparseMatrix &X, const Input &y, const Keywords &keywords) {
+        Outputs out = call_result(m, Input(X), y, keywords);
         SparseResult r;
         r.rows = X.rows();
         r.cols = X.cols();

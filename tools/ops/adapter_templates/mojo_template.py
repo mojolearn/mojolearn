@@ -2596,6 +2596,17 @@ def render(manifest, conformance, function_conformance=None):
                         '        """`%s` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / '
                         'shape where the core gives them; none: X\'s own structure)."""' % name,
                         "        return CSRAnswer(%s)" % call]
+                if (m["op"] == "FIT" and m.get("fit_output") is not None
+                        and any(i["name"] == "y" for i in m["inputs"])):
+                    # audit w481a: the fit's y, as the dense fit_transform's labels form takes it (HighlyVariableGenes'
+                    # batch labels; the core routes it as given); the form above drops it
+                    out += ["", "    def %s_sparse(mut self, x: SparseInput, y: List[Float64]) raises -> CSRAnswer:"
+                            % name,
+                            '        """`%s` of a sparse X and its y (numeric labels, one a row): the answer in CSR '
+                            'form."""' % name,
+                            "        return CSRAnswer(self.member.fit_result(x.matrix(), labels_matrix(y, "
+                            "Int(x.words[1]), \"y\"), MemberMatrix(), MEMBER_OP_%s, List[String](), "
+                            "List[SchemaValue]()))" % m["fit_output"]]
         for a in e["offered_attributes"]:
             if a["compose_given"]:
                 # ABI 11 (seqss SN6): Python's composed object (monitor_) as a struct of its reads
