@@ -1908,13 +1908,64 @@ class Release:
             key = self.column_key(c)
             entry, why = self.carried("column:" + c, key, step)
             plan["columns"][c] = (key, entry, why)
-        key = self.state.get("linux_sums_sha256") or ""
+        key = self.smoke_key(vendor)
         entry, why = self.carried("smoke:" + vendor, key, step)
         plan["smoke"] = (key, entry, why)
         forced = ["--redo %s" % step] if step in self.redo_steps else []
+        # (audit w501a) the linked rows of an earlier commit are this commit's when verdict_table.install_gate finds
+        # their keys and every file they ran over unchanged (the rows themselves travel with the frozen tree)
         plan["linked"] = forced or self.linked_owed(vendor)
         plan["fast"] = forced or self.fast_owed(vendor)
+        # (audit w501a) THE FAST TABLE of an earlier freeze, kept under fast_key: offered for this commit when the
+        # table is owed; gate() restores it only when verdict_table.carry_fast_table finds no source a fast check
+        # reads moved since it ran
+        key = self.fast_key(vendor)
+        entry, why = self.carried("fast:" + vendor, key, step) if plan["fast"] and not forced else \
+            (None, "; ".join(forced) or "in the evidence table for this commit")
+        plan["fast_carry"] = (key, entry, why)
         return plan
+
+    def fast_column(self, vendor):
+        """The fast column word of VENDOR's gate (sm_80_fast, gfx942_fast): its one *_fast library's target."""
+        return GATE_COLUMNS[vendor][-1][len("mojolearn_core_"):]
+
+    def restore_fast(self, vendor, entry):
+        """THE FAST TABLE carried (audit w501a): the kept table and logs of ENTRY copied into this freeze's evidence
+        table, then verdict_table.carry_fast_table makes it this commit's only when every row passed and no source a
+        fast check reads moved since the run (else the copy is removed and the fast checks run). "" when carried, else
+        why not."""
+        column = self.fast_column(vendor)
+        dest = self.repo / LATEST_DIR
+        src = Path(entry["table"])
+        table, logs = VT.column_table(column), VT.column_logs(column).rstrip("/")
+        if not (src / table).is_file():
+            return "the kept fast table %s is not there" % (src / table)
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / table, dest / table)
+        if (dest / logs).exists():
+            shutil.rmtree(dest / logs)
+        if (src / logs).is_dir():
+            shutil.copytree(src / logs, dest / logs)
+        why = VT.carry_fast_table(self.repo, self.commit, column, str(entry.get("commit") or ""))
+        if why:
+            (dest / table).unlink()
+            shutil.rmtree(dest / logs, ignore_errors=True)
+            return why
+        self.state.setdefault("carried", {})["fast:" + vendor] = {k: entry.get(k) for k in (
+            "key", "commit", "tag", "gpu", "at", "table", "table_sha256")}
+        self.save()
+        return ""
+
+    def keep_fast(self, vendor, key, tag, gpu):
+        """A green fast table of this freeze (write_fast wrote it) kept in THE CARRY under KEY: the table and its logs."""
+        column = self.fast_column(vendor)
+        src = self.repo / LATEST_DIR
+        table, logs = VT.column_table(column), VT.column_logs(column).rstrip("/")
+        with tempfile.TemporaryDirectory(dir=str(self.dir)) as stage:
+            shutil.copy2(src / table, Path(stage) / table)
+            if (src / logs).is_dir():
+                shutil.copytree(src / logs, Path(stage) / logs)
+            self.carry_put("fast:" + vendor, key, table=stage, tag=tag, gpu=gpu)
 
     def carry_plan(self):
         """`--plan`'s lines on THE CARRY of the current freeze (lane w501): for every column and part, carried from
@@ -1945,20 +1996,27 @@ class Release:
                     owed = plan[part]
                     lines.append("  %-19s %s" % ("%s %s" % (vendor, part), ("RUNS: " + "; ".join(owed[:2])) if owed
                                                  else "in the evidence table for this commit"))
+                if plan["fast"] and plan["fast_carry"][1]:
+                    lines.append("  %-19s offered: %s (taken only when no source a fast check reads moved since: "
+                                 "verdict_table.carry_fast_table)" % ("%s fast table" % vendor, plan["fast_carry"][2]))
                 runs = any(not e for _k, e, _w in plan["columns"].values()) or not plan["smoke"][1] \
-                    or plan["linked"] or plan["fast"]
+                    or plan["linked"] or (plan["fast"] and not plan["fast_carry"][1])
                 lines.append("  %-19s %s" % ("gate-" + vendor, "a box job is submitted" if runs
                                              else "NO box job: every part carried"))
             if self.dist("macos").is_dir():
                 key = self.column_key("metal")
                 say("metal column", *self.carried("column:metal", key, "smoke-macos"))
-                say("macos smoke", *self.carried("smoke:macos", self.macos_artifacts(), "smoke-macos"))
+                say("macos smoke", *self.carried("smoke:macos", self.macos_smoke_key(), "smoke-macos"))
             else:
                 lines.append("  %-19s RUNS: the macOS wheel is not built yet" % "metal column")
         except (Owed, Failed, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:
             lines.append("  (the plan could not read this freeze's files: %s)" % e)
-        lines.append("  brew, install rows  run at every freeze (verdict_table.py keeps install rows of the frozen "
-                     "commit only)")
+        lines.append("  brew, install rows  run at every freeze (the Linux build's languages, the Mac's brew, the "
+                     "toolbox); a GPU gate's linked rows of an earlier freeze count when their keys and files are "
+                     "this commit's (verdict_table.install_gate)")
+        if self.repo == ROOT:
+            lines.append("  (read in the release checkout: the frozen tree is made at the next run, and a key that "
+                         "hashes a runner file may then differ)")
         return lines
 
     def take_carried(self, column, entry, key):
