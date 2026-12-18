@@ -277,8 +277,7 @@ def go_module_tag(version):
     major = int(m.group(1))
     if major >= 2:
         raise Failed("version %s needs the Go module path github.com/mojolearn/mojolearn/go/mojolearn/v%d (go.mod), "
-                     "which is not set"
-                     % (version, major))
+                     "which is not set" % (version, major))
     pre = "-%s.%s" % (m.group(4), int(m.group(5))) if m.group(4) else ""
     return "%s/v%d.%d.%d%s" % (GO_MODULE_DIR, major, int(m.group(2)), int(m.group(3)), pre)
 
