@@ -11,8 +11,8 @@ library is not there ("ABORT std/ffi: symbol not found: cudnnCreate": the `fast`
 vdf_scope_neural2_rows, rc 132). The mojolearn-nvidia package does not declare cuDNN (tools/ops/capi_wheel.py, its
 Requires-Dist), and a pip-installed cuDNN is not on the loader's path anyway, so a user's machine may not have it.
 
-WHAT. One probe per process, before the first MAX convolution: dlopen of cuDNN by its sonames (the loader's own
-search, which is the search MAX's run-time load makes) and a lookup of `cudnnCreate`. Loadable: MAX's convolution
+WHAT. One probe per process, before the first MAX convolution: dlopen of cuDNN by the names MAX's run-time load
+tries (`_cudnn_loadable`) and a lookup of `cudnnCreate`. Loadable: MAX's convolution
 as decided on 2026-12-08. Not loadable: the convolution stays on our own kernels (`_conv_relu_on_device`, compiled
 in every fast build and already the route of every training forward), the same answer without cuDNN. The verdict
 is kept in one process slot: every later call pays one acquire load.
@@ -35,9 +35,20 @@ comptime _CUDNN_PROBE = _Global[StorageType=_CudnnProbe, name="MojolearnCnnCudnn
 
 
 def _cudnn_loadable() -> Bool:
-    """dlopen of cuDNN 9, 8 or the unversioned name (RTLD_NOW | RTLD_LOCAL) and its `cudnnCreate`."""
-    var names: List[String] = ["libcudnn.so.9", "libcudnn.so.8", "libcudnn.so"]
-    for name in names:  # driver-loop: over three library names, once per process
+    """dlopen of cuDNN (RTLD_NOW | RTLD_LOCAL) and its `cudnnCreate`. The names are those MAX's run-time load tries
+    (its `_cudnn` module's library list as recalled by lane w491a, not read from source: the package ships compiled):
+    the unversioned and versioned sonames through the loader's search, then the Debian/Ubuntu multiarch paths. A
+    superset of MAX's list can only say "loadable" where MAX also loads the same file; a name missing here costs
+    MAX's speed on that machine, never an abort. `OwnedDLHandle` raises on a failed dlopen and `get_symbol` returns
+    an empty Optional (core/column_forward.mojo `_symbol` reads it the same way), so nothing here can abort."""
+    var names: List[String] = [
+        "libcudnn.so",
+        "libcudnn.so.9",
+        "libcudnn.so.8",
+        "/usr/lib/x86_64-linux-gnu/libcudnn.so.9",
+        "/usr/lib/x86_64-linux-gnu/libcudnn.so.8",
+    ]
+    for name in names:  # driver-loop: over five library names, once per process
         try:
             var library = OwnedDLHandle(name, flags=2)
             if library.get_symbol[UInt8]("cudnnCreate"):
