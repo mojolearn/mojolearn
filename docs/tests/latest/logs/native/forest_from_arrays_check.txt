@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/forest_from_arrays_check.mojo 
-    PASS [ 4.323 ] test_regressors_from_arrays
-    PASS [ 0.745 ] test_classifiers_from_arrays
-    PASS [ 0.138 ] test_model_sha256_reads_the_arrays
-    PASS [ 0.045 ] test_from_arrays_device_obeyed
+    PASS [ 2.584 ] test_regressors_from_arrays
+    PASS [ 0.785 ] test_classifiers_from_arrays
+    PASS [ 0.181 ] test_model_sha256_reads_the_arrays
+    PASS [ 0.050 ] test_from_arrays_device_obeyed
 --------
-Summary [ 5.253 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 3.600 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

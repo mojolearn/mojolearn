@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_session_ops_pool.mojo 
-    PASS [ 16.422 ] test_session_ops_pool_cases
-    PASS [ 0.026 ] test_session_ops_pool_refusals
+    PASS [ 20.238 ] test_session_ops_pool_cases
+    PASS [ 0.028 ] test_session_ops_pool_refusals
 --------
-Summary [ 16.448 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 20.266 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

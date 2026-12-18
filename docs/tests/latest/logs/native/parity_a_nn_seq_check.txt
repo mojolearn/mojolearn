@@ -1,19 +1,19 @@
 check: parity_a_nn_seq_check
 own_sha256: 47db2ab2e3095b8db944a7ef9dc4b27748002098812475225de59ebfb7f89060
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_parity_a_nn_seq_check.mojo 
-    PASS [ 13.616 ] test_recurrent_description
-    PASS [ 1.374 ] test_projected_lengths_refused
-    PASS [ 1.293 ] test_projected_padding
-    PASS [ 0.495 ] test_scan_final_state_words
-    PASS [ 0.018 ] test_segment_negative_id
+    PASS [ 3.857 ] test_recurrent_description
+    PASS [ 2.557 ] test_projected_lengths_refused
+    PASS [ 0.738 ] test_projected_padding
+    PASS [ 0.466 ] test_scan_final_state_words
+    PASS [ 0.019 ] test_segment_negative_id
 --------
-Summary [ 16.798 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 7.640 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

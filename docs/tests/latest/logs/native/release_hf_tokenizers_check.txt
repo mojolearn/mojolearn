@@ -1,11 +1,11 @@
 check: release_hf_tokenizers_check
 own_sha256: ad327dae019daca447e7d7ee3245ba2612b6cb078e977557e25b6345d36a4f5e
 rc: 0
-seconds: 6
+seconds: 5
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 245608
+maxrss_kb: 261792
 --- first error ---
 release hf tokenizers HuggingFaceTB--SmolLM2-135M: 31 cases equal to Hugging Face's ids
 release hf tokenizers bigcode--starcoder2-3b: 31 cases equal to Hugging Face's ids
@@ -18,7 +18,7 @@ release hf tokenizers google-bert--bert-base-multilingual-cased: 51 cases equal 
 release hf tokenizers sentence-transformers--all-MiniLM-L6-v2: 51 cases equal to Hugging Face's ids
 
 Running 1 tests for bin/tslink-inc/native/release_hf_tokenizers_check.mojo 
-    PASS [ 5108.597 ] test_public_tokenizers_give_hugging_face_ids
+    PASS [ 4966.273 ] test_public_tokenizers_give_hugging_face_ids
 --------
-Summary [ 5108.597 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4966.273 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

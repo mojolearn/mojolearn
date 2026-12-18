@@ -1,7 +1,7 @@
 PASS distributed setup exception ownership 21 fault cases
 
 Running 1 tests for bin/tsgen/ts_autograd_distributed_setup_failure.mojo 
-    PASS [ 0.369 ] test_distributed_setup_failure
+    PASS [ 0.319 ] test_distributed_setup_failure
 --------
-Summary [ 0.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.319 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

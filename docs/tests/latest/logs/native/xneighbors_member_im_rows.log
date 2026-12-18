@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_im_rows.mojo 
-    PASS [ 0.356 ] test_host_fixtures
+    PASS [ 0.340 ] test_host_fixtures
 --------
-Summary [ 0.356 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.340 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

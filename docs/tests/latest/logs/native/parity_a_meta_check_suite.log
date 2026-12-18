@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_meta_check_suite.mojo 
-    PASS [ 16.738 ] test_meta_boundary
+    PASS [ 28.967 ] test_meta_boundary
 --------
-Summary [ 16.738 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.967 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

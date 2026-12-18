@@ -1,26 +1,26 @@
 
 Running 21 tests for bin/tslink-inc/native/parity_b_nlme_check.mojo 
-    PASS [ 117.749 ] test_fit_attributes
-    PASS [ 1371.326 ] test_covariance_forms
-    PASS [ 76.627 ] test_input_order
-    PASS [ 41.780 ] test_save_load_predicts
-    PASS [ 24.216 ] test_predict_rules
-    PASS [ 0.171 ] test_record_refusals
-    PASS [ 0.375 ] test_refusals_by_name
-    PASS [ 0.461 ] test_simulate_seed
-    PASS [ 71.011 ] test_three_compartment
-    PASS [ 132.350 ] test_combined_error_forms
-    PASS [ 0.147 ] test_gaps2_defaults
-    PASS [ 50.728 ] test_fixed_theta_counts
-    PASS [ 77.539 ] test_omega_sigma_fixed
-    PASS [ 34.787 ] test_parameterization
-    PASS [ 0.425 ] test_gaps2_refusals
-    PASS [ 21.768 ] test_focei_ignores_saem
-    PASS [ 15.891 ] test_saem_attributes
-    PASS [ 89.533 ] test_saem_one_eta
-    PASS [ 2.737 ] test_saem_refusals
-    PASS [ 0.059 ] test_saem_defaults
-    PASS [ 0.021 ] test_unknown_method
+    PASS [ 112.690 ] test_fit_attributes
+    PASS [ 1232.787 ] test_covariance_forms
+    PASS [ 61.351 ] test_input_order
+    PASS [ 22.482 ] test_save_load_predicts
+    PASS [ 27.689 ] test_predict_rules
+    PASS [ 0.233 ] test_record_refusals
+    PASS [ 0.353 ] test_refusals_by_name
+    PASS [ 1.275 ] test_simulate_seed
+    PASS [ 68.848 ] test_three_compartment
+    PASS [ 68.270 ] test_combined_error_forms
+    PASS [ 0.142 ] test_gaps2_defaults
+    PASS [ 22.926 ] test_fixed_theta_counts
+    PASS [ 49.811 ] test_omega_sigma_fixed
+    PASS [ 36.268 ] test_parameterization
+    PASS [ 0.574 ] test_gaps2_refusals
+    PASS [ 18.412 ] test_focei_ignores_saem
+    PASS [ 16.489 ] test_saem_attributes
+    PASS [ 84.705 ] test_saem_one_eta
+    PASS [ 0.705 ] test_saem_refusals
+    PASS [ 0.058 ] test_saem_defaults
+    PASS [ 0.017 ] test_unknown_method
 --------
-Summary [ 2129.711 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
+Summary [ 1826.095 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
 

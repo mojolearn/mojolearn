@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_device_check_suite.mojo 
-    PASS [ 85.263 ] test_device_boundary
+    PASS [ 89.719 ] test_device_boundary
 --------
-Summary [ 85.263 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 89.719 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

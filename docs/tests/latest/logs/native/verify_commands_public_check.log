@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tslink-inc/native/verify_commands_public_check.mojo 
-    PASS [ 65.156 ] test_commitment_challenge_compare
-    PASS [ 2527.971 ] test_check_fixture_and_export
-    PASS [ 2.582 ] test_install_reference
-    PASS [ 2.883 ] test_show_paths
-    PASS [ 202.267 ] test_program_profiles
-    PASS [ 253.479 ] test_generation
-    PASS [ 64.935 ] test_causal_lm
+    PASS [ 30.194 ] test_commitment_challenge_compare
+    PASS [ 1995.025 ] test_check_fixture_and_export
+    PASS [ 5.983 ] test_install_reference
+    PASS [ 11.632 ] test_show_paths
+    PASS [ 169.866 ] test_program_profiles
+    PASS [ 205.488 ] test_generation
+    PASS [ 55.608 ] test_causal_lm
 --------
-Summary [ 3119.276 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 2473.799 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

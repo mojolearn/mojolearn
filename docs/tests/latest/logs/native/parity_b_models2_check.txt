@@ -1,24 +1,24 @@
 check: parity_b_models2_check
 own_sha256: cdae87970c78d5cd7b9a53885d3c4a80db82a514bb8b72fdddb19dbed5d31e1e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 16
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-    PASS [ 0.182 ] test_pca_full_wide_fast
-    PASS [ 0.837 ] test_ann_search_stable
-    PASS [ 0.105 ] test_ivf_extend_appends
-    PASS [ 0.048 ] test_ivf_extend_refused_unchanged
-    PASS [ 0.208 ] test_kernel_ridge_column_target
-    PASS [ 2.965 ] test_phenograph_graph
-    PASS [ 0.826 ] test_phenograph_labels_and_cut
-    PASS [ 2.175 ] test_phenograph_leiden_forms
-    PASS [ 0.173 ] test_phenograph_refusals
-    PASS [ 0.019 ] test_phenograph_non_finite
-    PASS [ 0.518 ] test_rp_inverse_gaussian
-    PASS [ 0.130 ] test_rp_inverse_sparse
+    PASS [ 0.190 ] test_pca_full_wide_fast
+    PASS [ 0.871 ] test_ann_search_stable
+    PASS [ 0.116 ] test_ivf_extend_appends
+    PASS [ 0.049 ] test_ivf_extend_refused_unchanged
+    PASS [ 0.264 ] test_kernel_ridge_column_target
+    PASS [ 3.134 ] test_phenograph_graph
+    PASS [ 0.903 ] test_phenograph_labels_and_cut
+    PASS [ 2.112 ] test_phenograph_leiden_forms
+    PASS [ 0.154 ] test_phenograph_refusals
+    PASS [ 0.014 ] test_phenograph_non_finite
+    PASS [ 0.336 ] test_rp_inverse_gaussian
+    PASS [ 0.114 ] test_rp_inverse_sparse
 --------
-Summary [ 13.161 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 12.224 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

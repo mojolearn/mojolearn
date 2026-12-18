@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_w25_pipeline.mojo 
-    PASS [ 8.021 ] test_pipeline_cases
+    PASS [ 14.993 ] test_pipeline_cases
 --------
-Summary [ 8.021 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.993 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

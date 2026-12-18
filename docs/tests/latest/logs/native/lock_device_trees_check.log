@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tslink-inc/native/lock_device_trees_check.mojo 
-    PASS [ 275.205 ] test_isolation_forest_threads
-    PASS [ 5.076 ] test_imported_tree_model_threads
+    PASS [ 382.909 ] test_isolation_forest_threads
+    PASS [ 4.711 ] test_imported_tree_model_threads
 --------
-Summary [ 280.282 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 387.620 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 1.594 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.269 ] test_settings_blob_round_trips_unfitted
-    PASS [ 0.972 ] test_meta_clone_is_made_from_settings
-    PASS [ 8.422 ] test_damaged_blobs_answer_or_refuse
-    PASS [ 0.607 ] test_hostile_saved_values_are_refused
+    PASS [ 16.706 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.332 ] test_settings_blob_round_trips_unfitted
+    PASS [ 0.923 ] test_meta_clone_is_made_from_settings
+    PASS [ 17.689 ] test_damaged_blobs_answer_or_refuse
+    PASS [ 0.675 ] test_hostile_saved_values_are_refused
 --------
-Summary [ 11.865 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 36.327 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

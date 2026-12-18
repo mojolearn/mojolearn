@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_neural_block_check.mojo 
-    PASS [ 7.768 ] test_parity_neural_blocks
+    PASS [ 11.389 ] test_parity_neural_blocks
 --------
-Summary [ 7.768 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.389 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

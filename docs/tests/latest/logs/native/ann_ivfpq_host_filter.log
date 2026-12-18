@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ann_ivfpq_host_filter.mojo 
-    PASS [ 0.976 ] test_ivfpq_host_filter
+    PASS [ 1.588 ] test_ivfpq_host_filter
 --------
-Summary [ 0.976 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.588 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

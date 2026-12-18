@@ -8,14 +8,14 @@ CONV3D_DIRECT ct_k333_pad_outpad digest 880951162355890969
 CONV3D_DIRECT ct_k133_s122_groups digest 16968484095104128435
 CONV3D_DIRECT ct_split_dcols digest 7852931772033106403
 CONV3D_DIRECT ct_split_dw digest 3900936780941400617
-CONV3D_DIRECT conv_k355_dil digest 7306881879434915265
-CONV3D_DIRECT conv_split_fwd_dw digest 1501708585135299387
 CONV3D_DIRECT conv_k333_pad digest 14154022113632283347
+CONV3D_DIRECT conv_split_fwd_dw digest 1501708585135299387
+CONV3D_DIRECT conv_k355_dil digest 7306881879434915265
 PASS CONV3D_DIRECT cases 12
 
 Running 2 tests for bin/tsgen/ts_conv3d_direct.mojo 
-    PASS [ 0.052 ] test_conv3d_direct_rule
-    PASS [ 33.570 ] test_conv3d_direct_cases
+    PASS [ 0.061 ] test_conv3d_direct_rule
+    PASS [ 22.048 ] test_conv3d_direct_cases
 --------
-Summary [ 33.623 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 22.110 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_ops_import_kinds.mojo 
-    PASS [ 38.214 ] test_ops_import_kinds
+    PASS [ 15.167 ] test_ops_import_kinds
 --------
-Summary [ 38.214 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.167 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

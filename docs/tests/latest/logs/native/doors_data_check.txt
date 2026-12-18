@@ -1,19 +1,19 @@
 check: doors_data_check
 own_sha256: 8566b8a9fd328a18982f764e969eceb0ae27487f00a4b00fc04493defbc608fe
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 33792
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_doors_data_check.mojo 
-    PASS [ 0.115 ] test_label_dtypes_kept
+    PASS [ 0.127 ] test_label_dtypes_kept
     PASS [ 0.001 ] test_narrow_rule
-    PASS [ 0.021 ] test_ids_not_wrapped
-    PASS [ 0.005 ] test_result_rank4_square
+    PASS [ 0.023 ] test_ids_not_wrapped
+    PASS [ 0.006 ] test_result_rank4_square
     PASS [ 0.001 ] test_copy_false_write_back
 --------
-Summary [ 0.142 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.157 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

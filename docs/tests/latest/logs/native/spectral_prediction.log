@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_spectral_prediction.mojo 
-    PASS [ 45.599 ] test_prediction
+    PASS [ 89.854 ] test_prediction
 --------
-Summary [ 45.599 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 89.854 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

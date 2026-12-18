@@ -1,15 +1,15 @@
 check: oracle_stats
 own_sha256: 0b780232c5e4680025c79c25da071b89b1a0545f72d35188bf16ca85bbf68a24
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_stats.mojo 
-    PASS [ 36.138 ] test_stats_oracle
+    PASS [ 3.924 ] test_stats_oracle
 --------
-Summary [ 36.138 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.924 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

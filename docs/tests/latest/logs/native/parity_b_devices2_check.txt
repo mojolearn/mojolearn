@@ -5,20 +5,20 @@ seconds: 1
 cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 27648
 --- first error ---
-    PASS [ 256.860 ] test_arima_cpu
-    PASS [ 395.632 ] test_autoarima_cpu
-    PASS [ 0.051 ] test_fitted_on_other_device
-    PASS [ 1.068 ] test_hw_cpu_device
-    PASS [ 0.400 ] test_hw_default_device
-    PASS [ 0.016 ] test_hw_explicit_gpu
-    PASS [ 1.203 ] test_hw_interleave
-    PASS [ 3.965 ] test_hw_construct_again
-    PASS [ 12.573 ] test_hw_saved_model
-    PASS [ 0.022 ] test_column_cpu_words
+    PASS [ 223.930 ] test_arima_cpu
+    PASS [ 341.823 ] test_autoarima_cpu
+    PASS [ 0.049 ] test_fitted_on_other_device
+    PASS [ 1.610 ] test_hw_cpu_device
+    PASS [ 0.496 ] test_hw_default_device
+    PASS [ 0.027 ] test_hw_explicit_gpu
+    PASS [ 1.843 ] test_hw_interleave
+    PASS [ 2.191 ] test_hw_construct_again
+    PASS [ 5.939 ] test_hw_saved_model
+    PASS [ 0.045 ] test_column_cpu_words
     PASS [ 0.009 ] test_scaler_cpu_bytes
     PASS [ 0.008 ] test_select_cpu_device
 --------
-Summary [ 918.647 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 786.156 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

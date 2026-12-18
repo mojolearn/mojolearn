@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_scan.mojo 
-    PASS [ 4.633 ] test_nn_scan
+    PASS [ 4.158 ] test_nn_scan
 --------
-Summary [ 4.633 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

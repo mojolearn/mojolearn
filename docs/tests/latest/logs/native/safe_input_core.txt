@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 67584
+maxrss_kb: 69632
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_safe_input_core.mojo 
-    PASS [ 25.445 ] test_damaged_files
-    PASS [ 16.331 ] test_damaged_npy
-    PASS [ 27.720 ] test_damaged_streams
-    PASS [ 15.010 ] test_svc_layout_rows
-    PASS [ 239.199 ] test_valid_inputs
-    PASS [ 11.981 ] test_gaps_refused
+    PASS [ 16.791 ] test_damaged_files
+    PASS [ 7.338 ] test_damaged_npy
+    PASS [ 21.965 ] test_damaged_streams
+    PASS [ 10.317 ] test_svc_layout_rows
+    PASS [ 236.561 ] test_valid_inputs
+    PASS [ 3.111 ] test_gaps_refused
 --------
-Summary [ 335.688 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 296.087 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

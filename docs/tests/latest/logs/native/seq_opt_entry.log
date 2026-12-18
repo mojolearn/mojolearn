@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_seq_opt_entry.mojo 
-    PASS [ 8.982 ] test_run_case
+    PASS [ 8.725 ] test_run_case
 --------
-Summary [ 8.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.725 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

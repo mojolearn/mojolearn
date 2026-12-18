@@ -11,7 +11,7 @@ SEQ_LENGTHS baseline lstm digest 12760364198490876278
 PASS SEQ_LENGTHS 6
 
 Running 1 tests for bin/tsgen/ts_sequence_lengths.mojo 
-    PASS [ 555.114 ] test_sequence_lengths
+    PASS [ 679.939 ] test_sequence_lengths
 --------
-Summary [ 555.114 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 679.939 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_publish_nan_words.mojo 
-    PASS [ 38.653 ] test_host_fixtures
+    PASS [ 49.284 ] test_host_fixtures
 --------
-Summary [ 38.653 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 49.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

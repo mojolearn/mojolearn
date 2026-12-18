@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_calibrated_fit.mojo 
-    PASS [ 17.481 ] test_trees_calibrated_fit
+    PASS [ 23.611 ] test_trees_calibrated_fit
 --------
-Summary [ 17.481 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.611 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

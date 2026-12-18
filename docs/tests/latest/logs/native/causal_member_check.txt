@@ -1,21 +1,21 @@
 check: causal_member_check
 own_sha256: 7b0eed3b82f81309bc572172b92f50643cb1b63c9159ec8d4e6eb0398f63982c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_causal_member_check.mojo 
-    PASS [ 1.349 ] test_propensity_intercept
-    PASS [ 0.165 ] test_ipw_horvitz_thompson
-    PASS [ 6.789 ] test_dr_intercept_without_x
-    PASS [ 0.110 ] test_match_pairs
-    PASS [ 0.545 ] test_s_learner_coef_row
-    PASS [ 0.124 ] test_t_learner_effect
-    PASS [ 5.182 ] test_x_learner_coef_rows
+    PASS [ 1.411 ] test_propensity_intercept
+    PASS [ 0.291 ] test_ipw_horvitz_thompson
+    PASS [ 11.338 ] test_dr_intercept_without_x
+    PASS [ 0.166 ] test_match_pairs
+    PASS [ 3.000 ] test_s_learner_coef_row
+    PASS [ 0.682 ] test_t_learner_effect
+    PASS [ 1.354 ] test_x_learner_coef_rows
 --------
-Summary [ 14.268 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 18.244 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

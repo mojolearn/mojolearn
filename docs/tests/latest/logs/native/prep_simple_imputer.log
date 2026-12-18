@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_prep_simple_imputer.mojo 
-    PASS [ 11.763 ] test_simple_imputer_strategies
-    PASS [ 18.771 ] test_simple_imputer_numeric_missing
+    PASS [ 7.380 ] test_simple_imputer_strategies
+    PASS [ 12.740 ] test_simple_imputer_numeric_missing
 --------
-Summary [ 30.535 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 20.121 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

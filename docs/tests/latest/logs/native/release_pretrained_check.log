@@ -8,7 +8,7 @@ release pretrained squeezenet1_1: 4000 output bytes, prepared file 66e9bb7dd6892
 release reference tests/native/fixtures/release_references/pretrained.tsv: 7 digests equal on the cpu column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
 
 Running 1 tests for bin/tslink-inc/native/release_pretrained_check.mojo 
-    PASS [ 10632.920 ] test_six_pretrained_networks
+    PASS [ 10832.164 ] test_six_pretrained_networks
 --------
-Summary [ 10632.920 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10832.164 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

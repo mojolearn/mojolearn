@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_encode.mojo 
-    PASS [ 5.043 ] test_encode_oracle
+    PASS [ 9.447 ] test_encode_oracle
 --------
-Summary [ 5.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.447 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

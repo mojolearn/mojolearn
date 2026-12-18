@@ -1,7 +1,7 @@
 check: mf_hostent5_kinds
 own_sha256: 0238233e34efe638befc0fcab2ccc188959c4802cd9f793e930a1184636d8e10
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_hostent5_kinds.mojo 
-    PASS [ 4.012 ] test_mf_hostent5_kinds
+    PASS [ 3.889 ] test_mf_hostent5_kinds
 --------
-Summary [ 4.012 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.889 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

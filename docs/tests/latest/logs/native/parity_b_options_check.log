@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/parity_b_options_check.mojo 
-    PASS [ 12.499 ] test_scrublet_refusals
-    PASS [ 0.752 ] test_umap_options
-    PASS [ 8.254 ] test_svc_probability
-    PASS [ 15.229 ] test_mlp_shapes
+    PASS [ 7.620 ] test_scrublet_refusals
+    PASS [ 0.865 ] test_umap_options
+    PASS [ 4.329 ] test_svc_probability
+    PASS [ 12.881 ] test_mlp_shapes
 --------
-Summary [ 36.737 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 25.696 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

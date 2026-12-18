@@ -1,17 +1,17 @@
 check: training_small_mlp_relations
 own_sha256: 3127de043061cc11f5a151ee5f7269761cb3735f86fa9de7a507e3724e43b29c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsstage/checks/native_tests/training_small_mlp_relations.mojo 
-    PASS [ 0.367 ] test_predict
-    PASS [ 0.153 ] test_apply
-    PASS [ 0.158 ] test_steps
+    PASS [ 0.364 ] test_predict
+    PASS [ 0.144 ] test_apply
+    PASS [ 0.141 ] test_steps
 --------
-Summary [ 0.679 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.650 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

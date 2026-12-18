@@ -1,15 +1,15 @@
 check: mf_rows8d_rows
 own_sha256: b05a33250e94572820be4dce8d5b22f9dce1fe041bf4d4a51c75fdc33d0ff578
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_rows8d_rows.mojo 
-    PASS [ 2.766 ] test_mf_rows8d_rows
+    PASS [ 5.080 ] test_mf_rows8d_rows
 --------
-Summary [ 2.766 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.080 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

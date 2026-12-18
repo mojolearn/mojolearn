@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nn_block_member_check.mojo 
-    PASS [ 0.746 ] test_nn_block_member_check
+    PASS [ 0.539 ] test_nn_block_member_check
 --------
-Summary [ 0.746 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.539 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_nn_check_suite.mojo 
-    PASS [ 22.190 ] test_embedding_and_nested_devices
+    PASS [ 34.827 ] test_embedding_and_nested_devices
 --------
-Summary [ 22.190 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.827 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

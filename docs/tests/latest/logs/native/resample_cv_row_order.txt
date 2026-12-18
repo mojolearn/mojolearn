@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_resample_cv_row_order.mojo 
-    PASS [ 13.657 ] test_cv_row_order
+    PASS [ 11.456 ] test_cv_row_order
 --------
-Summary [ 13.657 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.456 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

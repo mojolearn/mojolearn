@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_score6_scorers.mojo 
-    PASS [ 3.861 ] test_mf_score6_scorers
+    PASS [ 12.811 ] test_mf_score6_scorers
 --------
-Summary [ 3.861 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.811 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29476
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_spectral_rbf.mojo 
-    PASS [ 20.570 ] test_ownership
-    PASS [ 2.583 ] test_numerical
+    PASS [ 7.328 ] test_ownership
+    PASS [ 1.681 ] test_numerical
 --------
-Summary [ 23.154 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.010 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 PASS host rand_score: exact pair numerator, negative labels, 0..257 rows
 
 Running 1 tests for bin/tsgen/ts_metrics_host_rand_score_check.mojo 
-    PASS [ 12.667 ] test_run_checks
+    PASS [ 18.570 ] test_run_checks
 --------
-Summary [ 12.667 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.570 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

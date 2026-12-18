@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_iterimp7_marker.mojo 
-    PASS [ 12.705 ] test_mf_iterimp7_marker
+    PASS [ 7.547 ] test_mf_iterimp7_marker
 --------
-Summary [ 12.705 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.547 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

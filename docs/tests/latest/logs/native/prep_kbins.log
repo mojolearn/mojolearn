@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_prep_kbins.mojo 
-    PASS [ 33.769 ] test_strategies
-    PASS [ 2.262 ] test_onehot
-    PASS [ 9.799 ] test_kbins_quantile_methods
-    PASS [ 12.221 ] test_kbins_sample_weight
+    PASS [ 15.188 ] test_strategies
+    PASS [ 8.559 ] test_onehot
+    PASS [ 11.881 ] test_kbins_quantile_methods
+    PASS [ 16.225 ] test_kbins_sample_weight
 --------
-Summary [ 58.054 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 51.855 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

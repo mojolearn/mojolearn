@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_trees_boost_quality.mojo 
-    PASS [ 169.679 ] test_random_trees_embedding
-    PASS [ 845.373 ] test_dart
-    PASS [ 2335.109 ] test_dart_options
+    PASS [ 161.560 ] test_random_trees_embedding
+    PASS [ 522.833 ] test_dart
+    PASS [ 1040.889 ] test_dart_options
 --------
-Summary [ 3350.162 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1725.283 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

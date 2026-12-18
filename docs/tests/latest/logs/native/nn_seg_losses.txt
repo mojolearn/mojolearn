@@ -5,20 +5,20 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
+NN_SEG c3_dice_sum loss 4.4177666 digest 1949685119189306772
+NN_SEG unit 3 seconds 6.6939e-05
+NN_SEG c3_dice_ce_sum loss 17.882216 digest 10642289205490410208
+NN_SEG unit 4 seconds 7.344900000000001e-05
 NN_SEG c1_dice_mean loss 0.8338456 digest 10733488278714341888
-NN_SEG unit 5 seconds 3.1849e-05
+NN_SEG unit 5 seconds 2.794e-05
 NN_SEG c1_dice_ce_mean loss 1.2926692 digest 16912235409057020598
-NN_SEG unit 6 seconds 5.1469000000000005e-05
-NN_SEG c3_dice_mean loss 0.67650795 digest 8396544367047501745
-NN_SEG unit 1 seconds 0.000617183
-NN_SEG c3_dice_ce_mean loss 2.1437802 digest 7810926979984211905
-NN_SEG unit 2 seconds 0.001122807
+NN_SEG unit 6 seconds 4.8239000000000004e-05
 PASS NN_SEG units 7
 
 Running 1 tests for bin/tsgen/ts_nn_seg_losses.mojo 
-    PASS [ 1.596 ] test_nn_seg_losses
+    PASS [ 2.741 ] test_nn_seg_losses
 --------
-Summary [ 1.596 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.741 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

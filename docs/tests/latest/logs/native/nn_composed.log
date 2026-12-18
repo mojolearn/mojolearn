@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nn_composed.mojo 
-    PASS [ 3.949 ] test_nn_composed
+    PASS [ 1.845 ] test_nn_composed
 --------
-Summary [ 3.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.845 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

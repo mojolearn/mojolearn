@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_tail2_check_suite.mojo 
-    PASS [ 64.161 ] test_long_tail_two
+    PASS [ 42.309 ] test_long_tail_two
 --------
-Summary [ 64.161 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 42.309 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

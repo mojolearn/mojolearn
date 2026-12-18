@@ -1,9 +1,9 @@
 PASS SAVE_RESUME checkpoint keeps the passed floats
 
 Running 3 tests for bin/tsgen/ts_training_autograd_save_resume.mojo 
-    PASS [ 7.756 ] test_checkpoint_keeps_passed_floats
-    PASS [ 19.251 ] test_sequential_save_resume
-    PASS [ 10.895 ] test_session_save_resume
+    PASS [ 2.901 ] test_checkpoint_keeps_passed_floats
+    PASS [ 20.341 ] test_sequential_save_resume
+    PASS [ 10.227 ] test_session_save_resume
 --------
-Summary [ 37.904 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 33.470 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

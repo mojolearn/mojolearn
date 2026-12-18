@@ -9,10 +9,10 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/gbdt_from_text_check.mojo 
-    PASS [ 13.318 ] test_gbdt_from_text_multiclass
-    PASS [ 10.713 ] test_gbdt_from_text_one_vs_all
-    PASS [ 15.392 ] test_gbdt_from_text_keeps_its_loss
-    PASS [ 8.867 ] test_gbdt_from_text_device_obeyed
+    PASS [ 10.082 ] test_gbdt_from_text_multiclass
+    PASS [ 12.329 ] test_gbdt_from_text_one_vs_all
+    PASS [ 11.216 ] test_gbdt_from_text_keeps_its_loss
+    PASS [ 8.394 ] test_gbdt_from_text_device_obeyed
 --------
-Summary [ 48.292 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 42.022 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

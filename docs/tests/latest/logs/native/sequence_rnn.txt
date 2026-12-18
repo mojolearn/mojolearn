@@ -1,15 +1,15 @@
 check: sequence_rnn
 own_sha256: c4a126fc2ef29b4e2c73b45bf5e861779d9fc7fb1a5af5307a8eabdd4dd10bf6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 105472
+maxrss_kb: 102400
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_rnn.mojo 
-    PASS [ 32.180 ] test_rnn
+    PASS [ 24.840 ] test_rnn
 --------
-Summary [ 32.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.840 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

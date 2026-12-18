@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_score_check.mojo 
-    PASS [ 262.462 ] test_regressor_score_is_r2
-    PASS [ 651.300 ] test_classifier_score_is_accuracy
-    PASS [ 8.809 ] test_score_refusals
-    PASS [ 0.161 ] test_ridgecv
+    PASS [ 360.045 ] test_regressor_score_is_r2
+    PASS [ 744.667 ] test_classifier_score_is_accuracy
+    PASS [ 7.926 ] test_score_refusals
+    PASS [ 0.204 ] test_ridgecv
 --------
-Summary [ 922.734 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1112.844 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

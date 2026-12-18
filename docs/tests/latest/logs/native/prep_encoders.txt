@@ -1,19 +1,19 @@
 check: prep_encoders
 own_sha256: 13ef9aef110c66a8578d258714eddf421de972b5f9a2e8184ec0207516091d38
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_prep_encoders.mojo 
-    PASS [ 9.175 ] test_ordinal
-    PASS [ 4.564 ] test_ordinal_missing_and_inverse
-    PASS [ 7.454 ] test_onehot
-    PASS [ 3.589 ] test_given_categories
-    PASS [ 15.251 ] test_infrequent
+    PASS [ 13.360 ] test_ordinal
+    PASS [ 4.585 ] test_ordinal_missing_and_inverse
+    PASS [ 2.923 ] test_onehot
+    PASS [ 4.047 ] test_given_categories
+    PASS [ 15.550 ] test_infrequent
 --------
-Summary [ 40.035 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 40.468 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

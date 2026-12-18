@@ -1,17 +1,17 @@
 check: parity_c_unet_check
 own_sha256: 27d39ff6b7a49fc4dc2e9bba58344673845e12196fcf5c8b64d0b77b4d2eec79
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 26624
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/parity_c_unet_check.mojo 
-    PASS [ 3.125 ] test_unet_layers
-    PASS [ 81.299 ] test_unet_fits
-    PASS [ 8.444 ] test_float16
+    PASS [ 3.558 ] test_unet_layers
+    PASS [ 67.942 ] test_unet_fits
+    PASS [ 8.682 ] test_float16
 --------
-Summary [ 92.868 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 80.183 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,22 +1,22 @@
 check: boundary_models_lifetime_check
 own_sha256: 29f6df895ee2afd181b1f7ab939b8a6a3efa7df3430997aab56385bce91813bd
 rc: 0
-seconds: 2
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/boundary_models_lifetime_check.mojo 
-    PASS [ 1.181 ] test_replaced_centers_answer_the_next_query_and_are_detached
-    PASS [ 25.980 ] test_a_replacement_of_the_same_values_keeps_the_answers
-    PASS [ 1.096 ] test_module_functions_leave_their_inputs
-    PASS [ 0.096 ] test_an_assigned_projection_answers_the_next_transform
-    PASS [ 1.354 ] test_assigned_fitted_arrays_are_the_models
-    PASS [ 643.531 ] test_a_copy_outlives_the_original
-    PASS [ 649.053 ] test_inputs_may_change_after_fit
-    PASS [ 376.343 ] test_calls_leave_their_inputs
+    PASS [ 1.094 ] test_replaced_centers_answer_the_next_query_and_are_detached
+    PASS [ 26.338 ] test_a_replacement_of_the_same_values_keeps_the_answers
+    PASS [ 1.284 ] test_module_functions_leave_their_inputs
+    PASS [ 0.174 ] test_an_assigned_projection_answers_the_next_transform
+    PASS [ 1.509 ] test_assigned_fitted_arrays_are_the_models
+    PASS [ 559.537 ] test_a_copy_outlives_the_original
+    PASS [ 668.237 ] test_inputs_may_change_after_fit
+    PASS [ 425.539 ] test_calls_leave_their_inputs
 --------
-Summary [ 1698.638 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 1683.714 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

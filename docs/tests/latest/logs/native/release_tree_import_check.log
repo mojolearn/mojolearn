@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tslink-inc/native/release_tree_import_check.mojo 
-    PASS [ 1.725 ] test_xgboost
-    PASS [ 0.268 ] test_lightgbm
-    PASS [ 0.308 ] test_catboost
+    PASS [ 1.533 ] test_xgboost
+    PASS [ 0.241 ] test_lightgbm
+    PASS [ 0.274 ] test_catboost
 --------
-Summary [ 2.302 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2.049 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

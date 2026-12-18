@@ -1,15 +1,15 @@
 check: nn_block_member_check
 own_sha256: 675e8a116ba51ecf03fa98a038eec6c8fafc7c21dd004a849f0c3891ab3bea7d
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 31368
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_block_member_check.mojo 
-    PASS [ 0.746 ] test_nn_block_member_check
+    PASS [ 0.539 ] test_nn_block_member_check
 --------
-Summary [ 0.746 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.539 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

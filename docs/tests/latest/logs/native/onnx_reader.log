@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_onnx_reader.mojo 
-    PASS [ 3.009 ] test_onnx_reader_against_the_old_reader
+    PASS [ 7.509 ] test_onnx_reader_against_the_old_reader
 --------
-Summary [ 3.009 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.509 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

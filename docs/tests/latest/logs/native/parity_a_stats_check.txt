@@ -5,15 +5,15 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_parity_a_stats_check.mojo 
-    PASS [ 14.820 ] test_mwu_sizes
-    PASS [ 4.396 ] test_wilcoxon_sizes
-    PASS [ 7.578 ] test_multitest_words
-    PASS [ 0.008 ] test_trim_sizes
-    PASS [ 3.414 ] test_t_interval
+    PASS [ 13.716 ] test_mwu_sizes
+    PASS [ 2.178 ] test_wilcoxon_sizes
+    PASS [ 3.248 ] test_multitest_words
+    PASS [ 0.007 ] test_trim_sizes
+    PASS [ 0.681 ] test_t_interval
 --------
-Summary [ 30.217 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 19.832 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 
