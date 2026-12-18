@@ -389,6 +389,10 @@ def column_python(where):
         return sys.executable, "the column's python: %s (has numpy)" % sys.executable
     where = Path(where)
     py = where / "bin" / "python"
+    # (audit w492a, 2026-12-18) made ONCE per machine and reused: a venv already at WHERE whose python imports numpy is
+    # taken as it is (no pip, no network); only a missing or broken one is made afresh (--clear)
+    if py.is_file() and subprocess.run([str(py), "-c", "import numpy"], capture_output=True).returncode == 0:
+        return str(py), "the column's python: %s (the machine's venv with numpy, reused)" % py
     try:
         subprocess.run([sys.executable, "-m", "venv", "--clear", str(where)], check=True, capture_output=True)
         subprocess.run([str(py), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "-q",
@@ -428,8 +432,11 @@ def job(argv):
         lines.append("candidate libraries of %s: %s" % (args.candidate_tag, e))
         rc_all = 2
     record = {}
-    # once per job, before the columns (outside the results: the venv is not evidence; its line is)
-    colpy, colpy_line = column_python(res.parent / (res.name + ".work") / "column-venv")
+    # once per job, before the columns (outside the results: the venv is not evidence; its line is). The venv lives in
+    # the machine's cache, not beside this job's results (audit w492a: a per-job directory made and pip-installed it
+    # again on every job), and is reused by every later job on the box
+    colpy, colpy_line = column_python(Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+                                      / "mojolearn" / "column-venv")
     print("release_core_columns: " + colpy_line, flush=True)
     # the column records leave the box with the results (tools/box_persist.py keeps only what persist-keep.txt pins
     # beyond its defaults): the record a later release reuses from, and the reuse decision
