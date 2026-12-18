@@ -79,12 +79,19 @@ one module, `tools/release_core_columns.py`.
 ## Every check runs once per content (Andrew, 2026-12-01)
 
 A column that has run on some library bytes is never run again on the same bytes: `tools/release_capi.py` keeps each
-column's evidence under the library's sha256 (`advance-records/capi-<column>-<sha16>.json`) and takes it by that key
-on any rerun.
+green part of a freeze (a GPU or Apple column, a gate's installed smoke, the macOS wheel's smoke) in the release's
+state under the content key of what it consumed (THE CARRY in its module note: a column's library set, its front, its
+units and the shared libraries, with the verify harness and the version), and a later freeze of the same version takes
+it by that key. `pixi run release <v> --plan` prints what is carried and what will run. Never across versions; never a
+red part; `--redo <step>` runs the step whole.
 
 ## The release gate on the boxes (the `gate-nvidia` and `gate-amd` steps)
 
-After the candidate GitHub release exists and before any publish, each vendor's gate is that vendor's core verify
+As soon as `build-linux` is green, `stage-linux` puts the gates' own inputs (the Linux wheels, the keys bundle, the
+Linux native archives, the fast checks' programs) on the immutable prerelease `gate-linux-<v>-<commit12>`, and the
+gates are submitted from it while the Mac builds; the candidate step later seals the same Linux bytes with the macOS
+wheel, and `admit` refuses a gated wheel whose sha256 is not the candidate's. Each vendor's gate is the parts that are
+not carried: that vendor's core verify
 columns on its held box: `bash tools/release_core_columns.py job` with `CAPI_CANDIDATE_TAG`, `CORE_COLUMNS`
 (`cuda,ptx` on the NVIDIA pod, `hip` on the AMD droplet) and, from `tools/release_capi.py`, `CORE_THEN_GATE=1` so the
 installed wheels are smoked after the columns (`tools/ops/capi_gpu_gate_job.sh`, quick verify, the library choice
