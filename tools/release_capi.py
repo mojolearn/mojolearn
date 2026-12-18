@@ -2349,6 +2349,11 @@ class Release:
         gated = self.gated_problems()
         if gated:
             raise Failed("admit refuses: the gates did not run the candidate's Linux wheels: %s" % "; ".join(gated[:6]))
+        # (audit w501a) THE CARRIED EVIDENCE, re-hashed: every column this freeze took from an earlier one is still the
+        # kept bytes, and this freeze's report is those bytes; a carried pointer to a deleted or edited file refuses
+        carried = self.carried_problems()
+        if carried:
+            raise Failed("admit refuses: carried evidence is not what was kept: %s" % "; ".join(carried[:6]))
         cmd = [PY, ADMIT_TOOL, "--version", self.version, "--out", self.rel / "admit.json"]
         for c, p in sorted(reports.items()):
             cmd += ["--report", "%s=%s" % (c, p)]
@@ -2363,6 +2368,31 @@ class Release:
             raise Failed("the evidence table with the admitted columns: %s" % line)
         return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/verdicts.tsv" % (
             ", ".join(sorted(reports)), self.rel / "ledger.json", LATEST_DIR)
+
+    def carried_problems(self):
+        """(audit w501a) What is wrong with the evidence this freeze CARRIED (state["carried"]): for a column, its kept
+        report and record must still be there with the sha256 kept, this freeze's reports/<column>.json must be those
+        bytes, and THE CARRY must still hold the entry under the column's key now; for the fast table, its kept table;
+        a carried part's entry must be of this version and green (an entry exists only for a green run). [] when all
+        hold (or nothing was carried)."""
+        problems = []
+        carry = self.state.get("carry") or {}
+        for part, info in sorted((self.state.get("carried") or {}).items()):
+            name = part if ":" in part else "column:" + part
+            entry = carry.get(name) or {}
+            if not entry or entry.get("version") != self.version or entry.get("key") != info.get("key"):
+                problems.append("%s: no green %s of %s under the key it was carried with" % (part, name, self.version))
+                continue
+            for f in ("report", "record", "table"):
+                if info.get(f) and (not Path(info[f]).exists() or self.kept_sha(info[f]) != info.get(f + "_sha256")):
+                    problems.append("%s: the kept %s %s is gone or changed" % (part, f, info[f]))
+            if part in COLUMNS:
+                if info.get("key") != self.column_key(part):
+                    problems.append("%s: its key moved since it was carried" % part)
+                mine = self.rel / "reports" / ("%s.json" % part)
+                if not mine.is_file() or sha256(mine) != info.get("report_sha256"):
+                    problems.append("%s: reports/%s.json is not the carried evidence" % (part, part))
+        return problems
 
     def ledger(self):
         """THE LEDGER over the new records (tools/release_core_columns.py): a row per column (its evidence document
@@ -2403,6 +2433,11 @@ class Release:
         for s in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
                 raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
+        # (audit w501a) the gated bytes and the carried evidence read again: admit's refusals hold at publication too (a
+        # step redone between the two is not passed over)
+        again = self.gated_problems() + self.carried_problems()
+        if again:
+            raise Failed("the release gate blocks publication: %s" % "; ".join(again[:6]))
         # the ledger read again from the records themselves (a step's "done" is not the evidence)
         ok, reasons = self.ledger()
         if not ok:
@@ -2579,7 +2614,10 @@ class Release:
         self.repo_git("add", "-A", LATEST_DIR)
         # (the byte-LM record's re-check went 2026-12-15 with verification/records/byte_lm: its run is the release
         # check release_byte_lm_check, a row of docs/tests/latest/ added above)
-        self.repo_git("commit", "-q", "-m", "Release evidence for %s" % self.version)
+        # (audit w501a) a record step retried after its commit and before its push commits nothing new (git commit with
+        # nothing staged fails): the commit is made only when something is staged
+        if subprocess.run(["git", "-C", str(self.repo), "diff", "--cached", "--quiet"]).returncode != 0:
+            self.repo_git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         if self.repo == ROOT:
             git("push", "-q", "origin", "HEAD")
         else:
@@ -2618,7 +2656,10 @@ class Release:
             audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS", keys_bundle=self.rel / CC.KEYS_BUNDLE,
             published_check=published[-1] if published else None,
             logs=[self.rel / "logs"], box_tags=[st["tag"] for st in self.state["steps"].values() if st.get("tag")],
-            tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag))
+            # (audit w501a) where every carried part came from (its freeze, box tag, GPU, key and the sha256 of the kept
+            # evidence, which is this set's core-verify/<column>.json itself): the published record stands alone
+            tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag,
+                       carried=dict(self.state.get("carried") or {})))
 
     # ---- driver
     def go(self):
