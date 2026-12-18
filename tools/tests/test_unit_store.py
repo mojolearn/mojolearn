@@ -707,3 +707,47 @@ def test_the_forced_rewrite_is_check_tiers_repoint_runtime_with_force(tmp_path, 
     assert 'force = len(sys.argv) > 3 and sys.argv[3] == "force"' in check_tiers._REPOINT
     assert "elif force and any(p.endswith(SUFFIX) for p in paths):" in check_tiers._REPOINT
     compile(check_tiers._REPOINT, "repoint", "exec")
+
+
+# ---- THE ALARM (lane w506; unit_store.DirStore.put, REBUILT_LOG): a library built again for a stored key is compared
+
+def test_a_library_built_again_for_a_stored_key_is_compared_and_the_outcome_is_recorded(tmp_path, capsys):
+    store = us.DirStore(tmp_path / "store")
+    keys = _keys()
+    _assemble(tmp_path / "a", [store], keys)
+    log = tmp_path / "store" / us.REBUILT_LOG
+    assert not log.exists()   # a first build is no rebuild
+    # the same key compiled again to OTHER bytes (the stub's tag is in the file): loud, counted, recorded, the stored kept
+    other = tmp_path / "other"
+    Build(keys, other, tag=b"BUILT")(["stub"], {}, "all")
+    capsys.readouterr()
+    said = us.put([store], keys, other, ["alpha"], extra={"built_here": ["alpha"]})
+    out = capsys.readouterr().out
+    assert "UNIT STORE ALARM: %s %s %s (key %s) was built again on" % (
+        TARGET, MODE, keys.fields["alpha"]["library"], keys.key["alpha"][:12]) in out
+    assert "5 of %d bytes differ" % (other / keys.fields["alpha"]["file"]).stat().st_size in out   # built -> BUILT
+    assert "the build of this library is NOT reproducible" in out and "UNIT STORE CONFLICT" in out
+    assert "5 of " in said["alpha"][0] and "the stored one is kept" in said["alpha"][0]
+    rows = [ln.split("\t") for ln in log.read_text().splitlines()]
+    assert len(rows) == 1 and rows[0][1] == keys.key["alpha"] and rows[0][5:7] == ["differ", "5"]
+    # compiled again to the SAME bytes: said as reproduced, recorded as same
+    again = tmp_path / "again"
+    Build(keys, again)(["stub"], {}, "all")
+    assert us.put([store], keys, again, ["beta"], extra={"built_here": ["beta"]})["beta"] == ["dir same"]
+    assert "reproduced: %s %s %s" % (TARGET, MODE, keys.fields["beta"]["library"]) in capsys.readouterr().out
+    rows = [ln.split("\t") for ln in log.read_text().splitlines()]
+    assert len(rows) == 2 and rows[1][5:7] == ["same", "0"]
+    # a kept library put again (not compiled by this call) is no rebuild: nothing is recorded
+    us.put([store], keys, again, ["front"])
+    assert len(log.read_text().splitlines()) == 2
+    # the word never reaches a stored record
+    meta = json.loads((store.home(keys.key["alpha"], keys.fields["alpha"]) / "meta.json").read_text())
+    assert "built_here" not in meta
+
+
+def test_bytes_differing_counts_positions_and_a_length_difference(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.write_bytes(b"abcdef")
+    b.write_bytes(b"abXdeY12")
+    assert us.bytes_differing(a, b) == (4, 8)
+    assert us.bytes_differing(a, a) == (0, 6)

@@ -235,6 +235,49 @@ def entry_files(fields: dict) -> tuple[str, str]:
     return fields["file"], RECORD
 
 
+#: THE ALARM's record in a directory store (DirStore.put): one line per library built again for a key the store held:
+#: UTC time, key, target, mode, library, `same` or `differ`, the bytes that differ, the file's size, the machine that
+#: stored it, the machine that built it again. Appended, never pruned; tools/release_status.py prints its `differ` lines
+REBUILT_LOG = "REBUILT.tsv"
+
+
+def bytes_differing(a: Path, b: Path) -> tuple[int, int]:
+    """(how many bytes differ between two files, the larger size): position by position, the length difference counted
+    as differing. Read in 1 MiB blocks (a library is 2 to 40 MB)."""
+    differing = 0
+    sizes = (Path(a).stat().st_size, Path(b).stat().st_size)
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while True:
+            x, y = fa.read(1 << 20), fb.read(1 << 20)
+            if not x and not y:
+                break
+            n = min(len(x), len(y))
+            if x[:n] != y[:n]:
+                differing += sum(1 for i in range(n) if x[i] != y[i])
+            differing += max(len(x), len(y)) - n
+    return differing, max(sizes)
+
+
+def note_rebuilt(root: Path, key: str, fields: dict, differing: int, size: int, stored_by: str) -> None:
+    """One line of THE ALARM's record (REBUILT_LOG) and, when the bytes differ, the loud line on stdout."""
+    line = "\t".join([time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), key, str(fields.get("target")),
+                      str(fields.get("mode")), str(fields.get("library")), "differ" if differing else "same",
+                      str(differing), str(size), stored_by, platform.node()])
+    try:
+        with open(Path(root) / REBUILT_LOG, "a") as fh:   # one short line per write: O_APPEND keeps writers whole
+            fh.write(line + "\n")
+    except OSError:
+        pass
+    if differing:
+        print("UNIT STORE ALARM: %s %s %s (key %s) was built again on %s and %d of %d bytes differ from the library %s "
+              "stored: the build of this library is NOT reproducible" % (
+                  fields.get("target"), fields.get("mode"), fields.get("library"), key[:12], platform.node(), differing,
+                  size, stored_by), flush=True)
+    else:
+        say("reproduced: %s %s %s (key %s) built again on %s is byte for byte the stored library" % (
+            fields.get("target"), fields.get("mode"), fields.get("library"), key[:12], platform.node()))
+
+
 class DirStore:
     """Level 1: a directory (module note THE STORES)."""
     where = "dir"
@@ -305,13 +348,32 @@ class DirStore:
             except (OSError, ValueError):
                 old = {}
             diffs = bincache.content_conflict(old, files)
-            return "same" if not diffs else "conflict: " + bincache.conflict_text(key, diffs, str(home))
+            # THE ALARM (lane w506; Andrew, 2026-12-18: an alarm, not an assumption): a library built AGAIN for a key
+            # the store already holds is compared with the stored bytes and the outcome is kept in REBUILT_LOG, so we
+            # learn from every such build whether the compile and the link are reproducible, without betting on it
+            # (only for a library the caller says it compiled now, `built_here`: a kept library put again is no rebuild)
+            if not extra.get("built_here"):
+                return "same" if not diffs else "conflict: " + bincache.conflict_text(key, diffs, str(home))
+            lib = entry_files(fields)[0]
+            differing, size = (0, (entry / lib).stat().st_size) if not diffs else bytes_differing(home / lib, entry / lib)
+            try:
+                stored_by = json.loads((home / "meta.json").read_text()).get("host") or "?"
+            except (OSError, ValueError):
+                stored_by = "?"
+            note_rebuilt(self.root, key, fields, differing, size, stored_by)
+            if not diffs:
+                return "same"
+            return "conflict: %s | %s %s %s built again on %s: %d of %d bytes differ from the stored library (stored by " \
+                   "%s); the stored one is kept and is the one every later build ships" % (
+                       bincache.conflict_text(key, diffs, str(home)), fields["target"], fields["mode"],
+                       fields["library"], platform.node(), differing, size, stored_by)
         home.parent.mkdir(parents=True, exist_ok=True)
         tmp = Path(tempfile.mkdtemp(dir=home.parent, prefix=key[:8] + "."))
         try:
             for rel in files:
                 _copy(entry / rel, tmp / rel)
-            (tmp / "meta.json").write_text(json.dumps(dict(extra, schema=SCHEMA, key=key, fields=fields, files=files),
+            kept = {k: v for k, v in extra.items() if k != "built_here"}
+            (tmp / "meta.json").write_text(json.dumps(dict(kept, schema=SCHEMA, key=key, fields=fields, files=files),
                                                       sort_keys=True, indent=1) + "\n")
             try:
                 os.rename(tmp, home)
@@ -369,6 +431,7 @@ class R2Map:
 
     def put(self, key: str, fields: dict, entry: Path, extra: dict) -> str:
         """'uploaded <slot>', 'present' (the map lists the key: not uploaded again), or 'skipped: <why>'."""
+        extra = {k: v for k, v in extra.items() if k != "built_here"}   # (the directory store's word: DirStore.put)
         if key in self.m["get"]:
             return "present"
         if self.uploads is None:
@@ -726,7 +789,11 @@ def put(stores: list, keys: Keys, out_dir: Path, names: list[str], workers: int 
                 Path(out_dir) / keys.fields[name]["file"]):
             out[name] = ["fetched"]  # placed from a store under this key (FETCHED): not put back
             del ok[name]
-    extra = dict(extra or {}, stored=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), host=platform.node())
+    # `built_here` (assemble: the libraries this call's build compiled): for those a key the directory store already
+    # holds is THE ALARM's case (DirStore.put: the bytes compared, the outcome recorded)
+    built_here = set((extra or {}).get("built_here") or ())
+    extra = dict({k: v for k, v in (extra or {}).items() if k != "built_here"},
+                 stored=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), host=platform.node())
     # the front's built-bytes digest beside its recorded sha256 (capi_split.py build), stored only with those bytes
     front_rec = read_units(out_dir)[1].get(front_file(keys.target, keys.mode)) or {}
     work = Path(tempfile.mkdtemp(prefix="unit-store-put-"))
@@ -745,7 +812,8 @@ def put(stores: list, keys: Keys, out_dir: Path, names: list[str], workers: int 
             said = []
             for store in stores:
                 try:
-                    said.append("%s %s" % (store.where, store.put(keys.key[name], f, entry, extra)))
+                    said.append("%s %s" % (store.where, store.put(
+                        keys.key[name], f, entry, dict(extra, built_here=True) if name in built_here else extra)))
                 except OSError as exc:
                     said.append("%s skipped: %s" % (store.where, exc))
             return name, said, size, time.time() - t0
@@ -998,7 +1066,7 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
         if rc != 0:
             # A RED BUILD KEEPS WHAT BUILT (module note WHAT IS STORED): the misses this build wrote and passed are
             # put, each valid by its own key; a failed or missing one is never put
-            said = put(stores, keys, out_dir, misses, workers, front_recorded=True)
+            said = put(stores, keys, out_dir, misses, workers, extra={"built_here": misses}, front_recorded=True)
             say("%s %s: fetched %d, the build of %s failed (rc %d); put what built and passed: %s"
                 % (target, mode, len(hits), "every library" if whole else ",".join(misses), rc, put_summary(said)))
             return rc
@@ -1023,7 +1091,8 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
         # (capi_build.sh writes no key record for a build of chosen units, and none ran when every library was a hit)
         (record or write_unit_keys)(out_dir, keys, repo, env)
     t0 = time.time()
-    said = put(stores, keys, out_dir, keys.names if put_all else misses, workers)
+    said = put(stores, keys, out_dir, keys.names if put_all else misses, workers,
+               extra={"built_here": misses})
     if audit_fetched and misses:
         # THE SAME BYTES WHETHER COMPILED OR FETCHED (same_bytes; lane w506), after the put (the stores hold the
         # libraries as compiled) and only for a directory that ships: what this job compiled is placed as a later
