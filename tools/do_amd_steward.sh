@@ -21,6 +21,9 @@
 #                                           under tools/box_persist_run.sh, so <results-dir> (relative to the tree)
 #                                           persists to R2 from the droplet (measurements/box-jobs/<date>/<tag>-..)
 #                                           every 10 min and on any exit, also when the droplet self-destructs
+#   tools/do_amd_steward.sh fast-pass <commit> --cpu-job <id>|--cpu-tag TAG
+#                                           ORCHESTRATOR ONLY. THE PRE-FREEZE GPU PASS (lane w503): the gate's fast
+#                                           checks alone, before a freeze (tools/ops/fast_pass.sh submit amd)
 #   tools/do_amd_steward.sh ssh <command>   one command on the droplet, as root (status and housekeeping only)
 #   tools/do_amd_steward.sh ssh-target      prints "<ssh flags> root@<ip>" (for tools/dataset_store.sh stage)
 #   tools/do_amd_steward.sh status          droplet, deadlines, service, queue
@@ -431,6 +434,12 @@ run)
     # shellcheck disable=SC2086
     ssh $SSH_OPTS "root@$IP" "export PATH=/root/.pixi/bin:/opt/rocm/bin:\$PATH; cd /root/mojolearn && $cmd"
     ;;
+fast-pass)
+    # THE PRE-FREEZE GPU PASS on the droplet that is up (lane w503; tools/ops/fast_pass.sh, orchestrator only): the
+    # gate's fast-check part alone, over the programs a CPU check job compiled for <commit>; never a verify column
+    # (not exec: this script's EXIT trap removes its scratch directory)
+    rc=0; bash "$ROOT/tools/ops/fast_pass.sh" submit amd "$@" || rc=$?
+    exit "$rc" ;;
 ssh-target)
     # the "<ssh flags+target>" of the droplet, for tools/dataset_store.sh stage (tools/ops/measure_candidate.py)
     load_state; echo "$SSH_OPTS root@$IP"

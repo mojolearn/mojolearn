@@ -36,6 +36,12 @@
 #                                                      an environment variable for the persisted job, e.g. the
 #                                                      lane scope the old tools/reference_refresh.sh passed
 #                                                      (SCOPE=all; deleted, at 838ad63a2e).
+#   tools/nvidia_central.sh fast-pass <commit> --cpu-job <id>|--cpu-tag TAG
+#                                                      ORCHESTRATOR ONLY. THE PRE-FREEZE GPU PASS (lane w503): the fast
+#                                                      checks' part of the release gate, alone, on the pod that is up,
+#                                                      over the programs that CPU job compiled for <commit>
+#                                                      (tools/ops/fast_pass.sh submit nvidia; read it with fast_pass.sh
+#                                                      read nvidia <id>); never a verify column or an admit row
 #   tools/nvidia_central.sh evidence <id> | --run DIR [--dest DIR]
 #                                                      after a device-column job (tools/ops/native_checks_gpu_job.sh;
 #                                                      --run: an AMD or Apple run's results on the Mac): its table into
@@ -492,6 +498,11 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         if [ "$tscol" = gpu ]; then
             # shellcheck disable=SC2086
             dcol=$(printf '%s\n' $jobenv | sed -n 's/^NC_LIB_TARGET=//p' | tail -n 1); dcol=${dcol:-sm_89}
+            # a fast job's column is <target>_fast (native_checks_gpu_job.sh THE FAST COLUMN; lane w503: the seed of
+            # sm_80 was staged for the pre-freeze pass's sm_80_fast column, and `verdict_table.py merge` refuses another
+            # column's table, so nothing an earlier pod proved was carried)
+            # shellcheck disable=SC2086
+            [ "$(printf '%s\n' $jobenv | sed -n 's/^NC_MODE=//p' | tail -n 1)" != fast ] || dcol=${dcol}_fast
             seedsrc=$NVC_HOME/tables/$dcol
             if [ -f "$seedsrc/table/verdicts.tsv" ]; then
                 seed=$BP_BOX_ROOT/jobs/$BP_TAG/table-seed
@@ -611,6 +622,11 @@ sync)
     say "lane $lane is on $k ($GPU_COUNT GPU slots, $GPU); submit with: tools/nvidia_central.sh submit $lane <script>"
     ;;
 submit) central_submit "$@" ;;
+fast-pass)
+    # THE PRE-FREEZE GPU PASS on the held NVIDIA pod (lane w503; tools/ops/fast_pass.sh, orchestrator only)
+    # (not exec: this script's EXIT trap removes its scratch directory)
+    rc=0; bash "$ROOT/tools/ops/fast_pass.sh" submit nvidia "$@" || rc=$?
+    exit "$rc" ;;
 stock)
     # READ-ONLY (lane release-family-1, 2026-11-28; tools/release.py step box-stock): whether RunPod has one of
     # NVC_GPUS (the L40S by default) in stock for NVC_GPU_COUNTS' first count RIGHT NOW. One GraphQL GET of the GPU
