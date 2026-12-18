@@ -3512,6 +3512,11 @@ class Release:
     # ---- driver
     def go(self):
         order = STEPS if not self.args.only else tuple(s for s in STEPS if s in self.args.only.split(","))
+        if getattr(self.args, "status", False):
+            # WHERE THE RELEASE STANDS (tools/release_status.py): reads the state, runs and changes nothing
+            for line in STATUS.lines(self):
+                print(line)
+            return 0
         # --redo <step>: its record is dropped and nothing is carried for it (every part of it runs). --retry <step>
         # (lane w506): its record is dropped and THE CARRY stands: the step is submitted again with unchanged inputs and
         # runs only what is not carried. The answer to an infrastructure failure (a box that died, a fetch that failed,
@@ -3519,11 +3524,6 @@ class Release:
         retry = [s for s in (getattr(self.args, "retry", "") or "").split(",") if s]
         for s in (self.args.redo.split(",") if self.args.redo else []) + retry:
             self.state["steps"].pop(s, None)
-        if getattr(self.args, "status", False):
-            # WHERE THE RELEASE STANDS (tools/release_status.py): reads the state, runs and changes nothing
-            for line in STATUS.lines(self):
-                print(line)
-            return 0
         self.save()
         if self.args.plan:
             for s in STEPS:
@@ -3784,7 +3784,7 @@ def main(argv=None):
     selected = args.only.split(",") if args.only else STEPS
     starting = "freeze-commit" in selected and not r.commit
     publishing = "publish" in selected and args.publish
-    if (starting or publishing) and not args.plan and not os.environ.get("CI") and REPO == security_inbox.REPO:
+    if (starting or publishing) and not args.plan and not args.status and not os.environ.get("CI") and REPO == security_inbox.REPO:
         security_inbox.release_notice()
     return r.go()
 
