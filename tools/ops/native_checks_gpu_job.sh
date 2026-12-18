@@ -242,6 +242,12 @@ tlock() { if command -v flock > /dev/null 2>&1; then flock 9; fi; }
   $PY tools/ops/verdict_table.py merge --table "$TABLE" --from-repo --column "$COLUMN"
   if [ -n "${NC_TABLE_SEED:-}" ] && [ -f "$NC_TABLE_SEED/verdicts.tsv" ]; then
       $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_TABLE_SEED" --column "$COLUMN"
+  fi
+  # THE PRE-FREEZE GPU PASS's rows for the release gate's fast part (lane w503): tools/nvidia_central.sh submit stages
+  # the Mac's copy of the fast column's table with a gate job (CAPI_FAST_CHECKS) as NC_FAST_TABLE_SEED, which this job
+  # inherits from the gate (tools/ops/capi_gpu_gate_job.sh): a row the pass proved at the same key is carried, "reused"
+  if [ "${NC_MODE:-identical}" = fast ] && [ -n "${NC_FAST_TABLE_SEED:-}" ] && [ -f "$NC_FAST_TABLE_SEED/verdicts.tsv" ]; then
+      $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_FAST_TABLE_SEED" --column "$COLUMN"
   fi ) 9> "$TLOCK" > "$RES/logs/evidence-seed.log" 2>&1
 grep '^verdict_table merge' "$RES/logs/evidence-seed.log" | while IFS= read -r l; do say "$l"; done
 # the sources a build writes exist before the keys stage the closure (as the CPU job: tools/ops/write_build_sources.sh)

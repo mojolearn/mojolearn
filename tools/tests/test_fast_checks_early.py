@@ -262,6 +262,13 @@ def test_a_fast_jobs_table_seed_is_its_fast_column():
     s = _text("tools/nvidia_central.sh")
     seed = s[s.index("dcol=$(printf '%s\\n' $jobenv | sed -n 's/^NC_LIB_TARGET=//p'"):s.index("seedsrc=$NVC_HOME/tables/$dcol")]
     assert "sed -n 's/^NC_MODE=//p'" in seed and "dcol=${dcol}_fast" in seed
+    # a gate job gets the pass's rows too: the Mac's copy of sm_80_fast as NC_FAST_TABLE_SEED, merged in the fast mode
+    gate = s[s.index('*" CAPI_FAST_CHECKS="*)'):]
+    gate = gate[:gate.index("esac")]
+    assert "fsrc=$NVC_HOME/tables/sm_80_fast" in gate and 'jobenv="$jobenv NC_FAST_TABLE_SEED=$fseed/table"' in gate
+    device = _text("tools/ops/native_checks_gpu_job.sh")
+    assert ('if [ "${NC_MODE:-identical}" = fast ] && [ -n "${NC_FAST_TABLE_SEED:-}" ]' in device
+            and '--from "$NC_FAST_TABLE_SEED" --column "$COLUMN"' in device)
 
 
 def test_placed_programs_get_their_library_assembled_when_the_job_builds_it():

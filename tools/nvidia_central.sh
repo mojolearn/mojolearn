@@ -515,6 +515,24 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                 fi
             fi
         fi
+        # THE PRE-FREEZE GPU PASS's rows for the release gate (lane w503; tools/ops/fast_pass.sh): a gate job (its
+        # environment names CAPI_FAST_CHECKS: tools/release_capi.py gate-nvidia) gets the Mac's copy of NVIDIA's fast
+        # column's table (sm_80_fast: tools/ops/check_tiers.py FAST_TARGETS, NVIDIA's one fast library) beside job.sh as
+        # NC_FAST_TABLE_SEED, which the gate's fast part (tools/ops/native_checks_gpu_job.sh, NC_MODE=fast) merges, so a
+        # fresh pod carries every row the pass proved at the same key ("reused: N") instead of running it again
+        case "$jobenv " in
+            *" CAPI_FAST_CHECKS="*)
+                fsrc=$NVC_HOME/tables/sm_80_fast
+                if [ -f "$fsrc/table/verdicts.tsv" ]; then
+                    fseed=$BP_BOX_ROOT/jobs/$BP_TAG/fast-table-seed
+                    if COPYFILE_DISABLE=1 tar -C "$fsrc" -czf - table | BOX_TIMEOUT=300 box "mkdir -p $(sq "$fseed") && tar -C $(sq "$fseed") -xzf -"; then
+                        jobenv="$jobenv NC_FAST_TABLE_SEED=$fseed/table"
+                        say "evidence table of sm_80_fast: the Mac's copy ($fsrc/table) staged with the gate job" >&2
+                    else
+                        say "evidence table of sm_80_fast: the Mac's copy could not be staged; the gate's fast part starts from the pod's table and the repository's copy" >&2
+                    fi
+                fi ;;
+        esac
         {
             printf '[ -f %s ] || { echo "nvidia_central: no script %s on the box" >&2; exit 4; }\n' "$(sq "$abs")" "$abs"
             cat "$TMPD/persist.sh"
