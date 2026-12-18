@@ -352,7 +352,7 @@ def _model_trees(text: String, what: String, arm: String) raises -> List[Int]:
     <feature> <bin>` with an optional trailing `split_type take_bin`, `leaf <t> <i> <tok>` for i < dim << depth,
     `weight <t> <i> <tok>` for i < 1 << depth when weights is 1, then the `loss` records); from the first `tree`
     record on, a line of any other kind or a comment, an `ntree`/`node` record (this check's models are oblivious), a second
-    `trees` header or a blank line other than the text's last fails (lane w497a: nothing is skipped silently)."""
+    `trees` header or a blank line among the trees other than the text's last fails (lane w497a: nothing is skipped silently)."""
     var trees = List[Int]()
     var header = -1
     var splits = 0
@@ -369,8 +369,8 @@ def _model_trees(text: String, what: String, arm: String) raises -> List[Int]:
             continue
         if len(lines[i]) == 0:
             _need(
-                i == len(lines) - 1,
-                what + " (fast): the " + arm + " text has a blank line " + String(i + 1) + " before its end",
+                i == len(lines) - 1 or len(trees) == 0,
+                what + " (fast): the " + arm + " text has a blank line " + String(i + 1) + " among its trees",
             )
             continue
         var fields = _pieces(lines[i], String(" "))
