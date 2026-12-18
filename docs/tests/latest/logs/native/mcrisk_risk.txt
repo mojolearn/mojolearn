@@ -5,13 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 MCRISK_RISK digest 14092130147588340331
 PASS mcrisk risk_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_risk.mojo 
-    PASS [ 88.532 ] test_mcrisk_risk
+    PASS [ 68.887 ] test_mcrisk_risk
 --------
-Summary [ 88.532 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 68.887 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

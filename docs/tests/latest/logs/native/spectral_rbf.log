@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_spectral_rbf.mojo 
-    PASS [ 4.057 ] test_ownership
-    PASS [ 1.300 ] test_numerical
+    PASS [ 0.244 ] test_ownership
+    PASS [ 0.950 ] test_numerical
 --------
-Summary [ 5.357 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.194 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

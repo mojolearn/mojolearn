@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
-    PASS [ 5.702 ] test_coherence_of_a_signal_with_itself
-    PASS [ 2.221 ] test_csd_hermitian
-    PASS [ 14.129 ] test_tfr_tone_peaks_at_its_frequency
-    PASS [ 4.742 ] test_jackknife_interval
-    PASS [ 0.021 ] test_covariances
-    PASS [ 19.094 ] test_tfr_complex_output_and_decimation
-    PASS [ 14.798 ] test_tfr_wavelet_length
-    PASS [ 19.749 ] test_csd_adaptive_nfft
+    PASS [ 2.475 ] test_coherence_of_a_signal_with_itself
+    PASS [ 1.914 ] test_csd_hermitian
+    PASS [ 5.902 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 2.627 ] test_jackknife_interval
+    PASS [ 0.025 ] test_covariances
+    PASS [ 8.322 ] test_tfr_complex_output_and_decimation
+    PASS [ 1.971 ] test_tfr_wavelet_length
+    PASS [ 4.453 ] test_csd_adaptive_nfft
 --------
-Summary [ 80.460 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 27.693 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 
