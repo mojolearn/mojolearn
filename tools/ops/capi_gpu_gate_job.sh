@@ -27,8 +27,8 @@
 #                           candidate, FAST-SHA256SUMS): nothing is compiled here. The tree must be that commit. Their
 #                           table (<target>_fast) is written by the gate step; a red check makes this job red
 #
-# Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 4 "result: green | red: <the part>: ..."; readers search ^result:), downloads.txt, smoke/smoke.json and
-# smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
+# Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 4 "result: green | red: <the part>: ..."; its readers search
+# ^result:), downloads.txt, smoke/smoke.json and smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
 # install-linked/ (CAPI_INSTALL_LINKED: the install checks' own results, its SUMMARY.md, rc/, seconds/, detail/, logs/).
 # What becomes the column's record is lane verify-in-core's (tools/release_capi.py admit reads these reports).
 #
