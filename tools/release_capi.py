@@ -317,14 +317,24 @@ FAST_DIR = "fast-checks"
 FAST_SUMS = "FAST-SHA256SUMS"
 #: (lane w501) the gates come right after stage-linux, before the Mac steps: one run submits both box jobs and goes on to
 #: the Mac work while the boxes run (they need only the Linux packages); the candidate still seals every wheel, the
-#: formula and the MATLAB input before admit and publish
-STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "stage-linux", "gate-nvidia", "gate-amd",
-         "build-macos", "audit", "smoke-macos", "candidate", "admit", "publish", "published", "crates", "record")
+#: formula and the MATLAB input before admit and publish.
+#: (lane w505) fast-pass (optional, --fast-pass) comes before freeze-commit: the fast checks run on the GPUs at the
+#: commit about to be frozen, so a fast failure stops the freeze, not a gate. build-macos starts the Apple build in the
+#: background (tools/ops/apple_release_build.sh) and is read on a rerun. candidate needs only the audit, so it comes
+#: before smoke-macos, and toolbox (the MATLAB workflow on the candidate's tag, on GitHub's runners) is dispatched
+#: before this Mac's Apple column runs: the two overlap
+STEPS = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit", "build-linux", "stage-linux", "gate-nvidia",
+         "gate-amd", "build-macos", "audit", "candidate", "toolbox", "smoke-macos", "admit", "publish", "published",
+         "crates", "record")
+#: the steps that run before a commit is frozen (no frozen tree; a failure stops the run)
+PRE_FREEZE = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit")
 #: the state of ONE freeze (with "commit" and "steps"): set aside by a --refreeze (refreeze), never carried as such
 #: ("carried": the parts this freeze took from THE CARRY, with where they came from: admit re-hashes them, record
-#: writes them into the evidence set's manifest)
+#: writes them into the evidence set's manifest; "fast_tables": the sha256 of each fast table this freeze's gate wrote
+#: or carried, the only tables the gate counts: lane w505)
 PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "manifest_sha256", "keys_bundle_sha256",
-              "native_sha256", "macos_libs", "tree_commit", "carried")
+              "native_sha256", "macos_libs", "tree_commit", "carried", "fast_tables", "fast_programs",
+              "release_store_keys")
 #: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
 #: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
 #: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it
@@ -348,6 +358,17 @@ MAC_SMOKE_RUNNER = ("tools/ops/capi_wheel.py",)
 #: verdict_table.carry_fast_table decides that from git)
 FAST_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/check_tiers.py",
                "tools/ops/verdict_table.py", "tools/ops/native_checks_report.py", "tools/release_core_columns.py")
+#: (lane w505) THE FAST PASS's tool (tools/ops/fast_pass.sh, lane w503) and the release build's record of each fast
+#: target's program keys and library store keys (tools/ops/capi_release_build_job.sh: fast-checks/<target>/logs/
+#: set-key.json, fast-checks/store-keys-<target>.json and store-keys-host.json, the names the CPU box's --fast-pass job
+#: writes as fast-lib-<target>.store-keys-<target|host>.json)
+FAST_PASS_TOOL = "tools/ops/fast_pass.sh"
+#: (lane w505) THE MATLAB TOOLBOX (.github/workflows/matlab-toolbox.yml; docs/release/MATLAB.md): dispatched by the
+#: toolbox step on the candidate's gate-inputs tag with a run-name token, its result artifact written as the mltbx row
+TOOLBOX_WORKFLOW = "matlab-toolbox.yml"
+#: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
+#: background; its out directory holds status, builds.txt and macos-libs.txt
+APPLE_BUILD = "tools/ops/apple_release_build.sh"
 
 
 def files_digest(root, paths):
@@ -381,7 +402,10 @@ CRATES_INDEX = "https://index.crates.io"
 KEPT = ("job", "tag", "verify_smoke",
         # (lane w501) a gate's submitted record: the staged Linux inputs it ran (admit compares them with the
         # candidate's), the carry keys of the parts it was asked to run, and which parts those are
-        "inputs", "keys", "parts")
+        "inputs", "keys", "parts",
+        # (lane w505) the toolbox step's run-name token (matlab-toolbox.yml `token`: its dispatch finds its own run),
+        # the Apple build's commit (build-macos started tools/ops/apple_release_build.sh for it), the fast pass's jobs
+        "token", "apple_commit", "jobs")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
@@ -956,6 +980,26 @@ class Release:
     def step_freeze_commit(self):
         if self.commit and not self.args.refreeze:
             return "frozen at %s" % self.commit
+        head = self.commit_version()
+        # (lane w505) THE FAST PASS, when asked, is green for exactly this commit before it is frozen
+        if self.fast_pass_asked:
+            got = (self.state.get("fast_pass") or {})
+            if got.get("commit") != head or got.get("status") != "green":
+                raise Owed("the fast pass of %s is not green yet (the fast-pass step; it was asked with --fast-pass)"
+                           % head[:12])
+        # THE RELEASE GATE: nothing is frozen without the release run's green record for exactly this commit
+        line = self.release_tier(head, ("cpu",))
+        # THE FREEZE BRANCH (lane w501): the ref this freeze's workflows are dispatched on and its evidence goes to
+        branch = self.push_freeze_branch(head)
+        self.state["commit"] = head
+        self.save()
+        return "frozen at %s (branch %s); %s" % (head, branch, line)
+
+    def commit_version(self):
+        """The commit to freeze: the version files freeze-version wrote, committed when they changed, and HEAD pushed to
+        its branch (the integration branch: AGENTS.md "Main moves only to a commit whose CPU run is green"; a freeze
+        needs the commit on a pushed branch, never on main). FAILS on any other change in the tree or a HEAD on no
+        pushed branch. Returns HEAD. (lane w505: shared by fast-pass and freeze-commit, which freeze the same commit.)"""
         # (lane w11-release-gate) the release run's repository copy is written after the freeze and committed by the
         # record step: it is neither a change that stops the freeze nor part of the frozen commit
         # (git() strips its output, so the first line has lost its leading status blank: take the path as the text
@@ -975,13 +1019,164 @@ class Release:
         head = git("rev-parse", "HEAD")
         if not git("branch", "-r", "--contains", head):
             raise Failed("HEAD %s is not on any pushed branch" % head[:12])
-        # THE RELEASE GATE: nothing is frozen without the release run's green record for exactly this commit
-        line = self.release_tier(head, ("cpu",))
-        # THE FREEZE BRANCH (lane w501): the ref this freeze's workflows are dispatched on and its evidence goes to
-        branch = self.push_freeze_branch(head)
-        self.state["commit"] = head
+        return head
+
+    # ---- THE FAST PASS (lane w505; lane w503's tools/ops/fast_pass.sh): optional, before the freeze
+    @property
+    def fast_pass_asked(self):
+        """--fast-pass: the fast checks run on the NVIDIA pod and the AMD droplet that are up, at the commit about to be
+        frozen, before it is frozen. Never a rental: tools/ops/fast_pass.sh dies when a box is not up."""
+        return bool(getattr(self.args, "fast_pass", False))
+
+    def step_fast_pass(self):
+        """THE PRE-FREEZE GPU FAST PASS (tools/ops/fast_pass.sh; 0.9.1 found three fast-check bugs at three gate rounds,
+        each after a freeze). Only with --fast-pass (the orchestrator brings the NVIDIA pod and the AMD droplet up
+        first; this step rents nothing). The commit is the one freeze-commit will freeze (commit_version); its CPU job
+        is THE RELEASE RUN itself, submitted with --fast-pass (release_tier): it compiles the fast programs and packs the
+        CPU box's library bytes per target, so no second CPU run is made. When it is green: `fast_pass.sh submit` for
+        both vendors (NVIDIA queued, AMD held to its end by do_amd_steward.sh run), recorded; a rerun reads each
+        (`fast_pass.sh read`), and the step is green only when every row of both is green. Its rows reach the gates as
+        rows to carry (the Mac's table copies, staged as NC_FAST_TABLE_SEED), never as the gate's own table: the gate
+        counts only a table its own job wrote (fast_owed). Its library store keys are kept (the CPU job's
+        fast-lib-<target>.store-keys-*.json): a gate carries a row of the pass only when the release build's store keys
+        are those (fast_carry_ok). A red pass FAILS the step and the freeze waits for a fix."""
+        if not self.fast_pass_asked:
+            return "skipped (no --fast-pass: the gates run the fast checks)"
+        if self.commit and not self.args.refreeze:
+            return "frozen at %s: the pass is before a freeze" % self.commit[:12]
+        head = self.commit_version()
+        got = self.state.get("fast_pass") or {}
+        if got.get("commit") == head and got.get("status") == "green":
+            return got.get("line") or "green at %s" % head[:12]
+        # its CPU job: the release run of HEAD, with --fast-pass (green before any GPU is asked)
+        self.release_tier(head, ("cpu",))
+        st = self.state.get("release_tier") or {}
+        if st.get("commit") != head or not st.get("tag"):
+            raise Failed("the release run of %s has no R2 tag for the pass to fetch (%s)" % (head[:12], st))
+        logs = self.dir / "logs"
+        if got.get("commit") != head or not got.get("jobs"):
+            jobs = {}
+            for vendor in GATE_COLUMNS:
+                log = logs / ("fast-pass-%s-submit.log" % vendor)
+                rc = run(["bash", FAST_PASS_TOOL, "submit", vendor, head, "--cpu-tag", st["tag"]], log, env=self.orch,
+                         check=False)
+                text = log.read_text(errors="replace") if log.is_file() else ""
+                last = (text.strip().splitlines() or [""])[-1].strip()
+                if rc != 0 or not re.fullmatch(r"[A-Za-z0-9._:-]+", last):
+                    raise Failed("the fast pass on %s was not submitted (rc %d, %s): %s" % (
+                        vendor, rc, log, " | ".join(text.strip().splitlines()[-3:])))
+                jobs[vendor] = last
+            self.state["fast_pass"] = dict(commit=head, cpu_tag=st["tag"], jobs=jobs, status="owed", at=now())
+            self.save()
+            raise Owed("the fast pass of %s submitted (%s); rerun to read it" % (
+                head[:12], ", ".join("%s %s" % kv for kv in sorted(jobs.items()))))
+        lines, owed = [], []
+        for vendor, job in sorted(got["jobs"].items()):
+            log = logs / ("fast-pass-%s-read.log" % vendor)
+            rc = run(["bash", FAST_PASS_TOOL, "read", vendor, job], log, env=self.orch, check=False)
+            text = log.read_text(errors="replace") if log.is_file() else ""
+            if rc != 0 and re.search(r"no SUMMARY\.md yet|could not fetch", text):
+                owed.append("%s %s" % (vendor, job))
+                continue
+            summary = re.search(r"^fast_pass: %s \S+_fast: (.*)$" % vendor, text, re.M)
+            said = summary.group(1) if summary else ""
+            # green: the read exited 0 (its rows written: every one green) and its SUMMARY line names no failed or
+            # missing check (native_checks_report.py summary: `checks: N passed: N failed: N missing: N reused: N`)
+            clean = bool(re.search(r"\bfailed: 0\b", said)) and bool(re.search(r"\bmissing: 0\b", said))
+            if rc != 0 or not clean:
+                raise Failed("the fast pass on %s (%s) is red (rc %d, %s): %s" % (
+                    vendor, job, rc, log, said or " | ".join(text.strip().splitlines()[-3:])))
+            lines.append("%s %s" % (vendor, said))
+        if owed:
+            raise Owed("the fast pass of %s is still running: %s" % (head[:12], ", ".join(owed)))
+        keys = self.fast_pass_store_keys(got.get("cpu_tag") or "", head)
+        got.update(status="green", line="green at %s: %s" % (head[:12], "; ".join(lines)), store_keys=keys)
+        self.state["fast_pass"] = got
         self.save()
-        return "frozen at %s (branch %s); %s" % (head, branch, line)
+        return got["line"]
+
+    @staticmethod
+    def store_keys_of(path):
+        """{library: store key} of a `tools/ops/unit_store.py keys --json` file, {} when it is missing or unreadable."""
+        try:
+            doc = json.loads(Path(path).read_text())
+        except (OSError, ValueError):
+            return {}
+        return {n: v.get("key") for n, v in doc.items() if isinstance(v, dict) and v.get("key")} \
+            if isinstance(doc, dict) else {}
+
+    def fast_pass_store_keys(self, cpu_tag, head):
+        """{target: {library: store key}} of the library bytes the pass ran beside: the CPU job's
+        fast-checks/fast-lib-<target>.store-keys-<target>.json and -host.json (tools/ops/cpu_box_checks_job.sh THE
+        PRE-FREEZE GPU PASS's LIBRARIES), as tools/ops/fast_pass.sh fetched them (MOJOLEARN_FAST_PASS_HOME, default
+        ~/mojolearn-evidence/fast-pass/<commit12>/cpu-<tag>/). A target with either file missing is left out: no row of
+        the pass is then carried onto that target's gate (fast_carry_ok)."""
+        home = Path(os.environ.get("MOJOLEARN_FAST_PASS_HOME", str(EVIDENCE / "fast-pass")))
+        found = {}
+        for vendor in GATE_COLUMNS:
+            t = self.fast_target(vendor)
+            dirs = sorted((home / head[:12] / ("cpu-" + cpu_tag)).rglob("fast-checks")) if cpu_tag else []
+            for d in dirs:
+                own, host = (self.store_keys_of(d / ("fast-lib-%s.store-keys-%s.json" % (t, w))) for w in (t, "host"))
+                if own and host:
+                    found[t] = dict(own, **host)
+                    break
+        return found
+
+    def fast_target(self, vendor):
+        """The fast library's target of VENDOR's gate (sm_80, gfx942): fast_column without `_fast`."""
+        return self.fast_column(vendor)[:-len("_fast")]
+
+    def fast_carry_ok(self, vendor):
+        """("" when the gate's fast part may carry rows of the pass, else why not). (lane w505, w503a's NEED 2) A row's
+        verdict key holds the libraries' BUILD keys, not their bytes; the pass ran beside the CPU box's bytes of its
+        --fast-pass job, the gate beside the release build's. Rows are carried only when the release build's library
+        STORE keys (build key and the box that linked it: tools/ops/unit_store.py THE KEY, equal keys equal bytes) for the
+        target's fast library and the CPU library are the pass's, for this commit. No pass recorded, keys missing or
+        different: the gate's fast part carries nothing (CAPI_FAST_CARRY=0: every fast check runs, no seed is staged)."""
+        t = self.fast_target(vendor)
+        got = self.state.get("fast_pass") or {}
+        if got.get("commit") != self.commit or got.get("status") != "green":
+            return "no green fast pass of %s" % (self.commit or "?")[:12]
+        then = (got.get("store_keys") or {}).get(t) or {}
+        now_keys = (self.state.get("release_store_keys") or {}).get(t) or {}
+        if not then or not now_keys:
+            return "the store keys of %s are not known for %s (%s)" % (
+                t, "the pass" if not then else "the release build", "a fast check runs rather than carry")
+        if then != now_keys:
+            moved = sorted(n for n in set(then) | set(now_keys) if then.get(n) != now_keys.get(n))
+            return "the release build's library store keys of %s are not the pass's (%s)" % (t, ", ".join(moved[:3]))
+        return ""
+
+    def stage_amd_fast_seed(self, logs):
+        """(lane w505, lane w503's NEED) The Mac's copy of the gfx942 fast column's table (the pass's rows, written by
+        `fast_pass.sh read`: tools/nvidia_central.sh evidence) staged on the droplet for the AMD gate's fast part, as
+        nvidia_central.sh submit stages the sm_80_fast copy for NVIDIA. Returns the env word NC_FAST_TABLE_SEED=<dir>,
+        or "" (said in the log) when there is no copy or the staging fails: the gate then starts from the droplet's own
+        table and the repository's copy (the pass ran on the same droplet). Never a rental: the ssh target is the
+        droplet that is up (do_amd_steward.sh ssh-target)."""
+        src = Path(os.environ.get("MOJOLEARN_NVC_HOME", str(EVIDENCE / "nvidia_central"))) / "tables" / (
+            self.fast_column("amd"))
+        if not (src / "table" / "verdicts.tsv").is_file():
+            return ""
+        target = subprocess.run(["bash", "tools/do_amd_steward.sh", "ssh-target"], capture_output=True, text=True,
+                                cwd=str(ROOT), env=self.orch)
+        words = target.stdout.split()
+        if target.returncode != 0 or not words:
+            (logs / "gate-amd-seed.log").write_text("no ssh target of the droplet: no seed\n")
+            return ""
+        dest = "/root/release-gate/%s-fast-seed" % self.commit[:12]
+        tar = subprocess.Popen(["tar", "-C", str(src), "-czf", "-", "table"], stdout=subprocess.PIPE,
+                               env=dict(os.environ, COPYFILE_DISABLE="1"))
+        ssh = subprocess.run(["ssh", *words, "rm -rf '%s' && mkdir -p '%s' && tar -C '%s' -xzf -" % (dest, dest, dest)],
+                             stdin=tar.stdout, capture_output=True, text=True)
+        tar.stdout.close()
+        tar.wait()
+        if ssh.returncode != 0 or tar.returncode != 0:
+            (logs / "gate-amd-seed.log").write_text("the seed was not staged (tar rc %s, ssh rc %s): %s\n" % (
+                tar.returncode, ssh.returncode, ssh.stderr[-300:]))
+            return ""
+        return "NC_FAST_TABLE_SEED=%s/table" % dest
 
     # ---- THE RELEASE GATE (lane w11-release-gate; AGENTS.md "Test tiers": "Nothing publishes unless all of it is green
     # for the exact sha"). One gate, one record: THE EVIDENCE TABLE of exactly the commit (lane w26-evidence,
@@ -1003,7 +1198,10 @@ class Release:
         logs = self.dir / "logs"
         st = self.state.get("release_tier") or {}
         if st.get("commit") != head or not st.get("job"):
-            run(["bash", "tools/cpu_central.sh", "check", head, "release"], logs / "release-tier-submit.log",
+            # (lane w505) with --fast-pass the release run is also THE FAST PASS's CPU job: it compiles the fast
+            # programs (every release run does) and packs the CPU box's library bytes per fast target beside them
+            run(["bash", "tools/cpu_central.sh", "check", head, "release"]
+                + (["--fast-pass"] if self.fast_pass_asked else []), logs / "release-tier-submit.log",
                 env=self.orch)
             out = (logs / "release-tier-submit.log").read_text(errors="replace")
             job = re.search(r"\b(cpc\d+-\d+)\b", out)
