@@ -1,13 +1,13 @@
 # Test evidence
 
-This directory shows that commit `c7758275d21995decd462a2c3d0dfc160eb5d7c2` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `b26fb88fdbcedd99a9fce22ee3d8d1e08df22647` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
 - 957 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
 - 28 verify rows
-- written for: the release of `c7758275d21995decd462a2c3d0dfc160eb5d7c2`
-- the rows were proven at 13 commits
+- written for: the release of `b26fb88fdbcedd99a9fce22ee3d8d1e08df22647`
+- the rows were proven at 14 commits
 
 ## How to read a row
 
@@ -36,7 +36,7 @@ Check out the row's commit (`ran_sha`), then:
 
 ## The adapters' forms tests
 
-`verdicts-forms.tsv` shows that commit `4c6fe8fdcfbe72f22e4bf325261de18e2809e278` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
+`verdicts-forms.tsv` shows that commit `b26fb88fdbcedd99a9fce22ee3d8d1e08df22647` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
 
 - a row's key holds the adapter's files, its generator template, the headers and the manifest, the stub library and its generator: it is carried only while all of them are unchanged
 - reproduce: check out the commit, `bash tools/ops/adapter_forms.sh`, then `python3 tools/ops/verdict_table.py forms --run build/adapter_forms`

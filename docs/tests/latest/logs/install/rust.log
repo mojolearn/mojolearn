@@ -1,39 +1,39 @@
 INSTALL_CHECK from the two crates as cargo publish --dry-run packs them, by version from a directory source (offline), the release's native archive (library)
     Updating crates.io index
-   Packaging mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/src/rust/mojolearn-sys)
-    Packaged 8 files, 585.5KiB (103.5KiB compressed)
-   Packaging mojolearn v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/src/rust/mojolearn)
+   Packaging mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/src/rust/mojolearn-sys)
+    Packaged 8 files, 584.1KiB (103.4KiB compressed)
+   Packaging mojolearn v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/src/rust/mojolearn)
 warning: ignoring test `stub_forms` as `tests/stub_forms.rs` is not included in the published package
 warning: ignoring test `stub_forms_typed` as `tests/stub_forms_typed.rs` is not included in the published package
     Updating crates.io index
     Packaged 12 files, 5.3MiB (646.2KiB compressed)
-   Verifying mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/src/rust/mojolearn-sys)
-   Compiling mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/package-target/package/mojolearn-sys-0.9.1)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.10s
-   Verifying mojolearn v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/src/rust/mojolearn)
+   Verifying mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/src/rust/mojolearn-sys)
+   Compiling mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/package-target/package/mojolearn-sys-0.9.1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.13s
+   Verifying mojolearn v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/src/rust/mojolearn)
     Updating crates.io index
-   Unpacking mojolearn-sys v0.9.1 (registry `/tmp/mojolearn-install-checks.9q58Pm/rust/package-target/package/tmp-registry`)
+   Unpacking mojolearn-sys v0.9.1 (registry `/tmp/mojolearn-install-checks.MWHWlc/rust/package-target/package/tmp-registry`)
    Compiling mojolearn-sys v0.9.1
-   Compiling mojolearn v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/package-target/package/mojolearn-0.9.1)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.94s
-   Uploading mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/src/rust/mojolearn-sys)
+   Compiling mojolearn v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/package-target/package/mojolearn-0.9.1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.82s
+   Uploading mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/src/rust/mojolearn-sys)
 warning: aborting upload due to dry run
-   Uploading mojolearn v0.9.1 (/tmp/mojolearn-install-checks.9q58Pm/rust/src/rust/mojolearn)
+   Uploading mojolearn v0.9.1 (/tmp/mojolearn-install-checks.MWHWlc/rust/src/rust/mojolearn)
 warning: aborting upload due to dry run
-INSTALL_CHECK crate mojolearn-sys-0.9.1.crate 105955 bytes
-INSTALL_CHECK crate mojolearn-0.9.1.crate 661661 bytes
+INSTALL_CHECK crate mojolearn-sys-0.9.1.crate 105880 bytes
+INSTALL_CHECK crate mojolearn-0.9.1.crate 661658 bytes
      Locking 2 packages to latest compatible versions
    Compiling mojolearn-sys v0.9.1
    Compiling mojolearn v0.9.1
-   Compiling install_check v0.1.0 (/tmp/mojolearn-install-checks.9q58Pm/rust/app)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.62s
+   Compiling install_check v0.1.0 (/tmp/mojolearn-install-checks.MWHWlc/rust/app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.84s
    Compiling mojolearn-sys v0.9.1
    Compiling mojolearn v0.9.1
  Documenting mojolearn-sys v0.9.1
  Documenting mojolearn v0.9.1
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.95s
-   Generated /tmp/mojolearn-install-checks.9q58Pm/rust/doc-target/doc/mojolearn/index.html and 1 other file
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.09s
+   Generated /tmp/mojolearn-install-checks.MWHWlc/rust/doc-target/doc/mojolearn/index.html and 1 other file
 INSTALL_CHECK docs.rs build of mojolearn-sys 0.9.1 and mojolearn 0.9.1 without the library passed
-INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 819029029054443218}
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930}
 INSTALL_CHECK column Column { device: Cpu, vendor: Cpu, mode: Identical }
 INSTALL_CHECK rows 6
