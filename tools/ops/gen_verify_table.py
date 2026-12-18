@@ -3991,6 +3991,11 @@ def record_gpu_only(report_paths, references, schema_hash, gpu_only_keys):
             elif outcome not in ("matched", "not_on_column", "not-on-column", "not on this column"):
                 raise TableError("%s: lane %s is %s: nothing is recorded from a column that does not otherwise match "
                                  "its references" % (report_path, name, outcome.upper()))
+            elif answer == "wrong":
+                # (lane w492: the module note refuses a lane answered WRONG on any column; a MATCHED digest with a
+                # wrong answer was let through here, so a column with a wrong answer could record the gpu_only lanes)
+                raise TableError("%s: lane %s answers WRONG against the expectation its case states: nothing is "
+                                 "recorded from a column with a wrong answer" % (report_path, name))
         columns.append((str(report_path), vendor, cells))
     vendors = sorted({v for _p, v, _c in columns})
     if len(vendors) < 2:
