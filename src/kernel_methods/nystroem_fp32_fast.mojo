@@ -17,15 +17,17 @@ fold-order rounding. The kernel matrices themselves stay on the vendor route: a 
 rows is the exact Gram of slightly moved rows, consistent between fit and transform, and its error (2^-9 of
 sum |a b| <= 1 for the cosine) is inside the answer's tolerance.
 
-WHAT. The shipped full-fp32 dispatch (`identical_gemm_shipped_into`, the lines `identical_gemm_into` runs after
-its vendor branches), so these two products keep fp32 operands. Bits of `fast` on NVIDIA change for Nystroem; AMD
-and Apple `fast` keep their route; `identical` does not compile this file.
+WHAT. The one fast-only fp32-operand body, gemm/fp32_operands_fast.mojo (the shipped full-fp32 dispatch,
+`identical_gemm_shipped_into`; the Lanczos solver's products take the same body, audit w495a), so these two products
+keep fp32 operands. Bits of `fast` on NVIDIA change for Nystroem; AMD and Apple `fast` keep their route; `identical`
+does not compile this file.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from gemm.checks.gemm_identical import identical_gemm_shipped_into
+from gemm.fp32_operands_fast import fp32_operands_gemm_into
 
 
+@always_inline
 def nystroem_fp32_gemm_into(
     ctx: DeviceContext,
     mut c: DeviceBuffer[DType.float32],
@@ -39,6 +41,4 @@ def nystroem_fp32_gemm_into(
 ) raises:
     """`C = op(A) . op(B)` with full fp32 operands. Asynchronous like `identical_gemm_into`; `ws` holds
     `identical_gemm_workspace_max_floats(m, n, k)` floats."""
-    if m <= 0 or n <= 0:
-        return
-    identical_gemm_shipped_into(ctx, c, a, b, ws, m, n, k, op)
+    fp32_operands_gemm_into(ctx, c, a, b, ws, m, n, k, op)

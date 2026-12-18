@@ -124,9 +124,23 @@ def _same_bits(a: List[Float32], b: List[Float32], tag: String) raises:
 #: Rayleigh quotient `theta` (which minimises it). Removing the mean projects `u` off the trivial eigenvector, which
 #: can only lower the residual's numerator; the denominator falls by sqrt(1 - c^2) for the column's trivial share c.
 #: The Ritz vectors are orthonormal and the dropped first one (`drop_first`) is the trivial one, so the shares of
-#: all of them sum to at most 1 and a kept column's c^2 is at most 1/2: a factor 2 at most. The fp32 words add
-#: about n * 2^-24 * ||L|| <= 32 * 6e-8 * 2 = 4e-6 (a matvec in fp32, the divide by sqrt(deg), the post-pass): so
-#: `rho <= 2 * 1e-4 + 4e-6`, held at 2.1e-4.
+#: all of them sum to at most 1 and a kept column's c^2 is at most 1/2: the denominator falls by at most
+#: sqrt(1/2), a factor sqrt(2) = 1.415 at most. The fp32 words add about n * 2^-24 * ||L|| <= 32 * 6e-8 * 2 = 4e-6
+#: (a matvec in fp32, the divide by sqrt(deg), the post-pass), and the solver's own fp32 products about 3e-6 more
+#: (lane w495, recounted by audit w495a: the Ritz product `E_k^T V` over ncv <= 20 vectors, ncv * 2^-24 *
+#: ||L - theta|| <= 20 * 6e-8 * 2 = 2.4e-6 relative to a unit vector; the gap between `||beta_k||` and the true
+#: residual left by V's orthogonality after two Gram-Schmidt passes, about sqrt(ncv) * 2^-24 * ||L|| = 5e-7):
+#: 6.9e-6 in all, so `rho <= sqrt(2) * (1e-4 + 6.9e-6)` = 1.52e-4, held at 2.1e-4 (the room above it is for the
+#: worst-case sums being estimates, not a measured run). THE PREMISE IS FP32 PRODUCTS, on every column: identical
+#: (the pinned fp32 kernels), the host column, AMD `fast` (MAX's matmul on fp32 MFMA: full fp32 operands), Apple
+#: `fast` (no TF32 operand rounding on Apple) and NVIDIA `fast` since lane w495. A solver product with TF32
+#: operands (2^-11 per term) moves a Ritz vector by about 1e-3 and leaves the residual there whatever `||beta_k||`
+#: reads (the NVIDIA `fast` gate at 26f7ee572c measured 2.6e-4 here), so the NVIDIA `fast` Lanczos keeps fp32
+#: operands (spectral/impl/sparse/solver/detail/lanczos.mojo `LZ_FAST_FP32_PRODUCTS`, the body
+#: gemm/fp32_operands_fast.mojo); this bound is not widened to TF32. The ONE-COMPONENT starts (the report's
+#: whole-graph route, the previous route, the default start) stop at `tol` = 1e-5 or at cuVS's 10 n iterations with
+#: no acceptance test: converged, they sit far inside the bound; a start that ran out of iterations unconverged is
+#: a wrong answer and fails here, as it should.
 #:
 #: THE EIGENVALUES. By Bauer-Fike for a symmetric matrix each `theta` is within `rho` of an eigenvalue of `L_sym`, so
 #: two starts that found the same eigenpairs give per-component sorted `theta`s within `2 * 2.1e-4`. A start that took

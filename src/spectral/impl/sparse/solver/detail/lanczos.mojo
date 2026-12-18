@@ -214,6 +214,69 @@ from spectral.impl.sparse.solver.lanczos_types import (
     LanczosStatus,
     lanczos_which_name,
 )
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA
+
+# ---------------------------------------------------------------------------
+# THE SOLVER'S PRODUCTS (lane w495, audit w495a, 2026-12-18). Every GEMM-entry
+# product of this file goes through `_lz_gemm` / `_lz_gemm_into`. In a `fast`
+# build on NVIDIA the classical entry sends every product to MAX's matmul, whose
+# fp32 operands are TF32 there. The product that matters is the Ritz product
+# `ritz = E_k^T V` (OP_TN, `k x n x ncv`: transposed into the workspace, then
+# MAX's NN matmul): it becomes V[0..k) at every restart and is the returned
+# eigenvector block, so a TF32 operand (2^-11) moves each Ritz vector by about
+# 1e-3, the restarted basis loses orthogonality to that level, and a 1e-5 solve
+# cannot converge (umap_device_checks `test_spectral_components`, NVIDIA sm_80
+# fast at 26f7ee572c: residual 2.6e-4). On the LANCZOS_FAST route (the NVIDIA
+# and AMD fast default) the per-step dots and re-orthogonalizations are the
+# fp32 `fl_*` kernels and do not pass here; the start vector, a breakdown, the
+# careful restart and a traced solve do, and take the same rule so the solver
+# has one product rule. They keep full fp32 operands through the one fast-only
+# body, gemm/fp32_operands_fast.mojo (Nystroem's products use it too). AMD's
+# fp32 MFMA and Apple keep their route; the host column and an identical build
+# compile the `else` lines, the calls this file made before.
+# ---------------------------------------------------------------------------
+comptime LZ_FAST_FP32_PRODUCTS = GEMM_FAST_MAX_MATMUL and TARGET_COLUMN == COLUMN_NVIDIA
+
+
+@always_inline
+def _lz_gemm_into(
+    ctx: DeviceContext,
+    mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],
+    mut ws: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    k: Int,
+    op: Int,
+) raises:
+    """A Lanczos product (`identical_gemm_into`'s contract: asynchronous, `ws` caller-owned)."""
+    comptime if LZ_FAST_FP32_PRODUCTS:
+        from gemm.fp32_operands_fast import fp32_operands_gemm_into
+        fp32_operands_gemm_into(ctx, c, a, b, ws, m, n, k, op)
+    else:
+        identical_gemm_into(ctx, c, a, b, ws, m, n, k, op)
+
+
+@always_inline
+def _lz_gemm(
+    ctx: DeviceContext,
+    mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    k: Int,
+    op: Int,
+) raises:
+    """A Lanczos product (`identical_gemm`'s contract: it waits before it returns)."""
+    comptime if LZ_FAST_FP32_PRODUCTS:
+        from gemm.fp32_operands_fast import fp32_operands_gemm
+        fp32_operands_gemm(ctx, c, a, b, m, n, k, op)
+    else:
+        identical_gemm(ctx, c, a, b, m, n, k, op)
+
 
 # ---------------------------------------------------------------------------
 # SABOTAGES (build defines; never on by default; each must make a gate FAIL
@@ -551,7 +614,7 @@ def _dot(
     `m = n = 1, k = n`, `OP_NT`."""
     var c = ctx.enqueue_create_buffer[DType.float32](1)
     ctx.synchronize()
-    identical_gemm(ctx, c, x, y, 1, 1, n, OP_NT)
+    _lz_gemm(ctx, c, x, y, 1, 1, n, OP_NT)
     var out = download_f32(ctx, c, 1)
     _ = c^
     return out[0]
@@ -638,8 +701,8 @@ def _reorth_twice(
     """`u -= V[0..rows)^T (V[0..rows) u)`, twice: `identical_gemm` `OP_NT`,
     `OP_TN`, then `sub_kernel`, per pass."""
     for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
-        identical_gemm(ctx, uu, V, u, rows, 1, n, OP_NT)
-        identical_gemm(ctx, tmp, V, uu, n, 1, rows, OP_TN)
+        _lz_gemm(ctx, uu, V, u, rows, 1, n, OP_NT)
+        _lz_gemm(ctx, tmp, V, uu, n, 1, rows, OP_TN)
         ctx.enqueue_function[sub_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
@@ -1622,7 +1685,7 @@ def _id_dev_enqueue_steps(
     )
     for i in range(start_idx, end_idx):
         spmv_enqueue(ctx, A, u, v, 0, n, tpb)
-        identical_gemm_into(ctx, dot_c, v, u, ws, 1, 1, n, OP_NT)
+        _lz_gemm_into(ctx, dot_c, v, u, ws, 1, 1, n, OP_NT)
         var prev = (i - 1 + ncv) % ncv
         ctx.enqueue_function[id_three_term_kernel](
             u.unsafe_ptr(), vv.unsafe_ptr(), v.unsafe_ptr(),
@@ -1630,22 +1693,22 @@ def _id_dev_enqueue_steps(
             d_beta.unsafe_ptr().unsafe_offset(prev), Int32(n),
             grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
-        identical_gemm_into(ctx, uu, V, u, ws, i + 1, 1, n, OP_NT)
-        identical_gemm_into(ctx, tmp, V, uu, ws, n, 1, i + 1, OP_TN)
+        _lz_gemm_into(ctx, uu, V, u, ws, i + 1, 1, n, OP_NT)
+        _lz_gemm_into(ctx, tmp, V, uu, ws, n, 1, i + 1, OP_TN)
         ctx.enqueue_function[id_sub_alpha_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), scal.unsafe_ptr(),
             uu.unsafe_ptr(), d_alpha.unsafe_ptr(), Int32(i), Int32(n),
             grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
         # the second pass on the clamped u (BREAKDOWN); uu[i] was read above
-        identical_gemm_into(ctx, uu, V, u, ws, i + 1, 1, n, OP_NT)
-        identical_gemm_into(ctx, tmp, V, uu, ws, n, 1, i + 1, OP_TN)
+        _lz_gemm_into(ctx, uu, V, u, ws, i + 1, 1, n, OP_NT)
+        _lz_gemm_into(ctx, tmp, V, uu, ws, n, 1, i + 1, OP_TN)
         ctx.enqueue_function[sub_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
             grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
         # beta_i = ||u|| after the second pass.
-        identical_gemm_into(ctx, sq_c, u, uv, ws, 1, 1, n, OP_NT)
+        _lz_gemm_into(ctx, sq_c, u, uv, ws, 1, 1, n, OP_NT)
         step += 1
         var last = i >= final_idx - 1
         var nx = i if last else i + 1
@@ -1842,9 +1905,9 @@ def lanczos_aux(
         )
         ctx.synchronize()
         # gemv OP_T: uu[0..i] = V[0..i] u  (:343-355)
-        identical_gemm(ctx, uu, V, u, i + 1, 1, n, OP_NT)
+        _lz_gemm(ctx, uu, V, u, i + 1, 1, n, OP_NT)
         # gemv OP_N: u = -V^T uu + u  (:357-369)
-        identical_gemm(ctx, tmp, V, uu, n, 1, i + 1, OP_TN)
+        _lz_gemm(ctx, tmp, V, uu, n, 1, i + 1, OP_TN)
         ctx.enqueue_function[sub_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
@@ -1863,8 +1926,8 @@ def lanczos_aux(
         )
         ctx.synchronize()
         # the second pass: uu = V[0..i] u; u = u - V^T uu (not added to alpha)
-        identical_gemm(ctx, uu, V, u, i + 1, 1, n, OP_NT)
-        identical_gemm(ctx, tmp, V, uu, n, 1, i + 1, OP_TN)
+        _lz_gemm(ctx, uu, V, u, i + 1, 1, n, OP_NT)
+        _lz_gemm(ctx, tmp, V, uu, n, 1, i + 1, OP_TN)
         ctx.enqueue_function[sub_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
@@ -2187,7 +2250,7 @@ def lanczos_restart_careful(
     ctx.synchronize()
     # temp = V[0..k)^T beta_k; u = u - 1 * temp  (:640-671)
     var d_beta_k = upload_f32(ctx, beta_k)
-    identical_gemm(ctx, tmp, V, d_beta_k, n, 1, k, OP_TN)
+    _lz_gemm(ctx, tmp, V, d_beta_k, n, 1, k, OP_TN)
     ctx.enqueue_function[sub_kernel](
         u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
@@ -2288,21 +2351,21 @@ def lanczos_restart_pooled(
         grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
     )
     # ritz = E_k^T V (the previous solve's), then V[0..k) = ritz  (:544-547)
-    identical_gemm_into(ctx, ritz, d_e, V, ws, k, n, ncv, OP_TN)
+    _lz_gemm_into(ctx, ritz, d_e, V, ws, k, n, ncv, OP_TN)
     ctx.enqueue_function[copy_kernel](
         V.unsafe_ptr(), ritz.unsafe_ptr(), Int32(k * n),
         grid_dim=(_grid(k * n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
     # uu = V[0..k) u; u = u - V^T uu  (:552-578), twice (BREAKDOWN)
     for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
-        identical_gemm_into(ctx, aux_uu, V, u, ws, k, 1, n, OP_NT)
-        identical_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k, OP_TN)
+        _lz_gemm_into(ctx, aux_uu, V, u, ws, k, 1, n, OP_NT)
+        _lz_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k, OP_TN)
         ctx.enqueue_function[sub_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
             grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
     # unrm = ||u||; V[k] = u / unrm  (:580-592)
-    identical_gemm_into(ctx, r_sq, u, uv, ws, 1, 1, n, OP_NT)
+    _lz_gemm_into(ctx, r_sq, u, uv, ws, 1, 1, n, OP_NT)
     ctx.enqueue_function[id_norm_scale_kernel](
         V.unsafe_ptr().unsafe_offset(k * n), u.unsafe_ptr(),
         r_sq.unsafe_ptr(), r_nrm.unsafe_ptr(), Int32(n),
@@ -2314,28 +2377,28 @@ def lanczos_restart_pooled(
     # u = A V[k]  (:594-624)
     spmv_enqueue(ctx, A, u, V, k * n, n, tpb)
     # alpha[k] = dot(V[k], u) straight into d_alpha[k]; u -= alpha_k V[k]
-    identical_gemm_into(ctx, dak, vk, u, ws, 1, 1, n, OP_NT)
+    _lz_gemm_into(ctx, dak, vk, u, ws, 1, 1, n, OP_NT)
     ctx.enqueue_function[id_axpy_neg_dev_kernel](
         u.unsafe_ptr(), V.unsafe_ptr().unsafe_offset(k * n),
         d_alpha.unsafe_ptr().unsafe_offset(k), Int32(n),
         grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
     )
     # temp = V[0..k)^T beta_k; u = u - temp  (:640-671)
-    identical_gemm_into(ctx, tmp, V, d_bk, ws, n, 1, k, OP_TN)
+    _lz_gemm_into(ctx, tmp, V, d_bk, ws, n, 1, k, OP_TN)
     ctx.enqueue_function[sub_kernel](
         u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
         grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
     )
     # BREAKDOWN: the residual orthogonalized twice against V[0..k]
     for _ in range(2):  # driver-loop: over the two Gram-Schmidt passes
-        identical_gemm_into(ctx, aux_uu, V, u, ws, k + 1, 1, n, OP_NT)
-        identical_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k + 1, OP_TN)
+        _lz_gemm_into(ctx, aux_uu, V, u, ws, k + 1, 1, n, OP_NT)
+        _lz_gemm_into(ctx, tmp, V, aux_uu, ws, n, 1, k + 1, OP_TN)
         ctx.enqueue_function[sub_kernel](
             u.unsafe_ptr(), tmp.unsafe_ptr(), Int32(n),
             grid_dim=(g, 1, 1), block_dim=(tpb, 1, 1),
         )
     # beta[k] = ||u|| into d_beta[k]; V[k + 1] = u / beta[k]  (:673-687)
-    identical_gemm_into(ctx, r_sq, u, uv, ws, 1, 1, n, OP_NT)
+    _lz_gemm_into(ctx, r_sq, u, uv, ws, 1, 1, n, OP_NT)
     ctx.enqueue_function[id_norm_scale_kernel](
         V.unsafe_ptr().unsafe_offset((k + 1) * n), u.unsafe_ptr(),
         r_sq.unsafe_ptr(), d_beta.unsafe_ptr().unsafe_offset(k), Int32(n),
@@ -2408,7 +2471,7 @@ def lanczos_restart_pooled(
         beta_k.append(bkc)
         hp.unsafe_store(bo + c, bkc)
     ctx.enqueue_copy(dst_buf=d_bk, src_ptr=hp + bo)
-    identical_gemm_into(ctx, r_sq, d_bk, bkv, ws, 1, 1, k, OP_NT)
+    _lz_gemm_into(ctx, r_sq, d_bk, bkv, ws, 1, 1, k, OP_NT)
     ctx.enqueue_function[id_norm_finish_kernel](  # small-launch(1: one scalar): one thread takes one square root, no walk
         r_sq.unsafe_ptr(), r_nrm.unsafe_ptr(),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
@@ -2648,7 +2711,7 @@ def lanczos_smallest_dev(
     ctx.enqueue_memset(ritz, scratch_poison)
     ctx.synchronize()
     var E = upload_f32(ctx, eigenvectors_k)
-    identical_gemm(ctx, ritz, E, V, k, n, ncv, OP_TN)
+    _lz_gemm(ctx, ritz, E, V, k, n, ncv, OP_TN)
     # s = E_k[ncv - 1, :]; beta_k = beta[ncv - 1] * s; res = ||beta_k||  (:509-533)
     var res = _residual(ctx, beta[ncv - 1], eigenvectors_k, k, ncv, beta_k)
     var restarts = 0
@@ -2710,7 +2773,7 @@ def lanczos_smallest_dev(
                     eigenvectors_k,
                 )
                 var E3 = upload_f32(ctx, eigenvectors_k)
-                identical_gemm(ctx, ritz, E3, V, k, n, ncv, OP_TN)
+                _lz_gemm(ctx, ritz, E3, V, k, n, ncv, OP_TN)
                 res = _residual(ctx, beta[ncv - 1], eigenvectors_k, k, ncv, beta_k)
                 _ = E3^
                 continue
@@ -2744,7 +2807,7 @@ def lanczos_smallest_dev(
             ctx, alpha, beta, beta_k, True, k, which, ncv, eigenvalues_k, eigenvectors_k
         )
         var E2 = upload_f32(ctx, eigenvectors_k)
-        identical_gemm(ctx, ritz, E2, V, k, n, ncv, OP_TN)
+        _lz_gemm(ctx, ritz, E2, V, k, n, ncv, OP_TN)
         res = _residual(ctx, beta[ncv - 1], eigenvectors_k, k, ncv, beta_k)
         trace.record_list_f32(_restart_tag(restarts, "ritz"), eigenvalues_k)
         trace.record_scalar_f32(_restart_tag(restarts, "res"), res)
@@ -2753,7 +2816,7 @@ def lanczos_smallest_dev(
 
     if ritz_stale:
         var E4 = upload_f32(ctx, eigenvectors_k)
-        identical_gemm(ctx, ritz, E4, V, k, n, ncv, OP_TN)
+        _lz_gemm(ctx, ritz, E4, V, k, n, ncv, OP_TN)
         _ = E4^
     eigVals_out.clear()
     for c in range(k):

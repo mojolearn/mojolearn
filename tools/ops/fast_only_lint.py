@@ -191,6 +191,8 @@ CONDITIONS = [
     *_derived("CNN_FAST_MAX_CONV", "x_cnn/max_conv_arm.mojo"),
     # lane w493 (2026-12-18): the Monte Carlo family's expm1 / log1p series under vendor math
     *_derived("MC_FAST_SERIES", "mcrisk/arith.mojo", "mcrisk/arith_fast.mojo"),
+    # lane w495, audit w495a (2026-12-18): the Lanczos solver's fp32 products on a TF32 column
+    *_derived("LZ_FAST_FP32_PRODUCTS", "spectral/impl/sparse/solver/detail/lanczos.mojo"),
 ]
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
