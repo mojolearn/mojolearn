@@ -312,7 +312,7 @@ def test_a_lean_worktree_keeps_the_dataset_pins(tmp_path):
         (repo / f).write_text(f + "\n")
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
     env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
-    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "--no-verify", "-m", "x"],
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "x"],
                  ["branch", "lane"]):
         subprocess.run(git + args, cwd=repo, env=env, check=True, capture_output=True)
     r = subprocess.run(["bash", str(ROOT / "tools" / "lean_worktree.sh"), str(wt), "lane"], cwd=repo, env=env,
