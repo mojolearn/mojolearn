@@ -169,6 +169,9 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
 # environment) equals the prior's, its library bytes (split: its own and its reached units'; single: the whole
 # library) are the prior's, under the same harness and library form, and its prior run passed whole. A taken unit's
 # directory says `reused`; the merge and the admission read its cells with the others. Anything unknown runs.
+# WHERE THE PRIORS COME FROM (lane w504, 2026-12-18): the caller names them (`tools/release_changed.py priors --column C`:
+# this machine's store, the records of this version that earlier boxes put in R2 when the job was handed the
+# CORE_RECORDS_R2 map, the tree's last release); the reuse line in SUMMARY.txt ends `priors N (box M, R2 K, tree T)`.
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
 units_all=$(sed -n 's/^comptime VERIFY_TABLE_UNITS: StaticString = "\(.*\)"$/\1/p' "$SRC/core/verify_table.mojo" \
