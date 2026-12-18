@@ -855,6 +855,16 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
   The initial split may change shared files. After that, an edit confined to the fast-only implementation must
   leave `identical` build keys unchanged and trigger no `identical` rebuild or re-verification. If it does, fix
   the dependency boundary or tooling. Never bypass checks or reuse stale evidence.
+- **A `fast` fix that must touch shared code separates the two there (Andrew, 2026-12-18).** When a fix that is only
+  for `fast` cannot be made without editing a file `identical` also compiles, the same change refactors that place
+  under "Care" so that `fast` and `identical` are separate from then on. Put the seam at the level of the whole
+  routine, not of one call, so the next `fast` fix in that family touches no shared file and owes no `identical`
+  rebuild or re-verification. The dispatch is decided at compile time: it adds no call, branch, lookup or copy inside
+  a loop, and nothing that an `identical` caller pays for. The `identical` body compiles to the calls it made before.
+  The lane's report names the shared file, says that this is the one rebuild the split costs, and says why later
+  fixes will not need another. A second `fast` fix that touches the same shared file is a defect in the first split.
+  (Dec 18: two `fast` fixes for NVIDIA, the sparse eigen-solver and the Frank copula, each added a dispatch to a
+  shared file and made the whole `identical` verification of 0.9.1 owed again on every GPU.)
 - Andrew says when it is time to release (2026-11-09). No agent starts, schedules or proposes a release
   date. 0.9.0 is not rushed: the fixes matter most. The Python-at-the-boundary rollout
   (`docs/plans/PYTHON_AT_THE_BOUNDARY.md`: Python objects only in the unpack and pack files of each
