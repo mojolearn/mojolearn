@@ -7,6 +7,10 @@ generated text checked for its form. No R, no build, no core.
 
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "ops"))
+from copyright_line import with_copyright  # noqa: E402
 import re
 import sys
 from pathlib import Path
@@ -655,4 +659,5 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     assert not {"ml_get_param", "ml_attribute_items", "ml_state_class", "ml_text_protocol"} & {n for n, _ in found}
     assert r_glue.entries(r_glue.TEMPLATE.read_text()) == found   # the glue's entries are the template's
     assert r_glue.call_problems(found, r_glue.r_sources(None)) == []
-    assert (ROOT / r_glue.INIT).read_text() == r_glue.init_c(found)
+    # (the generator writes every file through tools/ops/copyright_line.py)
+    assert (ROOT / r_glue.INIT).read_text() == with_copyright(r_glue.init_c(found))

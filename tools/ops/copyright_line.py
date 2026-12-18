@@ -15,11 +15,11 @@ _KEY = "SPDX-License-Identifier:"
 
 
 def with_copyright(text: str) -> str:
-    """`text` with the copyright line after its license line (looked for in the first ten lines)."""
+    """`text` with the copyright line after its license line (looked for in the first twenty lines)."""
     if "SPDX-FileCopyrightText:" in text[:4000]:
         return text
     lines = text.split("\n")
-    for k, line in enumerate(lines[:10]):
+    for k, line in enumerate(lines[:20]):
         at = line.find(_KEY)
         if at < 0:
             continue
