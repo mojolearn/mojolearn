@@ -1474,9 +1474,18 @@ is_live <- function(model) {
   names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L || length(dim(X)) != 2L) NULL else .ml_feature_names(X)
   keywords <- .ml_keywords(model, method, ..., .classes = .classes, .names = names_in)
   flags <- (if (.partial) .ml_op_partial_fit else 0) + x3$steps * 65536
+  # lane w481: a fit output of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
+  # TotalCountNormalizer, HighlyVariableGenes): the RESULT asked (no dst: the core refuses a dense dst for a sparse X),
+  # answered sparse as transform is (`.ml_sparse_of`). One test per fit
+  sparse_fit <- isTRUE(meth$sparse_out) && m[[1L]] == .ml_op_fit && m[[2L]] != 0L && methods::is(X, "sparseMatrix")
   # (lane adopt-r-matlab, core-forms B2: a fit whose Python method returns a result object, the manifest's
   # "result_object" (STL's DecomposeResult), answers it in the same call's RESULT: one call, no attribute reads after)
-  if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result") || !is.null(meth$result_object)) &&
+  if (sparse_fit) {
+    r <- .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
+                           keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE))
+    .ml_warn_result(r$fields)
+    out <- .ml_sparse_of(X, r$fields)
+  } else if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result") || !is.null(meth$result_object)) &&
       m[[1L]] == .ml_op_fit) {
     # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
     # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
@@ -1522,7 +1531,7 @@ is_live <- function(model) {
   # lane wire-gen (G0 "result_class"): a fitted model is also of Python's results class (GEEResults): its R class
   rc <- .ml_spec(model$estimator)$result_r_class
   if (!is.null(rc)) class(model) <- unique(c(rc, class(model)))
-  output <- if (is.null(out)) NULL else if (is.list(out) || is.null(X)) out else {
+  output <- if (is.null(out)) NULL else if (sparse_fit || is.list(out) || is.null(X)) out else {
     .ml_output(model, method, m[[6L]], out, X)
   }
   list(model = model, output = output)
@@ -1960,7 +1969,12 @@ is_live <- function(model) {
   r <- .ml_noticed(.ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
                                      integer(0), TRUE)), state)
   .ml_warn_result(r$fields)
-  f <- r$fields
+  .ml_sparse_of(X, r$fields)
+}
+
+# The sparse answer of a RESULT's fields data / indices / indptr / shape in X's Matrix form (absent structure: X's own),
+# for transform (`.ml_sparse_answer`) and a fit output (`.ml_fit`; lane w481).
+.ml_sparse_of <- function(X, f) {
   if (is.null(f$indptr) || is.null(f$indices)) {
     out <- methods::as(X, "dMatrix")
     out@x <- as.numeric(f$data)

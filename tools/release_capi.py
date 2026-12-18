@@ -63,8 +63,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     install rows of the frozen commit and these wheels (verdict_table.py install, release_installs),
                     which the publish gate requires: a red language stops the step by name. Green, it dispatches THE
                     RELEASE-ONLY GITHUB WORKFLOWS once, with the frozen sha and the version: verify-smoke.yml (the
-                    built core wheel installed, verify run); it reports, the gate is freeze-commit's (a measurement
-                    build dispatches none)
+                    built core wheel installed, verify run; its run-name token kept in the step's record); the audit
+                    step stops the release on that run (a measurement build dispatches none)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
                     commit, with the selector's program mojolearn_select), then its native archive
@@ -73,7 +73,11 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
                     Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
   audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
-                    closure of every library, columns.json, the PyPI limits, nothing of the old package)
+                    closure of every library, columns.json, the PyPI limits, nothing of the old package); then THE
+                    VERIFY SMOKE GATE (lane w483): the one verify-smoke.yml run build-linux dispatched, found by its
+                    run-name token (tools/ops/verify_smoke_dispatch.py smoke_verdict), must have concluded success;
+                    owed while it runs, failed when it is red, naming the run's failed steps and the smoke's own.
+                    Nothing reruns it: a fix is a new freeze
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
@@ -221,9 +225,10 @@ CRATES = ("mojolearn-sys", "mojolearn")
 #: crates.io's sparse index (https://doc.rust-lang.org/cargo/reference/registry-index.html): one file per crate, one JSON
 #: line per version; read after mojolearn-sys is published until its version is there
 CRATES_INDEX = "https://index.crates.io"
-#: what a step's record keeps across reruns (go: the box job, its R2 tag). The release run's job lives in
-#: state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
-KEPT = ("job", "tag")
+#: what a step's record keeps across reruns (go: the box job, its R2 tag, and build-linux's verify-smoke run-name token,
+#: which the audit step's gate reads: lane w483, it was dropped when build-linux was marked done). The release run's job
+#: lives in state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
+KEPT = ("job", "tag", "verify_smoke")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
@@ -730,8 +735,8 @@ class Release:
         them): .github/workflows/verify-smoke.yml on the frozen commit's built core wheel, given the release sha and
         version (tools/ops/verify_smoke_dispatch.py dispatch(); adapter-tests.yml went 2026-12-14: each language
         adapter's test is its forms test, tools/ops/adapter_forms.sh). Once per green build-linux of the release: the token is kept
-        in the step's record; a failed dispatch fails the step by name. They report; the release gate is the release
-        tier (freeze-commit)."""
+        in the step's record (KEPT); a failed dispatch fails the step by name. The audit step stops the release on that
+        run (verify_smoke_gate, lane w483; before, it only reported)."""
         if st.get("verify_smoke"):
             return "release workflows dispatched (run-name token %s)" % st["verify_smoke"]
         import verify_smoke_dispatch as VS   # tools/ops is on sys.path (module top)
@@ -784,7 +789,36 @@ class Release:
             raise Owed("the wheels of %s are not built yet" % ", ".join(sorted({"linux", "macos"} - platforms)))
         run([PY, "tools/ops/capi_wheel.py", "audit", *wheels, "--version", self.version,
              "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log")
-        return "%d wheels audited" % len(wheels)
+        return "%d wheels audited; %s" % (len(wheels), self.verify_smoke_gate())
+
+    def smoke_token(self):
+        """build-linux's verify-smoke run-name token: its record's `verify_smoke` (KEPT), else the token its done line
+        states (a record written before the key was kept)."""
+        st = self.state["steps"].get("build-linux") or {}
+        if st.get("verify_smoke"):
+            return st["verify_smoke"]
+        found = re.search(r"run-name token ([0-9a-f]{12})\b", st.get("line") or "")
+        return found.group(1) if found else ""
+
+    def verify_smoke_gate(self):
+        """THE VERIFY SMOKE STOPS THE RELEASE (lane w483; before, build-linux dispatched verify-smoke.yml and it only
+        reported, and a red run was passed over): the ONE run build-linux dispatched for the frozen commit, found by
+        its run-name token (tools/ops/verify_smoke_dispatch.py smoke_verdict), must have concluded success. Owed while it
+        runs; failed, naming the run's failed steps and the smoke's own, when it is red or missing. Nothing reruns it:
+        a fix is a new freeze, whose build-linux dispatches the next run."""
+        import verify_smoke_dispatch as VS   # tools/ops is on sys.path (module top)
+        token = self.smoke_token()
+        if not token:
+            raise Owed("build-linux has not dispatched the verify smoke of %s yet" % self.commit[:12])
+        try:
+            state, line = VS.smoke_verdict(self.version, self.commit, token, REPO)
+        except SystemExit as e:
+            raise Owed("the verify smoke run (token %s) could not be read: %s" % (token, e))
+        if state == "green":
+            return "the verify smoke is green: " + line
+        if state == "running":
+            raise Owed("the verify smoke has not concluded: " + line)
+        raise Failed("the verify smoke of %s %s is %s: %s" % (self.version, self.commit[:12], state, line))
 
     def step_smoke_macos(self):
         if sys.platform != "darwin":

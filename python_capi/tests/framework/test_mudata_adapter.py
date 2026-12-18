@@ -260,6 +260,58 @@ def test_joint_tsne_harmony_and_paga():
     assert mdata.uns["paga"]["connectivities"].format == "csr" and "group_sizes" in mdata.uns
 
 
+def test_joint_shared_neighbors_of_the_joint_distances_graph():
+    # the joint `knn` read and a CSR result written into mdata.obsp
+    mdata = D.mdata()
+    mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
+    mlm.pp.shared_neighbors(mdata)
+    graph = mdata.obsp["snn"]
+    assert sp.issparse(graph) and graph.format == "csr"
+    assert same_csr(graph, mojolearn.shared_neighbors_graph(mdata.obsp["distances"]))
+
+
+def test_joint_diffmap_of_the_joint_graph():
+    mdata = D.mdata()
+    mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
+    mlm.tl.diffmap(mdata, n_comps=5)
+    direct = mojolearn.DiffusionMap(n_comps=5).fit(mdata.obsp["connectivities"])
+    assert same(mdata.obsm["X_diffmap"], direct.embedding_)
+    assert same(mdata.uns["diffmap_evals"], direct.eigenvalues_)
+
+
+def test_joint_louvain_of_the_joint_graph_unweighted():
+    # the joint `graph` read and its unweighted `structure` (every edge weight 1, Scanpy's default for louvain)
+    mdata = D.mdata()
+    mlm.pp.neighbors(mdata, 10, use_rep="X_joint")
+    mlm.tl.louvain(mdata)
+    g = mdata.obsp["connectivities"]
+    labels = mojolearn.Louvain(label_order="size").fit((g.indptr, g.indices, g.shape[0])).labels_
+    assert same(mdata.obs["louvain"].cat.codes.to_numpy().astype(np.int32), labels)
+    assert "louvain" not in mdata.mod["rna"].obs and "louvain" not in mdata.mod["prot"].obs
+
+
+def test_joint_harmony_of_two_obs_keys():
+    # a list of keys on the joint obs: one covariate column per key, in the order named
+    mdata = D.mdata()
+    mdata.obs["half"] = pd.Categorical((np.arange(mdata.n_obs) % 2).astype(str))
+    mlm.pp.harmony_integrate(mdata, ["group", "half"], basis="X_joint", adjusted_basis="X_two",
+                             theta=[2.0, 1.0], lamb=[1.0, 1.0])
+    covariates = np.column_stack([mdata.obs["group"].cat.codes.to_numpy(),
+                                  mdata.obs["half"].cat.codes.to_numpy()]).astype(np.float64)
+    direct = mojolearn.Harmony(theta=[2.0, 1.0], lamb=[1.0, 1.0], random_state=0).fit_transform(
+        mdata.obsm["X_joint"], covariates)
+    assert same(mdata.obsm["X_two"], direct)
+
+
+def test_joint_phenograph_of_a_joint_embedding():
+    # the joint `rep` read and a CSR attribute written into mdata.obsp
+    mdata = D.mdata()
+    mlm.tl.phenograph(mdata, k=10, min_cluster_size=5, use_rep="X_joint")
+    direct = mojolearn.PhenoGraph(k=10, min_cluster_size=5).fit(mdata.obsm["X_joint"])
+    assert same(mdata.obs["pheno_louvain"].to_numpy().astype(np.int32), np.asarray(direct.labels_))
+    assert mdata.obsp["pheno_jaccard_ig"].format == "csr" and "pheno_jaccard_q" in mdata.uns
+
+
 # ------------------------------------------------------------------------------------------------- intersect_obs
 
 def test_intersect_obs_keeps_the_common_cells_in_each_modality_order():

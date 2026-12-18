@@ -138,10 +138,12 @@ LANES_PER_BLOCK = 64
 #: the core's dtype codes of a function case array (capi/mojolearn_core.h MOJOLEARN_DTYPE_*; core/member_abi.mojo)
 DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11,
                "C128": 12, "F16": 6,
-               "BOOL": 16}  # (audit doors-data J: MOJOLEARN_DTYPE_BOOL, one byte 0 / 1)
+               "BOOL": 16,  # (audit doors-data J: MOJOLEARN_DTYPE_BOOL, one byte 0 / 1)
+               # lane w484: MOJOLEARN_DTYPE_I16 / _U16 (a function lane's narrow integer labels, widened by the core)
+               "I16": 17, "U16": 18}
 #: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
 DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
-              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B"}
+              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H"}
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's
@@ -506,7 +508,7 @@ def verify_lane_lines(v, name):
         # core/core_verify.mojo `_own_fit_digest`); nothing written for any other lane
         for a in fo["arrays"]:
             lines.append(array_line("lane", "fit_arrays", a, name))
-        if fo.get("dst"):
+        if isinstance(fo.get("dst"), dict):  # (lane w484a: "result" writes none: the call asks with no dst)
             lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
             lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
                 "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
@@ -1491,7 +1493,8 @@ def _fit_output_expects(lane, src, e):
         values.append(v if v is not None else {"key": c.get("param"), "ref": True})
     arrays = [a for a in (src["fit_output"].get("arrays") or []) if isinstance(a, dict)]
     expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays})
-    if src["fit_output"].get("dst"):
+    if isinstance(src["fit_output"].get("dst"), dict):
+        # (lane w484a: a "result" dst is the core's RESULT, judged whole, dtype and shape included)
         # (the call writes the lane's own dst, of the dtype and shape the lane gives it, `_own_fit_digest`: those are
         # the caller's, so only what the dst's elements show is judged: finite and the declared properties)
         expects = [x for x in ({k: v for k, v in x.items() if k not in ("dtype", "shape")} for x in expects)
@@ -1782,6 +1785,16 @@ def generated_values(rule, shape, k, where):
                 x = _hash_unit(i, j // 2) + 0.25 * h
             elif rule == "twins":
                 x = _hash_unit(i, j // 2)
+            elif rule == "breaker":
+                # (audit w483a, AGENTS.md "Verification has light fixtures"; the old lane's `_decomp_mcd_breaker`,
+                # lane verify-strength-1 2026-11-28) the hash grid whose LAST column is a copy of the first (one exact
+                # null direction), except row 0, the BREAKER: zero everywhere but 0.5 in the last column. A subset of
+                # rows without row 0 has a singular covariance (log determinant -inf: no C-step); one with it has full
+                # rank, so a MinCovDet search on it reaches the wide non-singular C-step with few solves
+                if i == 0:
+                    x = 0.5 if j == cols - 1 else 0.0
+                else:
+                    x = _hash_unit(i, 0 if j == cols - 1 else j)
             elif rule == "ties":
                 x = float((i * 7 + j * 3) % 4) / 4.0
             elif rule == "dupes":

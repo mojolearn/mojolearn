@@ -104,6 +104,13 @@ def test_harmony_corrects_x_pca_by_the_batch_column():
     mla.pp.harmony_integrate(adata, ["batch", "group"], theta=[2.0, 1.0], lamb=[1.0, 1.0],
                              adjusted_basis="X_two")
     assert adata.obsm["X_two"].shape == adata.obsm["X_pca"].shape
+    # the keys' codes are Harmony's covariates in the order named, one column each (the n x 2 matrix the estimator
+    # takes; float64 holds the codes exactly)
+    covariates = np.column_stack([adata.obs["batch"].cat.codes.to_numpy(),
+                                  adata.obs["group"].cat.codes.to_numpy()]).astype(np.float64)
+    direct = mojolearn.Harmony(theta=[2.0, 1.0], lamb=[1.0, 1.0], random_state=0).fit_transform(
+        adata.obsm["X_pca"], covariates)
+    assert same(adata.obsm["X_two"], direct)
 
 
 # ------------------------------------------------------------------------------------------------- tl.umap / tl.tsne

@@ -29,14 +29,15 @@ SCHEMA = "mojolearn.medimage-smoke.v1"
 
 
 def _front_end(name):
-    """The file front-end `name` of the shipped adapter: `mojolearn_capi.adapters.<name>` (the C library's
-    adapters.medimage functions, read_image / read_mask / read_pairs / one_hot; the old package's is never imported)."""
+    """The file front-end `name` of the installed package: `mojolearn.adapters.<name>` (the source tree's name
+    `mojolearn_capi` is never importable from a wheel; lane w483): the C library's
+    adapters.medimage functions (read_image / read_mask / read_pairs / one_hot; the old package's is never imported)."""
     import importlib
-    import mojolearn_capi
+    import mojolearn
     try:
-        return importlib.import_module("mojolearn_capi.adapters." + name)
+        return importlib.import_module("mojolearn.adapters." + name)
     except ImportError:
-        module = getattr(getattr(mojolearn_capi, "adapters", None), name, None)
+        module = getattr(getattr(mojolearn, "adapters", None), name, None)
         if module is None:
             raise
         return module
@@ -45,7 +46,7 @@ def _front_end(name):
 def _nifti(out):
     import nibabel as nib
     import numpy as np
-    import mojolearn_capi as mojolearn
+    import mojolearn
     medimage = _front_end("medimage")
     affine = np.diag([0.8, 0.8, 3.0, 1.0])
     image = np.zeros((16, 16, 4), dtype=np.int16)

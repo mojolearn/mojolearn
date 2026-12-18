@@ -4,8 +4,9 @@
 # tests; each step's rc in SUMMARY.txt).
 #
 # NOT the identity verification: it compares nothing across vendors, records nothing and never replaces the
-# release's one verification. It REPORTS and gates nothing: a red run and its SUMMARY artifact, no merge or
-# release step waits on it.
+# release's one verification. THE RELEASE STOPS ON IT (lane w483; before, it reported and its red was passed over):
+# tools/release_capi.py's audit step reads this one run by its run-name token and is owed while it runs and failed,
+# naming the failed steps, when it is red. Nothing reruns it; no merge waits on it.
 #
 # RELEASE-ONLY (lane w13-ci, 2026-12-12). It runs once per release, on the release's frozen sha: the release tool's
 # build-linux step (tools/release_capi.py Release.dispatch_release_workflows, through tools/ops/verify_smoke_dispatch.py
@@ -108,12 +109,15 @@ jobs:
       # DEFAULT-SCORER PROBE (fx-user-crash-scorer, 2026-11-19): every public estimator's fit + score, one process
       # per class, from the fetched wheel; for a PUBLISHED version (no local part) also from `pip install
       # mojolearn==<version>` exactly as a downstream user installs it. Crashes (signals) are rerun under gdb with
-      # the faulting instruction. Reports only (continue-on-error). (A token starting `scorer-probe`, which ran the
-      # probe alone from a hand dispatch, went with the hand dispatch: the release tool sends a random token; w13-ci.)
+      # the faulting instruction. The probes' own results report only (their rc is printed, never the step's). (A
+      # token starting `scorer-probe`, which ran the probe alone from a hand dispatch, went with the hand dispatch:
+      # the release tool sends a random token; w13-ci.)
       # (lane old-python-core r3, 2026-12-08: the probe lists and drives the shipped adapter over the C library, the
       # wheel's `mojolearn` package (python_capi/mojolearn_capi), by its public names; never the old package.)
+      # (audit w483a: was `continue-on-error: true`, under which the step's red, a published version that PyPI has and
+      # that fails to install, left the run green and its step's conclusion "success", so the release's audit step
+      # never saw it. Now that red ends the run red and names this step; the smoke below still runs, `!cancelled()`.)
       - name: Default-scorer probe (every public score, one process per class)
-        continue-on-error: true
         env:
           WHEEL_NAME: ${{ inputs.wheel_name }}
         run: |
@@ -123,28 +127,58 @@ jobs:
             > "$probe_root/install-wheel.log" 2>&1 || rc=$?; echo "install wheel rc=$rc"
           rc=0; python3 tooling/tools/ops/default_scorer_probe.py --python "$RUNNER_TEMP/probe-wheel/bin/python" \
             --out "$probe_root/wheel" > "$probe_root/wheel.log" 2>&1 || rc=$?; echo "probe wheel rc=$rc"
-          tail -n 30 "$probe_root/wheel/SUMMARY.txt" 2>/dev/null
+          tail -n 30 "$probe_root/wheel/SUMMARY.txt" 2>/dev/null || true
           ver=$(echo "$WHEEL_NAME" | cut -d- -f2)
+          # (lane w483) A version PyPI does not have yet (every smoke before the publish) is "not published yet", not
+          # a failed install: PyPI's JSON page of that version answers 404. Any other answer (200, or none at all)
+          # tries the install, and a failed install of a version PyPI has ends the step red (pypi_rc). Was: the
+          # install was tried for every version, and before publication its failure ended the step red under bash -e
+          # (the `pip list | grep` of an empty venv).
+          pypi_rc=0
           case "$ver" in *+*|*dev*) echo "unpublished version $ver: no PyPI install probe" ;; *)
-            rc=0; { python -m venv "$RUNNER_TEMP/probe-pypi" && "$RUNNER_TEMP/probe-pypi/bin/python" -m pip install \
-              --disable-pip-version-check -q --no-cache-dir "mojolearn==$ver" numpy; } > "$probe_root/install-pypi.log" 2>&1 || rc=$?
-            echo "install pypi mojolearn==$ver rc=$rc"
-            "$RUNNER_TEMP/probe-pypi/bin/python" -m pip list --format=freeze 2>/dev/null | grep -i mojolearn
-            rc=0; python3 tooling/tools/ops/default_scorer_probe.py --python "$RUNNER_TEMP/probe-pypi/bin/python" \
-              --out "$probe_root/pypi" > "$probe_root/pypi.log" 2>&1 || rc=$?; echo "probe pypi rc=$rc"
-            tail -n 30 "$probe_root/pypi/SUMMARY.txt" 2>/dev/null ;;
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://pypi.org/pypi/mojolearn/$ver/json" || true)
+            if [ "$code" = 404 ]; then
+              echo "mojolearn $ver is not published yet (PyPI answered 404): no PyPI probe"
+            else
+              rc=0; { python -m venv "$RUNNER_TEMP/probe-pypi" && "$RUNNER_TEMP/probe-pypi/bin/python" -m pip install \
+                --disable-pip-version-check -q --no-cache-dir "mojolearn==$ver" numpy; } > "$probe_root/install-pypi.log" 2>&1 || rc=$?
+              echo "install pypi mojolearn==$ver rc=$rc (PyPI answered ${code:-nothing})"
+              if [ "$rc" -ne 0 ]; then
+                pypi_rc=1; tail -n 20 "$probe_root/install-pypi.log" || true
+              else
+                "$RUNNER_TEMP/probe-pypi/bin/python" -m pip list --format=freeze 2>/dev/null | grep -i mojolearn || true
+                rc=0; python3 tooling/tools/ops/default_scorer_probe.py --python "$RUNNER_TEMP/probe-pypi/bin/python" \
+                  --out "$probe_root/pypi" > "$probe_root/pypi.log" 2>&1 || rc=$?; echo "probe pypi rc=$rc"
+                tail -n 30 "$probe_root/pypi/SUMMARY.txt" 2>/dev/null || true
+              fi
+            fi ;;
           esac
           { echo '### default-scorer probe'; echo '```'; cat "$probe_root"/*/SUMMARY.txt 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$pypi_rc"
       - name: The smoke (every step runs; SUMMARY.txt has each rc)
+        # runs after a red probe step above too (its red is its own); not after a cancel
+        if: ${{ !cancelled() }}
         env:
           SOURCE_COMMIT: ${{ inputs.ref }}
           SOURCE_ROOT: ${{ github.workspace }}/source
           VENV: ${{ runner.temp }}/smoke-venv/venv
+          # THE RUNNER'S PER-LANE BUDGET (lane w483). 2000 ms is the CPU column's budget, on the release's CPU box. This
+          # hosted runner (4 vCPU) runs the same lanes with the same fixtures slower where a lane computes: the wide
+          # eigh family 1.95x to 2.7x (0.9.1 at b26fb88: rotation.quartimax 3844 vs 1752 ms, rotation.varimax 3018 vs
+          # 1388, mincovdet.breaker 4927 vs 2524, mincovdet.singular 1469 vs 546), while the median lane is the same.
+          # The bound belongs to the machine: 2000 ms x 2.25, so a lane is counted SLOW here when it would be over the
+          # budget on the CPU column, not because the runner is slower. (Counted and printed, never a failure.)
+          SLOW_MS: "4500"
         run: |
           echo "runner: $(nproc) cores, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), $(free -g | awk '/Mem:/{print $2}') GiB"
-          bash tooling/tools/ops/wheel_verify_smoke.sh "$RUNNER_TEMP/wheels" "$RUNNER_TEMP/smoke-out" > "$RUNNER_TEMP/smoke.log" 2>&1
-          rc=$?
+          # (lane w483: `|| rc=$?`; the step's shell is bash -e, so a red smoke ended the step at this line and the
+          # lines below, its tail, verdict and log copy, never ran)
+          rc=0
+          bash tooling/tools/ops/wheel_verify_smoke.sh "$RUNNER_TEMP/wheels" "$RUNNER_TEMP/smoke-out" > "$RUNNER_TEMP/smoke.log" 2>&1 || rc=$?
           tail -n 40 "$RUNNER_TEMP/smoke.log"
+          # the smoke's verdict line in this step's log: the release's audit step reads a red run's failed-step log for
+          # the smoke's own failed steps (tools/ops/verify_smoke_dispatch.py smoke_verdict; lane w483)
+          grep '^overall rc=' "$RUNNER_TEMP/smoke-out/SUMMARY.txt" || echo "overall rc=1 failed: no SUMMARY.txt verdict"
           cp "$RUNNER_TEMP/smoke.log" "$RUNNER_TEMP/smoke-out/smoke.log"
           echo "smoke rc=$rc"
           exit "$rc"

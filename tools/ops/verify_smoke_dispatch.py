@@ -5,6 +5,7 @@ language adapter's end-to-end suite over the uploaded C library, is deleted with
 adapter's test is its forms test over the stub library, tools/ops/adapter_forms.sh.)
 
     dispatch(wheel_dir, commit=<frozen sha>, release=<version>)   tools/release_capi.py build-linux, and nothing else
+    smoke_verdict(release, commit, token, repo)                    tools/release_capi.py audit: that run's verdict
     python3 tools/ops/verify_smoke_dispatch.py --workflow fast-trial --wheel-dir ... [--families 0xfffffff]
         [--exact-families MASK] [--shards N]     (the per-estimator fast trial, .github/workflows/fast-trial.yml)
     python3 tools/ops/verify_smoke_dispatch.py --workflow cpu-coverage --wheel-dir ... [--shards 4]
@@ -19,7 +20,9 @@ dispatch() refuses without a release version and a full 40-hex commit, and the c
 The wheels are packed off GitHub (tools/release_capi.py build-linux on the CPU box), so the core wheel goes to R2
 (credentials stay on this Mac) and the workflow gets a presigned GET, its name and its sha256. --ref is the pushed
 branch whose workflow file and smoke script run (default: this checkout's branch); the source tested is the release's
-commit. The smoke reports and gates nothing. Prints `VERIFY-SMOKE dispatched ...` with the token its run-name carries.
+commit. Prints `VERIFY-SMOKE dispatched ...` with the token its run-name carries. THE RELEASE STOPS ON IT (lane w483:
+it had reported only, and its red was passed over): tools/release_capi.py's audit step reads that one run by the token
+(smoke_verdict) and is owed while it runs and failed, naming the smoke's failed steps, when it is red; nothing reruns it.
 (lane verify-in-core, 2026-12-08: the census skip rule and --census / --no-census went with the frames census,
 tools/ops/python_frames_census.py, which ran the old package's verify fixtures.)
 
@@ -246,9 +249,79 @@ def dispatch(wheel_dir, ref="", commit="", dry=False, days=2, python=None, core_
     if p.returncode != 0:
         raise SystemExit(f"verify smoke: gh workflow run failed: {(p.stderr or p.stdout).strip()[-400:]}")
     print(f"VERIFY-SMOKE dispatched {WORKFLOW} on --ref {ref} for release {release} {commit[:12]} ({wheel.name}; its C "
-          f"library: {libs}); run-name 'verify-smoke {release} {commit} {token}'; find it: gh run list "
+          f"library: {libs}); run-name '{run_name(release, commit, token)}'; find it: gh run list "
           f"--workflow {WORKFLOW} -L 5")
     return token
+
+
+def run_name(release, commit, token):
+    """The run-name of the dispatched run (.github/workflows/verify-smoke.yml `run-name`): how the release finds it."""
+    return f"verify-smoke {release} {commit} {token}"
+
+
+#: the smoke's verdict line (tools/ops/wheel_verify_smoke.sh writes it to SUMMARY.txt; the workflow's smoke step
+#: prints it, so a red run's failed-step log names the smoke's own failed steps)
+OVERALL_RE = re.compile(r"overall rc=(\d+)(?: failed:([^\r\n]*))?")
+#: the runs searched for the token (newest first; the release reads its run within days of the dispatch)
+RUNS_SEARCHED = 200
+
+
+def _gh(argv):
+    """stdout of one `gh` command, or SystemExit naming it."""
+    p = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+    if p.returncode != 0:
+        raise SystemExit(f"verify smoke: {' '.join(argv[:4])} failed: {(p.stderr or p.stdout).strip()[-400:]}")
+    return p.stdout
+
+
+def smoke_verdict(release, commit, token, repo, gh=_gh):
+    """THE RELEASE'S GATE ON THE SMOKE (lane w483; tools/release_capi.py step audit): the ONE dispatched run of the
+    frozen commit, found by its run-name token, read and never rerun. Returns (state, line): "green" (concluded
+    success), "running" (not completed yet), "missing" (no run carries the name) or "red" (any other conclusion; the
+    line names the run's failed GitHub steps and, from their log, the smoke's own failed steps: SUMMARY.txt's
+    `overall rc=1 failed: ...`). `gh` (argv -> stdout) is the one seam the tests replace."""
+    title = run_name(release, commit, token)
+    runs = json.loads(gh(["gh", "run", "list", "--repo", repo, "--workflow", WORKFLOW, "--limit", str(RUNS_SEARCHED),
+                          "--json", "databaseId,displayTitle,status,conclusion,url,attempt"]) or "[]")
+    mine = [r for r in runs if r.get("displayTitle") == title]
+    if not mine:
+        return "missing", f"no {WORKFLOW} run is named '{title}' (of the last {RUNS_SEARCHED})"
+    if len(mine) > 1:
+        return "red", (f"{len(mine)} {WORKFLOW} runs are named '{title}' (runs "
+                       + ", ".join(str(r.get("databaseId")) for r in mine) + "): the release dispatches one; a second "
+                       "under the same token was dispatched by hand, and the release cannot tell which one judges")
+    run = mine[0]
+    where = f"{WORKFLOW} run {run.get('databaseId')} ({run.get('url', '')})"
+    if run.get("status") != "completed":
+        # queued, waiting, requested, pending, in_progress: no verdict yet (a rerun attempt in flight reads so too)
+        return "running", f"{where} is {run.get('status')}"
+    if run.get("conclusion") == "success":
+        # (audit w483a) a RERUN under the same token (GitHub's "Re-run jobs": the same run, a later attempt) is read
+        # as the run's latest attempt, so a red smoke rerun to green would pass. A red is never made green by
+        # running the same code again (AGENTS.md part 4): any earlier attempt that concluded red keeps it red. An
+        # earlier attempt that was cancelled gave no verdict and does not count.
+        attempt = int(run.get("attempt") or 1)
+        earlier = []
+        for k in range(1, attempt):
+            seen = json.loads(gh(["gh", "run", "view", str(run["databaseId"]), "--repo", repo, "--attempt", str(k),
+                                  "--json", "conclusion"]) or "{}")
+            if seen.get("conclusion") not in ("success", "cancelled"):
+                earlier.append(f"attempt {k} concluded {seen.get('conclusion') or 'nothing'}")
+        if earlier:
+            return "red", (f"{where} concluded success only on its rerun attempt {attempt}: " + "; ".join(earlier)
+                           + " (a red smoke is not made green by rerunning the same commit; the fix is a new freeze)")
+        return "green", f"{where} concluded success" + (f" (attempt {attempt})" if attempt > 1 else "")
+    view = json.loads(gh(["gh", "run", "view", str(run["databaseId"]), "--repo", repo, "--json", "jobs"]) or "{}")
+    failed = [f"{j.get('name')}: {s.get('name')}" for j in view.get("jobs") or []
+              for s in j.get("steps") or [] if s.get("conclusion") == "failure"]
+    try:
+        log = gh(["gh", "run", "view", str(run["databaseId"]), "--repo", repo, "--log-failed"])
+    except SystemExit as e:   # (a run's logs expire; its steps above still name what failed)
+        log = ""
+        failed.append(f"(its failed-step log could not be read: {e})")
+    smoke = [m.group(2).strip() for m in OVERALL_RE.finditer(log) if m.group(1) != "0" and m.group(2)]
+    return "red", (f"{where} concluded {run.get('conclusion')}; failed steps: {'; '.join(failed) or 'none named'}"
+                   + (f"; the smoke's failed steps: {smoke[-1]}" if smoke else ""))
 
 
 def main(argv=None):

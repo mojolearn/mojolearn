@@ -85,8 +85,9 @@ def test_the_table_is_well_formed():
     for row in ROWS:
         name = row["name"]
         assert name.split(".")[0] in ("pp", "tl", "gr"), name
-        # _KEYWORD_SOURCES: sources that also pass keywords (tl.umap's, the gr rows')
-        assert row["source"] in mla._SOURCES or row["source"] in mla._KEYWORD_SOURCES, name
+        # every source a row names is one the table describes (the core's plan reads it; the old module's private
+        # _SOURCES / _KEYWORD_SOURCES went with the plan's move into core: the table's "sources" holds both)
+        assert row["source"] in mla.TABLE["sources"], name
         assert row.get("lane") and row.get("doc", "").strip(), name
         params = [p["name"] for p in row["params"]]
         assert len(params) == len(set(params)) and "copy" in params, name
@@ -94,7 +95,7 @@ def test_the_table_is_well_formed():
         flags = [bool(p.get("pos")) for p in row["params"]]
         assert flags == sorted(flags, reverse=True), name
         for p in row["params"]:
-            assert p.get("rule") is None or p["rule"] in mla._RULE_FUNCTIONS, (name, p["name"])
+            assert p.get("rule") is None or p["rule"] in mla.TABLE["rules"], (name, p["name"])
         for output in row["outputs"]:
             assert output["slot"] in ("obsm", "varm", "obsp", "obs", "var", "uns", "X"), name
             assert output["value"][0] in packers, (name, output["value"])
@@ -103,6 +104,10 @@ def test_the_table_is_well_formed():
                 # `_` field its source sets (gr.spatial_autocorr's `_uns_key`, anndata.py `_autocorr_inputs`)
                 fields = {f for _, f, _, _ in string.Formatter().parse(template) if f and not f.startswith("_")}
                 assert fields <= set(params), (name, template)
+    # and the other way round, as for the packers: every source and rule the table describes is one a row uses (the
+    # old test's sets were the front-end's own functions, none unused; the table's sections are their successors)
+    assert {row["source"] for row in ROWS} == set(mla.TABLE["sources"])
+    assert {p["rule"] for row in ROWS for p in row["params"] if p.get("rule")} == set(mla.TABLE["rules"])
 
 
 def test_only_live_rows_are_exposed():
@@ -186,6 +191,17 @@ def test_highly_variable_genes_writes_a_bool_column_and_the_statistics():
     assert same(adata.var["variances_norm"].to_numpy(), direct.variances_norm_)
     assert adata.uns["hvg"] == {"flavor": "seurat_v3"}
     assert adata.X.shape == (200, 40)
+
+
+def test_highly_variable_genes_default_flavor_writes_only_its_statistics():
+    # 'seurat' without batches: the statistics it makes, and no column for the ones it does not (answered empty)
+    adata = D.counts()
+    mla.pp.log1p(adata)
+    mla.pp.highly_variable_genes(adata, n_top_genes=10)
+    direct = mojolearn.HighlyVariableGenes(n_top_genes=10).fit(adata.X)
+    assert same(adata.var["highly_variable"].to_numpy().astype(np.int32), direct.highly_variable_)
+    assert same(adata.var["dispersions_norm"].to_numpy(), direct.dispersions_norm_)
+    assert "highly_variable_nbatches" not in adata.var
 
 
 def test_highly_variable_genes_per_batch():

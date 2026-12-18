@@ -1181,6 +1181,28 @@ test_that("a sparse X from the Matrix package reaches the core by its descriptor
   expect_true(has(last_x(), "layout=sparse", "rows=3", "nnz=3", "counts=5,3,4"), info = last_x())
 })
 
+test_that("transform and fit_transform of a sparse X send no dst and a RESULT and answer a sparse matrix", {
+  # (lane w481: fit_transform of a sparse X sized a dense dst, which the core refuses for an output that keeps X's
+  # structure; it is one fit call with the fit output, no dst and a RESULT, as transform is; the stand-in answers its
+  # canned group "sparse_same")
+  needs("Matrix")
+  x <- Matrix::sparseMatrix(i = c(1, 1, 2), j = c(1, 3, 2), x = c(1, 2, 3), dims = c(2, 3), repr = "R")
+  want <- matrix(c(0.5, 0, 0, 2.5, 1.5, 0), 2)
+  m <- log1p_transformer()
+  out <- fit_transform(m, x)
+  rec <- stub_call("stub.last")$call
+  expect_true(startsWith(rec, "member op=3\n"), info = rec)
+  expect_identical(record_line(rec, "out"), "out dst=0 result=1")
+  expect_true(methods::is(out, "sparseMatrix"))
+  expect_equal(unname(as.matrix(out)), want)
+  fitted <- attr(out, "model")
+  out2 <- transform(fitted, x)
+  rec <- stub_call("stub.last")$call
+  expect_true(startsWith(rec, "member op=9\n"), info = rec)
+  expect_identical(record_line(rec, "out"), "out dst=0 result=1")
+  expect_equal(unname(as.matrix(out2)), want)
+})
+
 test_that("a plain fitted attribute is read by name in the core's presented form and stored dtype, R adding nothing", {
   # (the stub answers the canned group "attributes" of src/capi/tests/stand_in/canned.json for a fitted state; a
   # position attribute's base 1 is the core's, from the state's index base, so over the stub the canned 0 and 1 come

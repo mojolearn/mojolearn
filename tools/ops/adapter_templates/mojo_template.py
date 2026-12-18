@@ -2582,12 +2582,31 @@ def render(manifest, conformance, function_conformance=None):
                 # lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a SparseInput X answered in CSR form (its
                 # RESULT fields data / indices / indptr / shape; indices absent: X's own structure)
                 name = method_ident(m)
+                if m["op"] == "FIT" and m.get("fit_output") is not None:
+                    # lane w481: a fit method's sparse answer is ONE fit with its fit output in the flags' query
+                    # field, no dst and a RESULT (Member.fit_result: the core's sparse RESULT fit); was call_result of
+                    # op FIT with no query, a plain fit that answered nothing
+                    call = ("self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_%s, "
+                            "List[String](), List[SchemaValue]())" % m["fit_output"])
+                else:
+                    call = ("self.member.call_result(%s, %d, x.matrix(), MemberMatrix(), MemberMatrix(), "
+                            "List[String](), List[SchemaValue]())" % (
+                                op_word(m), m["query"] if m.get("query") is not None else -1))
                 out += ["", "    def %s_sparse(mut self, x: SparseInput) raises -> CSRAnswer:" % name,
                         '        """`%s` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / '
                         'shape where the core gives them; none: X\'s own structure)."""' % name,
-                        "        return CSRAnswer(self.member.call_result(%s, %d, x.matrix(), MemberMatrix(), "
-                        "MemberMatrix(), List[String](), List[SchemaValue]()))" % (
-                            op_word(m), m["query"] if m.get("query") is not None else -1)]
+                        "        return CSRAnswer(%s)" % call]
+                if (m["op"] == "FIT" and m.get("fit_output") is not None
+                        and any(i["name"] == "y" for i in m["inputs"])):
+                    # audit w481a: the fit's y, as the dense fit_transform's labels form takes it (HighlyVariableGenes'
+                    # batch labels; the core routes it as given); the form above drops it
+                    out += ["", "    def %s_sparse(mut self, x: SparseInput, y: List[Float64]) raises -> CSRAnswer:"
+                            % name,
+                            '        """`%s` of a sparse X and its y (numeric labels, one a row): the answer in CSR '
+                            'form."""' % name,
+                            "        return CSRAnswer(self.member.fit_result(x.matrix(), labels_matrix(y, "
+                            "Int(x.words[1]), \"y\"), MemberMatrix(), MEMBER_OP_%s, List[String](), "
+                            "List[SchemaValue]()))" % m["fit_output"]]
         for a in e["offered_attributes"]:
             if a["compose_given"]:
                 # ABI 11 (seqss SN6): Python's composed object (monitor_) as a struct of its reads

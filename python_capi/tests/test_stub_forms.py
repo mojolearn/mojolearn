@@ -1774,6 +1774,95 @@ def test_sparse_x_is_one_descriptor_by_pointer():
     assert "layout=sparse format=csr rows=2 cols=3 nnz=3" in line(call("stub.last"), "array X")
 
 
+class _CSRClass(_FakeCSR):
+    """A sparse class that is built from its parts, as scipy.sparse.csr_matrix((data, indices, indptr), shape=...)."""
+
+    def __init__(self, parts=None, shape=None):
+        super().__init__()
+        if parts is not None:
+            self.data, self.indices, self.indptr = parts
+            self.shape = shape
+            self.nnz = len(self.data)
+
+
+def test_transform_and_fit_transform_of_a_sparse_x_send_no_dst_and_answer_the_sparse_container():
+    # (lane w481: fit_transform of a sparse X sent a dense dst, which the core refuses for an output that keeps X's
+    # structure; it is now the one fit call transform's form is: op FIT with the fit output, no dst, a RESULT, read as
+    # X's own sparse class)
+    s = _CSRClass()
+    model = ml.Log1pTransformer()
+    for answer, op in ((lambda: model.fit_transform(s), rt.OP_FIT), (lambda: model.transform(s), rt.OP_TRANSFORM)):
+        got = answer()
+        rec = last_call()
+        assert rec.startswith("member op=%d" % op), rec
+        assert "layout=sparse format=csr rows=2 cols=3 nnz=3" in line(rec, "array X")
+        assert line(rec, "out") == "out dst=0 result=1", rec
+        assert type(got) is _CSRClass and got.shape == (2, 3)
+        assert np.asarray(got.data).tolist() == [0.5, 1.5, 2.5]
+        assert np.asarray(got.indices).tolist() == [0, 2, 1] and np.asarray(got.indptr).tolist() == [0, 2, 3]
+        # (audit w481a: fitted by the fit itself, checked before transform runs)
+        assert op != rt.OP_FIT or model.__dict__["_fitted"]
+
+
+def test_a_fit_given_keyword_arrays_sends_x_none_as_no_x():
+    # (lane w481, w480 cause I: UMAP.fit(None, graph=...) lays out a stored graph; X None was read as an object and
+    # refused here, where every other fit sends no X and the core decides)
+    ml.UMAP().fit(None, graph=_FakeCSR())
+    rec = last_call()
+    assert rec.startswith("member op=%d" % rt.OP_FIT) and "array X " not in rec, rec
+    assert "layout=sparse" in line(rec, "array graph"), rec
+
+
+def test_an_unweighted_graph_tuple_is_a_pattern_descriptor():
+    # (lane w481, w480 cause G: Louvain / Leiden / PageRank's fit((indptr, indices, n)): the CSR descriptor with NULL data)
+    indptr, indices = np.asarray([0, 2, 3, 3], dtype=np.int64), np.asarray([1, 2, 0], dtype=np.int64)
+    found = rt._x_in((indptr, indices, 3))
+    d = found.keep[0]
+    assert found.dtype == rt.LAYOUT_SPARSE and (found.rows, found.cols) == (3, 3) and not found.copied
+    assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 3, 3, 3) and not d.data
+    assert d.flags == rt.SPARSE_STRIDED_PARTS
+    assert rt._x_in((1.0, 2.0, 3)).dtype != rt.LAYOUT_SPARSE  # (numbers: a row, as before)
+    # (audit w481a: the two index arrays are held with the descriptor for the call; any scalar item keeps a row)
+    assert found.keep[-1][0] is indptr and found.keep[-1][1] is indices
+    assert rt._x_in((True, False, 3)).dtype != rt.LAYOUT_SPARSE
+
+
+def test_library_of_reads_a_module_subclass_without_its_hook_and_caches_no_replaced_answer():
+    # (audit w481a: a library module held in sys.modules as a module SUBCLASS (a lazy or wrapper module) is read through
+    # the module type's own slot, its __getattribute__ never run; one that does not hold the class is undecided and not
+    # cached, so the class is recognised once its own module is back)
+    import sys
+    import types
+    calls = []
+
+    class Wrapper(types.ModuleType):
+        def __getattribute__(self, name):
+            calls.append(name)
+            raise AssertionError("module subclass hook executed")
+
+    name = "torch._audit_w481a_module"
+    cls = type("Holder", (), {"__module__": name})
+    wrapper = Wrapper(name)
+    rt._MODULE_DICT(wrapper)["Holder"] = cls
+    sys.modules[name] = Wrapper(name)  # (a replaced namespace: holds no Holder)
+    try:
+        assert rt._library_of(cls) is None and cls not in rt._LIBRARY_OF
+        sys.modules[name] = wrapper
+        assert rt._library_of(cls) == "torch" and rt._LIBRARY_OF[cls] == "torch"
+    finally:
+        sys.modules.pop(name, None)
+        rt._LIBRARY_OF.pop(cls, None)
+    assert calls == [], calls
+
+
+def test_a_programs_run_takes_its_inputs_in_order_or_by_name_and_answers_one_array_or_a_tuple():
+    # (lane w481, from w482: the docs call program.run(images) and read one array; the slot's two words, made once)
+    from mojolearn_capi import _generated_estimators as g
+    assert g._M_ImportedProgram_run.inputs_either and g._M_ImportedProgram_run.one_or_tuple
+    assert g._M_ImportedProgram_run_torch.one_or_tuple and not g._M_ImportedProgram_run_torch.inputs_either
+    assert not g._M_ImportedProgram_decode.one_or_tuple  # (several outputs: a tuple of them, its outputs a list)
+
+
 def test_out_is_the_callers_buffer():
     out = np.empty((2, 3), dtype=np.float32)
     addr, rank, shape, code = rt._out_buffer(out, "out")

@@ -124,6 +124,9 @@
      "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
     {"name": "fit_transform", "class": "KernelPCA", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
      "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"doc": "A FIT OUTPUT THAT KEEPS A SPARSE X'S FORM (lane w481: C60 \"output\" \"same\"): Log1pTransformer's fit_transform, op FIT with a query word as the manifolds'; a sparse X asked with no dst and a RESULT answers the canned group \"sparse_same\" (stand_in.mojo mojolearn_member_call_named), as its transform (the generic row) does",
+     "name": "fit_transform", "class": "Log1pTransformer", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "cols", "call_dtype": "F32"},
     {"doc": "Isomap's scalar method: its canned number in *value",
      "name": "reconstruction_error", "class": "Isomap", "op": "MOJOLEARN_OP_SCORE", "query": 3016,
      "output": "MOJOLEARN_OUTPUT_SCALAR", "answer": "scalar", "scalar": 0.25},
@@ -369,6 +372,12 @@
     "kneighbors": [
       {"name": "distances", "dtype": "F32", "shape": [2, 2], "values": [0.5, 1.5, 2.5, 3.5]},
       {"name": "indices", "dtype": "I64", "shape": [2, 2], "values": [0, 1, 2, 3]}
+    ],
+    "sparse_same": [
+      {"name": "data", "dtype": "F32", "shape": [3], "values": [0.5, 1.5, 2.5]},
+      {"name": "indices", "dtype": "I64", "shape": [3], "values": [0, 2, 1]},
+      {"name": "indptr", "dtype": "I64", "shape": [3], "values": [0, 2, 3]},
+      {"name": "shape", "dtype": "I64", "shape": [2], "values": [2, 3]}
     ],
     "sparse_default": [
       {"name": ".data", "dtype": "F64", "shape": [3], "values": [1, 2, 3]},

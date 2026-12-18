@@ -159,15 +159,36 @@ if command -v timeout > /dev/null; then TO="timeout -k 30 $TIMEOUT"; elif comman
 
 # ---- 2. the units ----------------------------------------------------------------------------------------------------
 have() { command -v "$1" > /dev/null 2>&1; }
-# the Python with numpy and pytest, found the way tools/run_tool_tests.sh finds it: MOJOLEARN_TEST_PY, else the pixi
-# `test` environment of this checkout or of the main checkout this worktree belongs to, else python3
+# the Python with every package the Python forms test imports (FORMS_PY_IMPORTS: numpy and pytest, and the data-frame,
+# Arrow, PyTorch and scikit-learn lines of python_capi/tests/test_stub_forms.py, which are red, never skipped, without
+# them), found the way tools/run_tool_tests.sh finds it: MOJOLEARN_TEST_PY, else the pixi `test` environment of this
+# checkout or of the main checkout this worktree belongs to (pixi.toml [feature.test] has them all), else python3 (on
+# the free runner, .github/workflows/light-checks.yml installs tools/ops/adapter_forms_requirements.txt into it).
+# (lane w483: was `import numpy, pytest` only, so a python3 with those two was taken before the pixi `test`
+# environment that had the rest.) One probe per candidate, once per run.
+# (audit w483a) Where no Python has them all and there is no pixi, the unit FAILS, naming the interpreter it tried and
+# each package it lacks: never a skip (ADAPTER_FORMS_SKIP_RED=0 would make a skip only named) and never a partial run
+# whose red is nine import errors among the passes. A MOJOLEARN_TEST_PY the caller names is probed the same way and
+# fails the same way (it is the caller's choice, so nothing else is tried in its place).
+FORMS_PY_IMPORTS="numpy, pytest, pandas, pyarrow, polars, torch, sklearn"
 forms_py() {
     local main c
-    for c in ${MOJOLEARN_TEST_PY:+"$MOJOLEARN_TEST_PY"}; do echo "$c"; return; done
+    if [ -n "${MOJOLEARN_TEST_PY:-}" ]; then
+        if "$MOJOLEARN_TEST_PY" -c "import $FORMS_PY_IMPORTS" > /dev/null 2>&1; then echo "$MOJOLEARN_TEST_PY"; fi
+        return
+    fi
     main=$(cd "$(git rev-parse --git-common-dir 2> /dev/null || echo .git)/.." 2> /dev/null && pwd)
     for c in "$TREE/.pixi/envs/test/bin/python" "${main:-$TREE}/.pixi/envs/test/bin/python" "$(command -v python3)"; do
-        if [ -x "$c" ] && "$c" -c 'import numpy, pytest' > /dev/null 2>&1; then echo "$c"; return; fi
+        if [ -x "$c" ] && "$c" -c "import $FORMS_PY_IMPORTS" > /dev/null 2>&1; then echo "$c"; return; fi
     done
+}
+# the packages of FORMS_PY_IMPORTS that interpreter $1 cannot import (one probe each; only on the failing path)
+forms_py_missing() {
+    local m out=""
+    for m in ${FORMS_PY_IMPORTS//,/}; do
+        "$1" -c "import $m" > /dev/null 2>&1 || out="$out $m"
+    done
+    echo "${out# }"
 }
 # one unit's command, or "SKIP <why>" when its toolchain is absent
 unit_cmd() {
@@ -177,16 +198,25 @@ unit_cmd() {
             # environment (the tools unit installs it, beside or never), so this read "skipped: no Python with numpy
             # and pytest" while pixi was there. Without an installed one, the pixi `test` environment through pixi
             # itself, as tools/ops/adapter_tests_job.sh's python unit runs it (`pixi run -e test`; pixi installs the
-            # locked environment first); a skip only where there is no pixi either
-            local py
+            # locked environment first); where there is no pixi either, the unit fails naming what is missing (audit
+            # w483a: was a skip)
+            local py why py3
+            local install="install them: pixi install -e test, or pip install -r tools/ops/adapter_forms_requirements.txt"
             py=$(forms_py)
-            if [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; then
+            if [ -n "$py" ]; then  # (forms_py probed it for every package)
                 echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
+                return
+            elif [ -n "${MOJOLEARN_TEST_PY:-}" ]; then
+                why="MOJOLEARN_TEST_PY=$MOJOLEARN_TEST_PY cannot import: $(forms_py_missing "$MOJOLEARN_TEST_PY")"
             elif have pixi && [ -f pixi.toml ]; then
                 echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
+                return
             else
-                echo "SKIP no Python with numpy and pytest and no pixi (pixi install -e test, or set MOJOLEARN_TEST_PY)"
-            fi ;;
+                py3=$(command -v python3 || true)
+                why="no Python imports all of $FORMS_PY_IMPORTS and there is no pixi (python3: ${py3:-absent}${py3:+, which cannot import: $(forms_py_missing "$py3")})"
+            fi
+            # (audit w483a: was a run of a python3 with numpy and pytest only, red at nine imports, else a SKIP)
+            echo "echo 'FAILED python forms: $why; $install' >&2; exit 1" ;;
         go)
             have go || { echo "SKIP no go"; return; }
             # (every test of the package: the forms tests, the generated typed entries and the runtime's own tests that

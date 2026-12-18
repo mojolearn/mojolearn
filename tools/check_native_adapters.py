@@ -50,7 +50,7 @@ def main():
         report["torch"] = torch.__version__
         report["hip"] = torch.version.hip
         report["device"] = args.device
-        import mojolearn_capi as mojolearn
+        import mojolearn  # the installed name (mojolearn_capi is the source tree's name only; lane w483)
         report["mojolearn"] = getattr(mojolearn, "__version__", None)
         device = torch.device(args.device)
         if device.type == "cuda":
@@ -79,30 +79,37 @@ def main():
                     continue
                 raise AssertionError(f"torch.ops.mojolearn.{name} is registered again: it was removed "
                                      "(docs/TOMBSTONES.md) and must not come back")
-            # The shipped adapter (mojolearn_capi) has no adapters.torch module at all, which is what this asks.
+            # The installed package's mojolearn.adapters.torch refuses by name, naming the replacement (lane w482,
+            # 2026-12-17: was `import mojolearn_capi.adapters.torch`, the source tree's name, whose ModuleNotFoundError
+            # on the installed package passed this check without reaching the module).
             try:
-                import mojolearn_capi.adapters.torch  # noqa: F401
-            except ImportError:
-                pass
+                import mojolearn.adapters.torch  # noqa: F401
+            except ImportError as error:
+                assert error.name == "mojolearn.adapters.torch" and "Sequential" in str(error), \
+                    "mojolearn.adapters.torch did not refuse by name with the replacement: %r" % (error,)
             else:
-                raise AssertionError("mojolearn_capi.adapters.torch imported: the per-operation torch module must not "
+                raise AssertionError("mojolearn.adapters.torch imported: the per-operation torch module must not "
                                      "come back")
         checked("no_registered_operator", no_registered_operator)
 
         import numpy as np
-        from mojolearn_capi import import_model
+        from mojolearn import import_model
 
-        def run_torch_of(program):
-            # The shipped adapter's ImportedProgram.run takes host PyTorch tensors as they are (their detached view, no
-            # copy: python_capi/mojolearn_capi/adapters/torch.py); a device tensor is refused in words by the runtime
-            # (the C library takes no caller device pointer yet: lane old-python-core's RESULT). run_torch, when a
-            # later adapter serves it, is preferred. run takes the inputs by name (a dict); the names are the
-            # program's `inputs` records ([name, shape, dtype]), read once here, outside every call.
-            fn = getattr(program, "run_torch", None)
-            if fn is not None:
-                return fn
-            names = [record[0] for record in program.inputs]
-            return lambda *xs: program.run(dict(zip(names, xs)))
+        def outputs(answer):
+            # run_torch and run answer one array for a one-output model, else a tuple (lane w481, as eager PyTorch and
+            # the docs' `y = program.run(x)`); a list is never their answer
+            assert not isinstance(answer, list), "a program's run answered a list: %r" % (type(answer),)
+            return answer if isinstance(answer, tuple) else (answer,)
+
+        def run_host(program, x):
+            # ImportedProgram.run as the docs call it, the one input as a bare array (audit w481a); the same inputs by
+            # name (a dict of the exported input names: INPUT, below) must answer the same words
+            bare = outputs(program.run(x))
+            named = outputs(program.run({INPUT: x}))
+            assert len(bare) == len(named), (len(bare), len(named))
+            for k, (b, n) in enumerate(zip(bare, named)):
+                same_bits(b, n, "run output %d: a bare array vs by name" % k)
+            return bare
 
         def words(t):
             # Test oracle/inspection only: the raw 32-bit words of a result.
@@ -134,11 +141,13 @@ def main():
             "two_outputs": (TwoHeads(), (10, 6)),
         }
 
+        INPUT = "input"  # the one input name every exported model of this check is given
+
         def export_artifact(name, net, x):
             # Test fixture preparation, outside all product operations.
             artifact = out / (name + ".onnx")
             torch.onnx.export(net, (x,), str(artifact), opset_version=17,
-                              input_names=["input"], dynamo=False)
+                              input_names=[INPUT], dynamo=False)
             return artifact
 
         def whole_model(name, net, shape):
@@ -146,16 +155,18 @@ def main():
             x = torch.from_numpy(rng.standard_normal(shape, dtype=np.float32)).to(device)
             artifact = export_artifact(name, net, x)
             imported = import_model(str(artifact))
-            compiled = run_torch_of(imported)
+            # (lane w482: run_torch is always served; the fallback to run for an adapter without it is gone)
+            compiled = imported.run_torch
             with torch.no_grad():
-                got = compiled(x)
-                eager = net(x)
-                again = compiled(x)
-            got = got if isinstance(got, tuple) else (got,)
-            eager = eager if isinstance(eager, tuple) else (eager,)
-            again = again if isinstance(again, tuple) else (again,)
-            direct = imported.run(x.detach().cpu().numpy())
-            direct = direct if isinstance(direct, tuple) else (direct,)
+                answer = compiled(x)
+                eager = outputs(net(x))
+                again = outputs(compiled(x))
+            # run_torch's contract: one tensor for a one-output model, else a tuple of tensors (as eager PyTorch)
+            assert isinstance(answer, (torch.Tensor, tuple)), f"{name}: run_torch answered {type(answer).__name__}"
+            got = outputs(answer)
+            for k, g in enumerate(got):
+                assert isinstance(g, torch.Tensor), f"{name} output {k}: run_torch answered {type(g).__name__}"
+            direct = run_host(imported, x.detach().cpu().numpy())
             assert len(got) == len(eager) == len(direct), (len(got), len(eager), len(direct))
             for k, (g, e, d, r) in enumerate(zip(got, eager, direct, again)):
                 assert g.device == x.device, f"output {k} on {g.device}, input on {x.device}"
@@ -171,15 +182,13 @@ def main():
             with torch.no_grad():
                 first = next(net.parameters())
                 first.mul_(0.5)
-                unchanged = compiled(x)
-            unchanged = unchanged if isinstance(unchanged, tuple) else (unchanged,)
+                unchanged = outputs(compiled(x))
             for k, (u, g) in enumerate(zip(unchanged, got)):
                 same_bits(u, g, f"{name} output {k}: retained artifact snapshot")
             updated = import_model(str(export_artifact(name + "-updated", net, x)))
-            changed = run_torch_of(updated)(x)
-            changed = changed if isinstance(changed, tuple) else (changed,)
-            fresh = updated.run(x.detach().cpu().numpy())
-            fresh = fresh if isinstance(fresh, tuple) else (fresh,)
+            changed = outputs(updated.run_torch(x))
+            fresh = run_host(updated, x.detach().cpu().numpy())
+            assert len(changed) == len(fresh), (len(changed), len(fresh))
             for k, (c, f) in enumerate(zip(changed, fresh)):
                 same_bits(c, f, f"{name} output {k}: after an in-place weight change")
         for name, (net, shape) in models.items():
@@ -205,7 +214,7 @@ def main():
         def negative_control():
             net = torch.nn.Sequential(torch.nn.Linear(3, 4), torch.nn.ReLU()).eval()
             x = torch.from_numpy(rng.standard_normal((4, 3), dtype=np.float32))
-            direct = import_model(str(export_artifact("negative-control", net, x))).run(x.numpy())
+            direct = run_host(import_model(str(export_artifact("negative-control", net, x))), x.numpy())[0]
             changed = np.array(direct, copy=True)
             changed.view(np.uint32).flat[0] ^= 1
             try:

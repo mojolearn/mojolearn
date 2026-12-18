@@ -409,6 +409,41 @@ class AdaptersStep(unittest.TestCase):
             "STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,test-deps,tests,adapters}"), 2)
         self.assertIn("STEPS=${STEPS:-install,imports,units-load,fast,check-model,test-deps,tests}", text)
 
+    def test_the_core_verify_column_runs_in_the_venvs_interpreter(self):
+        # lane w483: the column's catalog step builds its check input with numpy (tools/ops/core_verify_catalog.py);
+        # in the runner's python3 it answered "No module named 'numpy'" (catalog_rc=1 under a VERIFIED verify). The
+        # venv is where the install step put numpy.
+        text = SMOKE_SH.read_text()
+        block = text[text.index("if want core-verify; then"):text.index("if want verify; then")]
+        self.assertIn('PYTHON="$VPY"', block)
+        self.assertNotIn('PYTHON="$PY"', block)
+        self.assertIn("$INSTALL_SET numpy", text)
+
+    def test_the_runner_has_its_own_slow_budget_and_pypi_before_publication_is_not_a_failure(self):
+        # lane w483: the hosted runner's per-lane budget is its own (the CPU column's 2000 ms x its measured 2.25), and
+        # a version PyPI does not have yet (404) is not a failed install (the default-scorer probe step ended red)
+        wf = (ROOT / ".github" / "workflows" / "verify-smoke.yml").read_text()
+        self.assertIn('SLOW_MS: "4500"', wf)
+        probe = wf[wf.index("- name: Default-scorer probe"):wf.index("- name: The smoke")]
+        self.assertIn('"https://pypi.org/pypi/mojolearn/$ver/json"', probe)
+        self.assertLess(probe.index('if [ "$code" = 404 ]'), probe.index('"mojolearn==$ver"'))
+        self.assertIn("pypi_rc=1", probe)
+        self.assertTrue(probe.rstrip().endswith('exit "$pypi_rc"'))
+        self.assertIn('grep -i mojolearn || true', probe)
+
+    def test_a_red_probe_or_smoke_ends_the_run_red_and_the_smoke_still_runs(self):
+        # audit w483a: under `continue-on-error: true` the probe step's red (a published version that fails to install)
+        # left the run green, so the release's audit step could not see it; the smoke step runs after it unless the
+        # run was cancelled, and keeps going under bash -e to print its verdict, then ends with the smoke's own rc
+        wf = (ROOT / ".github" / "workflows" / "verify-smoke.yml").read_text()
+        probe = wf[wf.index("- name: Default-scorer probe"):wf.index("- name: The smoke")]
+        self.assertNotIn("continue-on-error: true", probe.split("run: |")[0])
+        smoke = wf[wf.index("- name: The smoke"):wf.index("- name: SUMMARY.txt")]
+        self.assertIn("if: ${{ !cancelled() }}", smoke.split("run: |")[0])
+        body = smoke.split("run: |")[1]
+        self.assertIn('2>&1 || rc=$?', body)
+        self.assertTrue(body.rstrip().endswith('exit "$rc"'))
+
     def test_the_public_verify_command_runs_from_the_installed_package(self):
         # audit reuse-probe (2026-12-11): the verify step runs `python -m mojolearn verify` of the INSTALLED package
         # (the venv's python -I, no library directory from the environment) and its tamper test, and holds it to
