@@ -830,19 +830,30 @@ class Release:
         lib = Path(libs) / ("lib%s.dylib" % CC.library("metal"))
         if not lib.is_file():
             raise Failed("%s is missing" % lib)
-        # the column verifies the bytes the macOS wheel ships: the library in the wheel is these bytes
+        # the column verifies the bytes the macOS wheel SHIPS (2026-12-18: the pack strips and re-signs each Apple
+        # library, capi_wheel.py `strip -x` + codesign, so the shipped bytes are not --macos-libs' and comparing the two
+        # sha256 failed every release): the macOS wheel's mojolearn/lib is unpacked as a column runs it, each library
+        # checked against columns.json by the unpack (tools/release_core_columns.py unpack, as the Linux gates do), and
+        # the column runs over THAT directory. The keys beside --macos-libs are bound to the unstripped bytes, so
+        # nothing is taken from a prior record here: every unit of the Apple column runs (minutes).
+        shipped_lib = out / "shipped-lib"
+        if shipped_lib.exists():
+            shutil.rmtree(shipped_lib)
+        run([PY, "tools/release_core_columns.py", "unpack", "--wheels", self.dist("macos"), "--out", shipped_lib],
+            self.rel / "logs" / "smoke-macos-unpack.log")
         shipped = self.library_sha(CC.library("metal"))
-        if shipped and sha256(lib) != shipped:
-            raise Failed("%s is not the Metal library the macOS wheel ships (sha256 %s, columns.json %s)" % (
-                lib, sha256(lib)[:12], shipped[:12]))
+        got = shipped_lib / lib.name
+        if not got.is_file() or (shipped and sha256(got) != shipped):
+            raise Failed("%s is not the Metal library the macOS wheel's columns.json names (%s)" % (
+                got, (shipped or "no entry")[:12]))
+        libs = str(shipped_lib)
         # THE APPLE COLUMN: the core verify of every lane, its tamper test and the per-lane budget, under the Metal
         # lock (one Metal job on this Mac at a time; the core verify spreads its lanes over the cores itself)
         column = out / "core-verify-metal"
         # CHANGED ONLY (lane changed-only, 2026-12-10): the priors are this Mac's records of the Apple column and the
         # last recorded release's (tools/release_changed.py: a unit is taken only when the keys beside --macos-libs are
         # bound to these bytes and its bytes and key are a passed prior's); --record-all passes none
-        priors = [] if self.record_all else CHANGED.prior_records("metal")
-        reuse = [a for p in priors for a in ("--reuse-unchanged", str(p))]
+        reuse = []   # (2026-12-18) the shipped bytes carry no keys: no unit is taken from a prior record
         rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
                   "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, *reuse, column],
                  self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False)

@@ -1,9 +1,9 @@
 INSTALL_CHECK from the release's wheels (pip --no-index --find-links dist), numpy from PyPI
 
 [notice] A new release of pip is available: 26.2.2 -> 26.3.1
-[notice] To update, run: /tmp/mojolearn-install-checks.MWHWlc/python/venv/bin/python -m pip install --upgrade pip
+[notice] To update, run: /tmp/mojolearn-install-checks.nsc1RA/python/venv/bin/python -m pip install --upgrade pip
 INSTALL_CHECK report {"bindings": {}, "checkout_root": null, "code_kind": "native", "code_mode": "identical", "cpu_only": true, "default_mode": "identical", "fallbacks": [], "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "harness_source": null, "host_dir": null, "host_families_built": [], "host_paths": {}, "library": "cpu identical", "numeric_mode": "identical", "package_dir": null, "schema_hash": 788968162977289930, "source_commit": null, "vendor": "cpu", "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "version": "0.9.1"}
 INSTALL_CHECK column {"device": "cpu", "library": "mojolearn_core", "numeric_mode": "identical", "vendor": "cpu"}
 INSTALL_CHECK rows 6
 INSTALL_CHECK threads: 4 calls repeated 12 times and run by 4 threads at once, overlapping partial_fit, 4 fitted states on 4 threads
-mojolearn unpack-fast: libmojolearn_core_sm_80_fast.tar.xz -> /tmp/mojolearn-install-checks.MWHWlc/python/venv/lib/python3.13/site-packages/mojolearn/lib
+mojolearn unpack-fast: libmojolearn_core_sm_80_fast.tar.xz -> /tmp/mojolearn-install-checks.nsc1RA/python/venv/lib/python3.13/site-packages/mojolearn/lib

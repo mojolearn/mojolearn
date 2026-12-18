@@ -2,18 +2,21 @@
   "unit": "cluster",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT cluster (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "reports": [
-      "cpc1-0052-c.log"
+      "core-verify.json",
+      "core-verify.json",
+      "core-verify.json",
+      "core-verify.json"
     ],
-    "commit": "43f3d8572ebe27e9833dbe8a510e36ca0c824ff9",
+    "commit": "dfbdf31e36c7ca06ddc962e681cc75ced0f3ad89",
     "library_version": "0.9.1",
-    "column": "cpu identical",
+    "column": "gpu identical (cuda, hip, metal), the gpu_only lanes",
     "schema_hash": 788968162977289930,
-    "new_version": true,
-    "explained": "explained-w48x.txt",
+    "new_version": false,
+    "explained": "",
     "unit": "cluster",
-    "lanes": 253
+    "lanes": 2
   },
   "lanes": {
     "estimator:AdditiveChi2Sampler": "42702f5aebdcca2f7b8000530744cb3518440118de059724a98aaf614b7cc07f",
@@ -103,6 +106,8 @@
     "estimator:identity.hdbscan.membership_vector": "84f13bef6d1b6d1c10d30e8f93c744722078a93cf9cb41cba987a6d82aea0f22",
     "estimator:identity.ivf-extend": "99a4ad7623662a5e583ee444696044498f599561f2f829c3917266e75224cb4e",
     "estimator:identity.ivf-filter": "0ba1bc4a72c36c4ef8dd0ea64bcf6b74c49b90041ebbe447a6927e4b5decb7a4",
+    "estimator:identity.ivf-short-fill.euclidean": "e04f435a77f19cea1a19460d87b46d001a120dc888ef10bb46c17ae64e178000",
+    "estimator:identity.ivf-short-fill.sq": "ef38b1ce40866493bc91df7c6ba82e86a046bd0382f04b152a786269c7e4811c",
     "estimator:identity.kde": "42a042732412fc25a90078ae43329993c95d04b812ca2a436e835863ba4d20f4",
     "estimator:identity.kde-cosine-minkowski": "02872baba8400283ee1ea044b5700e493976bc15f63ae6bd33f84b3073c02fd2",
     "estimator:identity.kde-epanechnikov-l1": "2ed56f9c2348c047b813ef774009bfa0ca53c0d6818239b3cf4825662ef3ec46",

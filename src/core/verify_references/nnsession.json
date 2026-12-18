@@ -2,18 +2,21 @@
   "unit": "nnsession",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT nnsession (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "reports": [
-      "cpc1-0052-c.log"
+      "core-verify.json",
+      "core-verify.json",
+      "core-verify.json",
+      "core-verify.json"
     ],
-    "commit": "43f3d8572ebe27e9833dbe8a510e36ca0c824ff9",
+    "commit": "dfbdf31e36c7ca06ddc962e681cc75ced0f3ad89",
     "library_version": "0.9.1",
-    "column": "cpu identical",
+    "column": "gpu identical (cuda, hip, metal), the gpu_only lanes",
     "schema_hash": 788968162977289930,
-    "new_version": true,
-    "explained": "explained-w48x.txt",
+    "new_version": false,
+    "explained": "",
     "unit": "nnsession",
-    "lanes": 487
+    "lanes": 1
   },
   "lanes": {
     "estimator:Adafactor": "df6fc2ca7592b550de7deab745cc20cabebffadbe0ca97a499872251a5f0f7cc",
@@ -62,6 +65,7 @@
     "estimator:distributed.checkpoint_saved": "0006f3f1da0089733f4cf10c3ce57da4044c4012009abdd9b49d14f5828b1cdd",
     "estimator:distributed.midepoch_resume": "90de1a789823badb8347e4859a290cc837892dfd221896f6558f55d6f129caa8",
     "estimator:distributed.optimizer_host": "55e802063a2793bfd5215011c2cfe087f629561c175a539581522b3724037fd6",
+    "estimator:distributed.optimizer_resident": "55e802063a2793bfd5215011c2cfe087f629561c175a539581522b3724037fd6",
     "estimator:distributed.program_array": "30bc08289601097a13560aaf13179744a96f0e306ef31fc0b9f59009ca4a9625",
     "estimator:distributed.program_array_period": "30bc08289601097a13560aaf13179744a96f0e306ef31fc0b9f59009ca4a9625",
     "estimator:distributed.session_custom": "d5e6068067214830c8f2dc33b359db497051c2b5172eb4a2410926e2cf5bdcce",

@@ -2,18 +2,21 @@
   "unit": "lmbyte",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT lmbyte (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "reports": [
-      "cpc1-0052-c.log"
+      "core-verify.json",
+      "core-verify.json",
+      "core-verify.json",
+      "core-verify.json"
     ],
-    "commit": "43f3d8572ebe27e9833dbe8a510e36ca0c824ff9",
+    "commit": "dfbdf31e36c7ca06ddc962e681cc75ced0f3ad89",
     "library_version": "0.9.1",
-    "column": "cpu identical",
+    "column": "gpu identical (cuda, hip, metal), the gpu_only lanes",
     "schema_hash": 788968162977289930,
-    "new_version": true,
-    "explained": "explained-w48x.txt",
+    "new_version": false,
+    "explained": "",
     "unit": "lmbyte",
-    "lanes": 30
+    "lanes": 1
   },
   "lanes": {
     "estimator:ByteLanguageModelConfig": "1712f887c2bd3660b8e17868b97519e1bc7df8f0ffb3412073a3f15cc00038e7",
@@ -21,6 +24,7 @@
     "estimator:LanguageModelInference": "d9d602cf951f7b0a862c1df957a4ae74a153135681cf53c676ac95fb61e40630",
     "estimator:LanguageModelTrainer": "a3ce090a4bf4d5713da2342eca851d529eba42967c44c0a60a1bf5cc700c1672",
     "estimator:SmallByteLanguageModelTrainer": "5b105edb9de7b06525410d0224fe2cbf8d53fbfdcc0fe26f7754ced93e429d42",
+    "estimator:cross_vendor.trainer_state_hash.replica": "abd25c04f6e72d9e620efb80ffb05125db3b404008d6609b1ea99b23529d6b18",
     "estimator:identity.byte-lm-host-infer-loss": "7f5e9feb5810f5bd1a17fbb6dd07c1583d00c1610184ae9c42b6504c302d089e",
     "estimator:identity.byte-lm-host-infer-threaded.logits": "df12c5efe918bdb50454237ff2fa0942a1dfe30af575c5aab26fd6f830a2257f",
     "estimator:identity.byte-lm-host-infer-threaded.loss-bits": "c900a88143691da5b2564cd38ae4b1709273c78e59a5ad3e7d9c1237ded5906a",

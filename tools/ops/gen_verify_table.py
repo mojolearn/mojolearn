@@ -59,6 +59,13 @@ file does not name is a suspected regression and refuses the whole record, so an
 recorded as a reference.
 A lane that was REFUSED or NOT_ON_COLUMN records nothing (it stays OWED; listed). Never edit
 core/verify_references.json by hand.
+GPU-ONLY LANES (2026-12-18, the 0.9.1 release: 58 lanes whose kernels exist on a GPU only are NOT_ON_COLUMN on the CPU
+column, so no CPU report can ever record them; every GPU column then ended NO REFERENCE and `python -m mojolearn
+verify` on a GPU said so to a user): --record-gpu-only REPORT REPORT [...] records the references of the `gpu_only`
+lanes, and of no other lane, from the `identical` GPU columns of AT LEAST TWO VENDORS that report the same digest for
+every such lane. A lane two columns disagree on, a lane answered WRONG, DIFFERS, REFUSED or UNSTABLE on any column,
+or any other lane of those reports that is not MATCHED refuses the whole record: a cross-vendor disagreement is a bug
+to fix in code, never a reference. The CPU column is still recorded first, from the CPU report, for every lane it runs.
 
 TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the split C library):
   core/verify_table.mojo         the FRONT'S INDEX: names, kinds, each lane's table and number in it, its reference,
@@ -3954,6 +3961,62 @@ def record(report_path, references, schema_hash, new_version, explained=None):
     return updated, recorded, left, seen
 
 
+def record_gpu_only(report_paths, references, schema_hash, gpu_only_keys):
+    """The references of the gpu_only lanes from the GPU columns of at least two vendors (module note, GPU-ONLY LANES):
+    (the updated mapping, the keys recorded, the vendors), or TableError."""
+    columns = []
+    for report_path in report_paths:
+        device, vendor, mode, schema, lanes = report_column(report_path)
+        if mode != "1":
+            raise TableError("%s is of a library of mode %s: references are recorded from an identical library "
+                             "(mode 1)" % (report_path, mode))
+        if device == "1":
+            raise TableError("%s is the CPU column: its lanes are recorded with --record; --record-gpu-only takes "
+                             "GPU columns" % report_path)
+        if int(schema) != int(schema_hash):
+            raise TableError("%s is of schema %s, the conformance cases of %s: rebuild and rerun" % (
+                report_path, schema, schema_hash))
+        cells = {}
+        for name, kind, outcome, digest, _expected, answer in lanes:
+            key = ("function:" if kind == "1" else "estimator:") + name
+            outcome = outcome.lower()
+            if key in gpu_only_keys:
+                if outcome not in ("owed", "matched") or answer == "wrong":
+                    raise TableError("%s: gpu_only lane %s is %s (answer %s): nothing is recorded from a column with "
+                                     "a failing gpu_only lane" % (report_path, name, outcome.upper(), answer))
+                if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    raise TableError("%s: lane %s reports digest %r (not 64 lowercase hex digits)" % (
+                        report_path, name, digest))
+                cells[key] = digest
+            elif outcome not in ("matched", "not_on_column", "not-on-column", "not on this column"):
+                raise TableError("%s: lane %s is %s: nothing is recorded from a column that does not otherwise match "
+                                 "its references" % (report_path, name, outcome.upper()))
+        columns.append((str(report_path), vendor, cells))
+    vendors = sorted({v for _p, v, _c in columns})
+    if len(vendors) < 2:
+        raise TableError("--record-gpu-only needs the GPU columns of at least two vendors (given: %s)" % (
+            ", ".join(vendors) or "none"))
+    updated, recorded = dict(references), set()
+    for key in sorted(gpu_only_keys):
+        seen = {c[key] for _p, _v, c in columns if key in c}
+        missing = [p for p, _v, c in columns if key not in c]
+        if missing:
+            raise TableError("gpu_only lane %s is not in %s: every given column must have run it" % (
+                key, ", ".join(missing)))
+        if len(seen) != 1:
+            raise TableError("gpu_only lane %s has %d digests across the given columns (%s): a cross-vendor "
+                             "disagreement is a bug to fix in code, never a reference" % (
+                                 key, len(seen), "; ".join("%s %s" % (v, c[key][:12]) for _p, v, c in columns)))
+        digest = seen.pop()
+        if key in references and references[key] and references[key] != digest:
+            raise TableError("gpu_only lane %s already has the reference %s and the columns report %s: a changed "
+                             "version's bits are recorded with --new-version from the CPU column, or this lane's "
+                             "entry is removed first with its reason" % (key, references[key][:12], digest[:12]))
+        updated[key] = digest
+        recorded.add(key)
+    return updated, recorded, vendors
+
+
 def load_references():
     """THE REFERENCES (lane verify-parts, 2026-12-09): ONE FILE PER UNIT, core/verify_references/<unit>.json (the
     unit's lanes' digests and how they were last recorded), so a record of one unit rewrites that unit's file only and
@@ -4034,6 +4097,9 @@ def main():
     ap.add_argument("--explained", metavar="FILE", default="",
                     help="with --new-version: the differing lanes whose change is explained, one name a line; a "
                          "differing lane it does not name refuses the record")
+    ap.add_argument("--record-gpu-only", nargs="+", default=[], metavar="REPORT",
+                    help="the identical GPU columns' reports of at least two vendors: records the gpu_only lanes' "
+                         "references, and only those, when every column reports the same digest")
     ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
     args = ap.parse_args()
     try:
@@ -4067,6 +4133,17 @@ def main():
             recorded_keys |= keys
             reported |= seen
             left += not_recorded
+        gpu_vendors = []
+        if args.record_gpu_only:
+            if args.record or args.check or args.new_version:
+                print("gen_verify_table: --record-gpu-only is a run of its own (no --record, --check, --new-version)")
+                return 2
+            _f, table_lanes, _r, _u = table_text(conformance, function_conformance, manifest, references)
+            gpu_only_keys = {l["key"] for l in table_lanes if l.get("gpu_only")}
+            references, recorded_keys, gpu_vendors = record_gpu_only(args.record_gpu_only, references,
+                                                                    conformance["schema_hash"], gpu_only_keys)
+            reported = set(recorded_keys)
+            args.record = list(args.record_gpu_only)   # the stamps and the files written, as a record's
         files, lanes, rows, units = table_text(conformance, function_conformance, manifest, references)
         if args.record:
             # ONE STAMP PER RECORD RUN (Andrew, 2026-12-07: the file says what its references were last recorded from),
@@ -4083,7 +4160,9 @@ def main():
                 "date": datetime.date.today().isoformat(), "reports": [Path(r).name for r in args.record],
                 "commit": args.commit or subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
                                                         capture_output=True, text=True).stdout.strip(),
-                "library_version": manifest.get("package_version"), "column": "cpu identical",
+                "library_version": manifest.get("package_version"),
+                "column": ("gpu identical (%s), the gpu_only lanes" % ", ".join(gpu_vendors)) if gpu_vendors
+                          else "cpu identical",
                 "schema_hash": conformance["schema_hash"], "new_version": bool(args.new_version),
                 "explained": Path(args.explained).name if args.explained else ""}
             for u in touched:
