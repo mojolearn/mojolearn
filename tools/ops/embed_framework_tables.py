@@ -27,6 +27,7 @@ Serial by nature: two small JSON files in, one file out (well under a second); n
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -94,7 +95,16 @@ def main(argv=None):
             print("embed_framework_tables: %s differs from the tables" % OUT)
             return 1
         return 0
-    target.write_text(text)
+    # UNCHANGED IS NOT REWRITTEN, A CHANGE IS ONE RENAME (audit w503a, 2026-12-18): the CPU check job runs this from
+    # tools/ops/write_build_sources.sh and again from build-cpu's prepare (tools/ops/native_testsuite.sh) while the fast
+    # check programs (fastchecks-<target>) and the library (lib-cpu) compile against the file; a truncate-and-write of
+    # the same text could be read half written. Same text: nothing is written; other text: a temporary, then os.replace
+    if target.exists() and target.read_text() == text:
+        print("embed_framework_tables: %s unchanged" % OUT)
+        return 0
+    part = target.with_name(target.name + ".part")
+    part.write_text(text)
+    os.replace(part, target)
     print("embed_framework_tables: wrote %s" % OUT)
     return 0
 
