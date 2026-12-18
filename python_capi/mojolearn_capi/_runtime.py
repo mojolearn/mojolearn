@@ -1228,6 +1228,20 @@ def _sparse_in(X, layout, arg="X"):
                data.copied or minor.copied or major.copied, 2)
 
 
+def _pattern_in(X, arg="X"):
+    """Python's unweighted graph (indptr, indices, n) as the CSR descriptor with NULL data: the core's pattern form,
+    every edge weight 1 (core/member_csr_input.mojo `member_csr_admit` `pattern`; a NULL part stays NULL in
+    core/sparse_strided_parts.mojo). Louvain, Leiden and PageRank's fit(A). Lane w481, from w480 (row G). The two
+    parts are described by pointer (`_strided_in`), never copied here; the core refuses a bad part in its words."""
+    indptr, indices, n = X
+    n = int(n)
+    minor = _strided_in(indices, arg + ".indices")
+    major = _strided_in(indptr, arg + ".indptr")
+    d = _Sparse(SPARSE_CSR, n, n, int(len(indices)), None, 0, minor.addr, 0, major.addr, 0,
+                SPARSE_STRIDED_PARTS, 0)
+    return _In(ctypes.addressof(d), n, n, LAYOUT_SPARSE, (d, minor.keep, major.keep, X), minor.copied or major.copied, 2)
+
+
 def _x_in(X, arg="X", xdtype=None):
     """X of a fit or a call: a sparse matrix as its descriptor; THE TABLE X; else its strided descriptor of any rank
     (a rank-3 X: the core reads its steps from the second extent; a CNN's rank-4 images: the core lays them out as n
@@ -1236,6 +1250,11 @@ def _x_in(X, arg="X", xdtype=None):
     descriptor too, never a table: the core admits it by pointer, a rank-1 X as one column n x 1
     (core/admission_array.mojo `admission_x_ranks`). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64
     branch deleted; lane last-py, core11 R2: `_x_given_in`, its dense-pointer path and `_GIVEN_CODES` deleted.)"""
+    if type(X) is tuple and len(X) == 3 and _is_int(X[2]) and not _is_int(X[0]) and not _is_int(X[1]):
+        # lane w481 (w480 row G): Python's unweighted graph (indptr, indices, n), Louvain / Leiden / PageRank's fit(A),
+        # as the core's pattern form (`_pattern_in`); it was laid out by numpy ("inhomogeneous shape"). One type test
+        # for every other X
+        return _pattern_in(X, arg)
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
