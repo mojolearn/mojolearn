@@ -358,6 +358,7 @@ import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 import release_fast_rows as FR  # noqa: E402  (lane w506: a gate's fast rows kept per check; tools/ is on sys.path)
+import release_status as STATUS  # noqa: E402  (lane w506: --status, the cost lines of --plan, the kinds; it only reads)
 COLUMN_JOB = "tools/release_core_columns.py"
 #: (lane w501) the gate job alone: submitted when every column of the vendor is carried and some other part runs
 GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
@@ -691,8 +692,15 @@ class Release:
         return (self.state["steps"].get(step) or {}).get("status") == "done"
 
     def mark(self, step, status, line, **extra):
-        self.state["steps"][step] = dict(extra, status=status, line=line, at=now())
+        # (lane w506) `began`: when this step first started in this freeze, kept while it is owed or failed, so the
+        # status can say how long it has taken; a step that ends green adds its duration to the record --plan's cost
+        # lines read (tools/release_status.py note_timing: <evidence>/release/timings.tsv)
+        prev = self.state["steps"].get(step) or {}
+        began = prev.get("began") if prev.get("status") in ("owed", "failed") else None
+        self.state["steps"][step] = dict(extra, status=status, line=line, at=now(), began=began or now())
         self.save()
+        if status == "done":
+            STATUS.note_timing(EVIDENCE, self.version, self.commit, step, self.state["steps"][step])
 
     @property
     def commit(self):
@@ -3506,8 +3514,18 @@ class Release:
     # ---- driver
     def go(self):
         order = STEPS if not self.args.only else tuple(s for s in STEPS if s in self.args.only.split(","))
-        for s in (self.args.redo.split(",") if self.args.redo else ()):
+        # --redo <step>: its record is dropped and nothing is carried for it (every part of it runs). --retry <step>
+        # (lane w506): its record is dropped and THE CARRY stands: the step is submitted again with unchanged inputs and
+        # runs only what is not carried. The answer to an infrastructure failure (a box that died, a fetch that failed,
+        # a runner GitHub did not give): never a re-freeze
+        retry = [s for s in (getattr(self.args, "retry", "") or "").split(",") if s]
+        for s in (self.args.redo.split(",") if self.args.redo else []) + retry:
             self.state["steps"].pop(s, None)
+        if getattr(self.args, "status", False):
+            # WHERE THE RELEASE STANDS (tools/release_status.py): reads the state, runs and changes nothing
+            for line in STATUS.lines(self):
+                print(line)
+            return 0
         self.save()
         if self.args.plan:
             for s in STEPS:
@@ -3518,6 +3536,9 @@ class Release:
             print("\nTHE PREFLIGHT (preflight: each step's preconditions here, nothing run):")
             for s, ok, line in preflight(self.version, self.fast_pass_asked, bool(getattr(self.args, "crates", False))):
                 print("  %-17s %-4s %s" % (s, "ok" if ok else "RED", line))
+            # THE COST of what is left (lane w506): the machine, the time of earlier runs, what overlaps
+            for line in STATUS.cost_lines(self):
+                print(line)
             return 0
         bad = 0
         # AUDIT cicd-eval (2026-12-10): publish, published and record are done FOR ONE --publish target. They were done
@@ -3566,15 +3587,17 @@ class Release:
             except Owed as e:
                 prev = self.state["steps"].get(s) or {}
                 self.mark(s, "owed", str(e), **{k: v for k, v in prev.items() if k in KEPT})
-                print("== %s: owed (%s)" % (s, e))
+                print("== %s: %s (%s)" % (s, STATUS.state_of(self.state["steps"][s])[0].lower(), e))
                 if s == "publish":
                     # No published checks, crate uploads or version tags until publication succeeds.
                     bad = 1
                     break
             except Failed as e:
                 prev = self.state["steps"].get(s) or {}
-                self.mark(s, "failed", str(e), **{k: v for k, v in prev.items() if k in KEPT})
-                print("== %s: FAILED (%s)" % (s, e))
+                kind = STATUS.kind_of("failed", str(e), getattr(e, "kind", ""))
+                self.mark(s, "failed", str(e), kind=kind, **{k: v for k, v in prev.items() if k in KEPT})
+                print("== %s: FAILED [%s] (%s)%s" % (s, kind, e, ("; the inputs are unchanged: `--retry %s` runs it again, "
+                                                                  "nothing is re-frozen" % s) if kind == "infrastructure" else ""))
                 bad = 1
                 if s in PRE_FREEZE or s in ("candidate", "publish", "published"):
                     break
@@ -3733,6 +3756,11 @@ def main(argv=None):
                          "(permanent; docs/release/RUST.md)")
     ap.add_argument("--only", default="", help="comma list of steps to run")
     ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
+    ap.add_argument("--retry", default="",
+                    help="comma list of steps to submit again with unchanged inputs (after an infrastructure failure): "
+                         "what is carried stays carried, nothing is re-frozen")
+    ap.add_argument("--status", action="store_true",
+                    help="where the release stands, by device and part (tools/release_status.py); runs nothing")
     ap.add_argument("--refreeze", action="store_true", help="move the frozen commit to HEAD")
     ap.add_argument("--macos-libs", default="", help="the Apple core libraries of the frozen commit")
     ap.add_argument("--modes", default="", help="identical,fast (default both)")

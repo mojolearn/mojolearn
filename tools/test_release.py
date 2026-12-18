@@ -43,6 +43,8 @@ def _no_frozen_tree(monkeypatch):
     monkeypatch.setattr(RC.Release, "ensure_tree", lambda self: None)
     monkeypatch.setattr(RC.Release, "records_map",
                         lambda self, columns, library_sha=None: contextlib.nullcontext(None))
+    # (lane w506) no test adds to the real record of step durations (tools/release_status.py note_timing)
+    monkeypatch.setattr(RC.STATUS, "note_timing", lambda *a, **k: None)
 
 
 def put(path, doc):

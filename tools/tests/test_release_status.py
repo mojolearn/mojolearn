@@ -1,0 +1,203 @@
+"""Tool tests for tools/release_status.py: where a release stands (--status), the kinds of a failure, the record of
+step durations and the cost lines of --plan. Nothing runs: the state is written by hand as tools/release_capi.py leaves
+it, under a temporary evidence directory."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+for _p in (str(ROOT / "tools" / "ops"), str(ROOT / "tools")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import release_capi as RC  # noqa: E402
+import release_status as ST  # noqa: E402
+
+VERSION, COMMIT, OLD = "0.9.2", "d" * 40, "c" * 40
+GPU = "NVIDIA L40S, 550.54"
+
+
+def _release(tmp_path, monkeypatch, **args):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    base = dict(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="", retry="", plan=False,
+                status=True, refreeze=False, record_all=False, crates=False, fast_pass=False)
+    base.update(args)
+    r = RC.Release(argparse.Namespace(**base))
+    r.state["commit"] = COMMIT
+    return r
+
+
+def _step(status, line, **more):
+    return dict(more, status=status, line=line, at="2026-12-18T16:15:00Z", began=more.pop("began", "2026-12-18T15:30:00Z"))
+
+
+def _row(lines, device, part):
+    hit = [ln for ln in lines if ln.startswith(device) and part in ln]
+    assert len(hit) == 1, (device, part, lines)
+    return hit[0]
+
+
+def test_the_words_of_a_step_say_its_state_and_the_kind_of_a_failure():
+    assert ST.state_of(None) == ("NOT STARTED", "pending") and ST.state_of(None, asked=False)[0] == "NOT ASKED"
+    assert ST.state_of(_step("done", "skipped (no --publish)"))[0] == "NOT ASKED"
+    assert ST.state_of(_step("done", "green (tag)")) == ("PASSED", "")
+    assert ST.state_of(_step("owed", "build submitted as cpc1-0042 on the CPU box; rerun the release to read it"))[0] == "RUNNING"
+    assert ST.state_of(_step("owed", "the audit has not passed"))[0] == "WAITING"
+    assert ST.state_of(_step("owed", "the CPU column verified with 3 lane(s) that have no recorded reference"))[0] == "NEEDS YOU"
+    assert ST.state_of(_step("failed", "x", kind="test")) == ("FAILED", "test")
+    # a step that named no kind: read from its words
+    for line, kind in (("matlab-toolbox.yml run 5 ended failure: The job was not acquired by Runner of type hosted", "infrastructure"),
+                       ("the brew install check exited 1 | CAUSE: this Mac's Command Line Tools are older", "dependency"),
+                       ("cpc1-0002 red: the fast check programs did not compile for sm_80", "compilation"),
+                       ("the fast pass on nvidia (j) is red", "test"),
+                       ("the Apple column (tools/ops/core_verify_column.sh --target metal) exited 1", "product")):
+        assert ST.kind_of("failed", line) == kind, line
+    assert ST.kind_of("owed", "anything") == "pending" and set(ST.KINDS) >= {"product", "test", "compilation",
+                                                                              "infrastructure", "dependency", "pending"}
+    assert (ST.span(45), ST.span(712), ST.span(6913)) == ("45 s", "12 min", "1 h 55 min")
+    assert ST.elapsed(_step("done", "x")) == "45 min" and ST.elapsed({}) == ""
+
+
+def test_one_red_fast_check_reads_as_everything_else_passed(tmp_path, monkeypatch):
+    """The question of 2026-12-18, answered by one screen: NVIDIA identical passed on both columns, the smoke and the
+    linked languages passed, 30 of 31 fast checks passed and are kept; one check failed, and it is a test failure."""
+    r = _release(tmp_path, monkeypatch)
+    tag = "nvc-release-gate-1"
+    r.state["steps"] = {
+        "freeze-commit": _step("done", "frozen at %s" % COMMIT),
+        "build-linux": _step("done", "cpc1-0002 green; 4 Linux wheels"),
+        "stage-linux": _step("done", "gate-linux holds 4 Linux wheels"),
+        "gate-nvidia": _step("failed", "gate-nvidia: red: the fast checks on this GPU: checks: 31 passed: 30 failed: 1 | "
+                             "KEPT from this job", kind="test", tag=tag,
+                             parts=dict(columns=["cuda", "ptx"], smoke=True, linked=True, fast=True, fast_carry=False)),
+        "gate-amd": _step("done", "green (capi-gate-amd-1)", tag="capi-gate-amd-1"),
+        "build-macos": _step("owed", "the Apple build of dddddddddddd is running (pid 7): building metal fast"),
+    }
+    r.state["carry"] = {
+        "column:cuda": dict(tag=tag, gpu=GPU, commit=COMMIT), "column:ptx": dict(tag=tag, gpu=GPU, commit=COMMIT),
+        "smoke:nvidia": dict(tag=tag, gpu=GPU, commit=COMMIT), "linked:nvidia": dict(tag=tag, gpu=GPU, commit=COMMIT),
+        "fastrows:nvidia": dict(tag=tag, gpu=GPU, commit=COMMIT, passed=30, rows=31)}
+    lines = ST.lines(r)
+    assert lines[0] == "Mojolearn 0.9.2: frozen at dddddddddddd, freeze number 1 of this version"
+    for part in ("identical verify, cuda", "identical verify, ptx", "installed wheel smoke", "linked languages"):
+        assert " PASSED " in _row(lines, "NVIDIA", part) and "ran in this freeze (job %s)" % tag in _row(lines, "NVIDIA", part)
+    fast = _row(lines, "NVIDIA", "fast checks")
+    assert " FAILED " in fast and "30 of 31 passed; the 30 that passed are kept and are not run again" in fast
+    assert "[test]" in _row(lines, "NVIDIA", "the gate step")
+    assert " PASSED " in _row(lines, "AMD", "identical verify, hip") and " PASSED " in _row(lines, "AMD", "fast checks")
+    assert " RUNNING " in _row(lines, "APPLE", "build (this Mac)")
+    assert " WAITING " in _row(lines, "ALL", "one verification") or " NOT STARTED " in _row(lines, "ALL", "one verification")
+    assert " NOT ASKED " in _row(lines, "PUBLISH", "PyPI")
+    now = [ln for ln in lines if ln.startswith("NOW: ")][0]
+    assert now.startswith("NOW: NVIDIA, fast checks: FAILED.")
+    assert any("the publish gate also needs the release checks on each GPU" in ln for ln in lines)
+    # a job that stopped at its downloads: the parts it never reached are NOT RUN, not failed
+    r.state["steps"]["gate-nvidia"]["line"] = "gate-nvidia: red: the downloads: FAILED x.whl"
+    r.state["carry"] = {}
+    lines = ST.lines(r)
+    assert " FAILED " in _row(lines, "NVIDIA", "installed wheel smoke") and " NOT RUN " in _row(lines, "NVIDIA", "fast checks")
+    assert " NOT RUN " in _row(lines, "NVIDIA", "linked languages")
+
+
+def test_the_next_freeze_reads_as_carried_and_one_part_running(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    r.state["freezes"] = [dict(commit=OLD)]
+    seed = dict(commit=OLD, tag="nvc-release-gate-1", gpu=GPU, passed=30, rows=31, key="k")
+    r.state["steps"] = {
+        "stage-linux": _step("done", "staged"),
+        "gate-nvidia": _step("owed", "submitted (runs: fast; carried: ...); rerun the release to read it", tag="nvc-release-gate-2",
+                             parts=dict(columns=[], smoke=False, linked=False, fast=True, fast_carry=True, fast_seed=seed))}
+    r.state["carry"] = {"column:cuda": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD),
+                        "column:ptx": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD),
+                        "smoke:nvidia": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD),
+                        "linked:nvidia": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD)}
+    lines = ST.lines(r)
+    assert "freeze number 2 of this version" in lines[0]
+    for part in ("identical verify, cuda", "identical verify, ptx", "installed wheel smoke", "linked languages"):
+        row = _row(lines, "NVIDIA", part)
+        assert " CARRIED " in row and "from the freeze at cccccccccccc (job nvc-release-gate-1, NVIDIA L40S, 550.54)" in row
+    fast = _row(lines, "NVIDIA", "fast checks")
+    assert " RUNNING " in fast and "offered the 30 rows that passed from the freeze at cccccccccccc" in fast
+    assert "each is carried only at its own unchanged key, the others run" in fast
+    assert any(ln.startswith("EARLIER FREEZES of 0.9.2: cccccccccccc") for ln in lines)
+
+
+def test_the_machines_are_the_box_tools_own_records(tmp_path, monkeypatch):
+    monkeypatch.delenv("MOJOLEARN_DEVPOD_STATE", raising=False)
+    monkeypatch.delenv("MOJOLEARN_STEWARD_DO_STATE", raising=False)
+    assert ST.machines(tmp_path) == ["none is up, by the box tools' own records"]
+    pod = tmp_path / "devpods" / "nvc1"
+    pod.mkdir(parents=True)
+    (pod / "state.env").write_text("POD_ID=abc123\nGPU='NVIDIA L40S'\nCOST_HR=0.86\n")
+    (tmp_path / "devpods" / "old.down-20261001T000000Z").mkdir()
+    amd = tmp_path / "do-amd-steward"
+    amd.mkdir()
+    (amd / "state.env").write_text("DROPLET_ID=9\nSIZE=gpu-mi300x1-192gb\nPRICE=1.99\nCREATED=2026-12-18T15:00:00Z\n")
+    assert ST.machines(tmp_path) == [
+        "nvc1: up and billing (NVIDIA L40S, $0.86 an hour, id abc123)",
+        "the AMD droplet: up and billing (gpu-mi300x1-192gb, $1.99 an hour, since 2026-12-18T15:00:00Z)"]
+    store = tmp_path / "unit-store-apple"
+    store.mkdir()
+    (store / "REBUILT.tsv").write_text(
+        "t\tk1\tmetal\tidentical\tmojolearn_core_metal_identical\tdiffer\t133\t9219064\tmac\tmac\n"
+        "t\tk2\tmetal\tidentical\tunit_cluster\tsame\t0\t100\tmac\tmac\n")
+    assert ST.rebuilt_alarms(tmp_path) == [
+        "unit-store-apple: 2 libraries built again for a stored key, 1 came out as other bytes (last: metal identical "
+        "mojolearn_core_metal_identical, 133 of 9219064 bytes, on mac)"]
+
+
+def test_a_finished_step_adds_to_the_record_and_the_plan_prices_what_is_left(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    ev = tmp_path / "evidence"
+    assert ST.estimates(ev)["build-macos"][0] == 6913 and "gate-nvidia" not in ST.estimates(ev)   # the 0.9.1 numbers
+    for began, at in (("2026-12-18T10:00:00Z", "2026-12-18T10:20:00Z"), ("2026-12-18T12:00:00Z", "2026-12-18T12:10:00Z"),
+                      ("2026-12-18T14:00:00Z", "2026-12-18T14:30:00Z")):
+        ST.note_timing(ev, VERSION, COMMIT, "gate-nvidia", dict(status="done", line="green (t)", began=began, at=at))
+    # a carried gate and a skipped step took no machine time: they are not recorded
+    ST.note_timing(ev, VERSION, COMMIT, "gate-amd", dict(status="done", line="carried, no box job: x", began="2026-12-18T10:00:00Z",
+                                                         at="2026-12-18T10:00:01Z"))
+    ST.note_timing(ev, VERSION, COMMIT, "crates", dict(status="done", line="skipped (no --crates)", began="2026-12-18T10:00:00Z",
+                                                       at="2026-12-18T10:00:01Z"))
+    assert ST.estimates(ev)["gate-nvidia"] == (1200, "median of the last 3 recorded") and "gate-amd" not in ST.estimates(ev)
+    r.state["steps"] = {s: _step("done", "x") for s in RC.STEPS if s not in ("gate-nvidia", "build-macos", "admit")}
+    lines = ST.cost_lines(r)
+    text = "\n".join(lines)
+    assert "gate-nvidia       the NVIDIA pod" in text and "about 20 min (median of the last 3 recorded)" in text
+    assert "about 1 h 55 min (0.9.1, every unit compiled" in text
+    assert "admit             this Mac" in text and "no record yet: the first run writes it" in text
+    # the gate and the Mac build overlap: the wall time counts the longer one once
+    assert "overlaps counted once: about 1 h 55 min" in text
+    assert "Never an Apple machine" in text and set(ST.MACHINE) == set(RC.STEPS)
+
+
+def test_the_release_marks_a_kind_and_when_a_step_began_and_retry_keeps_the_carry(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch, status=False, only="freeze-changelog")
+    r.state["commit"] = None
+    noted = []
+    monkeypatch.setattr(RC.STATUS, "note_timing", lambda *a, **k: noted.append(a[3]))
+    monkeypatch.setattr(RC.Release, "step_freeze_changelog",
+                        lambda self: (_ for _ in ()).throw(RC.Failed("the box did not answer: ssh rc 255")))
+    assert r.go() == 1
+    rec = r.state["steps"]["freeze-changelog"]
+    assert rec["status"] == "failed" and rec["kind"] == "infrastructure" and rec["began"]
+    began = rec["began"]
+    monkeypatch.setattr(RC.Release, "step_freeze_changelog", lambda self: "CHANGELOG.md has ## 0.9.2")
+    assert r.go() == 0
+    rec = r.state["steps"]["freeze-changelog"]
+    assert rec["status"] == "done" and rec["began"] == began and "kind" not in rec and noted == ["freeze-changelog"]
+    # --retry drops the step's record and leaves THE CARRY; --redo also carries nothing for the step
+    r.state["carry"] = {"column:cuda": dict(key="k", version=VERSION, commit=OLD, gpu=GPU)}
+    r.args.retry, r.args.only = "gate-nvidia", "gate-nvidia"
+    r.state["steps"]["gate-nvidia"] = _step("failed", "x", tag="t1")
+    seen = []
+    monkeypatch.setattr(RC.Release, "step_gate_nvidia",
+                        lambda self: seen.append((dict(self.state["steps"].get("gate-nvidia") or {}), self.redo_steps)) or "green")
+    r.state["commit"] = COMMIT
+    monkeypatch.setattr(RC.Release, "ensure_tree", lambda self: None)
+    assert r.go() == 0 and seen == [({}, set())] and "column:cuda" in r.state["carry"]
+    # --status prints and changes nothing
+    r.args.status, before = True, dict(r.state["steps"])
+    assert r.go() == 0 and r.state["steps"] == before
