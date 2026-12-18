@@ -14,9 +14,11 @@
 #       fast-checks/fast-checks-<target>.tar.gz is checked against its FAST-SHA256SUMS and its recorded commit, a clean
 #       worktree of <commit> is synced to the box (NVIDIA: tools/nvidia_central.sh sync, lane fast-pass; AMD:
 #       tools/do_amd_steward.sh update <commit>), the programs are staged there, and tools/ops/native_checks_gpu_job.sh
-#       runs with NC_MODE=fast, NC_PROGRAMS (nothing is compiled on the GPU) and NC_LINK_BUILD_LIB=1 (the target's fast
-#       library and the CPU column's beside it assembled from the unit store by key). NVIDIA: submitted (prints the job
-#       id); AMD: tools/do_amd_steward.sh run holds the ssh to the job's end (prints the tag).
+#       runs with NC_MODE=fast, NC_PROGRAMS (nothing is compiled on the GPU) and MOJOLEARN_LIB_DIR at the CPU job's
+#       fast-checks/fast-lib-<target>.tar.gz, unpacked (the CPU box's bytes of the target's fast library with the CPU
+#       library beside it, checked against FAST-SHA256SUMS; NC_LINK_BUILD_LIB=0: no library is assembled or built on the
+#       GPU box, audit w503a). NVIDIA: submitted (prints the job id); AMD: tools/do_amd_steward.sh run holds the ssh to
+#       the job's end (prints the tag).
 #   tools/ops/fast_pass.sh read nvidia|amd <id or tag>
 #       fetches the pass's results, prints its SUMMARY line 3 (`checks: N passed: N failed: N missing: N reused: N`) and
 #       REPORT.txt's head (the first assertion line of each failing test: tools/ops/native_checks_report.py first_error),
@@ -28,7 +30,10 @@
 # writes no verify column and no admit row (native_checks_gpu_job.sh writes only the fast column's evidence rows). The
 # gate's fast part still runs at the release, over the candidate's own library: it CARRIES every row this pass proved at
 # an unchanged key (verdict_table.py keys: the check's program inputs, the fast and CPU libraries' build keys, the GPU
-# model and driver) and says "reused: N" in its SUMMARY; a row whose key moved runs there again.
+# model and driver) and says "reused: N" in its SUMMARY; a row whose key moved runs there again. The key holds the
+# libraries' BUILD keys, not their bytes: that carry is sound only because this pass runs beside the CPU box's bytes of
+# those build keys, the bytes the release build also takes from the same unit store (tools/ops/unit_store.py THE KEY:
+# equal store keys, equal bytes; a key that stored other bytes is refused), never beside a GPU box's own link.
 #
 # PARALLEL PLAN: the checks run on the GPU box as the gate's do (native_checks_gpu_job.sh: K at once from the box's cores,
 # memory and device memory; a device out-of-memory while others ran is rerun alone). This script is serial by nature:
@@ -38,7 +43,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 die() { echo "fast_pass: $*" >&2; exit 1; }
 say() { echo "fast_pass: $*"; }
-usage() { sed -n 10,26p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n 10,27p "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 PERSIST_HOME=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}
 PASS_HOME=${MOJOLEARN_FAST_PASS_HOME:-$HOME/mojolearn-evidence/fast-pass}
 NVC_HOME=${MOJOLEARN_NVC_HOME:-$HOME/mojolearn-evidence/nvidia_central}
@@ -93,6 +98,20 @@ submit)
     got=$(tar -xzOf "$pack" commit 2> /dev/null | head -n 1)
     [ "$got" = "$commit" ] || die "the programs of $cpu_tag are of ${got:-no commit}, not $commit"
     say "programs of $target from the CPU job $cpu_tag: $(tar -xzOf "$pack" fast-run.txt | grep -c .) checks, sha256 ${have:0:12}"
+    # THE LIBRARY BYTES (audit w503a): the CPU box's own directory of the target's fast library and the CPU library
+    # beside it (tools/ops/cpu_box_checks_job.sh THE PRE-FREEZE GPU PASS's LIBRARIES), the bytes the release build ships,
+    # never a library the GPU box assembles or links itself (the AMD droplet's OS is not the CPU box's: its unit-store
+    # keys miss and it would link its own, while the gate's verdict keys, library BUILD keys, would carry the pass onto
+    # the wheel's different bytes)
+    libpack="$(dirname "$sums")/fast-lib-$target.tar.gz"
+    lwant=$(awk -v n="fast-lib-$target.tar.gz" '$2 == n || $2 == "*" n {print $1}' "$sums")
+    [ -n "$lwant" ] && [ -f "$libpack" ] \
+        || die "the CPU job $cpu_tag packed no library directory for $target ($sums): it must be a --fast-pass job (tools/cpu_central.sh check ${commit:0:10} <tier> --fast-pass)"
+    lhave=$(shasum -a 256 "$libpack" | cut -d' ' -f1)
+    [ "$lhave" = "$lwant" ] || die "$libpack is not the bytes FAST-SHA256SUMS names ($lhave, want $lwant)"
+    tar -tzf "$libpack" 2> /dev/null | grep -qx "\./libmojolearn_core_${target}_fast\.so" \
+        || die "$libpack holds no libmojolearn_core_${target}_fast.so"
+    say "library directory of $target from the CPU job $cpu_tag: sha256 ${lhave:0:12}"
 
     stage="/root/fast-pass/${commit:0:12}-$target"
     if [ "$vendor" = nvidia ]; then
@@ -117,8 +136,13 @@ submit)
     # 3. the programs on the box (outside every results dir: they are not persisted again)
     ssh "${box[@]}" "rm -rf '$stage' && mkdir -p '$stage/bin' && tar -C '$stage/bin' -xzf -" < "$pack" \
         || die "the programs could not be staged at $stage on the $vendor box"
+    ssh "${box[@]}" "mkdir -p '$stage/lib' && tar -C '$stage/lib' -xzf -" < "$libpack" \
+        || die "the library directory could not be staged at $stage/lib on the $vendor box"
+    # the gate's own words (tools/ops/capi_gpu_gate_job.sh, its fast part): the staged library, never built here
+    # (NC_LINK_BUILD_LIB=0), judged as the candidate's of this commit (NC_TS_LIB_COMMIT: the tree is that commit, clean)
     run_env=(NC_MODE=fast "NC_LIB_TARGET=$target" "NC_TREE=$tree_box" "NC_EXPECT_COMMIT=$commit" "NC_PROGRAMS=$stage/bin"
-             "NC_FAST_LIST=$stage/bin/fast-run.txt" NC_LINK_BUILD_LIB=1)
+             "NC_FAST_LIST=$stage/bin/fast-run.txt" NC_LINK_BUILD_LIB=0 "MOJOLEARN_LIB_DIR=$stage/lib"
+             "NC_TS_LIB_COMMIT=$commit")
     if [ "$vendor" = nvidia ]; then
         # 4. submitted to the pod's queue; the Mac's copy of the sm_80_fast table goes with it (nvidia_central.sh submit)
         args=()
