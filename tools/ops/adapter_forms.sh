@@ -159,14 +159,20 @@ if command -v timeout > /dev/null; then TO="timeout -k 30 $TIMEOUT"; elif comman
 
 # ---- 2. the units ----------------------------------------------------------------------------------------------------
 have() { command -v "$1" > /dev/null 2>&1; }
-# the Python with numpy and pytest, found the way tools/run_tool_tests.sh finds it: MOJOLEARN_TEST_PY, else the pixi
-# `test` environment of this checkout or of the main checkout this worktree belongs to, else python3
+# the Python with every package the Python forms test imports (FORMS_PY_IMPORTS: numpy and pytest, and the data-frame,
+# Arrow, PyTorch and scikit-learn lines of python_capi/tests/test_stub_forms.py, which are red, never skipped, without
+# them), found the way tools/run_tool_tests.sh finds it: MOJOLEARN_TEST_PY, else the pixi `test` environment of this
+# checkout or of the main checkout this worktree belongs to (pixi.toml [feature.test] has them all), else python3 (on
+# the free runner, .github/workflows/light-checks.yml installs tools/ops/adapter_forms_requirements.txt into it).
+# (lane w483: was `import numpy, pytest` only, so a python3 with those two was taken before the pixi `test`
+# environment that had the rest.) One probe per candidate, once per run.
+FORMS_PY_IMPORTS="numpy, pytest, pandas, pyarrow, polars, torch, sklearn"
 forms_py() {
     local main c
     for c in ${MOJOLEARN_TEST_PY:+"$MOJOLEARN_TEST_PY"}; do echo "$c"; return; done
     main=$(cd "$(git rev-parse --git-common-dir 2> /dev/null || echo .git)/.." 2> /dev/null && pwd)
     for c in "$TREE/.pixi/envs/test/bin/python" "${main:-$TREE}/.pixi/envs/test/bin/python" "$(command -v python3)"; do
-        if [ -x "$c" ] && "$c" -c 'import numpy, pytest' > /dev/null 2>&1; then echo "$c"; return; fi
+        if [ -x "$c" ] && "$c" -c "import $FORMS_PY_IMPORTS" > /dev/null 2>&1; then echo "$c"; return; fi
     done
 }
 # one unit's command, or "SKIP <why>" when its toolchain is absent
@@ -180,12 +186,16 @@ unit_cmd() {
             # locked environment first); a skip only where there is no pixi either
             local py
             py=$(forms_py)
-            if [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; then
+            if [ -n "$py" ]; then  # (forms_py probed it; a caller's MOJOLEARN_TEST_PY is taken as given)
                 echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
             elif have pixi && [ -f pixi.toml ]; then
                 echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
+            elif have python3 && python3 -c 'import numpy, pytest' > /dev/null 2>&1; then
+                # a python3 without the rest still RUNS the test: the lines that need a missing package are red at
+                # their import, naming it (never skipped)
+                echo "python3 -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
             else
-                echo "SKIP no Python with numpy and pytest and no pixi (pixi install -e test, or set MOJOLEARN_TEST_PY)"
+                echo "SKIP no Python with $FORMS_PY_IMPORTS and no pixi (pixi install -e test; pip install -r tools/ops/adapter_forms_requirements.txt; or set MOJOLEARN_TEST_PY)"
             fi ;;
         go)
             have go || { echo "SKIP no go"; return; }

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Python forms test's packages on the free runner (.github/workflows/light-checks.yml, job `forms`: installed into
+# its venv, the pip cache keyed on this file). python_capi/tests/test_stub_forms.py's data-frame, Arrow, PyTorch and
+# scikit-learn lines import these and are red, never skipped, without them (lane w483: nine of them failed at their
+# imports on the runner, which had numpy and pytest only). On the laptop the pixi `test` environment has them all
+# (pixi.toml [feature.test]); tools/ops/adapter_forms.sh probes for them (FORMS_PY_IMPORTS).
+# torch: the CPU build from PyTorch's CPU index (as tools/ops/wheel_verify_smoke.py ADAPTER_TORCH_CPU_INDEX; the PyPI
+# torch is the CUDA build, about 3 GB the runner does not need), at the verify smoke's pin
+# (tools/ops/wheel_verify_smoke.sh SMOKE_EXTRAS). numpy, pandas, pyarrow, polars and scikit-learn: the versions
+# pixi.lock gives the laptop's `test` environment, so both run the test on the same ones.
+--extra-index-url https://download.pytorch.org/whl/cpu
+pytest==8.3.5
+numpy==2.5.2
+pandas==3.0.5
+pyarrow==26.0.1
+polars==2.2.0
+scikit-learn==1.9.0
+torch==2.13.0+cpu
