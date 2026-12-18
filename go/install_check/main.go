@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
-// The Go install check (tools/ops/install_checks.sh): built in a fresh module that requires mojolearn.org/go/mojolearn
-// at the release's version, fetched the way `go get` fetches it (from a module proxy directory made of the commit's
-// go/mojolearn: no replace) and linked, with no variable set, with the release's core library from its native archive
-// in /opt/mojolearn (go/mojolearn/runtime_library.go). One small fit and predict over the real
-// library, the same fit in every language's install check: KMeans with 2 clusters and seed 0 over the 6 rows below.
-// It prints what the library says it is (runtime_report: its version, vendor and schema hash), the column it runs on
-// and the predicted rows; exit 1 on an error or when the prediction is not one label per row.
+// The Go install check (tools/ops/install_checks.sh): built in a fresh module that requires
+// github.com/mojolearn/mojolearn/go/mojolearn at the release's version, fetched the way `go get` fetches it (from a
+// module proxy directory made of the commit's go/mojolearn: no replace) and linked, with no variable set, with the
+// release's core library from its native archive in /opt/mojolearn (go/mojolearn/runtime_library.go). One small fit
+// and predict over the real library, the same fit in every language's install check: KMeans with 2 clusters and seed
+// 0 over the 6 rows below. It prints what the library says it is (runtime_report: its version, vendor and schema
+// hash), the column it runs on and the predicted rows; exit 1 on an error or when the prediction is not one label
+// per row.
 package main
 
 import (
@@ -15,7 +16,7 @@ import (
 	"os"
 	"strings"
 
-	"mojolearn.org/go/mojolearn"
+	"github.com/mojolearn/mojolearn/go/mojolearn"
 )
 
 func main() {

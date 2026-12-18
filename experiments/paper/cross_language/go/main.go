@@ -4,7 +4,7 @@
 // adapter (go/mojolearn). It only calls: one estimator with the experiment's settings, fit on the input files (the
 // int32 labels as a Vector, a 1-D y), predict or predict_proba in the element type the adapter's method gives, and the
 // fitted-state digest (Model.IdentityDigest). Built by the entry script in a fresh module whose go.mod replaces
-// mojolearn.org/go/mojolearn by the checkout's go/mojolearn.
+// github.com/mojolearn/mojolearn/go/mojolearn by the checkout's go/mojolearn.
 //
 //	xlang_paper <kmeans|random_forest|gradient_boosting|mlp> <inputs_dir> <out_dir> <n_train> <n_test> <features>
 //
@@ -20,7 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	ml "mojolearn.org/go/mojolearn"
+	ml "github.com/mojolearn/mojolearn/go/mojolearn"
 )
 
 const (
