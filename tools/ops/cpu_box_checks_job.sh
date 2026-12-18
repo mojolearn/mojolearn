@@ -1,3 +1,4 @@
+                # (the store keys files written beside the pack went with lane w506: no gate carries a row of the pass)
 #!/bin/bash
 # tools/ops/cpu_box_checks_job.sh <sha> <suite> -- the native checks and the tool tests of one commit on the
 # rented CPU box (tools/cpu_central.sh check), every group at once across all the box's cores (lane fx-cpu-box-checks,
@@ -874,16 +875,7 @@ if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ ${#FAST_PROGS[@]} -gt 0 ]; 
                 for f in "libmojolearn_core_${t}_fast.so" libmojolearn_core.so; do
                     [ -f "$d/$f" ] || { echo "fastlib-pack: $f is not in the directory"; exit 5; }
                 done
-                # THE STORE KEYS of these bytes (each library's build key AND this box: tools/ops/unit_store.py THE KEY),
-                # beside the pack: what the release gate compares with its candidate's before it carries a row of the
-                # pass (equal store keys, equal bytes; NEEDS w501). Without them the gate cannot show the bytes are the
-                # wheel's, so it runs the check: said, not red
-                for km in "$t fast" "host identical"; do
-                    set -- $km
-                    python3 tools/ops/unit_store.py keys --target "$1" --mode "$2" \
-                        --json "$RES/fast-checks/fast-lib-$t.store-keys-$1.json" > /dev/null 2>&1 \
-                        || echo "fastlib-pack: note: the store keys of $1 $2 were not written"
-                done
+                # (the store keys files written beside the pack went with lane w506: no gate carries a row of the pass)
                 { tar -C "$d" --exclude=./logs -czf "$out.part" . && mv -f "$out.part" "$out"; } \
                     || { rm -f "$out.part"; echo "fastlib-pack: the directory could not be packed"; exit 6; }
                 rm -rf "$d"

@@ -2354,46 +2354,6 @@ def test_the_gate_hands_the_records_map_of_the_columns_that_run_and_never_a_url_
     assert len(maps) == 2
 
 
-def test_the_gate_env_and_the_fast_carry_need_the_passs_library_store_keys(tmp_path, monkeypatch):
-    import re
-    r = _gate_release(tmp_path, monkeypatch)
-    env = r.gate_env("nvidia")
-    plain = re.compile(r"^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*$")     # tools/nvidia_central.sh env_kv_ok
-    assert all(plain.match(w) for w in env), env
-    words = dict(w.split("=", 1) for w in env)
-    assert words["CORE_COLUMNS"] == "cuda,ptx" and words["CAPI_INSTALL_LINKED"] == "1"
-    assert words["CAPI_FAST_CHECKS"] == COMMIT and words["CAPI_FAST_CARRY"] == "0"
-    assert r.fast_carry_ok("nvidia").startswith("no green fast pass of %s" % COMMIT[:12])
-    keys = {"sm_80/front": "k80", "sm_80/linear": "k80l", "host/front": "khost", "host/linear": "khl"}
-    r.state["fast_pass"] = dict(commit=COMMIT, status="green", store_keys={"sm_80": dict(keys)})
-    assert "are not known for the release build" in r.fast_carry_ok("nvidia")
-    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"host/front": "other"})}
-    assert "not the pass's (host/front)" in r.fast_carry_ok("nvidia")
-    # (audit w505a) a moved FAST library unit with the CPU library unchanged refuses the carry too
-    r.state["release_store_keys"] = {"sm_80": dict(keys, **{"sm_80/linear": "other"})}
-    assert "not the pass's (sm_80/linear)" in r.fast_carry_ok("nvidia")
-    r.state["release_store_keys"] = {"sm_80": dict(keys)}
-    assert r.fast_carry_ok("nvidia") == "" and r.fast_carry_ok("amd").startswith("the store keys of gfx942")
-    r.state["fast_pass"]["commit"] = "d" * 40                                # a pass of another commit
-    assert r.fast_carry_ok("nvidia").startswith("no green fast pass")
-    # the gate's submit: the fast part carries rows only over equal store keys
-    r.state["fast_pass"]["commit"] = COMMIT
-    box = _fake_box(r, monkeypatch)
-    monkeypatch.setattr(RC.Release, "fast_owed", lambda self, vendor: ["device sm_80_fast: no table"])
-    with pytest.raises(RC.Owed, match="submitted"):
-        r.gate("nvidia")
-    assert "CAPI_FAST_CARRY" not in box["submitted"][-1][0] and box["submitted"][-1][0]["CAPI_FAST_CHECKS"] == COMMIT
-    r.state["steps"].pop("gate-nvidia")
-    r.state["release_store_keys"] = {}
-    with pytest.raises(RC.Owed, match="the fast checks carry no row of the pre-freeze pass"):
-        r.gate("nvidia")
-    assert box["submitted"][-1][0]["CAPI_FAST_CARRY"] == "0"
-    gate_job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
-    assert 'NC_CARRY="${CAPI_FAST_CARRY:-1}"' in gate_job
-    central = (RC.ROOT / "tools" / "nvidia_central.sh").read_text()
-    assert central.index('*" CAPI_FAST_CARRY=0 "*)') < central.index('*" CAPI_FAST_CHECKS="*)')
-
-
 def test_the_gate_box_names_its_gpu_driver_on_both_vendors(tmp_path):
     # (audit w505a) the one-driver rule of a gate with no job compares the words of box.txt: the driver is in them on
     # NVIDIA (nvidia-smi driver_version) and on AMD (rocm-smi --showdriverversion; --showproductname names none)
@@ -2703,18 +2663,9 @@ def test_the_fast_pass_runs_before_the_freeze_on_the_release_runs_cpu_job(tmp_pa
     with pytest.raises(RC.Failed, match="the fast pass on amd .* is red"):
         r.step_fast_pass()
     answers["amd"] = (0, "fast_pass: amd gfx942_fast: checks: 2  passed: 2  failed: 0  missing: 0  reused: 1\n")
-    home = tmp_path / "fast-pass-home"
-    monkeypatch.setenv("MOJOLEARN_FAST_PASS_HOME", str(home))
-    fc = home / COMMIT[:12] / "cpu-cpuchk-42" / "box-out" / "fast-checks"
-    # (`unit_store.py keys --json` names the libraries "front" and the units in BOTH files: audit w505a)
-    put(fc / "fast-lib-sm_80.store-keys-sm_80.json", {"front": {"key": "k80", "fields": {}},
-                                                      "linear": {"key": "k80l", "fields": {}}})
-    put(fc / "fast-lib-sm_80.store-keys-host.json", {"front": {"key": "kh", "fields": {}},
-                                                     "linear": {"key": "khl", "fields": {}}})
     line = r.step_fast_pass()
     assert line.startswith("green at cccccccccccc: amd checks: 2") and r.state["fast_pass"]["status"] == "green"
-    assert r.state["fast_pass"]["store_keys"] == {"sm_80": {"sm_80/front": "k80", "sm_80/linear": "k80l",
-                                                            "host/front": "kh", "host/linear": "khl"}}
+    assert "store_keys" not in r.state["fast_pass"]   # (lane w506: a pass's rows never count at a gate)
     n = len(calls)
     assert r.step_fast_pass() == line and len(calls) == n                  # green: nothing run again
     # (audit w505a) --redo fast-pass submits the pass again (once per run), never re-reads the old jobs
@@ -2748,7 +2699,7 @@ def test_a_downloaded_sha256sums_other_than_the_staged_one_is_refused_before_any
     assert [u.rsplit("/", 1)[1] for u in fetched] == ["SHA256SUMS"]          # no wheel fetched
 
 
-def test_the_release_build_keeps_each_fast_targets_program_keys_and_library_store_keys(tmp_path, monkeypatch):
+def test_the_release_build_keeps_each_fast_targets_program_keys(tmp_path, monkeypatch):
     r = _release(tmp_path, monkeypatch)
     r.state["commit"] = COMMIT
     made = tmp_path / "fetched" / "box-out" / RC.FAST_DIR
@@ -2757,17 +2708,14 @@ def test_the_release_build_keeps_each_fast_targets_program_keys_and_library_stor
         put(made / n, n)
     put(made / RC.FAST_SUMS, "".join("%s  %s\n" % (RC.sha256(made / n), n) for n in names))
     put(made / "sm_80" / "logs" / "set-key.json", {"checks": {"t": "p1"}, "names": ["t"]})
-    put(made / "store-keys-sm_80.json", {"front": {"key": "k80", "fields": {}}})
-    put(made / "store-keys-host.json", {"front": {"key": "kh", "fields": {}}})
     line = r.release_fast("cpc1-1", tmp_path / "fetched")
-    assert "program keys of sm_80" in line and "library store keys of sm_80" in line
+    assert "program keys of sm_80" in line and "store keys" not in line
     assert r.state["fast_programs"] == {"sm_80": {"checks": {"t": "p1"}, "names": ["t"]}}
-    # (audit w505a) both libraries' "front" kept apart: neither overwrites the other
-    assert r.state["release_store_keys"] == {"sm_80": {"sm_80/front": "k80", "host/front": "kh"}}
-    job = (RC.ROOT / "tools" / "ops" / "capi_release_build_job.sh").read_text()
-    assert 'unit_store.py keys --target "$km" --mode "$skm" --json "$RES/fast-checks/store-keys-$km.json"' in job
-    assert "'fast-checks/store-keys-*.json'" in job
-    assert set(RC.PER_FREEZE) >= {"fast_tables", "fast_programs", "release_store_keys"}
+    # (lane w506) the library store keys are no longer written or kept: no gate carries a row of the pre-freeze pass
+    assert "release_store_keys" not in r.state and "release_store_keys" not in RC.PER_FREEZE
+    for script in ("capi_release_build_job.sh", "cpu_box_checks_job.sh"):
+        assert "store-keys" not in (RC.ROOT / "tools" / "ops" / script).read_text()
+    assert set(RC.PER_FREEZE) >= {"fast_tables", "fast_programs"}
 
 
 def test_a_fast_table_of_another_commit_is_judged_per_program_by_its_key_fields(tmp_path):
@@ -2813,3 +2761,214 @@ def test_a_carried_fast_table_hands_both_freezes_program_keys_to_the_carry_rule(
     assert seen == [("sm_80_fast", "b" * 40, (then, {"checks": {"t": "p1"}}))]
     assert r.state["fast_tables"]["nvidia"] == RC.sha256(root / RC.LATEST_DIR / RC.VT.column_table("sm_80_fast"))
     assert r.restore_fast("nvidia", dict(table=str(kept), commit="b" * 40)) == "" and seen[-1][2] is None
+
+
+# ---- THE ONE CHECK (lane w506): a gate's fast rows kept per check; what a red job keeps; why a result is not reused
+
+def _fast_run(dest, verdicts, commit=COMMIT, column="sm_80_fast"):
+    """fast-checks/verdict-table/ of a fetched gate job (tools/ops/native_checks_gpu_job.sh): its table/, one row per
+    check of VERDICTS {name: verdict}."""
+    table = dest / "box-out" / "fast-checks" / "verdict-table" / "table"
+    rows = {("native", n): dict(kind="native", name=n, verdict=v, key="K-" + n, ran_sha=commit, ran_date="2026-12-18",
+                                job="j", seconds="1", log="", detail="") for n, v in verdicts.items()}
+    RC.VT.write_table(table, rows, sha=commit, column=column, gpu="g", driver="d")
+    return table.parent
+
+
+def _red_fast_fetch(monkeypatch, verdicts, seen_env):
+    """The fake box's fetch answering as a gate job whose fast part is red and whose other parts are green: the result
+    line names the fast checks, the linked languages' rows are green, the fast part's table holds VERDICTS."""
+    fake = RC.run
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        words = [str(c) for c in cmd]
+        if "submit" in words:
+            seen_env.append(env or {})
+        rc = fake(cmd, log, env=env, check=check, cwd=cwd)
+        if "fetch" in words:
+            dest = Path(words[words.index("--dest") + 1])
+            out = dest / "box-out"
+            red = "result: red: the fast checks on this GPU: checks: 3 passed: 2 failed: 1"
+            for name in ("gate-SUMMARY.md", "SUMMARY.md"):
+                if (out / name).is_file():
+                    text = (out / name).read_text()
+                    (out / name).write_text(
+                        text.replace("result: green", red).replace("verdict linked: not run: x", "verdict linked: green")
+                        .replace("verdict fast: not run: x", "verdict fast: red: checks: 3 passed: 2 failed: 1"))
+            (out / "install-linked" / "rc").mkdir(parents=True, exist_ok=True)
+            for lang in RC.LINKED_LANGUAGES:
+                (out / "install-linked" / "rc" / (lang + "-cuda")).write_text("0\n")
+            (out / "install-linked" / "SUMMARY.md").write_text("# install checks\n\nresult: green\n")
+            _fast_run(dest, verdicts)
+        return rc
+    monkeypatch.setattr(RC, "run", run)
+
+
+def test_the_gate_env_words_and_what_the_gates_fast_part_may_start_from(tmp_path, monkeypatch):
+    import re
+    r = _gate_release(tmp_path, monkeypatch)
+    env = r.gate_env("nvidia")
+    plain = re.compile(r"^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*$")     # tools/nvidia_central.sh env_kv_ok
+    assert all(plain.match(w) for w in env), env
+    words = dict(w.split("=", 1) for w in env)
+    assert words["CORE_COLUMNS"] == "cuda,ptx" and words["CAPI_INSTALL_LINKED"] == "1"
+    assert words["CAPI_FAST_CHECKS"] == COMMIT and words["CAPI_FAST_CARRY"] == "0"
+    # the rows of a pre-freeze pass never count at a gate (they ran beside other bytes): the store-key carry is gone
+    assert not hasattr(RC.Release, "fast_carry_ok") and not hasattr(RC.Release, "fast_pass_store_keys")
+    # the gate's fast part starts from the staged rows only: its own empty table, no repository copy, no carry unasked
+    gate_job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert 'NC_CARRY="${CAPI_FAST_CARRY:-0}" NC_TABLE_HOME="$RES.work/fast-tables" NC_FROM_REPO=0' in gate_job
+    job = (RC.ROOT / "tools" / "ops" / "native_checks_gpu_job.sh").read_text()
+    assert 'if [ "${NC_FROM_REPO:-1}" = 1 ]; then' in job
+    assert job.index('if [ "${NC_FROM_REPO:-1}" = 1 ]; then') < job.index("--from-repo --column")
+    central = (RC.ROOT / "tools" / "nvidia_central.sh").read_text()
+    assert "fsrc=${NVC_FAST_SEED:-$NVC_HOME/tables/sm_80_fast}" in central
+    assert central.index('*" CAPI_FAST_CARRY=0 "*)') < central.index('*" CAPI_FAST_CHECKS="*)')
+
+
+def test_one_red_fast_check_keeps_the_rest_and_the_next_gate_is_offered_them_per_check(tmp_path, monkeypatch):
+    """The 0.9.1 case: the gate passes everything but one fast check. The job is red, and it keeps: the columns, the
+    smoke, the linked rows, and the fast rows per check. At the next freeze over the same library bytes no column, no
+    smoke and no linked language runs, and the fast part starts from the kept rows (CAPI_FAST_CARRY=1): the job then
+    carries each row that passed at its own key and runs the rest."""
+    r = _gate_release(tmp_path, monkeypatch)
+    box = _fake_box(r, monkeypatch)
+    seen_env = []
+    _red_fast_fetch(monkeypatch, {"a_check": "passed", "b_check": "passed", "gbdt_check": "failed"}, seen_env)
+    monkeypatch.setattr(RC.Release, "fast_owed", lambda self, vendor: ["device sm_80_fast: no table"])
+    monkeypatch.setattr(RC.Release, "linked_owed", lambda self, vendor: ["install go-cuda: no verdict"])
+    written = []
+    monkeypatch.setattr(RC.Release, "write_linked", lambda self, vendor, job, dest: written.append((vendor, job)))
+    # the first gate of the version: nothing kept yet, every fast check runs
+    with pytest.raises(RC.Owed, match="every fast check runs: no green fastrows:nvidia in a freeze of"):
+        r.gate("nvidia")
+    envs, _script = box["submitted"][-1]
+    assert envs["CAPI_FAST_CARRY"] == "0" and envs["CAPI_FAST_CHECKS"] == COMMIT and "NVC_FAST_SEED" not in seen_env[-1]
+    key = r.state["steps"]["gate-nvidia"]["keys"]["fastrows:nvidia"]
+    assert key and key == RC.FR.rows_key(r, "nvidia")
+    # the job is red for one fast check: a test failure, and what it keeps is said
+    with pytest.raises(RC.Failed, match="KEPT from this job") as e:
+        r.gate("nvidia")
+    said = str(e.value)
+    assert e.value.kind == "test" and "the fast checks on this GPU" in said
+    assert "cuda column" in said and "ptx column" in said and "the installed smoke" in said
+    assert "the linked rows are written" in said and "2 of 3 fast rows passed and are kept" in said
+    assert written == [("nvidia", "tag-nvc1-1")]
+    carry = r.state["carry"]
+    assert set(carry) == {"column:cuda", "column:ptx", "smoke:nvidia", "linked:nvidia", "fastrows:nvidia"}
+    entry = carry["fastrows:nvidia"]
+    assert (entry["passed"], entry["rows"], entry["commit"], entry["key"]) == (2, 3, COMMIT, key)
+    assert "L40S" in entry["gpu"] and (Path(entry["table"]) / "table" / "verdicts.tsv").is_file()
+    assert entry["table_sha256"] == r.kept_sha(entry["table"])
+    # the fix touches one check program: a new freeze, the same library bytes
+    r.refreeze()
+    r.state["commit"] = "d" * 40
+    _freeze_files(r)
+    monkeypatch.setattr(RC.Release, "linked_owed", lambda self, vendor: [])
+    with pytest.raises(RC.Owed, match="the 2 rows that passed at the freeze cccccccccccc") as e:
+        r.gate("nvidia")
+    assert "runs: fast;" in str(e.value) and "carried: cuda carried from the freeze" in str(e.value)
+    envs, script = box["submitted"][-1]
+    assert script == RC.GATE_JOB and "CORE_COLUMNS" not in envs and "CAPI_INSTALL_LINKED" not in envs
+    assert envs["CAPI_SMOKE"] == "carried" and envs["CAPI_FAST_CARRY"] == "1" and envs["CAPI_FAST_CHECKS"] == "d" * 40
+    assert seen_env[-1]["NVC_FAST_SEED"] == entry["table"]      # the submit tool stages exactly the kept directory
+    parts = r.state["steps"]["gate-nvidia"]["parts"]
+    assert parts["fast_carry"] is True and parts["fast_seed"]["table_sha256"] == entry["table_sha256"]
+    assert parts["fast_seed"]["commit"] == COMMIT
+    # what this freeze was offered is re-hashed at admit and publish like every carried part
+    r.state.setdefault("carried", {})["fastrows:nvidia"] = dict(parts["fast_seed"])
+    assert r.carried_problems() == []
+    (Path(entry["table"]) / "table" / "verdicts.tsv").write_text("edited\n")
+    assert any("fastrows:nvidia: the kept table" in p for p in r.carried_problems())
+
+
+def test_the_kept_fast_rows_are_offered_only_over_the_same_bytes_gpu_and_version(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    _fake_box(r, monkeypatch)
+    key = RC.FR.rows_key(r, "nvidia")
+    assert RC.FR.keep(r, "nvidia", tmp_path / "nothing", key, "tag-1", "NVIDIA L40S, 550.54") == ""   # no table: none
+    made = tmp_path / "job"
+    _fast_run(made, {"a_check": "passed", "b_check": "failed"})
+    line = RC.FR.keep(r, "nvidia", made, key, "tag-1", "NVIDIA L40S, 550.54")
+    assert line.startswith("1 of 2 fast rows passed and are kept for the next gate of %s" % VERSION)
+    seed, why = RC.FR.seed(r, "nvidia", "gate-nvidia")
+    assert seed == Path(r.state["carry"]["fastrows:nvidia"]["table"]) and "the 1 rows that passed" in why
+    # a rerun of this very freeze keeps its rows in its own directory; another freeze's are never overwritten
+    r.state["commit"] = "d" * 40
+    _freeze_files(r)
+    first = r.state["carry"]["fastrows:nvidia"]["table"]
+    RC.FR.keep(r, "nvidia", made, key, "tag-2", "NVIDIA L40S, 550.54")
+    assert r.state["carry"]["fastrows:nvidia"]["table"] != first and Path(first).is_dir()
+    # another fast library, CPU library or runner: the key differs, nothing is offered, and the reason names the file
+    _freeze_files(r, fast80=b"fast-80-other")
+    seed, why = RC.FR.seed(r, "nvidia", "gate-nvidia")
+    assert seed is None and why.startswith("every fast check runs: its inputs changed since the green run at dddddddddddd: "
+                                           "1 library files (libmojolearn_core_sm_80_fast.so)")
+    _freeze_files(r, shared=b"math-other")
+    assert "libMojolearnMath.so" in RC.FR.seed(r, "nvidia", "gate-nvidia")[1]
+    _freeze_files(r)
+    assert RC.FR.seed(r, "nvidia", "gate-nvidia")[0] is not None
+    # another GPU model, another version, an edited kept table, --redo of the gate, --record-all: nothing is offered
+    entry = r.state["carry"]["fastrows:nvidia"]
+    entry["gpu"] = "NVIDIA A100, 550.54"
+    assert "ran on NVIDIA A100" in RC.FR.seed(r, "nvidia", "gate-nvidia")[1]
+    entry["gpu"] = "NVIDIA L40S, 550.54"
+    entry["version"] = "0.9.1"
+    assert "is of 0.9.1, not %s" % VERSION in RC.FR.seed(r, "nvidia", "gate-nvidia")[1]
+    entry["version"] = VERSION
+    r.args.redo = "gate-nvidia"
+    assert RC.FR.seed(r, "nvidia", "gate-nvidia") == (None, "every fast check runs: --redo gate-nvidia")
+    r.args.redo = ""
+    r.args.record_all = True
+    assert RC.FR.seed(r, "nvidia", "gate-nvidia")[1] == "every fast check runs: --record-all"
+    r.args.record_all = False
+    (Path(entry["table"]) / "table" / "verdicts.tsv").write_text("edited\n")
+    assert "the kept evidence of fastrows:nvidia is gone or changed" in RC.FR.seed(r, "nvidia", "gate-nvidia")[1]
+
+
+def test_the_amd_gate_stages_the_kept_rows_on_the_droplet_or_carries_none(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    box = _fake_box(r, monkeypatch)
+    monkeypatch.setattr(RC.Release, "fast_owed", lambda self, vendor: ["device gfx942_fast: no table"])
+    made = tmp_path / "job"
+    _fast_run(made, {"a_check": "passed"}, column="gfx942_fast")
+    RC.FR.keep(r, "amd", made, RC.FR.rows_key(r, "amd"), "tag-amd-0", "AMD Instinct MI300X OAM driver 6.8")
+    staged = []
+    monkeypatch.setattr(RC.Release, "stage_amd_fast_seed",
+                        lambda self, logs, src: staged.append(Path(src)) or "NC_FAST_TABLE_SEED=/root/seed/table")
+    with pytest.raises(RC.Owed, match="the 1 rows that passed"):
+        r.gate("amd")
+    envs, _script = box["submitted"][-1]
+    assert envs["CAPI_FAST_CARRY"] == "1" and envs["NC_FAST_TABLE_SEED"] == "/root/seed/table"
+    assert staged == [Path(r.state["carry"]["fastrows:amd"]["table"])]
+    # the staging fails: no row is carried and it is said
+    r.state["steps"].pop("gate-amd")
+    monkeypatch.setattr(RC.Release, "stage_amd_fast_seed", lambda self, logs, src: "")
+    with pytest.raises(RC.Owed, match="the kept rows could not be staged on the droplet"):
+        r.gate("amd")
+    envs, _script = box["submitted"][-1]
+    assert envs["CAPI_FAST_CARRY"] == "0" and "NC_FAST_TABLE_SEED" not in envs
+    assert "fast_seed" not in r.state["steps"]["gate-amd"]["parts"]
+
+
+def test_the_reason_a_column_is_not_carried_names_what_moved(tmp_path, monkeypatch):
+    r = _gate_release(tmp_path, monkeypatch)
+    _fake_box(r, monkeypatch)
+    with pytest.raises(RC.Owed, match="submitted"):
+        r.gate("nvidia")
+    assert r.gate("nvidia").startswith("green")
+    assert set(r.state["carry"]["column:cuda"]["inputs"]) == {"libraries", "runner_files", "harness", "manifests",
+                                                             "version"}
+    r.refreeze()
+    r.state["commit"] = "d" * 40
+    _freeze_files(r, unit89=b"unit-89-other")
+    _entry, why = r.carried("column:cuda", r.column_key("cuda"), "gate-nvidia")
+    assert why == ("its inputs changed since the green run at cccccccccccc: 1 library files "
+                   "(libmojolearn_unit_trees_sm_89_identical.so)")
+    assert r.carried("column:ptx", r.column_key("ptx"), "gate-nvidia")[0] is not None
+    assert RC.inputs_changed(None, {}) == "" and RC.inputs_changed({"harness": "a"}, {"harness": "b"}) == \
+        ": the verify harness"
+    assert RC.kind_of_gate("red: the downloads: x") == "infrastructure" and RC.kind_of_gate("") == "infrastructure"
+    assert RC.kind_of_gate("red: the installed smoke: python3 has no venv module") == "dependency"
+    assert RC.kind_of_gate("red: the installed smoke: DIFFERS") == "product"
+    assert RC.kind_of_gate("red: cuda rc 1") == "product"
