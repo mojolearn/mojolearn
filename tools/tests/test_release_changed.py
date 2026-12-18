@@ -651,3 +651,158 @@ def test_index_lanes_reads_the_generated_index(tmp_path):
     assert R.index_lanes(tmp_path) == {"a": ["KMeans"], "b": ["Pipeline"], "c": ["svd"]}
     (tmp_path / "core" / "verify_table.mojo").write_text("no index\n")
     assert R.index_lanes(tmp_path) == {}
+
+
+# ---------------------------------------------------------------------------------------- THE RECORDS IN R2 (lane w504)
+# A fresh box has no record of its own: the Mac hands the job a CORE_RECORDS_R2 map of the version's records in R2,
+# fetched as priors and decided by the one decision, never loosened. No network: the GETs and PUTs are fakes.
+ENV_SAFE = r"^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*$"   # tools/nvidia_central.sh env_kv_ok
+
+
+def r2_env(entries, version=VERSION):
+    """A CORE_RECORDS_R2 map of ENTRIES [(column, bytes listed, bytes served, object name)] and the fake GET."""
+    served, parts = {}, ["v:%s" % version]
+    for column, listed, data, name in entries:
+        url = "https://r2.example/bucket/%s%s?X-Amz-Date=20261218&X-Amz-Signature=ab~cd" % (
+            R.r2_prefix(version, column), name)
+        parts.append("get:%s:%d:%s" % (column, len(listed), R._enc(url)))
+        served[url] = data
+
+    def getter(url):
+        if url not in served:
+            raise OSError("http 404")
+        return served[url]
+    return {R.R2_VAR: ",".join(parts)}, getter
+
+
+def packed(tree, tmp_path, lib, name="run", rewrite=None):
+    rec = R.pack(recorded(tmp_path / name, lib), tmp_path / ("%s-packed" % name) / "cpu.record.json.gz")
+    data = rec.read_bytes()
+    if rewrite:
+        doc = json.loads(gzip.decompress(data))
+        rewrite(doc)
+        data = gzip.compress(json.dumps(doc, sort_keys=True).encode(), mtime=0)
+    return data
+
+
+NAME_R2 = "20261218T101500Z-a1b2c3-0123456789abcdef.record.json.gz"
+
+
+def test_a_fresh_box_with_an_r2_record_of_equal_keys_takes_every_unit_and_runs_none(tree, tmp_path):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    data = packed(tree, tmp_path, lib)
+    assert json.loads(gzip.decompress(data))["keys"]["version"] == VERSION
+    env, getter = r2_env([("cpu", data, data, NAME_R2)])
+    store, root = tmp_path / "fresh-box-store", tmp_path / "no-tree"
+    found = R.prior_records("cpu", store=store, root=root, environ=env, getter=getter)
+    assert found == [store / "cpu" / R.R2_CACHE / NAME_R2]
+    assert R.priors_line(found, store=store, root=root) == "priors 1 (box 0, R2 1, tree 0)"
+    plan = decide(lib, found)
+    assert plan["changed"] == [] and plan["unchanged"] == UNITS
+    # fetched once: a second lookup on the same box reads the cache, not the network
+    assert R.prior_records("cpu", store=store, root=root, environ=env, getter=lambda u: b"") == found
+    # the box's own record of the same bytes is not offered twice
+    (store / "cpu" / "mine.record.json.gz").write_bytes(data)
+    again = R.prior_records("cpu", store=store, root=root, environ=env, getter=getter)
+    assert again == [store / "cpu" / "mine.record.json.gz"]
+    assert R.priors_line(again, store=store, root=root) == "priors 1 (box 1, R2 0, tree 0)"
+
+
+def test_one_changed_unit_on_a_fresh_box_runs_exactly_its_lanes(tree, tmp_path):
+    data = packed(tree, tmp_path, build(tmp_path / "lib0", keys_of(), BYTES))
+    env, getter = r2_env([("cpu", data, data, NAME_R2)])
+    found = R.prior_records("cpu", store=tmp_path / "s", root=tmp_path / "t", environ=env, getter=getter)
+    plan = decide(build(tmp_path / "lib1", keys_of(), dict(BYTES, c=b"another compile of c")), found)
+    assert plan["changed"] == ["c"] and plan["unchanged"] == ["a", "b"]
+    assert plan["lanes_changed"] == len(LANES["c"]) and plan["units"]["a"]["from"] == R.label(found[0])
+
+
+def test_an_r2_record_of_another_version_or_column_is_refused(tree, tmp_path, capsys):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    old = packed(tree, tmp_path, lib, rewrite=lambda d: d["keys"].update(version="0.9.1"))
+    good = packed(tree, tmp_path, lib, name="run2")
+    env, getter = r2_env([("cpu", old, old, NAME_R2), ("ptx", good, good, "20261218T101600Z-d4e5f6-x.record.json.gz")])
+    store = tmp_path / "s"
+    assert R.prior_records("cpu", store=store, root=tmp_path / "t", environ=env, getter=getter) == []
+    assert R.prior_records("ptx", store=store, root=tmp_path / "t", environ=env, getter=getter) == []
+    err = capsys.readouterr().err
+    assert "is refused: it is a record of version 0.9.1, not %s (the map's); it takes no part" % VERSION in err
+    assert "is refused: it is a record of host identical, not the ptx column's sm_80 identical" in err
+    assert not list((store / "cpu" / R.R2_CACHE).iterdir())     # a refused record is not kept
+    plan = decide(lib, [])
+    assert plan["changed"] == UNITS and "record all" in plan["units"]["a"]["why"][0]
+
+
+def test_a_corrupt_or_truncated_r2_record_is_refused_and_the_column_runs_in_full(tree, tmp_path, capsys):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    data = packed(tree, tmp_path, lib)
+    garbage = bytes(len(data))
+    env, getter = r2_env([("cpu", data, data[:-7], NAME_R2),
+                          ("cpu", data, garbage, "20261218T101400Z-000000-y.record.json.gz"),
+                          ("cpu", data, data, "20261218T101300Z-111111-gone.record.json.gz")])
+    env[R.R2_VAR] = env[R.R2_VAR].replace("gone.record", "missing.record")   # a listed object the GET cannot serve
+    found = R.prior_records("cpu", store=tmp_path / "s", root=tmp_path / "t", environ=env, getter=getter)
+    assert found == []
+    err = capsys.readouterr().err
+    assert "is refused: it is truncated or damaged: %d bytes fetched, %d listed" % (len(data) - 7, len(data)) in err
+    assert "is refused: it is not a readable gzip of a JSON record" in err
+    assert "could not be fetched (http 404): it takes no part" in err
+    assert decide(lib, found)["changed"] == UNITS
+
+
+def test_a_map_is_plain_characters_newest_first_and_reads_back(tmp_path):
+    import datetime
+    import re as _re
+    when = datetime.datetime(2026, 12, 18, tzinfo=datetime.timezone.utc)
+
+    class Signer:
+        def url(self, method, key, secs, query=None):
+            return "https://acct.r2.cloudflarestorage.com/bucket/%s?X-Amz-Credential=k%%2F2026&X-Amz-Signature=%s~" % (
+                key, method.lower())
+    prefix = R.r2_prefix("0.9.2", "cuda")
+    objs = [(prefix + "%02d-r.record.json.gz" % i, when + datetime.timedelta(minutes=i), 100 + i) for i in range(6)]
+    objs.append((prefix + "notes.txt", when + datetime.timedelta(hours=1), 5))
+    value = R.r2_map("0.9.2", ["cuda", "ptx"], {"cuda": "f" * 64}, newest=4, signer=Signer(),
+                     lister=lambda p: objs if p == prefix else [], now=when)
+    assert _re.match(ENV_SAFE, "%s=%s" % (R.R2_VAR, value))
+    got, problems = R.parse_r2_map(value)
+    assert problems == [] and got["version"] == "0.9.2" and "ptx" not in got["get"]
+    assert [(size, name) for size, _u, name in got["get"]["cuda"]] == [
+        (105, "05-r.record.json.gz"), (104, "04-r.record.json.gz"), (103, "03-r.record.json.gz"),
+        (102, "02-r.record.json.gz")]
+    assert got["get"]["cuda"][0][1].endswith("X-Amz-Signature=get~")
+    assert sorted(got["put"]) == ["cuda", "ptx"]
+    assert got["put"]["cuda"].startswith("https://acct.r2.cloudflarestorage.com/bucket/" + prefix + "20261218T000000Z-")
+    assert "-ffffffffffffffff.record.json.gz?" in got["put"]["cuda"] and "-unbuilt.record.json.gz?" in got["put"]["ptx"]
+    with pytest.raises(ValueError):
+        R.r2_map("0.9.2 x", ["cuda"], signer=Signer(), lister=lambda p: [])
+    with pytest.raises(ValueError):
+        R.r2_map("0.9.2", ["vulkan"], signer=Signer(), lister=lambda p: [])
+    # an entry that cannot be read takes no part, the others do; a map with no version uses nothing
+    got, problems = R.parse_r2_map(value + ",bogus:1")
+    assert len(problems) == 1 and len(got["get"]["cuda"]) == 4
+    got, problems = R.parse_r2_map(value.split(",", 1)[1])
+    assert got["get"] == {} and got["put"] == {} and "names no version" in problems[-1]
+
+
+def test_store_puts_the_record_of_its_version_only(tree, tmp_path, capsys):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    run = recorded(tmp_path / "run", lib)
+    put = []
+    url = "https://r2.example/bucket/%sx.record.json.gz?X-Amz-Signature=1" % R.r2_prefix(VERSION, "cpu")
+    env = {R.R2_VAR: "v:%s,put:cpu:%s" % (VERSION, R._enc(url))}
+    dest = R.store(run, "cpu", tmp_path / "store", environ=env, putter=lambda u, p: put.append((u, Path(p))) or 200)
+    assert dest is not None and put == [(url, dest)]
+    assert "the cpu record put in R2 under %s" % R.r2_prefix(VERSION, "cpu") in capsys.readouterr().err
+    put.clear()
+    env = {R.R2_VAR: "v:0.9.9,put:cpu:%s" % R._enc(url)}
+    R.store(run, "cpu", tmp_path / "store", environ=env, putter=lambda u, p: put.append(u) or 200)
+    assert put == [] and "not put in R2: it is a record of version %s, not 0.9.9" % VERSION in capsys.readouterr().err
+    # no map: the store is local only, as before
+    assert R.store(run, "cpu", tmp_path / "store", environ={}, putter=lambda u, p: put.append(u) or 200)
+    assert put == []
+
+
+def test_the_r2_columns_are_the_release_columns():
+    import release_core_columns as RCC
+    assert R.COLUMN_TARGETS == {w: (row[1], "identical") for w, row in RCC.COLUMNS.items()}
