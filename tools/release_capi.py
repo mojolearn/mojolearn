@@ -256,6 +256,7 @@ the units are spread over the box's cores (the job scripts' headers).
 
 import argparse
 import concurrent.futures
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -1305,7 +1306,13 @@ class Release:
                     cmd.append("--record-all")   # every unit of the CPU column runs (no prior record taken)
             if self.args.modes:
                 cmd += ["--modes", self.args.modes]
-            run(cmd, logs / "build-linux-submit.log", env=self.orch)
+            # THE COLUMN RECORDS IN R2 (lane w504, wired by w505): a release's CPU column takes, beside the box's own
+            # records, those an earlier box of this version put; the map is a 0600 file staged beside the job (never a
+            # URL in the job's environment) and removed here once the submit returned
+            with self.records_map(["cpu"]) as recmap:
+                if recmap:
+                    cmd += ["--records-r2", str(recmap)]
+                run(cmd, logs / "build-linux-submit.log", env=self.orch)
             out = (logs / "build-linux-submit.log").read_text(errors="replace")
             job = re.search(r"\b(cpc\d+-\d+)\b", out)
             if not job:
@@ -1422,7 +1429,28 @@ class Release:
         for line in found[0].read_text().splitlines():
             if line.strip():
                 shutil.copy2(found[0].parent / line.split(None, 1)[1].strip(), out)
-        return "%d archives of fast check programs in %s" % (len(self.fast_assets()) - 1, out)
+        # (lane w505) WHAT THE PROGRAMS AND THE LIBRARIES ARE, per fast target: the programs' key fields
+        # (<target>/logs/set-key.json: tools/ops/fast_check_sets.py key_fields, THE PROGRAM KEYS of verdict_table.py
+        # carry_fast_table) and the release build's library store keys (store-keys-<target>.json, store-keys-host.json:
+        # fast_carry_ok compares them with the fast pass's). Kept in the freeze's state; a missing file only turns the
+        # carry it serves off (the fast checks then run)
+        programs, stores = {}, {}
+        for vendor in GATE_COLUMNS:
+            t = self.fast_target(vendor)
+            try:
+                programs[t] = json.loads((found[0].parent / t / "logs" / "set-key.json").read_text())
+            except (OSError, ValueError):
+                pass
+            own = self.store_keys_of(found[0].parent / ("store-keys-%s.json" % t))
+            host = self.store_keys_of(found[0].parent / "store-keys-host.json")
+            if own and host:
+                stores[t] = dict(own, **host)
+        self.state["fast_programs"] = programs
+        self.state["release_store_keys"] = stores
+        self.save()
+        return "%d archives of fast check programs in %s (program keys of %s; library store keys of %s)" % (
+            len(self.fast_assets()) - 1, out, ",".join(sorted(programs)) or "none",
+            ",".join(sorted(stores)) or "none")
 
     def fast_assets(self):
         """The candidate's archives of THE FAST CHECKS' PROGRAMS, one per target of check_tiers.FAST_TARGETS, each of the
@@ -2014,6 +2042,33 @@ class Release:
                 problems.append("gate-%s ran the Linux inputs %s, not the staged %s" % (
                     vendor, (got or "none")[:12], (want or "none")[:12]))
         return problems
+
+    @contextlib.contextmanager
+    def records_map(self, columns, library_sha=None):
+        """THE COLUMN RECORDS IN R2 (tools/column_records.py, lane w504; wired by lane w505): yields the path of a new
+        0600 map file (presigned GETs of the newest records of this version per column, the exact library bytes first,
+        and one PUT per column for this job's green record) in a 0700 directory under the release's, removed when the
+        block ends; or None (said) when no map can be made (no R2 credentials, a listing that fails), and for a
+        measurement build (no release version's records). The map is handed to the submit tools as --records-r2 FILE,
+        never in an environment value or an argument holding a URL. LIBRARY_SHA: {column: the sha256 of its front
+        library as columns.json lists it} (the gates; the CPU build has none before it is built)."""
+        if isinstance(self, Candidate):
+            yield None
+            return
+        import column_records as RECORDS   # tools/ is on sys.path (module top)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="records-map-", dir=str(self.dir)))
+        try:
+            try:
+                path = RECORDS.write_map(folder / RECORDS.MAP_NAME,
+                                         RECORDS.map_text(self.version, list(columns), library_sha or {}))
+            except (OSError, ValueError, SystemExit, KeyError) as e:
+                print("no R2 record map (%s): the %s column(s) use the box's own priors only" % (
+                    str(e)[:200], ",".join(columns)))
+                path = None
+            yield path
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
     def library_sha(self, library):
         for wheel in self.wheels():

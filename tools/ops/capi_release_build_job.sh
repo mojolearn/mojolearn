@@ -662,13 +662,28 @@ elif [ ${#FAST_CHECKS[@]} -gt 0 ]; then
         fi
         ! grep -q "FAST CHECKS $t: reused" "$RES/logs/fastchecks-$t.log" 2> /dev/null || reused="$reused $t"
     done
+    # THE LIBRARY STORE KEYS beside the programs (lane w505; w503a's NEED 2): each fast target's library and the CPU
+    # library as this box keys them in the unit store (tools/ops/unit_store.py THE KEY: build key and the box that
+    # linked it; equal keys, equal bytes). tools/release_capi.py compares them with the pre-freeze fast pass's
+    # (fast-lib-<target>.store-keys-*.json of its CPU job) before a gate carries a row the pass proved; a file not written
+    # only turns that carry off (said here, never red). The targets and the host keyed side by side (one process each)
+    sk_pids=()
+    for km in ${FAST_CHECKS[@]+"${FAST_CHECKS[@]}"} host; do
+        if [ "$km" = host ]; then skm=identical; else skm=fast; fi
+        python3 tools/ops/unit_store.py keys --target "$km" --mode "$skm" --json "$RES/fast-checks/store-keys-$km.json" \
+            > "$RES/logs/store-keys-$km.log" 2>&1 < /dev/null &
+        sk_pids+=("$!")
+    done
+    for p in ${sk_pids[@]+"${sk_pids[@]}"}; do
+        wait "$p" || say "note: a library store key file was not written (logs/store-keys-*.log): the gates carry no row of the fast pass for it"
+    done
     if [ -n "$bad" ]; then FAST_RESULT="red: $bad"
     elif ( cd "$RES/fast-checks" && sha256sum fast-checks-*.tar.gz > FAST-SHA256SUMS ); then
         FAST_RESULT="green: $(grep -c . "$RES/fast-checks/fast-run.txt") checks for ${FAST_CHECKS[*]}, $(du -ch "$RES"/fast-checks/*.tar.gz | tail -n 1 | cut -f1) packed (fast-checks/FAST-SHA256SUMS); a stored set of the same program inputs reused for:${reused:- none (compiled here)}"
     else FAST_RESULT="red: FAST-SHA256SUMS was not written"; fi
 fi
 printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \
-    'fast-checks/*/logs/*' >> "$RES/persist-keep.txt"
+    'fast-checks/*/logs/*' 'fast-checks/store-keys-*.json' >> "$RES/persist-keep.txt"
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
 RESULT=green
