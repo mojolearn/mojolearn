@@ -95,8 +95,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     formula from a local tap, brew install, brew test), written by tools/ops/verdict_table.py brew;
                     the publish gate wants it (docs/release/HOMEBREW.md). The Apple column and the wheel's smoke are
                     carried by their keys from an earlier freeze of this version when their inputs are unchanged
-                    (THE CARRY); the brew row is written at every freeze (verdict_table.py takes install rows of the
-                    frozen commit only)
+                    (THE CARRY); the brew row is written at every freeze (verdict_table.py INSTALL_PER_COMMIT)
   candidate        Stage the frozen wheels (all five), keys, native archives of both platforms, the formula and the fast
                     checks on an immutable gate-inputs-<version>-<commit12> prerelease (the MATLAB toolbox's input). Its
                     downloads need no credentials. Every Linux file stage-linux staged must be there with the same sha256
@@ -192,22 +191,45 @@ will run and why (carry_plan).
                                                                                    from its store and verifies the CPU
                                                                                    column with priors (CHANGED ONLY)
     stage-linux            build-linux's Linux files                              never (seconds; the sha256 kept)
-    column cuda, ptx, hip  the column's library set in the Linux wheels (its      the key equals an earlier green
-                           front, its units, the shared runtime libraries:        freeze's: no box column runs; the
-                           sha256 each), the verify harness (release_changed      document is that freeze's
-                           harness_digest of the frozen tree), the version
-    gate smoke (vendor)    the Linux wheels (sha256 of their SHA256SUMS)          the wheels are byte-equal
-    gate linked rows       the frozen commit (verdict_table.py THE LINKED ROWS)   only when the table holds them for
-                                                                                   this commit (linked_owed empty)
-    gate fast checks       the frozen commit (verdict_table.py release_fast_gate)  only when the table holds them for
-                                                                                   this commit (fast_owed empty)
+    column cuda, ptx, hip  column_key: the column's library set in the Linux      the key equals an earlier green
+                           wheels (its front, its units, every other file of      freeze's, the kept evidence is still
+                           mojolearn/lib/ of every wheel by wheel: the runtime,   its bytes, it ran on the vendor's
+                           the owned math, the selector; sha256 each), its rows   GATE_GPU model with no owed lane:
+                           of columns.json and units.json, the verify harness     no box column runs; the document is
+                           (release_changed harness_digest) and COLUMN_RUNNER     that freeze's. A job of this freeze
+                           (the column job, the column script, the merge, the     on another GPU or driver refuses it
+                           catalog and its model, the verify index and
+                           references, python_capi whole) of the frozen tree,
+                           the version, the column word (its target)
+    gate smoke (vendor)    smoke_key: the staged wheels (sha256 of SHA256SUMS),   as a column
+                           the libraries it verifies and must choose,
+                           SMOKE_RUNNER, the version
+    gate linked rows       verdict_table.py install_key (the language's files     verdict_table.install_gate takes a
+                           and program, the install script, the wheels) and       row of an earlier commit when its key
+                           INSTALL_CARRY_ALSO (the toolchain, the archive's       and every INSTALL_CARRY_ALSO file are
+                           sources, the selector, the gate job)                   this commit's, and THE CARRY recorded
+                                                                                   its gate job on the GATE_GPU model
+                                                                                   (linked_carry); never bound-hip
+    gate fast checks       fast_key: the fast library set (as a column) and        the key is equal and no file a fast
+                           FAST_RUNNER; then verdict_table.carry_fast_table:      check reads moved since the table
+                           every file a fast check reads (git), every row passed  ran (restore_fast); else they run
     a whole gate           every part above                                       every part carried: NO box job is
                                                                                    submitted
-    column metal           the Metal library set in the macOS wheel + harness     as the GPU columns
-    smoke-macos wheel      the macOS wheel (sha256 of dist/macos/SHA256SUMS)      the wheel is byte-equal
-    brew row               the frozen commit (verdict_table.py THE BREW ROW)      never (install rows are per commit)
+    column metal           column_key of the Metal library set in the macOS       as the GPU columns (no GPU model:
+                           wheel                                                  this Mac)
+    smoke-macos wheel      macos_smoke_key: the macOS wheel, the modes,            the key is equal
+                           MAC_SMOKE_RUNNER
+    brew row               the frozen commit (verdict_table.py THE BREW ROW)      never (run on this Mac each freeze)
     audit, candidate,      the wheels, the gate inputs                            never (seconds, or a GitHub release
     admit, publish, ...                                                           that must be of this commit)
+
+A carried part's kept files (carry/) are re-hashed when taken and again at admit and publish (carried_problems); this
+freeze's state["carried"] names, for each, its freeze, box tag, GPU, key and the kept files' sha256, and the record
+step writes that into the evidence set's manifest (its tools.carried) beside the evidence documents themselves. Only a
+real run puts a part in THE CARRY (a carried part is never put again, so every pointer resolves to a run); a part that
+runs red, or a column with an owed lane, drops a green entry of the same key. The gates download stage-linux's files
+with their sums pinned (CAPI_SUMS_SHA256, CAPI_NATIVE_SUMS_SHA256, CAPI_FAST_SUMS_SHA256), the job names the inputs it
+ran, and nothing of a job whose inputs are not the staged ones is kept.
 
 THE FROZEN TREE AND THE FREEZE BRANCH (lane w501; 2026-12-18: build-linux's read failed "the checkout is at X, not the
 frozen Y" because a tooling commit landed on the branch while the box job ran, and the verify-smoke dispatch failed
@@ -219,7 +241,11 @@ the native archive, the Apple column, the brew row, the audit) and every check o
 read that tree, so a commit on the release checkout's branch changes nothing of a running release. Workflows are
 dispatched on the freeze branch; the record step commits the evidence on it and pushes it there (merge it into main
 after the release). The box tools (cpu_central, nvidia_central, do_amd_steward, box_persist) are given the commit and
-run from the release checkout, as before.
+run from the release checkout, as before. (audit w501a) The tree lives under ~/mojolearn-evidence/release/<version>/
+(never /private/tmp), with the release's state beside it, not in it. Moved by a --refreeze, it is cleaned of whatever
+the old freeze left (git clean, its own .pixi aside) and keeps the old freeze's install rows, which verdict_table judges
+by key. No laptop step runs pixi in it: the one compile (native_archive.py mojo) is given the checkout's pinned Mojo by
+name when the tree's pixi.toml and pixi.lock are the checkout's (mojo_compiler), else the tree's own environment.
 
 PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
 are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then (on its
