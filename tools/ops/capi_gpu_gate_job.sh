@@ -26,6 +26,14 @@
 #                           Their programs were compiled by the release's CPU build (fast-checks-<target>.tar.gz of the
 #                           candidate, FAST-SHA256SUMS): nothing is compiled here. The tree must be that commit. Their
 #                           table (<target>_fast) is written by the gate step; a red check makes this job red
+#       CAPI_SMOKE          run (default) or carried (lane w501: tools/release_capi.py gate sets it when the installed
+#                           smoke of these very wheels, the sha256 of their SHA256SUMS, was green in an earlier freeze of
+#                           the version): the smoke is not run again; the downloads are still checked, and the linked
+#                           languages and the fast checks go on as after a green smoke
+#
+# THE PARTS' VERDICTS (lane w501, 2026-12-18): SUMMARY.md has one line per part, `verdict <part>: green | red: ... |
+# carried: ... | not run: ...` for downloads, smoke, linked and fast, so tools/release_capi.py keeps each green part
+# under its own key and a later freeze reruns only the parts whose inputs changed (THE CARRY).
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 4 "result: green | red: <the part>: ..."; its readers search
 # ^result:), downloads.txt, smoke/smoke.json and smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
@@ -57,6 +65,11 @@ while read -r sum name; do
 done < "$RES/dist/SHA256SUMS"
 wait
 [ -f "$RES/download-failed" ] && { say "a download failed or did not match SHA256SUMS ($RES/downloads.txt)"; fail=1; }
+DL_VERDICT=green
+[ -f "$RES/download-failed" ] && DL_VERDICT="red: $(grep -m 3 '^FAILED ' "$RES/downloads.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-200)(downloads.txt)"
+SMOKE=${CAPI_SMOKE:-run}
+case "$SMOKE" in run|carried) ;; *) say "CAPI_SMOKE=$SMOKE: run or carried"; exit 2 ;; esac
+SMOKE_VERDICT="not run: the downloads are not green"
 cols=()
 IFS=, read -ra CS <<< "$COLUMNS"
 # an identical column is verified; a fast column is imported only (fast is never compared against references)
@@ -66,17 +79,26 @@ PY=$(command -v python3)
 # the smoke's venv (tools/ops/capi_wheel.py venv: `$PY -m venv`) needs the venv module, which Ubuntu ships apart
 # (python3-venv): the 0.9.1 AMD gate's smoke failed on `python3 -m venv` with a traceback. Said in one line here; the
 # droplet installs it (tools/do_amd_steward.sh box_packages, at `up` and every `update`)
-if [ "$fail" = 0 ] && ! "$PY" -c 'import ensurepip, venv' > /dev/null 2>&1; then
+if [ "$fail" = 0 ] && [ "$SMOKE" = carried ]; then
+    # (lane w501) the installed smoke of these very wheels was green in an earlier freeze: not run again
+    SMOKE_VERDICT="carried: the installed smoke of these wheels was green in an earlier freeze (tools/release_capi.py)"
+    echo "result: carried (CAPI_SMOKE=carried)" > "$RES/smoke.log"
+elif [ "$fail" = 0 ] && ! "$PY" -c 'import ensurepip, venv' > /dev/null 2>&1; then
     say "$PY has no venv module (ensurepip): install python3-venv on this box (tools/do_amd_steward.sh update does on the AMD droplet)"
     echo "result: red: $PY has no venv module: install python3-venv" > "$RES/smoke.log"
+    SMOKE_VERDICT="red: $PY has no venv module: install python3-venv"
     fail=1
-fi
-if [ "$fail" = 0 ]; then
+elif [ "$fail" = 0 ]; then
     extra=(--verify-must-pass); [ "$VERIFY" = full ] && extra+=(--full)
     # the library choice with no MOJOLEARN_LIB_NAME (adapters/select/mojolearn_select.c): this box's GPU library
     [ -n "${CAPI_EXPECT_AUTO:-}" ] && extra+=(--expect-auto "$CAPI_EXPECT_AUTO")
-    "$PY" "$TREE/tools/ops/capi_wheel.py" smoke --python "$PY" --wheels "$RES/dist" --out "$RES/smoke" "${cols[@]}" \
-        "${extra[@]}" > "$RES/smoke.log" 2>&1 || fail=1
+    if "$PY" "$TREE/tools/ops/capi_wheel.py" smoke --python "$PY" --wheels "$RES/dist" --out "$RES/smoke" "${cols[@]}" \
+        "${extra[@]}" > "$RES/smoke.log" 2>&1; then
+        SMOKE_VERDICT=green
+    else
+        SMOKE_VERDICT="red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | sed 's/^result: red: //' | tr '\n' ' ' | cut -c1-200)(smoke.log)"
+        fail=1
+    fi
 fi
 # THE LINKED LANGUAGES ON THIS GPU (CAPI_INSTALL_LINKED=1, the header): tools/ops/install_checks.sh with
 # INSTALL_EXPECT_AUTO over the candidate's own bytes: the Linux wheels downloaded and checked above (with the lines of
@@ -188,6 +210,16 @@ rm -rf "$RES/smoke/venv"
     echo
     echo "linked languages: $LINKED_RESULT"
     echo "fast checks: $FAST_RESULT"
+    echo
+    # THE PARTS' VERDICTS (the header): one line a part, read by tools/release_capi.py gate_parts
+    echo "verdict downloads: $DL_VERDICT"
+    echo "verdict smoke: $SMOKE_VERDICT"
+    if [ -n "$LINKED_RED" ]; then echo "verdict linked: red: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
+    elif [ "${lrc:-x}" = 0 ]; then echo "verdict linked: green"
+    else echo "verdict linked: not run: $LINKED_RESULT"; fi
+    if [ -n "$FAST_RED" ]; then echo "verdict fast: red: $(printf '%s' "$FAST_RED" | cut -c1-300)"
+    elif [ "${frc:-x}" = 0 ]; then echo "verdict fast: green"
+    else echo "verdict fast: not run: $FAST_RESULT"; fi
     echo
     cat "$RES/box.txt"
 } > "$RES/SUMMARY.md"
