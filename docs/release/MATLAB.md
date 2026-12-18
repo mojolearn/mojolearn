@@ -17,7 +17,8 @@ The workflow takes the two core native archives (`docs/release/HOMEBREW.md`) fro
 them against `NATIVE-SHA256SUMS` (no library is compiled), and on each platform: prints what the libraries need from
 the system (Linux: the highest GLIBCXX the libraries ask for against the libstdc++ MATLAB bundles, since MATLAB's copy
 is the one loaded, a need above it a warning and the loads below the judge; macOS: each CPU library's minimum macOS
-against the runner's, a need above it an error), runs the MATLAB adapter's forms test
+against the runner's, a need above it an error; on both, an archive with no library, a library that cannot be read or
+no `matlab` on the path fails the step in a sentence), runs the MATLAB adapter's forms test
 on real MATLAB (`matlab/mojolearn/tests/run_stub_forms.m`, the test GNU Octave runs, over its stand-in library that
 computes nothing), builds the MEX with MATLAB's `mex` against the archive's header (`build_mojolearn('-relocatable')`),
 packages the toolbox, installs it into a clean MATLAB (`matlab.addons.toolbox.installToolbox`; no `MOJOLEARN_*`
@@ -54,7 +55,10 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
   first MATLAB native on Apple silicon). The package's own code needs R2018b (`matlab/package_toolbox.m` says why).
 - Its identifier is fixed in `matlab/package_toolbox.m` and never changed: File Exchange and the Add-On Explorer offer
   updates by it.
-- Windows: the product has no Windows library; the toolbox declares Linux and macOS (Apple silicon) only.
+- Windows: the product has no Windows library; the toolbox declares Linux and macOS (Apple silicon) only. The flags
+  are MathWorks' `ToolboxOptions.SupportedPlatforms` fields: `Glnxa64`, and for macOS `Maci64` (R2023a to R2025b) or
+  `Mac` (R2026a on); no release has a `Maca64` field. `matlab/package_toolbox.m` sets a flag only where the release has
+  it; a carried platform with no flag prints `TOOLBOX_UNDECLARED` and the packaging goes on.
 
 ## The release steps, in order
 
@@ -65,8 +69,10 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
    (optional: `-f matlab_release=R2024a`; the macOS runner is `macos-15`, the Mojo runtime's floor).
    A trial from a branch, over an existing candidate's native archives:
    `gh workflow run matlab-toolbox.yml --repo mojolearn/mojolearn --ref <branch> -f tag=<candidate tag> -f trial=true`.
-   It skips only the check that the ref is the tag; its result is the artifact `mltbx-trial-result`, marked `trial`,
-   which `verdict_table.py` refuses, so a trial never makes the publish gate's row. Branch off the candidate's commit.
+   It skips only the check that the ref is the tag, and is refused on a tag ref (a trial runs from a branch); its
+   result is the artifact `mltbx-trial-result`, marked `trial`, which `verdict_table.py` refuses, and the publish step
+   takes the toolbox only from the run the passed row names, on the gate tag, so a trial never makes or feeds the
+   publish gate's row. Branch off the candidate's commit.
 3. When it is green: `gh run download <run id> --repo mojolearn/mojolearn -n mltbx-result -D <dir>` and, on the frozen
    checkout, `python3 tools/ops/verdict_table.py install --unit mltbx --run <dir> --job gh-<run id>`. The publish gate
    (`tools/release_capi.py --publish`) refuses until this row is passed, of that commit and of these native archives.
