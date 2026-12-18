@@ -1524,9 +1524,15 @@ class Release:
         if st.get("verify_smoke"):
             return "release workflows dispatched (run-name token %s)" % st["verify_smoke"]
         import verify_smoke_dispatch as VS   # tools/ops is on sys.path (module top)
+        # on THE FREEZE BRANCH (lane w501: a detached release checkout has no HEAD ref, "No ref found for: HEAD"),
+        # named explicitly; (lane w505, w502's NEED 3) never a detached HEAD: with no frozen commit there is no freeze
+        # branch, and a ref that is not the freeze branch (HEAD, empty) is refused before anything is uploaded
+        ref = self.freeze_branch if self.commit else ""
+        if not self.commit or ref in ("", "HEAD") or not ref.endswith(self.commit[:10]):
+            raise Failed("the release workflows are dispatched on the freeze branch release/%s-frozen-<sha10>, never a "
+                         "detached HEAD: no frozen commit names one (%r)" % (self.version, ref))
         try:
-            # on THE FREEZE BRANCH (lane w501: a detached release checkout has no HEAD ref, "No ref found for: HEAD")
-            token = VS.dispatch(self.dist("linux"), ref=self.freeze_branch, commit=self.commit, release=self.version)
+            token = VS.dispatch(self.dist("linux"), ref=ref, commit=self.commit, release=self.version)
         except SystemExit as e:
             raise Failed("the release workflows of %s %s were not dispatched: %s" % (self.version, self.commit[:12], e))
         st["verify_smoke"] = token
@@ -1534,13 +1540,62 @@ class Release:
         self.save()
         return "release workflows dispatched (verify-smoke.yml; run-name token %s)" % token
 
+    def apple_libs(self):
+        """THE APPLE LIBRARIES of the frozen commit from tools/ops/apple_release_build.sh (lane w504; wired by w505),
+        started IN THE BACKGROUND on this Mac (its own session: the release run goes on to the next steps and a rerun
+        reads it) and read from <rel>/apple/status on a later run: `done <commit12> ...` gives the directory its
+        macos-libs.txt names; `FAILED ...` FAILS with that line; anything else is OWED while the tool's lock names a live
+        process, and FAILS ("stopped without a status") when it does not. The tool builds in ITS OWN worktree
+        ($APPLE_RELEASE_TREE, default ~/mojolearn-wt/apple-release: it holds the pixi environment the build compiles
+        with, and is moved with a forced checkout), never in THE FROZEN TREE, whose evidence table a forced checkout
+        would wipe; the frozen tree compiles nothing but the Mojo API's package. Its unit store is $APPLE_UNIT_STORE
+        (default ~/mojolearn-evidence/unit-store-apple: units copied across commits, never pruned). Never an Apple
+        machine: the tool refuses to run off macOS, and so does this step. --redo build-macos starts it again."""
+        out = self.rel / "apple"
+        st = self.state["steps"].get("build-macos") or {}
+        status_file = out / "status"
+        status = status_file.read_text(errors="replace").strip() if status_file.is_file() else ""
+        if st.get("apple_commit") == self.commit:
+            if status.startswith("done %s" % self.commit[:12]):
+                listed = out / "macos-libs.txt"
+                libs = listed.read_text().strip() if listed.is_file() else ""
+                if not libs or not Path(libs).is_dir():
+                    raise Failed("the Apple build says %r but names no library directory (%s)" % (status[:120], listed))
+                return libs
+            if status.startswith("FAILED"):
+                raise Failed("the Apple build (%s) of %s: %s (%s; --redo build-macos starts it again)" % (
+                    APPLE_BUILD, self.commit[:12], status[:300], out / "apple-build.log"))
+            lock = Path(os.environ.get("APPLE_RELEASE_LOCK",
+                                       str(Path.home() / "mojolearn-evidence" / "apple-release-build.lock")))
+            try:
+                pid = int((lock / "pid").read_text().strip())
+                os.kill(pid, 0)
+                alive = True
+            except (OSError, ValueError):
+                alive = False
+            if alive:
+                raise Owed("the Apple build of %s is running (pid %d): %s" % (self.commit[:12], pid,
+                                                                               status[:200] or "starting"))
+            raise Failed("the Apple build of %s stopped without a status (%s; its log %s; --redo build-macos)" % (
+                self.commit[:12], status[:200] or "none", out / "apple-build.log"))
+        if sys.platform != "darwin":
+            raise Owed("the Apple libraries are built on the Mac (tools/ops/apple_release_build.sh): run the release "
+                       "there, or pass --macos-libs DIR of %s" % self.commit[:12])
+        out.mkdir(parents=True, exist_ok=True)
+        # (a status of an earlier start is never read as this one's)
+        status_file.unlink(missing_ok=True)
+        with open(out / "apple-build.log", "w") as log:
+            subprocess.Popen(["bash", APPLE_BUILD, self.commit, str(out)], cwd=str(ROOT), stdout=log,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+        self.state["steps"]["build-macos"] = dict(st, apple_commit=self.commit)
+        self.save()
+        raise Owed("the Apple build of %s started in the background (%s; its log %s): rerun the release to read it" % (
+            self.commit[:12], APPLE_BUILD, out / "apple-build.log"))
+
     def step_build_macos(self):
-        libs = self.args.macos_libs
-        if not libs:
-            raise Owed("the Apple libraries: the laptop cannot build the full C library (73 GB, 2026-12-06) and no "
-                       "Apple machine is rented without Andrew's word; pass --macos-libs DIR with "
-                       "libmojolearn_core.dylib, libmojolearn_core_metal_<mode>.dylib and mojolearn_select of %s"
-                       % (self.commit or "?")[:12])
+        # --macos-libs DIR (the Apple libraries of the frozen commit, built elsewhere on this Mac) is taken as given;
+        # otherwise the Apple build tool is started in the background and read (apple_libs)
+        libs = self.args.macos_libs or self.apple_libs()
         out = self.dist("macos")
         if out.exists():
             shutil.rmtree(out)
