@@ -867,10 +867,13 @@ def check_batch_axis_reaches_the_execution_plan() raises:
         " arithmetic, no device)"
     )
     # lane w491 (2026-12-18): V3 probes `choose_gemm_plan`, the pinned dispatcher, and its sentence says the clause
-    # below ASSERTS that the kernels it picks agree bit for bit. Neither holds in a `fast` build: every projection
-    # there is MAX's matmul (gemm/fast_matrix_units.mojo GEMM_FAST_MAX_MATMUL), so the probed plans never run, and
-    # the comparison below is REPORTED, not asserted (`fast` promises no bits). The clause is not a fast question;
-    # a fast build says so and skips the probe.
+    # below ASSERTS that the kernels it picks agree bit for bit. Neither holds in a `fast` build: on NVIDIA and AMD
+    # every projection there is MAX's matmul (gemm/fast_matrix_units.mojo GEMM_FAST_MAX_MATMUL), elsewhere the
+    # vendor branch of `identical_gemm_into` comes first, so the probed plans are not the dispatcher, and in every
+    # fast build the comparison below is REPORTED, not asserted (`fast` promises no bits; PIN_CROSS_VENDOR is
+    # `GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL`, checks/numerics.mojo). The clause is not a fast question; a fast
+    # build says so and skips the probe (host arithmetic only: no device time is saved, and the rest still runs).
+    # (lane w491a: corrected "every projection is MAX's matmul" to NVIDIA and AMD.)
     if not PIN_CROSS_VENDOR:
         print(
             "  V3: not applicable under "
