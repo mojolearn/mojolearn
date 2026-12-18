@@ -24,11 +24,13 @@
 #      library the line `<library>: units: N reused, M compiled`.
 #   3. THE MAC GPU CHECK, right after metal identical (before the next build: one heavy job at a time): the core verify
 #      of the metal column (tools/ops/core_verify_column.sh --target metal --allow-owed) under the Metal lock
-#      (tools/mac_slot.py metal), with the priors `tools/release_changed.py priors --column metal` names (this Mac's
-#      records of the column, the tree's last release). A unit is taken only by THE ONE DECISION (tools/release_changed.py
-#      decide: keys bound to these bytes, the same bytes and key as a passed whole record, same harness): units whose
-#      libraries did not change since a green check are not run again; every other unit runs. The run's record is then
-#      stored for the next run (release_changed.py store). The line `verify metal: N taken, M run (lanes a taken,
+#      (tools/mac_slot.py metal), with the priors `tools/column_records.py priors --column metal` names (this Mac's
+#      records of the column, the tree's last release: the same lookup as a box's). A unit is taken only by THE ONE
+#      DECISION (tools/release_changed.py decide: keys bound to these bytes, the same bytes and key as a passed whole
+#      record, same harness; across a version only on the version probe's fact, as on every column): units whose
+#      libraries did not change since a GREEN check are not run again; every other unit runs. Only a green check's
+#      record is stored for the next run (column_records.py store); a red, owed or interrupted check stores none. The
+#      line `verify metal: N taken, M run (lanes a taken,
 #      b run)`. A red check is red: the build continues to the remaining libraries (they are needed for the wheel and
 #      their own build tells its own state), and the tool exits non-zero at the end.
 #   <out>/macos-libs.txt then names the directory tools/release_capi.py build-macos packs (--macos-libs).
@@ -43,7 +45,13 @@
 # gain: a unit whose key the store holds is copied (seconds), and a verify unit taken from a passed record is not run.
 # Inside the check the units run side by side over the cores (core_verify_column.sh THE COLUMN IN PARTS); the store's
 # fetches run side by side (unit_store.py).
-set -uo pipefail
+#
+# INTERRUPTED (audit w504a): the lock is released on every exit (the EXIT trap; TERM, INT and HUP end the script through
+# it), the unit store is never deleted, and a run that did not reach its end leaves `FAILED: interrupted ...` in status,
+# never `done`: the status is `started` from the first moment and macos-libs.txt is written only at the end. A rerun of
+# the same commit resumes: the store holds every unit already built (copied, not compiled again), and the check takes
+# only what a GREEN record covers (a red or interrupted check stores no record).
+set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 say() { echo "apple_release_build: $*"; }
 die() { echo "apple_release_build: $*" >&2; exit "${2:-2}"; }
@@ -72,34 +80,49 @@ LIBS=$out/libs
 # ---- one heavy job at a time: the lock (a dead holder's lock is taken over)
 mkdir -p "$(dirname "$LOCK")"
 if ! mkdir "$LOCK" 2> /dev/null; then
-    holder=$(cat "$LOCK/pid" 2> /dev/null)
+    holder=$(cat "$LOCK/pid" 2> /dev/null || true)
     if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
         die "another Apple build (pid $holder) holds $LOCK: one heavy job at a time on this Mac" 3
     fi
-    rm -rf "$LOCK"; mkdir "$LOCK" || die "cannot take $LOCK" 3
+    rm -rf "$LOCK"; mkdir "$LOCK" 2> /dev/null || die "cannot take $LOCK" 3
 fi
 echo $$ > "$LOCK/pid"
-trap 'rm -rf "$LOCK"' EXIT
-: > "$out/builds.txt"
+step="the start"; finished=0
 status() { echo "$*" > "$out/status"; }
+on_exit() {  # the lock goes (only the lock: the store and the tree stay); an unfinished run never reads as done
+    local rc=$?
+    if [ "$finished" != 1 ] && ! grep -q '^FAILED' "$out/status" 2> /dev/null; then
+        status "FAILED: interrupted during $step (rc $rc)"
+        echo "FAILED interrupted during $step (rc $rc)" >> "$out/builds.txt" 2> /dev/null || true
+    fi
+    rm -rf "$LOCK"
+}
+trap on_exit EXIT
+trap 'exit 143' TERM; trap 'exit 130' INT; trap 'exit 129' HUP
+rm -f "$out/macos-libs.txt"
+status "started $(date -u +%H:%M)Z"
+: > "$out/builds.txt"
 fail() { status "FAILED: $1"; echo "FAILED $1" >> "$out/builds.txt"; die "$1" "${2:-1}"; }
 
 # ---- 1. the clean worktree of the commit
+step="the worktree of ${sha:0:12}"
 if [ -e "$TREE" ]; then
     [ -f "$TREE/$MARK" ] || fail "$TREE exists and is not this tool's tree (no $MARK): it is never touched; set APPLE_RELEASE_TREE" 2
-    common_root=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
-    common_tree=$(cd "$TREE" && cd "$(git rev-parse --git-common-dir)" 2> /dev/null && pwd -P)
+    common_root=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd -P) || fail "cannot read the git dir of $ROOT" 2
+    common_tree=$(cd "$TREE" && cd "$(git rev-parse --git-common-dir)" 2> /dev/null && pwd -P) || common_tree=''
     [ "$common_root" = "$common_tree" ] || fail "$TREE is not a worktree of $ROOT" 2
     git -C "$TREE" checkout -q --force --detach "$sha" > "$out/tree.log" 2>&1 || fail "cannot move $TREE to $sha ($out/tree.log)"
-    git -C "$TREE" clean -fdq -e "$MARK" >> "$out/tree.log" 2>&1 || fail "cannot clean $TREE ($out/tree.log)"
+    # untracked AND ignored files go too (-x: a generated or built file of another commit inside the tree could be
+    # staged into a unit's closure); only the pixi environment and the tool's mark stay (the unit store is outside)
+    git -C "$TREE" clean -ffdxq -e /.pixi/ -e "/$MARK" >> "$out/tree.log" 2>&1 || fail "cannot clean $TREE ($out/tree.log)"
 else
     mkdir -p "$(dirname "$TREE")"
-    git -C "$ROOT" worktree prune > "$out/tree.log" 2>&1
+    git -C "$ROOT" worktree prune > "$out/tree.log" 2>&1 || true
     git -C "$ROOT" worktree add -q --detach "$TREE" "$sha" >> "$out/tree.log" 2>&1 || fail "cannot add the worktree $TREE ($out/tree.log)"
     : > "$TREE/$MARK"
 fi
-head=$(git -C "$TREE" rev-parse HEAD)
-dirty=$(git -C "$TREE" status --porcelain --untracked-files=no)
+head=$(git -C "$TREE" rev-parse HEAD 2> /dev/null || true)
+dirty=$(git -C "$TREE" status --porcelain --untracked-files=no 2> /dev/null || echo "unreadable")
 [ "$head" = "$sha" ] && [ -z "$dirty" ] || fail "$TREE is at ${head:0:12}${dirty:+ with changes}, not exactly $sha" 2
 echo "$sha" > "$out/build-source.sha"
 # libraries of another commit in this out dir are not this build's (the store keeps every unit by key across commits)
@@ -115,9 +138,15 @@ PY=$ENV_DIR/bin/python3
 library_of() {  # <target> <mode>: the front library's name (tools/release_core_columns.py COLUMNS; capi_build.sh)
     if [ "$1" = host ]; then echo mojolearn_core; else echo "mojolearn_core_$1_$2"; fi
 }
+tree_at_commit() {  # the tree is still exactly the commit (nothing else moves it: the lock; checked before each step)
+    local h d
+    h=$(git -C "$TREE" rev-parse HEAD 2> /dev/null || true)
+    d=$(git -C "$TREE" status --porcelain --untracked-files=no 2> /dev/null || echo "unreadable")
+    [ "$h" = "$sha" ] && [ -z "$d" ] || fail "$TREE moved to ${h:0:12}${d:+ with changes} before $step: not built" 2
+}
 units_line() {  # <target> <mode> <log>: `units: N reused, M compiled` from unit_store.py's summary line
     local line f b
-    line=$(grep -E "^unit_store: $1 $2: libraries [0-9]+: fetched [0-9]+ " "$3" | tail -n 1)
+    line=$(grep -E "^unit_store: $1 $2: libraries [0-9]+: fetched [0-9]+ " "$3" 2> /dev/null | tail -n 1 || true)
     if [ -z "$line" ]; then
         echo "units: not counted (no unit_store summary line in $3)"
         return
@@ -140,50 +169,65 @@ PY
 check_rc=0
 mkdir -p "$STORE"
 for tm in "metal identical" "host identical" "metal fast"; do
-    set -- $tm
-    t=$1; m=$2; lib=$(library_of "$t" "$m"); log="$out/build-$t-$m.log"
+    t=${tm% *}; m=${tm#* }; lib=$(library_of "$t" "$m"); log="$out/build-$t-$m.log"
+    step="the $t $m build"
+    tree_at_commit
     status "building $t $m since $(date -u +%H:%M)Z"
     s=$(date +%s)
     # the store's directory form only (no R2 map on this Mac), one compiler worker through the slot script
+    rc=0
     (cd "$TREE" && env -u MOJOLEARN_UNIT_STORE_URLS MOJOLEARN_INTEG_BUILD=1 MOJOLEARN_UNIT_STORE="$STORE" \
         "$PIXI" run python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$LIBS" \
-        --split-args "--slot --workers 1") > "$log" 2>&1
-    rc=$?
+        --split-args "--slot --workers 1") > "$log" 2>&1 || rc=$?
     line="$lib: $(units_line "$t" "$m" "$log")"
     echo "$t $m rc=$rc seconds=$(( $(date +%s) - s )) $line" >> "$out/builds.txt"
     say "$line"
     [ $rc = 0 ] || fail "$t $m rc=$rc ($log)" "$rc"
     if [ "$t $m" = "metal identical" ]; then
         O=$out/pre-gate/metal
+        step="the Mac GPU check"
+        tree_at_commit
         rm -rf "$O"; mkdir -p "$O"
         status "verifying on the Mac GPU since $(date -u +%H:%M)Z"
         reuse=()
+        # this Mac's records of the column and the tree's last release (tools/column_records.py priors: the same lookup
+        # as a box's; no R2 map here, so CORE_RECORDS_R2 is unset for it)
         while IFS= read -r p; do [ -n "$p" ] && reuse+=(--reuse-unchanged "$p"); done \
-            < <(cd "$TREE" && "$PY" tools/release_changed.py priors --column metal 2> "$out/priors-metal.log")
+            < <(cd "$TREE" && env -u CORE_RECORDS_R2 "$PY" tools/column_records.py priors --column metal 2> "$out/priors-metal.log" || true)
         s=$(date +%s)
         # (perl's alarm: a whole-check bound of an hour, as the session script had; each unit has its own timeout)
-        (cd "$TREE" && PYTHON="$PY" MOJOLEARN_RUNTIME_LIB_DIR="$ENV_DIR/lib" perl -e 'alarm shift; exec @ARGV' 3600 \
+        check_rc=0
+        (cd "$TREE" && env -u CORE_RECORDS_R2 PYTHON="$PY" MOJOLEARN_RUNTIME_LIB_DIR="$ENV_DIR/lib" \
+            perl -e 'alarm shift; exec @ARGV' 3600 \
             "$PY" tools/mac_slot.py --wait-timeout 3600 metal -- \
             bash tools/ops/core_verify_column.sh --target metal --mode identical --lib-dir "$LIBS" --allow-owed \
-            ${reuse[@]+"${reuse[@]}"} "$O") > "$O.log" 2>&1
-        check_rc=$?
-        (cd "$TREE" && "$PY" tools/release_changed.py store "$O" --column metal) >> "$O.log" 2>&1
+            ${reuse[@]+"${reuse[@]}"} "$O") > "$O.log" 2>&1 || check_rc=$?
+        # ONLY A GREEN CHECK IS STORED (audit w504a): a red, owed or interrupted check leaves no record, so the next
+        # run takes units only from a green check (and runs every unit when there is none)
+        if [ "$check_rc" = 0 ]; then
+            (cd "$TREE" && env -u CORE_RECORDS_R2 "$PY" tools/column_records.py store "$O" --column metal --rc 0) >> "$O.log" 2>&1 \
+                || say "WARNING: the green check's record could not be stored ($O.log): the next run runs every unit"
+        fi
         vline=$(verify_line "$O")
         echo "verify rc=$check_rc seconds=$(( $(date +%s) - s )) $vline; $(tail -n 1 "$out/priors-metal.log" 2> /dev/null)" >> "$out/builds.txt"
         say "$vline (rc $check_rc; $O/SUMMARY.txt)"
     fi
 done
-echo "$LIBS" > "$out/macos-libs.txt"
+step="the end"
 missing=""
 for f in libmojolearn_core.dylib libmojolearn_core_metal_identical.dylib libmojolearn_core_metal_fast.dylib mojolearn_select; do
     [ -e "$LIBS/$f" ] || missing="$missing $f"
 done
-[ -z "$missing" ] || say "WARNING: $LIBS lacks${missing}: tools/release_capi.py build-macos needs them"
+# (audit w504a: was a WARNING followed by `done`, so build-macos would have packed an incomplete directory)
+[ -z "$missing" ] || fail "$LIBS lacks${missing}: tools/release_capi.py build-macos needs them" 1
 if [ "$check_rc" != 0 ]; then
     status "FAILED: the Mac GPU check (rc $check_rc: $out/pre-gate/metal/SUMMARY.txt); libraries built in $LIBS"
     say "the Mac GPU check is red (rc $check_rc): $out/pre-gate/metal/SUMMARY.txt"
     exit 1
 fi
+tree_at_commit
+echo "$LIBS" > "$out/macos-libs.txt"
+finished=1
 status "done ${sha:0:12} $(date -u +%H:%M)Z: $LIBS"
 say "done: $LIBS (--macos-libs)"
 exit 0
