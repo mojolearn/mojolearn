@@ -181,7 +181,9 @@ rm -rf "$RES/smoke/venv"
     if [ "$fail" = 0 ]; then echo "result: green"
     elif [ -n "$LINKED_RED" ]; then echo "result: red: the linked languages on this GPU: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
     elif [ -n "$FAST_RED" ]; then echo "result: red: the fast checks on this GPU: $(printf '%s' "$FAST_RED" | cut -c1-300)"
-    else echo "result: red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | tr '\n' ' ' | cut -c1-200)"
+    # the part that is red is named first (tools/release_core_columns.py gate_result repeats this line's words)
+    elif [ -f "$RES/download-failed" ]; then echo "result: red: the downloads: $(grep -m 3 '^FAILED ' "$RES/downloads.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-200)(downloads.txt)"
+    else echo "result: red: the installed smoke: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | sed 's/^result: red: //' | tr '\n' ' ' | cut -c1-200)(smoke.log)"
     fi
     echo
     echo "linked languages: $LINKED_RESULT"
