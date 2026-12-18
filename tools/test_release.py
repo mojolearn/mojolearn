@@ -1586,9 +1586,11 @@ def _zput(z, name, data):
     z.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), data)
 
 
-def _linux_dist(r, unit89=b"unit-89", shared=b"math"):
+def _linux_dist(r, unit89=b"unit-89", shared=b"math", fast80=b"fast-80", nv_runtime=None, row89=None, units=None):
     """The Linux wheels of R's freeze in dist/linux/ with their SHA256SUMS; columns.json (in the core wheel, as a
-    release ships it) names every front with its sha256."""
+    release ships it) names every front with its sha256. (audit w501a) NV_RUNTIME: a runtime library of the core
+    wheel's name shipped by the NVIDIA wheel too; ROW89: more fields of the sm_89 front's columns.json row; UNITS:
+    units.json's rows in the core wheel."""
     import hashlib
     import shutil
     libs = {CORE_W: {"libmojolearn_core.so": b"cpu", "libmojolearn_unit_trees.so": b"unit-cpu",
@@ -1597,10 +1599,13 @@ def _linux_dist(r, unit89=b"unit-89", shared=b"math"):
                    "libmojolearn_unit_trees_sm_89_identical.so": unit89,
                    "libmojolearn_core_sm_80_identical.so": b"front-80",
                    "libmojolearn_unit_trees_sm_80_identical.so": b"unit-80",
-                   "libmojolearn_core_sm_80_fast.so": b"fast-80"},
+                   "libmojolearn_core_sm_80_fast.so": fast80},
             AMD_W: {"libmojolearn_core_gfx942_identical.so": b"front-942",
                     "libmojolearn_core_gfx942_fast.so": b"fast-942"}}
-    columns = [{"library": f[3:].rsplit(".", 1)[0], "file": f, "sha256": hashlib.sha256(d).hexdigest()}
+    if nv_runtime is not None:
+        libs[NV_W]["libMojolearnMath.so"] = nv_runtime
+    columns = [dict({"library": f[3:].rsplit(".", 1)[0], "file": f, "sha256": hashlib.sha256(d).hexdigest()},
+                    **((row89 or {}) if "sm_89" in f else {}))
                for files in libs.values() for f, d in sorted(files.items()) if capi_wheel.LIB_RE.match(f)]
     out = r.dist("linux")
     if out.exists():
@@ -1613,6 +1618,8 @@ def _linux_dist(r, unit89=b"unit-89", shared=b"math"):
                 _zput(z, "mojolearn/lib/" + f, d)
             if name == CORE_W:
                 _zput(z, "mojolearn/lib/columns.json", json.dumps({"columns": columns}).encode())
+                if units is not None:
+                    _zput(z, "mojolearn/lib/units.json", json.dumps({"units": units}).encode())
     (out / "SHA256SUMS").write_text("".join("%s  %s\n" % (RC.sha256(out / n), n) for n in sorted(libs)))
     return out
 
@@ -1626,6 +1633,7 @@ def _gate_release(tmp_path, monkeypatch, commit=COMMIT, **dist):
     r.state["commit"] = commit
     _freeze_files(r, **dist)
     monkeypatch.setattr(RC.Release, "linked_owed", lambda self, vendor: [])
+    monkeypatch.setattr(RC.Release, "linked_carry", lambda self, vendor: [])
     monkeypatch.setattr(RC.Release, "fast_owed", lambda self, vendor: [])
     return r
 
