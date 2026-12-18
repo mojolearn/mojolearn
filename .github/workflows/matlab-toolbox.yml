@@ -124,7 +124,13 @@ jobs:
           esac
           if [ "$IN_TRIAL" = true ]; then
             # (a trial: the dispatched ref's workflow and MATLAB files over that tag's archives; the result marks it
-            # trial and verdict_table.py refuses it, and the publish step takes only a run on the gate tag)
+            # trial and verdict_table.py refuses it, and the publish step takes only a run on the gate tag. A trial is
+            # from a branch only (w498a): a trial on a tag would be a run whose head_branch is a gate tag, the one
+            # thing release_capi.py's publish step reads its toolbox from)
+            if [ "$GITHUB_REF_TYPE" != branch ]; then
+              echo "::error::a trial runs from a branch (this run is on $GITHUB_REF_TYPE $GITHUB_REF_NAME): on the gate tag dispatch without -f trial=true"
+              exit 1
+            fi
             echo "::notice::TRIAL on $GITHUB_REF_TYPE $GITHUB_REF_NAME ($GITHUB_SHA) over the native archives of $IN_TAG: never the publish gate's install mltbx row"
             echo "TRIAL: $GITHUB_REF_TYPE $GITHUB_REF_NAME at $GITHUB_SHA over the native archives of $IN_TAG (never the publish gate's row)" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "$IN_TAG" ]; then
@@ -253,10 +259,11 @@ jobs:
           # whatever the core's RUNPATH says. Printed first, so a load failure later reads against it.
           # The step only reports (docs/release/MATLAB.md): a need above MATLAB's copy is a warning, and the forms test
           # and the install check that load the library decide. It runs under GitHub's `bash -e -o pipefail`: every
-          # lookup below that may find nothing (a library that asks for no GLIBCXX, no libstdc++ in MATLAB's sys/os, a
-          # library otool cannot read) ends in `|| true` and prints what it found (lane w498: the first run stopped
-          # here with exit 1 and no line: a `grep -o` of the last library with no GLIBCXX failed the `for` pipeline, or
-          # the `ls` of an absent sys/os libstdc++ failed its own).
+          # lookup below that may legitimately find nothing (a library that asks for no GLIBCXX, no libstdc++ in
+          # MATLAB's sys/os) ends in `|| true` and prints what it found (lane w498: the first run stopped here with
+          # exit 1 and no line: a `grep -o` of the last library with no GLIBCXX failed the `for` pipeline, or the `ls`
+          # of an absent sys/os libstdc++ failed its own). What is wrong still fails, in a sentence (w498a): no library
+          # in the unpacked archive, a library objdump or otool cannot read, no matlab on PATH.
           set -uo pipefail
           log="$RUNNER_TEMP/logs/native-$ARCH.log"
           if [ "$ARCH" = glnxa64 ]; then
@@ -266,8 +273,24 @@ jobs:
               exit 1
             fi
             root=$(dirname "$(dirname "$(readlink -f "$matlab_bin")")")
-            need=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBCXX_[0-9.]*' || true; done | sort -uV | tail -n 1)
-            glibc=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBC_[0-9.]*' || true; done | sort -uV | tail -n 1)
+            # (each library's dynamic symbols read once into one file; a library objdump cannot read stops the step)
+            syms="$RUNNER_TEMP/native-syms-$ARCH.txt"
+            : > "$syms"
+            nlib=0
+            for f in "$LIB"/*.so*; do
+              [ -f "$f" ] || continue
+              if ! objdump -T "$f" >> "$syms" 2> /dev/null; then
+                echo "::error::objdump cannot read $f of the archive $ARCHIVE: the archive's libraries are not ELF shared objects this runner can read" | tee "$log"
+                exit 1
+              fi
+              nlib=$((nlib + 1))
+            done
+            if [ "$nlib" = 0 ]; then
+              echo "::error::the archive $ARCHIVE unpacked no shared library into $LIB" | tee "$log"
+              exit 1
+            fi
+            need=$(grep -o 'GLIBCXX_[0-9.]*' "$syms" | sort -uV | tail -n 1 || true)
+            glibc=$(grep -o 'GLIBC_[0-9.]*' "$syms" | sort -uV | tail -n 1 || true)
             bundled=""
             for f in "$root"/sys/os/glnxa64/libstdc++.so.6*; do
               if [ -f "$f" ]; then bundled=$f; break; fi
@@ -291,18 +314,26 @@ jobs:
             fi
           else
             os=$(sw_vers -productVersion)
-            worst=0
-            {
-              echo "NATIVE maca64 archive $ARCHIVE (its tag counts the Metal libraries, which the toolbox leaves out)"
-              for f in "$LIB"/*.dylib; do
-                case "$(basename "$f")" in *_metal_*) continue ;; esac
-                # (awk reads otool's whole output, no early exit: an exit could stop otool on a closed pipe, which
-                # pipefail would turn into this step's silent failure)
-                minos=$(otool -l "$f" | awk '$2 == "LC_BUILD_VERSION" {b = 1} b && $1 == "minos" && v == "" {v = $2} END {print v}' || true)
-                echo "NATIVE minos ${minos:-?} $(basename "$f")"
-              done
-              echo "NATIVE runner macOS $os"
-            } | tee "$log"
+            echo "NATIVE maca64 archive $ARCHIVE (its tag counts the Metal libraries, which the toolbox leaves out)" | tee "$log"
+            nlib=0
+            for f in "$LIB"/*.dylib; do
+              [ -f "$f" ] || continue
+              case "$(basename "$f")" in *_metal_*) continue ;; esac
+              # (otool's output held whole, then read by awk with no early exit: an unreadable library stops the step in
+              # a sentence, never a closed pipe under pipefail; a library with no LC_BUILD_VERSION prints minos ?)
+              if ! cmds=$(otool -l "$f" 2> /dev/null); then
+                echo "::error::otool cannot read $f of the archive $ARCHIVE" | tee -a "$log"
+                exit 1
+              fi
+              minos=$(printf '%s\n' "$cmds" | awk '$2 == "LC_BUILD_VERSION" {b = 1} b && $1 == "minos" && v == "" {v = $2} END {print v}')
+              echo "NATIVE minos ${minos:-?} $(basename "$f")" | tee -a "$log"
+              nlib=$((nlib + 1))
+            done
+            echo "NATIVE runner macOS $os" | tee -a "$log"
+            if [ "$nlib" = 0 ]; then
+              echo "::error::the archive $ARCHIVE unpacked no CPU library (*.dylib other than *_metal_*) into $LIB" | tee -a "$log"
+              exit 1
+            fi
             top=$(grep '^NATIVE minos ' "$log" | cut -d' ' -f3 | grep -v '?' | sort -V | tail -n 1 || true)
             if [ -n "$top" ] && [ "$(printf '%s\n' "$top" "$os" | sort -V | tail -n 1)" != "$os" ]; then
               echo "::error::the CPU libraries need macOS $top and the runner has $os (the minimum of each is in $log)" | tee -a "$log"
