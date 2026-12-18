@@ -7,7 +7,12 @@ Mojolearn natively supports Mojo. In identical mode, training and inference prod
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, classification,
 regression, clustering, gradient boosting, time series analysis and statistical methods through a
 scikit-learn-style API. The precompiled mojo_api package lets you import typed estimators and functions
-directly into Mojo programs. No Python installation is required.
+directly into Mojo programs. No Python installation is required. Mojolearn also supports a fast mode for
+faster training and inference without guaranteeing bitwise identity across GPU and CPU vendors. Classical
+machine learning leverages laptop and desktop GPUs for significant time savings compared to libraries that
+only use the CPU. Algorithims like decision trees with symetric tree growth pattern see over 3x acceleration
+on Macbooks. Test with python on a laptop and deploy with Rust, Go or C++ on Nvidia or AMD with the same code
+while optionally retaining bitwise identity.
 <!-- end generated introduction -->
 
 The Mojo adapter (`src/mojo_api/`) calls the

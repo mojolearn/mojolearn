@@ -44,6 +44,8 @@ def test_python_wheel_uses_python_opening():
     text = capi_wheel.metadata("mojolearn", "1.0.0", "full", meta, [], {}).decode()
     assert "Summary: " + desc.TITLE in text
     assert desc.introduction("Python") in text
-    assert desc.paragraph("Python").endswith("scikit-learn-style API.")
+    # the Python paragraph has no language ending: the body, then the closing sentences on fast (desc.FAST), verbatim
+    assert desc.paragraph("Python").endswith("scikit-learn-style API. " + desc.FAST)
+    assert desc.FAST in text.replace("\n", " ")
     assert "No Python installation is required" not in text
     assert "## Quick start" in text and citation_template.MD_BEGIN in text

@@ -7,7 +7,12 @@ Mojolearn natively supports R. In identical mode, training and inference produce
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, classification,
 regression, clustering, gradient boosting, time series analysis and statistical methods through a
 scikit-learn-style API. The R package provides S3 methods and integrates with tidymodels through a parsnip
-engine. No Python installation is required.
+engine. No Python installation is required. Mojolearn also supports a fast mode for faster training and
+inference without guaranteeing bitwise identity across GPU and CPU vendors. Classical machine learning
+leverages laptop and desktop GPUs for significant time savings compared to libraries that only use the CPU.
+Algorithims like decision trees with symetric tree growth pattern see over 3x acceleration on Macbooks. Test
+with python on a laptop and deploy with Rust, Go or C++ on Nvidia or AMD with the same code while optionally
+retaining bitwise identity.
 <!-- end generated introduction -->
 
 The package uses neither `reticulate` nor `Rcpp`. At load time, `.onLoad` checks that the library matches the interface

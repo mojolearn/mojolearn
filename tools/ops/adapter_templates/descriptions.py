@@ -17,6 +17,15 @@ BODY = (
     "classification, regression, clustering, gradient boosting, time series analysis and statistical methods "
     "through a scikit-learn-style API."
 )
+# Andrew's own words (2026-12-18), verbatim, spelling included: the last sentences of every language's paragraph. Never
+# reworded here; a change to them is his.
+FAST = (
+    "Mojolearn also supports a fast mode for faster training and inference without guaranteeing bitwise identity "
+    "across GPU and CPU vendors. Classical machine learning leverages laptop and desktop GPUs for significant time "
+    "savings compared to libraries that only use the CPU. Algorithims like decision trees with symetric tree growth "
+    "pattern see over 3x acceleration on Macbooks. Test with python on a laptop and deploy with Rust, Go or C++ on "
+    "Nvidia or AMD with the same code while optionally retaining bitwise identity."
+)
 ENDINGS = {
     "Python": "",
     "R": "The R package provides S3 methods and integrates with tidymodels through a parsnip engine.",
@@ -51,7 +60,8 @@ END = "<!-- end generated introduction -->"
 
 def paragraph(language):
     ending = ENDINGS[language]
-    return BODY.format(language=language) + (" " + ending + " No Python installation is required." if ending else "")
+    return (BODY.format(language=language) + (" " + ending + " No Python installation is required." if ending else "")
+            + " " + FAST)
 
 
 def introduction(language):
