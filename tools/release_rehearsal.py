@@ -793,12 +793,15 @@ for _lang, (_heavy, _tools) in INSTALL.items():
 #: the GPU gate's job environment words as tools/release_capi.py gate() passes them (the staging rule reads the script
 #: name and NC_FILTER / NC_KEYS_ONLY only, which the gate never sets)
 def gate_words(ctx, vendor="nvidia"):
-    if hasattr(RC.Release, "gate_env"):
-        r = release_of(ctx.version)
-        if r:
-            return list(r.gate_env(vendor))
-    return ["CAPI_CANDIDATE_TAG=" + (ctx.inputs.get("gate_tag") or "gate-inputs-rehearsal"),
-            "CORE_COLUMNS=cuda,ptx", "CORE_THEN_GATE=1", "CAPI_INSTALL_LINKED=1", "CAPI_FAST_CHECKS=" + ctx.commit]
+    """(lane w505) ONE DEFINITION: tools/release_capi.py Release.gate_env, every part asked (the release's own words);
+    with no frozen release of the version, a Release of it held in memory at HEAD (its state is read, never saved)."""
+    r = release_of(ctx.version)
+    if r is None:
+        args = argparse.Namespace(version=ctx.version, publish=None, only="", redo="", plan=False, refreeze=False,
+                                  macos_libs="", modes="", record_all=False, crates=False)
+        r = RC.Release(args)
+        r.state["commit"] = ctx.commit
+    return list(r.gate_env(vendor))
 
 
 @unit("gate-dry-submit", LIGHT)
