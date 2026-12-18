@@ -2504,6 +2504,9 @@ _TYPE_MODULE = type.__dict__["__module__"].__get__
 
 
 _TYPE_QUALNAME = type.__dict__["__qualname__"].__get__
+#: a module's namespace read through the module type's own slot (audit w481a): a module subclass's __getattribute__
+#: never runs
+_MODULE_DICT = types.ModuleType.__dict__["__dict__"].__get__
 #: lane owed-py: {class: the array library it IS one of the own classes of, or None}, decided once per class
 _LIBRARY_OF = {}
 
@@ -2524,21 +2527,31 @@ def _library_of(t):
     if type(m) is str and type(q) is str and m.split(".")[0] in _ARRAY_LIBRARIES:
         modules = sys.modules
         holder = modules.get(m) if type(modules) is dict else None
-        if type(holder) is not types.ModuleType:
-            # lane w481 (w482's edit B): a missing or replaced module (a module subclass's __getattribute__ would run
-            # under vars()) is undecided and NOT cached, so the library's own class is recognised again once its module
-            # is back; was isinstance + vars() (the hook ran) and a cached None for the real class. Only such a class
-            # pays (a few dict reads per call)
+        # (audit w481a: a module SUBCLASS is read too, through the module type's own __dict__ slot (`_MODULE_DICT`),
+        # so no __getattribute__ of the subclass runs; was refused outright (w481), which left a library whose module
+        # sys.modules holds as a subclass (importlib's _LazyModule before its first read, a wrapper module) with its
+        # arrays unrecognised. A plain module answers exactly as before.)
+        plain = type(holder) is types.ModuleType
+        if not plain and not issubclass(type(holder), types.ModuleType):
+            # lane w481 (w482's edit B): a missing module is undecided and NOT cached, so the library's own class is
+            # recognised once its module is there; was a cached None for the real class. Only such a class pays (a few
+            # dict reads per call)
             return None
         for part in q.split("."):  # small-loop(the parts of one class's qualified name)
-            if type(holder) is types.ModuleType:
-                holder = vars(holder).get(part)
-            elif issubclass(type(holder), type):  # (type(holder): never the object's own __class__ hook)
+            th = type(holder)
+            if th is types.ModuleType or issubclass(th, types.ModuleType):
+                found_dict = _MODULE_DICT(holder)
+                holder = found_dict.get(part) if type(found_dict) is dict else None
+            elif issubclass(th, type):  # (type(holder): never the object's own __class__ hook)
                 holder = _TYPE_DICT(holder).get(part)
             else:
                 holder = None
         if holder is t:
             root = m.split(".")[0]
+        elif not plain:
+            # a module subclass that does not hold `t` (a replaced namespace): undecided, NOT cached (w482's edit B),
+            # so the real class is recognised once the library's own module is back
+            return None
     _LIBRARY_OF[t] = root
     return root
 
