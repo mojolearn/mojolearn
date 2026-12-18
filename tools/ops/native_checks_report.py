@@ -191,6 +191,29 @@ def parse_result(path: Path) -> dict:
     return out
 
 
+#: a TestSuite line of the test's own outcome, or the end of its output (never a failing test's message)
+_SUITE_OUTCOME = re.compile(r"^\s*(?:PASS|FAIL|SKIP)\s*\[|^\s*Summary \[|^-{4,}\s*$|^Test suite'|^Running \d+ tests")
+_FAIL_HEAD = re.compile(r"^\s*FAIL\s*\[[^\]]*\]\s*(\S+)")
+
+
+def fail_line(lines: list[str], i: int) -> str:
+    """THE FIRST ASSERTION LINE OF THE FAILING TEST (lane w503, 2026-12-18). TestSuite prints `FAIL [ ms ] <test>` and,
+    on the lines after it, the error the test raised; the report grouped every such row under `FAIL [ N ] test_run_checks`
+    (0.9.1's fast gate: mcrisk_copula, umap_device_checks and gbdt_ordered_ctr_host_check read alike there, the bound and
+    the measured value only in each result file). Now: `FAIL <test>: <its first message line>`, the line the check
+    raised (a tolerance check says its bound and its measured value there), or the FAIL line alone when no message
+    follows it."""
+    m = _FAIL_HEAD.match(lines[i])
+    name = m.group(1) if m else lines[i].strip()
+    for line in lines[i + 1:]:
+        if not line.strip():
+            continue
+        if _SUITE_OUTCOME.search(line):
+            break
+        return f"FAIL {name}: {line.strip()}"
+    return lines[i].strip()
+
+
 def first_error(block: str, rc: int | None) -> str:
     for line in block.splitlines():
         if line.startswith("CRASHED"):
@@ -199,9 +222,10 @@ def first_error(block: str, rc: int | None) -> str:
         m = _ERROR_LINE.search(line)
         if m:
             return line.strip()
-    for line in block.splitlines():
+    lines = block.splitlines()
+    for i, line in enumerate(lines):
         if line.lstrip().startswith("FAIL"):
-            return line.strip()
+            return fail_line(lines, i)
     if rc == TIMEOUT_RC:
         return "TIMEOUT (per-task limit)"
     lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
