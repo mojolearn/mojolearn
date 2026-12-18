@@ -1715,6 +1715,10 @@ class Release:
                "checks' programs" % (self.linux_tag, len([p for p in assets if p.suffix == ".whl"]),
                                      self.state["linux_sums_sha256"][:12])
 
+    def staged_sha(self, path):
+        """The sha256 stage-linux staged PATH (a file under this freeze's directory) with, "" when it staged none."""
+        return (self.state.get("linux_assets") or {}).get(str(Path(path).relative_to(self.rel)), "")
+
     def staged_changes(self, sealed):
         """Every file stage-linux staged for the gates (but its two Linux-only sums files, which the candidate replaces
         by its own over both platforms) that SEALED ({path under rel: sha256}) does not hold with the same sha256."""
@@ -2052,6 +2056,15 @@ class Release:
         logs = self.rel / "logs"
         cols = [c for c, (src, _lib) in COLUMNS.items() if src == step]
         inputs = self.state.get("linux_sums_sha256")
+        # (audit w501a) the Linux files on disk are still the staged ones: the keys below are computed from them and
+        # the box downloads the staged bytes (a --redo build-linux after stage-linux would key one set and run another)
+        # (hashed in parallel, one file a thread: asset_hashes)
+        present = [self.rel / n for n in (self.state.get("linux_assets") or {}) if (self.rel / n).is_file()]
+        moved = self.staged_changes({str(p.relative_to(self.rel)): h for p, h in
+                                     (asset_hashes(present) if present else {}).items()})
+        if moved:
+            raise Failed("%s: the Linux files changed after stage-linux staged them (%s): --refreeze" % (
+                step, "; ".join(moved[:4])))
         if not st.get("tag"):
             # THE CARRY (lane w501): only the parts whose inputs changed since a green freeze of this version run
             plan = self.gate_plan(vendor)
@@ -2060,9 +2073,17 @@ class Release:
             carried = ["%s %s" % (c, plan["columns"][c][2]) for c in cols if c not in run_cols]
             if not smoke:
                 carried.append("the installed smoke %s" % plan["smoke"][2])
+            if fast and plan["fast_carry"][1]:
+                why = self.restore_fast(vendor, plan["fast_carry"][1])
+                if not why:
+                    fast = bool(self.fast_owed(vendor))
+                    if not fast:
+                        carried.append("the fast table %s" % plan["fast_carry"][2])
             if not (run_cols or smoke or linked or fast):
                 for c in cols:
-                    self.take_carried(c, plan["columns"][c][1])
+                    self.take_carried(c, plan["columns"][c][1], plan["columns"][c][0])
+                self.state.setdefault("carried", {})["smoke:" + vendor] = {
+                    k: plan["smoke"][1].get(k) for k in ("key", "commit", "tag", "gpu", "at")}
                 self.state["steps"][step] = dict(st, inputs=inputs)
                 self.save()
                 return "carried, no box job: %s; the linked rows and the fast table of %s are in the evidence " \
@@ -2073,7 +2094,13 @@ class Release:
             env = ["CAPI_CANDIDATE_TAG=" + self.linux_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
                    "CAPI_REPO=" + REPO, "CAPI_VERIFY=quick",
                    # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
-                   "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
+                   "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0],
+                   # (audit w501a) THE STAGED SUMS, pinned: the job refuses a SHA256SUMS, NATIVE-SHA256SUMS or
+                   # FAST-SHA256SUMS of other bytes than stage-linux staged, and names the SHA256SUMS it ran in its
+                   # summary (`inputs: <sha256>`), which the read below and admit compare with the staged one
+                   "CAPI_SUMS_SHA256=" + str(inputs),
+                   "CAPI_NATIVE_SUMS_SHA256=" + self.staged_sha(self.native("linux") / "NATIVE-SHA256SUMS"),
+                   "CAPI_FAST_SUMS_SHA256=" + self.staged_sha(self.rel / FAST_DIR / FAST_SUMS)]
             if run_cols:
                 env += ["CORE_COLUMNS=" + ",".join(run_cols), "CORE_THEN_GATE=1"]
             if not smoke:
@@ -2099,6 +2126,7 @@ class Release:
             script = COLUMN_JOB if run_cols else GATE_JOB
             keys = {"column:" + c: plan["columns"][c][0] for c in cols}
             keys["smoke:" + vendor] = plan["smoke"][0]
+            keys["fast:" + vendor] = plan["fast_carry"][0]
             parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast)
             if vendor == "nvidia":
                 # EXACTLY THE FROZEN COMMIT (lane w492, 2026-12-18): a clean worktree of self.commit is synced, never
@@ -2137,9 +2165,15 @@ class Release:
                 # tools/do_amd_steward.sh run holds the ssh to the end of the job (the droplet runs one job at a time)
                 run(["bash", "tools/do_amd_steward.sh", "update", self.commit], logs / "gate-amd-update.log", env=self.orch)
                 prefix = "capi-gate-amd-%s" % self.commit[:12]
+                # (audit w501a) the tags of this prefix before the run: a run that made none (the ssh failed) must not
+                # be read as an earlier job of this commit, whose parts were other
+                before = {p.name for p in PERSIST_HOME.glob(prefix + "*")}
                 run(["bash", "tools/do_amd_steward.sh", "run", prefix, "box-out/" + prefix,
                      " ".join(env) + " bash " + script], logs / "gate-amd-run.log", env=self.orch, check=False)
                 tag = newest_tag(prefix)
+                if tag in before:
+                    raise Failed("the AMD gate made no new job (its newest tag %s is an earlier one; %s)" % (
+                        tag, logs / "gate-amd-run.log"))
             if not tag:
                 raise Failed("the %s gate's R2 tag was not found under %s (%s)" % (vendor, PERSIST_HOME, logs))
             self.mark(step, "owed", "submitted", tag=tag, inputs=inputs, keys=keys, parts=parts)
@@ -2157,7 +2191,15 @@ class Release:
         asked = st.get("parts") or dict(columns=cols, smoke=True, linked=True, fast=True)
         keys = st.get("keys") or {}
         run_cols = [c for c in cols if c in asked.get("columns", cols)]
-        self.carry_green_parts(vendor, dest, run_cols, asked, keys, st["tag"])
+        # (audit w501a) THE INPUTS THE JOB RAN: its summary's `inputs:` line (the sha256 of the SHA256SUMS it downloaded
+        # and checked every wheel against) must be the staged one this step submitted with; nothing of a job that ran
+        # other inputs is kept or written
+        ran_on = self.gate_inputs(dest)
+        if ran_on != inputs or st.get("inputs") != inputs:
+            raise Failed("%s: the job %s ran the Linux inputs %s, not the staged %s (submitted with %s): --redo %s" % (
+                step, st["tag"], (ran_on or "unnamed")[:12], str(inputs)[:12], str(st.get("inputs"))[:12], step))
+        gpu = self.gate_gpu(dest)
+        self.carry_green_parts(vendor, dest, run_cols, asked, keys, st["tag"], gpu)
         result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
         linked = self.linked_installs(dest) if asked.get("linked") else ""
         if not result or result.group(1) != "green":
@@ -2168,14 +2210,21 @@ class Release:
         carried = []
         for c in cols:
             if c not in run_cols:
-                # carried at the submit: the same entry, still of this freeze's key (a key moved since is a refusal)
-                entry, why = self.carried("column:" + c, keys.get("column:" + c) or self.column_key(c), step)
+                # carried at the submit: the same entry, still of this freeze's key, computed again now (audit w501a:
+                # the submit's key was taken as given, so a key that moved since was not seen)
+                key = self.column_key(c)
+                if keys.get("column:" + c) and keys["column:" + c] != key:
+                    raise Failed("%s: the %s column's key moved since the submit (%s, now %s): --redo %s" % (
+                        step, c, keys["column:" + c][:12], key[:12], step))
+                entry, why = self.carried("column:" + c, key, step)
                 if not entry:
                     raise Failed("%s: the %s column was carried at the submit but is not now (%s): --redo %s" % (
                         step, c, why, step))
-                self.take_carried(c, entry)
+                self.same_gpu(step, "the %s column" % c, entry, gpu)
+                self.take_carried(c, entry, key)
                 carried.append("%s %s" % (c, why))
                 continue
+            self.state.setdefault("carried", {}).pop(c, None)   # run now: no carried evidence stands for it
             # the column's evidence document (tools/ops/core_verify_column.sh core-verify.json), whose library the
             # job checked against the candidate's columns.json (core-verify/columns.json)
             reports = sorted(dest.rglob("core-verify/%s/core-verify.json" % c))
@@ -2191,28 +2240,94 @@ class Release:
                     step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
             self.keep_report(c, reports[-1])
             self.keep_record(c, reports[-1].parent / "column.record.json.gz")
+        restored = (self.state.get("carried") or {}).get("fast:" + vendor)
+        if restored and not asked.get("fast"):
+            self.same_gpu(step, "the fast table", restored, gpu)
         if asked.get("linked"):
             self.write_linked(vendor, st["tag"], dest)
         if asked.get("fast"):
             self.write_fast(vendor, st["tag"], dest)
+            # (audit w501a) the green fast table kept under the key it was submitted with, for a later freeze
+            if keys.get("fast:" + vendor):
+                self.keep_fast(vendor, keys["fast:" + vendor], st["tag"], gpu)
+            self.state.setdefault("carried", {}).pop("fast:" + vendor, None)
         if not asked.get("smoke"):
-            carried.append("the installed smoke carried by the wheels' key")
+            key = self.smoke_key(vendor)
+            entry, why = self.carried("smoke:" + vendor, key, step)
+            if not entry or (keys.get("smoke:" + vendor) and keys["smoke:" + vendor] != key):
+                raise Failed("%s: the installed smoke was carried at the submit but is not now (%s): --redo %s" % (
+                    step, why if not entry else "its key moved since the submit", step))
+            self.same_gpu(step, "the installed smoke", entry, gpu)
+            self.state.setdefault("carried", {})["smoke:" + vendor] = {
+                k: entry.get(k) for k in ("key", "commit", "tag", "gpu", "at")}
+            carried.append("the installed smoke %s" % why)
+        else:
+            self.state.setdefault("carried", {}).pop("smoke:" + vendor, None)
+        self.save()
         return "green (%s)%s" % (st["tag"], ("; carried: " + "; ".join(carried)) if carried else "")
 
-    def carry_green_parts(self, vendor, dest, run_cols, asked, keys, tag):
+    @staticmethod
+    def _gate_files(dest, names):
+        """The files NAMES of a fetched gate job that are the job's own (not the linked languages' or the fast checks')."""
+        return sorted(p for p in Path(dest).rglob("*") if p.name in names and p.is_file()
+                      and p.parent.name not in (LINKED_DIR, FAST_DIR))
+
+    @classmethod
+    def gate_inputs(cls, dest):
+        """The sha256 of the SHA256SUMS a fetched gate job downloaded (its summary's `inputs:` line), "" when it names
+        none (tools/ops/capi_gpu_gate_job.sh, audit w501a)."""
+        for p in cls._gate_files(dest, ("gate-SUMMARY.md", "SUMMARY.md")):
+            found = re.search(r"^inputs: ([0-9a-f]{64})\s*$", p.read_text(errors="replace"), re.M)
+            if found:
+                return found.group(1)
+        return ""
+
+    @classmethod
+    def gate_gpu(cls, dest):
+        """The GPU a fetched gate job ran on: its box.txt (model and driver as nvidia-smi or rocm-smi state them),
+        without the host line, one space between words; "" when there is none."""
+        for p in cls._gate_files(dest, ("box.txt",)):
+            text = " ".join(ln.strip() for ln in p.read_text(errors="replace").splitlines()
+                            if ln.strip() and not ln.startswith("host "))
+            if text:
+                return " ".join(text.split())[:400]
+        return ""
+
+    @staticmethod
+    def same_gpu(step, what, entry, gpu):
+        """(audit w501a) A part carried into a job that ran on this freeze's box: the box's GPU (model and driver) must
+        be the one the carried part ran on, else the carried part is not this box's evidence and FAILS (--redo)."""
+        if gpu and " ".join((entry.get("gpu") or "").split()) != gpu:
+            raise Failed("%s: %s was carried from a run on %s, but this freeze's job ran on %s: --redo %s" % (
+                step, what, (entry.get("gpu") or "an unrecorded GPU")[:80], gpu[:80], step))
+
+    def carry_green_parts(self, vendor, dest, run_cols, asked, keys, tag, gpu):
         """THE GREEN PARTS of a fetched gate job, each put in THE CARRY under the key it was submitted with, also when
         another part of the job is red (a fix then reruns only that part): a column whose own run exited 0 over the
-        staged library bytes, and the installed smoke when its verdict line is green. Nothing red is kept."""
+        staged library bytes with no owed lane, and the installed smoke when its verdict line is green; each with the
+        GPU it ran on (GPU). A part that ran red drops a green entry of the same key (carry_drop). (The job's inputs
+        were checked to be the staged ones before this.)"""
         ran_files = sorted(Path(dest).rglob("core-verify/columns.json"))
         ran = json.loads(ran_files[-1].read_text()) if ran_files else {}
         for c in run_cols:
             rec = (ran.get("columns") or {}).get(c) or {}
             reports = sorted(Path(dest).rglob("core-verify/%s/core-verify.json" % c))
-            if rec.get("rc") == 0 and reports and rec.get("library_sha256") == self.library_sha(COLUMNS[c][1]):
+            try:
+                owed = CC.held_lanes(json.loads(reports[-1].read_text())) if reports else ["no report"]
+            except (OSError, ValueError):
+                owed = ["unreadable report"]
+            if rec.get("rc") == 0 and reports and not owed \
+                    and rec.get("library_sha256") == self.library_sha(COLUMNS[c][1]):
                 self.carry_put("column:" + c, keys.get("column:" + c), report=reports[-1],
-                               record=reports[-1].parent / "column.record.json.gz", tag=tag)
-        if asked.get("smoke") and self.gate_parts(dest).get("smoke") == "green":
-            self.carry_put("smoke:" + vendor, keys.get("smoke:" + vendor), tag=tag)
+                               record=reports[-1].parent / "column.record.json.gz", tag=tag, gpu=gpu)
+            elif "rc" in rec:
+                self.carry_drop("column:" + c, keys.get("column:" + c))
+        if asked.get("smoke"):
+            verdict = self.gate_parts(dest).get("smoke") or ""
+            if verdict == "green":
+                self.carry_put("smoke:" + vendor, keys.get("smoke:" + vendor), tag=tag, gpu=gpu)
+            elif verdict.startswith("red"):
+                self.carry_drop("smoke:" + vendor, keys.get("smoke:" + vendor))
 
     def step_gate_nvidia(self):
         return self.gate("nvidia")
