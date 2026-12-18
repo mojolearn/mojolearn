@@ -56,6 +56,12 @@ name: MATLAB toolbox
 # MANUAL ONLY (no push, no schedule: light-checks.yml refuses them), reports and gates nothing on pushes. Dispatched on
 # the release's tag, once the candidate prerelease holds the native archives (tools/release_capi.py candidate):
 #   gh workflow run matlab-toolbox.yml --ref <tag> -f tag=<tag>
+# A TRIAL from a branch (this workflow and the branch's MATLAB files over an existing candidate's native archives):
+#   gh workflow run matlab-toolbox.yml --ref <branch> -f tag=<candidate tag> -f trial=true
+# skips only the check that the ref is the tag; its result is the artifact mltbx-trial-result with a `trial` file, which
+# verdict_table.py refuses, and the publish step takes the toolbox only from a run on the gate tag (head_branch), so a
+# trial never makes or feeds the publish gate's row. The MEX is built against the archive's header (its schema hash is
+# the library's); the branch's generated MATLAB files are its own, so branch off the candidate's commit.
 # (There is no run-id form: no GitHub workflow run holds both platforms' native archives. The Linux ones come from the
 # CPU box's release build and the macOS one from tools/release_capi.py build-macos; they meet only on the candidate.)
 # PERMISSIONS: contents read only (the checkout and `gh release download` of the tag's assets with the job's token);
@@ -75,8 +81,13 @@ on:
         description: "free standard macOS label: macos-15 (any other label is refused)"
         required: false
         default: "macos-15"
+      trial:
+        description: "a trial from a branch: the workflow and the MATLAB files of the dispatched ref over the native archives of `tag`; skips only the check that the ref is that tag; never the publish gate's row (its result is the artifact mltbx-trial-result, marked trial, which verdict_table.py refuses)"
+        required: false
+        type: boolean
+        default: false
 
-run-name: "matlab-toolbox ${{ inputs.tag }} ${{ inputs.matlab_release }}"
+run-name: "matlab-toolbox ${{ inputs.trial && 'TRIAL ' || '' }}${{ inputs.tag }} ${{ inputs.matlab_release }}"
 
 permissions:
   contents: read
@@ -103,11 +114,21 @@ jobs:
           IN_TAG: ${{ inputs.tag }}
           IN_RUNNER: ${{ inputs.macos_runner || 'macos-15' }}
           IN_RELEASE: ${{ inputs.matlab_release || 'R2023b' }}
+          IN_TRIAL: ${{ inputs.trial }}
         run: |
           set -euo pipefail
           echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "$IN_TAG" ]; then
-            echo "::error::dispatch on the release's tag so the workflow and the checkout are of its commit: gh workflow run matlab-toolbox.yml --ref $IN_TAG -f tag=$IN_TAG (this run is on $GITHUB_REF_TYPE $GITHUB_REF_NAME)"
+          case "$IN_TAG" in
+            gate-inputs-*) ;;
+            *) echo "::error::tag '$IN_TAG' refused: the release's candidate tag gate-inputs-<version>-<commit12>, whose GitHub release holds the native archives"; exit 1 ;;
+          esac
+          if [ "$IN_TRIAL" = true ]; then
+            # (a trial: the dispatched ref's workflow and MATLAB files over that tag's archives; the result marks it
+            # trial and verdict_table.py refuses it, and the publish step takes only a run on the gate tag)
+            echo "::notice::TRIAL on $GITHUB_REF_TYPE $GITHUB_REF_NAME ($GITHUB_SHA) over the native archives of $IN_TAG: never the publish gate's install mltbx row"
+            echo "TRIAL: $GITHUB_REF_TYPE $GITHUB_REF_NAME at $GITHUB_SHA over the native archives of $IN_TAG (never the publish gate's row)" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "$IN_TAG" ]; then
+            echo "::error::dispatch on the release's tag so the workflow and the checkout are of its commit: gh workflow run matlab-toolbox.yml --ref $IN_TAG -f tag=$IN_TAG (this run is on $GITHUB_REF_TYPE $GITHUB_REF_NAME; a trial from a branch adds -f trial=true)"
             exit 1
           fi
           case "$IN_RUNNER" in
@@ -122,9 +143,11 @@ jobs:
           fi
           echo "macos_runner=$IN_RUNNER" >> "$GITHUB_OUTPUT"
           echo "matlab_release=$IN_RELEASE" >> "$GITHUB_OUTPUT"
+      # (every job checks out the dispatched commit, github.sha: on the gate tag (above) that is the tag's commit, as
+      # `ref: <tag>` was; in a trial it is the branch's, whose workflow is the one running)
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - name: The release's native archives (NATIVE-SHA256SUMS and the two core archives), each checked against its line
@@ -193,7 +216,7 @@ jobs:
         run: mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/mex"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -371,7 +394,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -480,7 +503,7 @@ jobs:
       # the path, and toolbox_check refuses a mojolearn package found before the install)
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -537,11 +560,16 @@ jobs:
           NATIVE: ${{ needs.guard.outputs.native_sha256 }}
           START: ${{ needs.guard.outputs.start }}
           RELEASE: ${{ needs.guard.outputs.matlab_release }}
+          TRIAL: ${{ inputs.trial }}
         run: |
           set -uo pipefail
           R=mltbx-result
           mkdir -p "$R/rc" "$R/seconds" "$R/logs" "$R/detail"
           echo "$COMMIT" > "$R/commit"
+          # (a trial's result says so in its file `trial`, which verdict_table.py refuses: never the gate's row)
+          if [ "$TRIAL" = true ]; then
+            echo "trial on $GITHUB_REF_TYPE $GITHUB_REF_NAME at $GITHUB_SHA, run $GITHUB_RUN_ID" > "$R/trial"
+          fi
           echo "$NATIVE" > "$R/artifacts.sha256"
           echo $(( $(date +%s) - ${START:-$(date +%s)} )) > "$R/seconds/mltbx"
           outcome() { if [ -f "logs/outcome-$1" ]; then cat "logs/outcome-$1"; else echo "not run"; fi; }
@@ -558,13 +586,16 @@ jobs:
             log="logs/install-$a.log"
             # (the MATLAB and runner of this platform: printed by its first MATLAB step, the forms test, else by its
             # install check)
-            plat=$(grep -a -h -m 1 '^MATLAB_PLATFORM ' "logs/forms-$a.log" "$log" 2> /dev/null | head -n 1 | cut -d' ' -f2-)
+            # (each lookup may find nothing, a log absent or a line not printed: under GitHub's `bash -e -o pipefail` it
+            # ends in `|| true` and answers empty, which the checks below read as red; lane w498: the first run's
+            # result stopped at the grep of an absent forms log with exit 2 and wrote no row)
+            plat=$(grep -a -h -m 1 '^MATLAB_PLATFORM ' "logs/forms-$a.log" "$log" 2> /dev/null | head -n 1 | cut -d' ' -f2- || true)
             rel=$(field release "$plat"); upd=$(field update "$plat"); arch=$(field arch "$plat")
             os=$(field os "$plat"); image=$(field image "$plat"); ver=$(field version "$plat")
-            rows=$(grep -a -m 1 '^INSTALL_CHECK rows ' "$log" 2> /dev/null | cut -d' ' -f3)
-            report=$(grep -a -m 1 '^INSTALL_CHECK report ' "$log" 2> /dev/null)
-            libver=$(printf '%s' "$report" | grep -a -o -m 1 '"version": *"[^"]*"' | sed 's/.*: *"//; s/"$//')
-            schema=$(printf '%s' "$report" | grep -a -o -m 1 '"schema_hash": *[0-9-]*' | sed 's/.*: *//')
+            rows=$(grep -a -m 1 '^INSTALL_CHECK rows ' "$log" 2> /dev/null | cut -d' ' -f3 || true)
+            report=$(grep -a -m 1 '^INSTALL_CHECK report ' "$log" 2> /dev/null || true)
+            libver=$(printf '%s' "$report" | grep -a -o -m 1 '"version": *"[^"]*"' | sed 's/.*: *"//; s/"$//' || true)
+            schema=$(printf '%s' "$report" | grep -a -o -m 1 '"schema_hash": *[0-9-]*' | sed 's/.*: *//' || true)
             bad=""
             [ "$mex" = success ] || bad="mex job $mex"
             [ "$inst" = success ] || bad="${bad}${bad:+, }install job $inst"
@@ -610,10 +641,13 @@ jobs:
             echo "red: $why" > "$R/detail/mltbx"
           fi
           grep '^SUMMARY ' "$R/logs/mltbx.log" >> "$GITHUB_STEP_SUMMARY"
-          echo "install mltbx: rc $(cat "$R/rc/mltbx"): $(cat "$R/detail/mltbx")" | tee -a "$GITHUB_STEP_SUMMARY"
+          word="install mltbx"
+          [ "$TRIAL" != true ] || word="TRIAL (never the gate's row) install mltbx"
+          echo "$word: rc $(cat "$R/rc/mltbx"): $(cat "$R/detail/mltbx")" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: mltbx-result
+          # (a trial's under another name: `gh run download -n mltbx-result` finds nothing in a trial run)
+          name: ${{ inputs.trial && 'mltbx-trial-result' || 'mltbx-result' }}
           path: mltbx-result/
           if-no-files-found: error
           retention-days: 30

@@ -715,6 +715,11 @@ def write_brew(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
 
 def _install_run(repo: Path, run: Path) -> tuple[str, str]:
     """(the artifacts' digest, "") of an install checks' directory run at the checkout's HEAD, else ("", why not)."""
+    # (THE MLTBX ROW: a trial of matlab-toolbox.yml from a branch, input trial, writes `trial` beside its result; it is
+    # never a row, whatever its rc)
+    if (Path(run) / "trial").is_file():
+        return "", (f"REFUSED: {run} is a trial run of matlab-toolbox.yml ({(Path(run) / 'trial').read_text().strip()}): "
+                    "a trial never makes the publish gate's row; run the workflow on the candidate tag")
     artifacts = install_artifacts(run)
     if not artifacts:
         return "", (f"REFUSED: {run} names no artifacts (artifacts.sha256, the sha256 of the SHA256SUMS installed): "
