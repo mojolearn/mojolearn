@@ -228,16 +228,33 @@ jobs:
           # MATLAB loads its own libraries first: a library the core needs that MATLAB already loaded (Linux:
           # libstdc++.so.6, which the archive does not carry, tools/ops/capi_wheel.py SYSTEM_PREFIXES) is MATLAB's copy,
           # whatever the core's RUNPATH says. Printed first, so a load failure later reads against it.
+          # The step only reports (docs/release/MATLAB.md): a need above MATLAB's copy is a warning, and the forms test
+          # and the install check that load the library decide. It runs under GitHub's `bash -e -o pipefail`: every
+          # lookup below that may find nothing (a library that asks for no GLIBCXX, no libstdc++ in MATLAB's sys/os, a
+          # library otool cannot read) ends in `|| true` and prints what it found (lane w498: the first run stopped
+          # here with exit 1 and no line: a `grep -o` of the last library with no GLIBCXX failed the `for` pipeline, or
+          # the `ls` of an absent sys/os libstdc++ failed its own).
           set -uo pipefail
           log="$RUNNER_TEMP/logs/native-$ARCH.log"
           if [ "$ARCH" = glnxa64 ]; then
-            root=$(dirname "$(dirname "$(readlink -f "$(command -v matlab)")")")
-            need=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBCXX_[0-9.]*'; done | sort -uV | tail -n 1)
-            glibc=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBC_[0-9.]*'; done | sort -uV | tail -n 1)
-            bundled=$(ls "$root"/sys/os/glnxa64/libstdc++.so.6* 2> /dev/null | head -n 1)
-            have_bundled=$( [ -n "$bundled" ] && strings "$bundled" | grep -o '^GLIBCXX_[0-9.]*$' | sort -uV | tail -n 1)
+            matlab_bin=$(command -v matlab || true)
+            if [ -z "$matlab_bin" ]; then
+              echo "::error::no matlab on PATH after setup-matlab: MATLAB's libstdc++ cannot be read" | tee "$log"
+              exit 1
+            fi
+            root=$(dirname "$(dirname "$(readlink -f "$matlab_bin")")")
+            need=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBCXX_[0-9.]*' || true; done | sort -uV | tail -n 1)
+            glibc=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBC_[0-9.]*' || true; done | sort -uV | tail -n 1)
+            bundled=""
+            for f in "$root"/sys/os/glnxa64/libstdc++.so.6*; do
+              if [ -f "$f" ]; then bundled=$f; break; fi
+            done
+            have_bundled=""
+            if [ -n "$bundled" ]; then
+              have_bundled=$(strings "$bundled" | grep -o '^GLIBCXX_[0-9.]*$' | sort -uV | tail -n 1 || true)
+            fi
             system=/usr/lib/x86_64-linux-gnu/libstdc++.so.6
-            have_system=$(strings "$system" 2> /dev/null | grep -o '^GLIBCXX_[0-9.]*$' | sort -uV | tail -n 1)
+            have_system=$(strings "$system" 2> /dev/null | grep -o '^GLIBCXX_[0-9.]*$' | sort -uV | tail -n 1 || true)
             {
               echo "NATIVE glnxa64 archive $ARCHIVE"
               echo "NATIVE needs ${need:-no GLIBCXX} and ${glibc:-no GLIBC} (the highest versions its libraries ask for)"
@@ -245,7 +262,9 @@ jobs:
               echo "NATIVE system $system newest ${have_system:-?}"
             } | tee "$log"
             if [ -n "$need" ] && [ -n "$have_bundled" ] && [ "$(printf '%s\n' "$need" "$have_bundled" | sort -V | tail -n 1)" != "$have_bundled" ]; then
-              echo "::warning::the core library asks for $need and the libstdc++ MATLAB bundles has $have_bundled: expect 'GLIBCXX ... not found' at load (a user's remedy: LD_PRELOAD=$system matlab)" | tee -a "$log"
+              echo "::warning::the core library asks for $need and the libstdc++ MATLAB bundles has $have_bundled: expect 'GLIBCXX ... not found' at load in the forms test and the install check (a user's remedy: LD_PRELOAD=$system matlab; a MATLAB release whose bundled libstdc++ has $need raises the toolbox's minimum release)" | tee -a "$log"
+            elif [ -z "$have_bundled" ]; then
+              echo "NATIVE MATLAB bundles no readable libstdc++ under sys/os/glnxa64: the system's ($have_system) is the one loaded" | tee -a "$log"
             fi
           else
             os=$(sw_vers -productVersion)
@@ -254,12 +273,14 @@ jobs:
               echo "NATIVE maca64 archive $ARCHIVE (its tag counts the Metal libraries, which the toolbox leaves out)"
               for f in "$LIB"/*.dylib; do
                 case "$(basename "$f")" in *_metal_*) continue ;; esac
-                minos=$(otool -l "$f" | awk '$2 == "LC_BUILD_VERSION" {b = 1} b && $1 == "minos" {print $2; exit}')
+                # (awk reads otool's whole output, no early exit: an exit could stop otool on a closed pipe, which
+                # pipefail would turn into this step's silent failure)
+                minos=$(otool -l "$f" | awk '$2 == "LC_BUILD_VERSION" {b = 1} b && $1 == "minos" && v == "" {v = $2} END {print v}' || true)
                 echo "NATIVE minos ${minos:-?} $(basename "$f")"
               done
               echo "NATIVE runner macOS $os"
             } | tee "$log"
-            top=$(grep '^NATIVE minos ' "$log" | cut -d' ' -f3 | grep -v '?' | sort -V | tail -n 1)
+            top=$(grep '^NATIVE minos ' "$log" | cut -d' ' -f3 | grep -v '?' | sort -V | tail -n 1 || true)
             if [ -n "$top" ] && [ "$(printf '%s\n' "$top" "$os" | sort -V | tail -n 1)" != "$os" ]; then
               echo "::error::the CPU libraries need macOS $top and the runner has $os (the minimum of each is in $log)" | tee -a "$log"
               exit 1
