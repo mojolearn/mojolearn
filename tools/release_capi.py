@@ -1807,8 +1807,9 @@ class Release:
         # library, capi_wheel.py `strip -x` + codesign, so the shipped bytes are not --macos-libs' and comparing the two
         # sha256 failed every release): the macOS wheel's mojolearn/lib is unpacked as a column runs it, each library
         # checked against columns.json by the unpack (tools/release_core_columns.py unpack, as the Linux gates do), and
-        # the column runs over THAT directory. The keys beside --macos-libs are bound to the unstripped bytes, so
-        # nothing is taken from a prior record here: every unit of the Apple column runs (minutes).
+        # the column runs over THAT directory. The keys beside --macos-libs are bound to the unstripped bytes; the keys
+        # the pack wrote for the shipped bytes (dist/macos/unit-keys) are placed beside them (metal_column, lane w506),
+        # so a unit unchanged against a prior column over shipped bytes is taken and only the changed units run.
         # THE CARRY (lane w501): the Apple column of an earlier freeze of this version whose Metal library set (the
         # shipped bytes of the macOS wheel) and verify harness are this freeze's is taken with its evidence document
         key = self.column_key("metal")
@@ -1851,7 +1852,13 @@ class Release:
         shipped_lib = out / "shipped-lib"
         if shipped_lib.exists():
             shutil.rmtree(shipped_lib)
-        run([PY, "tools/release_core_columns.py", "unpack", "--wheels", self.dist("macos"), "--out", shipped_lib],
+        # THE SHIPPED KEYS beside the shipped bytes (lane w506): the pack wrote each library's keys again for the bytes it
+        # ships (tools/ops/capi_wheel.py write_shipped_keys: dist/macos/unit-keys/, only when the chain from the built
+        # bytes holds); placed beside the unpacked libraries, as a Linux gate places the keys bundle, they let
+        # tools/release_changed.py bind them to these bytes. With no keys file for a library nothing is taken for it
+        shipped_keys = self.dist("macos") / "unit-keys"
+        run([PY, "tools/release_core_columns.py", "unpack", "--wheels", self.dist("macos"), "--out", shipped_lib]
+            + (["--keys-from", shipped_keys] if shipped_keys.is_dir() else []),
             self.rel / "logs" / "smoke-macos-unpack.log", cwd=self.repo)
         shipped = self.library_sha(CC.library("metal"))
         got = shipped_lib / lib.name
@@ -1865,7 +1872,18 @@ class Release:
         # CHANGED ONLY (lane changed-only, 2026-12-10): the priors are this Mac's records of the Apple column and the
         # last recorded release's (tools/release_changed.py: a unit is taken only when the keys beside --macos-libs are
         # bound to these bytes and its bytes and key are a passed prior's); --record-all passes none
-        reuse = []   # (2026-12-18) the shipped bytes carry no keys: no unit is taken from a prior record
+        # (lane w506) ONE APPLE VERIFICATION, OF THE CHANGED UNITS: this is the only Metal verify of a freeze (the Apple
+        # build tool runs none in a release: APPLE_RELEASE_CHECK=0, audit w505a), it runs over the shipped bytes, and a
+        # unit is taken from a prior record of this Mac (a column an earlier freeze ran over shipped bytes) only by that
+        # one decision: the same unit bytes, reach and runtime, under the same harness. A prior that ran over other
+        # bytes (the build tool's check of unstripped libraries, by hand) matches no shipped byte and gives nothing
+        reuse = []
+        if not self.record_all:
+            import column_records as RECORDS   # tools/ is on sys.path (module top)
+            try:
+                reuse = [a for p in RECORDS.priors("metal") for a in ("--reuse-unchanged", str(p))]
+            except (OSError, ValueError, SystemExit, KeyError) as e:
+                print("no prior records of the Apple column (%s): every unit runs" % str(e)[:200])
         rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
                   "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, *reuse, column],
                  self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False,

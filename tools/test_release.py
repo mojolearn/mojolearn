@@ -2972,3 +2972,45 @@ def test_the_reason_a_column_is_not_carried_names_what_moved(tmp_path, monkeypat
     assert RC.kind_of_gate("red: the installed smoke: python3 has no venv module") == "dependency"
     assert RC.kind_of_gate("red: the installed smoke: DIFFERS") == "product"
     assert RC.kind_of_gate("red: cuda rc 1") == "product"
+
+
+def test_the_apple_column_runs_once_over_the_shipped_bytes_with_their_keys_and_this_macs_priors(tmp_path, monkeypatch):
+    """ONE APPLE VERIFICATION per freeze (lane w506): smoke-macos's column over the unpacked wheel, the pack's shipped
+    keys placed beside the libraries, units taken from this Mac's prior records by the one decision; --record-all takes
+    none. (The Apple build tool verifies nothing in a release: APPLE_RELEASE_CHECK=0.)"""
+    import column_records
+    r = _release(tmp_path, monkeypatch)
+    r.state["commit"] = COMMIT
+    (r.dist("macos") / "unit-keys").mkdir(parents=True)
+    out = r.rel / "smoke-macos"
+    lib = tmp_path / "libs" / ("lib%s.dylib" % CC.library("metal"))
+    cmds = []
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        words = [str(c) for c in cmd]
+        cmds.append(words)
+        if "unpack" in words:
+            put(Path(words[words.index("--out") + 1]) / lib.name, "metal")
+        elif "tools/mac_slot.py" in words:
+            put(Path(words[-1]) / "core-verify.json", evidence("metal"))
+        return 0
+    monkeypatch.setattr(RC, "run", run)
+    monkeypatch.setattr(RC.Release, "library_sha", lambda self, library: None)
+    monkeypatch.setattr(RC.CHANGED, "store", lambda column, name: None)
+    monkeypatch.setattr(column_records, "priors", lambda column: ["/records/a.json.gz", "/records/b"])
+    r.metal_column(out, lib, "k" * 64)
+    unpack, column = cmds[0], cmds[1]
+    assert unpack[unpack.index("--keys-from") + 1] == str(r.dist("macos") / "unit-keys")
+    at = column.index("--lib-dir")
+    assert column[at + 1] == str(out / "shipped-lib")
+    assert column[at + 2:] == ["--reuse-unchanged", "/records/a.json.gz", "--reuse-unchanged", "/records/b",
+                               str(out / "core-verify-metal")]
+    assert r.state["carry"]["column:metal"]["key"] == "k" * 64
+    # --record-all: no prior is given, every unit runs
+    r.args.record_all = True
+    del cmds[:]
+    r.metal_column(out, lib, "k" * 64)
+    assert "--reuse-unchanged" not in cmds[1]
+    # the Apple build tool's own check stays out of a release (one Metal verify per freeze)
+    import inspect
+    assert "APPLE_RELEASE_CHECK" in inspect.getsource(RC.Release.apple_libs)
