@@ -1953,10 +1953,19 @@ def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_pat
     REAL_ENSURE_TREE(r)
     assert (tree / "tools" / "x.sh").read_text() == "one\n"
     assert "install rows" in (tree / RC.LATEST_DIR / "verdicts.tsv").read_text()
+    # (audit w501a) the old freeze's install rows (a GPU gate's linked rows among them) go with the tree to the next
+    # freeze, judged there by their keys; whatever else the old freeze left untracked goes
+    put(tree / RC.LATEST_DIR / RC.VT.INSTALL_TABLE, "# install rows of %s\n" % frozen)
+    put(tree / RC.LATEST_DIR / RC.VT.INSTALL_LOGS / "go-cuda.log", "go-cuda\n")
+    put(tree / "build" / "stray.txt", "left by the old freeze\n")
     r.refreeze()
     assert r.repo == repo
     r.state["commit"] = later
     assert REAL_ENSURE_TREE(r) == tree and r.repo_git("rev-parse", "HEAD") == later
     assert (tree / "tools" / "x.sh").read_text() == "two\n"
+    assert not (tree / "build" / "stray.txt").exists()
+    assert (tree / RC.LATEST_DIR / RC.VT.INSTALL_TABLE).read_text() == "# install rows of %s\n" % frozen
+    assert (tree / RC.LATEST_DIR / RC.VT.INSTALL_LOGS / "go-cuda.log").is_file()
+    assert (tree / RC.LATEST_DIR / "verdicts.tsv").read_text() == "# release run of %s\n" % frozen   # the seed
     assert RC.Candidate.uses_tree is False and RC.Release.uses_tree is True
     subprocess.run(g + ["worktree", "remove", "--force", str(tree)], check=False, capture_output=True)
