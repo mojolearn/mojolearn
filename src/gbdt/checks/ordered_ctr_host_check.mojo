@@ -64,12 +64,13 @@ the float words (leaves, weights, losses, borders, CTR values) within the
 bounds stated there, so a wrong tree with a similar loss still fails. A split
 that a near tie turns another way (lane w494: the 26f7ee572c gate's RMSE case
 took the prior-0 Borders column of a where the host took the prior-0.5 one,
-two columns of the same ordered counts; `_same_model_fast` says why that is a
-tie) is a legitimate `fast` answer: from the first record whose structure
-moved, both models must be well formed with the same trees and depths, and
-the device's loss curves (learn, and held-out where the case has an eval set)
-no worse than the host's beyond the fold bound plus one tree's progress
-(`_same_losses`); every record before it stays compared field for field. The device-only checks (a CTR
+two columns of the same ordered counts; `_same_model_fast` shows why that is a
+tie, lane w494a) is a legitimate `fast` answer: from the first record whose
+structure moved, both models must be well formed with the same trees and
+depths, and the device's loss curves (learn, and held-out where the case has
+an eval set) less than one tree behind the host's at every tree beyond the
+fold bound (`_same_losses`: a device one whole tree behind fails); every
+record before it stays compared field for field. The device-only checks (a CTR
 column, a chosen combination, complexity 2 differing from 1) are unchanged.
 Under `identical` the check is byte for byte, as before.
 """
@@ -360,16 +361,35 @@ def _same_model_fast(device: String, host: String, what: String) raises -> Int:
     same on both). A split record is `split <tree> <level> <feature> <bin>`. Features 0 and 1 are the first two CTR
     columns of categorical column a (`gbdt_ctr_host_prelude` in gbdt/host/gbdt_oracle_ctr.mojo files a CTR feature's
     columns in `gbdt_ctr_simple_configs` slot order: Borders at priors 0/1, 0.5/1, 1/1, then FeatureFreq), the ordered
-    statistics h / (n + 1) and (h + 0.5) / (n + 1) of the SAME (hits h, count n) pairs, which differ by 0.5 / (n + 1).
-    On this fixture's few integer (h, n) pairs a border of the one separates the same rows as a border of the other, or
-    all but a few, so the two splits score equal, or equal up to rounding, and only the rounding of the score's sums
-    (gradient sums over at most OH_ROWS rows, then the Cosine score's divide and square root, vendor routines under
-    `fast`) decides between them. A systematic defect in the
-    device's RMSE path would move the same tree on both vendors; here AMD took the host's split at tree 1 and the other
-    at tree 7. Under `identical` the fold order is fixed and the tie breaks the same way on every column; under `fast`
-    either answer is correct. So from the first record whose structure moved, the texts are judged as two well formed
-    models (every float word parses; the same `trees` header and the same tree, depth and dim records) and the
-    caller judges their quality by the loss curves; every record before it stays compared as above."""
+    statistics h / (n + 1) and (h + 0.5) / (n + 1) of the SAME (hits h, count n) pairs (host
+    gbdt/host/gbdt_oracle_ctr.mojo `_ordered_target_column_into`, device gbdt/ctrs/kernel/ctr_calcers.mojo
+    `make_means_and_scatter_kernel`: the same `(sum + prior) / (weight + prior)`), here a hit being a row with y = 1.
+
+    THE TWO SPLITS ROUTE ALIKE (lane w494a). A split `<feature> <bin>` sends right the rows whose value exceeds border
+    `bin` (0-based; the bin is the count of borders below the value). Each column's 15 borders are Uniform over
+    permutation 0's values (gbdt/ctrs/ctr_binarization.mojo `uniform_borders_from_range`): b_k = lo + (k + 1) (hi -
+    lo) / 16. Every category has 120 rows and a, b in {0, 3, 6, 9} have y = 1 on every row, so column 0 spans lo = 0
+    (a category's first row) to hi = 119/120, and border 9 is 0.6198; column 1 spans m1 to 119.5/120 with m1 the
+    smallest (h + 0.5) / (n + 1) of permutation 0, and border 11 is 0.746875 + m1 / 4. With m = n + 1:
+      split (0, 9) right  <=>  h > 0.6198 m;      split (1, 11) right  <=>  h > (0.746875 + m1 / 4) m - 0.5.
+    For 0.0125 <= m1 < 0.157 (m1 < 0.0125 needs a mixed category's first 41 rows of permutation 0 all y = 0; m1 <
+    0.157 holds as soon as one of the six mixed categories opens permutation 0 with three y = 0 rows, 0.5 / 4) the two
+    agree on every cell with m <= 5 and m = 7, and on every row of the four all-hit categories (h = n: both right
+    exactly when n >= 2; that part holds up to m1 < 0.346). They differ
+    only on rows of the six mixed categories (hit rate about 0.2) whose running hit fraction is still above 0.62 at
+    m = 6 (h = 4) or m >= 8 (h in (0.6198 m, b_11 m - 0.5], b_11 border 11 above): rare early streaks, absent from most permutations. Rows
+    routed differently would move the score by about one row's share (order 1 / OH_ROWS relative), far above the
+    score's rounding (a few eps32), and would make every arm take the same, better split. The gate shows the
+    opposite: at tree 1 the NVIDIA device took (0, 9) and the AMD device took the host's (1, 11), from the same learn
+    permutation (integer, seeded) and the same model up to ulps (tree 0 agreed within the bounds above on both). Two
+    devices can disagree there only if the two scores are within rounding of each other: on that permutation the two
+    splits route the search rows alike, an exact tie broken by the order of the score's sums (the host sums column
+    0's bins 0..9 and column 1's bins 0..11, the same rows in other groupings). So this is not a product defect in the
+    device's RMSE path; under `identical` the fold order is fixed and the tie breaks the same way on every column;
+    under `fast` either answer is correct. From the first record whose structure moved, the texts are judged as two
+    well formed models (every float word parses; the same `trees` header and the same tree, depth and dim records) and
+    the caller judges their quality by the loss curves (`_same_losses`: less than one tree behind at every tree);
+    every record before it stays compared as above."""
     var dl = _pieces(device, String("\n"))
     var hl = _pieces(host, String("\n"))
     var leaf_scale = 0.0
@@ -482,19 +502,24 @@ def _same_losses(
         + String(len(device)),
     )
     # `fast` after the structure moved at tree `moved_at` (`_same_model_fast`; -1 never, and always -1 under
-    # `identical`): from that tree on the device curve may be lower than the host's by any amount and higher by at
-    # most the fold bound below plus `step`, the progress the HOST made in one tree at the divergence (the drop of
-    # its curve over tree `moved_at`, or over tree 1 when the structure moved before the trees). At the divergence
-    # the two arms took splits whose scores are equal up to rounding (any split better by more than the rounding of
-    # its score is taken by both arms), so the device's tree there gains what the host's gains up to rounding, and
-    # from then on both are greedy fits of the same objective from equally good states; a flipped tie may cost the
-    # device at most that one tree. A wrong statistic, prior or missing term in the device's path is paid again on
-    # every later tree and leaves the device behind by more than one tree's progress.
-    var step = 0.0
-    if moved_at >= 1 and moved_at < len(host):
-        step = abs(host[moved_at - 1] - host[moved_at])
-    elif moved_at == 0 and len(host) >= 2:
-        step = abs(host[0] - host[1])
+    # `identical`; lane w494a): from that tree on, the device curve may be lower than the host's by any amount and
+    # must be LESS THAN ONE TREE BEHIND it at every tree, beyond the fold bound `tol` below:
+    #     device[t] - host[t] < d_t - tol_t,   d_t = host[t - 1] - host[t] (t = 0: host[0] - host[1]),
+    # whenever the host curve still falls at t by more than rounding (d_t > 2 tol_t); where it does not (flat or
+    # rising, so one tree behind costs nothing there), device[t] - host[t] <= tol_t + |d_t|. Why this is what a flipped tie costs: the two
+    # splits at the move score equal on the learn permutation's index (`_same_model_fast`, "WHY THE STRUCTURE MAY
+    # MOVE"), i.e. they route that index's rows alike, so the tree there is the same partition of the search rows;
+    # what can differ is only the leaf ASSIGNMENT of the few rows that the two borders route differently on the
+    # other indexes (the estimation permutation's, which the learn loss reads, and the other learn permutations'),
+    # the rows in the (hits, count) cells listed there. Each such row moves the loss by at most its share, about
+    # |leaf difference| (2 |residual| + |leaf difference|) / OH_ROWS, a small fraction of one tree's progress d_t at
+    # every t of a 12-tree, rate-0.1 curve; later trees are greedy fits of the same objective from those states and
+    # do not widen it. A device ONE WHOLE TREE BEHIND at every tree (device[t] = host[t - 1]) has device[t] - host[t]
+    # = d_t and FAILS; so does a curve that stops improving, a wrong statistic, prior or missing term paid on every
+    # tree, and a NaN or inf loss (every comparison is written so that NaN fails). Before the move the bound is
+    # two-sided, as before.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        _need(len(host) > 0, what + " (fast): the host curve is empty, nothing to judge the device by")
     for t in range(len(device)):
         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
             # `fast`: each loss is a float32 sum of OH_ROWS same-signed per-row terms (Logloss and squared error).
@@ -504,12 +529,25 @@ def _same_losses(
             # (eps32 = 2^-23) covers both with room. Before the structure moves the bound is two-sided.
             var tol = Float64(OH_ROWS) * 1.1920928955078125e-07 * abs(host[t])
             if moved_at >= 0 and t >= moved_at:
-                if not (device[t] <= host[t] + tol + step):
+                var d = 0.0
+                if t >= 1:
+                    d = host[t - 1] - host[t]
+                elif len(host) >= 2:
+                    d = host[0] - host[1]
+                var excess = device[t] - host[t]
+                var within: Bool
+                if d > 2.0 * tol:
+                    within = excess < d - tol
+                else:
+                    within = excess <= tol + abs(d)
+                # x - x == 0 is false for NaN and both infinities: a device loss of -inf would pass `excess < ...`
+                if not (within and device[t] - device[t] == 0.0):
                     raise Error(
                         "ordered CTR host check: " + what + " of tree " + String(t)
                         + " (fast, the structure moved at tree " + String(moved_at) + "): host " + String(host[t])
-                        + ", device " + String(device[t]) + ", worse than the host by more than one tree's progress ("
-                        + String(step) + ") and OH_ROWS eps32 relative"
+                        + ", device " + String(device[t]) + ", not less than one tree (the host's progress "
+                        + String(d) + " at this tree) behind the host beyond OH_ROWS eps32 relative ("
+                        + String(tol) + ")"
                     )
             elif not (abs(device[t] - host[t]) <= tol):
                 raise Error(
