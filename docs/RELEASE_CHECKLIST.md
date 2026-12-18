@@ -163,3 +163,21 @@ It builds from the latest origin/main of both repos in its own worktrees (your c
 documents the latest mojolearn on PyPI, regenerates measurements.json from the origin/main boards, builds both sites,
 deploys both with wrangler, and writes a build record (`/build.json` on each site: version, both commits, UTC time).
 Release facts are never hand-edited. Only the current release is published; older docs URLs are not kept.
+
+## Where the release stands, a retry, and what the rest costs (lane w506)
+
+- `pixi run release <version> --status`: one screen, by device and part: PASSED, CARRIED (from which freeze, job and
+  GPU), RUNNING, WAITING, NEEDS YOU, FAILED with its kind (product, test, compilation, infrastructure, dependency), the
+  time each step took, the rented machines the box tools record as up, and the libraries that were built again for a
+  stored key (`tools/release_status.py`). It reads the state and runs nothing.
+- `pixi run release <version> --plan` ends with THE COST: each step that is left, its machine, the time of earlier
+  runs, what overlaps.
+- An `[infrastructure]` failure (a box that died, a fetch that failed, a runner GitHub did not give) is retried with
+  `pixi run release <version> --retry <step>`: the step is submitted again with unchanged inputs, what was carried
+  stays carried, nothing is re-frozen. `--redo <step>` is for running every part of a step again, carrying nothing.
+- A red GPU gate keeps what was green in it: its columns, the installed smoke, the linked rows, and the fast rows per
+  check. After a fix that touches only the red checks, the next freeze runs those checks on that GPU and nothing else
+  there (`tools/release_fast_rows.py`).
+- By hand, while the GPU boxes are up: the release checks of each GPU's device table at the frozen commit
+  (`tools/ops/native_checks_gpu_job.sh`, then `tools/nvidia_central.sh evidence <id>`); the publish gate requires them
+  and no step runs them (`--status` says so until publication).
