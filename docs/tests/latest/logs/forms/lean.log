@@ -5,7 +5,7 @@ info: stderr:
  2881 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
       |               ^
 1 warning generated.
-✔ [51/51] Built Mojolearn:shared (280ms)
+✔ [51/51] Built Mojolearn:shared (278ms)
 Build completed successfully (51 jobs).
 PASS library is the stub
 PASS matrix sent

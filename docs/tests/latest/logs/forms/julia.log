@@ -10,23 +10,26 @@ $ rm -rf '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/jul
   [de0858da] + Printf v1.11.0
   [fa267f1f] + TOML v1.0.3
   [4ec0a83e] + Unicode v1.11.0
+Precompiling packages...
+  18.5 s  ✓ Mojolearn
+  1 dependency successfully precompiled in 19 seconds. 4 already precompiled.
 Test Summary:                           | Pass  Total  Time
-Mojolearn.jl light forms (stub library) |  119    119  6.6s
+Mojolearn.jl light forms (stub library) |  119    119  3.1s
 Test Summary:                                                                   | Pass  Total  Time
-explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.2s
+explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.1s
 Test Summary:                                                                               | Pass  Total  Time
-a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here |    4      4  0.1s
+a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here |    4      4  0.0s
 Test Summary:                                                                      | Pass  Total  Time
 a described float32 array of a construction is lent and pinned with its descriptor |    3      3  0.0s
 Test Summary:                                                                                  | Pass  Total  Time
-the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.2s
+the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.1s
 Test Summary:                                                              | Pass  Total  Time
 an INOUT array of another dtype is handed over unchanged; the core decides |    2      2  0.0s
 Test Summary:                                                                                                                      | Pass  Total  Time
 notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning) |    1      1  0.0s
 Test Summary:                | Pass  Total  Time
-the verify call and its rows |   14     14  0.2s
+the verify call and its rows |   14     14  0.1s
 Test Summary:                                                                 | Pass  Total  Time
-transform and fit_transform! of a sparse X: no dst, a RESULT, a sparse answer |    7      7  1.6s
+transform and fit_transform! of a sparse X: no dst, a RESULT, a sparse answer |    7      7  0.3s
 Test Summary:                             | Pass  Total  Time
-Mojolearn.jl typed entries (stub library) | 1266   1266  9.9s
+Mojolearn.jl typed entries (stub library) | 1266   1266  3.1s
