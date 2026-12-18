@@ -282,19 +282,35 @@ def smoke_verdict(release, commit, token, repo, gh=_gh):
     `overall rc=1 failed: ...`). `gh` (argv -> stdout) is the one seam the tests replace."""
     title = run_name(release, commit, token)
     runs = json.loads(gh(["gh", "run", "list", "--repo", repo, "--workflow", WORKFLOW, "--limit", str(RUNS_SEARCHED),
-                          "--json", "databaseId,displayTitle,status,conclusion,url"]) or "[]")
+                          "--json", "databaseId,displayTitle,status,conclusion,url,attempt"]) or "[]")
     mine = [r for r in runs if r.get("displayTitle") == title]
     if not mine:
         return "missing", f"no {WORKFLOW} run is named '{title}' (of the last {RUNS_SEARCHED})"
     if len(mine) > 1:
         return "red", (f"{len(mine)} {WORKFLOW} runs are named '{title}' (runs "
-                       + ", ".join(str(r.get("databaseId")) for r in mine) + "): the release dispatches one")
+                       + ", ".join(str(r.get("databaseId")) for r in mine) + "): the release dispatches one; a second "
+                       "under the same token was dispatched by hand, and the release cannot tell which one judges")
     run = mine[0]
     where = f"{WORKFLOW} run {run.get('databaseId')} ({run.get('url', '')})"
     if run.get("status") != "completed":
+        # queued, waiting, requested, pending, in_progress: no verdict yet (a rerun attempt in flight reads so too)
         return "running", f"{where} is {run.get('status')}"
     if run.get("conclusion") == "success":
-        return "green", f"{where} concluded success"
+        # (audit w483a) a RERUN under the same token (GitHub's "Re-run jobs": the same run, a later attempt) is read
+        # as the run's latest attempt, so a red smoke rerun to green would pass. A red is never made green by
+        # running the same code again (AGENTS.md part 4): any earlier attempt that concluded red keeps it red. An
+        # earlier attempt that was cancelled gave no verdict and does not count.
+        attempt = int(run.get("attempt") or 1)
+        earlier = []
+        for k in range(1, attempt):
+            seen = json.loads(gh(["gh", "run", "view", str(run["databaseId"]), "--repo", repo, "--attempt", str(k),
+                                  "--json", "conclusion"]) or "{}")
+            if seen.get("conclusion") not in ("success", "cancelled"):
+                earlier.append(f"attempt {k} concluded {seen.get('conclusion') or 'nothing'}")
+        if earlier:
+            return "red", (f"{where} concluded success only on its rerun attempt {attempt}: " + "; ".join(earlier)
+                           + " (a red smoke is not made green by rerunning the same commit; the fix is a new freeze)")
+        return "green", f"{where} concluded success" + (f" (attempt {attempt})" if attempt > 1 else "")
     view = json.loads(gh(["gh", "run", "view", str(run["databaseId"]), "--repo", repo, "--json", "jobs"]) or "{}")
     failed = [f"{j.get('name')}: {s.get('name')}" for j in view.get("jobs") or []
               for s in j.get("steps") or [] if s.get("conclusion") == "failure"]

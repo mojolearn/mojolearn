@@ -431,6 +431,19 @@ class AdaptersStep(unittest.TestCase):
         self.assertTrue(probe.rstrip().endswith('exit "$pypi_rc"'))
         self.assertIn('grep -i mojolearn || true', probe)
 
+    def test_a_red_probe_or_smoke_ends_the_run_red_and_the_smoke_still_runs(self):
+        # audit w483a: under `continue-on-error: true` the probe step's red (a published version that fails to install)
+        # left the run green, so the release's audit step could not see it; the smoke step runs after it unless the
+        # run was cancelled, and keeps going under bash -e to print its verdict, then ends with the smoke's own rc
+        wf = (ROOT / ".github" / "workflows" / "verify-smoke.yml").read_text()
+        probe = wf[wf.index("- name: Default-scorer probe"):wf.index("- name: The smoke")]
+        self.assertNotIn("continue-on-error: true", probe.split("run: |")[0])
+        smoke = wf[wf.index("- name: The smoke"):wf.index("- name: SUMMARY.txt")]
+        self.assertIn("if: ${{ !cancelled() }}", smoke.split("run: |")[0])
+        body = smoke.split("run: |")[1]
+        self.assertIn('2>&1 || rc=$?', body)
+        self.assertTrue(body.rstrip().endswith('exit "$rc"'))
+
     def test_the_public_verify_command_runs_from_the_installed_package(self):
         # audit reuse-probe (2026-12-11): the verify step runs `python -m mojolearn verify` of the INSTALLED package
         # (the venv's python -I, no library directory from the environment) and its tamper test, and holds it to
