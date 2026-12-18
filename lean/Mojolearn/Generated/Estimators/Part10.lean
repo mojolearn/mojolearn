@@ -369,11 +369,11 @@ def fit (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Un
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2007 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485655 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2008 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485656 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : AdditiveChi2Sampler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

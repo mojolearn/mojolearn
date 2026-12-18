@@ -39392,7 +39392,7 @@ struct Log1pTransformer(MojolearnModel, Movable):
 
     def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
-        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+        return CSRAnswer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -39470,7 +39470,7 @@ struct ArcsinhTransformer(MojolearnModel, Movable):
 
     def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
-        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+        return CSRAnswer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def inverse_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`inverse_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
@@ -39552,7 +39552,7 @@ struct TotalCountNormalizer(MojolearnModel, Movable):
 
     def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
-        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+        return CSRAnswer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -39635,7 +39635,7 @@ struct ClippedStandardScaler(MojolearnModel, Movable):
 
     def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
-        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+        return CSRAnswer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -39825,7 +39825,11 @@ struct HighlyVariableGenes(MojolearnModel, Movable):
 
     def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
-        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+        return CSRAnswer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_sparse(mut self, x: SparseInput, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X and its y (numeric labels, one a row): the answer in CSR form."""
+        return CSRAnswer(self.member.fit_result(x.matrix(), labels_matrix(y, Int(x.words[1]), "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -51217,7 +51221,7 @@ struct AdditiveChi2Sampler(MojolearnModel, Movable):
 
     def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
-        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+        return CSRAnswer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
         """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""

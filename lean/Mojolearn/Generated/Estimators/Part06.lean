@@ -3601,15 +3601,15 @@ mojolearn_new Log1pTransformer "Log1pTransformer"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1505 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2147485153 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1506 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485154 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1507 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485155 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : Log1pTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3647,19 +3647,19 @@ mojolearn_new ArcsinhTransformer "ArcsinhTransformer"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1509 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2147485157 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1510 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485158 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1511 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485159 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1512 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485160 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : ArcsinhTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3703,15 +3703,15 @@ mojolearn_new TotalCountNormalizer "TotalCountNormalizer"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1514 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2147485162 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1515 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485163 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1516 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485164 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : TotalCountNormalizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3757,15 +3757,15 @@ mojolearn_new ClippedStandardScaler "ClippedStandardScaler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1518 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2147485166 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1519 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485167 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1520 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147485168 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : ClippedStandardScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

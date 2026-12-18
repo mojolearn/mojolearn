@@ -48663,7 +48663,7 @@ type Log1pTransformer struct {
 	*Model
 	cloner[Log1pTransformer]
 	transformer[Array]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerX[Array]
 	namer
 	nFeaturesInScalar[int64]
 }
@@ -48676,7 +48676,7 @@ type Log1pTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Log1pTransformer) bind(m *Model) {
-	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[Array]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLog1pTransformer = newOf[Log1pTransformer, Log1pTransformerParams](log1pTransformerInfo)
@@ -48710,7 +48710,7 @@ type ArcsinhTransformer struct {
 	*Model
 	cloner[ArcsinhTransformer]
 	transformer[Array]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerX[Array]
 	inverseTransformer[Array]
 	namer
 	nFeaturesInScalar[int64]
@@ -48724,7 +48724,7 @@ type ArcsinhTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *ArcsinhTransformer) bind(m *Model) {
-	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[Array]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewArcsinhTransformer = newOf[ArcsinhTransformer, ArcsinhTransformerParams](arcsinhTransformerInfo)
@@ -48759,7 +48759,7 @@ type TotalCountNormalizer struct {
 	*Model
 	cloner[TotalCountNormalizer]
 	transformer[Array]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerX[Array]
 	namer
 	nFeaturesInScalar[int64]
 }
@@ -48775,7 +48775,7 @@ type TotalCountNormalizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *TotalCountNormalizer) bind(m *Model) {
-	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[Array]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTotalCountNormalizer = newOf[TotalCountNormalizer, TotalCountNormalizerParams](totalCountNormalizerInfo)
@@ -48819,7 +48819,7 @@ type ClippedStandardScaler struct {
 	*Model
 	cloner[ClippedStandardScaler]
 	transformer[Array]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerX[Array]
 	namer
 	nFeaturesInScalar[int64]
 	meanVector[float32]
@@ -48834,7 +48834,7 @@ type ClippedStandardScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *ClippedStandardScaler) bind(m *Model) {
-	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
+	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[Array]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
 
 var NewClippedStandardScaler = newOf[ClippedStandardScaler, ClippedStandardScalerParams](clippedStandardScalerInfo)
@@ -48956,7 +48956,7 @@ type HighlyVariableGenes struct {
 	*Model
 	cloner[HighlyVariableGenes]
 	transformer[Array]
-	fitTransformerXY[*Matrix[float32]]
+	fitTransformerXY[Array]
 	namer
 	nFeaturesInScalar[int64]
 }
@@ -48976,7 +48976,7 @@ type HighlyVariableGenesGetFeatureNamesOutArgs struct {
 }
 
 func (e *HighlyVariableGenes) bind(m *Model) {
-	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[Array]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHighlyVariableGenes = newOf[HighlyVariableGenes, HighlyVariableGenesParams](highlyVariableGenesInfo)
@@ -60992,7 +60992,7 @@ var polynomialCountSketchInfo = &estimatorInfo{name: "PolynomialCountSketch", pa
 type AdditiveChi2Sampler struct {
 	*Model
 	cloner[AdditiveChi2Sampler]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerX[Array]
 	transformer[Array]
 	namer
 	nFeaturesInScalar[int64]
@@ -61008,7 +61008,7 @@ type AdditiveChi2SamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *AdditiveChi2Sampler) bind(m *Model) {
-	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitTransformerX[Array]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAdditiveChi2Sampler = newOf[AdditiveChi2Sampler, AdditiveChi2SamplerParams](additiveChi2SamplerInfo)
