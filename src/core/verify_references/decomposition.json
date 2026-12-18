@@ -4,16 +4,16 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "cpc1-0045-c.log"
+      "cpc1-0052-c.log"
     ],
-    "commit": "db54e13e8f7b2cd8d274c01ed5d7f89afde94f19",
+    "commit": "43f3d8572ebe27e9833dbe8a510e36ca0c824ff9",
     "library_version": "0.9.1",
     "column": "cpu identical",
     "schema_hash": 788968162977289930,
     "new_version": true,
-    "explained": "explained-none.txt",
+    "explained": "explained-w48x.txt",
     "unit": "decomposition",
-    "lanes": 267
+    "lanes": 272
   },
   "lanes": {
     "estimator:AlternatingLeastSquares": "db95135ad7dd2c931fae443e935b587b58285fb85abb5b50ead3f22ab78ea662",
@@ -82,6 +82,7 @@
     "estimator:identity.umap-neighbors-graph-ivf.graph": "9649b71af46fe149a29dd707aee19610879665056a5e019eca850ff943fce7c1",
     "estimator:identity.umap-neighbors-graph.graph": "1d479184a614bd0483975cbdbf1fcff14ee821a8c14ecb7560f985d0746fe337",
     "estimator:identity.umap-supplied-graph.connectivities": "dc43ff533129ae7ea678165dc3403f238c99c1b35315b2cdd5009b4785c98f5f",
+    "estimator:identity.umap-supplied-graph.fit-transform-result": "18c8000cacffaeaca9bcb9e0d8ddd8679bcf2c2ded6a3533d58bd8f207ac785a",
     "estimator:identity.umap-supplied-graph.precomputed": "c7e64e9f75b63ea88786be16d6fede22f131fb475c76cd3d509aaeefffc982e6",
     "estimator:identity.x-ann-tsne": "98b381b29b00a496e1ba0133cd10765da55c8910a278e4e0a7e19ea8d5165d35",
     "estimator:identity.x-decomp-als": "fadfd8b9664205cedd9700505067304424a066c4670a17e1bd91707e2fe143f4",
@@ -94,7 +95,7 @@
     "estimator:identity.x-decomp-dict-learning.coder": "e917d4f11af82610f53a9d73df226c7fe3087b4391b3e557a1ac3dfaae9b2cd7",
     "estimator:identity.x-decomp-eigh-wide-factor-analysis.n-below-d": "b7490364627cf4150b9fc5edf62c09ff8190576a9a19b1d07feff6b5185fcafd",
     "estimator:identity.x-decomp-eigh-wide-fastica.d72": "ba6ee273ab70ea0a833a4b60c2f85bbd718eeb134ac2d1955470572ca4d22a16",
-    "estimator:identity.x-decomp-eigh-wide-mincovdet.breaker": "f64fad8124aaa92cdbc2cd5077c4886451f7af054b8730bdf035fe2ee5ec75ba",
+    "estimator:identity.x-decomp-eigh-wide-mincovdet.breaker": "9f22b0c4dc03e81fedfb3ed0df657fefd4f74952a261e4cb20ad37dc6e4b04c7",
     "estimator:identity.x-decomp-eigh-wide-mincovdet.singular": "26f565f36ce48c041a166f23deac398278c5c155f743f944fba37b8431d468e4",
     "estimator:identity.x-decomp-eigh-wide-rotation.quartimax": "0cd392e7d6ae055d7a463142fb346c762743403515c180d8131b2ed33d919d5b",
     "estimator:identity.x-decomp-eigh-wide-rotation.varimax": "41d2b299963561a7ec5b20a3154f5f43ec6dea33d952122e30d93b276ecfd639",
@@ -178,6 +179,7 @@
     "function:identity.spectral-embedding.unnormalized": "2b7e8c493d981cf24c1a63e1adb01b17eaee4774a220f49ca476161ff12471e3",
     "function:identity.umap-neighbors-graph": "a873a32a9249fe3741859976ff82eea7c4bc5444340e9afbb5aafbeb58fbb246",
     "function:identity.umap-neighbors-graph-ivf": "f05ed91ee87e29c7223abeabae4335524c590b76913e86f64eb91799c3431af2",
+    "function:identity.umap-neighbors-graph.csr": "a873a32a9249fe3741859976ff82eea7c4bc5444340e9afbb5aafbeb58fbb246",
     "function:identity.umap-neighbors-graph.mixed": "f80f9c91821f2fc92b61534377cd871e04d2803f3b90eb1d1a52d81776d0fcbd",
     "function:identity.x-ann-knn-graph": "d98d4b23172b5b6f5301051338318f41beeff3b52c980effeb1e076aec584241",
     "function:identity.x-ann-knn-graph-ivf": "f99e38d20893d8a9483cb08cacb7d83d43b92446e6df218ff321b404ac15d675",
@@ -206,6 +208,7 @@
     "function:identity.x-neighbors-snn": "c25cbbe7f754c4ee005e201f5bb95971922f910d472bede71e0711c6645b64f1",
     "function:identity.x-neighbors-snn.prune0": "c25cbbe7f754c4ee005e201f5bb95971922f910d472bede71e0711c6645b64f1",
     "function:identity.x-neighbors-spatial-autocorr": "5693ede8329b8cc6c89da89e56c29d10dea488a2208a65edff571e4d2a72b158",
+    "function:identity.x-neighbors-spatial-autocorr.csr-graph": "5693ede8329b8cc6c89da89e56c29d10dea488a2208a65edff571e4d2a72b158",
     "function:identity.x-neighbors-spatial-autocorr.geary": "87b9851cd46631a7aecce6e5116ec44f992b32002a74068aeb09829c53fef590",
     "function:identity.x-neighbors-spatial-autocorr.raw": "39036d5c6ecc7d9e6b0afc9cdba674b1181dd775619169ce07281545bf2f610a",
     "function:identity.x-neighbors-spatial-neighbors": "28ebcc71a5cc17ac154ef8133dff9539156167e208190bce68ae22dd6180318a",
@@ -224,6 +227,8 @@
     "function:identity.x-neighbors-spatial-neighbors.radius-diag": "9b0ade34170756e7b45bdef0dcaa766c2ad389919bfe04ddf29115acc56f1c25",
     "function:identity.x-neighbors-spatial-neighbors.square-rings-spectral": "3831ef933ace919dca3a4cbe6626058853f6ce04f2498370f894be9c669ad165",
     "function:identity.x-neighbors-spatial-nhood": "bcad22e4517c0ba534dd2900186e2709535f2b37467d9f9215f7cfd0367c87c3",
+    "function:identity.x-neighbors-spatial-nhood.clusters-int16": "bcad22e4517c0ba534dd2900186e2709535f2b37467d9f9215f7cfd0367c87c3",
+    "function:identity.x-neighbors-spatial-nhood.clusters-int8": "bcad22e4517c0ba534dd2900186e2709535f2b37467d9f9215f7cfd0367c87c3",
     "function:identity.x-neighbors-spatial-nhood.co-occurrence": "43c529e297bedaffef30ec4c15b388bd40bd8d0a82bec4598aeac41ff8c37110",
     "function:identity.x-neighbors-spatial-nhood.co-occurrence-given": "b9d4a3041ff7470fcd1acf862b601ef432055c6573077989495c83468bb27062",
     "function:identity.x-neighbors-spatial-nhood.libraries": "9f00b7c966f74e60b59e9030a707f14bc4f54fcb12422c31831cc2474fe7ca45",

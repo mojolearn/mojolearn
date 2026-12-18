@@ -4,14 +4,14 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "cpc1-0045-c.log"
+      "cpc1-0052-c.log"
     ],
-    "commit": "db54e13e8f7b2cd8d274c01ed5d7f89afde94f19",
+    "commit": "43f3d8572ebe27e9833dbe8a510e36ca0c824ff9",
     "library_version": "0.9.1",
     "column": "cpu identical",
     "schema_hash": 788968162977289930,
     "new_version": true,
-    "explained": "explained-none.txt",
+    "explained": "explained-w48x.txt",
     "unit": "metricsfn",
     "lanes": 198
   },
