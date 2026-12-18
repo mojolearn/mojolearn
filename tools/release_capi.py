@@ -3343,6 +3343,18 @@ class Release:
         try:
             git("push", "-q", "origin", "%s:refs/heads/main" % tip)
         except subprocess.CalledProcessError as e:
+            # (audit w505a) after the hand merge this message asks for, origin's main HOLDS the evidence commit and a
+            # push of it would move main back (refused for ever): read origin's main and take that as moved
+            try:
+                git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+                held = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", tip,
+                                       "refs/remotes/origin/main"]).returncode == 0
+            except subprocess.CalledProcessError:
+                held = False
+            if held:
+                self.state["main_moved"] = dict(commit=self.commit, to=tip, at=now(), merged=True)
+                self.save()
+                return "main already holds the evidence commit %s of %s (merged by hand)" % (tip[:12], branch)
             raise Owed("published and tagged; main was NOT moved: the fast-forward of main to %s (%s) was refused (%s). "
                        "Merge %s into main by hand (never a force push), then rerun the record step" % (
                            tip[:12], branch, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-200:],

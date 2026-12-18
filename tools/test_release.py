@@ -2597,8 +2597,10 @@ def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch
         return ""
     monkeypatch.setattr(RC, "git", fake_git)
     real_run = subprocess.run
+    held = []      # origin's main holds the evidence commit (merged by hand)
     monkeypatch.setattr(RC.subprocess, "run", lambda cmd, *a, **k: ancestry.append(cmd) or argparse.Namespace(
-        returncode=0) if "merge-base" in cmd else real_run(cmd, *a, **k))
+        returncode=0 if cmd[-1] != "refs/remotes/origin/main" or held else 1) if "merge-base" in cmd
+        else real_run(cmd, *a, **k))
     with pytest.raises(RC.Failed, match="main was NOT moved"):            # no receipt, no remote tip: nothing moves
         monkeypatch.setattr(RC, "git", lambda *a, check=True: "")
         r.move_main()
@@ -2617,9 +2619,16 @@ def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch
     assert all("--force" not in p and "-f" not in p and not any(str(w).startswith("+") for w in p) for p in pushes)
     n = len(pushes)
     assert "main at eeeeeeeeeeee" in r.move_main() and len(pushes) == n     # recorded: never pushed again
+    # (audit w505a) the hand merge the refusal asks for: origin's main then holds the evidence commit, a push of it
+    # is refused (it would move main back), and the step takes main as moved instead of staying owed for ever
+    r.state.pop("main_moved")
+    refuse.append(1)
+    held.append(1)
+    assert r.move_main().startswith("main already holds the evidence commit eeeeeeeeeeee")
+    assert r.state["main_moved"]["merged"] is True
     # nothing else in the tool moves main
     src = (TOOLS / "release_capi.py").read_text()
-    assert src.count("refs/heads/main") == 1 and src.index("refs/heads/main") > src.index("    def move_main(self):")
+    assert src.count(':refs/heads/main"') == 1 and src.index(':refs/heads/main"') > src.index("    def move_main(self):")
     assert "self.move_main()" in inspect_source(RC.Release.step_record)
 
 
