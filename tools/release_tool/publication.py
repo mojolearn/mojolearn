@@ -470,16 +470,11 @@ class Publication:
                 git("fetch", "-q", "origin", self.freeze_branch, check=False)
                 if self.evidence_on(self.repo, git("rev-parse", self.checks + "^{commit}"), tip):
                     self.repo_git("reset", "-q", "--soft", tip)
-            # (lane w506) ON TOP OF THE RECORDS COMMIT (channels.records_commit): the evidence commit's parent is the
-            # commit that holds the R and Julia records of the sealed archives, so the freeze branch and then main
-            # carry them, and the tags below are put on that commit. The tree's HEAD moves to it and its three files
-            # are taken; the evidence table in the tree is left as it is
-            records = (self.state.get("records") or {}).get("commit")
-            head = self.repo_git("rev-parse", "HEAD")
-            if records and head == git("rev-parse", self.checks + "^{commit}"):
-                git("fetch", "-q", "origin", (self.state["records"].get("branch") or records), check=False)
-                self.repo_git("reset", "-q", records)
-                self.repo_git("checkout", "-q", records, "--", *self.state["records"].get("files", []))
+            # (lane w506) THE RECORDS COMMIT (channels.records_commit) IS NOT UNDER THE EVIDENCE COMMIT. It is a commit
+            # beside the verified source, a child of the checks commit, and the tags below go on it; the evidence
+            # commit stays a child of the checks commit and is what main moves to. So main, and the next release's
+            # source, never hold one release's archive addresses: the R and Julia packages in the tree stay as the
+            # source wrote them, and each release's records live under its own tag
         try:
             manifest = ES.write_set(self.evidence_context(), self.repo)
         except ES.EvidenceError as e:

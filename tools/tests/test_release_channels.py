@@ -249,7 +249,7 @@ def test_the_rows_read_from_the_candidates_files_are_the_rehearsals_and_the_gate
 def test_the_records_commit_is_one_ref_for_r_and_julia_and_the_tags_go_on_it(tmp_path, monkeypatch):
     """Andrew, 2026-12-19: at 0.9.1 the R record of the archives and Julia's Artifacts.toml were written by hand after
     the tag, so the tag did not carry them. The tool makes one commit of exactly those files right after the seal;
-    the tags go on it and the evidence commit sits on top of it."""
+    the tags go on it; the evidence commit and main stay on the verified source, without any release's addresses."""
     r = _release(tmp_path, monkeypatch)
     assert r.records_branch == "release/0.9.2-records-" + COMMIT[:10]
     assert r.release_ref_commit() == COMMIT                          # no records commit: the frozen commit, as before
@@ -265,9 +265,11 @@ def test_the_records_commit_is_one_ref_for_r_and_julia_and_the_tags_go_on_it(tmp
     assert CH.julia_readme(once, "mojolearn/mojolearn") == once
     with pytest.raises(ValueError):
         CH.julia_readme("# no install section\n", "mojolearn/mojolearn")
-    # a tree whose evidence commit sits on the records commit is still this freeze's tree
+    # the tags go on the records commit; the evidence commit is never put on top of it
     source = RC.source()
-    assert "p.startswith(allowed) or p in RECORDS_FILES" in source and "target = self.release_ref_commit()" in source
+    assert "target = self.release_ref_commit()" in source and "RECORDS_FILES for p in changed" not in source
+    record = source[source.index("    def record_and_tag(self):"):source.index("    def evidence_context(self):")]
+    assert 'self.repo_git("reset", "-q", records)' not in record
     tail = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
     assert 'rev = "v" * ENV["VERSION"]' in tail and "os: [ubuntu-latest, macos-15]" in tail
     assert 'gh release create "cran-$VERSION"' in tail and "R CMD check --as-cran" in tail

@@ -240,8 +240,9 @@ development branch -> freeze the product artifacts once -> verify the exact arti
 - **The records commit.** Right after the seal the tool makes one commit on top of the checks commit that changes
   exactly three files, written from the sealed archives of both platforms: `r/mojolearn/R/native_archives.R`
   (`tools/ops/native_archive.py r`), `julia/Mojolearn.jl/Artifacts.toml` (`tools/ops/julia_artifacts.jl`) and the
-  install lines of the Julia README. The tags `v<version>` and `go/mojolearn/v<version>` go on it and the evidence
-  commit sits on top of it, so the tag is the one ref for R-universe's `branch`, the Julia registration and the CRAN
+  install lines of the Julia README. The tags `v<version>` and `go/mojolearn/v<version>` go on it; the evidence
+  commit stays a child of the checks commit and is what main moves to, so main never holds one release's archive
+  addresses. The tag is the one ref for R-universe's `branch`, the Julia registration and the CRAN
   tarball. No shipped byte of the verified artifacts is in it. It needs `julia` on the machine that runs the publish
   step.
 - **R and Julia in the tail** (`--channels julia,r`): Julia is installed from the tag as a user installs it, on Linux

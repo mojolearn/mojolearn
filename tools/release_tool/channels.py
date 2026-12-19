@@ -174,8 +174,9 @@ class Channels:
         the Julia package's Artifacts.toml (tools/ops/julia_artifacts.jl) and the install lines of its README, each
         written from the sealed archives of both platforms with the candidate release's download address. No shipped
         byte of the verified artifacts is in it or built from it. It is pushed to release/<version>-records, and the
-        record step puts the tags v<version> and go/mojolearn/v<version> ON it and the evidence commit on top of it,
-        so one ref, the tag, carries the records for every consumer: R-universe's `branch`, the Julia Registrator's
+        record step puts the tags v<version> and go/mojolearn/v<version> ON it (the evidence commit stays a child of
+        the checks commit and is what main moves to, so the next release's source never holds this release's
+        addresses), so one ref, the tag, carries the records for every consumer: R-universe's `branch`, the Julia Registrator's
         commit, the CRAN tarball. THE ONE REF IS THE TAG v<version> (it cannot move, and it is on this commit); the
         tail's R-universe and Julia jobs both name it and nothing else. The branch release/<version>-records-<commit10>
         only holds the commit until the tag exists (for 0.9.1, made by hand, the ref was the branch

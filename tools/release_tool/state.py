@@ -281,9 +281,7 @@ class State:
             return False
         changed = git("-C", str(tree), "diff", "--name-only", want, head, check=False).splitlines()
         allowed = (LATEST_DIR.rstrip("/") + "/", str(ES.EVIDENCE_DIR).rstrip("/") + "/")
-        # (lane w506) and the records commit's own files, which the evidence commit sits on (channels.records_commit)
-        from .channels import RECORDS_FILES
-        return bool(changed) and all(p.startswith(allowed) or p in RECORDS_FILES for p in changed)
+        return bool(changed) and all(p.startswith(allowed) for p in changed)
 
     def mojo_compiler(self):
         """THE PINNED MOJO of the frozen tree's one laptop compile (native_archive.py mojo, build-macos), as its --mojo
