@@ -20,6 +20,8 @@ from .evidence import Evidence
 from .gates import Gates
 from .publication import Publication
 from .tail import TAIL_STAGES, Tail
+from .channels import Channels
+from .unchanged import Unchanged
 
 
 class Driver:
@@ -50,6 +52,10 @@ class Driver:
             # THE COST of what is left (lane w506): the machine, the time of earlier runs, what overlaps
             for line in STATUS.cost_lines(self):
                 print(line)
+            # AN UNCHANGED RELEASE, as a proof that can fail (unchanged.py): 0 all carried, 1 a count is not zero, 2
+            # a count is not known yet
+            if getattr(self.args, "expect_unchanged", False):
+                return self.expect_unchanged()
             return 0
         bad = 0
         # AUDIT cicd-eval (2026-12-10): publish, published and record are done FOR ONE --publish target. They were done
@@ -137,7 +143,8 @@ class Driver:
         return True
 
 
-class Release(Driver, Tail, Publication, Gates, Evidence, Staging, BuildMacos, BuildLinux, Freeze, Carry, State):
+class Release(Driver, Unchanged, Tail, Channels, Publication, Gates, Evidence, Staging, BuildMacos, BuildLinux, Freeze,
+              Carry, State):
     """One release of one version: its state, and every step as a method (the module note)."""
 
 
@@ -306,6 +313,13 @@ def main(argv=None, doc=""):
                     help="with --publish pypi: after the release gate and the sealed candidate, hand PyPI, the "
                          "published check, the crates and the record to GitHub in one dispatch "
                          "(.github/workflows/release-tail.yml); a rerun reads it")
+    ap.add_argument("--hold", default="",
+                    help="comma list of channels to hold back when their readiness is red (pypi, crates, go, lean, "
+                         "matlab, homebrew, julia, r): exactly those are left out, the rest go; --status says which "
+                         "are held and why")
+    ap.add_argument("--expect-unchanged", action="store_true",
+                    help="with --plan: exit non-zero unless the plan of this freeze is all carried: 0 units compiled, "
+                         "0 verify lanes, 0 fast checks, 0 device checks, 0 box jobs, uploads skipped by sha256")
     ap.add_argument("--channels", default="",
                     help="with --tail: comma list of the channels the tail also publishes after the record "
                          "(homebrew, julia); each needs its repository secret")

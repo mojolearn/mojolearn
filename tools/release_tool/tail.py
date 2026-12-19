@@ -68,11 +68,17 @@ class Tail:
                  "The state the release's last stages run from. Not a download.", str(archive)],
                 logs / "tail-draft.log")
             token = secrets.token_hex(6)
+            # (channels.py) a channel the readiness gate holds back is not handed over; the workflow runs from THE
+            # CHANNEL REF (the current tooling), with the seal's sha256 as its proof of what it may publish
+            held = self.state.get("held") or {}
+            asked = [c.strip() for c in (getattr(self.args, "channels", "") or "").split(",") if c.strip()]
             inputs = dict(version=self.version, candidate_tag=self.candidate_tag,
-                          manifest_sha256=self.state["manifest_sha256"], state_tag=tag, state_sha256=digest,
-                          crates="true" if getattr(self.args, "crates", False) else "false",
-                          channels=getattr(self.args, "channels", "") or "", token=token)
-            cmd = ["gh", "workflow", "run", TAIL_WORKFLOW, "--repo", REPO, "--ref", self.candidate_tag]
+                          manifest_sha256=self.state["manifest_sha256"],
+                          seal_sha256=(self.state.get("seal") or {}).get("sha256", ""),
+                          state_tag=tag, state_sha256=digest,
+                          crates="true" if getattr(self.args, "crates", False) and "crates" not in held else "false",
+                          channels=",".join(c for c in asked if c not in held), token=token)
+            cmd = ["gh", "workflow", "run", TAIL_WORKFLOW, "--repo", REPO, "--ref", self.push_channel_ref()]
             for k, v in inputs.items():
                 cmd += ["-f", "%s=%s" % (k, v)]
             run(cmd, logs / "tail-dispatch.log")

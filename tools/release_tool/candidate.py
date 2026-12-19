@@ -337,6 +337,11 @@ class Staging:
             raise Failed("cannot assemble the release SBOM: %s" % exc) from exc
         assets.append(sbom)
         hashes[sbom] = sha256(sbom)
+        # THE SEAL (channels.py write_seal; tools/ops/release_seal.py): one file that names every shipped file and
+        # every evidence table of this release by sha256 and says what passed; every channel publishes from it
+        seal = self.write_seal(tables, hashes)
+        assets.append(seal)
+        hashes[seal] = sha256(seal)
         self.seal_release(self.candidate_tag, assets, hashes, "Mojolearn %s" % self.version)
 
     def linux_inputs(self):
@@ -432,7 +437,11 @@ class Staging:
         paths = {p.name: str(p.relative_to(self.rel)) for p in assets if p.name in files}
         doc = dict(commit=self.commit, files=files, paths=paths,
                    libraries={platform: dict(self.library_files(platform)) for platform in ("linux", "macos")})
-        body = {k: v for k, v in doc.items() if k not in ("commit", "paths")}
+        # (what each core library loads, carry.loaded_digest: what a verification is keyed by, and what
+        # `--plan --expect-unchanged` compares with the freeze before, unchanged.py)
+        doc["loaded"] = {platform: dict(self.__dict__.get("_library_loaded", {}).get(platform, {}))
+                         for platform in ("linux", "macos")}
+        body = {k: v for k, v in doc.items() if k not in ("commit", "paths", "loaded")}
         doc["sha256"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         return doc
 

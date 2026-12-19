@@ -36,6 +36,12 @@ immutable=$(gh api "repos/$REPO/releases/tags/$CANDIDATE_TAG" --jq .immutable)
 gh release download "$CANDIDATE_TAG" --repo "$REPO" --dir "$work/candidate"
 got=$(sha256sum "$work/candidate/SHA256SUMS" | cut -d' ' -f1)
 [ "$got" = "$MANIFEST_SHA256" ] || die "the candidate's SHA256SUMS is $got, not the admitted $MANIFEST_SHA256"
+# THE SEAL (tools/ops/release_seal.py): the seal file is the recorded one, every wheel and every evidence table of the
+# candidate hashes to its line, and it says the release gate passed. This stage runs from the current tooling; the
+# seal is its only proof of what it may publish.
+[ -n "${SEAL_SHA256:-}" ] || die "SEAL_SHA256 is not set"
+python3 "$(dirname "$0")/release_seal.py" check --dir "$work/candidate" --seal-sha256 "$SEAL_SHA256" \
+    || die "the candidate is not the sealed one"
 
 # 2. the state archive
 gh release download "$STATE_TAG" --repo "$REPO" --pattern release-state.tar.gz --dir "$work/state"

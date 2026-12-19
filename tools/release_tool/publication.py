@@ -137,21 +137,28 @@ class Publication:
 
     # ---- publication
     def gh_run(self, workflow, inputs, log):
-        cmd = ["gh", "workflow", "run", workflow, "--repo", REPO, "--ref", self.candidate_tag]
+        """A channel workflow dispatched and watched to its end. It runs from THE CHANNEL REF (channels.py: the
+        current tooling on release/<version>-channels), never from the candidate tag's commit: what it publishes is
+        named by its inputs and proven by the seal, so a fix to the workflow is dispatched again with nothing frozen
+        or verified again. A red run is the channel's, [infrastructure]: `--retry` runs it again from the seal."""
+        ref = self.push_channel_ref()
+        cmd = ["gh", "workflow", "run", workflow, "--repo", REPO, "--ref", ref]
         for k, v in inputs.items():
             cmd += ["-f", "%s=%s" % (k, v)]
         run(cmd, log)
         time.sleep(10)
-        run(["gh", "run", "list", "--repo", REPO, "--workflow", workflow, "--branch", self.candidate_tag,
+        run(["gh", "run", "list", "--repo", REPO, "--workflow", workflow, "--branch", ref,
              "--event", "workflow_dispatch", "--limit", "1", "--json", "databaseId"], log.with_suffix(".list.log"))
         ids = json.loads(log.with_suffix(".list.log").read_text() or "[]")
         if not ids:
-            raise Failed("no %s run found for %s" % (workflow, self.candidate_tag), kind="infrastructure")
+            raise Failed("no %s run found on %s" % (workflow, ref), kind="infrastructure")
         run_id = str(ids[0]["databaseId"])
         rc = run(["gh", "run", "watch", run_id, "--repo", REPO, "--exit-status"], log.with_suffix(".watch.log"),
                  check=False)
         if rc != 0:
-            raise Failed("%s run %s did not pass (%s)" % (workflow, run_id, log.with_suffix(".watch.log")))
+            raise Failed("%s run %s did not pass (%s). The sealed artifacts and their verification stand: fix the "
+                         "channel and run the step again" % (workflow, run_id, log.with_suffix(".watch.log")),
+                         kind="infrastructure")
         return run_id
 
     # (byte_lm_receipt, the byte-LM evidence gate's receipt uploaded with the candidate, went 2026-12-15: the 128-step
@@ -162,6 +169,14 @@ class Publication:
         target = self.args.publish
         if not target:
             return "skipped (no --publish)"
+        if self.sealed():
+            # SEALED (channels.py THE SEAL): the gate below passed once, for these artifacts and this evidence. A
+            # rerun of this step is a channel being published or retried: the seal is hashed again and no gate runs
+            broken = self.seal_problems()
+            if broken:
+                raise Failed("the sealed candidate %s is not what was sealed: %s" % (
+                    self.candidate_tag, "; ".join(broken[:6])))
+            return self.publish_channels(target)
         for s in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
                 raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
@@ -195,39 +210,50 @@ class Publication:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
                 + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
-        # (lane w22-tools) the gated verdict table travels WITH the candidate: release-provenance.yml gates it again for
-        # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
-        # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
-        # (with the device tables the gate read: release-provenance.yml gates them again, --devices)
+        # THE SEAL (channels.py; tools/ops/release_seal.py): the gated tables travel WITH the candidate, and with them
+        # release-seal.json, which names every shipped file and every table by sha256 and says the gate passed. A
+        # channel's workflow proves the seal and the bytes it uploads; it runs no gate of its own, so a dispatch by hand
+        # publishes nothing that was not sealed, and a fix to a channel needs no new freeze
         directory = self.repo / LATEST_DIR
         self.seal_candidate([directory / "verdicts.tsv", directory / VT.INSTALL_TABLE,
                              *(directory / VT.column_table(c) for c in VT.device_columns_in(directory))])
+        return self.publish_channels(target)
+
+    def publish_channels(self, target):
+        """After the seal: TestPyPI's rehearsal (`--publish testpypi`), or, for PyPI, THE READINESS GATE of every
+        channel (channels.readiness_gate: nothing is published anywhere unless every row is green or held) and then
+        the first channel: the tail on GitHub (--tail, tail.py) or the PyPI upload from this Mac."""
+        if target == "testpypi":
+            return self.publish_upload("testpypi")
+        line = self.readiness_gate()
+        if "pypi" in (self.state.get("held") or {}):
+            raise Owed("PyPI is held back (--hold): nothing that follows it is published; %s" % line)
         # THE TAIL ON GITHUB (lane w506; tail.py): with --tail the rest (PyPI, the published check, the crates, the
         # record, the channels) is handed to .github/workflows/release-tail.yml in one dispatch and read on a rerun
-        if getattr(self.args, "tail", False) and target == "pypi":
+        if getattr(self.args, "tail", False):
             return self.tail()
-        return self.publish_upload(target)
+        return "%s; %s" % (self.publish_upload(target), line)
 
     def publish_upload(self, target):
-        """The upload itself, after the gate and the sealed candidate (step_publish): release-provenance.yml on the
-        candidate tag, TestPyPI before PyPI. Runs on this Mac, or on a runner as the tail's first stage (tail.py)."""
-        # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
-        # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
-        # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
-        # publish of this manifest already recorded (an earlier `--publish testpypi` or an earlier pypi attempt) is
-        # not repeated ("every check runs once per content").
-        manifest = self.state["manifest_sha256"]
-        if target == "pypi" and (self.state.get("testpypi") or {}).get("manifest_sha256") != manifest:
-            tp = self.gh_run("release-provenance.yml", {"publish": "testpypi", "candidate_tag": self.candidate_tag,
-                                                        "manifest_sha256": manifest},
-                             self.rel / "logs" / "publish-testpypi.log")
-            self.state["testpypi"] = {"manifest_sha256": manifest, "run_id": tp}
-            self.save()
-        run_id = self.gh_run("release-provenance.yml", {"publish": target, "candidate_tag": self.candidate_tag,
-                                                        "manifest_sha256": manifest},
-                             self.rel / "logs" / ("publish-%s.log" % target))
+        """The upload itself, from the seal: release-provenance.yml on the channel ref. Runs on this Mac, or on a
+        runner as the tail's first stage (tail.py). TESTPYPI IS A REHEARSAL (Andrew, 2026-12-19; on that day TestPyPI's
+        own 100 MiB limit refused two wheels inside the path to PyPI and held the release): it is never a step of the
+        PyPI path; its workflow leaves out the files over its limit with a plain line; whatever it answers is
+        recorded in the state and this step is done. A PyPI upload already made is not made again: the workflow
+        skips a file the index holds, and the published check compares every file on PyPI with the seal."""
+        inputs = {"publish": target, "candidate_tag": self.candidate_tag,
+                  "manifest_sha256": self.state["manifest_sha256"],
+                  "seal_sha256": (self.state.get("seal") or {}).get("sha256", "")}
+        log = self.rel / "logs" / ("publish-%s.log" % target)
         if target == "testpypi":
-            self.state["testpypi"] = {"manifest_sha256": manifest, "run_id": run_id}
+            try:
+                run_id = self.gh_run("release-provenance.yml", inputs, log)
+                self.state["testpypi"] = dict(manifest_sha256=inputs["manifest_sha256"], run_id=run_id, result="green")
+            except Failed as e:
+                self.state["testpypi"] = dict(manifest_sha256=inputs["manifest_sha256"], result=str(e)[:400])
+            self.save()
+            return "TestPyPI rehearsal: %s (a rehearsal: it holds nothing back)" % self.state["testpypi"].get("result")
+        run_id = self.gh_run("release-provenance.yml", inputs, log)
         return "published to %s (run %s)" % (target, run_id)
 
     def step_published(self):
@@ -273,6 +299,8 @@ class Publication:
         read as published only on cargo's or crates.io's words for that or when the index lists the version."""
         if not getattr(self.args, "crates", False):
             return "skipped (no --crates: the Rust crates are published only when asked, docs/release/RUST.md)"
+        if "crates" in (self.state.get("held") or {}):
+            return "skipped (held back: %s)" % self.state["held"]["crates"]
         if self.args.publish != "pypi" or not self.done("published"):
             raise Owed("the crates go to crates.io after the PyPI publication and its check (published, --publish "
                        "pypi): a crates.io version is permanent")

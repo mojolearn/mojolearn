@@ -19,8 +19,30 @@
 # The old body of this file (1530 lines: the old wheel's build, its ledger admission, its payload and plugin jobs) is
 # at 78147d0095.
 #
+# A CHANNEL PUBLISHES FROM THE SEAL (lane w506, 2026-12-19; the review Andrew endorsed: "A distribution failure must
+# never invalidate successful product verification unless the product artifacts or relevant verification inputs
+# change."). On 2026-12-19, with every verification of 0.9.1 green, this workflow could run only from the candidate
+# tag's own commit, so a correction to it needed a new freeze or a one-off publish tag; it ran the release gate again
+# from that commit's copy of the tooling; its Mac import jobs ran on macos-15 for a wheel tagged macosx_26_0; and a
+# TestPyPI file limit, inside the path to PyPI, stopped the real release. Now:
+#   - it runs from THE CHANNEL REF, the current tooling on the branch release/<version>-channels (the release tool
+#     pushes it and dispatches there), and can be corrected and dispatched again as often as it takes;
+#   - it runs no gate: the candidate release holds release-seal.json, which names every shipped file and every
+#     evidence table by sha256 and says the release gate passed and the columns were admitted. The seal file's own
+#     sha256 is an input the release tool recorded; tools/ops/release_seal.py hashes every file and table against it
+#     before anything else happens. A dispatch by hand publishes nothing that was not sealed;
+#   - the import jobs' runners are derived from the wheels' platform tags (tools/ops/release_channels.py runners);
+#   - TestPyPI is a rehearsal: a file over its limit is left out with a plain line, and nothing waits on it;
+#   - a file the index already holds is skipped, so a run that stopped half way is dispatched again; the published
+#     check then compares every file on the index with the seal.
+# THE ENVIRONMENTS (GitHub, Settings, Environments: pypi, pypi-core, pypi-nvidia, pypi-amd and the four testpypi
+# ones): "Deployment branches and tags" must allow the BRANCH pattern `release/*-channels`. The tag rule
+# `release-candidate-*` they had is no longer used by anything and can be removed. PyPI's Trusted Publisher entries
+# (this file's name and the environment's name) do not change.
+#
 # TRIGGERING. workflow_dispatch only, by tools/release_capi.py publish (`gh workflow run release-provenance.yml --ref
-# <candidate tag>`). No push and no pull_request: a pull request must never reach a job holding `id-token: write`.
+# release/<version>-channels`). No push and no pull_request: a pull request must never reach a job holding
+# `id-token: write`.
 name: Release provenance
 
 on:
@@ -43,6 +65,10 @@ on:
         description: SHA256 of the candidate's SHA256SUMS, as tools/release_capi.py recorded it.
         required: true
         type: string
+      seal_sha256:
+        description: SHA256 of the candidate's release-seal.json, as tools/release_capi.py recorded it when it sealed.
+        required: true
+        type: string
 
 # Deny by default. Every job adds back exactly what it needs.
 permissions: {}
@@ -61,6 +87,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.check.outputs.version }}
+      runners: ${{ steps.runners.outputs.runners }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -72,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TAG" in release-candidate-*) ;; *) echo "::error::candidate_tag must be release-candidate-*"; exit 2 ;; esac
-          test "$GITHUB_REF" = "refs/tags/$TAG"
+          # (no test of this run's ref: the tooling is the channel ref's; what is published is the candidate's, by sha256)
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .immutable)" = true
           mkdir -p dist
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist
@@ -92,26 +119,32 @@ jobs:
           version=$(sed -n 's/.*  mojolearn_core-\([^-]*\)-.*/\1/p' dist/SHA256SUMS | head -n 1)
           test -n "$version" || { echo "::error::no mojolearn_core wheel in the candidate"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: The release gate passed for exactly this commit (tools/ops/verdict_table.py gate)
-        # lane w22-tools: AGENTS.md "Test tiers": nothing publishes unless the release run is green for the exact sha.
-        # tools/release_capi.py publish gates the evidence table (lane w26-evidence), then uploads it to the candidate
-        # (verdicts.tsv); this job gates it again for its own checkout, the candidate tag's commit, so a dispatch of
-        # this workflow by hand publishes nothing whose release run did not pass (it checked only the wheels' bytes)
-        if: inputs.publish != 'none'
+      - name: The seal (tools/ops/release_seal.py) - the files and the evidence are the sealed bytes, and the gate passed
+        # No gate runs here. The release gate's rows are keyed by the files of the commit it ran at and were judged
+        # once, there, before the seal; this job proves the seal is the recorded one and that every wheel and every
+        # evidence table of the candidate hashes to its line. Without the seal nothing is uploaded.
+        env:
+          SEAL_SHA256: ${{ inputs.seal_sha256 }}
+        run: python3 tools/ops/release_seal.py check --dir dist --seal-sha256 "$SEAL_SHA256"
+      - name: What this index can refuse, before anything is uploaded (tools/ops/release_channels.py)
+        env:
+          TARGET: ${{ inputs.publish }}
         run: |
           set -euo pipefail
-          test -f dist/verdicts.tsv || {
-            echo "::error::the candidate holds no evidence table (verdicts.tsv; tools/release_capi.py publish uploads it after its gate)"; exit 1; }
-          mkdir -p docs/tests/latest
-          cp dist/verdicts.tsv docs/tests/latest/verdicts.tsv
-          # the device tables tools/release_capi.py publish gated and uploaded beside it (2026-12-15: the release
-          # checks' rows of the GPU columns, each passed: verdict_table.py --devices)
-          for t in dist/verdicts-sm_*.tsv dist/verdicts-gfx*.tsv dist/verdicts-metal.tsv; do
-            if [ -f "$t" ]; then cp "$t" docs/tests/latest/; fi
-          done
-          python3 tools/ops/verdict_table.py gate --sha "$(git rev-parse HEAD)" --columns cpu,metal,cuda,ptx,hip --devices
-          # (the byte-LM evidence gate went 2026-12-15: the 128-step byte LM is the release check
-          # release_byte_lm_check, a native row the gate above requires)
+          # PyPI: a wheel over its project's limit stops here, with what to ask for. TestPyPI is a rehearsal: its lines
+          # say what will be left out, and the run goes on.
+          if [ "$TARGET" = testpypi ]; then
+            python3 tools/ops/release_channels.py sizes --index testpypi --dist dist || true
+          else
+            python3 tools/ops/release_channels.py sizes --index pypi --dist dist
+          fi
+      - name: The import jobs' runners, from the wheels' platform tags
+        id: runners
+        run: |
+          set -euo pipefail
+          runners=$(python3 tools/ops/release_channels.py runners --dist dist)
+          echo "runners=$runners" >> "$GITHUB_OUTPUT"
+          echo "the import jobs run on $runners"
       - name: Audit (tools/ops/capi_wheel.py)
         env:
           VERSION: ${{ steps.check.outputs.version }}
@@ -130,10 +163,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS AT THE FLOOR AND ON THE CURRENT ONE (lane w508): the wheel is tagged macosx_15_0 (the Mojo runtime's
-        # floor), so it installs and imports on macos-15, the oldest macOS it claims, and on macos-26, the current one
-        # (GitHub's free standard arm64 labels). Install and import only: these runners have no Metal GPU for a verify.
-        os: [ubuntu-latest, macos-15, macos-26]
+        # THE RUNNERS COME FROM THE WHEELS' TAGS (lane w506; tools/ops/release_channels.py runners): Linux, and for the
+        # macOS wheel the runner of its floor and the newest one (lane w508: the wheel is tagged macosx_15_0, so
+        # macos-15 and macos-26). A wheel tagged macosx_26_0 is never sent to a macos-15 runner again. Install and
+        # import only: these runners have no Metal GPU for a verify.
+        os: ${{ fromJSON(needs.candidate.outputs.runners) }}
         python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -177,19 +211,35 @@ jobs:
         with:
           name: candidate
           path: candidate
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: tooling
+          sparse-checkout: |
+            tools/ops/release_channels.py
+            packaging/pypi_limits.json
       - name: The core's one wheel
+        id: fit
+        env:
+          TARGET: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           mkdir -p upload && mv candidate/dist/mojolearn_core-*.whl upload/
           test "$(find upload -name '*.whl' | wc -l | tr -d ' ')" = 1
           ( cd upload && grep '  mojolearn_core-' ../candidate/dist/SHA256SUMS | sha256sum -c )
+          # TestPyPI is a rehearsal: a file over its limit is left out with a plain line (release_channels.py fit)
+          if [ "$TARGET" = testpypi ]; then python3 tooling/tools/ops/release_channels.py fit --index testpypi --dir upload; fi
+          echo "files=$(find upload -name '*.whl' | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
       - name: Publish
+        if: steps.fit.outputs.files != '0'
         uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
         with:
           repository-url: ${{ inputs.publish == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
           packages-dir: upload/
           print-hash: true
-          skip-existing: false
+          # a file the index already holds is skipped: a run that stopped after this upload is dispatched again, and
+          # the published check compares every file on the index with the seal
+          skip-existing: true
 
   publish_vendors:
     name: Publish mojolearn-${{ matrix.plugin }} to ${{ inputs.publish }}
@@ -212,7 +262,15 @@ jobs:
         with:
           name: candidate
           path: candidate
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: tooling
+          sparse-checkout: |
+            tools/ops/release_channels.py
+            packaging/pypi_limits.json
       - name: The vendor's one wheel, and the core it requires on the index
+        id: fit
         env:
           PLUGIN: ${{ matrix.plugin }}
           TARGET: ${{ inputs.publish }}
@@ -222,20 +280,27 @@ jobs:
           mkdir -p upload && mv candidate/dist/mojolearn_"$PLUGIN"-*.whl upload/
           test "$(find upload -name '*.whl' | wc -l | tr -d ' ')" = 1
           ( cd upload && grep "  mojolearn_$PLUGIN-" ../candidate/dist/SHA256SUMS | sha256sum -c )
-          index=https://pypi.org/simple; [ "$TARGET" = testpypi ] && index=https://test.pypi.org/simple
+          if [ "$TARGET" = testpypi ]; then
+            # a rehearsal: a file over TestPyPI's limit is left out, and nothing waits for another project there
+            python3 tooling/tools/ops/release_channels.py fit --index testpypi --dir upload
+            echo "files=$(find upload -name '*.whl' | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "files=1" >> "$GITHUB_OUTPUT"
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            python3 -m pip download --no-deps --only-binary :all: --platform manylinux_2_35_x86_64 --index-url "$index" \
-              -d "$RUNNER_TEMP/dep" "mojolearn-core==$VERSION" && exit 0
+            python3 -m pip download --no-deps --only-binary :all: --platform manylinux_2_35_x86_64 \
+              --index-url https://pypi.org/simple -d "$RUNNER_TEMP/dep" "mojolearn-core==$VERSION" && exit 0
             sleep 30
           done
           echo "::error::mojolearn-core==$VERSION is not on $TARGET"; exit 1
       - name: Publish
+        if: steps.fit.outputs.files != '0'
         uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
         with:
           repository-url: ${{ inputs.publish == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
           packages-dir: upload/
           print-hash: true
-          skip-existing: false
+          skip-existing: true
 
   publish:
     name: Publish mojolearn to ${{ inputs.publish }}
@@ -254,7 +319,15 @@ jobs:
         with:
           name: candidate
           path: candidate
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: tooling
+          sparse-checkout: |
+            tools/ops/release_channels.py
+            packaging/pypi_limits.json
       - name: The mojolearn project's wheels (macOS and the file-free Linux), and what the Linux one requires on the index
+        id: fit
         env:
           TARGET: ${{ inputs.publish }}
           VERSION: ${{ needs.candidate.outputs.version }}
@@ -263,20 +336,27 @@ jobs:
           mkdir -p upload && mv candidate/dist/mojolearn-*.whl upload/
           test "$(find upload -name '*.whl' | wc -l | tr -d ' ')" = 2
           ( cd upload && grep '  mojolearn-' ../candidate/dist/SHA256SUMS | sha256sum -c )
-          index=https://pypi.org/simple; [ "$TARGET" = testpypi ] && index=https://test.pypi.org/simple
+          if [ "$TARGET" = testpypi ]; then
+            # a rehearsal: a file over TestPyPI's limit is left out, and nothing waits for another project there
+            python3 tooling/tools/ops/release_channels.py fit --index testpypi --dir upload
+            echo "files=$(find upload -name '*.whl' | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "files=2" >> "$GITHUB_OUTPUT"
           for p in mojolearn-core mojolearn-nvidia mojolearn-amd; do
             ok=0
             for i in 1 2 3 4 5 6 7 8 9 10; do
-              python3 -m pip download --no-deps --only-binary :all: --platform manylinux_2_35_x86_64 --index-url "$index" \
-                -d "$RUNNER_TEMP/dep" "$p==$VERSION" && { ok=1; break; }
+              python3 -m pip download --no-deps --only-binary :all: --platform manylinux_2_35_x86_64 \
+                --index-url https://pypi.org/simple -d "$RUNNER_TEMP/dep" "$p==$VERSION" && { ok=1; break; }
               sleep 30
             done
             [ "$ok" = 1 ] || { echo "::error::$p==$VERSION is not on $TARGET"; exit 1; }
           done
       - name: Publish
+        if: steps.fit.outputs.files != '0'
         uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
         with:
           repository-url: ${{ inputs.publish == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
           packages-dir: upload/
           print-hash: true
-          skip-existing: false
+          skip-existing: true

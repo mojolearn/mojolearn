@@ -31,7 +31,9 @@ tools/release_tool/, one module a subject, each with its own note:
     gates.py         gate-nvidia, gate-amd
     fast_rows.py     a gate's fast rows, kept per check
     publication.py   admit, publish, published, crates, record
+    channels.py      THE SEAL, the channel ref, ONE readiness gate for every channel, --hold, the channels' order
     tail.py          --tail: the publication's last stages handed to GitHub (release-tail.yml)
+    unchanged.py     --plan --expect-unchanged: an unchanged release compiles and verifies nothing, as a proof
     status.py        --status, the cost lines of --plan, the kinds of a failure
     driver.py        the Release object, the order of the steps, the preflight, the command line
 A change to one module moves no other step's carry key: the keys hash the files a step's job reads on its machine
@@ -379,13 +381,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from release_tool import (base, build_linux, build_macos, candidate, carry, driver, evidence, freeze,  # noqa: E402
-                          gates, publication, state, tail)
+from release_tool import (base, build_linux, build_macos, candidate, carry, channels, driver,  # noqa: E402
+                          evidence, freeze, gates, publication, state, tail, unchanged)
 from release_tool import fast_rows, status  # noqa: E402,F401
 from release_tool.driver import Candidate, Release, preflight  # noqa: E402,F401
 
 #: the package's modules, the most specific first: where a name asked of this module is looked for
-PARTS = (driver, tail, publication, gates, evidence, candidate, build_macos, build_linux, freeze, carry, state, base)
+PARTS = (driver, unchanged, tail, channels, publication, gates, evidence, candidate, build_macos, build_linux, freeze,
+         carry, state, base)
 
 
 def source():

@@ -40,11 +40,15 @@ on:
         required: true
         type: string
       candidate_tag:
-        description: "the sealed candidate (release-candidate-<version>-<commit12>); the run's ref must be this tag"
+        description: "the sealed candidate (release-candidate-<version>-<commit12>)"
         required: true
         type: string
       manifest_sha256:
         description: "sha256 of the candidate's SHA256SUMS, as the release tool recorded it at the admission"
+        required: true
+        type: string
+      seal_sha256:
+        description: "sha256 of the candidate's release-seal.json, as the release tool recorded it when it sealed"
         required: true
         type: string
       state_tag:
@@ -84,6 +88,7 @@ env:
   VERSION: ${{ inputs.version }}
   CANDIDATE_TAG: ${{ inputs.candidate_tag }}
   MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+  SEAL_SHA256: ${{ inputs.seal_sha256 }}
   STATE_TAG: ${{ inputs.state_tag }}
   STATE_SHA256: ${{ inputs.state_sha256 }}
 
@@ -100,8 +105,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: The run is on the candidate tag
-        run: test "$GITHUB_REF" = "refs/tags/$CANDIDATE_TAG"
+      # (no test of this run's ref: it runs from the channel ref, the current tooling on release/<version>-channels;
+      # what it publishes is the sealed candidate's, proven by sha256 in the restore step)
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
