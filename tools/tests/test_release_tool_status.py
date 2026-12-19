@@ -242,7 +242,7 @@ def test_a_tail_stage_is_the_tools_own_step_and_an_owed_stage_is_not_green(tmp_p
         r.tail_stage("record")
     r.state["manifest_sha256"] = "a" * 64
     with pytest.raises(RC.Failed, match="no stage"):
-        r.tail_stage("site")
+        r.tail_stage("homebrew")                                        # a channel's job, not a stage of the tool
     sent = []
     monkeypatch.setattr(RC.Release, "publish_upload",
                         lambda self, target: sent.append(target) or "published to pypi (run 7)")
@@ -258,9 +258,11 @@ def test_a_tail_stage_is_the_tools_own_step_and_an_owed_stage_is_not_green(tmp_p
     assert r.state["steps"]["published"]["publish"] == "pypi"
     # the workflow runs the stages in the tool's order and each job starts from the frozen files
     text = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
-    order = [text.index("\n  %s:\n" % job) for job in ("pypi", "published", "crates", "record", "homebrew", "julia",
-                                                        "site")]
+    order = [text.index("\n  %s:\n" % job) for job in ("pypi", "published", "crates", "record", "homebrew", "julia")]
     assert order == sorted(order) and text.count("bash tools/ops/release_tail_restore.sh") == 6
+    # the website is not part of a release (Andrew, 2026-12-19), and the tail runs from the channel ref, by the seal
+    assert "\n  site:\n" not in text and "publish_sites" not in text
+    assert 'test "$GITHUB_REF"' not in text and "SEAL_SHA256: ${{ inputs.seal_sha256 }}" in text
     assert tuple(RC.TAIL_STAGES) == ("pypi", "published", "crates", "record")
     assert "pull_request" not in text.split("\non:\n")[1].split("\npermissions:")[0]
     for stage in RC.TAIL_STAGES:

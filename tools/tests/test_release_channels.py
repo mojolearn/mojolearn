@@ -1,0 +1,350 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Distribution is decoupled from verification (lane w506, 2026-12-19): the table of what each channel can refuse
+(tools/ops/release_channels.py), the seal every channel publishes from (tools/ops/release_seal.py), the one readiness
+gate and the channel ref (tools/release_tool/channels.py), and the proof that an unchanged release compiles and
+verifies nothing (tools/release_tool/unchanged.py). Nothing runs and no index is asked: sizes, answers and plans are
+written by hand."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+for _p in (str(ROOT / "tools" / "ops"), str(ROOT / "tools")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import release_capi as RC  # noqa: E402
+import release_channels as RCH  # noqa: E402
+import release_seal as SEAL  # noqa: E402
+from release_tool import channels as CH  # noqa: E402
+from release_tool import unchanged as UN  # noqa: E402
+
+VERSION, COMMIT = "0.9.2", "d" * 40
+MIB = 1024 * 1024
+WHEELS = ["mojolearn_core-0.9.2-py3-none-manylinux_2_35_x86_64.whl",
+          "mojolearn_nvidia-0.9.2-py3-none-manylinux_2_35_x86_64.whl",
+          "mojolearn_amd-0.9.2-py3-none-manylinux_2_35_x86_64.whl",
+          "mojolearn-0.9.2-py3-none-manylinux_2_35_x86_64.whl",
+          "mojolearn-0.9.2-py3-none-macosx_15_0_arm64.whl"]
+#: the sizes of 2026-12-19, in bytes: the two wheels TestPyPI refused
+SIZES = dict(zip(WHEELS, (60 * MIB, 235 * MIB, 156 * MIB, 1 * MIB, 240 * MIB)))
+
+
+def _free(req):
+    raise urllib.error.HTTPError(req.full_url, 404, "Not Found", None, None)
+
+
+# ---------------------------------------------------------------- what a channel can refuse
+def test_each_index_has_its_own_file_limit_and_says_what_to_ask_for():
+    assert RCH.project_of(WHEELS[1]) == "mojolearn-nvidia" and RCH.version_of(WHEELS[1]) == "0.9.2"
+    assert RCH.project_of("mojolearn-sys-0.9.2.crate") == "mojolearn-sys"
+    assert RCH.version_of("mojolearn-sys-0.9.2.crate") == "0.9.2"
+    # PyPI: the grants of packaging/pypi_limits.json; a project without one has the default
+    assert RCH.limit("pypi", "mojolearn-nvidia")[0] == 250 * MIB and "12539" in RCH.limit("pypi", "mojolearn-nvidia")[1]
+    assert RCH.limit("pypi", "mojolearn-core")[0] == 100 * MIB
+    # TestPyPI: 100 MiB for every project, whatever PyPI granted; crates.io: 10 MiB
+    assert RCH.limit("testpypi", "mojolearn-nvidia")[0] == 100 * MIB and RCH.limit("crates.io", "mojolearn")[0] == 10 * MIB
+    assert RCH.size_problems("pypi", WHEELS, sizes=SIZES) == []
+    late = RCH.size_problems("testpypi", WHEELS, sizes=SIZES)
+    assert [ln.split(" is ")[0] for ln in late] == sorted(n for n in WHEELS if SIZES[n] > 100 * MIB)
+    assert all("ask TestPyPI" in ln and "for a limit of" in ln for ln in late)
+    grown = dict(SIZES, **{WHEELS[0]: 120 * MIB})
+    assert RCH.size_problems("pypi", WHEELS, sizes=grown) == [
+        "%s is 120 MiB, over 100 MiB for mojolearn-core (PyPI's default file limit, 100 MiB): ask PyPI (an issue at "
+        "github.com/pypi/support, \"File limit request\") for a limit of 125 MiB for mojolearn-core" % WHEELS[0]]
+    with pytest.raises(ValueError):
+        RCH.limit("conda", "mojolearn")
+
+
+def test_the_import_jobs_runners_come_from_the_wheels_platform_tags():
+    """2026-12-19: the import jobs ran on macos-15 for a wheel tagged macosx_26_0: "No matching distribution"."""
+    assert RCH.runners(WHEELS) == (["ubuntu-latest", "macos-15", "macos-26"], [])
+    at26 = [WHEELS[0], "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl"]
+    assert RCH.runners(at26) == (["ubuntu-latest", "macos-26"], [])            # never a macos-15 runner
+    assert RCH.macos_runners(["mojolearn-0.9.2-py3-none-macosx_11_0_arm64.whl"])[0] == ["macos-14", "macos-26"]
+    labels, problems = RCH.macos_runners(["mojolearn-0.9.2-py3-none-macosx_27_0_arm64.whl"])
+    assert labels == [] and "no import job can install it" in problems[0]
+    text = (ROOT / ".github" / "workflows" / "release-provenance.yml").read_text()
+    assert "os: ${{ fromJSON(needs.candidate.outputs.runners) }}" in text
+    assert "python3 tools/ops/release_channels.py runners --dist dist" in text
+
+
+def test_testpypi_leaves_out_what_is_over_its_limit_and_a_taken_version_is_said(tmp_path):
+    upload = tmp_path / "upload"
+    upload.mkdir()
+    (upload / WHEELS[0]).write_bytes(b"x" * 10)
+    big = upload / WHEELS[1]
+    with open(big, "wb") as fh:
+        fh.truncate(101 * MIB)                                                # a sparse file: no megabytes written
+    said = []
+    assert RCH.fit("testpypi", upload, out=said.append) == 1
+    assert not big.exists() and (tmp_path / "skipped" / WHEELS[1]).is_file() and (upload / WHEELS[0]).is_file()
+    assert len(said) == 1 and said[0].startswith("left out of testpypi (it is a rehearsal")
+
+    class Held:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    assert RCH.taken("pypi", "mojolearn", "0.9.1", opener=lambda req: Held()) is True
+    assert RCH.taken("pypi", "mojolearn", "0.9.2", opener=_free) is False
+
+    def down(req):
+        raise OSError("no route")
+    assert RCH.taken("crates.io", "mojolearn", "0.9.2", opener=down) is None
+    problems, unknown = RCH.taken_problems("pypi", WHEELS, opener=lambda req: Held())
+    assert len(problems) == 4 and all("is already on pypi" in p for p in problems) and unknown == []
+    assert RCH.taken_problems("pypi", WHEELS, opener=down) == ([], sorted(
+        "%s 0.9.2 on pypi" % p for p in {"mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd"}))
+
+
+# ---------------------------------------------------------------- the seal
+def _sealed(tmp_path):
+    d = tmp_path / "candidate"
+    d.mkdir()
+    (d / WHEELS[0]).write_bytes(b"core wheel")
+    (d / "verdicts.tsv").write_text("# table\n")
+    files = {WHEELS[0]: SEAL.sha256_file(d / WHEELS[0])}
+    evidence = {"verdicts.tsv": SEAL.sha256_file(d / "verdicts.tsv")}
+    doc = SEAL.make(VERSION, COMMIT, COMMIT, files, {}, evidence, {},
+                    dict(release_gate="passed", admission="ADMITTED", columns=["cpu", "cuda"], at="2026-12-19T18:00:00Z"))
+    return d, SEAL.write(d / SEAL.SEAL, doc), doc
+
+
+def test_a_channel_publishes_only_the_sealed_bytes(tmp_path):
+    d, digest, doc = _sealed(tmp_path)
+    assert SEAL.problems(d, digest) == ([], json.loads((d / SEAL.SEAL).read_text()))
+    assert SEAL.main(["check", "--dir", str(d), "--seal-sha256", digest]) == 0
+    assert any("not the" in p for p in SEAL.problems(d, "0" * 64)[0])             # another seal than the recorded one
+    (d / WHEELS[0]).write_bytes(b"another wheel")
+    assert any(p.startswith("%s is " % WHEELS[0]) and "the seal's is" in p for p in SEAL.problems(d, digest)[0])
+    (d / WHEELS[0]).write_bytes(b"core wheel")
+    (d / "verdicts.tsv").write_text("# a table written after the seal\n")
+    assert any(p.startswith("verdicts.tsv is ") for p in SEAL.problems(d, digest)[0])
+    (d / "verdicts.tsv").write_text("# table\n")
+    (d / WHEELS[1]).write_bytes(b"a wheel nobody sealed")
+    assert "%s is not named by the seal" % WHEELS[1] in SEAL.problems(d, digest)[0]
+    (d / WHEELS[1]).unlink()
+    (d / WHEELS[0]).unlink()
+    assert "%s is named by the seal and is not here" % WHEELS[0] in SEAL.problems(d, digest)[0]
+    # a seal file edited by hand no longer holds its own digest; a seal of a gate that did not pass publishes nothing
+    edited = dict(doc, version="9.9.9")
+    (d / SEAL.SEAL).write_text(json.dumps(edited))
+    assert any("changed after it was written" in p for p in SEAL.problems(d)[0])
+    red = SEAL.make(VERSION, COMMIT, COMMIT, {}, {}, {}, {}, dict(release_gate="passed", admission="DISAGREE"))
+    SEAL.write(d / SEAL.SEAL, red)
+    assert any("does not say the release gate passed" in p for p in SEAL.problems(d)[0])
+    assert SEAL.problems(tmp_path / "nowhere")[0][0].startswith("no release-seal.json")
+
+
+def test_the_publishing_workflow_runs_from_the_channel_ref_and_runs_no_gate():
+    text = (ROOT / ".github" / "workflows" / "release-provenance.yml").read_text()
+    body = text[text.index("\njobs:\n"):]
+    assert 'test "$GITHUB_REF"' not in body and "verdict_table.py gate" not in body
+    assert 'python3 tools/ops/release_seal.py check --dir dist --seal-sha256 "$SEAL_SHA256"' in body
+    assert body.index("release_seal.py check") < body.index("pypa/gh-action-pypi-publish")
+    assert "needs: [candidate, imports]" in body                     # the import jobs before the first upload
+    assert body.count("skip-existing: true") == 3 and "skip-existing: false" not in body
+    assert body.count("release_channels.py fit --index testpypi") == 3
+    assert "release/*-channels" in text                              # the environment rule Andrew sets, said in the file
+
+
+# ---------------------------------------------------------------- the channel ref, the gate, the hold
+def _release(tmp_path, monkeypatch, **args):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    base = dict(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="", retry="", plan=False,
+                status=False, refreeze=False, record_all=False, crates=False, fast_pass=False)
+    base.update(args)
+    r = RC.Release(argparse.Namespace(**base))
+    r.state["commit"] = COMMIT
+    return r
+
+
+def test_the_channel_ref_is_the_current_tooling_pushed_forward_only(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    assert r.channel_ref == "release/0.9.2-channels"
+    calls = []
+
+    def git(*a, check=True):
+        calls.append(a)
+        if a[0] == "rev-parse":
+            return "e" * 40
+        if a[0] == "ls-remote":
+            return "%s\trefs/heads/release/0.9.2-channels" % ("e" * 40)
+        return ""
+    monkeypatch.setattr(RC, "git", git)
+    assert r.push_channel_ref() == "release/0.9.2-channels" and not any(a[0] == "push" for a in calls)
+
+    def behind(*a, check=True):
+        calls.append(a)
+        return {"rev-parse": "f" * 40, "ls-remote": "%s\trefs/heads/x" % ("e" * 40)}.get(a[0], "")
+    monkeypatch.setattr(RC, "git", behind)
+    r.push_channel_ref()
+    assert ("push", "-q", "origin", "%s:refs/heads/release/0.9.2-channels" % ("f" * 40)) in calls
+    seen = []
+    monkeypatch.setattr(RC, "run", lambda cmd, log, **kw: seen.append([str(c) for c in cmd]) or 0)
+    monkeypatch.setattr(RC.time, "sleep", lambda s: None)
+    log = tmp_path / "logs" / "x.log"
+    log.parent.mkdir(parents=True)
+    log.with_suffix(".list.log").write_text('[{"databaseId": 7}]')
+    assert r.gh_run("release-provenance.yml", {"publish": "pypi"}, log) == "7"
+    assert seen[0][:8] == ["gh", "workflow", "run", "release-provenance.yml", "--repo", RC.REPO, "--ref",
+                           "release/0.9.2-channels"]
+
+
+def test_nothing_is_published_until_every_channel_is_ready_or_held_by_name(tmp_path, monkeypatch):
+    """Andrew, 2026-12-19: "we should test for every language first.... before releasing for any language"."""
+    r = _release(tmp_path, monkeypatch)
+    r.rel.mkdir(parents=True)
+    rows = [("pypi", "each wheel against PyPI's file limit for its project", CH.GREEN, "5 wheels fit"),
+            ("crates", "the version is free on crates.io", CH.RED, "mojolearn-sys 0.9.2 is already on crates.io"),
+            ("julia", "install and forms", CH.GREEN, "docs/tests/latest/verdicts-install.tsv")]
+    monkeypatch.setattr(RC.Release, "readiness", lambda self, opener=None: [
+        (c, w, CH.HELD if c in self.held() and s == CH.RED else s, e) for c, w, s, e in rows])
+    with pytest.raises(RC.Failed, match=r"nothing is published to any channel: 1 readiness row\(s\) are red: crates"):
+        r.readiness_gate()
+    assert r.state["readiness"]["red"] == 1 and (r.rel / CH.READINESS_FILE).is_file()
+    assert "| crates | the version is free on crates.io | RED |" in (r.rel / CH.READINESS_FILE).read_text()
+    r.args.hold = "crates"
+    line = r.readiness_gate()
+    assert line == "every channel is ready (2 rows green; held back: crates)"
+    assert list(r.state["held"]) == ["crates"] and r.state["held"]["crates"].startswith("held back by --hold on ")
+    # a held channel is published by no step, and --status says it is held and why
+    r.args.crates = True
+    r.state["steps"]["published"] = dict(status="done", line="x", publish="pypi")
+    assert r.step_crates().startswith("skipped (held back: held back by --hold on ")
+    assert any("held back" in ln and "crates" in ln for ln in RC.STATUS.lines(r))
+    r.args.hold = "npm"
+    r.state["held"] = {}
+    with pytest.raises(RC.Failed, match="no such channel"):
+        r.held()
+    assert CH.CHANNELS.index("pypi") < CH.CHANNELS.index("crates") < CH.CHANNELS.index("homebrew") < CH.CHANNELS.index("julia")
+
+
+def test_the_rows_read_from_the_candidates_files_are_the_rehearsals_and_the_gates():
+    rows = CH.artifact_rows(WHEELS, VERSION, crates_bytes={"mojolearn-sys": 2 * MIB, "mojolearn": 11 * MIB},
+                            opener=_free, sizes=SIZES)
+    by = {(c, w): (s, e) for c, w, s, e in rows}
+    assert by[("pypi", "each wheel against PyPI's file limit for its project")][0] == CH.GREEN
+    assert by[("pypi", "a hosted runner for every platform tag (the import jobs)")] == (
+        CH.GREEN, "import jobs on ubuntu-latest, macos-15, macos-26")
+    assert by[("pypi", "the version is free on PyPI")][0] == CH.GREEN
+    assert by[("crates", "the version is free on crates.io")][0] == CH.GREEN
+    state, words = by[("crates", "each crate against crates.io's size limit")]
+    assert state == CH.RED and words.startswith("mojolearn: its files are 11 MiB before packing")
+    # TestPyPI is a rehearsal: its row is never red, and it says what it will leave out
+    state, words = by[("testpypi", "a rehearsal only: what it will leave out")]
+    assert state == CH.GREEN and WHEELS[1] in words and WHEELS[2] in words
+
+
+# ---------------------------------------------------------------- an unchanged release, as a proof that can fail
+def _all_carried():
+    return dict(shipped_inputs=[], compared="none of 3 changed paths feeds a shipped file",
+                linux_compiled=0, linux_from="6 libraries: 412 units fetched from the store, 0 compiled",
+                macos_compiled=0, macos_from="140 units reused, 0 compiled", relinked=[],
+                lanes={c: (0, "carried from the freeze at cccccccccccc") for c in ("cpu", "cuda", "ptx", "hip", "metal")},
+                fast={v: (0, "carried") for v in ("nvidia", "amd")}, devices={v: (0, "carried") for v in ("nvidia", "amd")},
+                box_jobs=[], uploads=(0, "every file is on its release with its sha256"))
+
+
+def test_an_unchanged_release_reads_zero_everywhere_and_each_count_can_make_it_fail():
+    lines, code = UN.report(_all_carried())
+    assert code == 0 and lines[-1].startswith("UNCHANGED: nothing was compiled, nothing was verified again")
+    assert any(ln.startswith("verify lanes on cuda") and " 0 " in ln for ln in lines)
+    index = {"linear": ["linear.ols", "linear.ridge"], "cluster": ["cluster.kmeans"], "stats": ["stats.ks"]}
+    # (1) one library source file touched: exactly that unit compiles and exactly its lanes run, on every column
+    moved = ["libmojolearn_unit_linear_sm_89_identical.so", "libmojolearn_unit_linear_sm_80_identical.so",
+             "libmojolearn_unit_linear_gfx942_identical.so"]
+    assert UN.lanes_to_run(moved, index, "_sm_89_identical.so") == (2, ["linear"])
+    assert UN.lanes_to_run(moved, index, "_gfx942_identical.so") == (2, ["linear"])
+    assert UN.lanes_to_run([], index, "_sm_89_identical.so") == (0, [])
+    one = _all_carried()
+    one.update(shipped_inputs=["src/linear/ols.mojo"], linux_compiled=4, macos_compiled=2)
+    one["lanes"]["cuda"] = UN.lanes_to_run(moved, index, "_sm_89_identical.so")[0], "the units linear"
+    one["box_jobs"] = ["gate-nvidia"]
+    lines, code = UN.report(one)
+    assert code == 1 and lines[-1] == ("NOT UNCHANGED: shipped inputs changed; units compiled on Linux; units compiled "
+                                       "on the Mac; verify lanes on cuda; box jobs")
+    assert any(ln.startswith("verify lanes on cuda") and " 2 " in ln for ln in lines)
+    # a front that moved is in every lane's path: every lane of its column runs
+    assert UN.lanes_to_run(["libmojolearn_core_sm_89_identical.so"], index, "_sm_89_identical.so") == (
+        4, ["cluster", "linear", "stats"])
+    # (2) a check program touched: exactly that check, nothing compiled in the library, no lane
+    then = dict(schema=1, target="sm_80", mode="fast", form="front", names=["a", "b"], args=[], build_inputs="k",
+                machine="m", checks={"a_check": "1", "b_check": "2"})
+    now = dict(then, checks={"a_check": "1", "b_check": "3"})
+    assert RC.VT.fast_programs_moved(then, now) == ["the program b_check"]
+    two = _all_carried()
+    two["fast"]["nvidia"] = (1, "the program b_check")
+    two["box_jobs"] = ["gate-nvidia"]
+    lines, code = UN.report(two)
+    assert code == 1 and lines[-1] == "NOT UNCHANGED: fast checks on nvidia; box jobs"
+    # (3) a README inside the wheel: a repack only; no unit, no lane, no check; the wheel itself is sent
+    assert UN.shipped_inputs(["python_capi/README.md", "docs/a.md"]) == ["python_capi/README.md"]
+    three = _all_carried()
+    three.update(shipped_inputs=["python_capi/README.md"], uploads=(1, WHEELS[4]))
+    lines, code = UN.report(three)
+    assert code == 1 and lines[-1] == "NOT UNCHANGED: shipped inputs changed; files uploaded"
+    assert not any("compiled" in ln and " 0 " not in ln for ln in lines if ln.startswith("units compiled"))
+    # (4) a tooling file: nothing
+    assert UN.shipped_inputs(["tools/release_tool/gates.py", "tests/native/x_check.mojo", ".github/workflows/a.yml",
+                              "docs/RELEASE_CHECKLIST.md"]) == []
+    # a count that is not known yet is never read as zero
+    early = _all_carried()
+    early.update(macos_compiled=None, macos_from="no builds.txt yet (build-macos)")
+    lines, code = UN.report(early)
+    assert code == 2 and lines[-1].startswith("NOT PROVEN YET: units compiled on the Mac")
+    for part in ("relinked", "box_jobs"):
+        late = _all_carried()
+        late[part] = ["libmojolearn_core_metal_identical.dylib"] if part == "relinked" else ["gate-amd"]
+        assert UN.report(late)[1] == 1
+
+
+def test_the_counts_are_read_from_the_builds_own_lines_and_the_manifests(tmp_path, monkeypatch):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                      retry="", plan=True, status=False, refreeze=False, record_all=False,
+                                      crates=False, fast_pass=False, expect_unchanged=True))
+    r.state["commit"] = COMMIT
+    assert r.linux_compiled()[0] is None and r.macos_compiled()[0] is None        # before the builds: not known
+    logs = r.rel / "linux-build" / "logs"
+    logs.mkdir(parents=True)
+    (logs / "build.log").write_text(
+        "unit_store: sm_89 identical: libraries 70: fetched 70 from r2, built 0 (keys 3s)\n"
+        "unit_store: gfx942 fast: libraries 70: fetched 69 from r2, built 1 (keys 3s)\n")
+    built, words = r.linux_compiled()
+    assert built == 1 and "139 units fetched from the store, 1 compiled (gfx942 fast built 1)" in words
+    (logs / "build.log").write_text("unit_store: sm_89 identical: libraries 70: fetched 70 from r2, built 0\n")
+    assert r.linux_compiled()[0] == 0
+    apple = r.rel / "apple"
+    apple.mkdir()
+    (apple / "builds.txt").write_text("mojolearn_core: units: 70 reused, 0 compiled\nmetal: units: 69 reused, 1 compiled\n")
+    assert r.macos_compiled()[0] == 1
+    (apple / "builds.txt").write_text("mojolearn_core: units: every unit compiled, the store was not used: no store\n")
+    assert r.macos_compiled()[0] is None                                           # never read as zero
+    plan = r.rel / "linux-build" / "core-verify" / "cpu"
+    plan.mkdir(parents=True)
+    (plan / "reuse-plan.json").write_text(json.dumps({"changed": ["linear"]}))
+    assert r.cpu_lanes({"linear": ["a", "b"], "stats": ["c"]})[0] == 2
+    # the libraries: what each loads, against the freeze before
+    then = {"linux": {"libmojolearn_core_sm_89_identical.so": "v2:a", "libmojolearn_unit_linear_sm_89_identical.so": "v2:b"}}
+    now = {"linux": {"libmojolearn_core_sm_89_identical.so": "v2:a", "libmojolearn_unit_linear_sm_89_identical.so": "v2:c"}}
+    assert UN.changed_libraries(then, then) == {}
+    assert UN.changed_libraries(then, now) == {"linux": ["libmojolearn_unit_linear_sm_89_identical.so"]}
+    assert UN.unit_of("libmojolearn_unit_linear_sm_89_identical.so") == "linear"
+    assert UN.unit_of("libmojolearn_core_sm_89_identical.so") is None
+    # the uploads: every file of the manifest on its sealed release with its sha256
+    r.state["freeze_manifest"] = dict(files={WHEELS[0]: "a" * 64, WHEELS[4]: "b" * 64})
+    r.state["gate_assets"] = {"dist/linux/" + WHEELS[0]: "a" * 64}
+    assert r.uploads_left()[0] == 1 and WHEELS[4] in r.uploads_left()[1]
+    r.state["gate_assets"]["dist/macos/" + WHEELS[4]] = "b" * 64
+    assert r.uploads_left()[0] == 0

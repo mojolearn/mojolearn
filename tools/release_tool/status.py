@@ -435,6 +435,17 @@ def lines(release):
         out.append("the freeze as bytes: manifest %s (%d files a user receives)" % (
             manifest[:12], len((state.get("freeze_manifest") or {}).get("files") or {})))
     out += upload_lines(state)
+    # THE SEAL AND THE CHANNELS (channels.py): once sealed, verification is over and only channels are left
+    seal = state.get("seal") or {}
+    if seal.get("sha256"):
+        out.append("sealed at %s: %s (seal %s); every channel publishes from it, and nothing is verified again" % (
+            seal.get("at", "?"), seal.get("candidate", "?"), seal["sha256"][:12]))
+    ready = state.get("readiness") or {}
+    if ready:
+        out.append("readiness of every channel at %s: %s (READINESS.md in the release's directory)" % (
+            ready.get("at", "?"), "every row green" if not ready.get("red") else "%d row(s) RED" % ready["red"]))
+    for channel, why in sorted((state.get("held") or {}).items()):
+        out.append("held back: %s (%s): no step publishes it; the other channels go" % (channel, why))
     try:
         table = rows(release)
     except Exception as e:   # noqa: BLE001

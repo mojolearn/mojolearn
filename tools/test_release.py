@@ -558,6 +558,9 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
     r.uploads = []
     r.seal_candidate = lambda tables: r.uploads.append(tables)
+    # (lane w506) the one readiness gate of every channel has its own tests (tools/tests/test_release_channels.py)
+    r.readiness_gate = lambda: "every channel is ready"
+    r.push_channel_ref = lambda: r.channel_ref
     return r
 
 
@@ -576,16 +579,42 @@ def test_the_gated_verdict_table_goes_with_the_candidate_before_any_publish(tmp_
     assert order == [("dispatch", 1)]
 
 
-def test_pypi_publishes_the_same_manifest_to_testpypi_first_and_only_once(tmp_path, monkeypatch):
-    # audit cicd-eval (2026-12-10): v0.9.0's testpypi-rehearsal ran inside --publish pypi; restored
+def test_testpypi_is_a_rehearsal_and_never_a_step_of_the_path_to_pypi(tmp_path, monkeypatch):
+    """(lane w506; Andrew, 2026-12-19) On that day TestPyPI's own 100 MiB limit refused two wheels inside the path to
+    PyPI and held the release. `--publish pypi` dispatches PyPI only; `--publish testpypi` records whatever TestPyPI
+    answers and is done: a refusal there fails nothing."""
     r = _publish_ready(tmp_path, monkeypatch, "pypi")
     targets = []
     r.gh_run = lambda workflow, inputs, log: targets.append((workflow, inputs["publish"], inputs["manifest_sha256"])) or "1"
-    r.step_publish()
-    assert targets == [("release-provenance.yml", "testpypi", "m" * 64), ("release-provenance.yml", "pypi", "m" * 64)]
-    targets.clear()
-    r.step_publish()   # the TestPyPI publish of this manifest is recorded: not repeated
-    assert targets == [("release-provenance.yml", "pypi", "m" * 64)]
+    assert "published to pypi (run 1)" in r.step_publish()
+    assert targets == [("release-provenance.yml", "pypi", "m" * 64)] and "testpypi" not in r.state
+    t = _publish_ready(tmp_path, monkeypatch, "testpypi")
+
+    def refused(workflow, inputs, log):
+        raise RC.Failed("release-provenance.yml run 9 did not pass: 400 Bad Request")
+    t.gh_run = refused
+    line = t.step_publish()
+    assert line.startswith("TestPyPI rehearsal:") and "400 Bad Request" in line and "holds nothing back" in line
+    assert "400 Bad Request" in t.state["testpypi"]["result"]
+
+
+def test_a_sealed_candidate_is_published_again_without_any_gate(tmp_path, monkeypatch):
+    """(lane w506) "A distribution failure must never invalidate successful product verification": once the candidate
+    is sealed, a rerun of the publish step hashes the seal again and goes to the channel; no gate, no ledger, no
+    step's record is asked again, so a channel is retried as often as it takes."""
+    r = _publish_ready(tmp_path, monkeypatch, "pypi")
+    r.state["steps"].pop("gate-amd")                 # even with a step's record gone: the seal is what counts
+    r.sealed = lambda: True
+    r.seal_problems = lambda: []
+    r.ledger = lambda: (_ for _ in ()).throw(AssertionError("no ledger after the seal"))
+    sent = []
+    r.gh_run = lambda workflow, inputs, log: sent.append(inputs["publish"]) or "5"
+    assert "published to pypi (run 5)" in r.step_publish()
+    assert r.gated == [] and r.uploads == [] and sent == ["pypi"]
+    r.seal_problems = lambda: ["mojolearn-0.9.2-py3-none-any.whl is aaaaaaaaaaaa, the manifest's is bbbbbbbbbbbb"]
+    with pytest.raises(RC.Failed, match="is not what was sealed"):
+        r.step_publish()
+    assert sent == ["pypi"]
 
 
 def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch):
