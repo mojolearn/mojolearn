@@ -308,7 +308,7 @@ def main(argv=None, doc=""):
                          "(.github/workflows/release-tail.yml); a rerun reads it")
     ap.add_argument("--channels", default="",
                     help="with --tail: comma list of the channels the tail also publishes after the record "
-                         "(homebrew, julia, site); each needs its repository secret")
+                         "(homebrew, julia); each needs its repository secret")
     ap.add_argument("--only", default="", help="comma list of steps to run")
     ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
     ap.add_argument("--retry", default="",
