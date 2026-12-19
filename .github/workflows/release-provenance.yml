@@ -72,7 +72,10 @@ jobs:
         run: |
           set -euo pipefail
           case "$TAG" in release-candidate-*) ;; *) echo "::error::candidate_tag must be release-candidate-*"; exit 2 ;; esac
-          test "$GITHUB_REF" = "refs/tags/$TAG"
+          # the candidate's own tag, or a publish tag of that candidate (<tag>-publish<n>; Andrew, 2026-12-19: the
+          # sealed candidate's bytes published with the corrected gate; the bytes are still checked against the
+          # recorded SHA256SUMS below, and the gate runs for the candidate's commit)
+          case "$GITHUB_REF" in "refs/tags/$TAG"|"refs/tags/$TAG-publish"[0-9]*) ;; *) echo "::error::run this from the candidate's tag"; exit 2 ;; esac
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .immutable)" = true
           mkdir -p dist
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist
@@ -98,6 +101,9 @@ jobs:
         # (verdicts.tsv); this job gates it again for its own checkout, the candidate tag's commit, so a dispatch of
         # this workflow by hand publishes nothing whose release run did not pass (it checked only the wheels' bytes)
         if: inputs.publish != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.candidate_tag }}
         run: |
           set -euo pipefail
           test -f dist/verdicts.tsv || {
@@ -109,7 +115,8 @@ jobs:
           for t in dist/verdicts-sm_*.tsv dist/verdicts-gfx*.tsv dist/verdicts-metal.tsv; do
             if [ -f "$t" ]; then cp "$t" docs/tests/latest/; fi
           done
-          python3 tools/ops/verdict_table.py gate --sha "$(git rev-parse HEAD)" --columns cpu,metal,cuda,ptx,hip --devices
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)   # the candidate tag's commit
+          python3 tools/ops/verdict_table.py gate --sha "$sha" --columns cpu,metal,cuda,ptx,hip --devices
           # (the byte-LM evidence gate went 2026-12-15: the 128-step byte LM is the release check
           # release_byte_lm_check, a native row the gate above requires)
       - name: Audit (tools/ops/capi_wheel.py)
