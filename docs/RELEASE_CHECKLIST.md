@@ -261,7 +261,7 @@ pixi run release <version> --plan --expect-unchanged    # exit 0 only when every
 ```
 
 It prints, with where each number is from: shipped inputs changed (git), units compiled on Linux and on the Mac (the
-builds' own summary lines), fronts relinked (the manifests' loaded digests), verify lanes on cpu, cuda, ptx, hip and
+builds' own summary lines), fronts relinked (the manifests' content identities), verify lanes on cpu, cuda, ptx, hip and
 metal, fast checks, device checks, box jobs, files uploaded. Exit 1 names the part that is not zero; exit 2 names a
 count that is not known yet and the step that gives it.
 

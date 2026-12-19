@@ -660,9 +660,8 @@ def write_shipped_keys(libs, out, per_project, projects):
     front did not ship, or whose built files no longer have the keyed bytes (then the column only records every unit).
     Returns the count written. Serial by nature: a few keys files; the libraries' bytes are already in memory."""
     shipped, runtime_of = {}, {}
-    # THE BUILT BYTES OF WHAT SHIPS (2026-12-16; tools/ops/built_bytes.py, tools/release_changed.py invariant 3): the
-    # digest of each SHIPPED front and unit (its build id and this checkout's and toolchain's paths read as fixed
-    # words), written over the build's `code_sha256` / `front_code_sha256` (kept as "built_..."): the relocation
+    # THE IDENTITY OF WHAT SHIPS (2026-12-16; tools/release_changed.py invariant 3): the digest of each SHIPPED front
+    # and unit, written over the build's `code_sha256` / `front_code_sha256` (kept as "built_..."): the relocation
     # rewrites every library, so the digest a column compares must be of the relocated bytes, never the built ones
     # (lane w506, 2026-12-19; Andrew: one rule on every platform) what ships beside a shipped library as its
     # `code_sha256` is its CONTENT IDENTITY (tools/ops/content_identity.py: the file's sha256 with the build id, or the
