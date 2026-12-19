@@ -14,6 +14,12 @@ other way: they would need LazyArtifacts and Pkg loaded when the package loads, 
 
 ## At the release, in this order
 
+The release tool does steps 3 to 5 (docs/RELEASE_CHECKLIST.md "Sealed artifacts, then channels"): right after the
+candidate is sealed it writes `Artifacts.toml` and the README's install lines into the records commit, the tag
+`v<version>` goes on that commit, and with `--channels julia` the tail installs the package from the tag on Linux and
+macOS (`Pkg.add(url, rev = "v<version>", subdir)`, `Pkg.test`) and then posts the registration comment on the tag's
+commit. The steps below say what each of those does.
+
 1. **The archives exist.** The release's Linux build writes `native/` (the core, NVIDIA and AMD archives and
    `NATIVE-SHA256SUMS`) and its install checks run the julia unit over them (`tools/ops/install_checks.sh`: the
    package added with `Pkg.add` into a clean depot, its `Artifacts.toml` written from those archives with `file://`

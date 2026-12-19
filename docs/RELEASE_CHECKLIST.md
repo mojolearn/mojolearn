@@ -237,6 +237,17 @@ development branch -> freeze the product artifacts once -> verify the exact arti
   Julia, then R by hand. Everything but PyPI and crates.io installs the native library from the sealed GitHub
   release, which exists before any channel starts; the tags come after PyPI and crates.io because a tag cannot be
   taken back. A channel that fails is retried alone, from the seal.
+- **The records commit.** Right after the seal the tool makes one commit on top of the checks commit that changes
+  exactly three files, written from the sealed archives of both platforms: `r/mojolearn/R/native_archives.R`
+  (`tools/ops/native_archive.py r`), `julia/Mojolearn.jl/Artifacts.toml` (`tools/ops/julia_artifacts.jl`) and the
+  install lines of the Julia README. The tags `v<version>` and `go/mojolearn/v<version>` go on it and the evidence
+  commit sits on top of it, so the tag is the one ref for R-universe's `branch`, the Julia registration and the CRAN
+  tarball. No shipped byte of the verified artifacts is in it. It needs `julia` on the machine that runs the publish
+  step.
+- **R and Julia in the tail** (`--channels julia,r`): Julia is installed from the tag as a user installs it, on Linux
+  and macOS, then the registration comment is posted on the tag's commit; R-universe's `packages.json` gets the tag
+  (secret `R_UNIVERSE_TOKEN`); the CRAN tarball is built from the tag, `R CMD check --as-cran` is run, and the tarball
+  and the check's log are put on the release `cran-<version>` for the CRAN form, which stays Andrew's.
 - **TestPyPI is a rehearsal** (`--publish testpypi`), never a step of the path to PyPI. A file over its 100 MiB limit
   is left out there with a plain line; whatever it answers is recorded and holds nothing back.
 - **The limits** are one table, `tools/ops/release_channels.py`: PyPI per project from `packaging/pypi_limits.json`

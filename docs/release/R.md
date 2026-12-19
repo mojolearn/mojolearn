@@ -57,6 +57,12 @@ CRAN or set up on R-universe: both wait for Andrew's word.
 
 ## The release steps (orchestrator; after the native archives exist, before the tag is final)
 
+The release tool does these (docs/RELEASE_CHECKLIST.md "Sealed artifacts, then channels"): right after the candidate
+is sealed it writes `r/mojolearn/R/native_archives.R` into the records commit, the tag `v<version>` goes on that
+commit, and with `--channels r` the tail sets R-universe's `packages.json` to the tag, builds the tarball from the
+tag, runs `R CMD check --as-cran` and puts the tarball and the check's log on the release `cran-<version>`. The CRAN
+form stays Andrew's. The steps below say what each of those does.
+
 1. Write the record from the release's archives, with the address they are published at (the release's GitHub
    download directory, the same one the Homebrew formula names; see docs/release/HOMEBREW.md):
 
