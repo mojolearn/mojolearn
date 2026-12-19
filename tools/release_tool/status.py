@@ -396,6 +396,28 @@ def rows(release):
     return out
 
 
+def upload_lines(state, now=None):
+    """The uploads in flight (tools/release_tool/candidate.py upload_assets): the files this Mac is sending, one at a
+    time (state["upload"]: megabytes sent of all, the speed so far, about how long is left), and the files a GitHub
+    runner is sending from R2 or from another release (state["uploads"]). [] when nothing is being sent."""
+    out = []
+    up = state.get("upload") or {}
+    if up.get("tag"):
+        total, done = int(up.get("bytes") or 0), int(up.get("bytes_done") or 0)
+        seconds = int(up.get("seconds") or 0)
+        speed = (done / seconds) if seconds > 0 and done > 0 else 0
+        left = ("about %s left" % span((total - done) / speed)) if speed else "no speed yet (the first file is going)"
+        out.append("uploading %s from this Mac: %d of %d MB (file %d of %d: %s), %s, %s" % (
+            up["tag"], done // 1000000, total // 1000000, int(up.get("files_done") or 0) + 1,
+            int(up.get("files") or 0), up.get("file", "?"),
+            ("%.1f MB/s" % (speed / 1e6)) if speed else "-", left))
+    for tag, rec in sorted((state.get("uploads") or {}).items()):
+        out.append("uploading %s on a GitHub runner: %d files, %s MB, sent off this Mac (run-name token %s, since %s)"
+                   % (tag, len(rec.get("names") or []), rec.get("megabytes", "?"), rec.get("token", "?"),
+                      rec.get("at", "?")))
+    return out
+
+
 def lines(release):
     """The status screen."""
     from . import fast_rows as FR
@@ -404,6 +426,15 @@ def lines(release):
     freezes = state.get("freezes") or []
     out = ["Mojolearn %s: %s" % (release.version, ("frozen at %s, freeze number %d of this version" % (
         release.commit[:12], len(freezes) + 1)) if release.commit else "not frozen yet")]
+    checks = state.get("checks_commit")
+    if release.commit and checks and checks != release.commit:
+        out.append("the shipped bytes are those built from %s; the checks, gate scripts and evidence table are of %s "
+                   "(--retool, %d time(s))" % (release.commit[:12], checks[:12], len(state.get("retools") or [])))
+    manifest = (state.get("freeze_manifest") or {}).get("sha256")
+    if manifest:
+        out.append("the freeze as bytes: manifest %s (%d files a user receives)" % (
+            manifest[:12], len((state.get("freeze_manifest") or {}).get("files") or {})))
+    out += upload_lines(state)
     try:
         table = rows(release)
     except Exception as e:   # noqa: BLE001

@@ -158,10 +158,20 @@ tree_at_commit() {  # the tree is still exactly the commit (nothing else moves i
     [ "$h" = "$sha" ] && [ -z "$d" ] || fail "$TREE moved to ${h:0:12}${d:+ with changes} before $step: not built" 2
 }
 units_line() {  # <target> <mode> <log>: `units: N reused, M compiled` from unit_store.py's summary line
-    local line f b
+    local line f b why
     line=$(grep -E "^unit_store: $1 $2: libraries [0-9]+: fetched [0-9]+ " "$3" 2> /dev/null | tail -n 1 || true)
     if [ -z "$line" ]; then
-        echo "units: not counted (no unit_store summary line in $3)"
+        # (lane w506, 2026-12-19) the store's own words for a build it did not serve, so the summary says WHY every
+        # unit compiled: the second build of a0bed0ba0e07 took 2178 s, 3275 s and 2204 s and printed only "not
+        # counted"; its log held "--split-args '--slot --workers 1': no store ... building as before" (that commit's
+        # unit_store.py predates the fix that takes the schedule arguments; this tool builds with the built commit's
+        # own tools, so a commit with the fix reuses)
+        why=$(grep -E "^unit_store: .*(no store|building as before|WARNING)" "$3" 2> /dev/null | tail -n 1 || true)
+        if [ -n "$why" ]; then
+            echo "units: every unit compiled, the store was not used: ${why#unit_store: }"
+        else
+            echo "units: not counted (no unit_store summary line in $3)"
+        fi
         return
     fi
     f=$(printf '%s' "$line" | sed -E 's/.*: fetched ([0-9]+) .*/\1/')

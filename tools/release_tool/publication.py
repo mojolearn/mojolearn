@@ -475,5 +475,8 @@ class Publication:
             # evidence, which is this set's core-verify/<column>.json itself): the published record stands alone
             # (the tool: one digest over the command and its package, TOOL_FILES)
             tools=dict(release_tool_sha256=tool_digest(), candidate=self.candidate_tag,
+                       # the commit of the check programs, gate scripts and evidence table (the frozen commit unless
+                       # a --retool moved it), and each move
+                       checks_commit=self.checks, retools=list(self.state.get("retools") or []),
                        carried=dict(self.state.get("carried") or {}),
                        freeze_manifest=dict(self.state.get("freeze_manifest") or {})))

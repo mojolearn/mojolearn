@@ -432,7 +432,7 @@ class Staging:
         paths = {p.name: str(p.relative_to(self.rel)) for p in assets if p.name in files}
         doc = dict(commit=self.commit, files=files, paths=paths,
                    libraries={platform: dict(self.library_files(platform)) for platform in ("linux", "macos")})
-        body = {k: v for k, v in doc.items() if k != "commit"}
+        body = {k: v for k, v in doc.items() if k not in ("commit", "paths")}
         doc["sha256"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         return doc
 

@@ -205,3 +205,107 @@ def test_the_release_marks_a_kind_and_when_a_step_began_and_retry_keeps_the_carr
     # --status prints and changes nothing
     r.args.status, before = True, dict(r.state["steps"])
     assert r.go() == 0 and r.state["steps"] == before
+
+
+def test_the_status_says_what_is_being_uploaded_how_fast_and_how_long_is_left():
+    """(lane w506) At 0.9.1 the candidate went through the laptop at about 150 KB/s with nothing on the screen. The
+    files this Mac sends are counted in megabytes with the speed so far and the time left; the files a GitHub runner
+    sends are named as sent off this Mac."""
+    assert ST.upload_lines({}) == []
+    one = ST.upload_lines({"upload": dict(tag="gate-inputs-0.9.2-dddddddddddd", file="mojolearn-0.9.2-macos.whl",
+                                          files=3, files_done=1, bytes=400_000_000, bytes_done=100_000_000,
+                                          seconds=200)})
+    assert one == ["uploading gate-inputs-0.9.2-dddddddddddd from this Mac: 100 of 400 MB (file 2 of 3: "
+                   "mojolearn-0.9.2-macos.whl), 0.5 MB/s, about 10 min left"]
+    first = ST.upload_lines({"upload": dict(tag="t", file="a.whl", files=2, files_done=0, bytes=10_000_000,
+                                            bytes_done=0, seconds=0)})
+    assert "no speed yet" in first[0] and "0 of 10 MB" in first[0]
+    remote = ST.upload_lines({"uploads": {"gate-linux-0.9.2-dddddddddddd": dict(
+        token="ab12", names=["a.whl", "b.whl"], megabytes=812, at="2026-12-19T18:00:00Z")}})
+    assert remote == ["uploading gate-linux-0.9.2-dddddddddddd on a GitHub runner: 2 files, 812 MB, sent off this Mac "
+                      "(run-name token ab12, since 2026-12-19T18:00:00Z)"]
+
+
+def test_the_status_names_the_checks_commit_when_a_retool_moved_it(tmp_path, monkeypatch):
+    r = _release(tmp_path, monkeypatch)
+    assert r.checks == COMMIT
+    assert not any("--retool" in ln for ln in ST.lines(r))
+    r.state["checks_commit"] = "e" * 40
+    r.state["retools"] = [dict(source=COMMIT, was=COMMIT, to="e" * 40, at="2026-12-19T18:00:00Z")]
+    r.state["freeze_manifest"] = dict(sha256="a" * 64, files={"x.whl": "b" * 64}, libraries={})
+    lines = ST.lines(r)
+    assert r.checks == "e" * 40 and r.commit == COMMIT
+    assert lines[1] == ("the shipped bytes are those built from dddddddddddd; the checks, gate scripts and evidence "
+                        "table are of eeeeeeeeeeee (--retool, 1 time(s))")
+    assert lines[2] == "the freeze as bytes: manifest aaaaaaaaaaaa (1 files a user receives)"
+    # the release's directory and its candidate tags are named by the source of the bytes; only the release
+    # candidate, sealed with the evidence tables, points at the checks commit
+    assert r.rel.name == COMMIT[:12] and r.candidate_tag.endswith(COMMIT[:12])
+    assert r.tag_commit(r.gate_tag) == COMMIT and r.tag_commit(r.linux_tag) == COMMIT
+    assert r.tag_commit(r.candidate_tag) == "e" * 40
+
+
+def test_a_retool_is_refused_for_a_path_a_shipped_file_is_built_from(tmp_path, monkeypatch):
+    """(lane w506; Andrew, 2026-12-19: "freeze the shipped bytes, not a commit") --retool takes a commit that changes
+    check programs, the release tool, gate scripts or documents, and refuses, by name, one that changes anything a
+    shipped file is built from, a build key's own file, or the toolbox's workflow."""
+    import subprocess
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    g = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+    def commit(files):
+        for name, text in files.items():
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text(text)
+        subprocess.run(g + ["add", "-A"], check=True, capture_output=True)
+        subprocess.run(g + ["commit", "-q", "-m", "x"], check=True, capture_output=True)
+        return subprocess.run(g + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    monkeypatch.setattr(RC, "ROOT", repo)
+    r = _release(tmp_path, monkeypatch)
+    c1 = commit({"src/core/a.mojo": "1\n", "tests/native/x_check.mojo": "1\n", "tools/ops/capi_split.py": "1\n",
+                 "tools/release_tool/gates.py": "1\n", "docs/a.md": "1\n", "python_capi/mojolearn_capi/a.py": "1\n",
+                 ".github/workflows/matlab-toolbox.yml": "1\n", "tools/test_release.py": "1\n"})
+    c2 = commit({"tests/native/x_check.mojo": "2\n", "tools/release_tool/gates.py": "2\n", "docs/a.md": "2\n",
+                 "tools/test_release.py": "2\n", "tools/ops/capi_gpu_gate_job.sh": "1\n"})
+    assert r.retool_refusals(c1, c1, c2) == []
+    c3 = commit({"src/core/a.mojo": "2\n"})
+    assert r.retool_refusals(c1, c2, c3) == ["src/core/a.mojo is an input of a shipped file"]
+    c4 = commit({"src/core/a.mojo": "1\n", "python_capi/mojolearn_capi/a.py": "2\n", "tools/ops/capi_split.py": "2\n",
+                 ".github/workflows/matlab-toolbox.yml": "2\n", "tools/new_tool.py": "1\n"})
+    assert sorted(r.retool_refusals(c1, c2, c4)) == [
+        ".github/workflows/matlab-toolbox.yml builds the MATLAB toolbox from the frozen commit's tag",
+        "python_capi/mojolearn_capi/a.py is an input of a shipped file",
+        "tools/new_tool.py is an input of a shipped file",
+        "tools/ops/capi_split.py is an input of a shipped file"]
+    # a commit that is not a descendant of the checks commit is refused whatever it changes
+    assert r.retool_refusals(c1, c4, c2) == ["%s does not descend from the checks commit %s" % (c2[:12], c4[:12])]
+
+
+def test_the_freezes_evidence_table_is_kept_beside_the_state_and_put_back(tmp_path, monkeypatch):
+    """(lane w506) At 0.9.1 admit refused because the release worktree's docs/tests/latest held an older commit's
+    table (a `git checkout -- docs/tests/latest` there). The freeze's table is kept outside every git worktree after
+    each step and put back before a step when the tree's is no longer this freeze's."""
+    r = _release(tmp_path, monkeypatch)
+    VT = RC.VT
+    tree = r.tree_path
+    r.state["tree_commit"] = COMMIT
+    rows = {("native", "a_check"): dict(kind="native", name="a_check", verdict="passed", key="k" * 64, ran_sha=COMMIT,
+                                        ran_date="2026-12-19", job="cpc1-1", seconds="1", log="logs/native/a.log",
+                                        detail="x")}
+    VT.write_table(tree / RC.LATEST_DIR, rows, sha=COMMIT, tier="release")
+    (tree / RC.LATEST_DIR / "logs" / "native").mkdir(parents=True)
+    (tree / RC.LATEST_DIR / "logs" / "native" / "a.log").write_text("ok\n")
+    assert r.table_sha(tree / RC.LATEST_DIR) == COMMIT and r.table_keep() is True
+    assert r.table_sha(r.table_kept) == COMMIT and (r.table_kept / "logs" / "native" / "a.log").read_text() == "ok\n"
+    assert r.table_restore() is False                                   # the tree's table is this freeze's: untouched
+    VT.write_table(tree / RC.LATEST_DIR, rows, sha=OLD, tier="release")   # an older commit's table put over it
+    assert r.table_keep() is False                                      # never kept: it is not this freeze's
+    assert r.table_restore() is True and r.table_sha(tree / RC.LATEST_DIR) == COMMIT
+    import shutil
+    shutil.rmtree(tree / RC.LATEST_DIR)                                 # or the table gone altogether
+    assert r.table_restore() is True and r.table_sha(tree / RC.LATEST_DIR) == COMMIT
+    # a --retool keeps its own table: the kept one is per checks commit
+    r.state["checks_commit"] = "e" * 40
+    assert r.table_kept.name == "e" * 12 and r.table_restore() is False

@@ -273,8 +273,23 @@ up)
         [ -n "${MOJOLEARN_RENTAL_OWNER:-}" ] && [ -n "${MOJOLEARN_RENTAL_TASK:-}" ] \
             || die "provision-only requires MOJOLEARN_RENTAL_OWNER and MOJOLEARN_RENTAL_TASK"
     fi
-    [ ! -f "$S/state.env" ] || die "a steward droplet exists ($S/state.env); down it first"
     mkdir -p "$S"; load_token
+    if [ -f "$S/state.env" ]; then
+        # A RECORDED DROPLET THAT IS GONE (lane w506, 2026-12-19). On 2026-12-19 the droplet of the day before had
+        # destroyed itself at its deadline; its state.env stayed, `up` refused ("down it first"), `down` had nothing to
+        # take down, and the 0.9.1 AMD gate waited on a hand cleanup. The provider is asked for the recorded droplet:
+        # only its own answer "no such droplet" (HTTP 404) sets the record aside; a droplet that exists, or any other
+        # answer, refuses as before. Nothing is deleted at the provider here and the record is kept under another name.
+        _gone_id=$(awk -F= '$1 == "DROPLET_ID" { print $2; exit }' "$S/state.env")
+        case "$_gone_id" in ''|*[!0-9]*) die "a steward droplet exists ($S/state.env); down it first" ;; esac
+        do_call GET "droplets/$_gone_id"
+        [ "$DO_CODE" = 404 ] || die "a steward droplet exists ($S/state.env; the provider answers HTTP $DO_CODE for droplet $_gone_id); down it first"
+        say "the recorded droplet $_gone_id is gone at the provider (HTTP 404); its record is set aside and a new droplet is brought up"
+        _p=$(cat "$S/deadman.pid" 2>/dev/null || true); [ -z "$_p" ] || kill "$_p" 2>/dev/null || true
+        mv "$S/state.env" "$S/state.env.gone.$(date -u +%Y%m%dT%H%M%SZ)"
+        # the account's one-GPU lock that rental took (its owner file names this script): released with it
+        if [ -f "$DO_GPU_LOCK/owner" ] && grep -q '^lane=do-amd-steward$' "$DO_GPU_LOCK/owner"; then rm -rf "$DO_GPU_LOCK"; fi
+    fi
     mkdir "$DO_GPU_LOCK" 2>/dev/null || die "$DO_GPU_LOCK is held (one GPU droplet per account): $(tr '\n' ' ' < "$DO_GPU_LOCK/owner" 2>/dev/null)"
     { echo "lane=do-amd-steward"; echo "script=tools/do_amd_steward.sh"; echo "pid=$$"; echo "utc=$(date -u +%FT%TZ)"; } > "$DO_GPU_LOCK/owner"
     do_call GET "droplets?per_page=200"
