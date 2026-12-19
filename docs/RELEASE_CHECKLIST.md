@@ -117,7 +117,7 @@ is carried and what will run. Never across versions; never a red part (a red run
 
 Inside a job the same rule holds per unit: a column on a fresh box takes the units an earlier box of this version
 recorded in R2 (`tools/column_records.py`; the build-linux and gate steps hand the box a 0600 map file), and the gate's
-fast part is carried per check (`tools/release_fast_rows.py`): every gate job's fast rows are kept, green job or red,
+fast part is carried per check (`tools/release_tool/fast_rows.py`): every gate job's fast rows are kept, green job or red,
 and the next gate of the version starts from them when the shipped library bytes, the runner and the GPU model are the
 same; each row that passed at its own unchanged key is carried and the rest run. The rows of the pre-freeze pass never
 count at a gate. A fast table a pass wrote never counts
@@ -169,7 +169,9 @@ Release facts are never hand-edited. Only the current release is published; olde
 - `pixi run release <version> --status`: one screen, by device and part: PASSED, CARRIED (from which freeze, job and
   GPU), RUNNING, WAITING, NEEDS YOU, FAILED with its kind (product, test, compilation, infrastructure, dependency), the
   time each step took, the rented machines the box tools record as up, and the libraries that were built again for a
-  stored key (`tools/release_status.py`). It reads the state and runs nothing.
+  stored key (`tools/release_tool/status.py`). While files are being sent it says how much, how fast and how long is
+  left: "uploading gate-inputs-0.9.2-...: 100 of 400 MB (file 2 of 3: ...), 0.5 MB/s, about 10 min left"; a file a
+  GitHub runner sends is named as sent off this Mac. It reads the state and runs nothing.
 - `pixi run release <version> --plan` ends with THE COST: each step that is left, its machine, the time of earlier
   runs, what overlaps.
 - An `[infrastructure]` failure (a box that died, a fetch that failed, a runner GitHub did not give) is retried with
@@ -177,7 +179,53 @@ Release facts are never hand-edited. Only the current release is published; olde
   stays carried, nothing is re-frozen. `--redo <step>` is for running every part of a step again, carrying nothing.
 - A red GPU gate keeps what was green in it: its columns, the installed smoke, the linked rows, and the fast rows per
   check. After a fix that touches only the red checks, the next freeze runs those checks on that GPU and nothing else
-  there (`tools/release_fast_rows.py`).
-- By hand, while the GPU boxes are up: the release checks of each GPU's device table at the frozen commit
-  (`tools/ops/native_checks_gpu_job.sh`, then `tools/nvidia_central.sh evidence <id>`); the publish gate requires them
-  and no step runs them (`--status` says so until publication).
+  there (`tools/release_tool/fast_rows.py`). The device table of a gate is written when its own verdict is green,
+  whatever another part of the job did.
+- The device tables the publish gate requires are a part of each GPU gate's own box job (and of `smoke-macos` for
+  Metal). A green one is kept under the library bytes it ran beside and carried to a later freeze or a `--retool`
+  when no file a device check reads moved (`verdict_table.carry_device_table`).
+
+## The frozen bytes and the checks commit: `--retool` (lane w506, 2026-12-19)
+
+A freeze is the bytes a user receives: the candidate step writes the freeze manifest (the sha256 of every wheel,
+native archive and the formula, and of every library inside the wheels, with the source commit), `--status` prints
+it, and admit and publish hash every one of those files again. The commit that built them names the release's
+directory, the candidate tags and the version tags, and moves only with a rebuild (`--refreeze`).
+
+The check programs, the gate scripts, this tool and the evidence table belong to the checks commit. It is the frozen
+commit until a fix that changes none of the shipped files' inputs is needed; then:
+
+```sh
+pixi run release <version> --retool      # the checkout's HEAD becomes the checks commit; the bytes stay
+```
+
+- Allowed only for a commit that descends from the checks commit and changes nothing a shipped file is built from
+  (`RETOOL_MAY_CHANGE` in `tools/release_tool/base.py`: `tests/`, `docs/`, `.github/`, the release tool, the gate and
+  box job scripts, the evidence table's tool; never a build key's own file, never the toolbox's workflow). Any other
+  path is refused by name: that is a new source and `--refreeze`.
+- The release run of the new commit must be green on the CPU box (rows of unchanged key are carried there). Then the
+  gates, `smoke-macos` and `admit` are asked again: every part is carried by its key unless a file it runs with moved,
+  and only that part runs. Nothing is built, staged or uploaded again; the install rows, the toolbox row and the brew
+  row of the same wheels and archives stand (`verdict_table.install_carry`).
+- The release candidate is sealed at the checks commit, so `release-provenance.yml` gates the tables with that
+  commit's gate; the version tags stay on the frozen commit.
+
+The frozen tree's evidence table is kept beside the release's state after every step (`evidence-table/<commit12>/`)
+and put back when something outside the tool rewrote the tree's copy.
+
+## The end of a release on GitHub: `--tail` (lane w506, 2026-12-19)
+
+```sh
+pixi run release <version> --publish pypi --tail [--crates] [--channels homebrew,julia,site]
+```
+
+The Mac runs the release gate and seals the candidate, puts the release's state on a private draft release
+(`release-state-<version>-<commit12>`) and dispatches `.github/workflows/release-tail.yml` once. Its jobs are the
+release tool's own steps on runners, in order: PyPI (`release-provenance.yml`, TestPyPI first), the published check,
+the crates, the record (the evidence commit, the tags, the release made the latest, main), then the channels asked
+for. Each job first hashes every shipped file against the freeze manifest (`tools/ops/release_tail_restore.sh`). A
+rerun of the command reads the run; when a job fails, fix the cause and `gh run rerun <run> --failed`.
+
+Repository secrets, set once: `CARGO_REGISTRY_TOKEN` (the crates), `HOMEBREW_TAP_TOKEN` (push to the tap),
+`CLOUDFLARE_API_TOKEN` and the variable `MOJOLEARN_ORG_REPOSITORY` (the sites). A job whose secret is missing stops
+with one line naming it. Without `--tail` the same steps run from the Mac as before.
