@@ -285,8 +285,7 @@ def _checkout(tmp_path, mojo=MOJO, template=TEMPLATE):
     # the temporary library's internal entry is one check_capi_header.py INTERNAL_EXPORTS names (the generator reads
     # that list from the check itself)
     (capi / "mojolearn_core_capi.mojo").write_text(mojo.replace("mojolearn_internal_probe", "mojolearn_verify_multi_gpu"
-                                                                ).replace("(word: Int)", "(a: Int, b: Int, c: Int, "
-                                                                                         "d: Int)"))
+                                                                ).replace("(word: Int)", "(a: Int, b: Int)"))
     (capi / "mojolearn_core.h.in").write_text(template)
     (capi / "capi_abi.mojo").write_text(ABI)
     return capi / "mojolearn_core.h"

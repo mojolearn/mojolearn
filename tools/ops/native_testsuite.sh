@@ -863,7 +863,7 @@ run)
     limit=${IN_TIMEOUT:-900}
     start=$(date +%s)
     # where a failing check keeps its scratch files (beside its log, so the job's results carry them; a release check's
-    # parts and recorded reference: tests/native/release_multi_gpu.mojo `_keep`, release_common.mojo record mode)
+    # recorded reference: release_common.mojo record mode)
     export NC_CHECK_KEEP="$out/logs/$name.kept"; rm -rf "$NC_CHECK_KEEP"
     # a program reused from NC_TS_CACHE was linked in another checkout and its runpath names that checkout's
     # toolchain: this checkout's comes first (the same toolchain, it is in the key; no effect on a fresh build)

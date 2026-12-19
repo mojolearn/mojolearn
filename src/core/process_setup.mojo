@@ -31,8 +31,8 @@ WHERE IT IS CALLED, each before that entry can make a device context:
   2. the first plan of a function (core/function_route.mojo `_plan_build`): every function call, and the verify
      commands, which are rows of the function table;
   3. the verify entries `mojolearn_verify_run` and `mojolearn_verify_multi_gpu` (capi/mojolearn_core_capi.mojo): the
-     estimator verify tests of a caller that made no handshake (the release check tests/native/
-     release_multi_gpu.mojo calls the second with none).
+     estimator verify tests of a caller that made no handshake (the one-time cross-vendor test's program
+     tests/native/cross_vendor_once.mojo calls the second with none).
 NOT COVERED: a C program that constructs an estimator without the handshake the header requires before any call
 (mojolearn_core.h, mojolearn_core_abi_version). Its own exported value still works.
 

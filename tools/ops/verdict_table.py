@@ -1262,8 +1262,8 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     considered in every tier whose keys hold it: run, it is its unit in the verify list (the C runner's
     MOJOLEARN_VERIFY_UNITS), carried like any passed row.
     A pass that printed NOT ASSERTED (native_checks_report.NOT_ASSERTED) is carried like any pass, on every column
-    (lane w507, 2026-12-19: the release no longer needs the two-GPU part of release_multi_gpu_check asserted, so
-    nothing reruns it to assert it; the device column's exception, the `device` switch, is removed).
+    (lane w507: the device column's rerun-to-assert exception, the `device` switch, existed only for the multi-GPU
+    release check, which left the release tier, and is removed).
     BYTES_NOW (CARRIED BY BUILT BYTES; bytes_keys of the library the job built): a PASSED row whose key moved is
     carried all the same when its stored built-bytes key equals its built-bytes key now (the copy in the carried list
     is marked `by: bytes`; the counts' `by_bytes`). A row with no stored bytes key, or none now, is decided by its key
@@ -1493,8 +1493,8 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                    and now_n < old_n)
         verdict, detail = ("passed" if r["rc"] == 0 else "failed"), r.get("first_error") or ""
         if verdict == "passed" and r.get("not_asserted"):
-            # A PASS THAT DID NOT ASSERT EVERYTHING (native_checks_report.NOT_ASSERTED; 2026-12-15, the release check
-            # release_multi_gpu_check on a machine with fewer than two GPUs): the row's detail is the check's own line,
+            # A PASS THAT DID NOT ASSERT EVERYTHING (native_checks_report.NOT_ASSERTED: a check that prints which of
+            # its assertions this build cannot make): the row's detail is the check's own line,
             # so the table and SUMMARY.md tell it from a full pass (it is carried and gated as a pass: lane w507)
             detail = r["not_asserted"]
         if dropped and own and own_sha(old_text) == own:
@@ -2443,23 +2443,15 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
 _DEVICE_TABLE_OF = {"cuda": "sm_", "ptx": "sm_", "hip": "gfx", "metal": "metal"}
 
 
-#: release checks whose row must be PASSED on every GPU column but need not be ASSERTED on a special machine at each
-#: release. Andrew, 2026-12-19: multi-GPU "is supposed to be a ONE TIME TEST NOT SOMETHING FOR EVERY RELEASE" (and it is
-#: meant to be two different vendors' GPUs at once, not two of one vendor): a release rents no two-GPU machine; the
-#: one-time test is its own program, run on request (docs/release; lane w507)
-NOT_A_RELEASE_ASSERTION = ("release_multi_gpu_check",)
-
-
 def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15; AGENTS.md part 2 "The release checks"): what is missing,
     red or of another commit among the device tables' rows of the release checks (native_checks_report.release_only,
     marked gpu). For each GPU column named in COLUMNS, a device table of its kind (_DEVICE_TABLE_OF) written for EXACTLY
-    SHA must hold every such check passed, and each such check must be ASSERTED on at least one of those tables (a row
-    whose detail is a NOT ASSERTED line is a pass of its column, never the whole proof), except the checks of
-    NOT_A_RELEASE_ASSERTION: release_multi_gpu_check's NOT ASSERTED pass on a one-GPU machine is enough, so the release
-    needs no two-GPU machine (Andrew, 2026-12-19: the multi-GPU test is two vendors' GPUs at once, a one-time test, not
-    something for every release; it is tools/ops/cross_vendor_once.sh, docs/verification/CROSS_VENDOR_ONCE.md). The
-    CPU column's rows of the same checks are release_gate's (every native check of the CPU column)."""
+    SHA must hold every such check passed. Lane w507 (Andrew, 2026-12-19): no release check needs a special machine, so
+    nothing here asks for one asserted on a two-GPU machine (the requirement and its exception are removed); the
+    multi-GPU check left the release tier (its one-GPU part is the core verify's multi-driver check, its two-vendor part
+    the one-time test tools/ops/cross_vendor_once.sh). The CPU column's rows of the same checks are release_gate's
+    (every native check of the CPU column)."""
     import native_checks_report as ncr
     marks = ncr.testsuite_paths(Path(repo))
     checks = sorted(n for n in ncr.release_only(Path(repo)) if n in marks and marks[n][1][ncr.COLUMNS.index("gpu")])
@@ -2488,15 +2480,6 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
                 problems.append(f"native {n} on {column}: no verdict in {column_table(column)}")
             elif row["verdict"] != "passed":
                 problems.append(f"native {n} on {column}: {row['verdict']} ({row['detail'] or row['ran_sha'][:10]})")
-    if tables:
-        for n in checks:
-            if n in NOT_A_RELEASE_ASSERTION:
-                continue
-            asserted = [c for c, rows in tables if (rows.get(("native", n)) or {}).get("verdict") == "passed"
-                        and ncr.NOT_ASSERTED not in (rows[("native", n)].get("detail") or "")]
-            if not asserted:
-                problems.append(f"native {n}: NOT ASSERTED on every GPU column ({', '.join(c for c, _ in tables)}): "
-                                "no GPU table asserted it")
     return problems
 
 

@@ -12,7 +12,7 @@
 #   Class.method:parameter   a record only: no docs tool hides one parameter
 
 # REMOVE AFTER THE GPU GATES: every line of this group leaves when the release's GPU checks pass (the verify of the
-# NVIDIA and AMD columns, and release_multi_gpu_check on the two-GPU machine asserting its device counts above 1).
+# NVIDIA and AMD columns, whose multi-driver check runs every multi-device driver with two ranks on one GPU).
 # Its test runs at the release's GPU check; only the CPU column is recorded today.
 ParallelByteLanguageModelTrainer	its test runs at the release's GPU check: its 11 verify tests are GPU only
 parallel_training	its test runs at the release's GPU check: it holds only ParallelByteLanguageModelTrainer
@@ -22,8 +22,8 @@ parallel_classical	its test runs at the release's GPU check: 16 of its 23 functi
 parallel_ensemble	its test runs at the release's GPU check: 5 of its 6 functions and ParallelForestPredictor have only GPU verify tests
 ParallelForestPredictor	its test runs at the release's GPU check: its verify test is GPU only
 parallel_graph	its test runs at the release's GPU check: both of its functions have only GPU verify tests
-Worker	its test runs at the release's GPU check: its verify test needs a GPU and a peer process; release_multi_gpu_check part processes_os runs it with a Coordinator
-Coordinator	its test runs at the release's GPU check: it runs only with worker processes (Worker's GPU verify test, release_multi_gpu_check part processes_os)
+Worker	its test runs at the release's GPU check: its verify test needs a GPU and runs with a Coordinator peer
+Coordinator	its test runs at the release's GPU check: it runs only with workers (Worker's GPU verify test)
 BatchFeed	its test runs at the release's GPU check: reached only through Worker's GPU verify test
 parallel_forecasting	its test runs at the release's GPU check: its functions spread series over several devices; the CPU column runs them on one device
 parallel_gaussian_process	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
@@ -34,8 +34,8 @@ ParallelQueries	its test runs at the release's GPU check: it spreads query rows 
 parallel_neighbors_reference	its test runs at the release's GPU check: it holds only ReferenceShardedNeighbors
 ReferenceShardedNeighbors	its test runs at the release's GPU check: it splits the fitted rows over several GPUs; its verify tests ran on one CPU device only
 ParallelCausalLM	its test runs at the release's GPU check: its layers are owned by several devices; its verify tests ran on one CPU device only
-DistributedProgram	its test runs at the release's GPU check: the several-device part is asserted only by release_multi_gpu_check on the two-GPU machine (NOT ASSERTED on the CPU column)
-PartitionedProgram	its test runs at the release's GPU check: as DistributedProgram (release_multi_gpu_check, NOT ASSERTED on the CPU column)
+DistributedProgram	its test runs at the release's GPU check: its several-device lanes run in the verify's multi-driver check on each GPU column
+PartitionedProgram	its test runs at the release's GPU check: as DistributedProgram
 Program.distribute	its test runs at the release's GPU check: it makes a DistributedProgram
 Program.partition	its test runs at the release's GPU check: it makes a PartitionedProgram
 Session.load_distributed	its test runs at the release's GPU check: it restores a DistributedProgram

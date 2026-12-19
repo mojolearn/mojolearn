@@ -52,11 +52,9 @@ comptime _WORDS = "mojolearn core verify: "
 # THE VERIFY'S SEAMS (SPLIT_OP_SEAM, ids of sub-lane split-verify's range 350-399; core/seam_verify_evidence.mojo, its
 # split form in capi/split/front/core/; answered by the evidence unit's root). The loopback peer's port word is lane
 # split-seams-a's (core/seam_cross_vendor.mojo, id 20).
-#: the multi-GPU evidence test's in-process run (core/multi_gpu_evidence.mojo `multi_gpu_evidence`): addresses
-#: [out_path String, answer Bool], ints [seam, max_devices, processes, parts]; once per command
-comptime SEAM_VERIFY_MULTI_GPU = 350
-#: one role of its OS-process form (`multi_gpu_evidence_role`): addresses [out_path String, mode String, answer Bool],
-#: ints [seam]; once per command
+#: (id 350, the multi-GPU evidence test's in-process run, is retired with it: lane w507; never reuse it)
+#: one role of the cross-vendor test (core/multi_gpu_evidence.mojo `multi_gpu_evidence_role`): addresses [out_path
+#: String, mode String, answer Bool], ints [seam]; once per role
 comptime SEAM_VERIFY_MULTI_GPU_ROLE = 351
 
 

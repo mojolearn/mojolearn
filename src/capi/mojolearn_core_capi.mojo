@@ -404,7 +404,7 @@ from core.verify_c import (
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
 # the single library; the evidence unit's entry in a split build)
-from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
+from core.seam_verify_evidence import seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED, CAPI_FORM_STALE
 from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
 from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
@@ -10427,27 +10427,22 @@ def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
 
 
 @export
-def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, parts: Int, mode: Int) abi("C") -> Int:
-    """INTERNAL (lane mgpu-evidence; not in mojolearn_core.h, the manifest or any adapter): the multi-GPU evidence of
-    composed models (core/multi_gpu_evidence.mojo), its record written to the NUL-ended path `out_path`. `mode`: NULL
-    or "" for the in-process run of `parts` (devices, optimizer, profiles; the processes part is refused there: its
-    only form is the roles); else the NUL-ended mode words of one role of the OS-process form
-    ("coordinator ...", "worker ...", "reference ...", "compare ...": core/multi_gpu_evidence.mojo THE OS-PROCESS FORM
-    and THE CROSS-VENDOR FORM; lanes mgpu-procs, w507), whose other arguments are then unused. 0 when the record was
-    written (PASS or FAIL: read it), 1 refused (words in mojolearn_core_last_error). Only the program of the release
-    check tests/native/release_multi_gpu.mojo calls it (also when tools/ops/cross_vendor_once.sh starts its roles)."""
+def mojolearn_verify_multi_gpu(out_path: Int, mode: Int) abi("C") -> Int:
+    """INTERNAL (lanes mgpu-evidence, w507; not in mojolearn_core.h, the manifest or any adapter): one role of the
+    one-time cross-vendor test (core/multi_gpu_evidence.mojo), its document written to the NUL-ended path `out_path`;
+    `mode` the NUL-ended role words ("coordinator ...", "worker ...", "reference ...", "compare ..."). 0 when the
+    document was written (PASS or FAIL: read it), 1 refused (words in mojolearn_core_last_error). Only the test's
+    program tests/native/cross_vendor_once.mojo calls it (tools/ops/cross_vendor_once.sh starts it once per role)."""
     if out_path == 0:
         return _arguments("mojolearn_verify_multi_gpu: out_path must not be NULL")
-    # as mojolearn_verify_run: its one caller (tests/native/release_multi_gpu.mojo) makes no handshake, and each role
-    # of the OS-process form is a process of its own; once per call of this entry
+    # as mojolearn_verify_run: its one caller makes no handshake, and each role is a process of its own; once per call
     process_setup()
     try:
         _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
         var words = _c_text(mode)  # "" for NULL
-        if words.byte_length() > 0:
-            _ = seam_multi_gpu_evidence_role(_c_text(out_path), words)
-        else:
-            _ = seam_multi_gpu_evidence(_c_text(out_path), max_devices, parts)
+        if words.byte_length() == 0:
+            return _arguments("mojolearn_verify_multi_gpu: mode names no role (coordinator, worker, reference, compare)")
+        _ = seam_multi_gpu_evidence_role(_c_text(out_path), words)
         return CAPI_OK
     except error:
         return _refused(String(error))
