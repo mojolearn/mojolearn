@@ -203,6 +203,58 @@ pixi run release <version> --retool      # the checkout's HEAD becomes the check
 The frozen tree's evidence table is kept beside the release's state after every step (`evidence-table/<commit12>/`)
 and put back when something outside the tool rewrote the tree's copy.
 
+## Sealed artifacts, then channels (lane w506, 2026-12-19)
+
+The principle: "A distribution failure must never invalidate successful product verification unless the product
+artifacts or relevant verification inputs change."
+
+```
+development branch -> freeze the product artifacts once -> verify the exact artifacts once
+    -> seal the artifacts and the evidence -> the channels, each from the seal
+```
+
+- **The seal.** When the admission and the release gate have passed, the publish step seals the candidate release
+  once: the files, the evidence tables and `release-seal.json`, which names each by sha256 and says what passed
+  (`tools/ops/release_seal.py`). After that the publish step runs no gate: a rerun hashes the seal again and goes to
+  the channels. `--status` says "sealed at ...".
+- **The channel ref.** Every channel workflow runs from the current tooling, pushed to the branch
+  `release/<version>-channels`, never from the frozen commit's copy. A workflow, a runner label or a limit is fixed
+  on the branch and dispatched again; nothing is frozen, built or verified again. Each workflow proves the seal and
+  the bytes it uploads, and runs no gate.
+- **One change in GitHub, once:** Settings, Environments, each of `pypi`, `pypi-core`, `pypi-nvidia`, `pypi-amd` and
+  the four `testpypi` ones, "Deployment branches and tags": add the branch pattern `release/*-channels`. The tag rule
+  `release-candidate-*` is no longer used and can be removed. PyPI's Trusted Publisher entries do not change. The
+  rehearsal's `pypi-environments` unit is red until this is done.
+- **One readiness gate for every channel**, before the first upload to any: for the sealed artifacts, per channel,
+  what was tested without publishing (each language's install and forms rows, the toolbox on both platforms, the
+  crates' dry run, file limits, the version free on PyPI and crates.io, the import jobs' runners, the tags, each
+  credential), green or red, with its evidence, printed and kept as `READINESS.md`. Nothing is published anywhere
+  while a row is red, unless the orchestrator holds that channel back by name: `--hold crates,julia` leaves exactly
+  those out and `--status` says which are held and why. The rehearsal writes the same table before a freeze.
+- **The order**, so a later failure never leaves a user with a broken install: PyPI (core, then nvidia and amd, then
+  mojolearn; then the published check), crates.io (`mojolearn-sys`, then `mojolearn`), the record (evidence commit,
+  the tags `v<version>` and `go/mojolearn/v<version>` together, the GitHub release made the latest, main), Homebrew,
+  Julia, then R by hand. Everything but PyPI and crates.io installs the native library from the sealed GitHub
+  release, which exists before any channel starts; the tags come after PyPI and crates.io because a tag cannot be
+  taken back. A channel that fails is retried alone, from the seal.
+- **TestPyPI is a rehearsal** (`--publish testpypi`), never a step of the path to PyPI. A file over its 100 MiB limit
+  is left out there with a plain line; whatever it answers is recorded and holds nothing back.
+- **The limits** are one table, `tools/ops/release_channels.py`: PyPI per project from `packaging/pypi_limits.json`
+  (250 MiB for mojolearn, mojolearn-nvidia and mojolearn-amd; 100 MiB default), TestPyPI 100 MiB for all, crates.io
+  10 MiB. A file over a limit says what to ask the index for.
+
+## An unchanged release compiles and verifies nothing: the proof
+
+```sh
+pixi run release <version> --plan --expect-unchanged    # exit 0 only when every count below is zero
+```
+
+It prints, with where each number is from: shipped inputs changed (git), units compiled on Linux and on the Mac (the
+builds' own summary lines), fronts relinked (the manifests' loaded digests), verify lanes on cpu, cuda, ptx, hip and
+metal, fast checks, device checks, box jobs, files uploaded. Exit 1 names the part that is not zero; exit 2 names a
+count that is not known yet and the step that gives it. Evidence is keyed by what a library loads
+(`tools/release_tool/carry.py` `loaded_digest`), so a repack that changes no loaded byte asks for no verification.
+
 ## The end of a release on GitHub: `--tail` (lane w506, 2026-12-19)
 
 ```sh
@@ -211,7 +263,7 @@ pixi run release <version> --publish pypi --tail [--crates] [--channels homebrew
 
 The Mac runs the release gate and seals the candidate, puts the release's state on a private draft release
 (`release-state-<version>-<commit12>`) and dispatches `.github/workflows/release-tail.yml` once. Its jobs are the
-release tool's own steps on runners, in order: PyPI (`release-provenance.yml`, TestPyPI first), the published check,
+release tool's own steps on runners, in order: PyPI (`release-provenance.yml`), the published check,
 the crates, the record (the evidence commit, the tags, the release made the latest, main), then the channels asked
 for. Each job first hashes every shipped file against the freeze manifest (`tools/ops/release_tail_restore.sh`). A
 rerun of the command reads the run; when a job fails, fix the cause and `gh run rerun <run> --failed`.

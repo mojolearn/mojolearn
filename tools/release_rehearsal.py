@@ -60,6 +60,7 @@ import base64
 import concurrent.futures
 import contextlib
 import datetime as dt
+import fnmatch
 import json
 import os
 import re
@@ -439,8 +440,12 @@ def workflow_inputs():
     argv = VS.verify_smoke_argv("ref", "0" * 40, "0.0.0", "w", "u", "d", "t", python="3.12")
     smoke = {argv[i + 1].split("=", 1)[0] for i, a in enumerate(argv) if a == "-f"}
     return {
-        "release-provenance.yml": {"publish", "candidate_tag", "manifest_sha256"},
+        # (lane w506) seal_sha256: the sealed candidate's release-seal.json (publication.publish_upload's inputs)
+        "release-provenance.yml": {"publish", "candidate_tag", "manifest_sha256", "seal_sha256"},
         "published-check.yml": {"version", "candidate_tag"},
+        # the tail's one dispatch (tools/release_tool/tail.py tail)
+        "release-tail.yml": {"version", "candidate_tag", "manifest_sha256", "seal_sha256", "state_tag", "state_sha256",
+                             "crates", "channels", "token"},
         VS.WORKFLOW: smoke,
         # (lane w505) token: the dispatcher's word at the end of the run-name (the release's toolbox step and the trial)
         "matlab-toolbox.yml": {"tag", "trial", "token"},
@@ -570,7 +575,56 @@ def u_pypi_environments(ctx, log):
     missing = [n for n in want if n not in have]
     if missing:
         raise Red("environments missing in %s: %s" % (RC.REPO, ", ".join(missing)))
-    return "%d environments: %s" % (len(want), ", ".join(want))
+    # THE REF THE CHANNELS RUN FROM (lane w506, 2026-12-19): release-provenance.yml is dispatched on the branch
+    # release/<version>-channels (the current tooling), never on the candidate's tag. An environment whose
+    # "Deployment branches and tags" names its own patterns must allow that branch, or the publishing job is refused
+    # after everything is verified (2026-12-19: the environments allowed only `release-candidate-*` tags)
+    ref = "release/%s-channels" % ctx.version
+    closed = []
+    for name in want:
+        doc = gh_json(["api", "repos/%s/environments/%s/deployment-branch-policies" % (RC.REPO, name)], log) or {}
+        policies = doc.get("branch_policies") or []
+        if policies and not any(p.get("type", "branch") == "branch" and fnmatch.fnmatchcase(ref, p.get("name", ""))
+                                for p in policies):
+            closed.append("%s (allows %s)" % (name, ", ".join("%s %s" % (p.get("type", "branch"), p.get("name"))
+                                                             for p in policies)))
+    if closed:
+        raise Red("these environments do not allow the branch %s: %s. In GitHub, Settings, Environments, each one, "
+                  "\"Deployment branches and tags\": add the branch pattern release/*-channels" % (ref, "; ".join(closed)))
+    return "%d environments, each allows %s: %s" % (len(want), ref, ", ".join(want))
+
+
+#: the channel each unit speaks for, in the readiness table of every channel (READINESS.md beside REHEARSAL.md; the
+#: same table the release tool makes for the sealed artifacts before the first upload: tools/release_tool/channels.py)
+CHANNEL_OF = {"pypi-environments": "pypi", "cargo-credential": "crates", "install-rust": "crates",
+              "julia-registration": "julia", "install-julia": "julia", "go-module": "go", "install-go": "go",
+              "install-lean": "lean", "install-r": "r", "install-brew": "homebrew", "brew-clt": "homebrew",
+              "install-matlab": "matlab", "matlab-trial": "matlab", "install-cpp": "archives",
+              "distribution-readiness": "every index"}
+
+
+@unit("distribution-readiness", LIGHT)
+def u_distribution(ctx, log):
+    """PROVES: what a channel can refuse for reasons that are not the product, from the last build's real files, before
+    anything is frozen (tools/ops/release_channels.py, the one table): every wheel fits PyPI's file limit for its
+    project, each macOS wheel's platform tag has a hosted runner for the import jobs, the version is free on PyPI and
+    on crates.io, each crate's files fit crates.io's limit, and which wheels the TestPyPI rehearsal will leave out
+    (TestPyPI's own limit: never red). ONLY THE RELEASE: the uploads themselves."""
+    from release_tool import channels as CH
+    wheels = []
+    for key in ("linux", "macos"):
+        if ctx.inputs.get(key):
+            wheels += sorted(Path(ctx.inputs[key][0]).glob("*.whl"))
+    if not wheels:
+        raise NotHere("no built wheels of %s to read (build-linux, build-macos)" % ctx.version)
+    rows = CH.artifact_rows(wheels, ctx.version, CH.crate_bytes(ROOT))
+    with open(log, "a") as fh:
+        for channel, what, state, evidence in rows:
+            fh.write("%-9s %-6s %s: %s\n" % (channel, state, what, evidence))
+    red = ["%s: %s: %s" % (c, w, e) for c, w, s, e in rows if s == CH.RED]
+    if red:
+        raise Red("; ".join(red)[:900])
+    return "%d wheels: %s" % (len(wheels), "; ".join("%s %s" % (c, w) for c, w, _s, _e in rows)[:300])
 
 
 @unit("immutable-releases", LIGHT)
@@ -1057,6 +1111,15 @@ def write_table(ctx, rows):
         for r in clean:
             fh.write("| %s | %s | %d | %s | %s |\n" % (r["unit"], r["status"], r["seconds"], Path(r["log"]).name,
                                                       r["line"].replace("|", "/")))
+    # THE READINESS OF EVERY CHANNEL (lane w506; Andrew, 2026-12-19: "we should test for every language first"): the
+    # same rows by channel, one table, before anything is frozen. The release tool makes this table again for the
+    # sealed artifacts and publishes to no channel while a row is red (tools/release_tool/channels.py readiness_gate)
+    with open(ctx.out / "READINESS.md", "w") as fh:
+        fh.write("# readiness of every channel, rehearsed: %s at %s\n\n| channel | what was tested | result | evidence |\n"
+                 "|---|---|---|---|\n" % (ctx.version, ctx.commit[:12]))
+        for r in sorted(clean, key=lambda r: (CHANNEL_OF.get(r["unit"], "the release"), r["unit"])):
+            fh.write("| %s | %s | %s | %s: %s |\n" % (CHANNEL_OF.get(r["unit"], "the release"), r["unit"], r["status"],
+                                                     Path(r["log"]).name, r["line"].replace("|", "/")))
     return red
 
 
