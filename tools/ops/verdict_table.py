@@ -2400,6 +2400,13 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
 _DEVICE_TABLE_OF = {"cuda": "sm_", "ptx": "sm_", "hip": "gfx", "metal": "metal"}
 
 
+#: release checks whose row must be PASSED on every GPU column but need not be ASSERTED on a special machine at each
+#: release. Andrew, 2026-12-19: multi-GPU "is supposed to be a ONE TIME TEST NOT SOMETHING FOR EVERY RELEASE" (and it is
+#: meant to be two different vendors' GPUs at once, not two of one vendor): a release rents no two-GPU machine; the
+#: one-time test is its own program, run on request (docs/release; lane w507)
+NOT_A_RELEASE_ASSERTION = ("release_multi_gpu_check",)
+
+
 def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15; AGENTS.md part 2 "The release checks"): what is missing,
     red or of another commit among the device tables' rows of the release checks (native_checks_report.release_only,
@@ -2438,6 +2445,8 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
                 problems.append(f"native {n} on {column}: {row['verdict']} ({row['detail'] or row['ran_sha'][:10]})")
     if tables:
         for n in checks:
+            if n in NOT_A_RELEASE_ASSERTION:
+                continue
             asserted = [c for c, rows in tables if (rows.get(("native", n)) or {}).get("verdict") == "passed"
                         and ncr.NOT_ASSERTED not in (rows[("native", n)].get("detail") or "")]
             if not asserted:

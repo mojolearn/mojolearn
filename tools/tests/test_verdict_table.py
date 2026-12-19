@@ -822,7 +822,7 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     assert VT.add_columns(repo, reports, "e" * 40)[0] == 1             # never onto another commit's table
 
 
-def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp_path):
+def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp_path, monkeypatch):
     """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15, release_device_gate): for each GPU column the publish gate
     names, a device table of the frozen commit holds every release check passed, and each release check is asserted on
     one of them (a NOT ASSERTED pass, multi-GPU on a one-GPU machine, is never the whole proof); a device column's plan
@@ -846,6 +846,12 @@ def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp
     device("gfx942", SHA, na)
     problems = VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip"))
     assert len(problems) == 1 and problems[0].startswith("native rm: NOT ASSERTED on every GPU column (gfx942, sm_89)")
+    # a check named in NOT_A_RELEASE_ASSERTION (multi-GPU, 2026-12-19: a one-time test, no two-GPU machine at a release)
+    # must still be PASSED on every column, but a NOT ASSERTED pass is enough
+    monkeypatch.setattr(VT, "NOT_A_RELEASE_ASSERTION", ("rm",))
+    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
+    monkeypatch.setattr(VT, "NOT_A_RELEASE_ASSERTION", ("release_multi_gpu_check",))
+    assert "release_multi_gpu_check" in VT.NOT_A_RELEASE_ASSERTION
     device("sm_89", SHA, "")                                                       # the two-GPU machine asserted it
     assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
     device("gfx942", SHA, na, "failed")
