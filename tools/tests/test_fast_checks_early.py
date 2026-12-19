@@ -50,8 +50,12 @@ def compiler(monkeypatch):
     """A checkout's compiler as the program cache keys it, and each check's program inputs (check_fields), without a
     compiler or a tree. The fake asserts the call the set key makes: column gpu, the library placeholder, the front
     form; it keys the MOJO_ environment as the real one does (ts_build_env)."""
+    # (lane w506) fast_check_sets imports the program cache by name when it keys a set: that name is this file's module
+    # for the test, whatever another test file left in sys.modules (in the whole suite on the laptop another module
+    # object stood there, the fakes below were on this one, and the key said "the checkout has no compiler")
+    monkeypatch.setitem(sys.modules, "native_testsuite_cache", ntc)
     monkeypatch.setattr(ntc, "toolchain_fields", lambda repo, flags: dict(TOOLCHAIN))
-    progs = {n: dict(v) for n, v in PROGRAMS.items()}
+    progs ={n: dict(v) for n, v in PROGRAMS.items()}
 
     def fields(repo, column, names, flags, timeout="900", environ=None, library=None, units=None, check_tree=None,
                workers=None):

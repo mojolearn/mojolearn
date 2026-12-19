@@ -85,7 +85,9 @@ class NativeOnlyGate(unittest.TestCase):
             script.chmod(0o755)
             record = gate.execute_case({"id": "empty", "marker": "CHECKED"},
                                        {"id": "empty", "status": "built"},
-                                       SimpleNamespace(out=out, run_timeout=1), None)
+                                       # (a minute: the script exits at once; one second was not enough to start a
+                                       # process on the laptop under the whole suite, and the case read run_timeout)
+                                       SimpleNamespace(out=out, run_timeout=60), None)
             self.assertEqual(record["status"], "missing_result")
 
     def test_no_fake_isolation_on_nonlinux(self):

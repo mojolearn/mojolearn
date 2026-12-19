@@ -62,6 +62,8 @@ REASONED = (
     # the C library's release and wheel (the Python adapter's publication since the old package was deleted)
     ("tools/release_capi.py", "the C library's release driver: --publish testpypi|pypi dispatches "
                               "release-provenance.yml"),
+    ("tools/release_tool/*.py", "the release driver's package (tools/release_capi.py is its command): the publish "
+                                "step and its preflight"),
     ("tools/ops/capi_wheel.py", "packs and audits the C library wheels against PyPI's per-file limits"),
     ("packaging/pypi_limits.json", "the per-file limits PyPI granted, read by tools/ops/capi_wheel.py"),
     # (the old measurement build path's rows, tools/release_candidate.py, release_reuse.py,
@@ -74,6 +76,8 @@ REASONED = (
     # the record step's shared table that names the steps and their evidence
     ("tools/release_evidence_set.py", "the record step: the evidence of every step, the adapter's included, by step "
                                       "name"),
+    ("tools/release_rehearsal.py", "the release rehearsal: it names the publication to refuse it (no upload, no "
+                                   "publishing dispatch) and to read the Trusted Publishers' environments"),
     ("tools/docs_facts.py", "the README facts generator (a published-on-PyPI sentence)"),
 )
 

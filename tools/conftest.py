@@ -30,6 +30,28 @@ if (_spec is not None and _spec.origin in (None, "namespace")
     sys.modules["triton"] = None    # `import triton` raises ImportError: no Triton compiler here
 
 
+#: the sources a build writes before it compiles (gitignored; tools/ops/write_build_sources.sh). The tests that stage
+#: the source closure (tools/tests/test_stage.py, test_check_layering.py) read them
+_BUILD_SOURCES = ("src/core/unicode_printable_generated.mojo", "src/tokenizer/impl/unicode_steps_generated.mojo",
+                  "src/core/archive_unicode_names_generated.mojo")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _build_sources_written():
+    """A new worktree (lane w506, 2026-12-19): no build has run in it, so the build's generated sources are absent and
+    the closure tests stopped at "unresolved import ... core.unicode_printable_generated". They are written once, by
+    the build's own script (seconds), only when one is absent. They are build outputs git ignores, not test results:
+    the rule above (no test writes a tracked file) holds."""
+    if all(os.path.isfile(os.path.join(_REPO, p)) for p in _BUILD_SOURCES):
+        return
+    import subprocess
+    done = subprocess.run(["bash", os.path.join(_REPO, "tools", "ops", "write_build_sources.sh"), "tool tests"],
+                          cwd=_REPO, capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.stderr.write("tools/ops/write_build_sources.sh: rc %d: %s\n" % (done.returncode,
+                                                                           (done.stdout + done.stderr)[-600:]))
+
+
 @pytest.fixture(scope="session")
 def _scratch_summary_repo(tmp_path_factory):
     root = tmp_path_factory.mktemp("run-summary-repo")

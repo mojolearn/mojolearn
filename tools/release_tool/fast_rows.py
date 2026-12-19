@@ -45,7 +45,6 @@ hashes this file: it runs nothing on a box.
 import hashlib
 import json
 import shutil
-import sys
 from pathlib import Path
 
 #: the name of a vendor's kept rows in the release's state["carry"] and state["carried"]
@@ -55,8 +54,10 @@ RUN_TABLE = "fast-checks/verdict-table"
 
 
 def _module(release):
-    """tools/release_capi.py as the Release object's own module (it may be running as __main__: never a second copy)."""
-    return sys.modules[type(release).__module__] if type(release).__module__ in sys.modules else __import__("release_capi")
+    """The release tool's shared names (base.py: the columns, the steps, the runner files, the evidence root), read
+    when asked (base imports this module, so it is never imported at this module's top)."""
+    from . import base
+    return base
 
 
 def rows_key(release, vendor):

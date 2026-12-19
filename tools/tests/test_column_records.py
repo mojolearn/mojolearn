@@ -99,7 +99,7 @@ def test_an_r2_record_claims_nothing_without_this_boxs_bytes(tree, tmp_path):
     env, getter = r2_world(tmp_path, [("cpu", data, data, NAME_R2)])
     found = CR.priors("cpu", store=tmp_path / "s", root=tmp_path / "t", environ=env, getter=getter)
     lib = build(tmp_path / "lib1", keys_of(), BYTES)
-    (lib / "libmojolearn_unit_a.%s" % ("dylib" if sys.platform == "darwin" else "so")).write_bytes(b"other bytes")
+    (lib / ("libmojolearn_unit_a.%s" % ("dylib" if sys.platform == "darwin" else "so"))).write_bytes(b"other bytes")
     plan = decide(lib, found)
     why = plan["units"]["a"]["why"][0]
     assert plan["changed"] == UNITS and "the bytes under test are not bound to keys from their build" in why

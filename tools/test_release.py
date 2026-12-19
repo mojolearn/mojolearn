@@ -1168,7 +1168,9 @@ def test_the_gpu_gates_run_and_read_the_linked_languages_install_checks(tmp_path
     rows have their own names (<language>-<vendor>, and bound-hip on AMD) and never the Linux build's; the step reads
     them: missing checks, a red result (its red rows named) or a language with no green row is what is wrong."""
     import inspect
-    assert '"CAPI_INSTALL_LINKED=1"' in inspect.getsource(RC.Release.gate)
+    # (the job's words are gate_env's: the gate and the rehearsal's dry submit both take them from it)
+    assert '"CAPI_INSTALL_LINKED=1"' in inspect.getsource(RC.Release.gate_env)
+    assert "self.gate_env(vendor, parts)" in inspect.getsource(RC.Release.gate)
     job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
     assert 'INSTALL_EXPECT_AUTO="$CAPI_EXPECT_AUTO" INSTALL_DIST="$RES/linked/dist"' in job
     assert 'MOJOLEARN_RESULTS_DIR="$RES/%s"' % RC.LINKED_DIR in job
@@ -1214,8 +1216,11 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     plan = inspect.getsource(RC.Release.gate_plan)
     assert 'plan["linked"] = forced or self.linked_owed(vendor)' in plan and 'forced or self.fast_owed(vendor)' in plan
     assert "if not (run_cols or smoke or linked or fast):" in source
-    assert '"CAPI_FAST_CHECKS=" + self.commit' in source and 'self.write_fast(vendor, st["tag"], dest)' in source
-    assert 'self.write_linked(vendor, st["tag"], dest)' in source
+    # (the job's words are gate_env's; a submitted job is read by read_gate, which writes the rows and the table)
+    assert '"CAPI_FAST_CHECKS=" + str(self.commit)' in inspect.getsource(RC.Release.gate_env)
+    read = inspect.getsource(RC.Release.read_gate)
+    assert 'self.write_fast(vendor, st["tag"], dest)' in read and 'self.write_linked(vendor, st["tag"], dest)' in read
+    assert "return self.read_gate(vendor, st, cols, inputs, logs)" in source
     assert RC.LINKED_WORD == {"nvidia": "cuda", "amd": "hip"}
     run = _linked_run(tmp_path, {"go-hip": 0})
     release = RC.Release.__new__(RC.Release)
@@ -1305,9 +1310,34 @@ def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_
 
 def test_a_measurement_build_runs_build_linux_only():
     assert "native-checks" not in RC.STEPS and "native_checks" not in RC.KEPT
-    src = (TOOLS / "release_capi.py").read_text()
+    src = RC.source()
     assert '"", "build-linux", False' in src
     assert not (TOOLS / "release_native_checks.py").exists()
+    assert RC.Candidate.measurement_build and not RC.Release.measurement_build and not RC.Candidate.uses_tree
+
+
+def test_the_command_is_the_package_and_one_name_set_here_is_set_for_every_step(monkeypatch):
+    """(lane w506) tools/release_capi.py holds no step: every name is the package's (tools/release_tool/), each
+    method defined once, and a shared name replaced on the command's module is replaced in every module of the
+    package (what every test in this file relies on when it replaces run, git or EVIDENCE)."""
+    command = (TOOLS / "release_capi.py").read_text()
+    assert "\n    def step_" not in command and "\nclass Release" not in command
+    seen = {}
+    for part in RC.PARTS:
+        for line in Path(part.__file__).read_text().splitlines():
+            if line.startswith("    def ") and not line.startswith("    def __init__"):
+                name = line.split("(")[0].split()[-1]
+                assert name not in seen, "%s is defined in %s and %s" % (name, seen[name], part.__name__)
+                seen[name] = part.__name__
+    for step in RC.STEPS:
+        assert callable(getattr(RC.Release, "step_" + step.replace("-", "_"))), step
+    marker = object()
+    with monkeypatch.context() as patch:
+        patch.setattr(RC, "run", marker)
+        assert all(vars(part)["run"] is marker for part in RC.PARTS)
+    assert all(vars(part)["run"] is vars(RC.base)["run"] and vars(part)["run"] is not marker for part in RC.PARTS)
+    with pytest.raises(AttributeError):
+        RC.no_such_name_in_the_release_tool
 
 
 @pytest.mark.parametrize("version, tag", [("0.9.1", "go/mojolearn/v0.9.1"), ("0.9.2rc1", "go/mojolearn/v0.9.2-rc.1"),
@@ -1323,9 +1353,9 @@ def test_the_go_module_tag_refuses_a_version_it_cannot_carry(version):
 
 
 def test_the_record_step_tags_the_go_module_on_the_frozen_commit_with_the_release_tag():
-    src = (TOOLS / "release_capi.py").read_text()
+    src = RC.source()
     record = src[src.index("    def step_record(self):"):src.index("    def evidence_context(self):")]
-    assert 'git("tag", go_tag, self.commit)' in record
+    assert 'git("tag", t, self.commit)' in record and 'for t in ("v" + self.version, go_tag):' in record
     assert 'git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)' in record
 
 
@@ -1930,7 +1960,8 @@ def test_the_freeze_pushes_its_branch_and_the_workflows_take_it(tmp_path, monkey
     record = inspect.getsource(RC.Release.record_and_tag)
     assert 'self.repo_git("push", "-q", "origin", "HEAD:refs/heads/%s" % self.freeze_branch)' in record
     dispatch = inspect.getsource(RC.Release.dispatch_release_workflows)
-    assert "ref=self.freeze_branch" in dispatch
+    # (the ref is the freeze branch, refused when it is HEAD, empty or not of the frozen commit, then passed on)
+    assert 'ref = self.freeze_branch if self.commit else ""' in dispatch and "ref=ref, commit=self.commit" in dispatch
 
 
 def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_path, monkeypatch):
@@ -2589,7 +2620,7 @@ def test_main_moves_fast_forward_only_from_the_record_step(tmp_path, monkeypatch
     assert r.move_main().startswith("main already holds the evidence commit eeeeeeeeeeee")
     assert r.state["main_moved"]["merged"] is True
     # nothing else in the tool moves main
-    src = (TOOLS / "release_capi.py").read_text()
+    src = RC.source()
     assert src.count(':refs/heads/main"') == 1 and src.index(':refs/heads/main"') > src.index("    def move_main(self):")
     assert "self.move_main()" in inspect_source(RC.Release.step_record)
 

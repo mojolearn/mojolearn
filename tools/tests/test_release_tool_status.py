@@ -1,4 +1,4 @@
-"""Tool tests for tools/release_status.py: where a release stands (--status), the kinds of a failure, the record of
+"""Tool tests for tools/release_tool/status.py: where a release stands (--status), the kinds of a failure, the record of
 step durations and the cost lines of --plan. Nothing runs: the state is written by hand as tools/release_capi.py leaves
 it, under a temporary evidence directory."""
 
@@ -14,7 +14,7 @@ for _p in (str(ROOT / "tools" / "ops"), str(ROOT / "tools")):
         sys.path.insert(0, _p)
 
 import release_capi as RC  # noqa: E402
-import release_status as ST  # noqa: E402
+from release_tool import status as ST  # noqa: E402
 
 VERSION, COMMIT, OLD = "0.9.2", "d" * 40, "c" * 40
 GPU = "NVIDIA L40S, 550.54"

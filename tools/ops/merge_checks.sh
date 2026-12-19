@@ -118,6 +118,19 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
+# A NEW WORKTREE (lane w506, 2026-12-19): the sources a build writes before it compiles are gitignored, so a worktree
+# no build has run in lacks them, and the checks that stage the source closure (core, layering) then stop at
+# "unresolved import ... core.unicode_printable_generated". They are written here once, by the build's own script
+# (seconds, four small files), only when one is absent; its output is LOGDIR/build-sources.log.
+for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/unicode_steps_generated.mojo \
+        src/core/archive_unicode_names_generated.mojo; do
+    if [ ! -f "$generated" ]; then
+        bash tools/ops/write_build_sources.sh merge_checks > "$logdir/build-sources.log" 2>&1 \
+            || echo "build-sources rc=1 count=- $logdir/build-sources.log (the checks that stage sources will say so)"
+        break
+    fi
+done
+
 names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2

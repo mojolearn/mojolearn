@@ -190,7 +190,7 @@ def test_dispatch_inputs_reads_the_on_block():
 
 
 def test_workflow_inputs_cover_every_gh_run_of_the_release_tool():
-    src = (ROOT / "tools" / "release_capi.py").read_text()
+    src = RC.source()
     calls = re.findall(r'gh_run\("([\w.-]+)",\s*\{([^}]*)\}', src)
     assert calls, "release_capi.py dispatches through gh_run"
     table = RR.workflow_inputs()

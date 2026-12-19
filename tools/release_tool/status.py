@@ -245,7 +245,7 @@ def _from(entry):
 def gate_rows(release, vendor, plan=None):
     """The rows of one GPU gate: each `identical` column, the installed smoke, the linked languages, the fast checks.
     PLAN: tools/release_capi.py gate_plan(vendor) when the gate has not been submitted (what will run and why)."""
-    import release_fast_rows as FR
+    from . import fast_rows as FR
     RC = FR._module(release)
     step = "gate-" + vendor
     device = vendor.upper()
@@ -334,7 +334,7 @@ def gate_rows(release, vendor, plan=None):
 
 def rows(release):
     """[(device, part, STATE, detail)] of the whole release, in the order the work happens."""
-    import release_fast_rows as FR
+    from . import fast_rows as FR
     RC = FR._module(release)
     steps = release.state.get("steps") or {}
     asked_publish = bool(getattr(release.args, "publish", None))
@@ -396,7 +396,7 @@ def device_gate_note(release):
 
 def lines(release):
     """The status screen."""
-    import release_fast_rows as FR
+    from . import fast_rows as FR
     RC = FR._module(release)
     state = release.state
     freezes = state.get("freezes") or []
@@ -446,7 +446,7 @@ def cost_lines(release):
     """THE COST of what is left (for --plan): each step that is not done, the machine it runs on, about how long (this
     tool's record, else the 0.9.1 number, else "no record yet"), and what overlaps. A carried part costs nothing: the
     lines of THE CARRY above say which parts those are and why the others run."""
-    import release_fast_rows as FR
+    from . import fast_rows as FR
     RC = FR._module(release)
     steps = release.state.get("steps") or {}
     est = estimates(RC.EVIDENCE)
