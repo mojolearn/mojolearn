@@ -8,7 +8,7 @@ for your platform and GPU. This page has the details.
 | | |
 |---|---|
 | Python | CPython 3.10, 3.11, 3.12, 3.13 and 3.14 |
-| macOS | Apple silicon (arm64). One wheel with Apple Metal GPU support and CPU support. |
+| macOS | macOS 15 (Sequoia) or later on Apple silicon (arm64). One wheel with Apple Metal GPU support and CPU support. |
 | Linux | x86-64. `mojolearn-core` plus the `mojolearn-nvidia` and `mojolearn-amd` GPU packages. |
 
 ## pip

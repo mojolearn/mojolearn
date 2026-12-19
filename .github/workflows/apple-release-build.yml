@@ -203,7 +203,7 @@ jobs:
           ls -l libs
           pixi run -e default python3 tools/ops/capi_wheel.py columns libs
           pixi run -e default python3 tools/ops/capi_wheel.py pack --platform macos --libs libs --out out/wheel \
-              --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES"
+              --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES" --macos-floor 15.0
           pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json
       # the libraries as one directory (units.json merged, the keys beside each library): what the release's Apple
       # column takes as --macos-libs (tools/release_capi.py smoke-macos; lane changed-only)

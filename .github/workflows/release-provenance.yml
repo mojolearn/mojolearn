@@ -130,7 +130,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        # macOS AT THE FLOOR AND ON THE CURRENT ONE (lane w508): the wheel is tagged macosx_15_0 (the Mojo runtime's
+        # floor), so it installs and imports on macos-15, the oldest macOS it claims, and on macos-26, the current one
+        # (GitHub's free standard arm64 labels). Install and import only: these runners have no Metal GPU for a verify.
+        os: [ubuntu-latest, macos-15, macos-26]
         python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

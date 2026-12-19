@@ -1566,6 +1566,9 @@ def main(argv=None):
     p.add_argument("--modes", default="identical,fast")
     p.add_argument("--version", default="")
     p.add_argument("--patchelf", default="")
+    p.add_argument("--macos-floor", default=None,
+                   help="macOS: the floor the wheel is tagged at (e.g. 15.0); a shipped library or Metal payload whose "
+                        "minimum is above it refuses the pack (tools/ops/macos_floor.py)")
     a = sub.add_parser("audit")
     a.add_argument("wheels", nargs="+")
     a.add_argument("--version", default="")

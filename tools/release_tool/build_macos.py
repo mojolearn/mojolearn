@@ -20,6 +20,10 @@ tools/release_capi.py). No Apple machine is ever rented (AGENTS.md hard rule): t
 
 from .base import *  # noqa: F401,F403
 
+#: The macOS floor the Apple wheel is packed at (lane w508): the Mojo runtime's own (tools/ops/macos_floor.py
+#: SUPPORTED_RUNTIME_FLOOR), the lowest macOS a Mojolearn package can run on. The pack refuses a library or a Metal
+#: payload whose minimum is above it, so a Metal 4 build (macOS 26 payloads) never reaches a release.
+MACOS_FLOOR = "15.0"
 
 class BuildMacos:
     def apple_libs(self):
@@ -98,8 +102,11 @@ class BuildMacos:
         self.state["macos_libs"] = libs
         self.save()
         runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
+        # THE WHEEL'S FLOOR IS THE MOJO RUNTIME'S, macOS 15 (lane w508): every library and Metal payload must run there
+        # (capi_build.sh builds the Metal libraries for apple-m1, whose AIR is macOS 15); one above it refuses the pack
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
-             "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
+             "--runtime-dir", runtime, "--version", self.version, "--macos-floor", MACOS_FLOOR]
+            + (["--modes", self.args.modes] if self.args.modes else []),
             self.rel / "logs" / "pack-macos.log", cwd=self.repo)
         # THE macOS NATIVE ARCHIVE (docs/release/HOMEBREW.md): the wheel just packed, repackaged (its library files byte
         # for byte, the frozen commit's headers), as the Linux build job does for its wheels
