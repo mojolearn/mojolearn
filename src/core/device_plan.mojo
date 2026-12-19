@@ -238,11 +238,61 @@ def _own_slot_in(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin]) -> Int:
     return -1
 
 
-# The logical-device test option (MOJOLEARN_DEVICE_PLAN_LOGICAL: repeated device indices on one card) and the GBDT
-# one-device option (MOJOLEARN_GBDT_SHARD_ONE_DEVICE) were set only by the one-card gate tools/logical_shard_identity.py,
-# which nothing ran; the release's multi-GPU check (tests/native/release_multi_gpu_check.mojo over
-# core/schema/verify_lanes.d/multi_gpu_drivers.json, THE SPREAD RULE) runs the same drivers on real devices. Both
-# options and the tool were deleted on 2026-12-16 (recoverable in git history before that commit).
+# THE MULTI-DRIVER CHECK'S LOGICAL RANKS (lane w507, 2026-12-19; Andrew: "a multi DRIVER single gpu check in verify").
+# The core verify runs every multi-device lane a second time with its device list rewritten to two ranks on the lane's
+# one device (core/verify_run.mojo THE MULTI-DRIVER CHECK), and that run must give the one-device digest. While the
+# verify's run holds the word below, the calling thread's admissions accept a repeated device index (each rank is still
+# its own owner, opens its own context and stream: core/driver_device_ctx.mojo, the repeated-device test) and the
+# optimizer's device plan is that many ranks on device 0 (training/optimizer_device_plan.mojo). Only the thread that set
+# it sees it, so another lane running beside it (a refusal lane that names a repeated index) is unchanged. It is not an
+# environment setting and not a user feature: nothing but the verify sets it. (It replaces the deleted test option
+# MOJOLEARN_DEVICE_PLAN_LOGICAL, which an external tool set in the environment.)
+
+
+struct _LogicalRanks(Defaultable, Movable):
+    """The verify's logical-rank word: the owning thread (0 none) and its rank count."""
+    var owner: List[Int64]
+    var ranks: List[Int64]
+
+    def __init__(out self):
+        self.owner = List[Int64](length=1, fill=Int64(0))
+        self.ranks = List[Int64](length=1, fill=Int64(0))
+
+
+# Process-wide (every unit library of a split build reads the one word by name); bump the name with the layout.
+comptime _LOGICAL_RANKS = SharedSlot[_LogicalRanks, "MojolearnDevicePlanLogicalRanksV1"]
+
+
+def device_plan_logical() -> Int:
+    """The logical rank count the calling thread runs under (THE MULTI-DRIVER CHECK'S LOGICAL RANKS), 0 when none. One
+    shared-slot lookup and two loads; read at a driver's admission, never per step."""
+    try:
+        var slot = _LOGICAL_RANKS.get_or_create_ptr()
+        var owner = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].owner.unsafe_ptr())
+        if Atomic.load[ordering=Ordering.ACQUIRE](owner) != _thread_id():
+            return 0
+        return Int(slot[].ranks[0])
+    except:
+        return 0
+
+
+def device_plan_logical_set(ranks: Int) raises:
+    """Set (ranks >= 2) or clear (0) the calling thread's logical rank count. Refused while another thread holds it:
+    the verify runs its multi-driver variants one at a time on its own thread."""
+    var slot = _LOGICAL_RANKS.get_or_create_ptr()
+    var owner = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].owner.unsafe_ptr())
+    var me = _thread_id()
+    if ranks <= 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](owner) == me:
+            slot[].ranks[0] = Int64(0)
+            Atomic.store[ordering=Ordering.RELEASE](owner, Int64(0))
+        return
+    var expected = Int64(0)
+    if not Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.RELAXED](
+            owner, expected, me):
+        if expected != me:
+            raise Error("RuntimeError: the multi-driver check's logical ranks are held by another thread")
+    slot[].ranks[0] = Int64(ranks)
 
 
 def _env_once(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin], index: Int, name: String) -> Int:
@@ -283,9 +333,12 @@ def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
     var count = len(devices)
     if count < 1 or count > DEVICE_PLAN_MAX_DEVICES:
         raise Error("ValueError: a device plan names 1.." + String(DEVICE_PLAN_MAX_DEVICES) + " devices, got " + String(count))
+    var logical = count > 1 and device_plan_logical() > 0   # THE MULTI-DRIVER CHECK'S LOGICAL RANKS: repeats admitted
     for i in range(count):  # driver-loop: over the selected device indices
         if devices[i] < 0:
             raise Error("ValueError: devices must be distinct nonnegative integer indices")
+        if logical:
+            continue
         for j in range(i):  # driver-loop: over the earlier selected device indices
             if devices[j] == devices[i]:
                 raise Error("ValueError: devices must be distinct nonnegative integer indices")

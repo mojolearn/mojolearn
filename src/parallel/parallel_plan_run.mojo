@@ -7,18 +7,23 @@ arguments and binds the plan in the family's binding; no Python object
 reaches this file. A handful of words per driver call: nothing to split
 across cores."""
 from core.mode_answer import fast_is_answered_by_identical
+from core.device_plan import device_plan_logical
 
 comptime PLAN_DEVICES_REFUSAL = "ValueError: devices must be distinct nonnegative integer indices"
 comptime PLAN_VENDOR_REFUSAL = "ValueError: device selection is unavailable for this vendor/device group"
 
 
 def plan_indices_admit(devices: List[Int]) raises:
-    """At least one index, none negative, none repeated."""
+    """At least one index, none negative, none repeated (a repeat is admitted on the thread of the verify's
+    multi-driver check: core/device_plan.mojo THE MULTI-DRIVER CHECK'S LOGICAL RANKS)."""
     if len(devices) == 0:
         raise Error(PLAN_DEVICES_REFUSAL)
+    var logical = len(devices) > 1 and device_plan_logical() > 0
     for i in range(len(devices)):  # small-loop(selected device indices)
         if devices[i] < 0:
             raise Error(PLAN_DEVICES_REFUSAL)
+        if logical:
+            continue
         for j in range(i):  # small-loop(earlier selected device indices)
             if devices[j] == devices[i]:
                 raise Error(PLAN_DEVICES_REFUSAL)
