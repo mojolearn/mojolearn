@@ -1,0 +1,564 @@
+426709 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x336080000000, nodemask=1)
+UMAP transform batch-determinism measurement, device route
+426709 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x199e40000000, nodemask=2)
+ARM REPEAT device.nsr5 bitwise equal on all 8 queries
+ARM ULP device.nsr5 inert at 1 ulps
+ARM ULP device.nsr5 inert at 2 ulps
+ARM ULP device.nsr5 inert at 4 ulps
+ARM ULP device.nsr5 inert at 8 ulps
+ARM ULP device.nsr5 inert at 16 ulps
+ARM ULP device.nsr5 inert at 32 ulps
+ARM ULP device.nsr5 inert at 64 ulps
+ARM ULP device.nsr5 inert at 128 ulps
+ARM ULP device.nsr5 inert at 256 ulps
+ARM ULP device.nsr5 inert at 512 ulps
+ARM ULP device.nsr5 inert at 1024 ulps
+ARM ULP device.nsr5 inert at 2048 ulps
+ARM ULP device.nsr5 inert at 4096 ulps
+DIFF ULP8192.device.nsr5 query 0 component 0 a_bits 3233818228 a -6.004694 b_bits 3233810780 b -6.0011425 delta 0.0035514832
+DIFF ULP8192.device.nsr5 query 0 component 1 a_bits 3230991936 a -4.657013 b_bits 3230973798 b -4.648364 delta 0.008648872
+ARM ULP device.nsr5 fired at 8192 ulps
+SAME SOLO.device.nsr5 query 0 component 0 bits 3233818228 value -6.004694
+SAME SOLO.device.nsr5 query 0 component 1 bits 3230991936 value -4.657013
+SAME SOLO.device.nsr5 query 1 component 0 bits 3232203507 value -5.234735
+SAME SOLO.device.nsr5 query 1 component 1 bits 3229400591 value -3.9491003
+SAME SOLO.device.nsr5 query 2 component 0 bits 1084897253 value 5.319323
+SAME SOLO.device.nsr5 query 2 component 1 bits 3227421524 value -3.477254
+SAME SOLO.device.nsr5 query 3 component 0 bits 1086377406 value 6.025115
+SAME SOLO.device.nsr5 query 3 component 1 bits 3231717792 value -5.003128
+SAME SOLO.device.nsr5 query 4 component 0 bits 3226130708 value -3.1694994
+SAME SOLO.device.nsr5 query 4 component 1 bits 1086576388 value 6.119997
+SAME SOLO.device.nsr5 query 5 component 0 bits 1086396690 value 6.0343103
+SAME SOLO.device.nsr5 query 5 component 1 bits 1089169866 value 7.3566637
+SAME SOLO.device.nsr5 query 6 component 0 bits 3229972689 value -4.170998
+SAME SOLO.device.nsr5 query 6 component 1 bits 3233270306 value -5.7434244
+SAME SOLO.device.nsr5 query 7 component 0 bits 1090089325 value 7.795096
+SAME SOLO.device.nsr5 query 7 component 1 bits 1087820074 value 6.7130327
+ARM SOLO device.nsr5 batch-of-one differs from the batch of eight: False
+SAME ORDER.device.nsr5 query 0 component 0 bits 3233818228 value -6.004694
+SAME ORDER.device.nsr5 query 0 component 1 bits 3230991936 value -4.657013
+SAME ORDER.device.nsr5 query 1 component 0 bits 3232203507 value -5.234735
+SAME ORDER.device.nsr5 query 1 component 1 bits 3229400591 value -3.9491003
+SAME ORDER.device.nsr5 query 2 component 0 bits 1084897253 value 5.319323
+SAME ORDER.device.nsr5 query 2 component 1 bits 3227421524 value -3.477254
+SAME ORDER.device.nsr5 query 3 component 0 bits 1086377406 value 6.025115
+SAME ORDER.device.nsr5 query 3 component 1 bits 3231717792 value -5.003128
+SAME ORDER.device.nsr5 query 4 component 0 bits 3226130708 value -3.1694994
+SAME ORDER.device.nsr5 query 4 component 1 bits 1086576388 value 6.119997
+SAME ORDER.device.nsr5 query 5 component 0 bits 1086396690 value 6.0343103
+SAME ORDER.device.nsr5 query 5 component 1 bits 1089169866 value 7.3566637
+SAME ORDER.device.nsr5 query 6 component 0 bits 3229972689 value -4.170998
+SAME ORDER.device.nsr5 query 6 component 1 bits 3233270306 value -5.7434244
+SAME ORDER.device.nsr5 query 7 component 0 bits 1090089325 value 7.795096
+SAME ORDER.device.nsr5 query 7 component 1 bits 1087820074 value 6.7130327
+ARM ORDER device.nsr5 reordering the same batch moves a row: False
+SAME COMPANY.device.nsr5 query 3 component 0 bits 1086377406 value 6.025115
+SAME COMPANY.device.nsr5 query 3 component 1 bits 3231717792 value -5.003128
+ARM COMPANY device.nsr5 same position, different company, moves the row: False
+SUMMARY device.nsr5 solo False order False company False
+ARM REPEAT device.nsr0 bitwise equal on all 8 queries
+ARM ULP device.nsr0 inert at 1 ulps
+ARM ULP device.nsr0 inert at 2 ulps
+ARM ULP device.nsr0 inert at 4 ulps
+ARM ULP device.nsr0 inert at 8 ulps
+ARM ULP device.nsr0 inert at 16 ulps
+ARM ULP device.nsr0 inert at 32 ulps
+ARM ULP device.nsr0 inert at 64 ulps
+ARM ULP device.nsr0 inert at 128 ulps
+ARM ULP device.nsr0 inert at 256 ulps
+ARM ULP device.nsr0 inert at 512 ulps
+ARM ULP device.nsr0 inert at 1024 ulps
+ARM ULP device.nsr0 inert at 2048 ulps
+ARM ULP device.nsr0 inert at 4096 ulps
+DIFF ULP8192.device.nsr0 query 0 component 0 a_bits 3232218045 a -5.2416673 b_bits 3232217721 b -5.241513 delta 0.00015449524
+DIFF ULP8192.device.nsr0 query 0 component 1 a_bits 3231695199 a -4.992355 b_bits 3231694813 b -4.992171 delta 0.00018405914
+ARM ULP device.nsr0 fired at 8192 ulps
+SAME SOLO.device.nsr0 query 0 component 0 bits 3232218045 value -5.2416673
+SAME SOLO.device.nsr0 query 0 component 1 bits 3231695199 value -4.992355
+SAME SOLO.device.nsr0 query 1 component 0 bits 3231617173 value -4.955149
+SAME SOLO.device.nsr0 query 1 component 1 bits 3231325010 value -4.815835
+SAME SOLO.device.nsr0 query 2 component 0 bits 1086198237 value 5.9396806
+SAME SOLO.device.nsr0 query 2 component 1 bits 3229490181 value -3.9704602
+SAME SOLO.device.nsr0 query 3 component 0 bits 1086356129 value 6.0149694
+SAME SOLO.device.nsr0 query 3 component 1 bits 3230214774 value -4.286433
+SAME SOLO.device.nsr0 query 4 component 0 bits 3229462481 value -3.963856
+SAME SOLO.device.nsr0 query 4 component 1 bits 1086254681 value 5.966595
+SAME SOLO.device.nsr0 query 5 component 0 bits 1087903918 value 6.7530127
+SAME SOLO.device.nsr0 query 5 component 1 bits 1087948461 value 6.7742524
+SAME SOLO.device.nsr0 query 6 component 0 bits 3231690603 value -4.9901633
+SAME SOLO.device.nsr0 query 6 component 1 bits 3231940192 value -5.1091766
+SAME SOLO.device.nsr0 query 7 component 0 bits 1088197468 value 6.892988
+SAME SOLO.device.nsr0 query 7 component 1 bits 1087923410 value 6.762307
+ARM SOLO device.nsr0 batch-of-one differs from the batch of eight: False
+SAME ORDER.device.nsr0 query 0 component 0 bits 3232218045 value -5.2416673
+SAME ORDER.device.nsr0 query 0 component 1 bits 3231695199 value -4.992355
+SAME ORDER.device.nsr0 query 1 component 0 bits 3231617173 value -4.955149
+SAME ORDER.device.nsr0 query 1 component 1 bits 3231325010 value -4.815835
+SAME ORDER.device.nsr0 query 2 component 0 bits 1086198237 value 5.9396806
+SAME ORDER.device.nsr0 query 2 component 1 bits 3229490181 value -3.9704602
+SAME ORDER.device.nsr0 query 3 component 0 bits 1086356129 value 6.0149694
+SAME ORDER.device.nsr0 query 3 component 1 bits 3230214774 value -4.286433
+SAME ORDER.device.nsr0 query 4 component 0 bits 3229462481 value -3.963856
+SAME ORDER.device.nsr0 query 4 component 1 bits 1086254681 value 5.966595
+SAME ORDER.device.nsr0 query 5 component 0 bits 1087903918 value 6.7530127
+SAME ORDER.device.nsr0 query 5 component 1 bits 1087948461 value 6.7742524
+SAME ORDER.device.nsr0 query 6 component 0 bits 3231690603 value -4.9901633
+SAME ORDER.device.nsr0 query 6 component 1 bits 3231940192 value -5.1091766
+SAME ORDER.device.nsr0 query 7 component 0 bits 1088197468 value 6.892988
+SAME ORDER.device.nsr0 query 7 component 1 bits 1087923410 value 6.762307
+ARM ORDER device.nsr0 reordering the same batch moves a row: False
+SAME COMPANY.device.nsr0 query 3 component 0 bits 1086356129 value 6.0149694
+SAME COMPANY.device.nsr0 query 3 component 1 bits 3230214774 value -4.286433
+ARM COMPANY device.nsr0 same position, different company, moves the row: False
+SUMMARY device.nsr0 solo False order False company False
+SAME device.tile.nsr5 query 0 component 0 bits 3233818228 value -6.004694
+SAME device.tile.nsr5 query 0 component 1 bits 3230991936 value -4.657013
+ARM TILE device.tile.nsr5 row 0 alone against row 0 inside 300 queries moves it: False
+UMAP batch determinism device measurement COMPLETE
+UMAP sparse estimator mode FAST
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 0 1065353216
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 1 1065353216
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 2 1067030938
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 3 1072064102
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 4 1075838976
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 5 1080033280
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 6 1083179008
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.rho 7 1085276160
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 0 1074739712
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 1 1052702720
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 2 1066351104
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 3 1067915776
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 4 1072609280
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 5 1072609280
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 6 1072609280
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.sigma 7 1090930176
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 0 3240099826
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 1 3234590708
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 2 3239908310
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 3 3232958246
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 4 3237691394
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 5 1056935996
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 6 3224521577
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 7 1092616154
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 8 1077037934
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 9 1092616192
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 10 1090207741
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 11 1056936957
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 12 1092424667
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 13 3232958265
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 14 1092616192
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.initial 15 3234590776
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 0 3233718621
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 1 3217719228
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 2 3247256514
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 3 3243444543
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 4 3237659343
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 5 3155128852
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 6 3221941172
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 7 1092266360
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 8 1074093112
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 9 1092386962
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 10 1090358717
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 11 1039180392
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 12 1092392069
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 13 3232954317
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 14 1092734286
+UMAP_SPARSE_FIT_BITS 8x1-2d-e4-seed19.layout 15 3235739871
+UMAP_SPARSE_FIT_CASE_PASS 8x1-2d-e4-seed19 graph_logical_bytes 480
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 0 1063552661
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 1 1060982918
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 2 1063986857
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 3 1058412514
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 4 1055881040
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 5 1058412514
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 6 1055881040
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 7 1059269419
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 8 1057222779
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 9 1057222779
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 10 1057222779
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 11 1057222779
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 12 1059269419
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 13 1055881040
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 14 1059269419
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.rho 15 1055881040
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 0 1050654208
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 1 1042565376
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 2 1036128512
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 3 1052726016
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 4 1058863360
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 5 1040340992
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 6 1057224704
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 7 1054489856
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 8 1042578176
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 9 1051540480
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 10 1053214720
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 11 1046243072
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 12 1051019520
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 13 1060600704
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 14 1040915456
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.sigma 15 1065788032
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 0 3231378129
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 1 1084125405
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 2 3230801394
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 3 3210155271
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 4 1091723325
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 5 3228176169
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 6 1083681661
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 7 1082954558
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 8 3225297884
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 9 3239116881
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 10 3231289488
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 11 3224273215
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 12 1067604339
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 13 1092616192
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 14 3222959778
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 15 3239135842
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 16 3231234319
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 17 3223233421
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 18 3200049400
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 19 1092313360
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 20 1055156380
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 21 1092093321
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 22 3230629010
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 23 3213125152
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 24 3235845107
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 25 3234220714
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 26 3203854173
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 27 1088028412
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 28 3222053067
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 29 3202041330
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 30 3236293080
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 31 3231374119
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 32 1067665728
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 33 1080321906
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 34 3230508098
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 35 1070136005
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 36 1092616192
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 37 3233447206
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 38 3205448447
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 39 3223086281
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 40 1083587830
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 41 1092012233
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 42 1090018875
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 43 3232028456
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 44 1055392187
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 45 3224145501
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 46 1081526601
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.initial 47 1092616192
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 0 3229660572
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 1 1085345576
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 2 3229899364
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 3 3213155357
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 4 1090802770
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 5 3223349853
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 6 1082521769
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 7 1083030743
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 8 3223885540
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 9 3238553192
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 10 3231936765
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 11 3230535037
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 12 1054157071
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 13 1091662218
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 14 3221351084
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 15 3236964059
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 16 3233274658
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 17 3222326105
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 18 3197896059
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 19 1091731352
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 20 3211058865
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 21 1090802725
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 22 3232908597
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 23 1039280287
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 24 3238621338
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 25 3222322675
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 26 1081658976
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 27 1087203293
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 28 3228455533
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 29 1042553856
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 30 3235634412
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 31 3235180564
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 32 3224930941
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 33 1074465690
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 34 3234419906
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 35 1058301811
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 36 1087630349
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 37 3236181756
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 38 1071173755
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 39 3221858632
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 40 1085601778
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 41 1090696985
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 42 1085093570
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 43 3230743856
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 44 1060513356
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 45 3230890225
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 46 1078751861
+UMAP_SPARSE_FIT_BITS 16x3-3d-e12-seed7.layout 47 1085797529
+UMAP_SPARSE_FIT_CASE_PASS 16x3-3d-e12-seed7 graph_logical_bytes 1536
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 0 1072463078
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 1 1056416594
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 2 1076553735
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 3 1063610340
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 4 3196983176
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 5 1040195656
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 6 1064117388
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 7 1075480412
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 8 1070807425
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 9 1079202965
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 10 1054402640
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 11 1068073529
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 12 3212389660
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 13 1074646180
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 14 3219921992
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.serial 15 1079625211
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 0 3232495400
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 1 3225711518
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 2 3219121760
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 3 3238196148
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 4 3224247420
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 5 3228786931
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 6 1076034304
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 7 1076350333
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 8 1077928602
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 9 1076406957
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 10 3219256306
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 11 3206543214
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 12 1092344156
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 13 1092440021
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 14 1095109212
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.jacobi 15 1094815048
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 0 3241314218
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 1 3241151442
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 2 3239792240
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 3 3239866060
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 4 3219063016
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 5 3228563062
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 6 1074195559
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 7 1075989770
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 8 1076393448
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 9 1081046656
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 10 3227491604
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 11 3223098065
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 12 1086021290
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 13 1085760485
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 14 1086247110
+UMAP_SPARSE_FIT_BITS optimizer-n8-d2-zerosFalse.dispatch 15 1083108680
+UMAP_SPARSE_OPTIMIZER_PASS optimizer-n8-d2-zerosFalse
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 0 1055086770
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 1 1032373724
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 2 1065238119
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 3 1082214757
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 4 1064226382
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 5 1067534361
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 6 1080647360
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 7 1061665932
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 8 1067936357
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 9 1082973789
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 10 1044976784
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 11 1066272696
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 12 1073411295
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 13 1067252286
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 14 1064970451
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 15 1077175842
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 16 1074546460
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 17 3169569437
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 18 1057399545
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 19 1009108944
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 20 1064935346
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 21 1067276182
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 22 3207587448
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.serial 23 1068388648
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 0 1060542274
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 1 1056380934
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 2 1068317378
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 3 3214497399
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 4 3219740016
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 5 3215978880
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 6 1061432890
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 7 3214756237
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 8 3202849640
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 9 1060031899
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 10 3205613596
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 11 3200100428
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 12 3198335874
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 13 1058611398
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 14 1039117343
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 15 3216520119
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 16 1071635771
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 17 1059829266
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 18 1070697315
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 19 1072758609
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 20 1074286355
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 21 1095693510
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 22 1095006336
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.jacobi 23 1095400769
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 0 3228560288
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 1 3229099094
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 2 3227511880
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 3 1067245575
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 4 1066350634
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 5 1073183651
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 6 3234814868
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 7 3237395144
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 8 3235799152
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 9 1075931633
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 10 1075923719
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 11 1066053918
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 12 1070424629
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 13 1075172986
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 14 1055136197
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 15 1086599085
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 16 1089075294
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 17 1087852039
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 18 1087413850
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 19 1087008518
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 20 1088103621
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 21 1091616737
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 22 1089725216
+UMAP_SPARSE_FIT_BITS optimizer-n8-d3-zerosTrue.dispatch 23 1090968054
+UMAP_SPARSE_OPTIMIZER_PASS optimizer-n8-d3-zerosTrue
+UMAP sparse estimator PASS
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 0 1065353216
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 1 1065353216
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 2 1067030938
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 3 1072064102
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 4 1075838976
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 5 1080033280
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 6 1083179008
+UMAP_SPARSE_FIT_BITS controls-neg0.rho 7 1085276160
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 0 1074739712
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 1 1052702720
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 2 1066351104
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 3 1067915776
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 4 1072609280
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 5 1072609280
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 6 1072609280
+UMAP_SPARSE_FIT_BITS controls-neg0.sigma 7 1090930176
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 0 3240099826
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 1 3234590708
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 2 3239908310
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 3 3232958246
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 4 3237691394
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 5 1056935996
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 6 3224521577
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 7 1092616154
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 8 1077037934
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 9 1092616192
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 10 1090207741
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 11 1056936957
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 12 1092424667
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 13 3232958265
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 14 1092616192
+UMAP_SPARSE_FIT_BITS controls-neg0.initial 15 3234590776
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 0 3239928522
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 1 3233318393
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 2 3239927980
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 3 3233288435
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 4 3237789405
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 5 1047212687
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 6 3223225820
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 7 1092431234
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 8 1075580005
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 9 1092500736
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 10 1090292209
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 11 1050040054
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 12 1092468096
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 13 3233446158
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 14 1092468444
+UMAP_SPARSE_FIT_BITS controls-neg0.layout 15 3233448097
+UMAP_SPARSE_FIT_CASE_PASS controls-neg0 graph_logical_bytes 480
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 0 1049252836
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 1 1050121577
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 2 1052958642
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 3 1050726498
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 4 1051044987
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 5 1051708958
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 6 1055755535
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 7 1054783746
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 8 1054898918
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 9 1053813714
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 10 1058169941
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 11 1050737921
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 12 1057995072
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 13 1048662890
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 14 1056627925
+UMAP_SPARSE_FIT_BITS controls-fast-neg0 15 1049024217
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 0 1065353216
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 1 1065353216
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 2 1067030938
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 3 1072064102
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 4 1075838976
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 5 1080033280
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 6 1083179008
+UMAP_SPARSE_FIT_BITS controls-neg3.rho 7 1085276160
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 0 1074739712
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 1 1052702720
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 2 1066351104
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 3 1067915776
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 4 1072609280
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 5 1072609280
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 6 1072609280
+UMAP_SPARSE_FIT_BITS controls-neg3.sigma 7 1090930176
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 0 3240099826
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 1 3234590708
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 2 3239908310
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 3 3232958246
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 4 3237691394
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 5 1056935996
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 6 3224521577
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 7 1092616154
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 8 1077037934
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 9 1092616192
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 10 1090207741
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 11 1056936957
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 12 1092424667
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 13 3232958265
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 14 1092616192
+UMAP_SPARSE_FIT_BITS controls-neg3.initial 15 3234590776
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 0 3238961354
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 1 3230670446
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 2 3240020553
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 3 3233215905
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 4 3237792442
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 5 1047092444
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 6 3223330620
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 7 1092434247
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 8 1075689623
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 9 1092503565
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 10 1090289680
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 11 1050498736
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 12 1092432041
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 13 3233148890
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 14 1092630662
+UMAP_SPARSE_FIT_BITS controls-neg3.layout 15 3234780953
+UMAP_SPARSE_FIT_CASE_PASS controls-neg3 graph_logical_bytes 480
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 0 3234393298
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 1 3233728235
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 2 3234633358
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 3 1063557774
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 4 3163885214
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 5 1089903012
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 6 3227614383
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 7 3232641635
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 8 1038123392
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 9 1092041304
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 10 1074848777
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 11 3230539259
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 12 1088798913
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 13 3229831553
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 14 1085510194
+UMAP_SPARSE_FIT_BITS controls-fast-neg3 15 3228455027
+UMAP optimizer controls PASS
+SPECTRAL_COMPONENTS_PASS many_components_host
+SPECTRAL_COMPONENTS_PASS two_components gap 10.32098
+SPECTRAL_COMPONENTS_PASS one_component
+SPECTRAL_COMPONENTS_PASS fit_option
+SPECTRAL_COMPONENTS_PASS all
+
+Running 4 tests for bin-fast-sm_80/tsgen/ts_umap_device_checks.mojo 
+    PASS [ 12060.566 ] test_batch_determinism_device
+    PASS [ 1601.254 ] test_sparse_estimator
+    PASS [ 25.213 ] test_optimizer_controls
+    PASS [ 220.339 ] test_spectral_components
+--------
+Summary [ 13907.374 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

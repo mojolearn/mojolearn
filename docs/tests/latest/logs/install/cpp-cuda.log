@@ -1,0 +1,24 @@
+INSTALL_CHECK from the release's native archive alone: its C++ headers and CMake package, find_package(mojolearn) with CMAKE_PREFIX_PATH at the unpacked archive (no checkout, no MOJOLEARN_* variable)
+-- The CXX compiler identification is GNU 11.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- mojolearn C++: core library mojolearn_core_sm_89_identical (chosen by /tmp/mojolearn-install-checks.DTT1Mn/native/mojolearn-0.9.1/lib/mojolearn_select for this machine)
+-- Looking for C++ include pthread.h
+-- Looking for C++ include pthread.h - found
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /tmp/mojolearn-install-checks.DTT1Mn/cpp/build
+[ 50%] Building CXX object CMakeFiles/install_check.dir/install_check.cpp.o
+[100%] Linking CXX executable install_check
+[100%] Built target install_check
+INSTALL_CHECK cpp package /tmp/mojolearn-install-checks.DTT1Mn/native/mojolearn-0.9.1/lib/cmake/mojolearn, library mojolearn_core_sm_89_identical
+414877 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x115880000000, nodemask=1)
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cuda", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": false, "gpu_arch": "sm_89", "gpu_arch_how": "this core library was built for sm_89 (tools/ops/capi_build.sh --target sm_89); the caller chose it by name (libmojolearn_core_sm_89_identical)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "read back from this core library's compiled accelerator target", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cuda identical", "schema_hash": 788968162977289930}
+INSTALL_CHECK column device=gpu vendor=cuda numeric_mode=identical
+INSTALL_CHECK rows 6

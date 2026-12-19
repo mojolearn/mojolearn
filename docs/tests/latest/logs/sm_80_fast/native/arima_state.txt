@@ -1,0 +1,16 @@
+check: arima_state
+own_sha256: 539d0eabf2eea9b3ae2f80dbceeb73fe10976d6eae2cf732bcb948e85b78f7ac
+rc: 0
+seconds: 9
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1555892
+--- first error ---
+423782 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ad680000000, nodemask=2)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_arima_state.mojo 
+    PASS [ 6737.030 ] test_arima_state
+--------
+Summary [ 6737.030 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

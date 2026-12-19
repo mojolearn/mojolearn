@@ -1,0 +1,17 @@
+check: fast_kernels2_device
+own_sha256: cc546bfd994f5a7b565ae788ca880c5f79a7cea91970c58d7af4c4fd1c9e9400
+rc: 0
+seconds: 2
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2455944
+--- first error ---
+
+Running 3 tests for bin-fast-gfx942/tsgen/ts_fast_kernels2_device.mojo 
+    PASS [ 735.431 ] test_gemm_f64
+    PASS [ 344.780 ] test_ce_weighted
+    PASS [ 1096.612 ] test_cd_covariance_form
+--------
+Summary [ 2176.825 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

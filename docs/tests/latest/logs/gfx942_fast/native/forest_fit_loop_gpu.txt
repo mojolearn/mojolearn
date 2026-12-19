@@ -1,0 +1,15 @@
+check: forest_fit_loop_gpu
+own_sha256: 0089430af45089e230c2473d96219fa5beefaf87612549f17258bbf75089842a
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2394164
+--- first error ---
+
+Running 1 tests for bin-fast-gfx942/tsgen/ts_forest_fit_loop_gpu.mojo 
+    PASS [ 1254.743 ] test_forest_fit_loop_gpu
+--------
+Summary [ 1254.743 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

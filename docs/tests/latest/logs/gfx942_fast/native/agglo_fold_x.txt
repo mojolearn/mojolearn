@@ -1,0 +1,15 @@
+check: agglo_fold_x
+own_sha256: e98bc3f07f84b2dc72d255ce0077b4f3c35dee7a10036ad7f342cb5248ee5293
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2561744
+--- first error ---
+
+Running 1 tests for bin-fast-gfx942/tsgen/ts_agglo_fold_x.mojo 
+    PASS [ 2104.156 ] test_device_fixtures
+--------
+Summary [ 2104.156 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

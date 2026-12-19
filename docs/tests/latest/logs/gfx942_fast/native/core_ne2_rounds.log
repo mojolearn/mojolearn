@@ -1,0 +1,7 @@
+
+Running 2 tests for bin-fast-gfx942/tsgen/ts_core_ne2_rounds.mojo 
+    PASS [ 1116.909 ] test_fixtures
+    PASS [ 15.437 ] test_permute_order_total_order
+--------
+Summary [ 1132.347 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

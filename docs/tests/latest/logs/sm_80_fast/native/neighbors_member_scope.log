@@ -1,0 +1,8 @@
+424973 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328a00000000, nodemask=1)
+424973 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5898c0000000, nodemask=2)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_neighbors_member_scope.mojo 
+    PASS [ 10462.724 ] test_neighbors_member_scope
+--------
+Summary [ 10462.724 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

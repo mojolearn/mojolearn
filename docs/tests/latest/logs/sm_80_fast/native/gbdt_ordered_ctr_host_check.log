@@ -1,0 +1,28 @@
+423872 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b8a00000000, nodemask=2)
+gbdt_ordered_host_fit with CTR columns against train, byte for byte:
+  Logloss, four permutations (fast): the same model; 65 float words within their bounds
+  Logloss, four permutations: same text, same learn losses
+  RMSE, four permutations (fast): the structure moved at line 122 (tree 1): device 'split 1 0 0 9', host 'split 1 0 1 11'; 0 float words before it within their bounds; both models well formed, judged by their loss curves
+  RMSE, four permutations: same text (bias included)
+  Logloss with an eval set (fast): the same model; 65 float words within their bounds
+  Logloss with an eval set: same text, same held-out losses
+  one permutation (fast): the same model; 63 float words within their bounds
+  one permutation: same text
+  a one-hot column, Logloss (fast): the structure moved at line 197 (tree 10): device 'split 10 3 4 0 split_type take_bin', host 'split 10 3 4 1 split_type take_bin'; 29 float words before it within their bounds; both models well formed, judged by their loss curves
+  a one-hot column, RMSE (fast): the structure moved at line 75 (tree 1): device 'split 1 0 0 9', host 'split 1 0 1 11'; 0 float words before it within their bounds; both models well formed, judged by their loss curves
+  a one-hot column under Ordered: same text, same losses
+424335 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50a6c0000000, nodemask=1)
+  combinations, Logloss (fast): the same model; 73 float words within their bounds
+  combinations, Logloss, four permutations: same text, same losses
+  combinations with an eval set (fast): the same model; 73 float words within their bounds
+  combinations with an eval set: same text, same held-out losses
+  combinations, RMSE (fast): the same model; 29 float words within their bounds
+  combinations, RMSE: same text, same losses
+  combinations, one permutation (fast): the same model; 60 float words within their bounds
+  combinations, one permutation: same text
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_gbdt_ordered_ctr_host_check.mojo 
+    PASS [ 7549.380 ] test_run_checks
+--------
+Summary [ 7549.380 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+
