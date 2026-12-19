@@ -3,16 +3,18 @@
 
 // Package mojolearn provides bitwise-identical machine learning across GPU and CPU vendors.
 //
-// Mojolearn natively supports Go. In identical mode, training and inference produce the same bits on
-// Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks,
-// classification, regression, clustering, gradient boosting, time series analysis and statistical
-// methods among other algorithms through a scikit-learn-style API. The Go module calls the compiled Mojo
-// library through cgo. No Python installation is required. Mojolearn also supports a fast mode for
-// faster training and inference without guaranteeing bitwise identity across GPU and CPU vendors.
-// Classical machine learning leverages laptop and desktop GPUs for significant time savings compared to
-// libraries that only use the CPU. Algorithms like gradient-boosted decision trees with symmetric
-// (oblivious) trees see over 3x acceleration on MacBooks. Test with Python on a laptop and deploy with
-// Go on NVIDIA or AMD with the same library while optionally retaining bitwise identity.
+// By default, Mojolearn produces bitwise-identical training and inference results across Apple M-series,
+// NVIDIA and AMD GPUs and Arm and x86-64 CPUs. This goes beyond same-device determinism. Two GPUs can
+// each produce repeatable results and still disagree with each other. Mojolearn offers over 100 machine
+// learning algorithms, including neural networks, classification, regression, clustering, gradient
+// boosting, time series analysis and statistical methods. Train and deploy models directly from Go
+// applications through cgo. No Python installation is required. Mojolearn puts laptop and desktop GPUs
+// to work on classical machine learning. In a benchmark on an M4 MacBook, Mojolearn trained
+// gradient-boosted decision trees over 3× as fast per tree as CatBoost running on the CPU. Mojolearn
+// also offers a fast mode for faster training and inference without guaranteeing bitwise identity across
+// devices. Develop and test a model in Python on a laptop and deploy it in Go on an NVIDIA or AMD GPU.
+// Using the same machine learning implementation across languages and hardware helps reduce
+// training-serving skew.
 //
 // # Installing
 //

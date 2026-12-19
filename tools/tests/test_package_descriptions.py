@@ -18,20 +18,49 @@ def test_guide(path, language):
     assert desc.introduction(language) in text
     assert text.count(citation_template.MD_BEGIN) == 1
     paragraph = desc.paragraph(language)
-    assert paragraph.startswith(f"Mojolearn natively supports {language}.")
+    assert paragraph.startswith("By default, Mojolearn produces bitwise-identical training and inference results")
+    assert "natively supports" not in paragraph
+    assert "M4 MacBook" in paragraph and "over 3× as fast per tree as CatBoost" in paragraph
+    assert "fast mode" in paragraph
     assert ("No Python installation is required." in paragraph) == (language != "Python")
-    assert ("The Rust crate" in paragraph) == (language == "Rust")
+    assert ("scikit-learn-style API" in paragraph) == (language == "Python")
+    assert ("typed Rust interfaces" in paragraph) == (language == "Rust")
+    assert ("raw bindings" in paragraph) == (language == "Rust (sys)")
+
+
+def test_cran_description():
+    text = (desc.REPO / "r/mojolearn/DESCRIPTION").read_text()
+    assert desc.fields("r/mojolearn/DESCRIPTION", text) == text
+    body = " ".join(text.split("Description: ", 1)[1].split("    Install the library separately", 1)[0].split())
+    assert body.startswith("By default, 'Mojolearn'")
+    assert "'tidymodels' through a 'parsnip' engine" in body
+    assert "No 'Python' installation is required." in body
+    assert "'CatBoost'" in body
+    assert body.replace("'", "") == desc.paragraph("R")
+
+
+@pytest.mark.parametrize("language", sorted(set(desc.GUIDES.values())))
+def test_deployment_examples(language):
+    targets = {"Python": "Rust, Go or C++", "Rust (sys)": "Rust", "Rust": "Rust", "Go": "Go", "C++": "C++", "C": "C"}
+    text = desc.paragraph(language)
+    if language in targets:
+        example = f"Develop and test a model in Python on a laptop and deploy it in {targets[language]} on an NVIDIA or AMD GPU."
+        assert desc.FAST + " " + example in text
+        assert text.endswith("helps reduce training-serving skew.")
+    else:
+        assert text.endswith(desc.FAST)
+        assert "deploy it in" not in text
 
 
 def test_edit_reaches_every_output(monkeypatch):
     before = desc.render()
     monkeypatch.setattr(desc, "TITLE", "Another Title")
-    monkeypatch.setattr(desc, "BODY", "Changed {language} introduction.")
+    monkeypatch.setattr(desc, "BODY", "Changed introduction.")
     for path, after in desc.render().items():
         assert after != before[path], path
         assert desc.fields(path, after) == after
         if path in desc.GUIDES:
-            assert f"Changed {desc.GUIDES[path]} introduction." in after
+            assert "Changed introduction." in after
 
 
 def test_missing_marker_is_refused():
@@ -44,20 +73,6 @@ def test_python_wheel_uses_python_opening():
     text = capi_wheel.metadata("mojolearn", "1.0.0", "full", meta, [], {}).decode()
     assert "Summary: " + desc.TITLE in text
     assert desc.introduction("Python") in text
-    # the Python paragraph has no language ending: the body, then the closing sentences on fast (desc.FAST), verbatim
-    assert desc.paragraph("Python").endswith("scikit-learn-style API. " + desc.FAST + " " + desc.PYTHON_CLOSING)
-    assert desc.PYTHON_CLOSING in text.replace("\n", " ")
-    assert desc.FAST in text.replace("\n", " ")
-    # the deploy sentence closes the paragraph of the languages a service is deployed in, and only those
-    assert set(desc.DEPLOY_LANGUAGES) == {"Go", "Rust", "C++", "C"} <= set(desc.ENDINGS)
-    for language in desc.ENDINGS:
-        if language in desc.DEPLOY_LANGUAGES:
-            assert desc.paragraph(language).endswith(desc.FAST + " " + desc.DEPLOY.format(language=language))
-        else:
-            assert "deploy with" not in desc.paragraph(language)
-            closing = desc.FAST + (" " + desc.PYTHON_CLOSING if language == "Python" else "")
-            assert desc.paragraph(language).endswith(closing)
-        if language != "Python":   # the Python closing is the Python paragraph's alone
-            assert desc.PYTHON_CLOSING not in desc.paragraph(language)
+    assert desc.paragraph("Python") in " ".join(text.split())
     assert "No Python installation is required" not in text
     assert "## Quick start" in text and citation_template.MD_BEGIN in text

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Package copy. Edit TITLE, BODY or the language endings here, then run
+"""Package copy. Edit the shared copy and interfaces here, then run
 python3 tools/ops/gen_adapters.py --lang descriptions. The paper citation has its own title.
 """
 import json
@@ -12,54 +12,52 @@ LANG = "descriptions"
 REPO = Path(__file__).resolve().parents[3]
 TITLE = "Bitwise-Identical Machine Learning Across GPU and CPU Vendors"
 BODY = (
-    "Mojolearn natively supports {language}. In identical mode, training and inference produce the same bits "
-    "on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, "
-    "classification, regression, clustering, gradient boosting, time series analysis and statistical methods "
-    "among other algorithms through a scikit-learn-style API."
+    "By default, Mojolearn produces bitwise-identical training and inference results across Apple M-series, "
+    "NVIDIA and AMD GPUs and Arm and x86-64 CPUs. This goes beyond same-device determinism. Two GPUs can each "
+    "produce repeatable results and still disagree with each other."
 )
-# Andrew's words (2026-12-18), with the changes he chose the same day (the standard term for symmetric trees, "same
-# library", spelling and casing; the deploy sentence is DEPLOY below): the last sentences of every language's paragraph. Never reworded here; a change to
-# them is his.
+ALGORITHMS = (
+    "Mojolearn offers over 100 machine learning algorithms, including neural networks, classification, regression, "
+    "clustering, gradient boosting, time series analysis and statistical methods"
+)
+# Median time per tree on epsilon, 400,000 rows by 2,000 features, 128 bins
+# (MLSys results/epsilon-m4-2026-08-21.json). This is independent of the mode description.
+BENCHMARK = (
+    "Mojolearn puts laptop and desktop GPUs to work on classical machine learning. In a benchmark on an M4 "
+    "MacBook, Mojolearn trained gradient-boosted decision trees over 3× as fast per tree as CatBoost running "
+    "on the CPU."
+)
 FAST = (
-    "Mojolearn also supports a fast mode for faster training and inference without guaranteeing bitwise identity "
-    "across GPU and CPU vendors. Classical machine learning leverages laptop and desktop GPUs for significant time "
-    "savings compared to libraries that only use the CPU. Algorithms like gradient-boosted decision trees with "
-    "symmetric (oblivious) trees see over 3x acceleration on MacBooks."
+    "Mojolearn also offers a fast mode for faster training and inference without guaranteeing bitwise "
+    "identity across devices."
 )
-# the closing sentence of the languages a service is deployed in (Andrew, 2026-12-18: Go, Rust, C++ and C; not
-# Python, which the sentence names as the laptop side, nor R, Julia, MATLAB and Octave, Lean 4 or Mojo): it names the
-# package's own language
-DEPLOY_LANGUAGES = ("Go", "Rust", "C++", "C")
-# the last sentences of the PYTHON paragraph only (Andrew's words, 2026-12-19, verbatim; never reworded here)
-PYTHON_CLOSING = (
-    "Mojolearn enables people to test in Python on a Macbook and deploy in Rust, Golang or C++ on Nvidia or AMD. "
-    "This mitigates Training-Serving Skew."
-)
-DEPLOY = (
-    "Test with Python on a laptop and deploy with {language} on NVIDIA or AMD with the same library while "
-    "optionally retaining bitwise identity."
-)
-ENDINGS = {
-    "Python": "",
-    "R": "The R package provides S3 methods and integrates with tidymodels through a parsnip engine.",
-    "Julia": "Julia's package manager, Pkg, installs the native library as an artifact. "
-             "Use fit! and predict with Julia arrays.",
-    "Rust": "The Rust crate links directly to the compiled Mojo library.",
-    "Go": "The Go module calls the compiled Mojo library through cgo.",
-    "C": "The C API provides public headers and a shared library for training and inference.",
-    "C++": "The header-only C++17 library includes a CMake target.",
-    "MATLAB and GNU Octave": "The MATLAB toolbox calls the compiled Mojo library through MEX.",
-    "Lean 4": "The Lean 4 package integrates with Lake.",
-    "Mojo": "The precompiled mojo_api package lets you import typed estimators and functions "
-            "directly into Mojo programs.",
+INTERFACES = {
+    "R": "Use S3 methods and integrate with tidymodels through a parsnip engine.",
+    "Julia": "Train models and make predictions directly with Julia arrays using fit! and predict. "
+             "Julia's package manager, Pkg, installs the native library as an artifact.",
+    "Rust": "Train and deploy models through typed Rust interfaces to the compiled Mojo library.",
+    "Rust (sys)": "Call the Mojolearn C API from Rust through raw bindings to the compiled Mojo library.",
+    "Go": "Train and deploy models directly from Go applications through cgo.",
+    "C": "Access training and inference through a shared library and public C headers.",
+    "C++": "Integrate machine learning into C++17 applications through a header-only interface with CMake support.",
+    "MATLAB and GNU Octave": "Train and evaluate models in MATLAB and GNU Octave through the MEX interface.",
+    "Lean 4": "Access machine learning algorithms directly from Lean 4 projects using Lake.",
+    "Mojo": "Import precompiled estimators and functions directly into Mojo programs with mojo_api.",
 }
+DEPLOY_TARGETS = {
+    "Python": "Rust, Go or C++", "Rust": "Rust", "Rust (sys)": "Rust", "Go": "Go", "C++": "C++", "C": "C",
+}
+DEPLOY = (
+    "Develop and test a model in Python on a laptop and deploy it in {target} on an NVIDIA or AMD GPU. "
+    "Using the same machine learning implementation across languages and hardware helps reduce training-serving skew."
+)
 GUIDES = {
     "python_capi/README.md": "Python",
     "r/README.md": "R",
     "julia/Mojolearn.jl/README.md": "Julia",
     "rust/README.md": "Rust",
     "rust/mojolearn/README.md": "Rust",
-    "rust/mojolearn-sys/README.md": "Rust",
+    "rust/mojolearn-sys/README.md": "Rust (sys)",
     "go/mojolearn/README.md": "Go",
     "src/capi/README.md": "C",
     "cpp/README.md": "C++",
@@ -71,15 +69,26 @@ BEGIN = "<!-- generated by tools/ops/gen_adapters.py --lang descriptions -->"
 END = "<!-- end generated introduction -->"
 
 
+def paragraphs(language):
+    yield BODY
+    if language == "Python":
+        yield ALGORITHMS + " through a scikit-learn-style API."
+    else:
+        yield ALGORITHMS + ". " + INTERFACES[language] + " No Python installation is required."
+    yield BENCHMARK
+    yield FAST
+    if language in DEPLOY_TARGETS:
+        yield DEPLOY.format(target=DEPLOY_TARGETS[language])
+
+
 def paragraph(language):
-    ending = ENDINGS[language]
-    return (BODY.format(language=language) + (" " + ending + " No Python installation is required." if ending else "")
-            + " " + FAST + (" " + DEPLOY.format(language=language) if language in DEPLOY_LANGUAGES else "")
-            + (" " + PYTHON_CLOSING if language == "Python" else ""))
+    """Registry fields and source comments use one paragraph."""
+    return " ".join(paragraphs(language))
 
 
 def introduction(language):
-    return "**" + TITLE + "**\n\n" + textwrap.fill(paragraph(language), 110, break_on_hyphens=False)
+    body = "\n\n".join(textwrap.fill(part, 110, break_on_hyphens=False) for part in paragraphs(language))
+    return "**" + TITLE + "**\n\n" + body
 
 
 def replace(text, pattern, value):
@@ -113,9 +122,7 @@ def fields(path, text):
                        TITLE + "\n\n" + textwrap.fill(paragraph("Julia"), 110, break_on_hyphens=False))
     if path == "r/mojolearn/DESCRIPTION":
         text = replace(text, "^Title: .*$", "Title: " + TITLE)
-        body = paragraph("R").replace("Mojolearn", "'Mojolearn'")
-        body = body.replace("tidymodels", "'tidymodels'").replace("parsnip", "'parsnip'")
-        body = body.replace("scikit-learn-style", "'scikit-learn'-style")
+        body = re.sub(r"\b(Mojolearn|tidymodels|parsnip|Python|CatBoost)\b", r"'\1'", paragraph("R"))
         return replace(text, r"^Description: [\s\S]*?(?=^    Install the library separately)", textwrap.fill(
             body, 80, initial_indent="Description: ", subsequent_indent="    ", break_on_hyphens=False) + "\n")
     if path == "matlab/package_toolbox.m":
