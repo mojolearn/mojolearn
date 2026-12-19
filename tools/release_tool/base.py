@@ -177,7 +177,9 @@ def inputs_changed(then, now_inputs):
     if not isinstance(then, dict) or not isinstance(now_inputs, dict):
         return ""
     said = []
-    for field, word in (("libraries", "library files"), ("runner_files", "runner files")):
+    # ("library content changed": a front or a unit by its content identity, tools/ops/content_identity.py; a helper
+    # library by its file)
+    for field, word in (("libraries", "libraries whose content changed"), ("runner_files", "runner files")):
         a, b = then.get(field) or {}, now_inputs.get(field) or {}
         moved = sorted(n for n in set(a) | set(b) if a.get(n) != b.get(n))
         if moved:

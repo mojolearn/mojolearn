@@ -29,29 +29,16 @@ this package: a change to the release tool moves no key.
 from .base import *  # noqa: F401,F403
 
 
-def loaded_digest(data):
-    """THE DIGEST A VERIFICATION IS KEYED BY (lane w506, 2026-12-19; Andrew, of a repack: "WHY WOULD IT REQUIRE
-    VERIFY?"): the bytes of a core library that can change what it computes, as one word.
-
-    ELF (Linux): tools/ops/built_bytes.py code_digest with no build path: EVERY byte of the file, except the
-    descriptor of the linker's build id where it is certainly only an identifier (its own rule: a GNU note of type 3
-    in a note section that is neither writable nor executable, parses to its end and shares no byte with another
-    section). Nothing else is left out. In particular the run path is IN: the dynamic string table is mapped and read
-    by the loader, and one of its strings may be the tail of another, so no byte of it is provably dead. It needs no
-    exception: tools/ops/capi_wheel.py relocate writes one fixed run path ($ORIGIN) over one fixed residue
-    (check_tiers.canonical_runtime), so those bytes are the same in every pack of the same code.
-    Mach-O (macOS): the whole file (its sha256). LC_UUID and the code signature are identifiers of the content and
-    could be left out soundly, but a Mach-O library that differs from another only there is no longer made: the
-    front compiles from a fixed directory, the owned math library is signed under a fixed name, and an ad-hoc
-    signature holds no time. Kept in, on the rule "when in doubt it runs"."""
-    import struct
-    import built_bytes   # tools/ops is on sys.path (base)
-    if data[:4] == b"\x7fELF":
-        try:
-            return built_bytes.code_digest(bytes(data))
-        except (ValueError, IndexError, KeyError, OverflowError, struct.error):
-            pass   # (a file that does not parse is keyed whole)
-    return "raw:" + hashlib.sha256(data).hexdigest()
+def library_identity(data):
+    """WHAT A VERIFICATION IS BOUND TO (Andrew, 2026-12-19: "shouldn't it just be the library everywhere?"): the
+    library's CONTENT IDENTITY, one rule on every platform (tools/ops/content_identity.py, where the rule, its list of
+    identifier-only fields and each field's proof are): the sha256 of the library file with the linker's build id
+    (ELF), LC_UUID and the code signature blob (Mach-O) read as zeros and EVERYTHING else in it, run paths and load
+    commands included. A file that reader does not fully understand keeps every byte (a `file:` word). What ships is
+    another layer and is not touched by this: every shipped file's whole-file sha256 is in the freeze manifest and the
+    seal and is hashed again at admit and at publish."""
+    import content_identity   # tools/ops is on sys.path (base)
+    return content_identity.identity(bytes(data))
 
 
 class Carry:
@@ -96,7 +83,8 @@ class Carry:
         if vendor and GATE_GPU[vendor] not in (entry.get("gpu") or ""):
             return None, "the green %s ran on %s, not the %s gate's %s" % (
                 name, (entry.get("gpu") or "an unrecorded GPU")[:60], vendor, GATE_GPU[vendor])
-        return entry, "carried from the freeze at %s (%s)" % (str(entry.get("commit"))[:12], entry.get("tag") or "-")
+        return entry, "carried from the freeze at %s (%s): same library content" % (
+            str(entry.get("commit"))[:12], entry.get("tag") or "-")
 
     @staticmethod
     def gate_vendor(name):
@@ -195,11 +183,11 @@ class Carry:
                         continue
                     h = hashlib.sha256()
                     if CW.LIB_RE.match(base) or CW.UNIT_RE.match(base):
-                        # WHAT THE LOADER MAPS (lane w506; loaded_digest): a core library is read whole, for its
-                        # sha256 (what ships) and for the digest a verification is keyed by
+                        # THE TWO LAYERS (library_identity): a core library is read whole, for its sha256 (what
+                        # ships) and for its content identity (what a verification is bound to)
                         data = z.read(n)
                         h.update(data)
-                        loaded[base] = loaded_digest(data)
+                        loaded[base] = library_identity(data)
                         del data
                     else:
                         with z.open(n) as fh:
@@ -238,11 +226,12 @@ class Carry:
         if front is None:
             return ""
         suffix = front[len("libmojolearn_core"):]
-        # EVIDENCE IS BOUND TO WHAT THE LIBRARY LOADS (lane w506, 2026-12-19; loaded_digest): a front or a unit is in
-        # the key by its loaded digest, so a repack that leaves every byte the loader maps as it was (a new build id)
-        # moves no key and asks for no verification. The file's own sha256 is still what the freeze manifest holds
-        # and what admit and publish hash again. Where a manifest row names a file's sha256, the key reads the same
-        # file's loaded digest in its place; every other word of a row is in the key as it is.
+        # A VERIFICATION IS BOUND TO THE LIBRARY'S CONTENT IDENTITY (library_identity; tools/ops/content_identity.py:
+        # one rule on every platform). A front or a unit is in the key by that identity, so a relink, a re-sign or a
+        # repack that changes only an identifier (a build id, a UUID, a signature) moves no key and asks for no
+        # verification; any other byte is another identity. The file's own sha256 is still what the freeze manifest
+        # holds and what admit and publish hash again. Where a manifest row names a file's sha256, the key reads the
+        # same file's content identity in its place; every other word of a row is in the key as it is.
         loaded = self.__dict__.get("_library_loaded", {}).get(platform, {})
         mine = {f: loaded.get(f, h) for f, h in files.items()
                 if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)

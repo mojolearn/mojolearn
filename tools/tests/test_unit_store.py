@@ -714,18 +714,18 @@ def test_two_jobs_pack_the_same_run_path_bytes(tmp_path):
     assert check_tiers.canonical_runtime(other) == "not ELF64"
 
 
-def test_a_verification_is_keyed_by_what_the_library_loads(tmp_path):
-    """(lane w506) loaded_digest: every byte of an ELF library but a build id that is certainly only an identifier;
-    a Mach-O library whole. Any other byte that differs is another digest (when in doubt it runs)."""
-    import sys as _sys
-    from pathlib import Path as _Path
-    tools = _Path(__file__).resolve().parents[1]
-    if str(tools) not in _sys.path:
-        _sys.path.insert(0, str(tools))
-    from release_tool.carry import loaded_digest
-    one = _elf(b"$ORIGIN")
-    assert loaded_digest(one) == loaded_digest(bytes(one))
-    assert loaded_digest(_elf(b"$ORIGIN", body=b"CODF" * 8)) != loaded_digest(one)       # one byte of code
-    assert loaded_digest(_elf(b"$ORIGIM")) != loaded_digest(one)                          # one byte of the run path
-    macho = b"\xcf\xfa\xed\xfe" + b"x" * 64
-    assert loaded_digest(macho).startswith("raw:") and loaded_digest(macho + b"y") != loaded_digest(macho)
+def test_the_run_path_is_content_so_the_pack_writes_one_run_path(tmp_path):
+    """(lane w506) The library's content identity (tools/ops/content_identity.py; its own tests are
+    tools/tests/test_content_identity.py) holds the run path: two libraries that differ there are two identities.
+    That is why the pack makes the run path bytes the same in every job (the test above), and no reader has to
+    guess which bytes of a string table are dead."""
+    import check_tiers
+    import content_identity
+    a = tmp_path / "a.so"
+    b = tmp_path / "b.so"
+    a.write_bytes(_elf(b"/root/cpu-checks/wt/nvc-cpuchk-20261218T132843Z-4391a8/.pixi/envs/default/lib"))
+    b.write_bytes(_elf(b"/root/cpu-checks/wt/nvc-cpuchk-20261218T183000Z-77aa01/.pixi/envs/default/lib"))
+    assert content_identity.identity(a.read_bytes()) != content_identity.identity(b.read_bytes())
+    check_tiers.canonical_runtime(a)
+    check_tiers.canonical_runtime(b)
+    assert content_identity.identity(a.read_bytes()) == content_identity.identity(b.read_bytes())

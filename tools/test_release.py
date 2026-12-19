@@ -2996,7 +2996,7 @@ def test_the_kept_fast_rows_are_offered_only_over_the_same_bytes_gpu_and_version
     _freeze_files(r, fast80=b"fast-80-other")
     seed, why = RC.FR.seed(r, "nvidia", "gate-nvidia")
     assert seed is None and why.startswith("every fast check runs: its inputs changed since the green run at dddddddddddd: "
-                                           "1 library files (libmojolearn_core_sm_80_fast.so)")
+                                           "1 libraries whose content changed (libmojolearn_core_sm_80_fast.so)")
     _freeze_files(r, shared=b"math-other")
     assert "libMojolearnMath.so" in RC.FR.seed(r, "nvidia", "gate-nvidia")[1]
     _freeze_files(r)
@@ -3056,7 +3056,7 @@ def test_the_reason_a_column_is_not_carried_names_what_moved(tmp_path, monkeypat
     r.state["commit"] = "d" * 40
     _freeze_files(r, unit89=b"unit-89-other")
     _entry, why = r.carried("column:cuda", r.column_key("cuda"), "gate-nvidia")
-    assert why == ("its inputs changed since the green run at cccccccccccc: 1 library files "
+    assert why == ("its inputs changed since the green run at cccccccccccc: 1 libraries whose content changed "
                    "(libmojolearn_unit_trees_sm_89_identical.so)")
     assert r.carried("column:ptx", r.column_key("ptx"), "gate-nvidia")[0] is not None
     assert RC.inputs_changed(None, {}) == "" and RC.inputs_changed({"harness": "a"}, {"harness": "b"}) == \

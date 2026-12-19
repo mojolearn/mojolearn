@@ -664,8 +664,12 @@ def write_shipped_keys(libs, out, per_project, projects):
     # digest of each SHIPPED front and unit (its build id and this checkout's and toolchain's paths read as fixed
     # words), written over the build's `code_sha256` / `front_code_sha256` (kept as "built_..."): the relocation
     # rewrites every library, so the digest a column compares must be of the relocated bytes, never the built ones
-    import built_bytes
-    shipped_code, pack_paths = {}, built_bytes.build_paths(None, ROOT)
+    # (lane w506, 2026-12-19; Andrew: one rule on every platform) what ships beside a shipped library as its
+    # `code_sha256` is its CONTENT IDENTITY (tools/ops/content_identity.py: the file's sha256 with the build id, or the
+    # Mach-O UUID and signature, read as zeros; nothing else left out): the word a column compares to decide that a
+    # unit is the library it already verified (tools/release_changed.py _same_bytes, built_bytes.same)
+    import content_identity
+    shipped_code = {}
     base = projects[0][0]
     for project, (role, files) in per_project.items():
         names = []
@@ -675,7 +679,7 @@ def write_shipped_keys(libs, out, per_project, projects):
             name = arc[len(LIBDIR) + 1:]
             shipped[name] = sha256_bytes(data)
             if LIB_RE.match(name) or UNIT_RE.match(name):
-                shipped_code[name] = built_bytes.code_digest(bytes(data), pack_paths)
+                shipped_code[name] = content_identity.identity(bytes(data))
             if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB)
                     or name.startswith("libMojolearnMath.") or name.endswith(".json")):
                 names.append(name)

@@ -20,10 +20,10 @@ Where each number is from, none of it an estimate:
                      F ..., built B` in the Linux build's results, `units: N reused, M compiled` in the Apple build's
                      builds.txt (a build that did not use the store counts every unit as compiled)
     fronts relinked, libraries changed
-                     the freeze manifests: each library's loaded digest (carry.loaded_digest) against the previous
-                     freeze's
+                     the freeze manifests: each library's content identity (carry.library_identity;
+                     tools/ops/content_identity.py) against the previous freeze's
     verify lanes     per column: 0 when the column is carried (THE CARRY, by its key); else the lanes of the units
-                     whose loaded digest changed (the verify index, release_changed.index_lanes); every lane when
+                     whose library content changed (the verify index, release_changed.index_lanes); every lane when
                      there is no earlier freeze to compare with
     fast checks      0 when the gate's fast table is in the evidence table or carried; else the programs whose key
                      moved (verdict_table.fast_programs_moved); every check when no program keys are kept
@@ -49,7 +49,7 @@ def shipped_inputs(changed):
 
 
 def changed_libraries(then, now):
-    """{platform: [library file]} whose loaded digest in NOW (a freeze manifest's "loaded") is not THEN's, or that
+    """{platform: [library file]} whose content identity in NOW (a freeze manifest's "content") is not THEN's, or that
     THEN does not hold."""
     out = {}
     for platform, files in sorted((now or {}).items()):
@@ -124,7 +124,7 @@ class Unchanged:
         """(source commit, freeze manifest) of the freeze before this one: the last set aside by a --refreeze that
         sealed a manifest; (None, {}) when there is none."""
         for f in reversed(self.state.get("freezes") or []):
-            if (f.get("freeze_manifest") or {}).get("loaded"):
+            if (f.get("freeze_manifest") or {}).get("content"):
                 return f.get("commit"), f["freeze_manifest"]
         return None, {}
 
@@ -176,11 +176,11 @@ class Unchanged:
         now_manifest = self.state.get("freeze_manifest") or {}
         if retooled and not then:
             then = now_manifest   # a --retool: the bytes are this freeze's own
-        moved = changed_libraries(then.get("loaded"), now_manifest.get("loaded")) if now_manifest.get("loaded") else None
+        moved = changed_libraries(then.get("content"), now_manifest.get("content")) if now_manifest.get("content") else None
         if moved is None:
             facts["relinked"], facts["relinked_from"] = None, "the candidate step writes the manifest"
-        elif not then.get("loaded"):
-            facts["relinked"] = sorted(f for files in now_manifest["loaded"].values() for f in files
+        elif not then.get("content"):
+            facts["relinked"] = sorted(f for files in now_manifest["content"].values() for f in files
                                        if unit_of(f) is None)
         else:
             facts["relinked"] = sorted(f for files in moved.values() for f in files if unit_of(f) is None)
@@ -206,7 +206,7 @@ class Unchanged:
                     facts["lanes"][c] = (0, why if entry else "the gate is done for this freeze")
                 else:
                     suffix = "_%s.so" % COLUMNS[c][1][len("mojolearn_core_"):]
-                    n, units = (every, sorted(index)) if moved is None or not then.get("loaded") else lanes_to_run(
+                    n, units = (every, sorted(index)) if moved is None or not then.get("content") else lanes_to_run(
                         all_moved, index, suffix)
                     facts["lanes"][c] = (n, "%s: the units %s" % (why, ", ".join(units[:8]) or "none"))
                     runs = True

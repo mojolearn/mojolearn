@@ -437,11 +437,11 @@ class Staging:
         paths = {p.name: str(p.relative_to(self.rel)) for p in assets if p.name in files}
         doc = dict(commit=self.commit, files=files, paths=paths,
                    libraries={platform: dict(self.library_files(platform)) for platform in ("linux", "macos")})
-        # (what each core library loads, carry.loaded_digest: what a verification is keyed by, and what
+        # (each core library's content identity, carry.library_identity: what a verification is bound to, and what
         # `--plan --expect-unchanged` compares with the freeze before, unchanged.py)
-        doc["loaded"] = {platform: dict(self.__dict__.get("_library_loaded", {}).get(platform, {}))
-                         for platform in ("linux", "macos")}
-        body = {k: v for k, v in doc.items() if k not in ("commit", "paths", "loaded")}
+        doc["content"] = {platform: dict(self.__dict__.get("_library_loaded", {}).get(platform, {}))
+                          for platform in ("linux", "macos")}
+        body = {k: v for k, v in doc.items() if k not in ("commit", "paths", "content")}
         doc["sha256"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         return doc
 

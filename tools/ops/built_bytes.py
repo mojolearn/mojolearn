@@ -200,9 +200,18 @@ def file_code_digest(path, paths=None) -> str:
         return NO_DIGEST
 
 
+#: the form of a library's CONTENT IDENTITY (tools/ops/content_identity.py FORM; lane w506, 2026-12-19): what ships
+#: beside a SHIPPED library as its code digest. A built library in a job's worktree keeps this file's own reading
+#: (DIGEST_FORM: its build's paths read as fixed words), because two jobs build one code under two paths; a shipped
+#: library holds no build path (the pack writes one fixed run path), so its identity needs no path reading.
+CONTENT_FORM = "c1"
+
+
 def usable(digest) -> bool:
-    """A digest of this reading (never NO_DIGEST, never another form's, never empty)."""
-    return isinstance(digest, str) and digest.startswith(DIGEST_FORM + ":") and len(digest) > len(DIGEST_FORM) + 1
+    """A digest of this reading, or a content identity (never NO_DIGEST, never another form's, never empty). Two
+    digests of different forms are never equal, so the two never meet in one comparison as a match."""
+    return isinstance(digest, str) and any(
+        digest.startswith(form + ":") and len(digest) > len(form) + 1 for form in (DIGEST_FORM, CONTENT_FORM))
 
 
 def same(a, b) -> bool:
