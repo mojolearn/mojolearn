@@ -149,20 +149,10 @@ The optional standalone artifact has a separate strict qualification gate: `tool
 filesystem containing no Python interpreter or packages, and retains the actual runtime archive plus complete logs and
 provenance.
 
-## Publish the docs and the site (docs.mojolearn.org, mojolearn.org)
+## The website is not part of a release (Andrew, 2026-12-19)
 
-After the macOS wheel is on PyPI, and only when Andrew says so, run the one command (on this Mac; nothing runs a
-model):
-
-```sh
-tools/publish_sites.sh --dry-run   # optional: everything except the deploy
-tools/publish_sites.sh
-```
-
-It builds from the latest origin/main of both repos in its own worktrees (your checkouts' state does not matter),
-documents the latest mojolearn on PyPI, regenerates measurements.json from the origin/main boards, builds both sites,
-deploys both with wrangler, and writes a build record (`/build.json` on each site: version, both commits, UTC time).
-Release facts are never hand-edited. Only the current release is published; older docs URLs are not kept.
+No release step builds, changes or deploys mojolearn.org or docs.mojolearn.org. The website has its own repository
+(`mojolearn/mojolearn.org`) and is published separately, by hand, only when Andrew says so.
 
 ## Where the release stands, a retry, and what the rest costs (lane w506)
 
@@ -216,7 +206,7 @@ and put back when something outside the tool rewrote the tree's copy.
 ## The end of a release on GitHub: `--tail` (lane w506, 2026-12-19)
 
 ```sh
-pixi run release <version> --publish pypi --tail [--crates] [--channels homebrew,julia,site]
+pixi run release <version> --publish pypi --tail [--crates] [--channels homebrew,julia]
 ```
 
 The Mac runs the release gate and seals the candidate, puts the release's state on a private draft release
@@ -226,6 +216,5 @@ the crates, the record (the evidence commit, the tags, the release made the late
 for. Each job first hashes every shipped file against the freeze manifest (`tools/ops/release_tail_restore.sh`). A
 rerun of the command reads the run; when a job fails, fix the cause and `gh run rerun <run> --failed`.
 
-Repository secrets, set once: `CARGO_REGISTRY_TOKEN` (the crates), `HOMEBREW_TAP_TOKEN` (push to the tap),
-`CLOUDFLARE_API_TOKEN` and the variable `MOJOLEARN_ORG_REPOSITORY` (the sites). A job whose secret is missing stops
+Repository secrets, set once: `CARGO_REGISTRY_TOKEN` (the crates), `HOMEBREW_TAP_TOKEN` (push to the tap). A job whose secret is missing stops
 with one line naming it. Without `--tail` the same steps run from the Mac as before.

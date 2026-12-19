@@ -3,7 +3,7 @@
 laptop? can that go in ci cd?"). tools/release_tool/; the command is tools/release_capi.py.
 
 After the admission, everything left is small and needs no Mac: PyPI, the published check, the crates, the evidence
-commit with the tags and main, the Homebrew tap, the Julia registration, the site. `--publish pypi --tail` makes this
+commit with the tags and main, the Homebrew tap, the Julia registration. `--publish pypi --tail` makes this
 Mac's publish step do only what needs its files (the release gate, the sealed candidate) and then hand the rest to
 .github/workflows/release-tail.yml in ONE dispatch. A rerun reads that run: owed while it works, FAILED naming the
 stage that stopped (rerun the failed jobs on GitHub: every stage resumes), and when it is green the stages' records
@@ -18,7 +18,7 @@ pinned by its sha256 in the dispatch. The wheels and archives are not in it: the
 candidate release and checks each against the freeze manifest (tools/ops/release_tail_restore.sh).
 
 Secrets (repository secrets, never printed, never an input): CARGO_REGISTRY_TOKEN for the crates, HOMEBREW_TAP_TOKEN
-for the tap, CLOUDFLARE_API_TOKEN for the site. A stage whose secret is not set stops with one line naming it.
+for the tap. A stage whose secret is not set stops with one line naming it.
 """
 
 from .base import *  # noqa: F401,F403

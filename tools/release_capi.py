@@ -10,7 +10,7 @@
                                                   failed): what is carried stays carried, nothing is re-frozen
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
     pixi run release 0.9.2 --publish pypi --crates   ... and the Rust crates on crates.io (cargo finds its credential)
-    pixi run release 0.9.2 --publish pypi --tail [--crates] [--channels homebrew,julia,site]
+    pixi run release 0.9.2 --publish pypi --tail [--crates] [--channels homebrew,julia]
                                                   after the gate and the sealed candidate, the rest runs on GitHub
                                                   (release-tail.yml, one dispatch); a rerun reads it
     pixi run release 0.9.2 --retool               the checks move to HEAD, the frozen bytes stay: for a commit that
