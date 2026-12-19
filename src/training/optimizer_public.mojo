@@ -460,8 +460,7 @@ def _open_slot(ctx: DeviceContext, plan: DevicePlan, req: PublicStep, device_par
     the microbatch accumulate (`parallel_accumulate_host`) over the devices,
     never the parameters, which are on the slot's one device. The step is the
     same elementwise kernel on the same folded gradient, so the bits are the
-    one-device bits. Before, an optimizer count of 2 opened a host slot and
-    every device-resident call was refused."""
+    one-device bits."""
     if req.handle >= 0:
         return opt_pool_handle(req.handle, 0)
     var device = req.resident_wanted != 0 and (device_params or resident_wanted_by_build(plan))
