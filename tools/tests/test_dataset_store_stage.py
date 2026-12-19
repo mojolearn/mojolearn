@@ -256,7 +256,12 @@ def test_the_release_keys_are_every_file_of_the_two_tables_and_each_is_pinned():
     (["native_checks_gpu_job.sh", "NC_FILTER=%"], True),
     (["native_checks_gpu_job.sh", "NC_KEYS_ONLY=1"], False),
     (["release_core_columns.py"], True),
+    (["capi_gpu_gate_job.sh"], True),   # (lane w507) the gate alone runs the device column's checks
     (["capi_build_job.sh", "CAPI_SHA=abc"], False),
+    # (lane w507, 2026-12-19) a filter quoted on the command line still matches the release checks
+    (["MOJOLEARN_RESULTS_DIR=/r NC_FILTER='release_%' bash tools/ops/native_checks_gpu_job.sh"], True),
+    (["MOJOLEARN_RESULTS_DIR=/r NC_FILTER=\"release_hf%\" bash tools/ops/native_checks_gpu_job.sh"], True),
+    (["MOJOLEARN_RESULTS_DIR=/r NC_FILTER='spectral_%' bash tools/ops/native_checks_gpu_job.sh"], False),
     # tools/do_amd_steward.sh run: the whole command as one word
     (["MOJOLEARN_RESULTS_DIR=/r NC_FILTER=release_pretrained_check bash tools/ops/native_checks_gpu_job.sh"], True),
     (["MOJOLEARN_RESULTS_DIR=/r bash tools/ops/" "other_job.sh"], False),

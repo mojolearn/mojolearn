@@ -106,7 +106,9 @@ SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 RES=${MOJOLEARN_RESULTS_DIR:?native_checks_gpu_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 mkdir -p "$RES" && RES="$(cd "$RES" && pwd)"
 mkdir -p "$RES/results" "$RES/logs" "$RES/time"
-TREE=${NC_TREE:-/root/mojolearn-measure}
+# THE TREE IS THIS SCRIPT'S OWN (lane w507, 2026-12-19: the 0.9.1 device job defaulted to /root/mojolearn-measure and
+# ran another lane's tree): NC_TREE names another one only on purpose
+TREE=${NC_TREE:-$(cd "$(dirname "$SELF")/../.." && pwd)}
 cd "$TREE" || { echo "no tree $TREE"; exit 2; }
 # fixture cases are tracked as one archive each (tools/fixture_packs.py): recreate their directories
 [ -f tools/fixture_packs.py ] && python3 tools/fixture_packs.py unpack > /dev/null
@@ -198,6 +200,17 @@ $PY tools/ops/embed_framework_tables.py < /dev/null >> "$RES/logs/generated-sour
 # the column (the library target), the library the front programs and linked checks open (its directory and front)
 read -r COLUMN LIBDIR LIBFRONT < <(bash tools/ops/native_testsuite.sh lib gpu)
 [ -n "${COLUMN:-}" ] || { say "no device column (tools/ops/native_testsuite.sh lib gpu)"; exit 2; }
+# A GIVEN LIBRARY IS THERE BEFORE ANYTHING IS KEYED OR BUILT (lane w507, 2026-12-19: the 0.9.1 device job's linked
+# checks found no library in the tree's build/capi and each became a red row): a job that names the candidate's library
+# (NC_TS_LIB_COMMIT) must name its directory, and a job that builds none (NC_LINK_BUILD_LIB=0) must find it there
+if [ -n "${NC_TS_LIB_COMMIT:-}" ] && [ -z "${MOJOLEARN_LIB_DIR:-}" ]; then
+    say "NC_TS_LIB_COMMIT=${NC_TS_LIB_COMMIT:0:12} names the candidate's library but MOJOLEARN_LIB_DIR names no directory (the tree's build/capi is not the candidate's)"
+    exit 2
+fi
+if [ "$NC_LINK_BUILD_LIB" = 0 ] && [ ! -f "${LIBDIR:-}/${LIBFRONT:-}" ]; then
+    say "no ${LIBFRONT:-library} in ${LIBDIR:-?} (MOJOLEARN_LIB_DIR) and NC_LINK_BUILD_LIB=0 builds none: every linked check would be red"
+    exit 2
+fi
 [ "${NC_MODE:-identical}" != fast ] || COLUMN=${COLUMN}_fast
 gpu_probe() {  # "<GPU model>|<driver>" of this machine's device: nvidia-smi, rocm-smi, or system_profiler on macOS
     local m="" d=""

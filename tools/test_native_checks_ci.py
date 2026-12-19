@@ -427,6 +427,35 @@ def test_gpu_job_uses_every_core_unless_memory_says_fewer(tmp_path):
     assert 'busy_sampler "$RES/busy_cores_build.txt"' in text and "BUSY build:" in text
 
 
+def test_gpu_job_runs_its_own_tree_and_refuses_a_missing_given_library(tmp_path):
+    """Lane w507 (two first-run failures of 2026-12-19): the device job defaulted to /root/mojolearn-measure (another
+    lane's tree), and its linked checks found no library in the tree's build/capi (each a red row). Now the tree is the
+    script's own unless NC_TREE names one, and a job that names the candidate's library (NC_TS_LIB_COMMIT) without its
+    directory, or builds none (NC_LINK_BUILD_LIB=0) where none is, stops at setup with words (exit 2)."""
+    import subprocess
+    text = (ROOT / "tools/ops/native_checks_gpu_job.sh").read_text()
+    assert "/root/mojolearn-measure" not in text.split("TREE=${NC_TREE", 1)[1].split("\n", 1)[0]
+    assert 'TREE=${NC_TREE:-$(cd "$(dirname "$SELF")/../.." && pwd)}' in text
+    block = text[text.index("# A GIVEN LIBRARY IS THERE"):text.index('[ "${NC_MODE:-identical}" != fast ] || COLUMN=')]
+    lib = tmp_path / "lib"
+    lib.mkdir()
+
+    def run(env):
+        script = "say() { echo \"$*\"; }\n" + block + "echo setup-ok\n"
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30,
+                              env=dict({"PATH": "/usr/bin:/bin"}, **env))
+    r = run({"NC_TS_LIB_COMMIT": "a" * 40, "NC_LINK_BUILD_LIB": "0", "LIBDIR": str(lib), "LIBFRONT": "libx.so"})
+    assert r.returncode == 2 and "MOJOLEARN_LIB_DIR names no directory" in r.stdout
+    r = run({"MOJOLEARN_LIB_DIR": str(lib), "NC_LINK_BUILD_LIB": "0", "LIBDIR": str(lib), "LIBFRONT": "libx.so"})
+    assert r.returncode == 2 and "NC_LINK_BUILD_LIB=0 builds none" in r.stdout
+    (lib / "libx.so").write_text("")
+    r = run({"MOJOLEARN_LIB_DIR": str(lib), "NC_TS_LIB_COMMIT": "a" * 40, "NC_LINK_BUILD_LIB": "0",
+             "LIBDIR": str(lib), "LIBFRONT": "libx.so"})
+    assert r.returncode == 0 and "setup-ok" in r.stdout
+    r = run({"NC_LINK_BUILD_LIB": "1", "LIBDIR": str(lib / "absent"), "LIBFRONT": "libx.so"})
+    assert r.returncode == 0 and "setup-ok" in r.stdout          # builds it: nothing to refuse
+
+
 def test_gpu_job_keeps_results_not_binaries():
     # 2026-11-21: the nvc-measure job persisted a 144 MB bin/run_gpu to R2. The binaries are built outside the results
     # dir (box_persist_run.sh tars only $RES); since lane ts-build they are the TestSuite group programs
