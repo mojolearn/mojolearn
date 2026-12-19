@@ -618,6 +618,10 @@ def u_distribution(ctx, log):
     if not wheels:
         raise NotHere("no built wheels of %s to read (build-linux, build-macos)" % ctx.version)
     rows = CH.artifact_rows(wheels, ctx.version, CH.crate_bytes(ROOT))
+    # (CRAN refuses a Description that opens with the package name: read here, long before the CRAN form)
+    bad = CH.cran_description_problem(ROOT)
+    rows.append(("r", "CRAN's rule for the Description field's opening (r/mojolearn/DESCRIPTION)",
+                 CH.RED if bad else CH.GREEN, bad or "it does not open with the package name"))
     with open(log, "a") as fh:
         for channel, what, state, evidence in rows:
             fh.write("%-9s %-6s %s: %s\n" % (channel, state, what, evidence))

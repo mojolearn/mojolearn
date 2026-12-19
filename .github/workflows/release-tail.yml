@@ -13,7 +13,8 @@
 #   crates      (input crates) mojolearn-sys then mojolearn on crates.io            secret CARGO_REGISTRY_TOKEN
 #   record      the evidence commit on the freeze branch, the tags v<version> and go/mojolearn/v<version> on the
 #               records commit (the frozen commit plus the R and Julia records of the sealed archives), the GitHub
-#               release made the latest, main fast-forwarded to the evidence commit
+#               release v<version> made, the latest, with the MATLAB toolbox attached (File Exchange lists only
+#               releases whose tag is a version), main fast-forwarded to the evidence commit
 #   homebrew    (channels: homebrew) the formula to mojolearn/homebrew-tap, tagged  secret HOMEBREW_TAP_TOKEN
 #   julia_install, julia   (channels: julia) Pkg.add from the tag and Pkg.test on Linux and macOS, then the
 #               Registrator comment on the tag's commit

@@ -1537,19 +1537,34 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     r.record_and_tag = lambda: calls.append("tags") or "recorded"
     results = iter([1, 0])
 
-    def edit(cmd, *args, **kwargs):
-        assert cmd[:4] == ["gh", "release", "edit", r.candidate_tag]
+    # (lane w506, 2026-12-19) THE RELEASE ON THE VERSION TAG: MATLAB's File Exchange lists only GitHub releases whose
+    # tag is a version, so the record step makes the release v<version>, the latest, with the candidate's toolbox
+    # attached (version_release); the sealed candidate release is left as it is
+    def gh(cmd, *args, **kwargs):
+        cmd = [str(c) for c in cmd]
+        if cmd[:3] == ["gh", "release", "view"]:
+            assert cmd[3] == "v" + r.version
+            return 1                                       # not there yet
+        if cmd[:3] == ["gh", "release", "download"]:
+            assert cmd[3] == r.candidate_tag and "*.mltbx" in cmd
+            folder = Path(cmd[cmd.index("--dir") + 1])
+            (folder / ("mojolearn-%s.mltbx" % r.version)).write_bytes(b"toolbox")
+            return 0
+        assert cmd[:4] == ["gh", "release", "create", "v" + r.version] and "--latest" in cmd and "--verify-tag" in cmd
+        assert cmd[-1].endswith("mojolearn-%s.mltbx" % r.version)
         calls.append("promotion")
         return next(results)
 
-    monkeypatch.setattr(RC, "run", edit)
+    monkeypatch.setattr(RC, "run", gh)
     with pytest.raises(RC.Failed, match="retry the record step"):
         r.step_record()
     resumed = RC.Release(r.args)
     resumed.record_and_tag = lambda: pytest.fail("already tagged")
     # (lane w505) main is moved last, by its own method (its own test below): never a real push from a test
     resumed.move_main = lambda: calls.append("main") or "main moved"
-    assert resumed.step_record() == "recorded; main moved"
+    line = resumed.step_record()
+    assert line == "recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, the latest; main moved" % (
+        r.version, r.version)
     assert calls == ["tags", "promotion", "promotion", "main"]
 
 

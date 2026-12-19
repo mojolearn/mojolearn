@@ -541,6 +541,62 @@ unit_cpp() {
     echo "INSTALL_CHECK cpp package $found, library $(sed -n 's/^MOJOLEARN_LIB_CHOSEN:INTERNAL=//p' "$W/cpp/build/CMakeCache.txt")"
     cd "$W/cpp" && "${clean[@]}" "$W/cpp/build/install_check"
 }
+# julia_assets_are_local <Artifacts.toml>: 0 when every `url = "https://github.com/<owner>/<repo>/releases/download/
+# <tag>/<file>"` of the file is an asset whose digest, as GitHub's API states it (`sha256:<hex>`), is the sha256 of
+# $NATIVE/<file> on this machine. One line per asset. Anything else (no gh, no digest, another host, a file that is
+# not here, other bytes) is said and returns 1: the caller then lets Pkg download. Serial by nature: a few small API
+# answers, and each local archive hashed once.
+julia_assets_are_local() {
+    local file=$1 url rest repo tag name want have n=0
+    command -v gh > /dev/null 2>&1 || { echo "INSTALL_CHECK julia: no gh on this machine to read the assets' digests"; return 1; }
+    while IFS= read -r url; do
+        case "$url" in https://github.com/*/releases/download/*/*) ;; *)
+            echo "INSTALL_CHECK julia: $url is not a GitHub release asset"; return 1 ;; esac
+        rest=${url#https://github.com/}
+        repo=${rest%%/releases/download/*}
+        rest=${rest#*/releases/download/}
+        tag=${rest%%/*}
+        name=${rest#*/}
+        [ -f "$NATIVE/$name" ] || { echo "INSTALL_CHECK julia: $name is not in $NATIVE"; return 1; }
+        want=$(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"$name\") | .digest" 2> /dev/null) \
+            || { echo "INSTALL_CHECK julia: GitHub did not answer for $tag"; return 1; }
+        have="sha256:$( { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$NATIVE/$name"; else shasum -a 256 "$NATIVE/$name"; fi; } | cut -d' ' -f1)"
+        [ -n "$want" ] && [ "$want" = "$have" ] \
+            || { echo "INSTALL_CHECK julia: the published $name is ${want:-without a digest}, the archive here is $have"; return 1; }
+        echo "INSTALL_CHECK julia: the published $name is the archive here ($have, GitHub's digest of the asset)"
+        n=$((n + 1))
+    done < <(sed -n 's/^[[:space:]]*url[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$file")
+    [ "$n" -gt 0 ] || { echo "INSTALL_CHECK julia: $file names no address"; return 1; }
+}
+
+# julia_local_urls <Artifacts.toml>: every GitHub release address of the file rewritten to file://$NATIVE/<file>, in
+# place (the package's copy only; the hashes on the lines beside it are untouched, and Pkg checks them).
+julia_local_urls() {
+    local file=$1 line name
+    : > "$file.local"
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            *url*=*'"https://github.com/'*'/releases/download/'*)
+                name=${line##*/}; name=${name%\"*}
+                printf '%s\n' "${line%%\"*}\"file://$NATIVE/$name\"" >> "$file.local" ;;
+            *) printf '%s\n' "$line" >> "$file.local" ;;
+        esac
+    done < "$file"
+    mv "$file.local" "$file"
+    echo "INSTALL_CHECK julia: the package is installed from the archives here (the published addresses were proven above)"
+}
+
+# julia_download_seconds: the julia unit's deadline. THE DEADLINE COUNTS WORK, NOT WAITING ON A DOWNLOAD (lane w506):
+# with INSTALL_JULIA_ARTIFACTS=committed the unit may download the General registry and, when the archives are not
+# proven local, the release's archives; it then gets INSTALL_TIMEOUT_DOWNLOAD (default four times INSTALL_TIMEOUT).
+julia_download_seconds() {
+    if [ "${INSTALL_JULIA_ARTIFACTS:-generated}" = committed ]; then
+        echo "${INSTALL_TIMEOUT_DOWNLOAD:-$((TIMEOUT * 4))}"
+    else
+        echo "$TIMEOUT"
+    fi
+}
+
 unit_julia() {
     # THE PACKAGE AS GENERAL WILL INSTALL IT (docs/release/JULIA.md): the commit's julia/Mojolearn.jl alone, as a git
     # package of its own (Pkg.add, as from the registry: installed read-only into the depot, never developed in place),
@@ -576,6 +632,21 @@ unit_julia() {
         [ -f "$committed" ] || { echo "INSTALL_CHECK error: this commit has no julia/Mojolearn.jl/Artifacts.toml"; return 1; }
         julia --startup-file=no -t auto "$TREE/tools/ops/julia_artifacts.jl" --native "$NATIVE" --url-base "file://$NATIVE" \
             --platforms "$BREW_PLATFORM" --out "$J/generated-Artifacts.toml" --against "$committed" || return 1
+        # THE ARCHIVE THAT IS ALREADY HERE (lane w506, 2026-12-19: on a slow line the 278 MB archive did not arrive
+        # within the deadline, and the check of 0.9.1 was stopped while it waited on a download). The committed file
+        # was just proven to name exactly the archives of $NATIVE (--against: the same sha256 and tree hash). When
+        # GitHub's own digest of each published asset the file names is that same sha256, the published address serves
+        # the bytes that are here: the package is then installed from the local archives (file:// in the package's
+        # COPY of Artifacts.toml, hashes untouched; Pkg still checks sha256 and tree hash) and nothing large is
+        # downloaded. An asset GitHub gives no digest for, or another digest, or no gh: the addresses stay as
+        # committed and Pkg downloads them (julia_download_seconds gives that its own, longer deadline).
+        if julia_assets_are_local "$pkg/Artifacts.toml" > "$J/published-assets.log" 2>&1; then
+            cat "$J/published-assets.log"
+            julia_local_urls "$pkg/Artifacts.toml" || return 1
+        else
+            cat "$J/published-assets.log"
+            echo "INSTALL_CHECK julia: the archives are downloaded from their published addresses"
+        fi
     fi
     if grep -n -E '^[[:space:]]*(git-tree-sha1|sha256|url)[[:space:]]*=[[:space:]]*""' "$pkg/Artifacts.toml"; then
         echo "INSTALL_CHECK error: an empty hash or URL in Artifacts.toml (the lines above)"; return 1
@@ -856,7 +927,7 @@ rm -f "$RES/rc/$BOUND_ROW" "$RES/detail/$BOUND_ROW"
 JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
 export -f need from homebrew_prefix_lock unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean \
-    unit_mojo unit_brew
+    unit_mojo unit_brew julia_assets_are_local julia_local_urls
 export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE NATIVE_VENDOR BREW_PLATFORM GO_DEFAULT_DIR \
     HOMEBREW_PREFIX_LOCK
 pids=()
@@ -878,7 +949,10 @@ for u in "${US[@]}"; do
     (
         s=$(date +%s)
         # GNU timeout leads a new process group and stops the whole of it at the deadline (deadline above)
-        deadline "$TIMEOUT" bash -c "unit_$u" < /dev/null
+        # (the julia unit's deadline counts work, not waiting on a download: julia_download_seconds)
+        secs=$TIMEOUT
+        [ "$u" != julia ] || secs=$(julia_download_seconds)
+        deadline "$secs" bash -c "unit_$u" < /dev/null
         echo $? > "$RES/rc/$u$SUF"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$u$SUF"
     ) > "$RES/logs/$u$SUF.log" 2>&1 &

@@ -263,8 +263,23 @@ pixi run release <version> --plan --expect-unchanged    # exit 0 only when every
 It prints, with where each number is from: shipped inputs changed (git), units compiled on Linux and on the Mac (the
 builds' own summary lines), fronts relinked (the manifests' loaded digests), verify lanes on cpu, cuda, ptx, hip and
 metal, fast checks, device checks, box jobs, files uploaded. Exit 1 names the part that is not zero; exit 2 names a
-count that is not known yet and the step that gives it. Evidence is keyed by what a library loads
-(`tools/release_tool/carry.py` `loaded_digest`), so a repack that changes no loaded byte asks for no verification.
+count that is not known yet and the step that gives it.
+
+## What ships, and what a verification is bound to (one rule on every platform)
+
+- **What ships** is each shipped file's whole sha256: the freeze manifest, the seal, every upload, the re-hash at
+  admit and at publish.
+- **What a verification is bound to** is the library's content identity (`tools/ops/content_identity.py`): the sha256
+  of the library file with a short listed set of identifier-only fields read as zeros, and everything else in it
+  (code, data, symbols, load commands, run paths, dependencies). The list, with a written proof for each field: on
+  Linux the build id note's payload; on macOS `LC_UUID`'s 16 bytes and the code signature blob. Nothing else. A file
+  the reader does not fully understand keeps every byte.
+- So a relink, a re-sign or a repack that changes only an identifier asks for no verification, on any platform; one
+  other byte is another identity and its lanes run. `--plan` and `--status` say "same library content" or
+  "libraries whose content changed". Beside it the build still keeps one stored library per build key and the pack
+  writes one run path, so in normal use even the whole-file sha256 does not move.
+- The record step makes the GitHub release on the tag `v<version>`, the latest, with the MATLAB toolbox attached
+  (File Exchange lists only releases whose tag is a version); the sealed candidate release keeps every other file.
 
 ## The end of a release on GitHub: `--tail` (lane w506, 2026-12-19)
 

@@ -95,6 +95,27 @@ def artifact_rows(wheels, version, crates_bytes=None, opener=None, sizes=None):
     return rows
 
 
+def cran_description_problem(root):
+    """"" when r/mojolearn/DESCRIPTION's Description field may be sent to CRAN as it opens, else what CRAN refuses
+    (2026-12-19, CRAN's check: "The Description field should not start with the package name"). The text is read,
+    never changed here: its wording is Andrew's."""
+    path = Path(root) / "r" / "mojolearn" / "DESCRIPTION"
+    try:
+        text = path.read_text()
+    except OSError as e:
+        return "r/mojolearn/DESCRIPTION cannot be read (%s)" % e
+    package = re.search(r"^Package:\s*(\S+)", text, re.M)
+    field = re.search(r"^Description:\s*((?:.*\n?)(?:[ \t]+.*\n?)*)", text, re.M)
+    if not package or not field:
+        return "r/mojolearn/DESCRIPTION has no Package or no Description field"
+    opening = re.sub(r"^[\s'\"`]+", "", " ".join(field.group(1).split()))
+    name = package.group(1)
+    if re.match(r"(?:the\s+)?%s\b" % re.escape(name), opening, re.I) or re.match(r"this package\b", opening, re.I):
+        return ("the Description field opens with the package name or \"This package\" (%r): CRAN refuses that. The "
+                "wording is Andrew's to choose" % opening[:60])
+    return ""
+
+
 def crate_bytes(root, commit="HEAD"):
     """{crate: the bytes of its tracked files at COMMIT}: an upper bound of the packed .crate (cargo packs the
     tracked files of the crate's directory and compresses them). rust/<crate>/ in the repository."""
@@ -155,7 +176,10 @@ class Channels:
         byte of the verified artifacts is in it or built from it. It is pushed to release/<version>-records, and the
         record step puts the tags v<version> and go/mojolearn/v<version> ON it and the evidence commit on top of it,
         so one ref, the tag, carries the records for every consumer: R-universe's `branch`, the Julia Registrator's
-        commit, the CRAN tarball. Made in its own worktree (the frozen tree stays at the checks commit, with its
+        commit, the CRAN tarball. THE ONE REF IS THE TAG v<version> (it cannot move, and it is on this commit); the
+        tail's R-universe and Julia jobs both name it and nothing else. The branch release/<version>-records-<commit10>
+        only holds the commit until the tag exists (for 0.9.1, made by hand, the ref was the branch
+        release/0.9.1-records). Made in its own worktree (the frozen tree stays at the checks commit, with its
         evidence table). Returns the commit; a commit already made for this candidate is returned as it is."""
         have = self.state.get("records") or {}
         if have.get("candidate") == self.candidate_tag and have.get("commit"):
@@ -351,6 +375,18 @@ class Channels:
         rows.append(("archives", "the linked languages on each GPU (go, rust, cpp, mojo take the GPU library)",
                      RED if linked else GREEN, "; ".join(linked[:4]) or table))
         rows += artifact_rows(self.wheels(), self.version, crate_bytes(ROOT, self.commit), opener)
+        bad = cran_description_problem(self.repo)
+        rows.append(("r", "CRAN's rule for the Description field's opening (r/mojolearn/DESCRIPTION)",
+                     RED if bad else GREEN, bad or "it does not open with the package name"))
+        # THE RELEASE ON THE VERSION TAG (publication.version_release): MATLAB's File Exchange lists only GitHub
+        # releases whose tag is a version, so the toolbox must be a file of the release v<version>
+        try:
+            toolbox, why = [p.name for p in self.toolbox_assets() if p.suffix == ".mltbx"], ""
+        except (Failed, OSError, KeyError, ValueError, subprocess.CalledProcessError) as e:
+            toolbox, why = [], str(e)[:200]
+        rows.append(("matlab", "the toolbox file for the GitHub release on the tag v%s (File Exchange reads version "
+                     "tags only)" % self.version, GREEN if toolbox else RED,
+                     ", ".join(toolbox) or why or "the toolbox step left no .mltbx to attach"))
         workflow = (ROOT / ".github" / "workflows" / "release-provenance.yml").read_text()
         ordered = "needs: [candidate, imports]" in workflow
         rows.append(("pypi", "the import jobs run before the first upload", GREEN if ordered else RED,

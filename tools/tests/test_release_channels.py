@@ -274,6 +274,38 @@ def test_the_records_commit_is_one_ref_for_r_and_julia_and_the_tags_go_on_it(tmp
     assert "mojolearn/mojolearn.r-universe.dev" in tail and 'mine[0]["branch"] = tag' in tail
 
 
+def test_cran_refuses_a_description_that_opens_with_the_package_name(tmp_path):
+    """2026-12-19, CRAN's check of the R package: "The Description field should not start with the package name". A
+    readiness row reads the field; the wording itself is Andrew's and is never changed by a tool."""
+    def description(opening):
+        d = tmp_path / "r" / "mojolearn"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "DESCRIPTION").write_text("Package: mojolearn\nType: Package\nTitle: A Title\nDescription: %s\n"
+                                       "    and a second line.\nLicense: Apache License (>= 2)\n" % opening)
+        return CH.cran_description_problem(tmp_path)
+    assert description("By default, 'Mojolearn' produces bitwise-identical results") == ""
+    assert "opens with the package name" in description("Mojolearn natively supports R")
+    assert "opens with the package name" in description("'mojolearn' is a library")
+    assert "opens with the package name" in description("The Mojolearn package fits models")
+    assert "This package" in description("This package fits models")
+    assert CH.cran_description_problem(ROOT) == ""                  # the R package as it stands in this checkout
+    assert "cannot be read" in CH.cran_description_problem(tmp_path / "nowhere")
+
+
+def test_the_install_checks_use_an_archive_that_is_already_here_and_a_cache_the_user_owns():
+    """2026-12-19, on the Mac: the Julia check ended at `mkdir /root` (the toolchain cache's default), and on a slow
+    line its deadline ran out while it waited for a 278 MB archive that was already on the machine."""
+    checks = (ROOT / "tools" / "ops" / "install_checks.sh").read_text()
+    assert "julia_assets_are_local" in checks and "julia_local_urls" in checks
+    assert 'select(.name == \\"$name\\") | .digest' in checks       # GitHub's own digest of the published asset
+    assert '[ "$u" != julia ] || secs=$(julia_download_seconds)' in checks
+    assert "unit_mojo unit_brew julia_assets_are_local julia_local_urls" in checks
+    cache = (ROOT / "tools" / "ops" / "adapter_toolchains.sh").read_text()
+    assert "$HOME/Library/Caches/mojolearn-toolchains" in cache and '[ "$(id -u)" = 0 ]' in cache
+    source = RC.source()
+    assert '"gh", "release", "create", tag, "--repo", REPO, "--verify-tag", "--latest"' in source
+
+
 def test_the_published_check_waits_for_the_index_to_list_a_file():
     """2026-12-19: the check ran seconds after the upload and read "sha256 None" for a package PyPI had not listed."""
     text = (ROOT / "tools" / "ops" / "capi_wheel.py").read_text()

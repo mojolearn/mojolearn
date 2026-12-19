@@ -24,7 +24,15 @@
 #   env AT_TOOLCHAINS (default /root/.cache/mojolearn-toolchains), AT_GO_VERSION (1.23.4), AT_JULIA_VERSION (1.11.2),
 #       AT_RUST_VERSION (1.83.0: rust/Cargo.toml rust-version is 1.77, the floor; this is the version tested)
 at_toolchains_env() {
-    TC=${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}
+    # (lane w506, 2026-12-19: off Linux there is no /root to write: the Julia install check ended at `mkdir /root` on
+    # the Mac) the box's cache as before on Linux as root; anywhere else the user's own cache directory
+    if [ "$(uname -s)" = Linux ] && [ "$(id -u)" = 0 ]; then
+        TC=${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}
+    elif [ "$(uname -s)" = Darwin ]; then
+        TC=${AT_TOOLCHAINS:-$HOME/Library/Caches/mojolearn-toolchains}
+    else
+        TC=${AT_TOOLCHAINS:-${XDG_CACHE_HOME:-$HOME/.cache}/mojolearn-toolchains}
+    fi
     GO_VERSION=${AT_GO_VERSION:-1.23.4}
     JULIA_VERSION=${AT_JULIA_VERSION:-1.11.2}
     RUST_VERSION=${AT_RUST_VERSION:-1.83.0}

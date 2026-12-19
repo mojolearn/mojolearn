@@ -369,12 +369,38 @@ class Publication:
                            evidence=self.repo_git("rev-parse", "HEAD"))
             self.state["tags_pushed"] = receipt
             self.save()
-        rc = run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
-                  "--title", "Mojolearn %s" % self.version], self.rel / "logs" / "release-final.log", check=False)
+        released = self.version_release()
+        return "%s; %s; %s" % (receipt["summary"], released, self.move_main())
+
+    def version_release(self):
+        """THE GITHUB RELEASE ON THE VERSION TAG (lane w506, 2026-12-19): the release `v<version>`, the latest, with the
+        MATLAB toolbox attached. MATLAB's File Exchange lists only GitHub releases whose tag is a version: with 0.9.1
+        under release-candidate-0.9.1-<commit> it went on showing "Latest release: v0.8.8". The toolbox file is the
+        sealed candidate's own (downloaded from it; the candidate stays as it is, sealed, with every other file: the
+        wheels, the archives the other channels' addresses name, the formula, the evidence). Made once: a release
+        that is there is left as it is. FAILS (infrastructure: retry the record step) when GitHub refuses."""
+        tag = "v" + self.version
+        log = self.rel / "logs" / "release-final.log"
+        if run(["gh", "release", "view", tag, "--repo", REPO], log, check=False) == 0:
+            return "the release %s is on GitHub" % tag
+        folder = self.rel / "version-release"
+        folder.mkdir(parents=True, exist_ok=True)
+        run(["gh", "release", "download", self.candidate_tag, "--repo", REPO, "--pattern", "*.mltbx", "--dir", folder,
+             "--clobber"], self.rel / "logs" / "release-final-download.log", check=False)
+        files = sorted(folder.glob("*.mltbx"))
+        if not files:
+            raise Failed("tags pushed; the candidate %s holds no .mltbx for the release %s (the toolbox step). See "
+                         "release-final-download.log and retry the record step" % (self.candidate_tag, tag),
+                         kind="infrastructure")
+        rc = run(["gh", "release", "create", tag, "--repo", REPO, "--verify-tag", "--latest",
+                  "--title", "Mojolearn %s" % self.version, "--notes",
+                  "Mojolearn %s. The MATLAB toolbox is attached here. The Python wheels, the native archives, the "
+                  "Homebrew formula and the release's evidence are the files of %s, sealed." % (
+                      self.version, self.candidate_tag), *files], log, check=False)
         if rc:
             raise Failed("tags pushed, but GitHub promotion failed. See release-final.log and retry the record step",
                          kind="infrastructure")
-        return "%s; %s" % (receipt["summary"], self.move_main())
+        return "the release %s is on GitHub with %s, the latest" % (tag, ", ".join(p.name for p in files))
 
     def move_main(self):
         """MAIN MOVES HERE AND NOWHERE ELSE IN THIS TOOL (lane w505; AGENTS.md "Main moves only to a commit whose CPU
