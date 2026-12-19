@@ -277,8 +277,9 @@ def device_plan_logical() -> Int:
 
 
 def device_plan_logical_set(ranks: Int) raises:
-    """Set (ranks >= 2) or clear (0) the calling thread's logical rank count. Refused while another thread holds it:
-    the verify runs its multi-driver variants one at a time on its own thread."""
+    """Set (ranks >= 2) or clear (0) the calling thread's logical rank count. While another thread holds it (two
+    verify pool tasks each at a multi-driver variant) this waits for it, yielding the CPU between tries: the variants
+    run one at a time."""
     var slot = _LOGICAL_RANKS.get_or_create_ptr()
     var owner = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].owner.unsafe_ptr())
     var me = _thread_id()
@@ -287,11 +288,14 @@ def device_plan_logical_set(ranks: Int) raises:
             slot[].ranks[0] = Int64(0)
             Atomic.store[ordering=Ordering.RELEASE](owner, Int64(0))
         return
-    var expected = Int64(0)
-    if not Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.RELAXED](
-            owner, expected, me):
-        if expected != me:
-            raise Error("RuntimeError: the multi-driver check's logical ranks are held by another thread")
+    while True:  # driver-loop: wait for the word (one multi-driver variant at a time)
+        var expected = Int64(0)
+        if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.RELAXED](
+                owner, expected, me):
+            break
+        if expected == me:
+            break
+        _ = external_call["sched_yield", Int32]()
     slot[].ranks[0] = Int64(ranks)
 
 
