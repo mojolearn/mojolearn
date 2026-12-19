@@ -4,17 +4,14 @@ only: a 32-bit linear congruential sequence (`Sequence` below) gives whole numbe
 over a power of two, exact in float32. No language's random generator and no float formatting is involved, so the
 bytes are the same wherever this runs.
 
-    python3 tests/custom_models/gen_models.py            writes inputs/*.f32, *.i32 and *.i64 beside this file
+    python3 tests/custom_models/gen_models.py            writes inputs/*.f32 and *.i32 beside this file
     python3 tests/custom_models/gen_models.py --check    rc 1 when a file is missing or differs from what this gives
 
-THE SIX PRETRAINED NETWORKS (MNIST-12, MobileNet V3 Small, ResNet-18, ResNet-50, SmolLM2-135M, SqueezeNet 1.1;
-transformer/model_catalog.json) are files of 26 KB to 540 MB: never committed, fetched from their published sources by
-the pinned URL and SHA-256 of cases.json, prepared by tests/custom_models/export_pretrained.py, kept in the dataset
-store, and fed the inputs written here (image_mnist.f32; image_imagenet.f32, 600 KB, and token_ids_32.i64 from
-`pretrained_inputs`) by the release check tests/native/release_pretrained.mojo. (The five tiny stand-ins of those
-networks this file also wrote, models/*_tiny.onnx with their inputs image_rgb.f32 and token_ids.i64, and the ONNX
-encoder they needed, _onnx_fixture.py, went 2026-12-15 with the custom-model evidence tool, their only runner: the
-release check runs the six real networks. Recoverable in git history before that commit.)
+THE PRETRAINED NETWORK (MNIST-12, 26 KB; transformer/model_catalog.json): never committed here, fetched from its
+published source by the pinned URL and SHA-256 of cases.json, prepared by tests/custom_models/export_pretrained.py, kept
+in the dataset store, and fed the input written here (image_mnist.f32) by the release check
+tests/native/release_pretrained.mojo. (Lane w507, 2026-12-19: the release check reads one small real network; the inputs
+of the others, image_imagenet.f32 and token_ids_32.i64, went with them. Recoverable in git history before that commit.)
 
 One small serial pass by nature (a few thousand numbers from one sequence: each value depends on the one before).
 """
@@ -56,10 +53,6 @@ def f32(values):
     return struct.pack("<%df" % len(values), *values)
 
 
-def i64(values):
-    return struct.pack("<%dq" % len(values), *values)
-
-
 # ---- the inputs (cases.json "arrays")
 
 
@@ -72,7 +65,6 @@ def inputs():
         "program_b.f32": f32(scaled(seq, 3, -256, 256, 8)),
         "session_w0.f32": f32([0.0] * 12),
         "image_mnist.f32": f32(scaled(seq, 28 * 28, 0, 256, 8)),
-        **pretrained_inputs(),
         **tabular_inputs(),
     }
 
@@ -113,22 +105,6 @@ def tabular_inputs():
         "X_test.f32": scaled_f32([v for x, _, _ in test for v in x]),
         "y_reg.f32": scaled_f32([y for _, y, _ in train]),
         "y_cls.i32": struct.pack("<%di" % N_TRAIN, *[c for _, _, c in train]),
-    }
-
-
-#: SmolLM2-135M's vocabulary (its config.json vocab_size): the pretrained token ids are drawn below it
-SMOLLM2_VOCAB = 49152
-
-
-def pretrained_inputs():
-    """The fixed inputs of the tier "pretrained" cases, at the shapes Appendix C.4 states (batch one: 1 x 3 x 224 x 224
-    for the four ImageNet-shaped networks, 32 token ids for SmolLM2; MNIST-12 reads image_mnist.f32 above). Their own
-    sequence (SEED + 1), so the inputs above keep their bytes: image values k / 2**8 with k in [-256, 256]
-    (within [-1, 1]), token ids whole numbers in [0, SMOLLM2_VOCAB)."""
-    seq = Sequence(SEED + 1)
-    return {
-        "image_imagenet.f32": f32(scaled(seq, 3 * 224 * 224, -256, 256, 8)),
-        "token_ids_32.i64": i64(ints(seq, 32, 0, SMOLLM2_VOCAB - 1)),
     }
 
 

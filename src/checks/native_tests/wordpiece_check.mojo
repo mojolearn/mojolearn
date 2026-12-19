@@ -5,7 +5,7 @@
 post-processor with type ids, each against values worked out by hand from Hugging Face tokenizers 0.22.2's rules
 (the module docstrings of tokenizer/wordpiece.mojo, text_normalize.mojo, split_pretokenize.mojo,
 wordpiece_decoder.mojo, post_process.mojo say the rules). Whole files against the library's own answers are the
-pipeline's fixture check and the release check of tests/custom_models/hf_tokenizers.json.
+pipeline's fixture check.
 
     unit 0  the model over a hand vocabulary {"[UNK]": 0, "un": 1, "##aff": 2, "##able": 3, "a": 4, "##a": 5,
             "aff": 6, "##ab": 7, "é": 8, "##é": 9}: "unaffable" -> 1 2 3 (the prefix spells every match after the

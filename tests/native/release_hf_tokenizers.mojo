@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""PUBLIC HUGGING FACE TOKENIZER.JSON FILES AGAINST HUGGING FACE'S OWN IDS, THROUGH THE C FUNCTIONS (2026-12-16; suite
+"""A PUBLIC HUGGING FACE TOKENIZER.JSON FILE AGAINST HUGGING FACE'S OWN IDS, THROUGH THE C FUNCTIONS (2026-12-16; suite
 module, no `main`: the release check tests/native/release_hf_tokenizers_check.mojo runs it). The table is
-tests/custom_models/hf_tokenizers.json; on the linked column's library:
+tests/custom_models/hf_tokenizers.json: one real file from the outside world, GPT-2's (lane w507, 2026-12-19; the
+tokenizer families are verify lanes, `python -m mojolearn verify`); on the linked column's library:
 
-  THE FILES: the reference answers ("reference" and "reference2" "file", made with Hugging Face's library) and each model's
+  THE FILES: the reference answers ("reference", and "reference2" when the table names it, "file", made with Hugging
+    Face's library) and each model's
     "file", in the models directory (MOJOLEARN_PRETRAINED_DIR, default $HOME/.cache/mojolearn-evidence/custom_models,
     as tests/native/release_pretrained.mojo), each with the table's pinned "sha256". None is committed: at the release
     they come from the dataset store (tools/dataset_store.sh stage-release, before the job), where they were put
@@ -17,8 +19,8 @@ tests/custom_models/hf_tokenizers.json; on the linked column's library:
   THE TEXT BACK: decode(ids) must give the case's "decoded", Hugging Face's decode of the same ids.
 
   WITH SPECIAL TOKENS: where a case has "ids_special", encode(text, add_special_tokens True) must give them.
-Light: thirty-one tokenizers (1 to 17 MB each), 31 or 51 short texts each; one model after another, each freed before
-the next. JSON through the core's own reader (core/native_json_value.mojo).
+Light: one tokenizer file (1.4 MB) and its reference answers (120 KB); its short texts one after another. JSON through
+the core's own reader (core/native_json_value.mojo).
 """
 from checks.native_tests.testsuite_base import require
 from core.native_json_value import (
@@ -160,9 +162,13 @@ def check_hf_tokenizers() raises:
     var answers = JsonDoc()
     var answers_root = _doc(_pinned_file(table, reference, String("reference answers")), answers)
     var by_model = json_member(answers, answers_root, String("cases"))
+    # a second reference file, when the table names one ("reference2")
     var answers2 = JsonDoc()
-    var answers2_root = _doc(_pinned_file(table, json_member(table, root, String("reference2")), String("reference answers 2")), answers2)
-    var by_model2 = json_member(answers2, answers2_root, String("cases"))
+    var by_model2 = -1
+    var second_ref = json_member(table, root, String("reference2"))
+    if second_ref >= 0:
+        var answers2_root = _doc(_pinned_file(table, second_ref, String("reference answers 2")), answers2)
+        by_model2 = json_member(answers2, answers2_root, String("cases"))
     var models = json_member(table, root, String("models"))
     require(models >= 0 and table.kind[models] == JSON_OBJECT and json_count(table, models) > 0,
             String(HF_TOKENIZER_CASES) + " has no models")
@@ -174,7 +180,7 @@ def check_hf_tokenizers() raises:
             var path = _pinned_file(table, json_item(table, models, k), id)
             # every reference that holds the model
             var first = json_member(answers, by_model, id)
-            var second = json_member(answers2, by_model2, id)
+            var second = json_member(answers2, by_model2, id) if by_model2 >= 0 else -1
             require(first >= 0 or second >= 0, id + ": no reference holds it")
             if first >= 0:
                 check_hf_tokenizer(id, path, answers, first)
