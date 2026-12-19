@@ -315,3 +315,8 @@ To refer to the software, use the concept DOI [doi:10.5281/zenodo.22068632](http
 <!-- end generated citation -->
 
 Using a specific release? Run `python -m mojolearn --cite` to generate BibTeX with your exact installed version.
+
+The paper's measurements were taken on the 0.8.9 and 0.8.10 releases (September 2026;
+evidence archive [10.5281/zenodo.22864165](https://doi.org/10.5281/zenodo.22864165)).
+Releases 0.8.55 through 0.8.64 carry a known timing regression; a fix is in progress.
+This affects speed only, not the bits.
