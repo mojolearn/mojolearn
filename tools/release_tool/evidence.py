@@ -461,7 +461,9 @@ class Evidence:
                 # (lane w507) the Metal device column's checks, beside smoke-macos on this Mac (metal_devices)
                 lines.append("  %-19s %s" % ("metal devices", "in the evidence table for this commit"
                                              if self.metal_table_written() else
-                                             "RUNS: beside smoke-macos on this Mac, each row carried by its key"))
+                                             "RUNS: the release checks beside smoke-macos on this Mac (--metal-devices)"
+                                             if getattr(self.args, "metal_devices", False) else
+                                             "not asked: the Apple column is gated by the core verify"))
             else:
                 lines.append("  %-19s RUNS: the macOS wheel is not built yet" % "metal column")
         except (Owed, Failed, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:

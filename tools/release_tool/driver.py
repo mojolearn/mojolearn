@@ -309,6 +309,9 @@ def main(argv=None, doc=""):
     ap.add_argument("--channels", default="",
                     help="with --tail: comma list of the channels the tail also publishes after the record "
                          "(homebrew, julia); each needs its repository secret")
+    ap.add_argument("--metal-devices", action="store_true",
+                    help="smoke-macos also runs the release checks on this Mac's GPU and writes the Metal device table "
+                         "(the publish gate then reads it; without this the Apple column is gated by the core verify)")
     ap.add_argument("--only", default="", help="comma list of steps to run")
     ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
     ap.add_argument("--retry", default="",

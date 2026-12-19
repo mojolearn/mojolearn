@@ -27,7 +27,12 @@ def test_the_gate_job_runs_the_device_checks_beside_the_candidates_libraries_in_
                   "NC_LINK_BUILD_LIB=0", 'NC_TREE="$TREE"', 'NC_EXPECT_COMMIT="$CAPI_DEVICE_CHECKS"',
                   'MOJOLEARN_RESULTS_DIR="$RES/device-checks"', "native_checks_gpu_job.sh"):
         assert words in part, words
-    assert "NC_FILTER" not in part                         # a whole column: the table is written only from one
+    # (lane w506; Andrew, 2026-12-19 "ship on verify") the gate's device part is the release checks and only they
+    assert "env NC_FILTER='release_*'" in part
+    VT = RC.VT
+    assert VT.release_filter("release_*") and VT.release_filter("release_%,release_hf%")
+    assert not VT.release_filter("*") and not VT.release_filter("spectral_%,release_%") and not VT.release_filter("")
+    assert VT.DEVICE_GATE_KINDS == ("sm_", "gfx")          # Apple's column is gated by the core verify
     assert "verdict devices: green" in GATE and "device-checks/verdict-table/*" in GATE
     assert "devices" in RC.GATE_PARTS and RC.DEVICE_DIR in RC.PART_DIRS
 

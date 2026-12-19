@@ -338,7 +338,8 @@ link_compile() {
 link_unit() {
     local name=$1 src=$2 log="$TS_OUT/logs/build-ts-$1.log" t0 rc
     t0=$(date +%s)
-    if [ -x /usr/bin/time ]; then
+    # (GNU time only: macOS has a /usr/bin/time with no -v, and every check then ended in its usage line, 2026-12-19)
+    if [ -x /usr/bin/time ] && /usr/bin/time -v true > /dev/null 2>&1; then
         /usr/bin/time -v -o "$log.time" bash -c 'link_compile "$0" "$1" "$2"' "$src" "$TS_BIN/ts/$name" "$log"
     else
         link_compile "$src" "$TS_BIN/ts/$name" "$log"
@@ -511,7 +512,7 @@ compile_unit() {
     fi
     local t1 kb members
     t1=$(date +%s)
-    if [ -x /usr/bin/time ]; then
+    if [ -x /usr/bin/time ] && /usr/bin/time -v true > /dev/null 2>&1; then
         /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I "$inc" -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     else
         pixi run mojo build $TS_FLAGS -I "$inc" -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
@@ -974,7 +975,7 @@ run)
         fi
     fi
     # under /usr/bin/time when the box has it: the check's peak RSS goes into its result (the GPU job's K and summary)
-    if [ -x /usr/bin/time ]; then
+    if [ -x /usr/bin/time ] && /usr/bin/time -v true > /dev/null 2>&1; then
         /usr/bin/time -v -o "$log.time" timeout -k 30 "$limit" pixi run "$bin" > "$log" 2>&1
     else
         timeout -k 30 "$limit" pixi run "$bin" > "$log" 2>&1

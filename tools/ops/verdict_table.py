@@ -2063,11 +2063,17 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
         return 1, f"REFUSED: {ev / 'keys.tsv'} names no device column ({column or 'none'})"
     if tier != "main":
         return 1, f"REFUSED: a {tier or '?'} job of the {column} column: the repository copy is written from a full job"
-    if head.get("filter") != "*":
+    # (THE PUBLISH GATE'S DEVICE PART, below) a job of exactly the release checks writes the table too
+    release_job = release_filter(head.get("filter", ""))
+    if head.get("filter") != "*" and not release_job:
         return 1, (f"REFUSED: a job of the {column} column filtered to {head.get('filter') or 'an unrecorded filter'}: "
-                   "the repository copy holds every planned check of the column (submit it with no NC_FILTER)")
+                   "the repository copy holds every planned check of the column (submit it with no NC_FILTER), or the "
+                   "release checks of the publish gate (a filter of release_ globs only)")
     thead, rows = read_table(ev / "table")
     out, problems = complete(keys, rows)
+    if release_job:
+        problems += [f"native {n}: a release check of the publish gate, not keyed by the job"
+                     for n in release_gate_checks(Path(repo)) if ("native", n) not in keys]
     # EVERY CHECK OF THE COLUMN, NOT ONLY EVERY KEYED ONE (audit w100a-gpu-evidence): `complete` reads the keys, which
     # the job computed for its planned.txt; a check the job planned but keyed no row for, and, when this checkout is
     # that commit, a check of the column the job did not plan at all, would otherwise vanish from a green table
@@ -2089,7 +2095,7 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                              for f in CT.fast_gaps(CT.fast_checks(Path(repo)), keyed)]
             except (OSError, ValueError, subprocess.SubprocessError) as e:
                 problems.append(f"the fast checks could not be read at this commit: {e}")
-        else:
+        elif not release_job:   # (a release-checks job holds the release checks: named above when one is absent)
             problems += [f"native {n}: a check of the device column at this commit, not planned by the job"
                          for n in ncr.column_names(ncr.load_checks(Path(repo)), "gpu") if n not in keyed]
     if problems:
@@ -2456,6 +2462,30 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
 _DEVICE_TABLE_OF = {"cuda": "sm_", "ptx": "sm_", "hip": "gfx", "metal": "metal"}
 
 
+#: THE PUBLISH GATE'S DEVICE PART (Andrew, 2026-12-19: "ship on verify"; first on lane/src-move 451ca7575c for 0.9.1,
+#: here as the standing rule). A release is gated on the GPUs by the one cross-vendor verification (admit: every
+#: identical lane the same on cpu, cuda, ptx, hip, metal) and by the release checks of AGENTS.md "The release checks"
+#: on the rented GPU columns, NVIDIA and AMD, from a job run for exactly those checks (a filter of release_ globs:
+#: tools/ops/capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS). Apple's column is gated by verify (no metal here). The other
+#: native checks of a GPU column are development checks: the CPU tiers and the device jobs of a change run them.
+DEVICE_GATE_KINDS = ("sm_", "gfx")
+RELEASE_FILTER_PREFIX = "release_"
+
+
+def release_filter(text: str) -> bool:
+    """A job's NC_FILTER names only release checks: a comma list of globs, each starting with RELEASE_FILTER_PREFIX
+    (`%` is the submit form of `*`)."""
+    globs = [g.strip() for g in (text or "").replace("%", "*").split(",") if g.strip()]
+    return bool(globs) and all(g.startswith(RELEASE_FILTER_PREFIX) for g in globs)
+
+
+def release_gate_checks(repo: Path) -> list[str]:
+    """The release checks the publish gate requires on a GPU column: marked gpu and release."""
+    import native_checks_report as ncr
+    marks = ncr.testsuite_paths(Path(repo))
+    return sorted(n for n in ncr.release_only(Path(repo)) if n in marks and marks[n][1][ncr.COLUMNS.index("gpu")])
+
+
 def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15; AGENTS.md part 2 "The release checks"): what is missing,
     red or of another commit among the device tables' rows of the release checks (native_checks_report.release_only,
@@ -2465,13 +2495,17 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     multi-GPU check left the release tier (its one-GPU part is the core verify's multi-driver check, its two-vendor part
     the one-time test tools/ops/cross_vendor_once.sh). The CPU column's rows of the same checks are release_gate's
     (every native check of the CPU column)."""
-    import native_checks_report as ncr
-    marks = ncr.testsuite_paths(Path(repo))
-    checks = sorted(n for n in ncr.release_only(Path(repo)) if n in marks and marks[n][1][ncr.COLUMNS.index("gpu")])
-    kinds = sorted({_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF})
+    checks = release_gate_checks(Path(repo))
+    dest = Path(repo) / LATEST
+    wanted = {_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF}
+    # THE PUBLISH GATE'S DEVICE PART (DEVICE_GATE_KINDS): the rented GPU columns always; Apple's column is gated by the
+    # core verify, and its device table is read only when one was written for exactly this commit (the release tool's
+    # own `--metal-devices` run made it: then it must hold every release check passed, like the others)
+    kinds = sorted(k for k in wanted if k in DEVICE_GATE_KINDS or any(
+        c.startswith(k) and column_build(c)[1] == "identical"
+        and read_table(dest, column_table(c))[0].get("sha") == sha for c in device_columns_in(dest)))
     if not checks or not kinds:
         return []
-    dest = Path(repo) / LATEST
     problems, tables = [], []
     for kind in kinds:
         # (never a fast column: release_fast_gate's)

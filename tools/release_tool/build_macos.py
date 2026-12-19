@@ -244,6 +244,12 @@ class BuildMacos:
         the frozen commit (write_devices). Skipped, with words, when that table is already there."""
         if self.metal_table_written():
             return "the Metal device table of %s is in the evidence table" % self.checks[:12]
+        # APPLE'S COLUMN IS GATED BY THE CORE VERIFY (Andrew, 2026-12-19: "ship on verify"; verdict_table.py THE PUBLISH
+        # GATE'S DEVICE PART): the publish gate asks no Metal device table unless this tool wrote one for this commit.
+        # `--metal-devices` runs the release checks on this Mac's GPU and writes it; then the gate reads it too.
+        if not getattr(self.args, "metal_devices", False):
+            return "the Apple column is gated by the core verify (no Metal device table is asked; --metal-devices " \
+                   "runs the release checks on this Mac)"
         # (lane w506) THE DEVICE TABLE CARRIED (evidence.restore_devices): the table this Mac wrote beside the same
         # library bytes, in an earlier freeze of this version or before a --retool, taken when no file a device check
         # reads moved since
@@ -284,7 +290,7 @@ class BuildMacos:
         res = out / DEVICE_DIR
         if res.exists():
             shutil.rmtree(res)
-        env = dict(os.environ, NC_MODE="identical", NC_LIB_TARGET="metal", NC_TREE=str(self.repo),
+        env = dict(os.environ, NC_FILTER="release_*", NC_MODE="identical", NC_LIB_TARGET="metal", NC_TREE=str(self.repo),
                    NC_EXPECT_COMMIT=str(self.checks), NC_TS_LIB_COMMIT=str(self.checks), NC_LINK_BUILD_LIB="0",
                    MOJOLEARN_LIB_DIR=str(lib), NC_TABLE_HOME=str(out / "device-tables"),
                    NC_BIN_DIR=str(out / "device-bin"), MOJOLEARN_RESULTS_DIR=str(res), NC_TS_JOBS="1",

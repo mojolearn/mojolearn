@@ -237,8 +237,8 @@ printf '%s\n' 'fast-checks.log' 'fast-unpack.log' 'fast-checks/SUMMARY.md' 'fast
 # device. The publish gate needs the device table of this GPU written for exactly the frozen commit
 # (tools/ops/verdict_table.py release_device_gate), and on 0.9.1 no step ran the job that writes it: the publish was the
 # first place anyone learned it was missing. The gate runs it here, in its own box job, so no second rental is needed:
-# every native check marked gpu (tools/ops/native_checks_gpu_job.sh, unfiltered: the table is written only from a whole
-# column) beside the candidate's own identical library and the CPU library, unpacked from the wheels checked above
+# the release checks marked gpu (tools/ops/native_checks_gpu_job.sh, NC_FILTER release_*: the note at the run below)
+# beside the candidate's own identical library and the CPU library, unpacked from the wheels checked above
 # (MOJOLEARN_LIB_DIR, NC_TS_LIB_COMMIT, NC_LINK_BUILD_LIB=0: nothing of the library is built here), in this tree
 # (NC_TREE: never another lane's), the commit checked (NC_EXPECT_COMMIT). A row whose key did not change is carried from
 # the table the frozen tree commits (docs/tests/latest/verdicts-<column>.tsv; the job's own empty table home otherwise,
@@ -259,7 +259,12 @@ if [ -n "${CAPI_DEVICE_CHECKS:-}" ]; then
             || [ ! -f "$RES.work/device-lib/libmojolearn_core.so" ]; then
         DEVICE_RED="the candidate's wheels hold no libmojolearn_core_${dtarget}_identical.so and libmojolearn_core.so (device-unpack.log)"
     else
-        env NC_MODE=identical NC_LIB_TARGET="$dtarget" NC_TREE="$TREE" NC_EXPECT_COMMIT="$CAPI_DEVICE_CHECKS" \
+        # THE RELEASE CHECKS, AND ONLY THEY (lane w506; Andrew, 2026-12-19: "ship on verify"): the publish gate's
+        # device part is the release checks on this GPU (verdict_table.py THE PUBLISH GATE'S DEVICE PART; a table of
+        # a job filtered to release_ globs is one it writes). The other native checks of the column are development
+        # checks: a red one of those is fixed in its own lane and never holds a release whose verification is green.
+        env NC_FILTER='release_*' \
+            NC_MODE=identical NC_LIB_TARGET="$dtarget" NC_TREE="$TREE" NC_EXPECT_COMMIT="$CAPI_DEVICE_CHECKS" \
             NC_TABLE_HOME="$RES.work/device-tables" NC_TS_LIB_COMMIT="$CAPI_DEVICE_CHECKS" NC_LINK_BUILD_LIB=0 \
             MOJOLEARN_LIB_DIR="$RES.work/device-lib" NC_BIN_DIR="$RES.work/device-bin" \
             MOJOLEARN_RESULTS_DIR="$RES/device-checks" \
