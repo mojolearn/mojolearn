@@ -207,6 +207,66 @@ def test_the_release_marks_a_kind_and_when_a_step_began_and_retry_keeps_the_carr
     assert r.go() == 0 and r.state["steps"] == before
 
 
+def test_the_tail_packs_the_state_and_the_records_small_files_never_the_wheels(tmp_path, monkeypatch):
+    """(lane w506; tools/release_tool/tail.py) What a runner needs to finish a release is the state and the small
+    files the record is made of, under the evidence root's own paths; the wheels are taken from the candidate release
+    and hashed there (tools/ops/release_tail_restore.sh)."""
+    import tarfile
+    r = _release(tmp_path, monkeypatch)
+    rel = r.rel
+    for name, text in (("reports/cpu.json", "{}"), ("records/cpu.record.json.gz", "x"), ("admit.json", "{}"),
+                       ("ledger.json", "{}"), ("audit.json", "{}"), ("SHA256SUMS", "s"), ("logs/admit.log", "ok"),
+                       ("dist/linux/mojolearn_core-0.9.2-py3-none-manylinux_2_28_x86_64.whl", "wheel"),
+                       ("native/linux/mojolearn-core-0.9.2-linux-x86_64.tar.gz", "archive")):
+        (rel / name).parent.mkdir(parents=True, exist_ok=True)
+        (rel / name).write_text(text)
+    r.state["manifest_sha256"] = "a" * 64
+    r.save()
+    archive, digest = r.tail_pack()
+    with tarfile.open(archive) as tar:
+        names = tar.getnames()
+    home = "release/%s" % VERSION
+    for want in ("capi-state.json", "%s/reports/cpu.json" % COMMIT[:12], "%s/admit.json" % COMMIT[:12],
+                 "%s/logs/admit.log" % COMMIT[:12], "%s/SHA256SUMS" % COMMIT[:12]):
+        assert "%s/%s" % (home, want) in names, want
+    assert not any(n.endswith((".whl", ".tar.gz")) for n in names)
+    assert not any(n.startswith("/") or ".." in n.split("/") for n in names)
+    assert digest == RC.sha256(archive) and r.tail_tag == "release-state-%s-%s" % (VERSION, COMMIT[:12])
+
+
+def test_a_tail_stage_is_the_tools_own_step_and_an_owed_stage_is_not_green(tmp_path, monkeypatch):
+    import pytest
+    r = _release(tmp_path, monkeypatch, status=False, publish="pypi")
+    monkeypatch.setattr(RC.STATUS, "note_timing", lambda *a, **k: None)
+    with pytest.raises(RC.Failed, match="no sealed freeze"):
+        r.tail_stage("record")
+    r.state["manifest_sha256"] = "a" * 64
+    with pytest.raises(RC.Failed, match="no stage"):
+        r.tail_stage("site")
+    sent = []
+    monkeypatch.setattr(RC.Release, "publish_upload",
+                        lambda self, target: sent.append(target) or "published to pypi (run 7)")
+    assert r.tail_stage("pypi") == 0 and sent == ["pypi"]
+    assert r.done("publish") and r.state["steps"]["publish"]["publish"] == "pypi"
+    assert r.tail_stage("pypi") == 0 and sent == ["pypi"]              # recorded: never uploaded twice
+    monkeypatch.setattr(RC.Release, "ensure_tree", lambda self: None)
+    monkeypatch.setattr(RC.Release, "step_published",
+                        lambda self: (_ for _ in ()).throw(RC.Owed("the published check is running")))
+    assert r.tail_stage("published") == 1 and not r.done("published")   # owed on a runner is a red job
+    monkeypatch.setattr(RC.Release, "step_published", lambda self: "published check passed (run 8)")
+    assert r.tail_stage("published") == 0 and r.done("published")
+    assert r.state["steps"]["published"]["publish"] == "pypi"
+    # the workflow runs the stages in the tool's order and each job starts from the frozen files
+    text = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
+    order = [text.index("\n  %s:\n" % job) for job in ("pypi", "published", "crates", "record", "homebrew", "julia",
+                                                        "site")]
+    assert order == sorted(order) and text.count("bash tools/ops/release_tail_restore.sh") == 6
+    assert tuple(RC.TAIL_STAGES) == ("pypi", "published", "crates", "record")
+    assert "pull_request" not in text.split("\non:\n")[1].split("\npermissions:")[0]
+    for stage in RC.TAIL_STAGES:
+        assert "python3 tools/release_capi.py tail %s --version" % stage in text, stage
+
+
 def test_the_status_says_what_is_being_uploaded_how_fast_and_how_long_is_left():
     """(lane w506) At 0.9.1 the candidate went through the laptop at about 150 KB/s with nothing on the screen. The
     files this Mac sends are counted in megabytes with the speed so far and the time left; the files a GitHub runner

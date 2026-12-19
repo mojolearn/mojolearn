@@ -209,6 +209,15 @@ class Publication:
         directory = self.repo / LATEST_DIR
         self.seal_candidate([directory / "verdicts.tsv", directory / VT.INSTALL_TABLE,
                              *(directory / VT.column_table(c) for c in VT.device_columns_in(directory))])
+        # THE TAIL ON GITHUB (lane w506; tail.py): with --tail the rest (PyPI, the published check, the crates, the
+        # record, the channels) is handed to .github/workflows/release-tail.yml in one dispatch and read on a rerun
+        if getattr(self.args, "tail", False) and target == "pypi":
+            return self.tail()
+        return self.publish_upload(target)
+
+    def publish_upload(self, target):
+        """The upload itself, after the gate and the sealed candidate (step_publish): release-provenance.yml on the
+        candidate tag, TestPyPI before PyPI. Runs on this Mac, or on a runner as the tail's first stage (tail.py)."""
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
@@ -401,6 +410,16 @@ class Publication:
         # commit on the release checkout's branch meanwhile changes nothing here; step_record then fast-forwards main to
         # this evidence commit (move_main)
         out = self.repo / ES.EVIDENCE_DIR
+        if self.repo != ROOT:
+            # (lane w506) AN EVIDENCE COMMIT ALREADY ON THE FREEZE BRANCH (a try that stopped after its push, on a
+            # runner that is gone: tail.py): this tree's HEAD is put on it, the files left as they are, so what this
+            # try writes is committed on top and its push is a fast-forward (never a second, diverging evidence commit)
+            listed = git("ls-remote", "origin", "refs/heads/" + self.freeze_branch, check=False).split()
+            tip = listed[0] if listed else ""
+            if re.fullmatch(r"[0-9a-f]{40}", tip) and tip != self.repo_git("rev-parse", "HEAD"):
+                git("fetch", "-q", "origin", self.freeze_branch, check=False)
+                if self.evidence_on(self.repo, git("rev-parse", self.checks + "^{commit}"), tip):
+                    self.repo_git("reset", "-q", "--soft", tip)
         try:
             manifest = ES.write_set(self.evidence_context(), self.repo)
         except ES.EvidenceError as e:

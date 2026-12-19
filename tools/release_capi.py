@@ -10,6 +10,12 @@
                                                   failed): what is carried stays carried, nothing is re-frozen
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
     pixi run release 0.9.2 --publish pypi --crates   ... and the Rust crates on crates.io (cargo finds its credential)
+    pixi run release 0.9.2 --publish pypi --tail [--crates] [--channels homebrew,julia,site]
+                                                  after the gate and the sealed candidate, the rest runs on GitHub
+                                                  (release-tail.yml, one dispatch); a rerun reads it
+    pixi run release 0.9.2 --retool               the checks move to HEAD, the frozen bytes stay: for a commit that
+                                                  changes only check programs, this tool, gate scripts or documents
+                                                  (what a moved file feeds runs again by its key; the rest is carried)
     pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
                                                   release candidate: no tag, no main, no PyPI)
 
@@ -25,6 +31,7 @@ tools/release_tool/, one module a subject, each with its own note:
     gates.py         gate-nvidia, gate-amd
     fast_rows.py     a gate's fast rows, kept per check
     publication.py   admit, publish, published, crates, record
+    tail.py          --tail: the publication's last stages handed to GitHub (release-tail.yml)
     status.py        --status, the cost lines of --plan, the kinds of a failure
     driver.py        the Release object, the order of the steps, the preflight, the command line
 A change to one module moves no other step's carry key: the keys hash the files a step's job reads on its machine
@@ -373,12 +380,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from release_tool import (base, build_linux, build_macos, candidate, carry, driver, evidence, freeze,  # noqa: E402
-                          gates, publication, state)
+                          gates, publication, state, tail)
 from release_tool import fast_rows, status  # noqa: E402,F401
 from release_tool.driver import Candidate, Release, preflight  # noqa: E402,F401
 
 #: the package's modules, the most specific first: where a name asked of this module is looked for
-PARTS = (driver, publication, gates, evidence, candidate, build_macos, build_linux, freeze, carry, state, base)
+PARTS = (driver, tail, publication, gates, evidence, candidate, build_macos, build_linux, freeze, carry, state, base)
 
 
 def source():

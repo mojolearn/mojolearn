@@ -19,6 +19,7 @@ from .candidate import ASSETS_WORKFLOW, Staging
 from .evidence import Evidence
 from .gates import Gates
 from .publication import Publication
+from .tail import TAIL_STAGES, Tail
 
 
 class Driver:
@@ -136,7 +137,7 @@ class Driver:
         return True
 
 
-class Release(Driver, Publication, Gates, Evidence, Staging, BuildMacos, BuildLinux, Freeze, Carry, State):
+class Release(Driver, Tail, Publication, Gates, Evidence, Staging, BuildMacos, BuildLinux, Freeze, Carry, State):
     """One release of one version: its state, and every step as a method (the module note)."""
 
 
@@ -275,6 +276,24 @@ def main(argv=None, doc=""):
         args.crates = False   # a measurement build never publishes crates (and runs build-linux only)
         args.fast_pass = False   # (lane w505) nor runs the pre-freeze fast pass
         return Candidate(args).go()
+    if argv[:1] == ["tail"]:
+        # ONE STAGE OF THE TAIL, ON A RUNNER (tail.py tail_stage; .github/workflows/release-tail.yml): the state is the
+        # one restored under MOJOLEARN_EVIDENCE_ROOT, the steps are this tool's own
+        ap = argparse.ArgumentParser(prog="release tail")
+        ap.add_argument("stage", choices=TAIL_STAGES)
+        ap.add_argument("--version", required=True)
+        ap.add_argument("--crates", action="store_true")
+        args = ap.parse_args(argv[1:])
+        if not VERSION_RE.match(args.version):
+            ap.error("version must look like 0.9.2 (or 0.9.2a1)")
+        args.only, args.redo, args.retry, args.plan, args.status, args.publish = "", "", "", False, False, "pypi"
+        args.macos_libs, args.modes, args.refreeze, args.retool, args.record_all = "", "", False, False, False
+        args.fast_pass, args.toolbox_linux_only, args.tail, args.channels = False, False, False, ""
+        try:
+            return Release(args).tail_stage(args.stage)
+        except (Owed, Failed) as e:
+            print("== %s: FAILED (%s)" % (args.stage, e))
+            return 1
     ap = argparse.ArgumentParser(description=doc.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=doc)
     ap.add_argument("version")
@@ -283,6 +302,13 @@ def main(argv=None, doc=""):
     ap.add_argument("--crates", action="store_true",
                     help="with --publish pypi and CARGO_REGISTRY_TOKEN set: publish the Rust crates to crates.io "
                          "(permanent; docs/release/RUST.md)")
+    ap.add_argument("--tail", action="store_true",
+                    help="with --publish pypi: after the release gate and the sealed candidate, hand PyPI, the "
+                         "published check, the crates and the record to GitHub in one dispatch "
+                         "(.github/workflows/release-tail.yml); a rerun reads it")
+    ap.add_argument("--channels", default="",
+                    help="with --tail: comma list of the channels the tail also publishes after the record "
+                         "(homebrew, julia, site); each needs its repository secret")
     ap.add_argument("--only", default="", help="comma list of steps to run")
     ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
     ap.add_argument("--retry", default="",
