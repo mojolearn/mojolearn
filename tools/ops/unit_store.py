@@ -237,7 +237,7 @@ def entry_files(fields: dict) -> tuple[str, str]:
 
 #: THE ALARM's record in a directory store (DirStore.put): one line per library built again for a key the store held:
 #: UTC time, key, target, mode, library, `same` or `differ`, the bytes that differ, the file's size, the machine that
-#: stored it, the machine that built it again. Appended, never pruned; tools/release_status.py prints its `differ` lines
+#: stored it, the machine that built it again. Appended, never pruned; the release's --status prints its `differ` lines
 REBUILT_LOG = "REBUILT.tsv"
 
 

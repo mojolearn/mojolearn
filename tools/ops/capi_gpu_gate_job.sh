@@ -211,8 +211,8 @@ if [ -n "${CAPI_FAST_CHECKS:-}" ]; then
     elif ! FAST_RED=$(fast_programs "$ftarget" "$RES.work/fast-bin"); then
         :   # (its words are the reason)
     else
-        # THE ROWS A GATE MAY CARRY (lane w506, 2026-12-18; tools/release_fast_rows.py). The gate runs beside the bytes
-        # that ship, so a row counts here only when it ran beside these very bytes: the one table this run starts from
+        # THE ROWS A GATE MAY CARRY (lane w506, 2026-12-18; tools/release_tool/fast_rows.py). The gate runs beside the
+        # bytes that ship: a row counts here only when it ran beside these very bytes: the one table this run starts from
         # is the seed tools/release_capi.py staged (NC_FAST_TABLE_SEED: the rows of an earlier gate of this version
         # over byte-identical libraries, on this GPU model). Never the box's own table (NC_TABLE_HOME is this job's
         # own empty directory: a pre-freeze pass on this box ran beside other bytes at the same row keys) and never

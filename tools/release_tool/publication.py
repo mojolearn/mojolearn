@@ -101,8 +101,7 @@ class Publication:
         """THE FREEZE AS BYTES, checked (lane w506; Andrew, 2026-12-19: "nothing admitted or published on evidence whose
         content is not proven to be shipped content"): what differs between state["freeze_manifest"] (the candidate
         step's: every file a user receives and every library inside the wheels, by sha256) and the files now, hashed
-        again; and every column's evidence document whose library is not a library the manifest holds. [] when the
-        shipped bytes are the frozen ones and every column ran over them."""
+        again. [] when the shipped bytes are the frozen ones."""
         sealed = self.state.get("freeze_manifest") or {}
         if not sealed.get("files"):
             # a candidate sealed before the manifest existed: its staged files are held by gated_problems and
@@ -118,19 +117,13 @@ class Publication:
                 problems.append("%s is gone" % name)
             elif hashes[p] != want:
                 problems.append("%s is %s, the manifest's is %s" % (name, hashes[p][:12], want[:12]))
-        libraries = {}
+        # every library inside the wheels, unpacked and hashed again: the bytes each column's evidence names (a gate's
+        # read compares the library its job verified with the wheels' own columns.json, read_gate) are still shipped
         for platform in ("linux", "macos"):
             now_files = dict(self.library_files(platform))
             was = (sealed.get("libraries") or {}).get(platform) or {}
-            libraries.update(now_files)
             problems += ["the %s library %s is not the manifest's" % (platform, f) for f in sorted(set(was) | set(now_files))
                          if was.get(f) != now_files.get(f)]
-        held = set(libraries.values())
-        for column, (_step, library) in sorted(COLUMNS.items()):
-            report = self.rel / "reports" / ("%s.json" % column)
-            want = self.library_sha(library) if column != "metal" else None
-            if report.is_file() and want and want not in held:
-                problems.append("the %s column's library %s (%s) is not in the manifest" % (column, library, want[:12]))
         return problems
 
     def ledger(self):
