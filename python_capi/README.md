@@ -32,7 +32,7 @@ model.close()                                                     # optional: fr
 
 ## Install
 
-`pip install mojolearn` (macOS: one wheel with the CPU and Metal libraries; Linux: `mojolearn-core` with the CPU
+`pip install mojolearn` (macOS 15 or later on Apple silicon: one wheel with the CPU and Metal libraries; Linux: `mojolearn-core` with the CPU
 library, `mojolearn-nvidia` and `mojolearn-amd` with the GPU libraries; `pip install mojolearn` installs all three).
 
 From a checkout: build the core library (`tools/ops/capi_build.sh`), generate the package (`python3
