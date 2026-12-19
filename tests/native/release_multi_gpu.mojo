@@ -30,8 +30,15 @@ library per patch and are the fault runner's own job.
 N, THE DEVICES: MOJOLEARN_MGPU_DEVICES when set, else 1 on the CPU and Apple columns and the GPUs the machine shows on
 NVIDIA (nvidia-smi -L) and AMD (rocm-smi --showid), as the tool probed them. On a machine with fewer than two GPUs the
 check runs every part at N = 1 and prints the line `NOT ASSERTED on this build: ...` (tools/ops/native_checks_report.py
-NOT_ASSERTED: the result and SUMMARY.md name it on the check's row): the two-GPU claim is not on this machine. At the
-release it runs once on one two-GPU machine (AGENTS.md part 5 "Runs": multi-GPU on one two-GPU machine).
+NOT_ASSERTED: the result and SUMMARY.md name it on the check's row): the two-GPU claim is not on this machine. The release
+runs it wherever it already runs its checks and accepts that pass; it rents no two-GPU machine (lane w507, Andrew
+2026-12-19: the multi-GPU test is two vendors' GPUs at the same time, a one-time test, not something for every
+release).
+
+THE CROSS-VENDOR FORM (once, on request): tools/ops/cross_vendor_once.sh starts this check's program in the core's
+roles on an NVIDIA and an AMD machine (MOJOLEARN_MGPU_OUT and MOJOLEARN_MGPU_MODE, as below, with the core's host,
+address, reference and compare words: src/core/multi_gpu_evidence.mojo THE CROSS-VENDOR FORM); `mgpu_child` passes
+any mode through unchanged, so this file needs nothing more for it.
 
 THE CHILD PROCESS: the check's program started again (its argv[0], through libc `system`, with the job's environment
 and working directory) with MOJOLEARN_MGPU_OUT (the document's path) and either MOJOLEARN_MGPU_ARGS ("<devices>
@@ -350,7 +357,8 @@ def check_multi_gpu() raises:
         print("release multi-gpu: " + String(n) + " device(s) on this machine, processes " + String(MGPU_PROCESSES))
         if n < 2:
             print("NOT ASSERTED on this build: the device counts above 1 and one GPU per worker (this machine shows "
-                  + String(n) + " device(s)); the release runs this check on one two-GPU machine")
+                  + String(n) + " device(s)); the release accepts this, the cross-vendor test is "
+                  + "tools/ops/cross_vendor_once.sh, once")
         var parts = Parts(directory)
         parts.add(String("devices"), String(n), MGPU_PART_DEVICES, 0, n == 1)
         parts.add(String("profiles"), String(n), MGPU_PART_PROFILES, 0, True)
