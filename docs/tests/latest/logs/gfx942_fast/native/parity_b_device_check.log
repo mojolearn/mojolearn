@@ -1,0 +1,8 @@
+
+Running 3 tests for bin-fast-gfx942/tsgen/ts_parity_b_device_check.mojo 
+    PASS [ 495.896 ] test_device_words
+    PASS [ 422.772 ] test_scaler_device_bytes
+    PASS [ 0.686 ] test_host_scaler_file
+--------
+Summary [ 919.355 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

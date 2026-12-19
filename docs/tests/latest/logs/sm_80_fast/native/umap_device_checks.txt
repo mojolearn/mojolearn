@@ -1,0 +1,24 @@
+check: umap_device_checks
+own_sha256: e0cd6644df64f444bac85ee01638cb26cf69a0755bf2ef85291b74f346b12bc1
+rc: 0
+seconds: 15
+cases: 4
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1609464
+--- first error ---
+UMAP optimizer controls PASS
+SPECTRAL_COMPONENTS_PASS many_components_host
+SPECTRAL_COMPONENTS_PASS two_components gap 10.32098
+SPECTRAL_COMPONENTS_PASS one_component
+SPECTRAL_COMPONENTS_PASS fit_option
+SPECTRAL_COMPONENTS_PASS all
+
+Running 4 tests for bin-fast-sm_80/tsgen/ts_umap_device_checks.mojo 
+    PASS [ 12060.566 ] test_batch_determinism_device
+    PASS [ 1601.254 ] test_sparse_estimator
+    PASS [ 25.213 ] test_optimizer_controls
+    PASS [ 220.339 ] test_spectral_components
+--------
+Summary [ 13907.374 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+

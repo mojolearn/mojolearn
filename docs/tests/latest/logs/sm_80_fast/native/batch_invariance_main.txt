@@ -1,0 +1,24 @@
+check: batch_invariance_main
+own_sha256: c40e718d854378b57f85638acc1183143c6841a29cc09b55a2f53cf70c8110f3
+rc: 0
+seconds: 9
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1727040
+--- first error ---
+LLAMA DECODER LAYER  llama_decoder_layer_forward, profile mojolearn.identical.transformer.fp32.v1
+  case base_b3_l16_nrep2: d_model=32 n_heads=2 n_kv=1 head_dim=16 inter=64 L=16   B in {1, 17, 64}, m in {16, 272, 1024}
+  V1 rows distinguishable: rows 0 and 1 of the B=17 run differ on 512 of 512 output cells
+  V2 tokens distinguishable: token 0 and token 15 of row 0 at B=1 differ on 32 of 32 cells
+  ok  base_b3_l16_nrep2 residual2 row0 B=1 vs B=17: 16 tokens, 512 cells, IDENTICAL
+  MOVED  base_b3_l16_nrep2 residual2 row0 B=1 vs B=64: 16 of 16 tokens and 156 of 512 cells, first at token 0 cell 1  0xbfa4d92c vs 0xbfa4d92d
+  MOVED  base_b3_l16_nrep2 residual2 row1 B=17 vs B=64: 16 of 16 tokens and 168 of 512 cells, first at token 0 cell 0  0xbdc46def vs 0xbdc46dec
+
+REPORTED: 2 of 12 comparisons moved under FAST. This is a MEASUREMENT of what the vendor kernels do at different batch sizes, not a failure -- nothing in this tier promised otherwise. It is the number that prices the pin.
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_batch_invariance_main.mojo 
+    PASS [ 5040.482 ] test_block_batch_invariance
+--------
+Summary [ 5040.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

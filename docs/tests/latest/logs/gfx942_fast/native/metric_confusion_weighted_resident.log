@@ -1,0 +1,6 @@
+
+Running 1 tests for bin-fast-gfx942/tsgen/ts_metric_confusion_weighted_resident.mojo 
+    PASS [ 1147.451 ] test_metric_confusion_weighted_resident
+--------
+Summary [ 1147.451 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

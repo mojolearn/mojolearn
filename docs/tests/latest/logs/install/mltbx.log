@@ -1,0 +1,430 @@
+SUMMARY mojolearn-0.9.1.mltbx for MATLAB R2024b or later, carrying glnxa64 maca64; native archives 9018879515919d4333f0a7c3ae56bf39f0e828a11aa44756eaef9ccc83818209; commit a0bed0ba0e071268329f6e9687768ed0f4e384eb
+SUMMARY glnxa64: passed; MATLAB R2024b u10 24.2.0.3361896, Linux ubuntu24-20261129.29.1; arch glnxa64; mex job success; install job success
+SUMMARY maca64: passed; MATLAB R2024b u10 24.2.0.3361896, macOS macos15-20261215.0602.1; arch maca64; mex job success; install job success
+==== native-glnxa64.log
+NATIVE glnxa64 archive mojolearn-0.9.1-manylinux_2_35_x86_64.tar.gz
+NATIVE needs GLIBCXX_3.4.30 and GLIBC_2.35 (the highest versions its libraries ask for)
+NATIVE MATLAB /opt/hostedtoolcache/MATLAB/2024.2.999/x64 bundles /opt/hostedtoolcache/MATLAB/2024.2.999/x64/sys/os/glnxa64/libstdc++.so.6, newest GLIBCXX_3.4.30
+NATIVE system /usr/lib/x86_64-linux-gnu/libstdc++.so.6 newest GLIBCXX_3.4.33
+==== stand-in-glnxa64.log
+gen_expected_calls: src/capi/tests/stand_in/expected_calls.json is current
+gen_stand_in: inputs valid: 364 header words, 114 header functions (75 answered by the engine, 39 refused by name), 24 canned functions, 401 schema functions answered
+stand_in_build: closure 35 files, 14304 lines -> /home/runner/work/_temp/stub/closure.txt
+gen_stand_in: 364 header words, 114 header functions (75 answered by the engine, 39 refused by name), 24 canned functions, 401 schema functions answered -> /tmp/tmp.mQhaUR9WLK/capi/tests/stand_in/stand_in_lib.mojo
+stand_in_build: host identical -> /home/runner/work/_temp/stub/libmojolearn_core.so (flags: --target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1; 1 unit, 1 compiler thread(s))
+stand_in_build: build rc=0, 32 s including the pixi activation; full log /home/runner/work/_temp/stub/build.log
+stand_in_build: compile wall time 0:32.47 (the compiler alone); peak memory 525 MB
+stand_in_build: library /home/runner/work/_temp/stub/libmojolearn_core.so, 2376496 bytes (2320 KiB)
+stand_in_build: 117 exported functions -> /home/runner/work/_temp/stub/exports.txt; linked libraries -> /home/runner/work/_temp/stub/links.txt
+ 14304 total (35 files)
+stand_in_build: PASS
+==== forms-glnxa64.log
+MATLAB_PLATFORM release=R2024b update=10 arch=glnxa64 os=Linux image=ubuntu24-20261129.29.1 version=24.2.0.3361896 (R2024b) Update 10
+Building with 'gcc'.
+/home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c: In function ���ml_load.part.0���:
+/home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c:533:40: warning: ���%s��� directive output may be truncated writing up to 4095 bytes into a region of size between 4064 and 4092 [-Wformat-truncation=]
+  533 |     snprintf(path, sizeof path, "%s/lib%s%s", libdir, name, ML_EXT);
+      |                                        ^~
+In file included from /usr/include/stdio.h:980,
+                 from /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c:67:
+In function ���snprintf���,
+    inlined from ���ml_load.part.0��� at /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c:533:5:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: ���__builtin___snprintf_chk��� output 8 or more bytes (assuming 4131) into a destination of size 4096
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+
+MEX completed successfully.
+build_mojolearn: built /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mexa64 (header /home/runner/work/mojolearn/mojolearn/src/capi, library /home/runner/work/_temp/stub, runtime /home/runner/work/mojolearn/mojolearn/.pixi/envs/default/lib)
+PASS t_library
+PASS t_arrays_sent
+PASS t_values_sent
+PASS t_dtypes_read
+PASS t_ranks_read
+PASS t_nested_read
+[Warning: stub warning one] 
+[> In mojolearn.internal.ml_warn (line 20)
+In mojolearn.Model.call_function_all (line 747)
+In run_stub_forms>stub_call (line 66)
+In run_stub_forms>t_state_warnings_errors (line 231)
+In run_stub_forms (line 43)
+In command_86747651_817a_4365_a4b5_b968887a2029 (line 1)] 
+[Warning: stub warning two] 
+[> In mojolearn.internal.ml_warn (line 20)
+In mojolearn.Model.call_function_all (line 747)
+In run_stub_forms>stub_call (line 66)
+In run_stub_forms>t_state_warnings_errors (line 231)
+In run_stub_forms (line 43)
+In command_86747651_817a_4365_a4b5_b968887a2029 (line 1)] 
+PASS t_state_warnings_errors
+PASS t_refused_set_params
+PASS t_construction_with_a_block
+PASS t_list_root_outputs
+PASS t_sizing_call_dtypes
+PASS t_keywords
+PASS t_fit_y_vector_against_matrix
+PASS t_model_bytes_and_path
+PASS t_handles
+PASS t_matlab_own_names
+PASS t_notice_words
+PASS t_internal_helpers
+PASS t_wrong_abi_and_schema
+PASS t_nested_value_whole
+PASS t_table_x
+PASS t_error_fields_and_mat_file
+PASS t_verify_call_and_rows
+PASS t_method_output_marked_absent
+PASS t_given_positions_as_matlab_holds_them
+PASS t_genes_as_matlab_counts_them
+PASS t_sparse_x_transform_and_fit_transform
+PASS t_typed_function_1
+PASS t_typed_function_2
+PASS t_typed_function_3
+PASS t_typed_function_4
+PASS t_typed_function_5
+PASS t_typed_function_6
+PASS t_typed_function_7
+PASS t_typed_function_8
+PASS t_typed_function_9
+PASS t_typed_function_10
+PASS t_typed_function_11
+PASS t_typed_function_12
+PASS t_typed_function_13
+PASS t_typed_function_14
+PASS t_typed_function_15
+PASS t_typed_function_16
+PASS t_typed_function_17
+PASS t_typed_function_18
+PASS t_typed_function_19
+PASS t_typed_function_20
+PASS t_typed_function_21
+PASS t_typed_function_22
+PASS t_typed_function_23
+PASS t_typed_function_24
+PASS t_typed_function_25
+PASS t_typed_function_26
+PASS t_typed_function_27
+PASS t_typed_function_28
+PASS t_typed_function_29
+PASS t_typed_function_30
+PASS t_typed_function_31
+PASS t_typed_function_32
+PASS t_typed_function_33
+PASS t_typed_function_34
+PASS t_typed_function_35
+PASS t_typed_function_36
+PASS t_typed_function_37
+PASS t_typed_function_38
+PASS t_typed_function_39
+PASS t_typed_function_40
+PASS t_typed_function_41
+PASS t_typed_function_42
+PASS t_typed_function_43
+PASS t_typed_function_44
+PASS t_typed_function_45
+PASS t_typed_function_46
+PASS t_typed_function_47
+PASS t_typed_function_48
+PASS t_typed_function_49
+PASS t_typed_function_50
+PASS t_typed_function_51
+PASS t_typed_function_52
+PASS t_typed_function_53
+PASS t_typed_function_54
+PASS t_typed_function_55
+PASS t_typed_function_56
+PASS t_typed_function_57
+PASS t_typed_function_58
+PASS t_typed_function_59
+PASS t_typed_function_60
+PASS t_typed_function_61
+PASS t_typed_function_62
+PASS t_typed_function_63
+PASS t_typed_function_64
+PASS t_typed_construction_1
+PASS t_typed_construction_2
+PASS t_typed_construction_3
+PASS t_typed_construction_4
+PASS t_typed_construction_5
+PASS t_typed_construction_6
+PASS t_typed_construction_7
+PASS t_typed_construction_8
+PASS t_typed_construction_9
+PASS t_typed_construction_10
+PASS t_typed_construction_11
+PASS t_typed_construction_12
+PASS t_typed_construction_13
+PASS t_typed_construction_14
+PASS t_typed_construction_15
+PASS t_typed_construction_16
+PASS t_typed_construction_17
+PASS t_typed_construction_18
+PASS t_typed_construction_19
+PASS t_typed_construction_20
+PASS t_typed_construction_21
+PASS t_typed_construction_22
+PASS t_typed_construction_23
+PASS t_typed_construction_24
+PASS t_typed_construction_25
+PASS t_typed_construction_26
+PASS t_typed_construction_27
+PASS t_typed_construction_28
+PASS t_typed_construction_29
+PASS t_typed_construction_30
+PASS t_typed_construction_31
+PASS t_typed_construction_32
+PASS t_typed_construction_33
+PASS t_typed_construction_34
+PASS t_typed_construction_35
+PASS t_typed_construction_36
+PASS t_typed_construction_37
+OMITTED t_library: an explicit library name refused by the selector needs a session that has not loaded a library yet (this test loads the stub once)
+matlab stub forms: 0 of 128 tests failed, 1 omitted
+==== mex-glnxa64.log
+Building with 'gcc'.
+/home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c: In function ���ml_load.part.0���:
+/home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c:533:40: warning: ���%s��� directive output may be truncated writing up to 4095 bytes into a region of size 4092 [-Wformat-truncation=]
+  533 |     snprintf(path, sizeof path, "%s/lib%s%s", libdir, name, ML_EXT);
+      |                                        ^~
+In file included from /usr/include/stdio.h:980,
+                 from /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c:67:
+In function ���snprintf���,
+    inlined from ���ml_load.part.0��� at /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/private/mojolearn_mex.c:533:5:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: ���__builtin___snprintf_chk��� output between 8 and 4103 bytes into a destination of size 4096
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+
+MEX completed successfully.
+build_mojolearn: built /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mexa64 (header /home/runner/work/_temp/native/mojolearn-0.9.1/include, library (MOJOLEARN_LIB_DIR at load), runtime (beside the core library))
+MEX /home/runner/work/mojolearn/mojolearn/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mexa64 for MATLAB R2024b
+==== native-maca64.log
+NATIVE maca64 archive mojolearn-0.9.1-macosx_26_0_arm64.tar.gz (its tag counts the Metal libraries, which the toolbox leaves out)
+NATIVE minos 11.0 libAsyncRTMojoBindings.dylib
+NATIVE minos 11.0 libAsyncRTRuntimeGlobals.dylib
+NATIVE minos 11.0 libKGENCompilerRTShared.dylib
+NATIVE minos 11.0 libmojolearn_core.dylib
+NATIVE minos 11.0 libmojolearn_select.dylib
+NATIVE minos 11.0 libmojolearn_unit_cluster.dylib
+NATIVE minos 11.0 libmojolearn_unit_decomposition.dylib
+NATIVE minos 11.0 libmojolearn_unit_evidence.dylib
+NATIVE minos 11.0 libmojolearn_unit_formats.dylib
+NATIVE minos 11.0 libmojolearn_unit_kernel.dylib
+NATIVE minos 11.0 libmojolearn_unit_linalg.dylib
+NATIVE minos 11.0 libmojolearn_unit_linear.dylib
+NATIVE minos 11.0 libmojolearn_unit_lmbyte.dylib
+NATIVE minos 11.0 libmojolearn_unit_lmcausal.dylib
+NATIVE minos 11.0 libmojolearn_unit_lmtok.dylib
+NATIVE minos 11.0 libmojolearn_unit_meta.dylib
+NATIVE minos 11.0 libmojolearn_unit_metricsfn.dylib
+NATIVE minos 11.0 libmojolearn_unit_nbr.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnkern.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnlayer.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnmodels.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnrt.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnscvi.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnseq.dylib
+NATIVE minos 11.0 libmojolearn_unit_nnsession.dylib
+NATIVE minos 11.0 libmojolearn_unit_nntrain.dylib
+NATIVE minos 11.0 libmojolearn_unit_prep.dylib
+NATIVE minos 11.0 libmojolearn_unit_prepsel.dylib
+NATIVE minos 11.0 libmojolearn_unit_prob.dylib
+NATIVE minos 11.0 libmojolearn_unit_recipe.dylib
+NATIVE minos 11.0 libmojolearn_unit_series.dylib
+NATIVE minos 11.0 libmojolearn_unit_stats.dylib
+NATIVE minos 11.0 libmojolearn_unit_trees.dylib
+NATIVE minos 11.0 libMojolearnMath.dylib
+NATIVE minos 11.0 libMSupportGlobals.dylib
+NATIVE runner macOS 15.8.3
+==== stand-in-maca64.log
+gen_expected_calls: src/capi/tests/stand_in/expected_calls.json is current
+gen_stand_in: inputs valid: 364 header words, 114 header functions (75 answered by the engine, 39 refused by name), 24 canned functions, 401 schema functions answered
+stand_in_build: closure 35 files, 14304 lines -> /Users/runner/work/_temp/stub/closure.txt
+gen_stand_in: 364 header words, 114 header functions (75 answered by the engine, 39 refused by name), 24 canned functions, 401 schema functions answered -> /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.UaUa2hw1fx/capi/tests/stand_in/stand_in_lib.mojo
+stand_in_build: host identical -> /Users/runner/work/_temp/stub/libmojolearn_core.dylib (flags: --target-cpu apple-m1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker 15.5; 1 unit, 1 compiler thread(s))
+stand_in_build: build rc=0, 56 s including the pixi activation; full log /Users/runner/work/_temp/stub/build.log
+stand_in_build: compile wall time 55.59 (the compiler alone); peak memory 919 MB
+stand_in_build: library /Users/runner/work/_temp/stub/libmojolearn_core.dylib, 1992856 bytes (1946 KiB)
+stand_in_build: 117 exported functions -> /Users/runner/work/_temp/stub/exports.txt; linked libraries -> /Users/runner/work/_temp/stub/links.txt
+ 14304 total (35 files)
+stand_in_build: PASS
+==== forms-maca64.log
+MATLAB_PLATFORM release=R2024b update=10 arch=maca64 os=macOS image=macos15-20261215.0602.1 version=24.2.0.3361896 (R2024b) Update 10
+Building with 'Xcode with Clang'.
+MEX completed successfully.
+build_mojolearn: built /Users/runner/work/mojolearn/mojolearn/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mexmaca64 (header /Users/runner/work/mojolearn/mojolearn/src/capi, library /Users/runner/work/_temp/stub, runtime /Users/runner/work/mojolearn/mojolearn/.pixi/envs/default/lib)
+PASS t_library
+PASS t_arrays_sent
+PASS t_values_sent
+PASS t_dtypes_read
+PASS t_ranks_read
+PASS t_nested_read
+[Warning: stub warning one] 
+[> In mojolearn.internal.ml_warn (line 20)
+In mojolearn.Model.call_function_all (line 747)
+In run_stub_forms>stub_call (line 66)
+In run_stub_forms>t_state_warnings_errors (line 231)
+In run_stub_forms (line 43)
+In command_6667006f_75cc_4bd1_9fa1_cabad10339fb (line 1)] 
+[Warning: stub warning two] 
+[> In mojolearn.internal.ml_warn (line 20)
+In mojolearn.Model.call_function_all (line 747)
+In run_stub_forms>stub_call (line 66)
+In run_stub_forms>t_state_warnings_errors (line 231)
+In run_stub_forms (line 43)
+In command_6667006f_75cc_4bd1_9fa1_cabad10339fb (line 1)] 
+PASS t_state_warnings_errors
+PASS t_refused_set_params
+PASS t_construction_with_a_block
+PASS t_list_root_outputs
+PASS t_sizing_call_dtypes
+PASS t_keywords
+PASS t_fit_y_vector_against_matrix
+PASS t_model_bytes_and_path
+PASS t_handles
+PASS t_matlab_own_names
+PASS t_notice_words
+PASS t_internal_helpers
+PASS t_wrong_abi_and_schema
+PASS t_nested_value_whole
+PASS t_table_x
+PASS t_error_fields_and_mat_file
+PASS t_verify_call_and_rows
+PASS t_method_output_marked_absent
+PASS t_given_positions_as_matlab_holds_them
+PASS t_genes_as_matlab_counts_them
+PASS t_sparse_x_transform_and_fit_transform
+PASS t_typed_function_1
+PASS t_typed_function_2
+PASS t_typed_function_3
+PASS t_typed_function_4
+PASS t_typed_function_5
+PASS t_typed_function_6
+PASS t_typed_function_7
+PASS t_typed_function_8
+PASS t_typed_function_9
+PASS t_typed_function_10
+PASS t_typed_function_11
+PASS t_typed_function_12
+PASS t_typed_function_13
+PASS t_typed_function_14
+PASS t_typed_function_15
+PASS t_typed_function_16
+PASS t_typed_function_17
+PASS t_typed_function_18
+PASS t_typed_function_19
+PASS t_typed_function_20
+PASS t_typed_function_21
+PASS t_typed_function_22
+PASS t_typed_function_23
+PASS t_typed_function_24
+PASS t_typed_function_25
+PASS t_typed_function_26
+PASS t_typed_function_27
+PASS t_typed_function_28
+PASS t_typed_function_29
+PASS t_typed_function_30
+PASS t_typed_function_31
+PASS t_typed_function_32
+PASS t_typed_function_33
+PASS t_typed_function_34
+PASS t_typed_function_35
+PASS t_typed_function_36
+PASS t_typed_function_37
+PASS t_typed_function_38
+PASS t_typed_function_39
+PASS t_typed_function_40
+PASS t_typed_function_41
+PASS t_typed_function_42
+PASS t_typed_function_43
+PASS t_typed_function_44
+PASS t_typed_function_45
+PASS t_typed_function_46
+PASS t_typed_function_47
+PASS t_typed_function_48
+PASS t_typed_function_49
+PASS t_typed_function_50
+PASS t_typed_function_51
+PASS t_typed_function_52
+PASS t_typed_function_53
+PASS t_typed_function_54
+PASS t_typed_function_55
+PASS t_typed_function_56
+PASS t_typed_function_57
+PASS t_typed_function_58
+PASS t_typed_function_59
+PASS t_typed_function_60
+PASS t_typed_function_61
+PASS t_typed_function_62
+PASS t_typed_function_63
+PASS t_typed_function_64
+PASS t_typed_construction_1
+PASS t_typed_construction_2
+PASS t_typed_construction_3
+PASS t_typed_construction_4
+PASS t_typed_construction_5
+PASS t_typed_construction_6
+PASS t_typed_construction_7
+PASS t_typed_construction_8
+PASS t_typed_construction_9
+PASS t_typed_construction_10
+PASS t_typed_construction_11
+PASS t_typed_construction_12
+PASS t_typed_construction_13
+PASS t_typed_construction_14
+PASS t_typed_construction_15
+PASS t_typed_construction_16
+PASS t_typed_construction_17
+PASS t_typed_construction_18
+PASS t_typed_construction_19
+PASS t_typed_construction_20
+PASS t_typed_construction_21
+PASS t_typed_construction_22
+PASS t_typed_construction_23
+PASS t_typed_construction_24
+PASS t_typed_construction_25
+PASS t_typed_construction_26
+PASS t_typed_construction_27
+PASS t_typed_construction_28
+PASS t_typed_construction_29
+PASS t_typed_construction_30
+PASS t_typed_construction_31
+PASS t_typed_construction_32
+PASS t_typed_construction_33
+PASS t_typed_construction_34
+PASS t_typed_construction_35
+PASS t_typed_construction_36
+PASS t_typed_construction_37
+OMITTED t_library: an explicit library name refused by the selector needs a session that has not loaded a library yet (this test loads the stub once)
+matlab stub forms: 0 of 128 tests failed, 1 omitted
+==== mex-maca64.log
+Building with 'Xcode with Clang'.
+MEX completed successfully.
+build_mojolearn: built /Users/runner/work/mojolearn/mojolearn/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mexmaca64 (header /Users/runner/work/_temp/native/mojolearn-0.9.1/include, library (MOJOLEARN_LIB_DIR at load), runtime (beside the core library))
+MEX /Users/runner/work/mojolearn/mojolearn/matlab/mojolearn/+mojolearn/+internal/mojolearn_mex.mexmaca64 for MATLAB R2024b
+==== package.log
+package_toolbox: /home/runner/work/_temp/native-linux/mojolearn-0.9.1/lib: 41 files kept, 145 GPU files left out
+package_toolbox: /home/runner/work/_temp/native-macos/mojolearn-0.9.1/lib: 37 files kept, 58 GPU files left out
+TOOLBOX_PLATFORMS glnxa64 maca64
+package_toolbox: /home/runner/work/_temp/mltbx/mojolearn-0.9.1.mltbx, Mojolearn 0.9.1, MATLAB R2024b or later, Linux x86-64 and macOS 15 or later on Apple silicon, 112.8 MB
+-rw-r--r-- 1 runner runner 112832422 Dec 19 15:55 ./mojolearn-0.9.1.mltbx
+==== install-glnxa64.log
+MATLAB_PLATFORM release=R2024b update=10 arch=glnxa64 os=Linux image=ubuntu24-20261129.29.1 version=24.2.0.3361896 (R2024b) Update 10
+INSTALL_CHECK toolbox Mojolearn 0.9.1 c5a1e7d2-6b3f-4e8a-9d41-7f2c0b8e3a56
+INSTALL_CHECK toolbox library /home/runner/MATLAB Add-Ons/Toolboxes/Mojolearn/lib/glnxa64/libmojolearn_core.so (MATLAB R2024b, glnxa64)
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930}
+INSTALL_CHECK column device=cpu vendor=cpu numeric_mode=identical
+INSTALL_CHECK rows 6
+==== install-maca64.log
+MATLAB_PLATFORM release=R2024b update=10 arch=maca64 os=macOS image=macos15-20261215.0602.1 version=24.2.0.3361896 (R2024b) Update 10
+INSTALL_CHECK toolbox Mojolearn 0.9.1 c5a1e7d2-6b3f-4e8a-9d41-7f2c0b8e3a56
+INSTALL_CHECK toolbox library /Users/runner/Library/Application Support/MathWorks/MATLAB Add-Ons/Toolboxes/Mojolearn/lib/maca64/libmojolearn_core.dylib (MATLAB R2024b, maca64)
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930}
+INSTALL_CHECK column device=cpu vendor=cpu numeric_mode=identical
+INSTALL_CHECK rows 6

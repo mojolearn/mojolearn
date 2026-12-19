@@ -1,0 +1,17 @@
+check: release_tree_import_check
+own_sha256: 25a061934a8578d9b9652590e0eff50f7930440d834faa11b8ae1c64c28f5369
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 495724
+--- first error ---
+
+Running 3 tests for /root/mojolearn/box-out/relchk-amd-a0bed0ba0e07-20261219T162623Z.work/bin/tslink-inc/native/release_tree_import_check.mojo 
+    PASS [ 551.683 ] test_xgboost
+    PASS [ 0.805 ] test_lightgbm
+    PASS [ 0.978 ] test_catboost
+--------
+Summary [ 553.466 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

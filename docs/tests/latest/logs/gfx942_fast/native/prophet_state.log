@@ -1,0 +1,8 @@
+
+Running 3 tests for bin-fast-gfx942/tsgen/ts_prophet_state.mojo 
+    PASS [ 1333.846 ] test_recovers_structure
+    PASS [ 228.194 ] test_state
+    PASS [ 0.001 ] test_typed_entry_fit
+--------
+Summary [ 1562.041 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

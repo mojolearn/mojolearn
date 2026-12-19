@@ -1,0 +1,43 @@
+424473 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bd480000000, nodemask=2)
+=== BLOCK-LEVEL BATCH INVARIANCE, lifting IDENTICAL_FP32_CONTRACT.md section 6.1
+mode FAST   mamba arm: none   llama arm: none   batchinv arm: off
+TIER: FAST. The comparison below is REPORTED, NOT ASSERTED. identical_gemm's DEVIATION 1876 branch hands every projection to the vendor kernel under FAST, so the pinned partition never runs and nothing here promises a bit. [[fast-is-not-identical]]: FAST promises SPEED ONLY and is never asked a bitwise question.
+
+V3: does the batch axis reach the EXECUTION plan?  (host arithmetic, no device)
+  V3: not applicable under FAST: choose_gemm_plan is not the dispatcher (the vendor's matmul is) and the comparison below is reported, not asserted.
+
+MAMBA BLOCK  mamba_block_forward, profile mojolearn.identical.mamba1.fp32.v1
+  d_model=32 d_inner=64 dt_rank=2 L=8   B in {1, 17, 64}, m = B*L in {8, 136, 512}
+424473 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51fd80000000, nodemask=1)
+  V1 rows distinguishable: rows 0 and 1 of the B=17 run differ on 256 of 256 output cells
+  V2 tokens distinguishable: token 0 and token 7 of row 0 at B=1 differ on 32 of 32 cells
+  ok  mamba residual.out row0 B=1 vs B=17: 8 tokens, 256 cells, IDENTICAL
+  ok  mamba residual.out row0 B=1 vs B=64: 8 tokens, 256 cells, IDENTICAL
+  ok  mamba residual.out row1 B=17 vs B=64: 8 tokens, 256 cells, IDENTICAL
+  ok  mamba scan.h row0 B=1 vs B=17: 1024 cells, IDENTICAL
+  ok  mamba scan.h row0 B=1 vs B=64: 1024 cells, IDENTICAL
+  ok  mamba scan.h row1 B=17 vs B=64: 1024 cells, IDENTICAL
+
+LLAMA DECODER LAYER  llama_decoder_layer_forward, profile mojolearn.identical.transformer.fp32.v1
+  case base_b2_l4_nrep2: d_model=32 n_heads=2 n_kv=1 head_dim=16 inter=64 L=4   B in {1, 17, 64}, m in {4, 68, 256}
+  V1 rows distinguishable: rows 0 and 1 of the B=17 run differ on 128 of 128 output cells
+  V2 tokens distinguishable: token 0 and token 3 of row 0 at B=1 differ on 32 of 32 cells
+  ok  base_b2_l4_nrep2 residual2 row0 B=1 vs B=17: 4 tokens, 128 cells, IDENTICAL
+  ok  base_b2_l4_nrep2 residual2 row0 B=1 vs B=64: 4 tokens, 128 cells, IDENTICAL
+  ok  base_b2_l4_nrep2 residual2 row1 B=17 vs B=64: 4 tokens, 128 cells, IDENTICAL
+
+LLAMA DECODER LAYER  llama_decoder_layer_forward, profile mojolearn.identical.transformer.fp32.v1
+  case base_b3_l16_nrep2: d_model=32 n_heads=2 n_kv=1 head_dim=16 inter=64 L=16   B in {1, 17, 64}, m in {16, 272, 1024}
+  V1 rows distinguishable: rows 0 and 1 of the B=17 run differ on 512 of 512 output cells
+  V2 tokens distinguishable: token 0 and token 15 of row 0 at B=1 differ on 32 of 32 cells
+  ok  base_b3_l16_nrep2 residual2 row0 B=1 vs B=17: 16 tokens, 512 cells, IDENTICAL
+  MOVED  base_b3_l16_nrep2 residual2 row0 B=1 vs B=64: 16 of 16 tokens and 156 of 512 cells, first at token 0 cell 1  0xbfa4d92c vs 0xbfa4d92d
+  MOVED  base_b3_l16_nrep2 residual2 row1 B=17 vs B=64: 16 of 16 tokens and 168 of 512 cells, first at token 0 cell 0  0xbdc46def vs 0xbdc46dec
+
+REPORTED: 2 of 12 comparisons moved under FAST. This is a MEASUREMENT of what the vendor kernels do at different batch sizes, not a failure -- nothing in this tier promised otherwise. It is the number that prices the pin.
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_batch_invariance_main.mojo 
+    PASS [ 5040.482 ] test_block_batch_invariance
+--------
+Summary [ 5040.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

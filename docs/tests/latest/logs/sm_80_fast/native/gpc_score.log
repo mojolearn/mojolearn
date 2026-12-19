@@ -1,0 +1,7 @@
+423837 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a7440000000, nodemask=2)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_gpc_score.mojo 
+    PASS [ 6674.728 ] test_gpc_score
+--------
+Summary [ 6674.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

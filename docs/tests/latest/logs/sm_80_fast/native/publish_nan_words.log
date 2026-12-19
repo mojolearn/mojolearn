@@ -1,0 +1,9 @@
+426055 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50b840000000, nodemask=1)
+426055 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a2ec0000000, nodemask=2)
+
+Running 2 tests for bin-fast-sm_80/tsgen/ts_publish_nan_words.mojo 
+    PASS [ 17.587 ] test_device_fixtures
+    PASS [ 5219.425 ] test_device_output_words
+--------
+Summary [ 5237.012 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,8 @@
+425523 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x399900000000, nodemask=2)
+425562 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72fa80000000, nodemask=1)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_parity_a_causal_lm_check.mojo 
+    PASS [ 2.406 ] test_causal_lm_device
+--------
+Summary [ 2.406 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+
