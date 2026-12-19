@@ -529,6 +529,42 @@ def fetch(a):
     return 1 if bad else 0
 
 
+def bundle_urls(tag, secs=7200, date=None, signer=None, getter=None):
+    """[(presigned GET URL, sha256)] of the pieces of job TAG's final results bundle, in order (lane w506, 2026-12-18:
+    tools/release_tool/candidate.py hands them to .github/workflows/release-assets.yml, which downloads the bundle
+    from R2 and uploads the release's Linux assets from a runner, so the 1.4 GB the CPU box built never travels
+    through the laptop). Each URL reads ONE object and expires after SECS (two hours by default); the R2 credentials
+    stay on this Mac. An unpieced final.tgz is one entry, with its sidecar's sha256. Raises ValueError (by message)
+    when the job has no final bundle. GETTER(url) -> (code, body) and SIGNER are the tests' seams."""
+    if not TAG_RE.match(tag):
+        raise ValueError("bad tag %r" % tag)
+    date = date or find_job(tag)[0]
+    if not date:
+        raise ValueError("no date for tag %s (no index row)" % tag)
+    s = signer or Signer()
+    get = getter or (lambda url: http_get(url, None, 120))
+    prefix = prefix_for(date, tag)
+    code, body = get(s.url("GET", prefix + "/manifest.json", 600))
+    if code != 200:
+        pcode, pbody = get(s.url("GET", "%s/%s/manifest.json" % (PIN_ROOT, prefix), 600))
+        if pcode != 200:
+            raise ValueError("no manifest.json of %s in R2 (http %s)" % (tag, code))
+        prefix, body = "%s/%s" % (PIN_ROOT, prefix), pbody
+    final = None
+    for u in json.loads(body.decode()).get("uploads", []):
+        if u.get("name") == "final.tgz":
+            final = u          # later entries win
+    if final is None:
+        raise ValueError("the job %s has no final results bundle in R2 yet" % tag)
+    pieces = final.get("pieces") or []
+    if pieces:
+        return [(s.url("GET", "%s/%s" % (prefix, p["name"]), secs), p["sha256"]) for p in pieces]
+    code, body = get(s.url("GET", "%s/final.tgz.sha256" % prefix, 600))
+    if code != 200:
+        raise ValueError("no sha256 sidecar of %s's final.tgz (http %s)" % (tag, code))
+    return [(s.url("GET", "%s/final.tgz" % prefix, secs), body.decode().split()[0])]
+
+
 def http_put(url, path, timeout=3600):
     """PUT the file at PATH to a presigned URL; the HTTP status (0: no answer)."""
     try:

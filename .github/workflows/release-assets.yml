@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# A release's large assets, put on its GitHub release from where they already are (lane w506, 2026-12-18).
+#
+# The 0.9.1 release stalled for two and a half hours on one upload from the laptop (1.4 GB at about 150 KB/s) while both
+# rented GPU machines waited. The Linux wheels and native archives were built on the CPU box and were in R2 with their
+# sha256 the whole time. This workflow downloads them from R2 by links that expire in two hours (or copies them from
+# another release of this repository) and uploads them from a GitHub runner. The laptop uploads only what exists only
+# on it (the macOS wheel and archive), once.
+#
+# TRIGGERING. workflow_dispatch only, by tools/release_capi.py (tools/release_tool/candidate.py upload_assets). No push
+# and no pull_request: a pull request must never reach a job that can write a release.
+# WHAT IS VERIFIED. Every file is checked here against the sha256 the release tool pinned before it is uploaded
+# (tools/ops/release_assets_upload.sh), the release tool compares every asset's digest with its own sums before it
+# seals the release, and the GPU gates and admit check the sha256 of what they download. Who uploads a file changes
+# nothing of that.
+name: Release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the release (a draft the release tool made) the assets go to"
+        required: true
+        type: string
+      wanted:
+        description: "lines `<sha256>  <asset name>`: the files to put, each by its pinned sha256"
+        required: true
+        type: string
+      from_tag:
+        description: "another release of this repository to copy an asset from (optional)"
+        required: false
+        default: ""
+        type: string
+      bundle:
+        description: "lines `<sha256>  <presigned GET URL>` of the pieces of the Linux build's results bundle in R2 (optional)"
+        required: false
+        default: ""
+        type: string
+      token:
+        description: "a label the dispatcher finds its run by"
+        required: false
+        default: ""
+        type: string
+
+run-name: "release-assets ${{ inputs.tag }} ${{ inputs.token }}"
+
+permissions: {}
+
+concurrency:
+  group: release-assets-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The links are never printed
+        env:
+          BUNDLE: ${{ inputs.bundle }}
+        run: |
+          printf '%s\n' "$BUNDLE" | while read -r _sha url; do
+            [ -z "${url:-}" ] || echo "::add-mask::$url"
+          done
+      - name: A release tag of this tool
+        env:
+          TAG: ${{ inputs.tag }}
+          FROM_TAG: ${{ inputs.from_tag }}
+        run: |
+          re='^(gate-linux|gate-inputs|release-candidate)-[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?-[0-9a-f]{12}$'
+          [[ "$TAG" =~ $re ]] || { echo "tag must be a gate-linux, gate-inputs or release-candidate tag, not '$TAG'"; exit 2; }
+          [ -z "$FROM_TAG" ] || [[ "$FROM_TAG" =~ $re ]] || { echo "from_tag must be such a tag, not '$FROM_TAG'"; exit 2; }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ops/release_assets_upload.sh
+          sparse-checkout-cone-mode: false
+      - name: Put the assets (each checked against its pinned sha256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSETS_TAG: ${{ inputs.tag }}
+          ASSETS_WANTED: ${{ inputs.wanted }}
+          ASSETS_FROM_TAG: ${{ inputs.from_tag }}
+          ASSETS_BUNDLE: ${{ inputs.bundle }}
+        run: bash tools/ops/release_assets_upload.sh

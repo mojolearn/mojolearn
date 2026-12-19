@@ -35,6 +35,11 @@ class Carry:
     def redo_steps(self):
         return set(s for s in (getattr(getattr(self, "args", None), "redo", "") or "").split(",") if s)
 
+    @property
+    def retry_steps(self):
+        """--retry <steps> (lane w506): submitted again with unchanged inputs; unlike --redo, THE CARRY stands."""
+        return set(s for s in (getattr(getattr(self, "args", None), "retry", "") or "").split(",") if s)
+
     def carried(self, name, key, step):
         """(entry, why): the carried green part NAME of an earlier freeze of this version whose key is KEY, or (None,
         why it runs). Nothing is carried for a step given to --redo, under --record-all, with no key, or when the kept
