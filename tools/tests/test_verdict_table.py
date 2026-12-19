@@ -822,11 +822,11 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     assert VT.add_columns(repo, reports, "e" * 40)[0] == 1             # never onto another commit's table
 
 
-def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp_path):
+def test_the_release_checks_on_the_gpu_columns_are_gated_and_none_needs_a_two_gpu_machine(tmp_path):
     """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15, release_device_gate): for each GPU column the publish gate
-    names, a device table of the frozen commit holds every release check passed, and each release check is asserted on
-    one of them (a NOT ASSERTED pass, multi-GPU on a one-GPU machine, is never the whole proof); a device column's plan
-    does not carry a NOT ASSERTED pass (the two-GPU machine runs it again), the CPU column's does."""
+    names, a device table of the frozen commit holds every release check passed. Lane w507 (Andrew, 2026-12-19: the
+    multi-GPU test is one time, cross-vendor, not for every release): a NOT ASSERTED pass (multi-GPU on a one-GPU
+    machine) is a pass of the gate on every table, and every column's plan carries it like any pass."""
     repo = tmp_path / "repo"
     (repo / "tests/native").mkdir(parents=True)
     for n in ("rm", "rt"):
@@ -844,24 +844,25 @@ def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp
         "device gfx*", "device sm_*"]                                              # no table of either kind
     device("sm_89", SHA, na)
     device("gfx942", SHA, na)
-    problems = VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip"))
-    assert len(problems) == 1 and problems[0].startswith("native rm: NOT ASSERTED on every GPU column (gfx942, sm_89)")
-    device("sm_89", SHA, "")                                                       # the two-GPU machine asserted it
+    # NOT ASSERTED on every GPU column (two one-GPU machines): no two-GPU machine is asked for
+    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
+    assert not any("two-GPU" in p or "NOT ASSERTED" in p for p in VT.release_device_gate(repo, SHA, ("cuda", "hip")))
+    device("sm_89", SHA, "")                                                       # a machine that happened to assert it
     assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
     device("gfx942", SHA, na, "failed")
     assert VT.release_device_gate(repo, SHA, ("cuda", "hip")) == ["native rt on gfx942: failed (0000000000)"]
     device("gfx942", OLD, na)                                                      # a table of another commit
     problems = VT.release_device_gate(repo, SHA, ("cuda", "hip"))
     assert len(problems) == 1 and problems[0].startswith("device gfx*: no device table of abcdef012344")
-    # the plan: a NOT ASSERTED pass is run again on a device column, carried on the CPU column
+    # the plan: a NOT ASSERTED pass is carried like any pass (the device column's exception and its switch are gone)
     table = tmp_path / "table"
     (table / "logs" / "native").mkdir(parents=True)
     (table / "logs" / "native" / "rm.txt").write_text("check: rm\nrc: 0\n")
     keys, rows = {("native", "rm"): "K"}, {("native", "rm"): _row("native", "rm", "K", detail=na)}
-    run, carried, _counts = VT.plan(keys, rows, table, device=True)
-    assert run["native"] == ["rm"] and carried == []
     run, carried, _counts = VT.plan(keys, rows, table)
     assert run["native"] == [] and len(carried) == 1
+    import inspect
+    assert "device" not in inspect.signature(VT.plan).parameters
 
 
 def _edit_rows(repo: Path, table: str, edit, **head) -> None:
