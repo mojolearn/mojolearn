@@ -1,0 +1,216 @@
+{
+ "columns": {
+  "cpu": {
+   "answers": {
+    "CORRECT": 3504,
+    "NONE": 193,
+    "UNJUDGED": 33
+   },
+   "counts": {
+    "answer_correct": 3504,
+    "answer_none": 193,
+    "answer_unjudged": 33,
+    "answer_wrong": 0,
+    "differs": 0,
+    "matched": 3672,
+    "not_on_column": 58,
+    "owed": 0,
+    "refused": 0,
+    "unstable": 0
+   },
+   "lanes": 3730,
+   "ms": 37635.93,
+   "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/cpu.json",
+   "provenance": {
+    "column": "cpu",
+    "device_code": 1,
+    "mode_code": 1,
+    "numeric_mode": "identical",
+    "platform": "mojolearn-core C library",
+    "schema_hash": "788968162977289930",
+    "table_schema_hash": "788968162977289930",
+    "vendor": "cpu",
+    "vendor_code": 0,
+    "version": "0.9.1"
+   },
+   "reused_units": [
+    "cluster",
+    "decomposition",
+    "formats",
+    "kernel",
+    "linear",
+    "lmbyte",
+    "lmcausal",
+    "lmtok",
+    "meta",
+    "metricsfn",
+    "nnlayer",
+    "nnmodels",
+    "nnscvi",
+    "nnsession",
+    "prepsel",
+    "prob",
+    "series",
+    "stats",
+    "trees"
+   ],
+   "sha256": "bc70d4b07e3a7594eb2b9eeb59a3864aa33145b80b5e097da3de3e836a15859a",
+   "verdict": "VERIFIED"
+  },
+  "cuda": {
+   "answers": {
+    "CORRECT": 3537,
+    "NONE": 193
+   },
+   "counts": {
+    "answer_correct": 3537,
+    "answer_none": 193,
+    "answer_unjudged": 0,
+    "answer_wrong": 0,
+    "differs": 0,
+    "matched": 3730,
+    "not_on_column": 0,
+    "owed": 0,
+    "refused": 0,
+    "unstable": 0
+   },
+   "lanes": 3730,
+   "ms": 427169.877,
+   "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/cuda.json",
+   "provenance": {
+    "column": "gpu",
+    "device_code": 0,
+    "mode_code": 1,
+    "numeric_mode": "identical",
+    "platform": "mojolearn-core C library",
+    "schema_hash": "788968162977289930",
+    "table_schema_hash": "788968162977289930",
+    "vendor": "cuda",
+    "vendor_code": 2,
+    "version": "0.9.1"
+   },
+   "reused_units": [],
+   "sha256": "5a0f87a9340e90b08b94bcb6c0ab6bd7f904bf28d8d9f929620217a468055c78",
+   "verdict": "VERIFIED"
+  },
+  "hip": {
+   "answers": {
+    "CORRECT": 3537,
+    "NONE": 193
+   },
+   "counts": {
+    "answer_correct": 3537,
+    "answer_none": 193,
+    "answer_unjudged": 0,
+    "answer_wrong": 0,
+    "differs": 0,
+    "matched": 3730,
+    "not_on_column": 0,
+    "owed": 0,
+    "refused": 0,
+    "unstable": 0
+   },
+   "lanes": 3730,
+   "ms": 189187.601,
+   "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/hip.json",
+   "provenance": {
+    "column": "gpu",
+    "device_code": 0,
+    "mode_code": 1,
+    "numeric_mode": "identical",
+    "platform": "mojolearn-core C library",
+    "schema_hash": "788968162977289930",
+    "table_schema_hash": "788968162977289930",
+    "vendor": "hip",
+    "vendor_code": 3,
+    "version": "0.9.1"
+   },
+   "reused_units": [],
+   "sha256": "26d1b536d2ffad73295775e5c58b86ca894db7b693f21d90599e4cbed515f5e3",
+   "verdict": "VERIFIED"
+  },
+  "metal": {
+   "answers": {
+    "CORRECT": 3535,
+    "NONE": 193,
+    "UNJUDGED": 2
+   },
+   "counts": {
+    "answer_correct": 3535,
+    "answer_none": 193,
+    "answer_unjudged": 2,
+    "answer_wrong": 0,
+    "differs": 0,
+    "matched": 3728,
+    "not_on_column": 2,
+    "owed": 0,
+    "refused": 0,
+    "unstable": 0
+   },
+   "lanes": 3730,
+   "ms": 263398.317,
+   "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/metal.json",
+   "provenance": {
+    "column": "gpu",
+    "device_code": 0,
+    "mode_code": 1,
+    "numeric_mode": "identical",
+    "platform": "mojolearn-core C library",
+    "schema_hash": "788968162977289930",
+    "table_schema_hash": "788968162977289930",
+    "vendor": "metal",
+    "vendor_code": 1,
+    "version": "0.9.1"
+   },
+   "reused_units": [],
+   "sha256": "bc596670718f91c526b59ec1da63d372f6451825d6d025c782dccec4f665bc9a",
+   "verdict": "VERIFIED"
+  },
+  "ptx": {
+   "answers": {
+    "CORRECT": 3537,
+    "NONE": 193
+   },
+   "counts": {
+    "answer_correct": 3537,
+    "answer_none": 193,
+    "answer_unjudged": 0,
+    "answer_wrong": 0,
+    "differs": 0,
+    "matched": 3730,
+    "not_on_column": 0,
+    "owed": 0,
+    "refused": 0,
+    "unstable": 0
+   },
+   "lanes": 3730,
+   "ms": 1019247.104,
+   "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/ptx.json",
+   "provenance": {
+    "column": "gpu",
+    "device_code": 0,
+    "mode_code": 1,
+    "numeric_mode": "identical",
+    "platform": "mojolearn-core C library",
+    "schema_hash": "788968162977289930",
+    "table_schema_hash": "788968162977289930",
+    "vendor": "cuda",
+    "vendor_code": 2,
+    "version": "0.9.1"
+   },
+   "reused_units": [],
+   "sha256": "76806c82aa107514b2ed079735b6309e48fc91ebbe7c6be58ddc6641ec94be4e",
+   "verdict": "VERIFIED"
+  }
+ },
+ "disagree": [],
+ "exit": 0,
+ "format": "mojolearn.core-verify-admit.v1",
+ "lanes": 3730,
+ "moved": [],
+ "refused": [],
+ "schema_hash": "788968162977289930",
+ "verdict": "ADMITTED",
+ "version": "0.9.1",
+ "wrong": []
+}

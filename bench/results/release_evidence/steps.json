@@ -1,233 +1,71 @@
 {
  "schema": "mojolearn.release-steps.v1",
- "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "source_commit": "a0bed0ba0e071268329f6e9687768ed0f4e384eb",
  "steps": {
-  "box-stock": {
-   "at": "2026-12-02T22:17:03Z",
-   "result": "not needed: no selected gate owes a box; amd recorded in advance (8e9510f05023-20261202T134111.701888Z; taken if its content key matches the packed wheels); nvidia recorded in advance (0162ae19812c-20261202T145643.569920Z; taken if its content key matches the packed wheels)",
-   "seconds": 0.1,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
+  "admit": {
+   "at": "2026-12-19T16:16:06Z",
+   "line": "every identical lane agrees across cpu, cuda, hip, metal, ptx; ledger /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/ledger.json passed; the columns joined docs/tests/latest/verdicts.tsv"
   },
-  "boxes-down": {
-   "at": "2026-12-02T15:16:08Z",
-   "result": "2 box job(s) home (0 fetched now); amd 625605804 taken down; nvidia nvc1 taken down",
-   "seconds": 1159.6,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
+  "audit": {
+   "at": "2026-12-18T23:14:27Z",
+   "line": "5 wheels audited; the verify smoke is green: verify-smoke.yml run 50365605964 (https://github.com/mojolearn/mojolearn/actions/runs/50365605964) concluded success"
   },
-  "cross-compile": {
-   "at": "2026-12-02T10:13:07Z",
-   "result": "not run (--build-backend github: linux-builds compiles every changed binding x tier x arch on the same free runners and names a failed or STALLED build itself)",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
+  "build-linux": {
+   "at": "2026-12-18T18:54:55Z",
+   "job": "cpc1-0004",
+   "line": "cpc1-0004 green; 4 Linux wheels in /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/dist/linux; 3 Linux native archives in /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/native/linux; 2 archives of fast check programs in /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/fast-checks; every language's install check green (docs/tests/latest/verdicts-install.tsv); release workflows dispatched (verify-smoke.yml; run-name token d515e889e827)",
+   "tag": "nvc-cpuchk-20261218T183920Z-1342c3"
   },
-  "finish-line": {
-   "at": "2026-12-02T21:26:29Z",
-   "platforms": [
-    "macos",
-    "linux",
-    "nvidia",
-    "amd",
-    "linux-meta"
-   ],
-   "result": "mojolearn: PyPI serves mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl with the shipped sha256; mojolearn-core: PyPI serves mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn-nvidia: PyPI serves mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn-amd: PyPI serves mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256; mojolearn: PyPI serves mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl with the shipped sha256",
-   "seconds": 85.4,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
+  "build-macos": {
+   "at": "2026-12-18T23:09:32Z",
+   "line": "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl; macOS native archive in /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/native/macos"
+  },
+  "candidate": {
+   "at": "2026-12-19T15:44:48Z",
+   "line": "gate-inputs-0.9.1-a0bed0ba0e07 holds 5 wheels and SHA256SUMS f79013806673, 4 native archives and the formula /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/homebrew/Formula/mojolearn.rb"
+  },
+  "crates": {
+   "at": "2026-12-19T20:57:49Z",
+   "line": "crates.io: mojolearn-sys and mojolearn 0.9.1 (permanent; logs /Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/logs)"
   },
   "freeze-changelog": {
-   "at": "2026-12-02T22:17:03Z",
-   "result": "published 2026-11-28 (frozen source)",
-   "seconds": 0.0,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
+   "at": "2026-12-18T18:33:31Z",
+   "line": "CHANGELOG.md has ## 0.9.1"
   },
   "freeze-commit": {
-   "at": "2026-12-02T22:17:03Z",
-   "result": "source pinned at 87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa; tooling runs from HEAD a28876cfb965 (--refreeze moves the source to HEAD)",
-   "seconds": 0.0,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
-  },
-  "freeze-docs-facts": {
-   "at": "2026-12-02T22:17:03Z",
-   "result": "part of the frozen source 87d64a5ac85b",
-   "seconds": 0.0,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
+   "at": "2026-12-18T18:39:07Z",
+   "line": "frozen at a0bed0ba0e071268329f6e9687768ed0f4e384eb; evidence of a0bed0ba0e07 green (docs/tests/latest/verdicts.tsv: every native check, the C program's replay with every case, the 9 languages' forms, verify cpu)"
   },
   "freeze-version": {
-   "at": "2026-12-02T22:17:03Z",
-   "result": "frozen source 87d64a5ac85b says 0.9.0",
-   "seconds": 0.0,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
+   "at": "2026-12-18T18:33:31Z",
+   "line": "every version source says 0.9.1"
   },
   "gate-amd": {
-   "at": "2026-12-02T13:41:14Z",
-   "result": "PASS: identity recorded once from these wheels; device-check units passed or reused; logical-shard gate MATCH; measurement smoke judged when it lands; 6309 runtime cases; measurement smoke 757/757 recipes (0 unsupported) PASS",
-   "seconds": 3616.6,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "gate-apple": {
-   "at": "2026-12-02T22:17:15Z",
-   "result": "Apple column: TAKEN from 17 record(s) of the same content, RUN 0; adapters REUSED (unit record of the same key on apple-m4); runtime-apple PASSED: 6309 installed-runtime cases (units reused=0 run=74) (receipt exists)",
-   "seconds": 11.8,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
-  },
-  "gate-boxes": {
-   "at": "2026-12-02T12:40:58Z",
-   "result": "NVIDIA nvc1 rented; AMD droplet 625605804 rented",
-   "seconds": 258.3,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
+   "at": "2026-12-19T16:15:24Z",
+   "line": "green (capi-gate-amd-a0bed0ba0e07-20261219T160741Z-036513)",
+   "tag": "capi-gate-amd-a0bed0ba0e07-20261219T160741Z-036513"
   },
   "gate-nvidia": {
-   "at": "2026-12-02T14:56:48Z",
-   "result": "PASS: identity recorded once from these wheels; device-check units passed or reused; logical-shard gate MATCH; measurement smoke judged when it lands; None runtime cases; SOFT FAIL (fix lanes owed): runtime; measurement smoke running on the box (recorded when it lands; measuresmoke-fetch-nvidia.log)",
-   "seconds": 8150.3,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
+   "at": "2026-12-19T16:14:40Z",
+   "line": "green (nvc-release-gate-20261219T154723Z-c9ad58)",
+   "tag": "nvc-release-gate-20261219T154723Z-c9ad58"
   },
-  "gpu-column-amd": {
-   "at": "2026-12-02T12:07:35Z",
-   "result": "SKIPPED: no GPU smoke (checked before merge; --gpu-smoke runs it); nothing rented, no lq",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "gpu-column-nvidia": {
-   "at": "2026-12-02T12:07:35Z",
-   "result": "SKIPPED: no GPU smoke (checked before merge; --gpu-smoke runs it); nothing rented, no lq",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "gpu-column-nvidia-hopper": {
-   "at": "2026-12-02T12:07:35Z",
-   "result": "SKIPPED: no GPU smoke (checked before merge; --gpu-smoke runs it); nothing rented, no lq",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "identity-admit": {
-   "at": "2026-12-02T20:43:49Z",
-   "result": "admitted 504 record dir(s) at 99928525fe5c (ref/87d64a5ac85b); repacked linux, macos",
-   "seconds": 1117.0,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
-  },
-  "identity-at-freeze": {
-   "at": "2026-12-02T10:13:07Z",
-   "result": "identity owed at the freeze on amd, apple, cpu, nvidia: recorded once from the built wheels (--identity-on-wheels)",
-   "seconds": 6.1,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "identity-cpu": {
-   "at": "2026-12-02T12:36:39Z",
-   "result": "cpu column and CPU checks PASSED on GitHub (run 46878026329); 17 cpu record(s) taken",
-   "seconds": 1744.6,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "linux-assemble": {
-   "at": "2026-12-02T12:03:46Z",
-   "result": "not needed: every Linux binding is built by the legs",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "linux-builds": {
-   "at": "2026-12-02T10:20:43Z",
-   "result": "3 leg(s) launched or running (github)",
-   "seconds": 199.1,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "linux-pack": {
-   "at": "2026-12-02T12:07:35Z",
-   "result": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl sha256 c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa, mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl sha256 0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b, mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl sha256 898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e, mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl sha256 8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a",
-   "seconds": 228.3,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "linux-wait": {
-   "at": "2026-12-02T12:03:46Z",
-   "result": "all legs built; host bindings byte-identical across cuda-sm_89, cuda-sm_80, hip-gfx942",
-   "seconds": 6183.2,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "macos-build": {
-   "at": "2026-12-02T10:27:08Z",
-   "result": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl sha256 a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d",
-   "seconds": 583.4,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "macos-smoke": {
-   "at": "2026-12-02T22:17:04Z",
-   "result": "SKIPPED (--identity-on-wheels): the Apple column is recorded from this wheel in gate-apple",
-   "seconds": 0.0,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
-  },
-  "publish-amd": {
-   "at": "2026-12-02T21:18:36Z",
-   "result": "pypi via alpha-api-0.9.0-amd-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d)",
-   "seconds": 209.7,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
-  },
-  "publish-core-linux": {
-   "at": "2026-12-02T21:11:29Z",
-   "result": "pypi via alpha-api-0.9.0-linux-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d)",
-   "seconds": 197.7,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
-  },
-  "publish-macos": {
-   "at": "2026-12-02T21:25:04Z",
-   "result": "pypi via alpha-api-0.9.0-macos-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d)",
-   "seconds": 221.2,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
-  },
-  "publish-meta-linux": {
-   "at": "2026-12-02T21:21:23Z",
-   "result": "pypi via alpha-api-0.9.0-linux-meta-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d)",
-   "seconds": 166.2,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
-  },
-  "publish-nvidia": {
-   "at": "2026-12-02T21:15:07Z",
-   "result": "pypi via alpha-api-0.9.0-nvidia-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d)",
-   "seconds": 217.3,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
+  "publish": {
+   "at": "2026-12-19T20:55:54Z",
+   "line": "published to pypi (run 50538008904)"
   },
   "published": {
-   "at": "2026-12-02T15:26:33Z",
-   "platforms": [],
-   "result": "nothing published yet",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "readiness": {
-   "at": "2026-12-02T21:35:09Z",
-   "result": "skipped (under --identity-on-wheels reuse is decided by the families, not the requirements ledger)",
-   "seconds": 0.0,
-   "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
+   "at": "2026-12-19T20:57:27Z",
+   "line": "published check passed (run 50538753707)"
   },
   "record": {
-   "at": "2026-12-02T15:26:33Z",
-   "platforms": [],
-   "result": "nothing published yet",
-   "seconds": 0.0,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
+   "at": "2026-12-18T23:13:59Z",
+   "line": "skipped (not published to PyPI)"
   },
-  "rehearsal": {
-   "at": "2026-12-02T10:15:27Z",
-   "result": "PASS, logs /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/rehearsal",
-   "seconds": 140.4,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "reuse-plan": {
-   "at": "2026-12-02T10:17:24Z",
-   "result": "against 0.8.66 pypi: 0 REUSE, 533 BUILD, legs: cuda-sm_89, cuda-sm_80, hip-gfx942; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/reuse/plan.json",
-   "seconds": 116.7,
-   "tooling_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
-  },
-  "testpypi-rehearsal": {
-   "at": "2026-12-02T21:08:12Z",
-   "platforms": [
-    "linux",
-    "nvidia",
-    "amd",
-    "linux-meta",
-    "macos"
-   ],
-   "result": "TestPyPI rehearsal PASSED for linux, nvidia, amd, linux-meta, macos: 100 resolutions, 2 files' sha256, macOS install+import OK; OWED: mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl is 177885011 bytes, over TestPyPI's 104857600-byte limit for mojolearn-nvidia: OWED, ask TestPyPI for the limit PyPI granted (pypi/support, naming test.pypi.org); not uploaded, checked from the local gated file; mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl not uploaded: it requires nvidia on the index, which TestPyPI could not take; checked from the local gated file; mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl is 180392708 bytes, over TestPyPI's 104857600-byte limit for mojolearn: OWED, ask TestPyPI for the limit PyPI granted (pypi/support, naming test.pypi.org); not uploaded, checked from the local gated file",
-   "seconds": 1462.5,
-   "tooling_commit": "aa2d5b23295d7072e01599d2d22e066992301262"
+  "smoke-macos": {
+   "at": "2026-12-18T23:13:59Z",
+   "line": "Apple column verified (/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/smoke-macos/core-verify-metal); macOS wheel installed and smoked (/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/smoke-macos); brew install check green (docs/tests/latest/verdicts-install.tsv)"
   }
  },
- "version": "0.9.0"
+ "version": "0.9.1"
 }

@@ -1,0 +1,17 @@
+check: prophet_state
+own_sha256: 403c613ebd8a9ab293dbfdd976e27e80f7a12cf70820e3a4366ec4ad41a8fc9a
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1834256
+--- first error ---
+
+Running 3 tests for bin-fast-gfx942/tsgen/ts_prophet_state.mojo 
+    PASS [ 1333.846 ] test_recovers_structure
+    PASS [ 228.194 ] test_state
+    PASS [ 0.001 ] test_typed_entry_fit
+--------
+Summary [ 1562.041 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

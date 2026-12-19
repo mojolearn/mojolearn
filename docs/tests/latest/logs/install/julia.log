@@ -1,18 +1,18 @@
 INSTALL_CHECK from the commit's julia/Mojolearn.jl added as a git package (Pkg.add) into a clean depot, its Artifacts.toml written by tools/ops/julia_artifacts.jl from the release's native archives (file:// URLs), no MOJOLEARN_* variable
-julia_artifacts: mojolearn linux-x86_64: mojolearn-0.9.1-manylinux_2_35_x86_64.tar.gz git-tree-sha1 4f7daf9a352e2aaea18d06ff7d397b7033796181
-julia_artifacts: mojolearn_amd linux-x86_64: mojolearn-amd-0.9.1-manylinux_2_35_x86_64.tar.gz git-tree-sha1 dcc21b8bcaaa3a17202892082b322aa5fd933121
-julia_artifacts: mojolearn_nvidia linux-x86_64: mojolearn-nvidia-0.9.1-manylinux_2_35_x86_64.tar.gz git-tree-sha1 958aa15fd3fbaf43c6dd492249b6838b2d85b18c
-julia_artifacts: wrote /tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl/Artifacts.toml
-  Installing known registries into `/tmp/mojolearn-install-checks.voDQDl/julia/depot`
-       Added `General` registry to /tmp/mojolearn-install-checks.voDQDl/julia/depot/registries
-     Cloning git-repo `/tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl`
-    Updating git-repo `/tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl`
-    Updating registry at `/tmp/mojolearn-install-checks.voDQDl/julia/depot/registries/General.toml`
+julia_artifacts: mojolearn linux-x86_64: mojolearn-0.9.1-manylinux_2_35_x86_64.tar.gz git-tree-sha1 e2b62f4372589eb42f643cafd53ffea2c3799aed
+julia_artifacts: mojolearn_amd linux-x86_64: mojolearn-amd-0.9.1-manylinux_2_35_x86_64.tar.gz git-tree-sha1 30bdd6dfe9267afaac64fa812ac3a8d42d64038a
+julia_artifacts: mojolearn_nvidia linux-x86_64: mojolearn-nvidia-0.9.1-manylinux_2_35_x86_64.tar.gz git-tree-sha1 7aee1683f2c485598218c45d497d2d8cb53ab2fc
+julia_artifacts: wrote /tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl/Artifacts.toml
+  Installing known registries into `/tmp/mojolearn-install-checks.nk0pci/julia/depot`
+       Added `General` registry to /tmp/mojolearn-install-checks.nk0pci/julia/depot/registries
+     Cloning git-repo `/tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl`
+    Updating git-repo `/tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl`
+    Updating registry at `/tmp/mojolearn-install-checks.nk0pci/julia/depot/registries/General.toml`
    Resolving package versions...
-    Updating `/tmp/mojolearn-install-checks.voDQDl/julia/env/Project.toml`
-  [6a1f0d2c] + Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl#master`
-    Updating `/tmp/mojolearn-install-checks.voDQDl/julia/env/Manifest.toml`
-  [6a1f0d2c] + Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl#master`
+    Updating `/tmp/mojolearn-install-checks.nk0pci/julia/env/Project.toml`
+  [6a1f0d2c] + Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl#master`
+    Updating `/tmp/mojolearn-install-checks.nk0pci/julia/env/Manifest.toml`
+  [6a1f0d2c] + Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl#master`
   [56f22d72] + Artifacts v1.11.0
   [ade2ca70] + Dates v1.11.0
   [8f399da3] + Libdl v1.11.0
@@ -20,16 +20,16 @@ julia_artifacts: wrote /tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl/A
   [fa267f1f] + TOML v1.0.3
   [4ec0a83e] + Unicode v1.11.0
 Precompiling project...
-    219.6 ms  ✓ Unicode
-   9831.0 ms  ✓ Mojolearn
-  2 dependencies successfully precompiled in 10 seconds. 3 already precompiled.
-INSTALL_CHECK library /tmp/mojolearn-install-checks.voDQDl/julia/depot/artifacts/4f7daf9a352e2aaea18d06ff7d397b7033796181/mojolearn-0.9.1/lib
+    208.9 ms  ✓ Unicode
+   9285.5 ms  ✓ Mojolearn
+  2 dependencies successfully precompiled in 9 seconds. 3 already precompiled.
+INSTALL_CHECK library /tmp/mojolearn-install-checks.nk0pci/julia/depot/artifacts/e2b62f4372589eb42f643cafd53ffea2c3799aed/mojolearn-0.9.1/lib
 INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": true, "gpu_arch": null, "gpu_arch_how": "no GPU binary set loaded (CPU-only install)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "no GPU binary set loaded; the CPU column's core library (libmojolearn_core)", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cpu identical", "schema_hash": 788968162977289930}
 INSTALL_CHECK column (device = :cpu, vendor = :cpu, numeric_mode = :identical)
 INSTALL_CHECK rows 6
      Testing Mojolearn
-      Status `/tmp/jl_vPT0pH/Project.toml`
-  [6a1f0d2c] Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl#master`
+      Status `/tmp/jl_6Qf2Fu/Project.toml`
+  [6a1f0d2c] Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl#master`
   [56f22d72] Artifacts v1.11.0
   [ade2ca70] Dates v1.11.0
   [8f399da3] Libdl v1.11.0
@@ -37,8 +37,8 @@ INSTALL_CHECK rows 6
   [2f01184e] SparseArrays v1.11.0
   [fa267f1f] TOML v1.0.3
   [8dfed614] Test v1.11.0
-      Status `/tmp/jl_vPT0pH/Manifest.toml`
-  [6a1f0d2c] Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.voDQDl/julia/Mojolearn.jl#master`
+      Status `/tmp/jl_6Qf2Fu/Manifest.toml`
+  [6a1f0d2c] Mojolearn v0.9.1 `/tmp/mojolearn-install-checks.nk0pci/julia/Mojolearn.jl#master`
   [56f22d72] Artifacts v1.11.0
   [2a0f44e3] Base64 v1.11.0
   [ade2ca70] Dates v1.11.0
@@ -60,24 +60,24 @@ INSTALL_CHECK rows 6
   [bea87d4a] SuiteSparse_jll v7.7.0+0
   [8e850b90] libblastrampoline_jll v5.11.0+0
 Precompiling project for configuration --code-coverage=none --color=auto --check-bounds=yes --warn-overwrite=yes --depwarn=yes --inline=yes --startup-file=no --track-allocation=none...
-    241.1 ms  ✓ Logging
-    282.0 ms  ✓ Base64
-    295.3 ms  ✓ SuiteSparse_jll
-    308.1 ms  ✓ Unicode
-    373.9 ms  ✓ CompilerSupportLibraries_jll
-    410.2 ms  ✓ Serialization
-    292.2 ms  ✓ Printf
-   1505.2 ms  ✓ Markdown
-   1199.6 ms  ✓ Dates
-    295.4 ms  ✓ TOML
-   1877.9 ms  ✓ SparseArrays
-    784.1 ms  ✓ InteractiveUtils
-   1586.0 ms  ✓ Test
-  10197.4 ms  ✓ Mojolearn
-    543.9 ms  ✓ Mojolearn → MojolearnSparseArraysExt
-  15 dependencies successfully precompiled in 13 seconds
+    218.9 ms  ✓ Logging
+    234.5 ms  ✓ Unicode
+    264.2 ms  ✓ SuiteSparse_jll
+    284.0 ms  ✓ CompilerSupportLibraries_jll
+    286.7 ms  ✓ Base64
+    364.7 ms  ✓ Serialization
+    277.2 ms  ✓ Printf
+   1122.5 ms  ✓ Dates
+   1441.3 ms  ✓ Markdown
+    283.4 ms  ✓ TOML
+   1815.9 ms  ✓ SparseArrays
+    756.2 ms  ✓ InteractiveUtils
+   1496.7 ms  ✓ Test
+   9827.0 ms  ✓ Mojolearn
+    520.0 ms  ✓ Mojolearn → MojolearnSparseArraysExt
+  15 dependencies successfully precompiled in 12 seconds
   6 dependencies precompiled but different versions are currently loaded. Restart julia to access the new versions
      Testing Running tests...
 Test Summary:                                  | Pass  Total  Time
-Mojolearn loads its library, fits and predicts |    8      8  2.3s
+Mojolearn loads its library, fits and predicts |    8      8  2.2s
      Testing Mojolearn tests passed 

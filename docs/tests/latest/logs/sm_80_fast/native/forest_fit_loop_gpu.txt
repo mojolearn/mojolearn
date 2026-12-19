@@ -1,0 +1,17 @@
+check: forest_fit_loop_gpu
+own_sha256: 0089430af45089e230c2473d96219fa5beefaf87612549f17258bbf75089842a
+rc: 0
+seconds: 8
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1548248
+--- first error ---
+423877 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78a140000000, nodemask=2)
+423877 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71b140000000, nodemask=1)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_forest_fit_loop_gpu.mojo 
+    PASS [ 5489.064 ] test_forest_fit_loop_gpu
+--------
+Summary [ 5489.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,104 @@
+{
+ "packed": [
+  {
+   "archive": "libmojolearn_core_sm_80_fast.tar.xz",
+   "members": 29,
+   "size": 33748364,
+   "text": "libmojolearn_core_sm_80_fast.tar.xz in mojolearn_nvidia-0.9.1-py3-none-manylinux_2_35_x86_64.whl: 33748364 bytes packed, 310905728 bytes unpacked (29 libraries)",
+   "unpacked_size": 310905728,
+   "wheel": "mojolearn_nvidia-0.9.1-py3-none-manylinux_2_35_x86_64.whl"
+  },
+  {
+   "archive": "libmojolearn_core_metal_fast.tar.xz",
+   "members": 29,
+   "size": 48928180,
+   "text": "libmojolearn_core_metal_fast.tar.xz in mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl: 48928180 bytes packed, 254721536 bytes unpacked (29 libraries)",
+   "unpacked_size": 254721536,
+   "wheel": "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl"
+  }
+ ],
+ "passed": true,
+ "problems": [],
+ "schema": "mojolearn.capi-wheel-audit.v1",
+ "sizes": [
+  {
+   "file": "mojolearn-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "level": "ok",
+   "limit": 262144000,
+   "share": 5.782318115234375e-05,
+   "size": 15158,
+   "text": "mojolearn-0.9.1-py3-none-manylinux_2_35_x86_64.whl: 15158 bytes, 0.0% of PyPI's 262144000 for mojolearn"
+  },
+  {
+   "file": "mojolearn_amd-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "level": "ok",
+   "limit": 262144000,
+   "share": 0.5965099449157715,
+   "size": 156371503,
+   "text": "mojolearn_amd-0.9.1-py3-none-manylinux_2_35_x86_64.whl: 156371503 bytes, 59.7% of PyPI's 262144000 for mojolearn-amd"
+  },
+  {
+   "file": "mojolearn_core-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "level": "ok",
+   "limit": 104857600,
+   "share": 0.533460283279419,
+   "size": 55937365,
+   "text": "mojolearn_core-0.9.1-py3-none-manylinux_2_35_x86_64.whl: 55937365 bytes, 53.3% of PyPI's 104857600 for mojolearn-core"
+  },
+  {
+   "file": "mojolearn_nvidia-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "level": "ok",
+   "limit": 262144000,
+   "share": 0.8986709327697754,
+   "size": 235581193,
+   "text": "mojolearn_nvidia-0.9.1-py3-none-manylinux_2_35_x86_64.whl: 235581193 bytes, 89.9% of PyPI's 262144000 for mojolearn-nvidia"
+  },
+  {
+   "file": "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl",
+   "level": "ok",
+   "limit": 262144000,
+   "share": 0.8536826553344726,
+   "size": 223787786,
+   "text": "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl: 223787786 bytes, 85.4% of PyPI's 262144000 for mojolearn"
+  }
+ ],
+ "version": "0.9.1",
+ "warnings": [],
+ "wheels": [
+  {
+   "file": "mojolearn-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "limit": 262144000,
+   "project": "mojolearn",
+   "sha256": "de5b4c3fa1e6100f44974ca5df7cc22d3f0a301173b53fc76135c05e29419d07",
+   "size": 15158
+  },
+  {
+   "file": "mojolearn_amd-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "limit": 262144000,
+   "project": "mojolearn-amd",
+   "sha256": "2ef668a86c78842e33541369a24b82cece9d48f378a46e7a0c542f1dd457716c",
+   "size": 156371503
+  },
+  {
+   "file": "mojolearn_core-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "limit": 104857600,
+   "project": "mojolearn-core",
+   "sha256": "6f35d2fea314c5a18047c92d0e841ebff3212560101e897d0a584fb5207b9813",
+   "size": 55937365
+  },
+  {
+   "file": "mojolearn_nvidia-0.9.1-py3-none-manylinux_2_35_x86_64.whl",
+   "limit": 262144000,
+   "project": "mojolearn-nvidia",
+   "sha256": "7227747c63a7e5afb71251e41b1de73796bee9511f68754c0462e4bb869a1ecc",
+   "size": 235581193
+  },
+  {
+   "file": "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl",
+   "limit": 262144000,
+   "project": "mojolearn",
+   "sha256": "1f385775900e422e1bca0da5f99c7137d4682ba30c7f576a205b5d16468f17eb",
+   "size": 223787786
+  }
+ ]
+}

@@ -20,4 +20,4 @@ tests/test_stub_forms.py::test_the_old_module_layout
     assert getattr(sub, name) is getattr(ml, name)
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-713 passed, 3 warnings in 7.99s
+713 passed, 3 warnings in 11.60s

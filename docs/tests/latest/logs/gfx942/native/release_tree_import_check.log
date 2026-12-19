@@ -1,0 +1,8 @@
+
+Running 3 tests for /root/mojolearn/box-out/relchk-amd-a0bed0ba0e07-20261219T162623Z.work/bin/tslink-inc/native/release_tree_import_check.mojo 
+    PASS [ 551.683 ] test_xgboost
+    PASS [ 0.805 ] test_lightgbm
+    PASS [ 0.978 ] test_catboost
+--------
+Summary [ 553.466 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

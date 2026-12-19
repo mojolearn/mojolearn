@@ -1,0 +1,71 @@
+INSTALL_CHECK from the release's Homebrew formula (packaging/homebrew/mojolearn.rb.in) in a local tap, its URL the release's native archive mojolearn-0.9.1-macosx_26_0_arm64.tar.gz
+native_archive formula: /var/folders/hy/_ylqg90n5lz20fd6tsrwg0cw0000gn/T/mojolearn-install-checks.aSrGNg/brew/tap/Formula/mojolearn.rb (macos-arm64 mojolearn-0.9.1-macosx_26_0_arm64.tar.gz)
+==> Tapping mojolearn-install-check/local
+Cloning into '/opt/homebrew/Library/Taps/mojolearn-install-check/homebrew-local'...
+done.
+Tapped 1 formula (14 files, 10.9KB).
+==> Trusted formula mojolearn-install-check/local/mojolearn
+Warning: The following taps are not trusted:
+  ariga/tap
+  bufbuild/buf
+  stripe/stripe-cli
+  supabase/tap
+
+Homebrew is currently ignoring formulae, casks and commands
+from these taps because tap trust is required.
+Prefer trusting only the specific formulae, casks or commands you need.
+Trust installed formulae from these taps with:
+  brew trust --formula bufbuild/buf/buf
+  brew trust --formula stripe/stripe-cli/stripe
+Trust other specific casks and commands with:
+  brew trust --cask <user>/<tap>/<cask>
+  brew trust --command <user>/<tap>/<command>
+Whole-tap trust is broader and includes all current and future formulae,
+casks and commands from the listed taps. Trust whole taps with:
+  brew trust ariga/tap bufbuild/buf stripe/stripe-cli supabase/tap
+Untap them with:
+  brew untap ariga/tap bufbuild/buf stripe/stripe-cli supabase/tap
+For more information, see:
+  https://docs.brew.sh/Tap-Trust
+
+==> Fetching downloads for: mojolearn
+✔︎ Formula mojolearn (0.9.1)
+==> Installing mojolearn from mojolearn-install-check/local
+Warning: Your Xcode (26.6) is outdated.
+Please update to Xcode 27.0 (or delete it).
+Xcode can be updated from the App Store.
+
+
+This is a Tier 2 configuration:
+  https://docs.brew.sh/Support-Tiers#tier-2
+Please do not file Homebrew issues for problems specific to Tier 2.
+Ask the community on Homebrew Discussions:
+  https://github.com/orgs/Homebrew/discussions
+🍺  /opt/homebrew/Cellar/mojolearn/0.9.1: 114 files, 690.9MB, built in 8 seconds
+==> Caveats
+==> mojolearn
+Compile and link a C program:
+  cc program.c -I/opt/homebrew/opt/mojolearn/include -L/opt/homebrew/opt/mojolearn/lib -lmojolearn_core -Wl,-rpath,/opt/homebrew/opt/mojolearn/lib
+A C++ project (CMake): find_package(mojolearn) and mojolearn::cpp, configured with
+  -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/mojolearn
+A Mojo program (the Mojo version Mojolearn is built with):
+  mojo build -I /opt/homebrew/opt/mojolearn/lib/mojo -Xlinker -L/opt/homebrew/opt/mojolearn/lib -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker /opt/homebrew/opt/mojolearn/lib program.mojo
+/opt/homebrew/opt/mojolearn/lib/mojolearn_select /opt/homebrew/opt/mojolearn/lib names the library a GPU machine links.
+The language packages read:
+  export MOJOLEARN_CAPI_DIR=/opt/homebrew/opt/mojolearn/include
+  export MOJOLEARN_LIB_DIR=/opt/homebrew/opt/mojolearn/lib
+  export MOJOLEARN_RUNTIME_LIB_DIR=/opt/homebrew/opt/mojolearn/lib
+
+mojolearn is keg-only, which means it was not symlinked into /opt/homebrew,
+because it loads its runtime libraries from its own lib directory.
+
+For compilers to find mojolearn you may need to set:
+  export LDFLAGS=-L/opt/homebrew/opt/mojolearn/lib
+  export CPPFLAGS=-I/opt/homebrew/opt/mojolearn/include
+
+For cmake to find mojolearn you may need to set:
+  export CMAKE_PREFIX_PATH=/opt/homebrew/opt/mojolearn
+==> Testing mojolearn-install-check/local/mojolearn
+[34m==>[0m [1m/usr/bin/clang check.c -I/opt/homebrew/Cellar/mojolearn/0.9.1/include -L/opt[0m
+[34m==>[0m [1m./check[0m
+INSTALL_CHECK brew passed version 0.9.1

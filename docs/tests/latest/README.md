@@ -1,13 +1,13 @@
 # Test evidence
 
-This directory shows that commit `a63afc61a60625f840792f682d05e6f8a2fc9f0c` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
 - 957 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
-- 28 verify rows
-- written for: the release of `a63afc61a60625f840792f682d05e6f8a2fc9f0c`
-- the rows were proven at 16 commits
+- 33 verify rows
+- written for: the release of `a0bed0ba0e071268329f6e9687768ed0f4e384eb`
+- the rows were proven at 17 commits
 
 ## How to read a row
 
@@ -34,9 +34,45 @@ Check out the row's commit (`ran_sha`), then:
 
 - `gemm_int8_apple_chunk` (marked `apple`)
 
+## Device column `gfx942`
+
+`verdicts-gfx942.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes every native check of the device column:
+
+- GPU: `AMD_Instinct_MI300X_VF`, driver `6.12.12`
+- 5 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/gfx942/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
+## Device column `gfx942_fast`
+
+`verdicts-gfx942_fast.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes the native checks that stand for the code only the `fast` mode compiles, built for `fast`:
+
+- GPU: `AMD_Instinct_MI300X_VF`, driver `6.12.12`
+- 30 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/gfx942_fast/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
+## Device column `sm_80_fast`
+
+`verdicts-sm_80_fast.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes the native checks that stand for the code only the `fast` mode compiles, built for `fast`:
+
+- GPU: `NVIDIA_L40S`, driver `595.112.07`
+- 30 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/sm_80_fast/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
+## Device column `sm_89`
+
+`verdicts-sm_89.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes every native check of the device column:
+
+- GPU: `NVIDIA_L40S`, driver `595.112.07`
+- 4 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/sm_89/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
 ## The adapters' forms tests
 
-`verdicts-forms.tsv` shows that commit `a63afc61a60625f840792f682d05e6f8a2fc9f0c` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
+`verdicts-forms.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
 
 - a row's key holds the adapter's files, its generator template, the headers and the manifest, the stub library and its generator: it is carried only while all of them are unchanged
 - reproduce: check out the commit, `bash tools/ops/adapter_forms.sh`, then `python3 tools/ops/verdict_table.py forms --run build/adapter_forms`

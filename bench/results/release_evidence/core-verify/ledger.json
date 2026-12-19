@@ -1,0 +1,96 @@
+{
+ "core-verify/admit": {
+  "action": "none",
+  "evidence": [
+   {
+    "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/admit.json"
+   }
+  ],
+  "lanes": 3730,
+  "reasons": [],
+  "required": true,
+  "sha256": "54910ba8c947a639a13d9583a8fcbb41b59b641b4f3a254f05b156cf985c1114",
+  "stage": "pre",
+  "status": "passed"
+ },
+ "core-verify/cpu": {
+  "action": "none",
+  "column": "cpu",
+  "evidence": [
+   {
+    "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/cpu.json"
+   }
+  ],
+  "lanes": 3730,
+  "reasons": [],
+  "required": true,
+  "schema_hash": "788968162977289930",
+  "sha256": "bc70d4b07e3a7594eb2b9eeb59a3864aa33145b80b5e097da3de3e836a15859a",
+  "stage": "pre",
+  "status": "passed"
+ },
+ "core-verify/cuda": {
+  "action": "none",
+  "column": "cuda",
+  "evidence": [
+   {
+    "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/cuda.json"
+   }
+  ],
+  "lanes": 3730,
+  "reasons": [],
+  "required": true,
+  "schema_hash": "788968162977289930",
+  "sha256": "5a0f87a9340e90b08b94bcb6c0ab6bd7f904bf28d8d9f929620217a468055c78",
+  "stage": "pre",
+  "status": "passed"
+ },
+ "core-verify/hip": {
+  "action": "none",
+  "column": "hip",
+  "evidence": [
+   {
+    "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/hip.json"
+   }
+  ],
+  "lanes": 3730,
+  "reasons": [],
+  "required": true,
+  "schema_hash": "788968162977289930",
+  "sha256": "26d1b536d2ffad73295775e5c58b86ca894db7b693f21d90599e4cbed515f5e3",
+  "stage": "pre",
+  "status": "passed"
+ },
+ "core-verify/metal": {
+  "action": "none",
+  "column": "metal",
+  "evidence": [
+   {
+    "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/metal.json"
+   }
+  ],
+  "lanes": 3730,
+  "reasons": [],
+  "required": true,
+  "schema_hash": "788968162977289930",
+  "sha256": "bc596670718f91c526b59ec1da63d372f6451825d6d025c782dccec4f665bc9a",
+  "stage": "pre",
+  "status": "passed"
+ },
+ "core-verify/ptx": {
+  "action": "none",
+  "column": "ptx",
+  "evidence": [
+   {
+    "path": "/Users/andrewhendel/mojolearn-evidence/release/0.9.1/a0bed0ba0e07/reports/ptx.json"
+   }
+  ],
+  "lanes": 3730,
+  "reasons": [],
+  "required": true,
+  "schema_hash": "788968162977289930",
+  "sha256": "76806c82aa107514b2ed079735b6309e48fc91ebbe7c6be58ddc6641ec94be4e",
+  "stage": "pre",
+  "status": "passed"
+ }
+}

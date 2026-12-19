@@ -1,0 +1,21 @@
+INSTALL_CHECK from the release's native archive alone: its C++ headers and CMake package, find_package(mojolearn) with CMAKE_PREFIX_PATH at the unpacked archive (no checkout, no MOJOLEARN_* variable)
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- mojolearn C++: core library mojolearn_core_gfx942_identical (chosen by /tmp/mojolearn-install-checks.2Ltbid/native/mojolearn-0.9.1/lib/mojolearn_select for this machine)
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/mojolearn-install-checks.2Ltbid/cpp/build
+[ 50%] Building CXX object CMakeFiles/install_check.dir/install_check.cpp.o
+[100%] Linking CXX executable install_check
+[100%] Built target install_check
+INSTALL_CHECK cpp package /tmp/mojolearn-install-checks.2Ltbid/native/mojolearn-0.9.1/lib/cmake/mojolearn, library mojolearn_core_gfx942_identical
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "hip", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": false, "gpu_arch": "gfx942", "gpu_arch_how": "this core library was built for gfx942 (tools/ops/capi_build.sh --target gfx942); the caller chose it by name (libmojolearn_core_gfx942_identical)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "read back from this core library's compiled accelerator target", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "hip identical", "schema_hash": 788968162977289930}
+INSTALL_CHECK column device=gpu vendor=hip numeric_mode=identical
+INSTALL_CHECK rows 6

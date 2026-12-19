@@ -1,0 +1,15 @@
+check: resident_second_call
+own_sha256: d1e5d45bb3c36ecc1d8604d1156a7de0ef776c47c7bece3fedd37fbfd25f347b
+rc: 0
+seconds: 2
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2556268
+--- first error ---
+
+Running 1 tests for src/checks/native_tests/resident_second_call.mojo 
+    PASS [ 1728.219 ] test_counted_uploads
+--------
+Summary [ 1728.219 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

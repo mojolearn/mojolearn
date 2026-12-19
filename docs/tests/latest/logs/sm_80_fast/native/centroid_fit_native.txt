@@ -1,0 +1,16 @@
+check: centroid_fit_native
+own_sha256: d818786d2e705b21ea554c8971f7d52dade7ea63ddcd565090d25c7f809cde78
+rc: 0
+seconds: 4
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 199236
+--- first error ---
+424428 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b9c00000000, nodemask=2)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_centroid_fit_native.mojo 
+    PASS [ 3221.980 ] test_fixtures
+--------
+Summary [ 3221.980 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

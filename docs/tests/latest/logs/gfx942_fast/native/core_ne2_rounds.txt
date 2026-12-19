@@ -1,0 +1,16 @@
+check: core_ne2_rounds
+own_sha256: f6cda48ffafc6216e84f1f4025b3c00a6a76997fc71950662f2bf1a091094a35
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1833156
+--- first error ---
+
+Running 2 tests for bin-fast-gfx942/tsgen/ts_core_ne2_rounds.mojo 
+    PASS [ 1116.909 ] test_fixtures
+    PASS [ 15.437 ] test_permute_order_total_order
+--------
+Summary [ 1132.347 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

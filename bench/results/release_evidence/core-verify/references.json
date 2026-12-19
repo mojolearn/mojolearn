@@ -1,0 +1,37 @@
+{
+ "lanes": 3746,
+ "lanes_by_kind": {
+  "estimator": 2668,
+  "function": 1078
+ },
+ "recorded": {
+  "column": "gpu identical (cuda, hip, metal), the gpu_only lanes",
+  "commit": "dfbdf31e36c7ca06ddc962e681cc75ced0f3ad89",
+  "date": "2026-12-18",
+  "explained": "",
+  "lanes": 58,
+  "library_version": "0.9.1",
+  "new_version": false,
+  "reports": [
+   "core-verify.json",
+   "core-verify.json",
+   "core-verify.json",
+   "core-verify.json"
+  ],
+  "schema_hash": 788968162977289930,
+  "units": [
+   "cluster",
+   "lmbyte",
+   "meta",
+   "nnsession"
+  ]
+ },
+ "references": {
+  "bytes": 450655,
+  "ref": "a0bed0ba0e071268329f6e9687768ed0f4e384eb:src/core/verify_references.json",
+  "sha256": "95c1261c937778b0dd8559e805a0764bba8cd009e118a2a1ca35e3590f1b0d32"
+ },
+ "schema": "mojolearn.release-core-references.v1",
+ "source_commit": "a0bed0ba0e071268329f6e9687768ed0f4e384eb",
+ "version": "0.9.1"
+}

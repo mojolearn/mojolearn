@@ -1,0 +1,9 @@
+424544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ab140000000, nodemask=2)
+MCRISK_BS digest 9952361865420532532
+PASS mcrisk bs_check
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_mcrisk_bs.mojo 
+    PASS [ 3062.004 ] test_mcrisk_bs
+--------
+Summary [ 3062.004 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

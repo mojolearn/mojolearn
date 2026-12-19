@@ -1,11 +1,11 @@
 $ cd lean && lake build Mojolearn:shared && lib=$(ls .lake/build/lib/*Mojolearn*.dylib 2> /dev/null | head -n 1) && [ -n "$lib" ] && lake env lean --load-dynlib="$lib" --run StubForms.lean && lake env lean --load-dynlib="$lib" --run StubFormsTyped.lean
-ℹ [50/51] Built mojolearn/mojolearn_lean_o (1.5s)
+ℹ [50/51] Built mojolearn/mojolearn_lean_o (1.6s)
 info: stderr:
 /Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2881:15: warning: '/*' within block comment [-Wcomment]
  2881 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
       |               ^
 1 warning generated.
-✔ [51/51] Built Mojolearn:shared (278ms)
+✔ [51/51] Built Mojolearn:shared (296ms)
 Build completed successfully (51 jobs).
 PASS library is the stub
 PASS matrix sent

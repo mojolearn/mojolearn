@@ -1,0 +1,16 @@
+check: release_byte_lm_check
+own_sha256: b6d5fcf3acd4d8a3d4491e0529f932c9f0f1049c904150be418235e7f7f42ac8
+rc: 0
+seconds: 6
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2030044
+--- first error ---
+release reference tests/native/fixtures/release_references/byte_lm.tsv: 770 digests equal on the gpu vendor 3 column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
+
+Running 1 tests for /root/mojolearn/box-out/relchk-amd-a0bed0ba0e07-20261219T162623Z.work/bin/tslink-inc/native/release_byte_lm_check.mojo 
+    PASS [ 5707.604 ] test_byte_lm_128_steps
+--------
+Summary [ 5707.604 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

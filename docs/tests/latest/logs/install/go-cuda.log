@@ -1,0 +1,8 @@
+INSTALL_CHECK from github.com/mojolearn/mojolearn/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no replace), the native archive in /opt/mojolearn, no variable set
+INSTALL_CHECK go library chosen by mojolearn_env.sh over /opt/mojolearn with mojolearn-nvidia-0.9.1-manylinux_2_35_x86_64.tar.gz
+go: downloading github.com/mojolearn/mojolearn/go/mojolearn v0.9.1
+github.com/mojolearn/mojolearn/go/mojolearn v0.9.1
+414913 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x738e40000000, nodemask=1)
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cuda", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": false, "gpu_arch": "sm_89", "gpu_arch_how": "this core library was built for sm_89 (tools/ops/capi_build.sh --target sm_89); the caller chose it by name (libmojolearn_core_sm_89_identical)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "read back from this core library's compiled accelerator target", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cuda identical", "schema_hash": 788968162977289930}
+INSTALL_CHECK column {Device:gpu Vendor:cuda NumericMode:identical}
+INSTALL_CHECK rows 6
