@@ -28,8 +28,19 @@ close(model)                                 # optional: frees the native state 
 
 ## Install
 
-The package loads the core library when it is loaded. Build the library (`tools/ops/capi_build.sh`), then set these
-variables before `using Mojolearn`:
+```julia
+using Pkg
+Pkg.add(url = "https://github.com/mojolearn/mojolearn", subdir = "julia/Mojolearn.jl")
+Pkg.test("Mojolearn")                        # loads the library, fits and predicts one model
+```
+
+Pkg installs the Mojolearn native library with the package, as an artifact: the libraries of the release, for macOS on
+Apple silicon (CPU and Metal) and Linux x86-64 with glibc (CPU; the NVIDIA and AMD libraries too where their driver is
+installed). Nothing is compiled, and no Python or library path is needed. When the package loads it uses the GPU
+library whose device is present, else the CPU library. The variables below take the place of the artifact for a
+library of your own.
+
+For a library of your own, build it (`tools/ops/capi_build.sh`), then set these variables before `using Mojolearn`:
 
 | variable | what it names |
 |---|---|

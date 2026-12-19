@@ -8,7 +8,17 @@
 # anything is unpacked. Empty in a development checkout (written at the release, docs/release/R.md).
 .ml_native_archives <- list(
   version = "0.9.1",
-  url = "",
-  files = character(0),
-  sha256 = character(0)
+  url = "https://github.com/mojolearn/mojolearn/releases/download/release-candidate-0.9.1-a0bed0ba0e07/",
+  files = c(
+    "amd-linux-x86_64" = "mojolearn-amd-0.9.1-manylinux_2_35_x86_64.tar.gz",
+    "linux-x86_64" = "mojolearn-0.9.1-manylinux_2_35_x86_64.tar.gz",
+    "macos-arm64" = "mojolearn-0.9.1-macosx_26_0_arm64.tar.gz",
+    "nvidia-linux-x86_64" = "mojolearn-nvidia-0.9.1-manylinux_2_35_x86_64.tar.gz"
+  ),
+  sha256 = c(
+    "amd-linux-x86_64" = "ec12c2da00ae6c3c8efbe238a422f89ca5c1b286710c779dfdaf63c2e646609a",
+    "linux-x86_64" = "6bb260266d5497895b43477fb94ab02a13bc6ea7b7e9ae901d825dfe54fd52f2",
+    "macos-arm64" = "23503e4d9ef84512f6fe0d5e2f5974d158f485910c9db616dde3cb099a3328ce",
+    "nvidia-linux-x86_64" = "11ce36998e657f25d7a5605e4ab6e2e48c768137340fee252603a5f30afa90f9"
+  )
 )
