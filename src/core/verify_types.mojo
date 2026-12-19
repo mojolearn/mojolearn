@@ -366,7 +366,7 @@ struct VerifyCall(Copyable, Movable):
         self.load_as = String("")
 
 
-struct VerifyLane(Movable):
+struct VerifyLane(Copyable, Movable):
     """One lane: its name (the estimator's class name, or the function's path), kind, recorded reference digest ("":
     OWED), whether its kernels exist on a GPU column only, and its inputs. An estimator lane: its fixture, fit form,
     whether a partial fit runs first, its construct values and fit keywords (the conformance case's). A function lane:
