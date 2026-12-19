@@ -125,11 +125,19 @@ class Staging:
         run(["gh", "api", "repos/%s/%s" % (REPO, endpoint), *args], log)
         return json.loads(log.read_text())
 
+    def tag_commit(self, tag):
+        """The commit a release tag of this freeze points at. The gates' inputs (gate-linux, gate-inputs) are staged at
+        the frozen commit, the source of their bytes. The release candidate, sealed at publication with the evidence
+        tables, points at THE CHECKS COMMIT (state.checks; the frozen commit unless a --retool moved it):
+        release-provenance.yml checks that tag out and gates the tables again for its checkout's commit, with that
+        commit's gate."""
+        return self.checks if tag == self.candidate_tag else self.commit
+
     def check_tag(self, tag, required):
         refs = self.github("git/matching-refs/tags/" + tag)
         targets = [r["object"]["sha"] for r in refs if r["ref"] == "refs/tags/" + tag]
-        if (required or targets) and targets != [self.commit]:
-            raise Failed("%s must point at frozen commit %s" % (tag, self.commit))
+        if (required or targets) and targets != [self.tag_commit(tag)]:
+            raise Failed("%s must point at %s" % (tag, self.tag_commit(tag)))
 
     def seal_release(self, tag, assets, hashes, title):
         """Resume only an exact published release or a matching, possibly partial draft. A DRAFT's asset that is not
@@ -149,12 +157,12 @@ class Staging:
         if len(matches) > 1:
             raise Failed("multiple releases for " + tag)
         release = matches[0] if matches else self.github(
-            "releases", "-X", "POST", "-f", "tag_name=" + tag, "-f", "target_commitish=" + self.commit,
+            "releases", "-X", "POST", "-f", "tag_name=" + tag, "-f", "target_commitish=" + self.tag_commit(tag),
             "-F", "draft=true", "-F", "prerelease=true", "-f", "name=" + title)
         endpoint = "releases/%d" % release["id"]
 
         def missing(doc, clean=False):
-            if doc["tag_name"] != tag or doc["target_commitish"] != self.commit:
+            if doc["tag_name"] != tag or doc["target_commitish"] != self.tag_commit(tag):
                 raise Failed("wrong tag or commit for " + tag)
             have = set()
             for asset in doc["assets"]:
@@ -420,7 +428,9 @@ class Staging:
         files = {p.name: hashes[p] for p in assets
                  if p.suffix == ".whl" or p.name.endswith(".tar.gz") and p.parent.parent.name == "native"
                  or p.suffix == ".rb"}
-        doc = dict(commit=self.commit, files=files,
+        # (where each file is under the release's directory: admit and publish hash those very files again)
+        paths = {p.name: str(p.relative_to(self.rel)) for p in assets if p.name in files}
+        doc = dict(commit=self.commit, files=files, paths=paths,
                    libraries={platform: dict(self.library_files(platform)) for platform in ("linux", "macos")})
         body = {k: v for k, v in doc.items() if k != "commit"}
         doc["sha256"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
@@ -500,10 +510,14 @@ class Staging:
                 run(["gh", "run", "download", run_id, "--repo", REPO, "-n", "mltbx-result", "-D", folder],
                     logs / "toolbox-download.log")
                 Path(folder).rename(dest)
-        if self.repo_git("rev-parse", "HEAD") != self.commit:
+        if self.repo_git("rev-parse", "HEAD") != self.checks:
             raise Failed("the checkout %s is at %s, not the frozen %s: the toolbox row is written at the frozen commit"
-                         % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
-        rc, written = VT.write_install(self.repo, dest, job="gh-" + run_id, unit=VT.MLTBX)
+                         % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.checks[:12]))
+        # (lane w506) the toolbox is made on the gate-inputs tag, which is at the frozen commit: after a --retool its
+        # row is written as executed there, keyed by that commit's files, and counts for the checks commit by
+        # verdict_table.install_carry (the same key and nothing it ran over moved)
+        rc, written = VT.write_install(self.repo, dest, job="gh-" + run_id, unit=VT.MLTBX,
+                                       ran_at=self.commit if self.checks != self.commit else "")
         if rc != 0:
             raise Failed("the toolbox row of run %s (%s): %s" % (run_id, dest, written))
         return "%s run %s green%s; the install row %s written (%s/%s)" % (

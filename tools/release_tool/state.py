@@ -58,6 +58,17 @@ class State:
         return self.state.get("commit")
 
     @property
+    def checks(self):
+        """THE CHECKS COMMIT (lane w506, 2026-12-19; Andrew: "freeze the shipped bytes, not a commit"). `commit` is the
+        source the shipped bytes were built from: it names the release's directory, the candidate tags, the wheels, the
+        version tags, and it never moves without a rebuild (--refreeze). `checks` is the commit whose check programs,
+        gate scripts and evidence table the steps after the build use: the frozen tree is at it, every row and table
+        is written for it, the box jobs are synced to it. It is `commit` until `--retool` moves it (retool), which is
+        allowed only to a descendant that changes nothing a shipped file is built from; then what a moved file feeds
+        reruns by its key and nothing else does."""
+        return self.state.get("checks_commit") or self.commit
+
+    @property
     def rel(self):
         return self.dir / (self.commit or "unfrozen")[:12]
 
@@ -86,7 +97,7 @@ class State:
     def repo(self):
         """The checkout every step after freeze-commit reads and writes: THE FROZEN TREE once ensure_tree made it for
         this commit, else the release checkout (ROOT: the freeze itself, a measurement build, a step called alone)."""
-        if self.state.get("tree_commit") and self.state.get("tree_commit") == self.commit:
+        if self.state.get("tree_commit") and self.state.get("tree_commit") == self.checks:
             return self.tree_path
         return ROOT
 
@@ -111,15 +122,66 @@ class State:
         the release run's table there, for exactly this commit). FAILS when the tree is not exactly the commit after
         that. Returns the tree."""
         try:
-            return self._ensure_tree()
+            tree = self._ensure_tree()
         except subprocess.CalledProcessError as e:
             raise Failed("the frozen tree %s could not be made at %s: %s" % (
-                self.tree_path, (self.commit or "?")[:12], ((e.stderr or "") if isinstance(e.stderr, str)
+                self.tree_path, (self.checks or "?")[:12], ((e.stderr or "") if isinstance(e.stderr, str)
                                                             else "").strip()[-300:] or e))
+        self.table_restore()
+        return tree
+
+    # ---- THE KEPT TABLE (lane w506, 2026-12-19). At 0.9.1 admit refused because the release worktree's
+    # docs/tests/latest held an older commit's table: a `git checkout -- docs/tests/latest` there had put the committed
+    # one back over the freeze's own. The freeze's table is now kept outside every git worktree, after each step, and
+    # put back before a step when the tree's is no longer of this freeze.
+    @property
+    def table_kept(self):
+        return self.dir / "evidence-table" / (self.checks or "unfrozen")[:12]
+
+    def table_sha(self, directory):
+        """The commit the evidence table under DIRECTORY was written for ("" when there is none)."""
+        try:
+            return VT.read_table(Path(directory))[0].get("sha") or ""
+        except (OSError, ValueError, KeyError):
+            return ""
+
+    def table_keep(self):
+        """Keep the frozen tree's evidence table (docs/tests/latest/, whole: every table and log) beside the release's
+        state, when it is this freeze's (its head names the checks commit). Written to a new directory and renamed, so
+        a kept table is never half a copy."""
+        src = self.repo / LATEST_DIR
+        if self.repo == ROOT or not self.checks or self.table_sha(src) != self.checks:
+            return False
+        dst = self.table_kept
+        tmp = dst.with_name(dst.name + ".new")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, tmp)
+        if dst.exists():
+            shutil.rmtree(dst)
+        tmp.rename(dst)
+        return True
+
+    def table_restore(self):
+        """Put the kept table back when the frozen tree's evidence table is not this freeze's (gone, or another
+        commit's: something outside this tool rewrote it) and the kept one is. Says so in one line."""
+        dest = self.tree_path / LATEST_DIR
+        if not self.checks or self.state.get("tree_commit") != self.checks or self.table_sha(dest) == self.checks:
+            return False
+        if self.table_sha(self.table_kept) != self.checks:
+            return False
+        found = self.table_sha(dest)
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(self.table_kept, dest)
+        print("the frozen tree's evidence table was %s; this freeze's kept table of %s is put back (%s)" % (
+            ("of %s" % found[:12]) if found else "gone", self.checks[:12], self.table_kept))
+        return True
 
     def _ensure_tree(self):
         tree = self.tree_path
-        want = git("rev-parse", self.commit + "^{commit}")
+        want = git("rev-parse", self.checks + "^{commit}")
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False) if (tree / ".git").exists() else ""
         if head and head != want and self.state.get("tree_commit") == want and self.evidence_on(tree, want, head):
             # (audit w505a) THIS freeze's tree with the record step's evidence commit on it (a record step retried after
@@ -148,7 +210,8 @@ class State:
                 kept = self.dir / "frozen-tree-install-rows"
                 if kept.exists():
                     shutil.rmtree(kept)
-                for rel in (VT.INSTALL_TABLE, VT.INSTALL_LOGS.rstrip("/")):
+                # (lane w506: the brew row's log too, logs/brew/: the brew and toolbox rows are carried by key now)
+                for rel in (VT.INSTALL_TABLE, VT.INSTALL_LOGS.rstrip("/"), VT.BREW_LOGS.rstrip("/")):
                     src = tree / LATEST_DIR / rel
                     if src.is_file():
                         kept.mkdir(parents=True, exist_ok=True)
@@ -170,6 +233,10 @@ class State:
             # the evidence table of this freeze: the one freeze-commit wrote in the release checkout
             seeded = tree / LATEST_DIR
             source = ROOT / LATEST_DIR
+            # (lane w506) THE KEPT TABLE of this commit, when the release checkout's is another commit's (the checkout
+            # moved on, or its table was put back to the committed one)
+            if self.table_sha(source) != want and self.table_sha(self.table_kept) == want:
+                source = self.table_kept
             if source.is_dir():
                 if seeded.exists():
                     shutil.rmtree(seeded)
@@ -184,6 +251,11 @@ class State:
                     shutil.rmtree(logs)
                 if (kept / VT.INSTALL_LOGS.rstrip("/")).is_dir():
                     shutil.copytree(kept / VT.INSTALL_LOGS.rstrip("/"), logs)
+                brew_logs = seeded / VT.BREW_LOGS.rstrip("/")
+                if (kept / VT.BREW_LOGS.rstrip("/")).is_dir():
+                    if brew_logs.exists():
+                        shutil.rmtree(brew_logs)
+                    shutil.copytree(kept / VT.BREW_LOGS.rstrip("/"), brew_logs)
         head = git("-C", str(tree), "rev-parse", "HEAD", check=False)
         changes = self.tree_changes(tree)
         if head != want or changes:

@@ -111,6 +111,14 @@ class Driver:
                 bad = 1
                 if s in PRE_FREEZE or s in ("candidate", "publish", "published"):
                     break
+            finally:
+                # THE KEPT TABLE (state.table_keep): whatever the step wrote into the frozen tree's evidence table is
+                # kept beside the release's state, also when the step ended owed or failed after writing a part
+                if needs_commit and self.uses_tree and self.commit:
+                    try:
+                        self.table_keep()
+                    except OSError as e:
+                        print("== %s: the evidence table could not be kept beside the state (%s)" % (s, e))
         return bad
 
     def preflight_ok(self, step):
@@ -283,6 +291,10 @@ def main(argv=None, doc=""):
     ap.add_argument("--status", action="store_true",
                     help="where the release stands, by device and part (tools/release_tool/status.py); runs nothing")
     ap.add_argument("--refreeze", action="store_true", help="move the frozen commit to HEAD")
+    ap.add_argument("--retool", action="store_true",
+                    help="move the checks commit to HEAD and keep the frozen bytes: for a commit that changes only "
+                         "check programs, the release tool, gate scripts or documents (refused, naming the paths, "
+                         "when it changes an input of a shipped file: that is --refreeze)")
     ap.add_argument("--macos-libs", default="", help="the Apple core libraries of the frozen commit")
     ap.add_argument("--modes", default="", help="identical,fast (default both)")
     # lane changed-only (2026-12-10; AGENTS.md part 4: changed-only is the default, a full record the flag)
@@ -303,6 +315,16 @@ def main(argv=None, doc=""):
     if args.refreeze:
         # the old freeze set aside (refreeze); THE CARRY stays: a later freeze takes its green parts by their keys
         r.refreeze()
+    if getattr(args, "retool", False) and not args.refreeze and not args.plan and not args.status:
+        # THE CHECKS COMMIT moves (freeze.retool): owed while the release run of the new commit runs on the CPU box
+        try:
+            print("== retool: %s" % r.retool())
+        except Owed as e:
+            print("== retool: waiting (%s)" % e)
+            return 1
+        except Failed as e:
+            print("== retool: FAILED (%s)" % e)
+            return 1
     # Only a real release on the maintainer's machine. Keep inbox data out of the evidence and CI.
     selected = args.only.split(",") if args.only else STEPS
     starting = "freeze-commit" in selected and not r.commit

@@ -289,3 +289,73 @@ class Freeze:
         if problems:
             raise Failed("the deliberate-mistake rows of %s after the check (%s): %s" % (
                 head[:12], logs / "release-sabotage.log", "; ".join(problems)))
+
+    # ---- --retool (lane w506, 2026-12-19; Andrew: "freeze the shipped bytes, not a commit"): the checks move, the
+    # shipped bytes do not. The 0.9.1 release froze five times in a day, three of them for a check program, a tool or
+    # a text; each freeze packed new wheels (their manifests name the build), so every install row, both GPU gates'
+    # linked languages, the MATLAB toolbox and the uploads were made again for bytes whose libraries had not changed.
+    #: the steps whose answer is read again after a --retool (each part of them carried by its key, or run when a file
+    #: it runs with moved); every other step is about the frozen bytes alone and stays as it is
+    RETOOL_REASKS = ("gate-nvidia", "gate-amd", "smoke-macos", "admit", "publish", "published", "record")
+
+    def retool_refusals(self, source, old, new):
+        """Why NEW cannot become THE CHECKS COMMIT (state.checks) of the freeze whose source commit is SOURCE and whose
+        checks commit is OLD; [] when it can: NEW descends from OLD, and every path that differs between SOURCE and NEW
+        is one no shipped file is built from (RETOOL_MAY_CHANGE; never a file of capi_split.KEY_BUILD). Read from git;
+        nothing is built or run."""
+        if subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", old, new],
+                          capture_output=True).returncode != 0:
+            return ["%s does not descend from the checks commit %s" % (new[:12], old[:12])]
+        import capi_split   # tools/ops is on sys.path (base)
+        keyed = set(capi_split.KEY_BUILD)
+        changed = [p for p in git("diff", "--name-only", source, new).splitlines() if p.strip()]
+        refused = ["%s is an input of a shipped file" % p for p in changed
+                   if p in keyed or not any(p == a or (a.endswith(("/", "_")) and p.startswith(a))
+                                            for a in RETOOL_MAY_CHANGE)]
+        # the MATLAB toolbox, a shipped file, is built by its workflow as the frozen commit's tag holds it
+        refused += ["%s builds the MATLAB toolbox from the frozen commit's tag" % p for p in changed
+                    if p in VT.MLTBX_FILES]
+        return refused
+
+    def retool(self):
+        """`--retool`: THE CHECKS COMMIT moves to the checkout's HEAD and the frozen bytes stay (the same wheels, the
+        same candidate tags, the same uploads). Allowed only when retool_refusals is empty. Then the release run of the
+        new commit must be green (release_tier: the CPU box carries every row whose key did not move and runs the
+        rest; OWED while it runs), and the steps of RETOOL_REASKS are asked again: a GPU gate's columns, smoke, linked
+        rows, fast table and device table are carried by their keys unless a file they run with moved (then that part
+        runs, on the box); the Apple column and the Mac's rows likewise; the admission is made again from the same
+        evidence documents. Nothing is built, staged or uploaded again. Returns the line; FAILS with every refused path
+        (the way for those is --refreeze)."""
+        if not self.commit:
+            raise Failed("--retool: nothing is frozen yet")
+        if (self.state["steps"].get("publish") or {}).get("publish") == "pypi" and self.done("publish"):
+            raise Failed("--retool: %s is on PyPI: its checks are final" % self.version)
+        head = git("rev-parse", "HEAD")
+        if head == self.checks:
+            return "the checks commit is already %s" % head[:12]
+        dirty = [line.split(None, 1)[-1] for line in git("status", "--porcelain", "--untracked-files=no").splitlines()
+                 if not line.split(None, 1)[-1].startswith(LATEST_DIR + "/")]
+        if dirty:
+            raise Failed("--retool: the checkout has changes that are not committed: %s" % ", ".join(dirty[:8]))
+        refused = self.retool_refusals(self.commit, self.checks, head)
+        if refused:
+            raise Failed("--retool refuses %s: %s%s. A change to what ships is a new freeze (--refreeze): its unchanged "
+                         "libraries are copied from the store and what ran over them is carried by key" % (
+                             head[:12], "; ".join(refused[:8]),
+                             "; and %d more" % (len(refused) - 8) if len(refused) > 8 else ""))
+        # the boxes fetch the commit: it must be on a pushed branch
+        git("push", "-q", "origin", "HEAD")
+        if not git("branch", "-r", "--contains", head):
+            raise Failed("--retool: HEAD %s is not on any pushed branch" % head[:12])
+        # the frozen tree's table of the old checks commit is kept before anything moves (THE KEPT TABLE)
+        self.table_keep()
+        line = self.release_tier(head, ("cpu",))
+        was = self.checks
+        self.state.setdefault("retools", []).append(dict(source=self.commit, was=was, to=head, at=now()))
+        self.state["checks_commit"] = head
+        for s in self.RETOOL_REASKS:
+            self.state["steps"].pop(s, None)
+        self.save()
+        return "the checks commit moved from %s to %s; the frozen bytes are those of %s (manifest %s); %s" % (
+            was[:12], head[:12], self.commit[:12],
+            str((self.state.get("freeze_manifest") or {}).get("sha256") or "not sealed yet")[:12], line)

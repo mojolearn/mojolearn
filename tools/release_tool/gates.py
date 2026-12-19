@@ -62,15 +62,24 @@ class Gates:
                     fast = bool(self.fast_owed(vendor))
                     if not fast:
                         carried.append("the fast table %s" % plan["fast_carry"][2])
+            # (lane w506) THE DEVICE TABLE of the same library bytes, kept by an earlier gate of this version (or by
+            # this freeze before a --retool): taken when no file a device check reads moved since (restore_devices)
+            devices_carry = plan.get("devices_carry") or ("", None, "")
+            if devices and devices_carry[1]:
+                why = self.restore_devices(vendor, devices_carry[1])
+                if not why:
+                    devices = bool(self.devices_owed(vendor))
+                    if not devices:
+                        carried.append("the device table %s" % devices_carry[2])
             # (lane w505; w501a's open doubt, decided conservatively) THE GPU A CARRY CLAIMS: every carried part keeps
             # the GPU model and driver it ran on (the job's box.txt), stated in the release record (state["carried"],
             # the evidence set's tools.carried), and is carried only within this version's freezes and on the gate's
             # GPU model (carried). When no job runs at all, nothing reads the box's current driver, so the parts of one
             # gate are carried together only when they all ran on ONE model and driver; otherwise every part runs (one
             # job, one GPU, one driver for the whole gate): the release never states two drivers for one gate
-            gpus = self.carried_gpus(vendor, plan, cols, run_cols, smoke, linked, fast)
+            gpus = self.carried_gpus(vendor, plan, cols, run_cols, smoke, linked, fast, devices)
             if len(gpus) > 1:
-                run_cols, smoke, linked, fast = list(cols), True, True, True
+                run_cols, smoke, linked, fast, devices = list(cols), True, True, True, True
                 carried = ["nothing: the carried parts ran on %d GPUs or drivers (%s), so every part runs on one" % (
                     len(gpus), " | ".join(sorted(g[:60] for g in gpus)))]
             if not (run_cols or smoke or linked or fast or devices):
@@ -82,7 +91,7 @@ class Gates:
                 self.state["steps"][step] = dict(st, inputs=inputs)
                 self.save()
                 return "carried, no box job: %s; the linked rows, the fast table and the device table of %s are in " \
-                       "the evidence table; every part ran on %s" % ("; ".join(carried), self.commit[:12], gpu or "?")
+                       "the evidence table; every part ran on %s" % ("; ".join(carried), self.checks[:12], gpu or "?")
             # THE BOX JOB: the columns that run (tools/release_core_columns.py job: tools/ops/core_verify_column.sh over
             # the staged library bytes) and then the gate (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full
             # verify ran once, in the columns); with every column carried, the gate job alone
@@ -109,6 +118,7 @@ class Gates:
             keys = {"column:" + c: plan["columns"][c][0] for c in cols}
             keys["smoke:" + vendor] = plan["smoke"][0]
             keys["fast:" + vendor] = plan["fast_carry"][0]
+            keys["devices:" + vendor] = devices_carry[0]
             keys[FR.NAME % vendor] = FR.rows_key(self, vendor)
             notes = ["the fast checks: " + seed_why] if fast else []
             # THE COLUMN RECORDS IN R2 (lane w504; wired by w505): the columns that run take, beside the box's own
@@ -162,7 +172,8 @@ class Gates:
         if parts.get("fast"):
             # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a
             # `fast` build compiles, over the staged fast library of this commit; their table is written below
-            env.append("CAPI_FAST_CHECKS=" + str(self.commit))
+            # (the commit whose check programs and tree the job uses: THE CHECKS COMMIT, state.checks)
+            env.append("CAPI_FAST_CHECKS=" + str(self.checks))
             # (lane w506) CAPI_FAST_CARRY=1 only with the kept rows of an earlier gate of this version over these very
             # library bytes staged as the job's one starting table (fast_rows.py seed); else 0: every
             # fast check runs (capi_gpu_gate_job.sh: NC_CARRY; nvidia_central.sh stages no seed)
@@ -171,7 +182,7 @@ class Gates:
             # (lane w507) THE DEVICE COLUMN'S CHECKS (capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS): every check marked gpu
             # beside the candidate's identical library of this GPU, carried by key from the frozen tree's table; the
             # device table the publish gate needs is written from it below (write_devices), in this one box job
-            env.append("CAPI_DEVICE_CHECKS=" + str(self.commit))
+            env.append("CAPI_DEVICE_CHECKS=" + str(self.checks))
         if self.record_all:
             env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
         elif self.state.get("keys_bundle_sha256"):
@@ -180,18 +191,22 @@ class Gates:
             env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
         return env
 
-    def carried_gpus(self, vendor, plan, cols, run_cols, smoke, linked, fast):
+    def carried_gpus(self, vendor, plan, cols, run_cols, smoke, linked, fast, devices=True):
         """The distinct GPU words (model and driver, one space between words) of every part of VENDOR's gate that would
-        be carried: its carried columns and smoke, its linked rows of an earlier commit, a restored fast table."""
+        be carried: its carried columns and smoke, its linked rows of an earlier commit, a restored fast table, a
+        restored device table."""
         found = []
         found += [plan["columns"][c][1].get("gpu") for c in cols if c not in run_cols and plan["columns"][c][1]]
         if not smoke and plan["smoke"][1]:
             found.append(plan["smoke"][1].get("gpu"))
         linked_from = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
-        if not linked and linked_from.get("key") not in (None, self.commit):
+        if not linked and linked_from.get("key") not in (None, self.checks):
             found.append(linked_from.get("gpu"))
         restored = (self.state.get("carried") or {}).get("fast:" + vendor)
         if not fast and restored:
+            found.append(restored.get("gpu"))
+        restored = (self.state.get("carried") or {}).get("devices:" + vendor)
+        if not devices and restored:
             found.append(restored.get("gpu"))
         return {" ".join(str(g or "").split()) for g in found}
 
@@ -249,11 +264,13 @@ class Gates:
             # (audit w492a) a registration whose directory is already gone (a run killed between add and remove) makes
             # `worktree add` refuse the path: pruned first, so the add always makes it afresh at self.commit
             git("worktree", "prune", check=False)
-            git("worktree", "add", "--detach", str(tree), self.commit)
+            # (lane w506) at THE CHECKS COMMIT (state.checks: the frozen commit unless a --retool moved it): the job's
+            # scripts and check programs are that commit's; the bytes it runs are the staged ones, pinned by sha256
+            git("worktree", "add", "--detach", str(tree), self.checks)
             try:
                 # (a measurement build's commit may be given short: both sides as full shas)
                 head = git("-C", str(tree), "rev-parse", "HEAD")
-                want = git("rev-parse", self.commit + "^{commit}")
+                want = git("rev-parse", self.checks + "^{commit}")
                 dirty = git("-C", str(tree), "status", "--porcelain", "--untracked-files=no")
                 if head != want or dirty:
                     raise Failed("the gate's clean worktree %s is at %s%s, not exactly the frozen commit %s" % (
@@ -270,7 +287,7 @@ class Gates:
             job = re.search(r"\b(nvc\d+-\d+)\b", (logs / "gate-nvidia-submit.log").read_text(errors="replace"))
             return tag_of_job(job.group(1), GATE_LANE) if job else None
         # tools/do_amd_steward.sh run holds the ssh to the end of the job (the droplet runs one job at a time)
-        run(["bash", "tools/do_amd_steward.sh", "update", self.commit], logs / "gate-amd-update.log", env=self.orch)
+        run(["bash", "tools/do_amd_steward.sh", "update", self.checks], logs / "gate-amd-update.log", env=self.orch)
         prefix = "capi-gate-amd-%s" % self.commit[:12]
         # (audit w501a) the tags of this prefix before the run: a run that made none (the ssh failed) must not be read
         # as an earlier job of this commit, whose parts were other
@@ -321,7 +338,7 @@ class Gates:
         if asked.get("linked") and not linked and self.gate_parts(dest).get("linked") == "green":
             self.write_linked(vendor, st["tag"], dest)
             # (audit w501a) the commit, job and GPU of these linked rows, for a later freeze's linked_carry
-            self.carry_put("linked:" + vendor, self.commit, tag=st["tag"], gpu=gpu)
+            self.carry_put("linked:" + vendor, self.checks, tag=st["tag"], gpu=gpu)
             linked_written = True
             kept.append("the linked rows are written")
         if asked.get("fast"):
@@ -340,6 +357,10 @@ class Gates:
         devices_written = False
         if asked.get("devices") and self.gate_parts(dest).get("devices") == "green":
             self.write_devices(vendor, st["tag"], dest)
+            # kept under the key it was submitted with, for a later freeze or a --retool of the same library bytes
+            self.keep_devices(vendor, keys.get("devices:" + vendor), st["tag"], gpu)
+            self.state.setdefault("carried", {}).pop("devices:" + vendor, None)
+            self.save()
             devices_written = True
             kept.append("the device table is written")
         if not result or result.group(1) != "green":
@@ -391,12 +412,12 @@ class Gates:
         if restored and not asked.get("fast"):
             self.same_gpu(step, "the fast table", restored, gpu)
         linked_from = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
-        if not asked.get("linked") and linked_from.get("key") not in (None, self.commit):
+        if not asked.get("linked") and linked_from.get("key") not in (None, self.checks):
             self.same_gpu(step, "the linked rows", linked_from, gpu)
         if asked.get("linked") and not linked_written:
             self.write_linked(vendor, st["tag"], dest)
             # (audit w501a) the commit, job and GPU of these linked rows, for a later freeze's linked_carry
-            self.carry_put("linked:" + vendor, self.commit, tag=st["tag"], gpu=gpu)
+            self.carry_put("linked:" + vendor, self.checks, tag=st["tag"], gpu=gpu)
         if asked.get("fast"):
             self.write_fast(vendor, st["tag"], dest)
             # (audit w501a) the green fast table kept under the key it was submitted with, for a later freeze
@@ -407,6 +428,11 @@ class Gates:
             # (lane w507) the device table of this GPU at the frozen commit, from the job's device-checks/ (no other
             # job, no second rental, no `nvidia_central.sh evidence` by hand)
             self.write_devices(vendor, st["tag"], dest)
+            self.keep_devices(vendor, keys.get("devices:" + vendor), st["tag"], gpu)
+            self.state.setdefault("carried", {}).pop("devices:" + vendor, None)
+        restored = (self.state.get("carried") or {}).get("devices:" + vendor)
+        if restored and not asked.get("devices"):
+            self.same_gpu(step, "the device table", restored, gpu)
         if not asked.get("smoke"):
             key = self.smoke_key(vendor)
             entry, why = self.carried("smoke:" + vendor, key, step)

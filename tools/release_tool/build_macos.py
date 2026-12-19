@@ -223,7 +223,7 @@ class BuildMacos:
         if not (dest / VT.column_table("metal")).is_file():
             return False
         head, rows = VT.read_table(dest, VT.column_table("metal"))
-        return head.get("format") == VT.FORMAT and head.get("sha") == self.commit and bool(rows) \
+        return head.get("format") == VT.FORMAT and head.get("sha") == self.checks and bool(rows) \
             and all(r.get("verdict") == "passed" for r in rows.values())
 
     def metal_devices(self, out):
@@ -236,7 +236,14 @@ class BuildMacos:
         with one compile at a time (the laptop's rule: NC_TS_JOBS=1, MOJOLEARN_COMPILE_JOBS=1). Its table is written at
         the frozen commit (write_devices). Skipped, with words, when that table is already there."""
         if self.metal_table_written():
-            return "the Metal device table of %s is in the evidence table" % self.commit[:12]
+            return "the Metal device table of %s is in the evidence table" % self.checks[:12]
+        # (lane w506) THE DEVICE TABLE CARRIED (evidence.restore_devices): the table this Mac wrote beside the same
+        # library bytes, in an earlier freeze of this version or before a --retool, taken when no file a device check
+        # reads moved since
+        key = self.devices_key("macos")
+        entry, why = self.carried("devices:macos", key, "smoke-macos")
+        if entry and not self.restore_devices("macos", entry) and self.metal_table_written():
+            return "the Metal device table %s" % why
         logs = self.rel / "logs"
         lib = out / "device-lib"
         if lib.exists():
@@ -271,7 +278,7 @@ class BuildMacos:
         if res.exists():
             shutil.rmtree(res)
         env = dict(os.environ, NC_MODE="identical", NC_LIB_TARGET="metal", NC_TREE=str(self.repo),
-                   NC_EXPECT_COMMIT=str(self.commit), NC_TS_LIB_COMMIT=str(self.commit), NC_LINK_BUILD_LIB="0",
+                   NC_EXPECT_COMMIT=str(self.checks), NC_TS_LIB_COMMIT=str(self.checks), NC_LINK_BUILD_LIB="0",
                    MOJOLEARN_LIB_DIR=str(lib), NC_TABLE_HOME=str(out / "device-tables"),
                    NC_BIN_DIR=str(out / "device-bin"), MOJOLEARN_RESULTS_DIR=str(res), NC_TS_JOBS="1",
                    MOJOLEARN_COMPILE_JOBS="1")
@@ -281,6 +288,8 @@ class BuildMacos:
         if rc != 0:
             raise Failed("the Metal device column's checks exited %d: %s" % (rc, res / "SUMMARY.md"))
         self.write_devices(None, "smoke-macos", out)
+        self.state.setdefault("carried", {}).pop("devices:macos", None)
+        self.keep_devices("macos", key, "smoke-macos", "")
         return "the Metal device column's checks written (%s)" % VT.column_table("metal")
 
     def metal_column(self, out, lib, key):
@@ -362,9 +371,15 @@ class BuildMacos:
         if not want or not (native / "NATIVE-SHA256SUMS").is_file():
             raise Failed("the brew install check needs the macOS wheel and its native archive (build-macos): %s, %s"
                          % (self.dist("macos") / "SHA256SUMS", native / "NATIVE-SHA256SUMS"))
-        if self.repo_git("rev-parse", "HEAD") != self.commit:
+        if self.repo_git("rev-parse", "HEAD") != self.checks:
             raise Failed("the checkout %s is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
-                self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
+                self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.checks[:12]))
+        # (lane w506: "freeze the shipped bytes, not a commit") THE BREW ROW CARRIED: a passed row of these very macOS
+        # wheels, at the key its files give now, executed at an earlier commit of this release with nothing it ran over
+        # moved since (verdict_table.install_gate, install_carry), is this commit's: brew is not run again
+        if "smoke-macos" not in self.redo_steps and not self.record_all and not VT.install_gate(
+                self.repo, self.checks, self.linux_artifacts() or want, brew=want, languages=False):
+            return "the brew row of these macOS wheels is in the evidence table (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
         run_dir = self.rel / "brew-check"
         if run_dir.exists():
             shutil.rmtree(run_dir)

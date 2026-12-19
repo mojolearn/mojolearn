@@ -101,7 +101,9 @@ class Carry:
                 self.column_key(name.split(":", 1)[1])   # (computed in this run too: what the key is made of is kept)
             except (Failed, OSError, ValueError, KeyError, zipfile.BadZipFile):
                 pass
-        entry = dict(info, key=key, version=self.version, commit=self.commit, at=now())
+        # (lane w506) `commit`: the commit the part ran at, which is what its rows and tables are written for (THE
+        # CHECKS COMMIT, state.checks: the frozen commit unless a --retool moved it); `source`: the frozen commit
+        entry = dict(info, key=key, version=self.version, commit=self.checks, source=self.commit, at=now())
         # (lane w506) what the key was made of, when this run computed it (library_set_key): for the next freeze's reason
         if self.__dict__.get("_key_inputs", {}).get(key):
             entry["inputs"] = self.__dict__["_key_inputs"][key]
@@ -255,3 +257,21 @@ class Carry:
         *_fast library) and FAST_RUNNER. The programs are rebuilt at every commit, so a fast table carried under this
         key is still refused unless no source a fast check reads moved since it ran (verdict_table.carry_fast_table)."""
         return self.library_set_key("linux", GATE_COLUMNS[vendor][-1], FAST_RUNNER, vendor=vendor, part="fast")
+
+    def devices_key(self, vendor):
+        """THE DEVICE CHECKS' KEY of VENDOR's gate, or of this Mac's Metal column (VENDOR "macos") (lane w506): every
+        `identical` library set the device column's checks run beside (the vendor's columns but its fast one; Metal's
+        one), the CPU library set, and FAST_RUNNER (the same job scripts select, run and write these checks). The
+        check programs are compiled at the checks commit, so a device table carried under this key is still refused
+        unless no file a device check reads moved since it ran (verdict_table.carry_device_table). "" before the
+        wheels exist."""
+        platform = "macos" if vendor == "macos" else "linux"
+        libraries = [COLUMNS["metal"][1]] if vendor == "macos" else [
+            c for c in GATE_COLUMNS[vendor] if not c.endswith("_fast")]
+        sets = {lib: self.library_set_key(platform, lib, FAST_RUNNER, vendor=vendor, part="devices")
+                for lib in libraries}
+        host = self.library_set_key(platform, COLUMNS["cpu"][1], (), part="devices-host")
+        if not host or not sets or not all(sets.values()):
+            return ""
+        return hashlib.sha256(json.dumps({"sets": sets, "host": host, "vendor": vendor},
+                                         sort_keys=True).encode()).hexdigest()

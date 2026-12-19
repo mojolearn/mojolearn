@@ -99,7 +99,26 @@ PRE_FREEZE = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit"
 #: writes them into the evidence set's manifest; "fast_tables": the sha256 of each fast table this freeze's gate wrote
 #: or carried, the only tables the gate counts: lane w505)
 PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "manifest_sha256", "keys_bundle_sha256",
-              "native_sha256", "macos_libs", "tree_commit", "carried", "fast_tables", "fast_programs")
+              "native_sha256", "macos_libs", "tree_commit", "carried", "fast_tables", "fast_programs",
+              # (lane w506) the checks commit a --retool moved to, the freeze as bytes (the manifest), the uploads'
+              # progress, each device table this freeze's gates wrote or carried
+              "checks_commit", "retools", "freeze_manifest", "upload", "uploads", "device_tables")
+#: (lane w506) WHAT A --retool MAY CHANGE: the paths no shipped file is built from (check programs, the release tool,
+#: the gate and box job scripts, the evidence table's tool, the workflows, the documents). A commit that changes any
+#: other path is a new source: --refreeze (its unchanged libraries are copied from the store and what ran over them is
+#: carried by key). Default deny: a path not named here is taken as a shipped file's input. No file of
+#: capi_split.KEY_BUILD (a build key's own inputs) is ever allowed, whatever this list says (retool_refusals).
+RETOOL_MAY_CHANGE = (
+    "tests/", "docs/", ".github/", "tools/tests/", "tools/test_", "tools/conftest.py", "tools/release_tool/",
+    "tools/release_capi.py", "tools/release.py", "tools/release_rehearsal.py", "tools/release_evidence_set.py",
+    "tools/release_core_columns.py", "tools/release_changed.py", "tools/column_records.py", "tools/box_persist.py",
+    "tools/cpu_central.sh", "tools/nvidia_central.sh", "tools/do_amd_steward.sh", "tools/dataset_store.sh",
+    "tools/mac_slot.py", "tools/ops/verdict_table.py", "tools/ops/merge_checks.sh",
+    "tools/ops/capi_gpu_gate_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/native_checks_report.py",
+    "tools/ops/native_testsuite.sh", "tools/ops/cpu_box_checks_job.sh", "tools/ops/core_verify_column.sh",
+    "tools/ops/core_verify_merge.py", "tools/ops/core_verify_admit.py", "tools/ops/install_checks.sh",
+    "tools/ops/release_assets_upload.sh", "tools/ops/verify_smoke_dispatch.py", "tools/ops/fast_pass.sh",
+    "tools/ops/check_pypi_in_adapter.py", "AGENTS.md", "CLAUDE.md", "bench/results/release_evidence/")
 #: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
 #: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
 #: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it

@@ -638,12 +638,18 @@ GATE_INSTALL_ROWS = tuple(CT.FORMS_ADAPTERS) + (BREW, MLTBX) + tuple(LINKED_ROWS
 # that compiles the Mojo package and the programs, the machinery that sets up the language toolchains, the sources the
 # native archive is made of beside the wheels' library files, the selector and the gate job that runs the linked rows).
 # The native archives' own bytes are not in the key: they are made from the wheels (in the key) and those sources (here).
-# Never: the toolbox (its row must be the MATLAB run of this candidate tag), brew (run on this Mac at every freeze) and
-# the bound row (a measurement of the device's memory). A row whose commit git cannot read is stale.
+# Never: the bound row (a measurement of the device's memory). A row whose commit git cannot read is stale.
+# THE TOOLBOX AND BREW ROWS (lane w506, 2026-12-19; Andrew: "freeze the shipped bytes, not a commit"): they were never
+# carried, so a commit that changed only a check program or a tool ran the MATLAB workflow and the Mac's brew install
+# again over the very same archives. Each row's key already holds what it ran over: the toolbox's, the sha256 of the
+# NATIVE-SHA256SUMS it was made of, the MATLAB adapter's files and the workflow; brew's, the sha256 of the macOS
+# SHA256SUMS, the formula, the headers and the install script. So they are carried by the one rule above: the same key
+# at the release's commit and no INSTALL_CARRY_ALSO file moved. Other archives, another formula, another workflow or
+# a moved install script: another key, and the row runs.
 INSTALL_CARRY_ALSO = TOOLCHAIN + FORMS_MACHINERY + ADAPTER_MACHINERY + INSTALL_TOOL + LINKED_FILES + (
     "src/capi/", "cpp/include/mojolearn/", "cpp/cmake/", "src/mojo_api/", "adapters/select/",
     "tools/ops/capi_gpu_gate_job.sh")
-INSTALL_PER_COMMIT = (MLTBX, BREW, BOUND)
+INSTALL_PER_COMMIT = (BOUND,)
 
 
 def install_carry(repo: Path, sha: str, row: dict, name: str, blobs: dict) -> str:
@@ -711,7 +717,7 @@ def install_artifacts(run: Path) -> str:
     return word if re.fullmatch(r"[0-9a-f]{64}", word) else ""
 
 
-def write_install(repo: Path, run: Path, job: str = "laptop", unit: str = "") -> tuple[int, str]:
+def write_install(repo: Path, run: Path, job: str = "laptop", unit: str = "", ran_at: str = "") -> tuple[int, str]:
     """docs/tests/latest/verdicts-install.tsv and logs/install/ from the release's install checks (THE INSTALL ROWS):
     (0, what was written) or (1, why nothing was written); refused, every language named, as write_forms is, and when
     the run names no artifacts (artifacts.sha256) or ran at another commit than the checkout's HEAD (commit: the
@@ -727,15 +733,17 @@ def write_install(repo: Path, run: Path, job: str = "laptop", unit: str = "") ->
     # (the rows this write stands for: a bound row the switch no longer makes goes with its vendor's write)
     mine = set(names) | {n for n in LINKED_ROWS if unit in LINKED_VENDORS and n.endswith("-" + unit)}
     keep = tuple(n for n in tuple(CT.FORMS_ADAPTERS) + (MLTBX,) + tuple(LINKED_ROWS) if n not in mine)
-    artifacts, why = _install_run(repo, run)
+    artifacts, why = _install_run(repo, run, ran_at)
     if why:
         return 1, why
     detail = ("a program linked against the release's package took this GPU's library with no library named"
               if unit in LINKED_VENDORS else
               "the language's release package installed and its program run over the real library")
+    commit_file = Path(run) / "commit"
+    ran = commit_file.read_text().strip() if commit_file.is_file() else ""
     return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
                                lambda blobs, a: install_key(blobs, a, artifacts), detail,
-                               job=job, names=names, keep=keep)
+                               job=job, names=names, keep=keep, ran_sha=ran if ran_at and ran == ran_at else "")
 
 
 def write_brew(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
@@ -751,8 +759,11 @@ def write_brew(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
                                job=job, names=(BREW,))
 
 
-def _install_run(repo: Path, run: Path) -> tuple[str, str]:
-    """(the artifacts' digest, "") of an install checks' directory run at the checkout's HEAD, else ("", why not)."""
+def _install_run(repo: Path, run: Path, ran_at: str = "") -> tuple[str, str]:
+    """(the artifacts' digest, "") of an install checks' directory run at the checkout's HEAD, else ("", why not).
+    RAN_AT (lane w506; tools/release_tool: the release's source commit when its checks commit moved): a run at that
+    commit is taken too; its rows are then written as executed at RAN_AT with the keys RAN_AT's files give, and count
+    for the checkout's commit only by AN INSTALL ROW OF ANOTHER COMMIT (install_carry)."""
     # (THE MLTBX ROW: a trial of matlab-toolbox.yml from a branch, input trial, writes `trial` beside its result; it is
     # never a row, whatever its rc)
     if (Path(run) / "trial").is_file():
@@ -765,7 +776,7 @@ def _install_run(repo: Path, run: Path) -> tuple[str, str]:
     commit_file = Path(run) / "commit"
     ran = commit_file.read_text().strip() if commit_file.is_file() else ""
     head = CT.git(Path(repo).resolve(), "rev-parse", "HEAD").strip()
-    if ran != head:
+    if ran != head and not (ran_at and ran == ran_at):
         return "", (f"REFUSED: {run} ran at {ran[:12] or 'no named commit (commit)'}, not the checkout's {head[:12]}: "
                     "an install row is of the commit whose sources were installed")
     return artifacts, ""
@@ -840,7 +851,7 @@ def framework_carried(repo: Path, names, artifacts: str) -> dict:
 
 
 def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str,
-                        job: str = "laptop", names=CT.FORMS_ADAPTERS, keep=()) -> tuple[int, str]:
+                        job: str = "laptop", names=CT.FORMS_ADAPTERS, keep=(), ran_sha: str = "") -> tuple[int, str]:
     """The one writer of the per-language rows run on this machine (THE FORMS ROWS, THE INSTALL ROWS): TABLE and LOGS
     under docs/tests/latest/ from RUN, one row of KIND per name of NAMES (the languages of check_tiers.FORMS_ADAPTERS;
     THE BREW ROW: brew alone, kind `brew`; THE MLTBX ROW: mltbx alone), keyed by KEY_FN at the checkout's HEAD; nothing
@@ -858,7 +869,9 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
     if dirty:
         return 1, (f"REFUSED: the checkout differs from {sha[:12]} ({len(dirty)} files: {', '.join(dirty[:5])}): "
                    f"commit first, then run the {kind} checks")
-    blobs = tree_blobs(repo, sha)
+    # RAN_SHA (lane w506; _install_run RAN_AT): the run was executed at that commit, not the checkout's: its rows say
+    # so and are keyed by that commit's files (what it really ran with), never by the checkout's
+    blobs = tree_blobs(repo, ran_sha or sha)
     date = time.strftime("%Y-%m-%d", time.gmtime())
     rows, problems = {}, []
     for a in names:
@@ -872,7 +885,7 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
         # (one line, no tab: a table field)
         # (400: the install detail's version, schema hash, column and what it installed from)
         text = " ".join(own.read_text(errors="replace").split())[:400] if own.is_file() else ""
-        rows[(kind, a)] = dict(kind=kind, name=a, verdict="passed", key=key_fn(blobs, a), ran_sha=sha,
+        rows[(kind, a)] = dict(kind=kind, name=a, verdict="passed", key=key_fn(blobs, a), ran_sha=ran_sha or sha,
                                ran_date=date, job=job, seconds=secs, log=f"{logs}{a}.log", detail=text or detail)
     if problems:
         return 1, f"REFUSED: {len(problems)} languages are not green (nothing written): " + "; ".join(problems)
@@ -2600,6 +2613,42 @@ def carry_fast_table(repo: Path, sha: str, column: str, ran: str, programs=None)
         moved = sorted(p for p in set(then) | set(now) if fast_reads(p) and then.get(p) != now.get(p))
     if moved:
         return f"{len(moved)} files a fast check reads moved since {ran[:12]} ({', '.join(moved[:3])})"
+    words = {k: v for k, v in head.items() if k not in ("format", "sha", "carried_from")}
+    write_table(dest, rows, column_table(column), sha=sha, **words, carried_from=ran)
+    return ""
+
+
+def carry_device_table(repo: Path, sha: str, column: str, ran: str) -> str:
+    """A DEVICE TABLE OF ANOTHER COMMIT (lane w506, 2026-12-19; the rule of A FAST TABLE OF ANOTHER COMMIT for an
+    `identical` device column): the table of COLUMN in REPO's evidence table, written for RAN, rewritten for SHA when
+    every row passed and no file a device check can read moved from RAN to SHA (git, both commits' files: fast_reads,
+    the same machinery selects, builds, runs and writes these checks); "" when it is (or already was) SHA's table,
+    else why not (nothing is written). The libraries' bytes are not seen here: tools/release_tool/evidence.py offers a
+    table only under its key, which holds the library set the table ran beside, and the GPU it ran on. A check
+    program or a source that moved: refused, and the gate's job runs the checks (each row carried by its own key
+    there)."""
+    if column.endswith("_fast"):
+        return f"{column} is a fast column (carry_fast_table)"
+    dest = Path(repo) / LATEST
+    head, rows = read_table(dest, column_table(column))
+    if head.get("format") != FORMAT or not rows:
+        return f"no table of {column} ({LATEST}/{column_table(column)})"
+    if head.get("sha") == sha:
+        return ""
+    if not ran or head.get("sha") != ran:
+        return f"the table is of {head.get('sha', '?')[:12]}, not the carried run's {ran[:12] or '?'}"
+    red = [n for (_k, n), row in sorted(rows.items()) if row["verdict"] != "passed"]
+    if red:
+        return f"{len(red)} rows are not passed ({', '.join(red[:3])})"
+    try:
+        then, now = tree_blobs(Path(repo), ran), tree_blobs(Path(repo), sha)
+    except (subprocess.CalledProcessError, OSError) as e:
+        return f"the two commits' files cannot be read ({str(e)[:80]})"
+    if not then or not now:
+        return "a commit holds no files"
+    moved = sorted(p for p in set(then) | set(now) if fast_reads(p) and then.get(p) != now.get(p))
+    if moved:
+        return f"{len(moved)} files a device check reads moved since {ran[:12]} ({', '.join(moved[:3])})"
     words = {k: v for k, v in head.items() if k not in ("format", "sha", "carried_from")}
     write_table(dest, rows, column_table(column), sha=sha, **words, carried_from=ran)
     return ""

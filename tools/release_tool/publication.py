@@ -52,6 +52,11 @@ class Publication:
         carried = self.carried_problems()
         if carried:
             raise Failed("admit refuses: carried evidence is not what was kept: %s" % "; ".join(carried[:6]))
+        # (lane w506) THE FREEZE AS BYTES, hashed again: every shipped file and every library inside the wheels is
+        # still what the candidate step sealed, and every column's evidence ran over a library the manifest holds
+        moved = self.manifest_problems()
+        if moved:
+            raise Failed("admit refuses: the shipped bytes are not the frozen ones: %s" % "; ".join(moved[:6]))
         cmd = [PY, ADMIT_TOOL, "--version", self.version, "--out", self.rel / "admit.json"]
         for c, p in sorted(reports.items()):
             cmd += ["--report", "%s=%s" % (c, p)]
@@ -61,7 +66,7 @@ class Publication:
             raise Failed("the release ledger over the core verify records: " + "; ".join(reasons)[:600])
         # the admitted columns join THE EVIDENCE TABLE of the frozen commit (its `verify <column>` rows; every other row
         # and log kept), which the publish step's gate reads over every column
-        rc, line = VT.add_columns(self.repo, reports, self.commit)
+        rc, line = VT.add_columns(self.repo, reports, self.checks)
         if rc != 0:
             raise Failed("the evidence table with the admitted columns: %s" % line)
         return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/verdicts.tsv" % (
@@ -90,6 +95,42 @@ class Publication:
                 mine = self.rel / "reports" / ("%s.json" % part)
                 if not mine.is_file() or sha256(mine) != info.get("report_sha256"):
                     problems.append("%s: reports/%s.json is not the carried evidence" % (part, part))
+        return problems
+
+    def manifest_problems(self):
+        """THE FREEZE AS BYTES, checked (lane w506; Andrew, 2026-12-19: "nothing admitted or published on evidence whose
+        content is not proven to be shipped content"): what differs between state["freeze_manifest"] (the candidate
+        step's: every file a user receives and every library inside the wheels, by sha256) and the files now, hashed
+        again; and every column's evidence document whose library is not a library the manifest holds. [] when the
+        shipped bytes are the frozen ones and every column ran over them."""
+        sealed = self.state.get("freeze_manifest") or {}
+        if not sealed.get("files"):
+            # a candidate sealed before the manifest existed: its staged files are held by gated_problems and
+            # staged_changes (state gate_assets, by sha256); every candidate this tool seals writes the manifest
+            return []
+        problems = []
+        present = {name: self.rel / where for name, where in (sealed.get("paths") or {}).items()
+                   if (self.rel / where).is_file()}
+        hashes = asset_hashes(list(present.values())) if present else {}
+        for name, want in sorted(sealed["files"].items()):
+            p = present.get(name)
+            if p is None:
+                problems.append("%s is gone" % name)
+            elif hashes[p] != want:
+                problems.append("%s is %s, the manifest's is %s" % (name, hashes[p][:12], want[:12]))
+        libraries = {}
+        for platform in ("linux", "macos"):
+            now_files = dict(self.library_files(platform))
+            was = (sealed.get("libraries") or {}).get(platform) or {}
+            libraries.update(now_files)
+            problems += ["the %s library %s is not the manifest's" % (platform, f) for f in sorted(set(was) | set(now_files))
+                         if was.get(f) != now_files.get(f)]
+        held = set(libraries.values())
+        for column, (_step, library) in sorted(COLUMNS.items()):
+            report = self.rel / "reports" / ("%s.json" % column)
+            want = self.library_sha(library) if column != "metal" else None
+            if report.is_file() and want and want not in held:
+                problems.append("the %s column's library %s (%s) is not in the manifest" % (column, library, want[:12]))
         return problems
 
     def ledger(self):
@@ -133,7 +174,7 @@ class Publication:
                 raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
         # (audit w501a) the gated bytes and the carried evidence read again: admit's refusals hold at publication too (a
         # step redone between the two is not passed over); (lane w505) and each fast table is still the gate's own
-        again = self.gated_problems() + self.carried_problems() + [
+        again = self.gated_problems() + self.carried_problems() + self.manifest_problems() + [
             p for vendor in GATE_COLUMNS for p in self.fast_owed(vendor)]
         if again:
             raise Failed("the release gate blocks publication: %s" % "; ".join(again[:6]))
@@ -153,7 +194,9 @@ class Publication:
         # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit
         # (verdict_table.release_device_gate; the GPU columns of the byte LM, the pretrained network, the tokenizer and
         # the tree import); the gates wrote those tables in their own box jobs (lane w507: write_devices)
-        ok, problems = VT.release_gate(self.repo, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+        # (lane w506) for THE CHECKS COMMIT (state.checks: the frozen commit unless a --retool moved it): the table, its
+        # rows' keys and the gate are that commit's; what it gates is the frozen bytes, by their sha256
+        ok, problems = VT.release_gate(self.repo, self.checks, tuple(COLUMNS), install=self.linux_artifacts(),
                                        brew=self.macos_artifacts(), native=self.native_artifacts(), devices=True)
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (

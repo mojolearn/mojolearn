@@ -1217,7 +1217,7 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     assert 'plan["linked"] = forced or self.linked_owed(vendor)' in plan and 'forced or self.fast_owed(vendor)' in plan
     assert "if not (run_cols or smoke or linked or fast):" in source
     # (the job's words are gate_env's; a submitted job is read by read_gate, which writes the rows and the table)
-    assert '"CAPI_FAST_CHECKS=" + str(self.commit)' in inspect.getsource(RC.Release.gate_env)
+    assert '"CAPI_FAST_CHECKS=" + str(self.checks)' in inspect.getsource(RC.Release.gate_env)
     read = inspect.getsource(RC.Release.read_gate)
     assert 'self.write_fast(vendor, st["tag"], dest)' in read and 'self.write_linked(vendor, st["tag"], dest)' in read
     assert "return self.read_gate(vendor, st, cols, inputs, logs)" in source
@@ -2225,15 +2225,43 @@ def test_an_install_row_of_another_commit_counts_only_when_nothing_it_ran_over_m
     assert gate(c1) == []
     c2 = commit({"docs/a.md": "b\n"})                                       # a description: the rows stand for c2
     assert gate(c2) == []
+    # (lane w506: "freeze the shipped bytes, not a commit") the toolbox and brew rows are carried by the same rule: their
+    # keys hold the archives and wheels they ran over, so a commit that moved none of what they ran over keeps them
+    one = rows[("install", names[0])]
+    for carried in ("brew", "mltbx"):
+        assert VT.install_carry(repo, c2, one, carried, VT.tree_blobs(repo, c2)) == ""
     assert all("the checkout is at %s, not the release's commit" % c2[:12] in p for p in gate("e" * 40))
     c3 = commit({"tools/ops/capi_gpu_gate_job.sh": "2\n"})                 # what ran them moved: stale for c3
     assert gate(c3) and all("not carried: 1 files it ran over moved since (tools/ops/capi_gpu_gate_job.sh)" in p
                             for p in gate(c3))
+    for carried in ("brew", "mltbx"):
+        assert "1 files it ran over moved since" in VT.install_carry(repo, c3, one, carried, VT.tree_blobs(repo, c3))
     c4 = commit({"tools/ops/capi_gpu_gate_job.sh": "1\n", "go/mojolearn/x.go": "package mojolearn // 2\n"})
     assert [p.split(":")[0] for p in gate(c4)] == ["install go-cuda"] and "stale" in gate(c4)[0]
-    for never in ("bound-hip", "brew", "mltbx"):
-        assert VT.install_carry(repo, c4, rows[("install", names[0])], never, blobs).endswith("never carried from "
-                                                                                             "another commit")
+    assert VT.install_carry(repo, c4, rows[("install", names[0])], "bound-hip", blobs).endswith(
+        "never carried from another commit")
+
+
+def test_a_device_table_of_another_commit_counts_only_when_no_file_a_device_check_reads_moved(tmp_path):
+    """(lane w506) carry_device_table: the rule of the fast table for an `identical` device column."""
+    VT = RC.VT
+    repo = tmp_path / "repo"
+    commit = _git_repo(repo)
+    c1 = commit({"src/a.mojo": "1\n", "docs/a.md": "a\n", "tests/native/x_check.mojo": "1\n"})
+    rows = {("native", "x_check"): dict(kind="native", name="x_check", verdict="passed", key="k" * 64, ran_sha=c1,
+                                        ran_date="2026-12-19", job="nvc1-1", seconds="1", log="logs/sm_89/x.log",
+                                        detail="x")}
+    VT.write_table(repo / VT.LATEST, rows, VT.column_table("sm_89"), sha=c1, column="sm_89")
+    c2 = commit({"docs/a.md": "b\n"})                                        # a description: the table stands for c2
+    assert "not the carried run's" in VT.carry_device_table(repo, c2, "sm_89", "f" * 40)
+    assert VT.carry_device_table(repo, c2, "sm_89", c1) == ""
+    head, kept = VT.read_table(repo / VT.LATEST, VT.column_table("sm_89"))
+    assert head["sha"] == c2 and head["carried_from"] == c1 and kept[("native", "x_check")]["ran_sha"] == c1
+    assert VT.carry_device_table(repo, c2, "sm_89", c1) == ""                 # already this commit's
+    c3 = commit({"tests/native/x_check.mojo": "2\n"})                        # a check program moved: the job runs
+    assert "1 files a device check reads moved since" in VT.carry_device_table(repo, c3, "sm_89", c2)
+    assert VT.read_table(repo / VT.LATEST, VT.column_table("sm_89"))[0]["sha"] == c2
+    assert "is a fast column" in VT.carry_device_table(repo, c3, "sm_80_fast", c2)
 
 
 def test_a_fast_table_of_another_commit_counts_only_when_no_source_a_fast_check_reads_moved(tmp_path, monkeypatch):

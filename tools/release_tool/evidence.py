@@ -126,7 +126,7 @@ class Evidence:
     def linked_owed(self, vendor):
         """What is missing among this release's linked rows of VENDOR's GPU gate (verdict_table.install_gate, THE LINKED
         ROWS: executed at the frozen commit, of the release's Linux wheels); [] when every one is there."""
-        return VT.install_gate(self.repo, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],),
+        return VT.install_gate(self.repo, self.checks, self.linux_artifacts(), linked=(LINKED_WORD[vendor],),
                                languages=False)
 
     def write_linked(self, vendor, job, dest):
@@ -138,15 +138,15 @@ class Evidence:
         if VT.install_artifacts(run_dir) != want:
             raise Failed("the linked install checks of %s installed other wheels (%s) than the release's "
                          "dist/linux/SHA256SUMS (%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none named", want[:12]))
-        if self.repo_git("rev-parse", "HEAD") != self.commit:
+        if self.repo_git("rev-parse", "HEAD") != self.checks:
             raise Failed("the checkout %s is at %s, not the frozen %s: the linked rows are written at the frozen "
-                         "commit" % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.commit[:12]))
+                         "commit" % (self.repo, self.repo_git("rev-parse", "HEAD")[:12], self.checks[:12]))
         rc, written = VT.write_install(self.repo, run_dir, job=job, unit=LINKED_WORD[vendor])
         if rc != 0:
             raise Failed("the linked install checks of %s (%s): %s" % (job, run_dir, written))
         problems = self.linked_owed(vendor)
         if problems:
-            raise Failed("the linked rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
+            raise Failed("the linked rows of %s after the write: %s" % (self.checks[:12], "; ".join(problems)))
 
     def fast_owed(self, vendor):
         """What is missing of THE FAST CHECKS of VENDOR's GPU gate (verdict_table.release_fast_gate: the table of its
@@ -154,7 +154,7 @@ class Evidence:
         selection is read from this checkout once per release run."""
         if self._fast_checks is None:
             self._fast_checks = VT.CT.fast_checks(self.repo)
-        problems = VT.release_fast_gate(self.repo, self.commit, (LINKED_WORD[vendor],), self._fast_checks)
+        problems = VT.release_fast_gate(self.repo, self.checks, (LINKED_WORD[vendor],), self._fast_checks)
         if problems or not getattr(self._fast_checks, "covered", None) \
                 or self.fast_target(vendor) not in VT.CT.FAST_TARGETS:
             return problems   # (no fast table is asked of this gate: nothing of its own to check)
@@ -165,7 +165,7 @@ class Evidence:
         a device table of that GPU kind written for exactly the frozen commit, every release check passed); [] when it
         is there. The gate job writes it (capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS; write_devices): the publish gate
         no longer finds it missing at the end."""
-        return VT.release_device_gate(self.repo, self.commit, (LINKED_WORD[vendor],))
+        return VT.release_device_gate(self.repo, self.checks, (LINKED_WORD[vendor],))
 
     def write_devices(self, vendor, job, dest, sub=DEVICE_DIR):
         """THE DEVICE COLUMN from a green device job's results under DEST/SUB (verdict_table.write_latest, a device
@@ -178,15 +178,73 @@ class Evidence:
                          "or could not key them: %s.log)" % (sub, job, sub))
         run_dir = found[-1].parent.parent
         sha = VT.read_keys(found[-1])[0].get("sha")
-        if sha != self.commit:
+        if sha != self.checks:
             raise Failed("the device column's checks of %s ran at %s, not the frozen %s" % (
-                job, str(sha)[:12], self.commit[:12]))
+                job, str(sha)[:12], self.checks[:12]))
         rc, written = VT.write_latest(self.repo, run_dir, device_only=True)
         if rc != 0:
             raise Failed("the device column's checks of %s (%s): %s" % (job, run_dir, written))
         problems = self.devices_owed(vendor) if vendor else []
         if problems:
-            raise Failed("the device table of %s after the write: %s" % (self.commit[:12], "; ".join(problems[:15])))
+            raise Failed("the device table of %s after the write: %s" % (self.checks[:12], "; ".join(problems[:15])))
+
+    # ---- THE DEVICE TABLE CARRIED (lane w506, 2026-12-19): as the fast table is (keep_fast, restore_fast). A green
+    # device table is kept under devices_key (the library sets it ran beside, by the shipped bytes, and the job
+    # scripts); a later freeze, or a --retool, of the same key takes it when no file a device check reads moved
+    # (verdict_table.carry_device_table), with no box job. VENDOR "macos": this Mac's Metal column.
+    def device_tables(self, vendor):
+        """The `identical` device columns of VENDOR's GPU kind whose table in the evidence table is written for the
+        checks commit (what write_devices just wrote, or restore_devices carried)."""
+        kind = VT._DEVICE_TABLE_OF["metal" if vendor == "macos" else LINKED_WORD[vendor]]
+        dest = self.repo / LATEST_DIR
+        return [c for c in VT.device_columns_in(dest) if c.startswith(kind) and VT.column_build(c)[1] == "identical"
+                and VT.read_table(dest, VT.column_table(c))[0].get("sha") == self.checks]
+
+    def keep_devices(self, vendor, key, tag, gpu):
+        """The green device tables of VENDOR at the checks commit kept in THE CARRY under KEY: each table and its logs."""
+        columns = self.device_tables(vendor)
+        if not key or not columns:
+            return
+        src = self.repo / LATEST_DIR
+        with tempfile.TemporaryDirectory(dir=str(self.dir)) as stage:
+            for column in columns:
+                table, logs = VT.column_table(column), VT.column_logs(column).rstrip("/")
+                shutil.copy2(src / table, Path(stage) / table)
+                if (src / logs).is_dir():
+                    shutil.copytree(src / logs, Path(stage) / logs)
+            self.carry_put("devices:" + vendor, key, table=stage, tag=tag, gpu=gpu, columns=columns)
+
+    def restore_devices(self, vendor, entry):
+        """THE DEVICE TABLE carried: the kept tables and logs of ENTRY copied into this freeze's evidence table, each
+        made the checks commit's by verdict_table.carry_device_table only when every row passed and no file a device
+        check reads moved since the run (else every copy is removed and the device checks run). "" when carried, else
+        why not."""
+        dest = self.repo / LATEST_DIR
+        src = Path(entry.get("table") or "")
+        columns = list(entry.get("columns") or [])
+        if not columns or not all((src / VT.column_table(c)).is_file() for c in columns):
+            return "the kept device tables of %s are not there (%s)" % (vendor, src)
+        dest.mkdir(parents=True, exist_ok=True)
+        why = ""
+        for column in columns:
+            table, logs = VT.column_table(column), VT.column_logs(column).rstrip("/")
+            shutil.copy2(src / table, dest / table)
+            if (dest / logs).exists():
+                shutil.rmtree(dest / logs)
+            if (src / logs).is_dir():
+                shutil.copytree(src / logs, dest / logs)
+            why = VT.carry_device_table(self.repo, self.checks, column, str(entry.get("commit") or ""))
+            if why:
+                break
+        if why:
+            for column in columns:
+                (dest / VT.column_table(column)).unlink(missing_ok=True)
+                shutil.rmtree(dest / VT.column_logs(column).rstrip("/"), ignore_errors=True)
+            return why
+        self.state.setdefault("carried", {})["devices:" + vendor] = {k: entry.get(k) for k in (
+            "key", "commit", "tag", "gpu", "at", "table", "table_sha256")}
+        self.save()
+        return ""
 
     def fast_table_path(self, vendor):
         return self.repo / LATEST_DIR / VT.column_table(self.fast_column(vendor))
@@ -206,7 +264,7 @@ class Evidence:
         if not want or sha256(path) != want:
             return ["device %s: the table of %s was not written by this freeze's gate-%s (a pre-freeze fast pass or "
                     "another run wrote it): the gate's fast part runs" % (self.fast_column(vendor),
-                                                                          (self.commit or "?")[:12], vendor)]
+                                                                          (self.checks or "?")[:12], vendor)]
         return []
 
     def own_fast_table(self, vendor):
@@ -226,8 +284,8 @@ class Evidence:
                          "not key them: %s.log)" % (FAST_DIR, job, FAST_DIR))
         run_dir = found[-1].parent.parent
         sha = VT.read_keys(found[-1])[0].get("sha")
-        if sha != self.commit:
-            raise Failed("the fast checks of %s ran at %s, not the frozen %s" % (job, str(sha)[:12], self.commit[:12]))
+        if sha != self.checks:
+            raise Failed("the fast checks of %s ran at %s, not the frozen %s" % (job, str(sha)[:12], self.checks[:12]))
         rc, written = VT.write_latest(self.repo, run_dir, device_only=True)
         if rc != 0:
             raise Failed("the fast checks of %s (%s): %s" % (job, run_dir, written))
@@ -235,7 +293,7 @@ class Evidence:
             self.own_fast_table(vendor)   # (lane w505) the gate's own table: the only one fast_owed counts
         problems = self.fast_owed(vendor)
         if problems:
-            raise Failed("the fast checks of %s after the write: %s" % (self.commit[:12], "; ".join(problems[:15])))
+            raise Failed("the fast checks of %s after the write: %s" % (self.checks[:12], "; ".join(problems[:15])))
 
     def gate_plan(self, vendor):
         """THE CARRY of VENDOR's GPU gate (lane w501; the module note): {"columns": {column: (key, entry, why)},
@@ -261,6 +319,13 @@ class Evidence:
         # for exactly this commit with every release check passed (verdict_table.release_device_gate, the publish
         # gate's own rule); the job carries every row whose key did not change, so an owed table is cheap to make
         plan["devices"] = forced or self.devices_owed(vendor)
+        # (lane w506) THE DEVICE TABLE of an earlier freeze, or of this freeze before a --retool, kept under
+        # devices_key: offered when the table is owed; gate() restores it only when verdict_table.carry_device_table
+        # finds no file a device check reads moved since it ran
+        key = self.devices_key(vendor)
+        entry, why = self.carried("devices:" + vendor, key, step) if plan["devices"] and not forced else \
+            (None, "; ".join(forced) or "in the evidence table for this commit")
+        plan["devices_carry"] = (key, entry, why)
         # (audit w501a) THE FAST TABLE of an earlier freeze, kept under fast_key: offered for this commit when the
         # table is owed; gate() restores it only when verdict_table.carry_fast_table finds no source a fast check
         # reads moved since it ran
@@ -278,7 +343,7 @@ class Evidence:
         _head, rows = VT.read_table(self.repo / LATEST_DIR, VT.INSTALL_TABLE)
         word = LINKED_WORD[vendor]
         older = sorted({row["ran_sha"] for (kind, name), row in rows.items() if kind == "install"
-                        and name in VT.LINKED_ROWS and name.endswith("-" + word) and row["ran_sha"] != self.commit})
+                        and name in VT.LINKED_ROWS and name.endswith("-" + word) and row["ran_sha"] != self.checks})
         if not older:
             return []
         entry = (self.state.get("carry") or {}).get("linked:" + vendor) or {}
@@ -320,7 +385,7 @@ class Evidence:
         then = entry.get("programs")
         now_programs = (self.state.get("fast_programs") or {}).get(self.fast_target(vendor))
         programs = (then, now_programs) if then and now_programs else None
-        why = VT.carry_fast_table(self.repo, self.commit, column, str(entry.get("commit") or ""), programs=programs)
+        why = VT.carry_fast_table(self.repo, self.checks, column, str(entry.get("commit") or ""), programs=programs)
         if why:
             (dest / table).unlink()
             shutil.rmtree(dest / logs, ignore_errors=True)
@@ -349,10 +414,13 @@ class Evidence:
         library digests, the state, the evidence table); runs and submits nothing."""
         lines = ["", "THE CARRY of %s %s (state %s):" % (self.version, (self.commit or "unfrozen")[:12],
                                                        self.state_path)]
+        if self.commit and self.checks != self.commit:
+            lines.append("  the frozen bytes are of %s; the checks, the gate scripts and the evidence table are of %s "
+                         "(--retool)" % (self.commit[:12], self.checks[:12]))
         for f in self.state.get("freezes") or []:
             lines.append("  earlier freeze %s at %s: %s" % (str(f.get("commit"))[:12], f.get("at"), ", ".join(
                 "%s %s" % (s, st.get("status")) for s, st in sorted((f.get("steps") or {}).items())) or "no step"))
-        if not self.commit:
+        if not self.checks:
             return lines + ["  not frozen: nothing to plan"]
         lines.append("  cpu column          runs in build-linux's box job (units copied from the box's store, "
                      "changed-only priors: tools/ops/capi_release_build_job.sh)")
@@ -377,8 +445,13 @@ class Evidence:
                                  "verdict_table.carry_fast_table)" % ("%s fast table" % vendor, plan["fast_carry"][2]))
                 if plan["fast"]:
                     lines.append("  %-19s %s" % ("%s fast rows" % vendor, FR.seed(self, vendor, "gate-" + vendor)[1]))
+                if plan["devices"] and plan["devices_carry"][1]:
+                    lines.append("  %-19s offered: %s (taken only when no file a device check reads moved since: "
+                                 "verdict_table.carry_device_table)" % ("%s device table" % vendor,
+                                                                        plan["devices_carry"][2]))
                 runs = any(not e for _k, e, _w in plan["columns"].values()) or not plan["smoke"][1] \
-                    or plan["linked"] or (plan["fast"] and not plan["fast_carry"][1]) or plan["devices"]
+                    or plan["linked"] or (plan["fast"] and not plan["fast_carry"][1]) \
+                    or (plan["devices"] and not plan["devices_carry"][1])
                 lines.append("  %-19s %s" % ("gate-" + vendor, "a box job is submitted" if runs
                                              else "NO box job: every part carried"))
             if self.dist("macos").is_dir():
