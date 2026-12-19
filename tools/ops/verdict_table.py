@@ -2015,9 +2015,11 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
         return 1, f"REFUSED: {ev / 'keys.tsv'} names no device column ({column or 'none'})"
     if tier != "main":
         return 1, f"REFUSED: a {tier or '?'} job of the {column} column: the repository copy is written from a full job"
-    if head.get("filter") != "*":
+    release_job = release_filter(head.get("filter", ""))
+    if head.get("filter") != "*" and not release_job:
         return 1, (f"REFUSED: a job of the {column} column filtered to {head.get('filter') or 'an unrecorded filter'}: "
-                   "the repository copy holds every planned check of the column (submit it with no NC_FILTER)")
+                   "the repository copy holds every planned check of the column (submit it with no NC_FILTER), or the "
+                   "release checks of the publish gate (a filter of release_ globs only)")
     thead, rows = read_table(ev / "table")
     out, problems = complete(keys, rows)
     # EVERY CHECK OF THE COLUMN, NOT ONLY EVERY KEYED ONE (audit w100a-gpu-evidence): `complete` reads the keys, which
@@ -2041,6 +2043,9 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                              for f in CT.fast_gaps(CT.fast_checks(Path(repo)), keyed)]
             except (OSError, ValueError, subprocess.SubprocessError) as e:
                 problems.append(f"the fast checks could not be read at this commit: {e}")
+        elif release_job:   # (the publish gate's release checks, each keyed: THE PUBLISH GATE'S DEVICE PART)
+            problems += [f"native {n}: a release check of the publish gate, not planned by the job"
+                         for n in release_gate_checks(Path(repo)) if n not in keyed]
         else:
             problems += [f"native {n}: a check of the device column at this commit, not planned by the job"
                          for n in ncr.column_names(ncr.load_checks(Path(repo)), "gpu") if n not in keyed]
@@ -2400,11 +2405,30 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
 _DEVICE_TABLE_OF = {"cuda": "sm_", "ptx": "sm_", "hip": "gfx", "metal": "metal"}
 
 
-#: release checks whose row must be PASSED on every GPU column but need not be ASSERTED on a special machine at each
-#: release. Andrew, 2026-12-19: multi-GPU "is supposed to be a ONE TIME TEST NOT SOMETHING FOR EVERY RELEASE" (and it is
-#: meant to be two different vendors' GPUs at once, not two of one vendor): a release rents no two-GPU machine; the
-#: one-time test is its own program, run on request (docs/release; lane w507)
-NOT_A_RELEASE_ASSERTION = ("release_multi_gpu_check",)
+#: THE PUBLISH GATE'S DEVICE PART (Andrew, 2026-12-19: ship on verify). A release is gated on the GPUs by the one
+#: cross-vendor verification (admit: every identical lane the same on cpu, cuda, ptx, hip, metal) and by the release
+#: checks of AGENTS.md "The release checks" on the rented GPU columns, NVIDIA and AMD, from a job run for exactly those
+#: checks (RELEASE_FILTER_PREFIX). Apple's column is gated by verify (DEVICE_GATE_KINDS has no metal). Multi-GPU "is
+#: supposed to be a ONE TIME TEST NOT SOMETHING FOR EVERY RELEASE" (two different vendors' GPUs at once; its own program,
+#: run on request: lane w507), so it is no release check of the gate (NOT_A_RELEASE_GATE)
+NOT_A_RELEASE_GATE = ("release_multi_gpu_check",)
+DEVICE_GATE_KINDS = ("sm_", "gfx")
+RELEASE_FILTER_PREFIX = "release_"
+
+
+def release_filter(text: str) -> bool:
+    """A job's NC_FILTER names only release checks: a comma list of globs, each starting with RELEASE_FILTER_PREFIX
+    (`%` is the submit form of `*`)."""
+    globs = [g.strip() for g in (text or "").replace("%", "*").split(",") if g.strip()]
+    return bool(globs) and all(g.startswith(RELEASE_FILTER_PREFIX) for g in globs)
+
+
+def release_gate_checks(repo: Path) -> list[str]:
+    """The release checks the publish gate requires on a GPU column: marked gpu and release, less NOT_A_RELEASE_GATE."""
+    import native_checks_report as ncr
+    marks = ncr.testsuite_paths(Path(repo))
+    return sorted(n for n in ncr.release_only(Path(repo))
+                  if n in marks and marks[n][1][ncr.COLUMNS.index("gpu")] and n not in NOT_A_RELEASE_GATE)
 
 
 def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
@@ -2416,9 +2440,8 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     its column, never the whole proof, so the release needs one row from a machine that asserted it (one two-GPU
     machine). The CPU column's rows of the same checks are release_gate's (every native check of the CPU column)."""
     import native_checks_report as ncr
-    marks = ncr.testsuite_paths(Path(repo))
-    checks = sorted(n for n in ncr.release_only(Path(repo)) if n in marks and marks[n][1][ncr.COLUMNS.index("gpu")])
-    kinds = sorted({_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF})
+    checks = release_gate_checks(Path(repo))
+    kinds = sorted({_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF} & set(DEVICE_GATE_KINDS))
     if not checks or not kinds:
         return []
     dest = Path(repo) / LATEST
@@ -2445,8 +2468,6 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
                 problems.append(f"native {n} on {column}: {row['verdict']} ({row['detail'] or row['ran_sha'][:10]})")
     if tables:
         for n in checks:
-            if n in NOT_A_RELEASE_ASSERTION:
-                continue
             asserted = [c for c, rows in tables if (rows.get(("native", n)) or {}).get("verdict") == "passed"
                         and ncr.NOT_ASSERTED not in (rows[("native", n)].get("detail") or "")]
             if not asserted:

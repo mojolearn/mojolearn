@@ -846,12 +846,14 @@ def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp
     device("gfx942", SHA, na)
     problems = VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip"))
     assert len(problems) == 1 and problems[0].startswith("native rm: NOT ASSERTED on every GPU column (gfx942, sm_89)")
-    # a check named in NOT_A_RELEASE_ASSERTION (multi-GPU, 2026-12-19: a one-time test, no two-GPU machine at a release)
-    # must still be PASSED on every column, but a NOT ASSERTED pass is enough
-    monkeypatch.setattr(VT, "NOT_A_RELEASE_ASSERTION", ("rm",))
-    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
-    monkeypatch.setattr(VT, "NOT_A_RELEASE_ASSERTION", ("release_multi_gpu_check",))
-    assert "release_multi_gpu_check" in VT.NOT_A_RELEASE_ASSERTION
+    # a check named in NOT_A_RELEASE_GATE (multi-GPU, 2026-12-19: a one-time test, not a release check of the gate) is
+    # not looked at; Apple's column is gated by verify (no metal table is asked for); a filter of release_ globs only
+    # is a release-checks job
+    monkeypatch.setattr(VT, "NOT_A_RELEASE_GATE", ("rm",))
+    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip", "metal")) == []
+    monkeypatch.setattr(VT, "NOT_A_RELEASE_GATE", ("release_multi_gpu_check",))
+    assert VT.release_filter("release_*") and VT.release_filter("release_byte%,release_tree_import_check")
+    assert not VT.release_filter("*") and not VT.release_filter("") and not VT.release_filter("release_*,gemm_*")
     device("sm_89", SHA, "")                                                       # the two-GPU machine asserted it
     assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
     device("gfx942", SHA, na, "failed")
