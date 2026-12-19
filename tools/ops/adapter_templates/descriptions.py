@@ -30,6 +30,11 @@ FAST = (
 # Python, which the sentence names as the laptop side, nor R, Julia, MATLAB and Octave, Lean 4 or Mojo): it names the
 # package's own language
 DEPLOY_LANGUAGES = ("Go", "Rust", "C++", "C")
+# the last sentences of the PYTHON paragraph only (Andrew's words, 2026-12-19, verbatim; never reworded here)
+PYTHON_CLOSING = (
+    "Mojolearn enables people to test in Python on a Macbook and deploy in Rust, Golang or C++ on Nvidia or AMD. "
+    "This mitigates Training-Serving Skew."
+)
 DEPLOY = (
     "Test with Python on a laptop and deploy with {language} on NVIDIA or AMD with the same library while "
     "optionally retaining bitwise identity."
@@ -69,7 +74,8 @@ END = "<!-- end generated introduction -->"
 def paragraph(language):
     ending = ENDINGS[language]
     return (BODY.format(language=language) + (" " + ending + " No Python installation is required." if ending else "")
-            + " " + FAST + (" " + DEPLOY.format(language=language) if language in DEPLOY_LANGUAGES else ""))
+            + " " + FAST + (" " + DEPLOY.format(language=language) if language in DEPLOY_LANGUAGES else "")
+            + (" " + PYTHON_CLOSING if language == "Python" else ""))
 
 
 def introduction(language):

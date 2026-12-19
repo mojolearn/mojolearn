@@ -10,6 +10,8 @@ through a scikit-learn-style API. Mojolearn also supports a fast mode for faster
 without guaranteeing bitwise identity across GPU and CPU vendors. Classical machine learning leverages laptop
 and desktop GPUs for significant time savings compared to libraries that only use the CPU. Algorithms like
 gradient-boosted decision trees with symmetric (oblivious) trees see over 3x acceleration on MacBooks.
+Mojolearn enables people to test in Python on a Macbook and deploy in Rust, Golang or C++ on Nvidia or AMD.
+This mitigates Training-Serving Skew.
 <!-- end generated introduction -->
 
 This directory is the package users install: `pip install mojolearn` gives `import mojolearn` (the generated tree
