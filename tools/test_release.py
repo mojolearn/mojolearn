@@ -560,6 +560,7 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     r.seal_candidate = lambda tables: r.uploads.append(tables)
     # (lane w506) the one readiness gate of every channel has its own tests (tools/tests/test_release_channels.py)
     r.readiness_gate = lambda: "every channel is ready"
+    r.records_commit = lambda: "a" * 40
     r.push_channel_ref = lambda: r.channel_ref
     return r
 
