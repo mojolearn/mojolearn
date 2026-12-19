@@ -297,17 +297,18 @@ fits or claimed to be multi-GPU capable.
 
 ## Cloud gates
 
-The gate is the release check `tests/native/release_multi_gpu_check.mojo`, run
-at the release on one machine with two GPUs (`tools/ops/native_checks_gpu_job.sh`
-on a pod from `tools/nvidia_central.sh submit --gpus 2`). Its devices part runs
-every lane of the distributed and partitioned profiles on N GPUs and on one and
-requires the same bits; the operation-level drivers (SVM, Gaussian process,
+The gate is the verify's multi-driver check (`src/core/verify_run.mojo`), in
+every release's one verification on each GPU: every lane of the distributed and
+partitioned profiles runs again with two ranks on one GPU and must give the
+one-device bits; the operation-level drivers (SVM, Gaussian process,
 coordinate descent, the Gram and TSQR estimators, k-means, DBSCAN, Gaussian
 mixture, bootstrap, permutation test, Monte Carlo, Cholesky, isolation forest,
 boosting, random forest, logistic regression) are its lanes
 `distributed.driver_*` (`src/core/schema/verify_lanes.d/multi_gpu_drivers.json`),
-and a count above one whose work stayed on one rank is refused. Stage a corpus
-with `tools/stage_from_r2.sh` in strict mode.
+and a run whose work stayed on one rank is refused. Two vendors' GPUs training
+one model at once is a one-time test, run on request (`tools/ops/cross_vendor_once.sh`,
+`docs/verification/CROSS_VENDOR_ONCE.md`). Stage a corpus with
+`tools/stage_from_r2.sh` in strict mode.
 
 The per-family Python gates of the old package (byte LM, training lanes,
 k-means, boosting, ARIMA, preprocessing, Gram, logistic, Holt-Winters, solver,

@@ -22,18 +22,21 @@ from core.cast_in import CastIn
 from training.checkpoint import read_checkpoint_unchecked
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot
+from core.device_plan import device_plan_logical
 
 comptime _DISTRIBUTED_NAME = "MojolearnCapturedDistributedIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnCapturedDistributedFastV1"
 comptime _DISTRIBUTED = SharedSlot[_OpsStore, _DISTRIBUTED_NAME]
 
 
 def check_device_ids(ids: List[Int]) raises:
-    """Physical device IDs: nonnegative, distinct, at least one."""
+    """Physical device IDs: nonnegative, distinct, at least one (a repeat is admitted on the thread of the verify's
+    multi-driver check: core/device_plan.mojo THE MULTI-DRIVER CHECK'S LOGICAL RANKS)."""
+    var logical = len(ids) > 1 and device_plan_logical() > 0
     for k in range(len(ids)):  # driver-loop: over physical device IDs
         var i = ids[k]
         if i < 0:
             raise Error("distributed program: negative physical device ID")
-        for j in range(k):  # driver-loop: over preceding physical devices, reject aliasing
+        for j in range(0 if logical else k):  # driver-loop: over preceding physical devices, reject aliasing
             if ids[j] == i:
                 raise Error("distributed program: duplicate physical device ID")
     if len(ids) < 1:

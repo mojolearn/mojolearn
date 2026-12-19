@@ -215,7 +215,73 @@ class BuildMacos:
             self.state.setdefault("carried", {}).pop("smoke:macos", None)
             self.carry_put("smoke:macos", smoke_key)
             smoke_line = "macOS wheel installed and smoked (%s; %s)" % (out, why)
-        return "%s; %s; %s" % (column_line, smoke_line, self.release_brew())
+        return "%s; %s; %s; %s" % (column_line, smoke_line, self.metal_devices(out), self.release_brew())
+
+    def metal_table_written(self):
+        """(lane w507) The Metal device table of exactly the frozen commit is in the evidence table, every row passed."""
+        dest = self.repo / LATEST_DIR
+        if not (dest / VT.column_table("metal")).is_file():
+            return False
+        head, rows = VT.read_table(dest, VT.column_table("metal"))
+        return head.get("format") == VT.FORMAT and head.get("sha") == self.commit and bool(rows) \
+            and all(r.get("verdict") == "passed" for r in rows.values())
+
+    def metal_devices(self, out):
+        """THE METAL DEVICE COLUMN'S CHECKS on this Mac, beside smoke-macos (lane w507): every native check marked gpu
+        (tools/ops/native_checks_gpu_job.sh, NC_LIB_TARGET=metal), each row carried by its key from the frozen tree's
+        table, beside the macOS wheel's own identical Metal library and CPU library (unpacked as the column runs them;
+        MOJOLEARN_LIB_DIR, NC_TS_LIB_COMMIT, NC_LINK_BUILD_LIB=0: nothing of the library is built), in the frozen tree
+        (NC_TREE), the release checks' files fetched into this Mac's models directory first (tools/dataset_store.sh
+        release-keys, each pulled and checked against its pin, side by side), under the Metal lock (tools/mac_slot.py)
+        with one compile at a time (the laptop's rule: NC_TS_JOBS=1, MOJOLEARN_COMPILE_JOBS=1). Its table is written at
+        the frozen commit (write_devices). Skipped, with words, when that table is already there."""
+        if self.metal_table_written():
+            return "the Metal device table of %s is in the evidence table" % self.commit[:12]
+        logs = self.rel / "logs"
+        lib = out / "device-lib"
+        if lib.exists():
+            shutil.rmtree(lib)
+        run([PY, "tools/release_core_columns.py", "unpack", "--wheels", self.dist("macos"), "--out", lib],
+            logs / "smoke-macos-device-unpack.log", cwd=self.repo)
+        for name in ("lib%s.dylib" % CC.library("metal"), "libmojolearn_core.dylib"):
+            if not (lib / name).is_file():
+                raise Failed("the macOS wheel holds no %s for the Metal device checks (%s)" % (
+                    name, logs / "smoke-macos-device-unpack.log"))
+        keys = subprocess.run(["sh", "tools/dataset_store.sh", "release-keys"], capture_output=True, text=True,
+                              cwd=str(self.repo))
+        if keys.returncode != 0:
+            raise Failed("the release checks' files could not be listed (tools/dataset_store.sh release-keys): %s" % (
+                (keys.stderr or keys.stdout).strip()[-300:]))
+        wanted = [k for k in keys.stdout.split() if k]
+
+        def pull(key):
+            # verify first: a file already here at its pin is not fetched again (each is checked by its SHA-256)
+            if subprocess.run(["sh", "tools/dataset_store.sh", "verify", key], capture_output=True,
+                              cwd=str(self.repo)).returncode == 0:
+                return ""
+            p = subprocess.run(["sh", "tools/dataset_store.sh", "pull", key], capture_output=True, text=True,
+                               cwd=str(self.repo))
+            return "" if p.returncode == 0 else "%s: %s" % (key, (p.stderr or p.stdout).strip()[-200:])
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(8, len(wanted)))) as pool:
+            failed = [w for w in pool.map(pull, wanted) if w]
+        if failed:
+            raise Failed("the release checks' files did not fetch to this Mac: %s" % "; ".join(failed[:4]),
+                         kind="infrastructure")
+        res = out / DEVICE_DIR
+        if res.exists():
+            shutil.rmtree(res)
+        env = dict(os.environ, NC_MODE="identical", NC_LIB_TARGET="metal", NC_TREE=str(self.repo),
+                   NC_EXPECT_COMMIT=str(self.commit), NC_TS_LIB_COMMIT=str(self.commit), NC_LINK_BUILD_LIB="0",
+                   MOJOLEARN_LIB_DIR=str(lib), NC_TABLE_HOME=str(out / "device-tables"),
+                   NC_BIN_DIR=str(out / "device-bin"), MOJOLEARN_RESULTS_DIR=str(res), NC_TS_JOBS="1",
+                   MOJOLEARN_COMPILE_JOBS="1")
+        rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
+                  "bash", "tools/ops/native_checks_gpu_job.sh"], logs / "device-checks-metal.log", env=env,
+                 check=False, cwd=self.repo)
+        if rc != 0:
+            raise Failed("the Metal device column's checks exited %d: %s" % (rc, res / "SUMMARY.md"))
+        self.write_devices(None, "smoke-macos", out)
+        return "the Metal device column's checks written (%s)" % VT.column_table("metal")
 
     def metal_column(self, out, lib, key):
         """THE APPLE COLUMN run over the bytes the macOS wheel ships; kept (keep_report, keep_record) and, green, put in

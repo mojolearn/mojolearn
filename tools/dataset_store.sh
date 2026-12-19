@@ -651,9 +651,11 @@ RELEASE_FILE_CHECKS="release_pretrained_check release_hf_tokenizers_check"
 #   * the CPU box's checks (cpu_box_checks_job.sh) at the release tier or in a recording run (CPU_CHECK_TIER=release,
 #     MOJOLEARN_RELEASE_RECORD=1): the affected and main tiers hold the release checks back (check_tiers.py);
 #   * a device-column job (native_checks_gpu_job.sh), which runs every check of the gpu column, the release checks
-#     included, and the release's GPU gate (release_core_columns.py);
+#     included, and the release's GPU gate (release_core_columns.py, or capi_gpu_gate_job.sh alone when every column is
+#     carried: lane w507, the gate runs the device column's checks itself);
 # less a job that runs no check (NC_KEYS_ONLY=1: the keys, then stop) and a job whose NC_FILTER (comma-separated
-# globs, `%` for `*`) matches neither of RELEASE_FILE_CHECKS. The words are read with pathname expansion off, so a
+# globs, `%` for `*`; quotes around it are removed, as the job's shell removes them) matches neither of
+# RELEASE_FILE_CHECKS. The words are read with pathname expansion off, so a
 # glob in a word is only text here.
 cmd_release_job() {
     set -f
@@ -667,7 +669,9 @@ release_job_words() {
     # shellcheck disable=SC2048
     _w=" $(printf '%s ' $*)"
     case "$_w" in
-        *native_checks_gpu_job.sh*|*release_core_columns.py*) ;;
+        # (lane w507) the release's GPU gate job runs the device column's checks, release checks among them
+        # (tools/ops/capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS), and its fast checks may be release checks too
+        *native_checks_gpu_job.sh*|*release_core_columns.py*|*capi_gpu_gate_job.sh*) ;;
         *cpu_box_checks_job.sh*)
             case "$_w" in *" CPU_CHECK_TIER=release "*|*" MOJOLEARN_RELEASE_RECORD=1 "*) ;; *) return 1 ;; esac ;;
         *) return 1 ;;
@@ -678,6 +682,10 @@ release_job_words() {
     for _a in $*; do
         case "$_a" in NC_FILTER=*) _filter=${_a#NC_FILTER=} ;; esac
     done
+    # A QUOTED FILTER (lane w507, 2026-12-19: `NC_FILTER='release_%' bash tools/ops/native_checks_gpu_job.sh` through
+    # tools/do_amd_steward.sh run kept its quotes, matched no release check and staged nothing): the quotes the shell
+    # would remove are removed here too
+    _filter=$(printf '%s' "$_filter" | tr -d "'\"")
     [ -n "$_filter" ] || return 0
     for _g in $(printf '%s' "$_filter" | tr ',%' ' *'); do
         for _c in $RELEASE_FILE_CHECKS; do

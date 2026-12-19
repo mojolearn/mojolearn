@@ -105,7 +105,7 @@ jobs:
           mkdir -p docs/tests/latest
           cp dist/verdicts.tsv docs/tests/latest/verdicts.tsv
           # the device tables tools/release_capi.py publish gated and uploaded beside it (2026-12-15: the release
-          # checks' rows of the GPU columns, one of them asserted on a two-GPU machine: verdict_table.py --devices)
+          # checks' rows of the GPU columns, each passed: verdict_table.py --devices)
           for t in dist/verdicts-sm_*.tsv dist/verdicts-gfx*.tsv dist/verdicts-metal.tsv; do
             if [ -f "$t" ]; then cp "$t" docs/tests/latest/; fi
           done

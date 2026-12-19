@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""WHAT THE RELEASE CHECKS SHARE (2026-12-15; helper module, no `main`). The four release checks (the files of
-tests/native/ whose marker carries `release`: release_multi_gpu_check, release_tree_import_check, release_byte_lm_check,
-release_pretrained_check; tools/ops/native_checks_report.py RELEASE_WORD) run at the release tier only. Like every
+"""WHAT THE RELEASE CHECKS SHARE (2026-12-15; helper module, no `main`). The release checks (the files of
+tests/native/ whose marker carries `release`: release_tree_import_check, release_byte_lm_check,
+release_pretrained_check, release_hf_tokenizers_check; tools/ops/native_checks_report.py RELEASE_WORD) run at the
+release tier only. Like every
 linked check they reach the product through the built C library's functions (mojo_api), and compile no core module.
 
 THE RECORDED REFERENCE (the byte LM's trajectory and the pretrained networks' outputs). Their claim is the same bits on

@@ -24,7 +24,7 @@ class Gates:
         """{part: its verdict words} of a fetched gate job: the `verdict <part>: ...` lines of its gate summary
         (tools/ops/capi_gpu_gate_job.sh; gate-SUMMARY.md under the columns' job, SUMMARY.md when the gate ran alone)."""
         found = sorted(p for p in Path(dest).rglob("*SUMMARY.md") if p.name in ("gate-SUMMARY.md", "SUMMARY.md")
-                       and p.parent.name not in (LINKED_DIR, FAST_DIR))
+                       and p.parent.name not in PART_DIRS)
         parts = {}
         for p in found:
             parts.update(dict(VERDICT_RE.findall(p.read_text(errors="replace"))))
@@ -52,6 +52,7 @@ class Gates:
             plan = self.gate_plan(vendor)
             run_cols = [c for c in cols if not plan["columns"][c][1]]
             smoke, linked, fast = not plan["smoke"][1], bool(plan["linked"]), bool(plan["fast"])
+            devices = bool(plan["devices"])   # (lane w507) the device table of this GPU, owed for this commit
             carried = ["%s %s" % (c, plan["columns"][c][2]) for c in cols if c not in run_cols]
             if not smoke:
                 carried.append("the installed smoke %s" % plan["smoke"][2])
@@ -72,7 +73,7 @@ class Gates:
                 run_cols, smoke, linked, fast = list(cols), True, True, True
                 carried = ["nothing: the carried parts ran on %d GPUs or drivers (%s), so every part runs on one" % (
                     len(gpus), " | ".join(sorted(g[:60] for g in gpus)))]
-            if not (run_cols or smoke or linked or fast):
+            if not (run_cols or smoke or linked or fast or devices):
                 for c in cols:
                     self.take_carried(c, plan["columns"][c][1], plan["columns"][c][0])
                 self.state.setdefault("carried", {})["smoke:" + vendor] = {
@@ -80,8 +81,8 @@ class Gates:
                 gpu = next(iter(gpus), "")
                 self.state["steps"][step] = dict(st, inputs=inputs)
                 self.save()
-                return "carried, no box job: %s; the linked rows and the fast table of %s are in the evidence " \
-                       "table; every part ran on %s" % ("; ".join(carried), self.commit[:12], gpu or "?")
+                return "carried, no box job: %s; the linked rows, the fast table and the device table of %s are in " \
+                       "the evidence table; every part ran on %s" % ("; ".join(carried), self.commit[:12], gpu or "?")
             # THE BOX JOB: the columns that run (tools/release_core_columns.py job: tools/ops/core_verify_column.sh over
             # the staged library bytes) and then the gate (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full
             # verify ran once, in the columns); with every column carried, the gate job alone
@@ -97,7 +98,8 @@ class Gates:
                 if not seed_word:
                     seed, seed_why = None, "every fast check runs: the kept rows could not be staged on the droplet " \
                                            "(%s)" % (logs / "gate-amd-seed.log")
-            parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast, fast_carry=bool(seed))
+            parts = dict(columns=run_cols, smoke=smoke, linked=linked, fast=fast, fast_carry=bool(seed),
+                         devices=devices)
             if seed:
                 parts["fast_seed"] = FR.carried_info((self.state.get("carry") or {}).get(FR.NAME % vendor) or {})
             env = self.gate_env(vendor, parts)
@@ -120,7 +122,7 @@ class Gates:
                              kind="infrastructure")
             self.mark(step, "owed", "submitted", tag=tag, inputs=inputs, keys=keys, parts=parts)
             raise Owed("submitted (%s%s%s); rerun the release to read it (tools/box_persist.py fetch --tag %s)" % (
-                "runs: %s" % ", ".join(run_cols + [p for p in ("smoke", "linked", "fast") if parts[p]]),
+                "runs: %s" % ", ".join(run_cols + [p for p in ("smoke", "linked", "fast", "devices") if parts[p]]),
                 ("; carried: " + "; ".join(carried)) if carried else "", ("; " + "; ".join(notes)) if notes else "",
                 tag))
         return self.read_gate(vendor, st, cols, inputs, logs)
@@ -132,7 +134,7 @@ class Gates:
         step = "gate-" + vendor
         cols = [c for c, (src, _lib) in COLUMNS.items() if src == step]
         if parts is None:
-            parts = dict(columns=cols, smoke=True, linked=True, fast=True, fast_carry=False)
+            parts = dict(columns=cols, smoke=True, linked=True, fast=True, fast_carry=False, devices=True)
         inputs = self.state.get("linux_sums_sha256") or ""
         env = ["CAPI_CANDIDATE_TAG=" + self.linux_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
                "CAPI_REPO=" + REPO, "CAPI_VERIFY=quick",
@@ -165,6 +167,11 @@ class Gates:
             # library bytes staged as the job's one starting table (fast_rows.py seed); else 0: every
             # fast check runs (capi_gpu_gate_job.sh: NC_CARRY; nvidia_central.sh stages no seed)
             env.append("CAPI_FAST_CARRY=%d" % (1 if parts.get("fast_carry") else 0))
+        if parts.get("devices"):
+            # (lane w507) THE DEVICE COLUMN'S CHECKS (capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS): every check marked gpu
+            # beside the candidate's identical library of this GPU, carried by key from the frozen tree's table; the
+            # device table the publish gate needs is written from it below (write_devices), in this one box job
+            env.append("CAPI_DEVICE_CHECKS=" + str(self.commit))
         if self.record_all:
             env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
         elif self.state.get("keys_bundle_sha256"):
@@ -285,11 +292,11 @@ class Gates:
         rc = run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
                  logs / (step + "-fetch.log"), check=False)
         # (the job's own SUMMARY.md: the linked languages and the fast checks keep theirs in their own directories)
-        summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name not in (LINKED_DIR, FAST_DIR))
+        summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name not in PART_DIRS)
         if rc != 0 or not summary:
             raise Owed("no final results of %s yet" % st["tag"])
         # what the job was asked to run (a record of a job submitted before lane w501: every part)
-        asked = st.get("parts") or dict(columns=cols, smoke=True, linked=True, fast=True)
+        asked = st.get("parts") or dict(columns=cols, smoke=True, linked=True, fast=True, devices=False)
         keys = st.get("keys") or {}
         run_cols = [c for c in cols if c in asked.get("columns", cols)]
         # (audit w501a) THE INPUTS THE JOB RAN: its summary's `inputs:` line (the sha256 of the SHA256SUMS it downloaded
@@ -327,6 +334,14 @@ class Gates:
             else:
                 self.state.setdefault("carried", {}).pop(FR.NAME % vendor, None)
             self.save()
+        # (lane w507's device column, kept as every other part: lane w506) the device table of this GPU is written when
+        # ITS verdict line is green, whatever another part of the job did, so a fix of that other part finds the table
+        # in the evidence table and the next gate does not run the device checks again
+        devices_written = False
+        if asked.get("devices") and self.gate_parts(dest).get("devices") == "green":
+            self.write_devices(vendor, st["tag"], dest)
+            devices_written = True
+            kept.append("the device table is written")
         if not result or result.group(1) != "green":
             green = ["%s column" % c for c in run_cols
                      if ((self.state.get("carry") or {}).get("column:" + c) or {}).get("tag") == st["tag"]]
@@ -388,6 +403,10 @@ class Gates:
             if keys.get("fast:" + vendor):
                 self.keep_fast(vendor, keys["fast:" + vendor], st["tag"], gpu)
             self.state.setdefault("carried", {}).pop("fast:" + vendor, None)
+        if asked.get("devices") and not devices_written:
+            # (lane w507) the device table of this GPU at the frozen commit, from the job's device-checks/ (no other
+            # job, no second rental, no `nvidia_central.sh evidence` by hand)
+            self.write_devices(vendor, st["tag"], dest)
         if not asked.get("smoke"):
             key = self.smoke_key(vendor)
             entry, why = self.carried("smoke:" + vendor, key, step)
@@ -405,9 +424,10 @@ class Gates:
 
     @staticmethod
     def _gate_files(dest, names):
-        """The files NAMES of a fetched gate job that are the job's own (not the linked languages' or the fast checks')."""
+        """The files NAMES of a fetched gate job that are the job's own (not the linked languages', the fast checks' or
+        the device column's checks')."""
         return sorted(p for p in Path(dest).rglob("*") if p.name in names and p.is_file()
-                      and p.parent.name not in (LINKED_DIR, FAST_DIR))
+                      and p.parent.name not in PART_DIRS)
 
     @classmethod
     def gate_inputs(cls, dest):

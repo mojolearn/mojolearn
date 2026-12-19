@@ -216,6 +216,9 @@ from core.column_forward import (
 )
 from core.member_route_rule import member_route_column_name
 from core.member_schema_types import SCHEMA_VALUE_BOOL
+# lane w507: THE MULTI-DRIVER CHECK (two ranks on the lane's one device; the device rewrite and the logical ranks)
+from core.verify_devices import verify_devices_rewrite, verify_lane_device
+from core.device_plan import device_plan_logical_set, device_plan_log_take, device_plan_ranks_take
 # lane leftovers3: the loopback peer (Worker's lane: a Coordinator's run and a Worker's run in two host tasks)
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
@@ -4812,6 +4815,75 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept:
     return got^
 
 
+# ---------------------------------------------------------------- THE MULTI-DRIVER CHECK (lane w507, 2026-12-19)
+# Andrew, 2026-12-19: "it is supposed to be a multi DRIVER single gpu check in verify". Every lane of a multi-device
+# driver (a lane that names a `devices` value: the parallel_classical / parallel_ensemble drivers, DistributedProgram,
+# PartitionedProgram, Sequential's devices=, the byte LM trainer; and the optimizer's step_all_reduce) runs a second
+# time with each `devices` value rewritten to TWO RANKS ON THE LANE'S ONE DEVICE, under the multi-driver check's logical
+# ranks (core/device_plan.mojo: the admissions take the repeated index on this thread, every rank opens its own context
+# and stream, the optimizer's plan is two ranks): the drivers split, move and fold exactly as on two GPUs, and the run
+# must give the lane's own one-device digest. A run that bound device plans must also have spread: a plan of two ranks
+# with work on both, or two of a driver's one-device unit plans (THE SPREAD RULE: equal digests of work that stayed on
+# one rank prove nothing). Untampered runs only; every column (on the CPU column the ranks are host workers). It is part
+# of the lane, so it is in the one verification of every release, on every device, public, through the C functions.
+# Two different vendors' GPUs at once is the one-time cross-vendor test (core/multi_gpu_evidence.mojo), never this.
+# A lane whose run joins a Coordinator (its peer is another process or thread) or that expects a refusal is not rerun.
+comptime _MULTI_DRIVER_RANKS = 2
+
+
+def _multi_driver_lane(lane: VerifyLane) -> Bool:
+    """True for a lane of a multi-device driver (the section's note)."""
+    if lane.expect_refusal.byte_length() > 0:
+        return False
+    var step_all_reduce = False
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a dozen)
+        var m = lane.calls[c].method
+        if m == "join" or m == "leave" or m == "run":
+            return False
+        if m == "step_all_reduce":
+            step_all_reduce = True
+    return step_all_reduce or verify_lane_device(lane) >= 0
+
+
+def _multi_driver_check(lane: VerifyLane, digest: String) raises:
+    """THE MULTI-DRIVER CHECK of `lane` (the section's note), whose one-device digest is `digest`; raises the words of a
+    difference or of a run that did not spread."""
+    var variant = lane.copy()
+    var device = verify_lane_device(lane)
+    var ranks = List[Int](length=_MULTI_DRIVER_RANKS, fill=max(device, 0))
+    _ = verify_devices_rewrite(variant, ranks, ranks)
+    device_plan_logical_set(_MULTI_DRIVER_RANKS)
+    var got = String("")
+    var plans = 0
+    var wide = 0
+    var units = 0
+    var used = 0
+    try:
+        _ = device_plan_log_take()
+        _ = device_plan_ranks_take()
+        got = _lane_digest(variant, False, 0)
+        var logged = device_plan_log_take()
+        plans = len(logged)
+        for p in range(len(logged)):  # small-loop(the plans the run bound: a few)
+            if len(logged[p]) > 1:
+                wide += 1
+            elif len(logged[p]) == 1:
+                units += 1
+        used = device_plan_ranks_take()
+    except error:
+        device_plan_logical_set(0)
+        raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)
+            + " ranks on device " + String(max(device, 0)) + ") was refused: " + String(error))
+    device_plan_logical_set(0)
+    if got != digest:
+        raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)
+            + " ranks on device " + String(max(device, 0)) + ") gave " + got + ", the one-device run " + digest)
+    if plans > 0 and not ((wide > 0 and used >= 2) or units >= 2):
+        raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run bound " + String(plans)
+            + " device plans and its work reached " + String(used) + " rank(s): the fixture is under the driver's "
+            + "split, so equal digests would prove nothing")
+
+
 def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept: Int) -> VerifyOutcome:
     """Lane `lane` run on this column and compared (module note); never raises: a refusal is the REFUSED outcome with
     its words. `made`: an estimator lane's unfitted state the pool made (its first digest takes it over), 0 none; it
@@ -4873,6 +4945,8 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
         var digest = _lane_digest_kept(lane, tamper, use, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted,
                                        judged)
         kept = fitted
+        if not tamper and _multi_driver_lane(lane):
+            _multi_driver_check(lane, digest)   # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device
         if not tamper and judged.answer == VERIFY_ANSWER_UNJUDGED and lane.states_answer():
             # the run gave its digest and never reached the outputs its expectations name (a digested call that
             # made a state, a lane whose digest is not its call's): a check that did not run is never a pass

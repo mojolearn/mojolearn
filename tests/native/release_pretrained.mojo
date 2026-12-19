@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE SIX PRETRAINED NETWORKS THROUGH THE C FUNCTIONS (2026-12-15; suite module, no `main`: the release check
-tests/native/release_pretrained_check.mojo runs it). It replaces the pretrained tier of the custom-model evidence tool
-(tools/ops/custom_model_evidence.py `run --tier pretrained` and `compare`, deleted with this change): the six networks
-of the paper's Appendix C.4 (MNIST-12, MobileNet V3 Small, ResNet-18, ResNet-50, SmolLM2-135M, SqueezeNet 1.1) give the
-same output digests on fixed inputs on every column. For each, on the linked column's library:
+"""A PRETRAINED NETWORK FROM THE OUTSIDE WORLD THROUGH THE C FUNCTIONS (2026-12-15; suite module, no `main`: the release
+check tests/native/release_pretrained_check.mojo runs it): one small real exported model, MNIST-12 of the paper's
+Appendix C.4 (the ONNX model zoo's file, 26 KB), imported from its file and run, gives the same output digest on its
+fixed input on every column, and its saved program replays against its own sidecar (lane w507, 2026-12-19: one model;
+the importer's operations and the language models are verify lanes, `python -m mojolearn verify`). On the linked
+column's library:
 
   THE FILE: the prepared ONNX file named by tests/custom_models/cases.json "pretrained".<id>.prepared.file, in the
     models directory (MOJOLEARN_PRETRAINED_DIR, default $HOME/.cache/mojolearn-evidence/custom_models), whose SHA-256 is
@@ -11,10 +12,9 @@ same output digests on fixed inputs on every column. For each, on the linked col
     (tools/dataset_store.sh stage-release, before the job: the keys named there), where they were put once after
     tests/custom_models/export_pretrained.py prepared them from the pinned published sources (the table's files: URL and
     SHA-256). An absent file, an unpinned SHA-256 (null) or a different one fails the check (red, never skipped).
-  THE RUN: import_model(file) (with the table's `shapes` where it gives them: ResNet-50's data 1 x 3 x 224 x 224),
-    numeric_mode identical, run on the fixed input of the table (tests/custom_models/inputs/: image_mnist,
-    image_imagenet, token_ids_32, raw little-endian words); the first output's SHA-256
-  THE SAVE (the old tool's case "save": cases.json `pretrained_resnet18`, `"save": true`): the imported program saved with
+  THE RUN: import_model(file) (with the table's `shapes` where it gives them), numeric_mode identical, run on the fixed
+    input of the table (tests/custom_models/inputs/image_mnist, raw little-endian words); the first output's SHA-256
+  THE SAVE (the old tool's case "save": cases.json `pretrained_mnist_12`, `"save": true`): the imported program saved with
     its sidecar (Program.save(path, verify=True)), the core's verify_model run on the saved file against that sidecar:
     the comparison must be MATCH, and its output digest is the `<id>.sidecar_output` digest. With the reference below
     (the same output digest on every column) this stands for the old peer case "saved on one column, reloaded on
@@ -25,9 +25,7 @@ same output digests on fixed inputs on every column. For each, on the linked col
     correctness evidence. The old tool kept no outside answer for these networks (it compared the columns with each
     other, never with the original framework's output), so none is compared here either
 
-The models run one after another, each freed before the next: the largest (SmolLM2-135M) took 2.5 GB of device memory
-in the 0.8.54 record and the old table's estimate is 4,000 MB of host memory (cases.json mem_mb); the check's estimate is
-that one model's, about 4 GB. Running them side by side would add their memory for a check that runs once a release.
+One model, one process: serial by nature (one import, one run, one save).
 """
 from std.os import getenv
 from checks.native_tests.testsuite_base import require
@@ -44,7 +42,7 @@ comptime PRETRAINED_DIR_ENV = "MOJOLEARN_PRETRAINED_DIR"
 
 
 def pretrained_ids() -> List[String]:
-    var ids: List[String] = ["mnist_12", "mobilenet_v3_small", "resnet18", "resnet50", "smollm2_135m", "squeezenet1_1"]
+    var ids: List[String] = ["mnist_12"]
     return ids^
 
 
@@ -219,11 +217,11 @@ def check_pretrained_model(id: String, mut got: Digests) raises:
 
 
 def check_pretrained() raises:
-    """The six networks (each named in the one raised error when it fails), then THE SAME BITS ON EVERY COLUMN."""
+    """The network (named in the raised error when it fails), then THE SAME BITS ON EVERY COLUMN."""
     var failures = Failures()
     var got = Digests()
     var ids = pretrained_ids()
-    for k in range(len(ids)):  # small-loop(six networks, one after another: module note)
+    for k in range(len(ids)):  # small-loop(the one network: module note)
         failures.ran += 1
         try:
             check_pretrained_model(ids[k], got)
@@ -231,8 +229,8 @@ def check_pretrained() raises:
             failures.note(ids[k], error)
     failures.raise_if_any(String("release pretrained"))
     compare_with_reference(String("pretrained"), got,
-                           String("the six pretrained networks (tests/native/release_pretrained.mojo): the SHA-256 "
-                                  + "of each one's first output on its fixed input"))
+                           String("the pretrained network (tests/native/release_pretrained.mojo): the SHA-256 "
+                                  + "of its first output on its fixed input, and its saved program's sidecar output"))
 
 
 def run_checks() raises:

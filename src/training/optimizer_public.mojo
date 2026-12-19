@@ -447,15 +447,23 @@ def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, ds
 # ===========================================================================
 
 
-def _open_slot(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> Int:
+def _open_slot(ctx: DeviceContext, plan: DevicePlan, req: PublicStep, device_params: Bool) raises -> Int:
     """The optimizer's slot, opened on its first use: on the device unless
     the optimizer was built with `resident=False` or the environment keeps
     the state off the device (`resident_wanted_by_build`). A state the caller
     has touched (a `load_state_dict`, an assignment, a read) is uploaded;
-    an untouched one is the slot's own zeros."""
+    an untouched one is the slot's own zeros.
+    DEVICE_PARAMS (lane w507): the slot is opened for device-resident
+    parameters (params_to_device, step_device): it lives on the device
+    whatever the optimizer device count, because that count spreads the
+    gradient fold (training/optimizer_all_reduce.mojo `all_reduce_run`) and
+    the microbatch accumulate (`parallel_accumulate_host`) over the devices,
+    never the parameters, which are on the slot's one device. The step is the
+    same elementwise kernel on the same folded gradient, so the bits are the
+    one-device bits."""
     if req.handle >= 0:
         return opt_pool_handle(req.handle, 0)
-    var device = req.resident_wanted != 0 and resident_wanted_by_build(plan)
+    var device = req.resident_wanted != 0 and (device_params or resident_wanted_by_build(plan))
     var h = resident_open(ctx, req.n_total, not device)
     if not req.pristine and req.m_addr != 0 and req.v_addr != 0:
         _ = resident_upload(ctx, h, req.m_addr, req.v_addr, req.n_total)
@@ -526,7 +534,7 @@ def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) 
         coef = r[1]
     var h = -1
     if req.resident_wanted != 0:
-        h = _open_slot(ctx, plan, req)
+        h = _open_slot(ctx, plan, req, False)
     var on_dev = h >= 0 and _on_device(h)
     var dp = ctx.enqueue_create_buffer[DType.float32](n)
     var dg = ctx.enqueue_create_buffer[DType.float32](n)
@@ -650,7 +658,7 @@ def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises ->
         if req.resident_wanted == 0 or req.handle < 0:
             raise Error("RuntimeError: mojolearn optimizer: device-resident parameters need a "
                         "device-resident optimizer (call params_to_device() first)")
-        h = _open_slot(ctx, plan, req)
+        h = _open_slot(ctx, plan, req, True)
         if not _on_device(h):
             raise Error("RuntimeError: mojolearn optimizer: this optimizer keeps its state on the host; "
                         "device-resident parameters need a device-resident optimizer")
@@ -720,7 +728,7 @@ def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises ->
         # (exp_avg / exp_avg_sq), as it always did, and has no slot
         h = -1
         if req.resident_wanted != 0:
-            h = _open_slot(ctx, plan, req)
+            h = _open_slot(ctx, plan, req, False)
         var acc_dev = False
         comptime if IDN_OPT_PARAMS_RESIDENT:
             acc_dev = req.a_count > 1 and h >= 0 and _on_device(h) and _single_device(plan)
@@ -837,8 +845,10 @@ def public_io(
         if req.handle >= 0:
             h = opt_pool_handle(req.handle, 0)
             available = _on_device(h)
-        elif req.resident_wanted != 0 and resident_wanted_by_build(plan):
-            h = _open_slot(ctx, plan, req)
+        elif req.resident_wanted != 0:
+            # (lane w507) the device-parameter entries open a device slot whatever the optimizer device count
+            # (`_open_slot` DEVICE_PARAMS)
+            h = _open_slot(ctx, plan, req, True)
         else:
             available = False
     if op_code == IO_QUERY:

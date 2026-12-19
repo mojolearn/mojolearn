@@ -93,7 +93,9 @@ def test_one_red_fast_check_reads_as_everything_else_passed(tmp_path, monkeypatc
     assert " NOT ASKED " in _row(lines, "PUBLISH", "PyPI")
     now = [ln for ln in lines if ln.startswith("NOW: ")][0]
     assert now.startswith("NOW: NVIDIA, fast checks: FAILED.")
-    assert any("the publish gate also needs the release checks on each GPU" in ln for ln in lines)
+    # (lane w507) the device table is a part of each gate, shown from the start; no note of a step nobody runs
+    assert " PASSED " in _row(lines, "AMD", "device column's checks")
+    assert not any("the publish gate also needs the release checks on each GPU" in ln for ln in lines)
     # a job that stopped at its downloads: the parts it never reached are NOT RUN, not failed
     r.state["steps"]["gate-nvidia"]["line"] = "gate-nvidia: red: the downloads: FAILED x.whl"
     r.state["carry"] = {}
@@ -121,6 +123,8 @@ def test_the_next_freeze_reads_as_carried_and_one_part_running(tmp_path, monkeyp
         assert " CARRIED " in row and "from the freeze at cccccccccccc (job nvc-release-gate-1, NVIDIA L40S, 550.54)" in row
     fast = _row(lines, "NVIDIA", "fast checks")
     assert " RUNNING " in fast and "offered the 30 rows that passed from the freeze at cccccccccccc" in fast
+    # (lane w507) a job that was not asked for the device table: its table of this commit is in the evidence table
+    assert " PASSED " in _row(lines, "NVIDIA", "device column's checks")
     assert "each is carried only at its own unchanged key, the others run" in fast
     assert any(ln.startswith("EARLIER FREEZES of 0.9.2: cccccccccccc") for ln in lines)
 

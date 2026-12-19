@@ -110,7 +110,7 @@ from model_selection.msel_cv_entry import (
 )
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN  # lane untangle3: the words leaf
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
-from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
+from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER, device_plan_logical
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift
 from parallel.parallel_shard_native_run import (
@@ -1340,12 +1340,15 @@ def _cv_devices(a: _IntP, q: _IntP) raises -> List[Int]:
     if a[3] == 0 or count <= 0:
         raise Error("ValueError: devices must not be empty")
     var src = _F64P(unsafe_from_address=a[3])
+    # (lane w507) a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE
+    # MULTI-DRIVER CHECK'S LOGICAL RANKS); one read per call
+    var logical = count > 1 and device_plan_logical() > 0
     for i in range(count):  # small-loop(explicit worker indices, before any fit)
         var w = src[i]
         if w != w or w < 0.0 or w != Float64(Int(w)):
             raise Error("ValueError: devices must contain distinct nonnegative integers")
         var index = Int(w)
-        for j in range(len(devices)):  # small-loop(earlier worker indices)
+        for j in range(0 if logical else len(devices)):  # small-loop(earlier worker indices)
             if devices[j] == index:
                 raise Error("ValueError: devices must not repeat a worker index")
         devices.append(index)

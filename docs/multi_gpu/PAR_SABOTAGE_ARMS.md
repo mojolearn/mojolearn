@@ -117,12 +117,10 @@ read or poison the production cache.
 **Not runnable any more (lane old-python-core r4, 2026-12-08).** The binding build scripts of the table above
 (`bindings/build*.sh`), `tools/identity_break.py` and its `par-*` lanes are deleted with the old Python package
 and its verify; the steps below are the record of how the arms were watched (the commands themselves are in git
-at 7a341c3efd:docs/multi_gpu/PAR_SABOTAGE_ARMS.md). The two-device comparison today
-is the release check `tests/native/release_multi_gpu_check.mojo` (which replaced `tools/ops/multi_gpu_evidence.py`
-on 2026-12-15), run on a machine with two GPUs (`tools/ops/native_checks_gpu_job.sh` on a pod from
-`tools/nvidia_central.sh submit --gpus 2`) over the C library `tools/ops/capi_build.sh` builds; the operation-level
-drivers are its `distributed.driver_*` lanes. An arm's define is passed to that build with
-`capi_build.sh --define NAME=1`.
+at 7a341c3efd:docs/multi_gpu/PAR_SABOTAGE_ARMS.md). The two-rank comparison today
+is the verify's multi-driver check (`src/core/verify_run.mojo`: every multi-device lane again with two ranks on one
+GPU, over the C library `tools/ops/capi_build.sh` builds); the operation-level drivers are its `distributed.driver_*`
+lanes. An arm's define is passed to that build with `capi_build.sh --define NAME=1`.
 
 One clean column and one sabotage column, on the same box, the same commit and
 the same fixture. `--repeats 2` is not optional: `stable_digest()` refuses a

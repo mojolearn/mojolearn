@@ -51,6 +51,8 @@
 #                                      <bindir>/ts/<name>; `build` runs the same step after its groups unless
 #                                      NC_LINK_IN_BUILD=0 (the CPU box runs it as its own unit, outside the build lock)
 #   is <name>                          exit 0 when <name> is a TestSuite check file
+#   program <column> <src> <out>       one linked program that is no check (the one-time cross-vendor test's,
+#                                      tests/native/cross_vendor_once.mojo), built as a linked check is
 #   flags <column> / lib <column>      the column's check compile flags; its C library's target, directory and front
 #                                      file name (one line each: the one definition the other tools read)
 #
@@ -759,6 +761,25 @@ link)
     split_linked "$list" "$linked"
     do_link "$column" "$bindir" "$out" "$linked"
     exit 0 ;;
+program)
+    # program <column> <src> <out> (lane w507): ONE linked program that is no check (tests/native/cross_vendor_once.mojo,
+    # the one-time cross-vendor test's), compiled exactly as a linked check is (link_prepare, link_compile: the
+    # column's library in MOJOLEARN_LIB_DIR, no core compiled in); exit 0 when it built, 1 when its compile failed
+    # (the log's first errors printed), 2 when the column has no library to link
+    column=${2:?program <column> <src> <out>}; src=${3:?program <column> <src> <out>}; dst=${4:?program <column> <src> <out>}
+    [ -f "$src" ] && is_linked "$src" || { echo "program: $src is not a linked program (it imports no mojo_api)"; exit 2; }
+    work=$(dirname "$dst"); mkdir -p "$work/logs"
+    case "$work" in /*) wabs=$work ;; *) wabs="$PWD/$work" ;; esac
+    export TS_OUT="$wabs"
+    prepare "$wabs/logs" || exit 2
+    column_flags "$column" || exit 2
+    link_prepare "$column" "$wabs" || { echo "program: no lib$LNK_NAME in $LNK_DIR to link against"; exit 2; }
+    if ! link_compile "$src" "$dst" "$wabs/logs/build-$(basename "$dst").log"; then
+        echo "program: compile failed ($wabs/logs/build-$(basename "$dst").log)"
+        grep -m 5 -A 6 'error' "$wabs/logs/build-$(basename "$dst").log"; exit 1
+    fi
+    echo "program: $dst built against $LNK_LIB"
+    exit 0 ;;
 one)
     column=${2:?one <column> [-D DEFINE ...] <name> [<name> ...]}; shift 2
     extra=""; names=()
@@ -863,7 +884,7 @@ run)
     limit=${IN_TIMEOUT:-900}
     start=$(date +%s)
     # where a failing check keeps its scratch files (beside its log, so the job's results carry them; a release check's
-    # parts and recorded reference: tests/native/release_multi_gpu.mojo `_keep`, release_common.mojo record mode)
+    # recorded reference: release_common.mojo record mode)
     export NC_CHECK_KEEP="$out/logs/$name.kept"; rm -rf "$NC_CHECK_KEEP"
     # a program reused from NC_TS_CACHE was linked in another checkout and its runpath names that checkout's
     # toolchain: this checkout's comes first (the same toolchain, it is in the key; no effect on a fresh build)

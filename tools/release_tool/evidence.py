@@ -160,6 +160,34 @@ class Evidence:
             return problems   # (no fast table is asked of this gate: nothing of its own to check)
         return self.fast_table_problems(vendor)
 
+    def devices_owed(self, vendor):
+        """(lane w507) What is missing of THE DEVICE COLUMN'S CHECKS of VENDOR's GPU (verdict_table.release_device_gate:
+        a device table of that GPU kind written for exactly the frozen commit, every release check passed); [] when it
+        is there. The gate job writes it (capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS; write_devices): the publish gate
+        no longer finds it missing at the end."""
+        return VT.release_device_gate(self.repo, self.commit, (LINKED_WORD[vendor],))
+
+    def write_devices(self, vendor, job, dest, sub=DEVICE_DIR):
+        """THE DEVICE COLUMN from a green device job's results under DEST/SUB (verdict_table.write_latest, a device
+        job's write: docs/tests/latest/verdicts-<column>.tsv and logs/<column>/, refused unless every row passed) at the
+        frozen commit, then read back as the publish gate reads it (devices_owed; VENDOR None: the Metal column, whose
+        table the publish gate does not ask for, is only written). Nothing is executed here."""
+        found = sorted(Path(dest).rglob(sub + "/verdict-table/keys.tsv"))
+        if not found:
+            raise Failed("no %s/verdict-table/ in the results of %s (the job did not run the device column's checks, "
+                         "or could not key them: %s.log)" % (sub, job, sub))
+        run_dir = found[-1].parent.parent
+        sha = VT.read_keys(found[-1])[0].get("sha")
+        if sha != self.commit:
+            raise Failed("the device column's checks of %s ran at %s, not the frozen %s" % (
+                job, str(sha)[:12], self.commit[:12]))
+        rc, written = VT.write_latest(self.repo, run_dir, device_only=True)
+        if rc != 0:
+            raise Failed("the device column's checks of %s (%s): %s" % (job, run_dir, written))
+        problems = self.devices_owed(vendor) if vendor else []
+        if problems:
+            raise Failed("the device table of %s after the write: %s" % (self.commit[:12], "; ".join(problems[:15])))
+
     def fast_table_path(self, vendor):
         return self.repo / LATEST_DIR / VT.column_table(self.fast_column(vendor))
 
@@ -229,6 +257,10 @@ class Evidence:
         # their keys and every file they ran over unchanged (the rows themselves travel with the frozen tree)
         plan["linked"] = forced or self.linked_owed(vendor) or self.linked_carry(vendor)
         plan["fast"] = forced or self.fast_owed(vendor)
+        # (lane w507) THE DEVICE COLUMN'S CHECKS: owed until the evidence table holds this GPU's device table written
+        # for exactly this commit with every release check passed (verdict_table.release_device_gate, the publish
+        # gate's own rule); the job carries every row whose key did not change, so an owed table is cheap to make
+        plan["devices"] = forced or self.devices_owed(vendor)
         # (audit w501a) THE FAST TABLE of an earlier freeze, kept under fast_key: offered for this commit when the
         # table is owed; gate() restores it only when verdict_table.carry_fast_table finds no source a fast check
         # reads moved since it ran
@@ -336,7 +368,7 @@ class Evidence:
                 for c, (key, entry, why) in plan["columns"].items():
                     say("%s column" % c, entry, why)
                 say("%s smoke" % vendor, plan["smoke"][1], plan["smoke"][2])
-                for part in ("linked", "fast"):
+                for part in ("linked", "fast", "devices"):
                     owed = plan[part]
                     lines.append("  %-19s %s" % ("%s %s" % (vendor, part), ("RUNS: " + "; ".join(owed[:2])) if owed
                                                  else "in the evidence table for this commit"))
@@ -346,13 +378,17 @@ class Evidence:
                 if plan["fast"]:
                     lines.append("  %-19s %s" % ("%s fast rows" % vendor, FR.seed(self, vendor, "gate-" + vendor)[1]))
                 runs = any(not e for _k, e, _w in plan["columns"].values()) or not plan["smoke"][1] \
-                    or plan["linked"] or (plan["fast"] and not plan["fast_carry"][1])
+                    or plan["linked"] or (plan["fast"] and not plan["fast_carry"][1]) or plan["devices"]
                 lines.append("  %-19s %s" % ("gate-" + vendor, "a box job is submitted" if runs
                                              else "NO box job: every part carried"))
             if self.dist("macos").is_dir():
                 key = self.column_key("metal")
                 say("metal column", *self.carried("column:metal", key, "smoke-macos"))
                 say("macos smoke", *self.carried("smoke:macos", self.macos_smoke_key(), "smoke-macos"))
+                # (lane w507) the Metal device column's checks, beside smoke-macos on this Mac (metal_devices)
+                lines.append("  %-19s %s" % ("metal devices", "in the evidence table for this commit"
+                                             if self.metal_table_written() else
+                                             "RUNS: beside smoke-macos on this Mac, each row carried by its key"))
             else:
                 lines.append("  %-19s RUNS: the macOS wheel is not built yet" % "metal column")
         except (Owed, Failed, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:

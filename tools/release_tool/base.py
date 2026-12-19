@@ -74,6 +74,11 @@ LINKED_WORD = {step[len("gate-"):]: word for word, step in VT.LINKED_VENDORS.ite
 #: and of their programs under the release build's (capi_release_build_job.sh CAPI_FAST_CHECKS), with the digests' file
 FAST_DIR = "fast-checks"
 FAST_SUMS = "FAST-SHA256SUMS"
+#: (lane w507) the directory of THE DEVICE COLUMN'S CHECKS under a gate job's (tools/ops/capi_gpu_gate_job.sh
+#: CAPI_DEVICE_CHECKS) and under smoke-macos's (the Metal column, on this Mac)
+DEVICE_DIR = "device-checks"
+#: the job directories under a gate's results that hold a SUMMARY.md of their own (never the gate's)
+PART_DIRS = (LINKED_DIR, FAST_DIR, DEVICE_DIR)
 #: (lane w501) the gates come right after stage-linux, before the Mac steps: one run submits both box jobs and goes on to
 #: the Mac work while the boxes run (they need only the Linux packages); the candidate still seals every wheel, the
 #: formula and the MATLAB input before admit and publish.
@@ -185,7 +190,7 @@ def files_digest(root, paths):
 
 
 #: the parts of a GPU gate whose verdict lines (`verdict <part>: ...`) tools/ops/capi_gpu_gate_job.sh writes
-GATE_PARTS = ("downloads", "smoke", "linked", "fast")
+GATE_PARTS = ("downloads", "smoke", "linked", "fast", "devices")
 VERDICT_RE = re.compile(r"^verdict (%s): (.*)$" % "|".join(GATE_PARTS), re.M)
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
 CRATES = ("mojolearn-sys", "mojolearn")

@@ -22,6 +22,7 @@ from autograd.loss_fold import LossFold
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from core.cast_in import CastIn
 from core.host_parallel import host_parallelize
+from core.device_plan import device_plan_logical
 from checks.numerics import identical_mul, identical_div, identical_mul_add, ftz
 # lane dist-train (2026-12-07): the data position, the periodic checkpoint and the Coordinator membership
 from std.memory import bitcast
@@ -292,10 +293,13 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         if len(p.params) < 1 or (len(p.outs) != 1 and len(p.outs) != 2) or p.n_in < 1:
             raise Error("distributed training requires inputs, parameters and one output (or two: the loss sum and "
                         + "its denominator)")
+        # (lane w507) a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE
+        # MULTI-DRIVER CHECK'S LOGICAL RANKS): each replica still owns its own context on that device
+        var logical = len(devices) > 1 and device_plan_logical() > 0
         for i in range(len(devices)):  # small-loop(devices: physical device IDs): admission
             if devices[i] < 0:
                 raise Error("distributed program: negative device ID")
-            for j in range(i):  # small-loop(i: preceding device IDs): distinct ownership
+            for j in range(0 if logical else i):  # small-loop(i: preceding device IDs): distinct ownership
                 if devices[i] == devices[j]:
                     raise Error("distributed program: duplicate physical device ID")
         self.workers = List[ProgramReplica[Self.E]]()

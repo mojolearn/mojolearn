@@ -27,6 +27,13 @@
 #                           Their programs were compiled by the release's CPU build (fast-checks-<target>.tar.gz of the
 #                           candidate, FAST-SHA256SUMS): nothing is compiled here. The tree must be that commit. Their
 #                           table (<target>_fast) is written by the gate step; a red check makes this job red
+#       CAPI_DEVICE_CHECKS  the candidate's commit (tools/release_capi.py gate sets it when this GPU's device table of
+#                           the commit is owed; lane w507): last, THE DEVICE COLUMN'S CHECKS of this GPU
+#                           (tools/ops/native_checks_gpu_job.sh, every check marked gpu, carried by key from the frozen
+#                           tree's table) beside the candidate's identical library of CAPI_EXPECT_AUTO's target and the
+#                           CPU library, unpacked from the wheels checked above; their programs compile here (only the
+#                           rows whose key moved). The tree must be that commit. Their table (sm_89, gfx942) is written
+#                           by the gate step; a red check makes this job red
 #       CAPI_SMOKE          run (default) or carried (lane w501: tools/release_capi.py gate sets it when the installed
 #                           smoke of these very wheels, the sha256 of their SHA256SUMS, was green in an earlier freeze of
 #                           the version): the smoke is not run again; the downloads are still checked, and the linked
@@ -38,7 +45,7 @@
 #                           are not the staged ones
 #
 # THE PARTS' VERDICTS (lane w501, 2026-12-18): SUMMARY.md has one line per part, `verdict <part>: green | red: ... |
-# carried: ... | not run: ...` for downloads, smoke, linked and fast, so tools/release_capi.py keeps each green part
+# carried: ... | not run: ...` for downloads, smoke, linked, fast and devices, so tools/release_capi.py keeps each green part
 # under its own key and a later freeze reruns only the parts whose inputs changed (THE CARRY).
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 4 "result: green | red: <the part>: ..."; its readers search
@@ -226,6 +233,47 @@ fi
 printf '%s\n' 'fast-checks.log' 'fast-unpack.log' 'fast-checks/SUMMARY.md' 'fast-checks/REPORT.txt' \
     'fast-checks/planned.txt' 'fast-checks/source-commit.txt' 'fast-checks/tiers/*' 'fast-checks/verdict-table/*' \
     'fast-checks/results/*' 'fast-checks/logs/*' >> "$RES/persist-keep.txt"
+# THE DEVICE COLUMN'S CHECKS ON THIS GPU (CAPI_DEVICE_CHECKS, the header; lane w507, 2026-12-19). Last: they use the
+# device. The publish gate needs the device table of this GPU written for exactly the frozen commit
+# (tools/ops/verdict_table.py release_device_gate), and on 0.9.1 no step ran the job that writes it: the publish was the
+# first place anyone learned it was missing. The gate runs it here, in its own box job, so no second rental is needed:
+# every native check marked gpu (tools/ops/native_checks_gpu_job.sh, unfiltered: the table is written only from a whole
+# column) beside the candidate's own identical library and the CPU library, unpacked from the wheels checked above
+# (MOJOLEARN_LIB_DIR, NC_TS_LIB_COMMIT, NC_LINK_BUILD_LIB=0: nothing of the library is built here), in this tree
+# (NC_TREE: never another lane's), the commit checked (NC_EXPECT_COMMIT). A row whose key did not change is carried from
+# the table the frozen tree commits (docs/tests/latest/verdicts-<column>.tsv; the job's own empty table home otherwise,
+# never the box's: rows of the box's table ran beside other bytes), so only the checks whose inputs moved compile and
+# run. The release checks' files were staged by the submit (tools/dataset_store.sh release-job names this job).
+DEVICE_RESULT="not run (CAPI_DEVICE_CHECKS names no commit)"
+DEVICE_RED=""
+if [ -n "${CAPI_DEVICE_CHECKS:-}" ]; then
+    # the target of this GPU's identical library: CAPI_EXPECT_AUTO's (sm_89 on the L40S, gfx942 on the MI300X)
+    dtarget=$(printf '%s' "${CAPI_EXPECT_AUTO:-}" | sed -n 's/^mojolearn_core_\(.*\)_identical$/\1/p')
+    mkdir -p "$RES.work"
+    if [ "$fail" != 0 ]; then
+        DEVICE_RESULT="not run: the downloads, the smoke, the linked languages or the fast checks are not green"
+    elif [ -z "$dtarget" ]; then
+        DEVICE_RED="CAPI_EXPECT_AUTO (${CAPI_EXPECT_AUTO:-unset}) names no identical library: the device checks run beside this GPU's identical library"
+    elif ! "$PY" "$TREE/tools/release_core_columns.py" unpack --wheels "$RES/dist" --out "$RES.work/device-lib" \
+            > "$RES/device-unpack.log" 2>&1 || [ ! -f "$RES.work/device-lib/libmojolearn_core_${dtarget}_identical.so" ] \
+            || [ ! -f "$RES.work/device-lib/libmojolearn_core.so" ]; then
+        DEVICE_RED="the candidate's wheels hold no libmojolearn_core_${dtarget}_identical.so and libmojolearn_core.so (device-unpack.log)"
+    else
+        env NC_MODE=identical NC_LIB_TARGET="$dtarget" NC_TREE="$TREE" NC_EXPECT_COMMIT="$CAPI_DEVICE_CHECKS" \
+            NC_TABLE_HOME="$RES.work/device-tables" NC_TS_LIB_COMMIT="$CAPI_DEVICE_CHECKS" NC_LINK_BUILD_LIB=0 \
+            MOJOLEARN_LIB_DIR="$RES.work/device-lib" NC_BIN_DIR="$RES.work/device-bin" \
+            MOJOLEARN_RESULTS_DIR="$RES/device-checks" \
+            bash "$TREE/tools/ops/native_checks_gpu_job.sh" > "$RES/device-checks.log" 2>&1
+        drc=$?
+        DEVICE_RESULT="$(sed -n 3p "$RES/device-checks/SUMMARY.md" 2> /dev/null) (rc $drc; device-checks/SUMMARY.md)"
+        [ "$drc" = 0 ] || DEVICE_RED="$(sed -n 3p "$RES/device-checks/SUMMARY.md" 2> /dev/null) $(grep -m 4 '^## ' "$RES/device-checks/REPORT.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-400) (rc $drc; device-checks.log)"
+    fi
+    [ -z "$DEVICE_RED" ] || { DEVICE_RESULT="red: $DEVICE_RED"; fail=1; }
+    rm -rf "$RES.work/device-lib" "$RES.work/device-bin" "$RES.work/device-tables"
+fi
+printf '%s\n' 'device-checks.log' 'device-unpack.log' 'device-checks/SUMMARY.md' 'device-checks/REPORT.txt' \
+    'device-checks/planned.txt' 'device-checks/source-commit.txt' 'device-checks/verdict-table/*' \
+    'device-checks/results/*' 'device-checks/logs/*' >> "$RES/persist-keep.txt"
 # the wheels themselves stay on the box (they are the candidate's, held in its GitHub release); the reports persist
 rm -f "$RES"/dist/*.whl
 rm -rf "$RES/smoke/venv"
@@ -236,6 +284,7 @@ rm -rf "$RES/smoke/venv"
     if [ "$fail" = 0 ]; then echo "result: green"
     elif [ -n "$LINKED_RED" ]; then echo "result: red: the linked languages on this GPU: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
     elif [ -n "$FAST_RED" ]; then echo "result: red: the fast checks on this GPU: $(printf '%s' "$FAST_RED" | cut -c1-300)"
+    elif [ -n "$DEVICE_RED" ]; then echo "result: red: the device column's checks on this GPU: $(printf '%s' "$DEVICE_RED" | cut -c1-300)"
     # the part that is red is named first (tools/release_core_columns.py gate_result repeats this line's words)
     elif [ -f "$RES/download-failed" ]; then echo "result: red: the downloads: $(grep -m 3 '^FAILED ' "$RES/downloads.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-200)(downloads.txt)"
     else echo "result: red: the installed smoke: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | sed 's/^result: red: //' | tr '\n' ' ' | cut -c1-200)(smoke.log)"
@@ -243,6 +292,7 @@ rm -rf "$RES/smoke/venv"
     echo
     echo "linked languages: $LINKED_RESULT"
     echo "fast checks: $FAST_RESULT"
+    echo "device checks: $DEVICE_RESULT"
     echo
     # THE PARTS' VERDICTS (the header): one line a part, read by tools/release_capi.py gate_parts
     echo "verdict downloads: $DL_VERDICT"
@@ -253,6 +303,9 @@ rm -rf "$RES/smoke/venv"
     if [ -n "$FAST_RED" ]; then echo "verdict fast: red: $(printf '%s' "$FAST_RED" | cut -c1-300)"
     elif [ "${frc:-x}" = 0 ]; then echo "verdict fast: green"
     else echo "verdict fast: not run: $FAST_RESULT"; fi
+    if [ -n "$DEVICE_RED" ]; then echo "verdict devices: red: $(printf '%s' "$DEVICE_RED" | cut -c1-300)"
+    elif [ "${drc:-x}" = 0 ]; then echo "verdict devices: green"
+    else echo "verdict devices: not run: $DEVICE_RESULT"; fi
     # the inputs this job ran: the sha256 of the SHA256SUMS every wheel was checked against (audit w501a)
     echo "inputs: $INPUTS"
     echo

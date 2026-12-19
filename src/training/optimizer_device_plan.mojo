@@ -14,7 +14,7 @@
 # written.
 from std.os import getenv
 
-from core.device_plan import DevicePlan
+from core.device_plan import DevicePlan, device_plan_logical
 from core.shared_slot import SharedSlot
 
 
@@ -45,6 +45,12 @@ def optimizer_device_plan() raises -> DevicePlan:
     setting `Int` refuses gets count 0 here instead of raising at the entry,
     so a call that never reads the count is unchanged and one that does
     still refuses (the owner loops refuse a count outside 1..64)."""
+    # THE MULTI-DRIVER CHECK'S LOGICAL RANKS (core/device_plan.mojo; lane w507): on the verify's thread the optimizer
+    # plan is that many ranks on device 0, so the fold and the accumulate take their multi-device paths on one GPU
+    var logical = device_plan_logical()
+    if logical > 1:
+        var ranks = List[Int](length=logical, fill=0)
+        return DevicePlan(String(logical), logical, 0, ranks^, False)
     var slot = _OPTIMIZER_DEVICE_SETTING.get_or_create_ptr()
     var count = slot[].count
     var devices = List[Int]()

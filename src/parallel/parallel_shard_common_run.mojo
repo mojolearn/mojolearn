@@ -6,6 +6,7 @@ operation names, the dtype item table, the driver negative control's switch and 
 from std.memory import unsafe_memcpy
 from std.os import getenv
 from core.shared_slot import SharedSlot
+from core.device_plan import device_plan_logical
 from parallel.parallel_worker_request import WorkerRequest, worker_request_decode, WORKER_NO_HANDLE
 
 
@@ -143,12 +144,16 @@ def shard_bounds(count: Int, width: Int, empty_message: String) raises -> List[I
 
 def shard_indices_admit(devices: List[Int]) raises:
     """`DevicePool`'s admission of the device list, in its words: at least
-    one index, none negative, none repeated."""
+    one index, none negative, none repeated (a repeat is admitted on the thread of the verify's multi-driver check:
+    core/device_plan.mojo THE MULTI-DRIVER CHECK'S LOGICAL RANKS)."""
     if len(devices) == 0:
         raise Error("ValueError: devices must be distinct nonnegative integer indices")
+    var logical = len(devices) > 1 and device_plan_logical() > 0
     for i in range(len(devices)):  # small-loop(admitted device indices)
         if devices[i] < 0:
             raise Error("ValueError: devices must be distinct nonnegative integer indices")
+        if logical:
+            continue
         for j in range(i):  # small-loop(earlier device indices)
             if devices[j] == devices[i]:
                 raise Error("ValueError: devices must be distinct nonnegative integer indices")

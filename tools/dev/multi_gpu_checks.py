@@ -65,8 +65,9 @@ WHAT THIS DOES NOT COVER (say it plainly):
     the plain fit; a driver that is wrong on one device and equally wrong on two passes here. The one-device
     driver against the plain estimator is the release verification's and the logical-shard gate's business;
   * ParallelByteLanguageModelTrainer(schedule='offload') (one device by design: the removed lane ran it on devices[:1]);
-  * the drivers held to one device through the C functions at the release: that is the release check
-    tests/native/release_multi_gpu_check.mojo (its distributed.driver_* lanes, on a two-GPU machine).
+  * the drivers held to one device through the C functions at every release: that is the core verify's multi-driver
+    check (src/core/verify_run.mojo: each distributed.driver_* lane with two ranks on one GPU); two vendors' GPUs at
+    once is the one-time test tools/ops/cross_vendor_once.sh.
 
 Usage (on the box, with the interpreter the wheels are installed in):
     python3 tools/dev/multi_gpu_checks.py --python <venv>/bin/python --out DIR [--devices 0,1] [--units a,b]

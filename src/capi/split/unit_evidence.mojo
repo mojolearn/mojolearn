@@ -16,11 +16,11 @@ from core.member_schema_seam import schema_rows_put
 from core.function_schema_rows_evidence import function_schema_rows_evidence
 from core.split_unit_fn import split_put_function_route
 from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
-# the core verify's lanes of this unit, and the multi-GPU evidence test (sub-lane split-verify: seams 350 / 351)
+# the core verify's lanes of this unit, and the cross-vendor test's roles (sub-lane split-verify: seam 351; lane w507)
 from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
 from core.verify_table_evidence import verify_evidence_answer
-from core.split_verify import SEAM_VERIFY_MULTI_GPU, SEAM_VERIFY_MULTI_GPU_ROLE
-from core.multi_gpu_evidence import multi_gpu_evidence, multi_gpu_evidence_role
+from core.split_verify import SEAM_VERIFY_MULTI_GPU_ROLE
+from core.multi_gpu_evidence import multi_gpu_evidence_role
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -28,13 +28,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         verify_evidence_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_evidence.mojo)
         return
     if operation == SPLIT_OP_SEAM:
-        # the multi-GPU evidence test (core/seam_verify_evidence.mojo): once per evidence run
+        # the cross-vendor test's roles (core/seam_verify_evidence.mojo): once per role
         var seam = split_int(pp, np, 0)
         var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        if seam == SEAM_VERIFY_MULTI_GPU:
-            MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = multi_gpu_evidence(
-                out_path[], split_int(pp, np, 1), split_int(pp, np, 2))
-        elif seam == SEAM_VERIFY_MULTI_GPU_ROLE:
+        if seam == SEAM_VERIFY_MULTI_GPU_ROLE:
             MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = multi_gpu_evidence_role(
                 out_path[], MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[])
         else:

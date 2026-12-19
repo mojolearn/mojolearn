@@ -79,6 +79,7 @@ Python image of the same column (same source, same layout). A C trainer's sessio
 """
 from std.memory import alloc, unsafe_memcpy, bitcast
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
+from core.device_plan import device_plan_logical
 from std.math import isfinite
 from std.ffi import c_int, c_uint, external_call
 from std.sys.info import CompilationTarget
@@ -491,11 +492,14 @@ def cross_trainer_new(var data: ByteCoreData, devices: List[Int], logical_shards
     except error:
         raise _classed(error)
     var ids = List[Int](capacity=len(devices))
+    # (lane w507) a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE
+    # MULTI-DRIVER CHECK'S LOGICAL RANKS)
+    var logical = len(devices) > 1 and device_plan_logical() > 0
     for i in range(len(devices)):  # small-loop(the trainer's device indices, once per construction)
         var id = devices[i]
         if id < 0 or id > 2147483647:
             raise Error("ValueError: device index outside admitted range")
-        for j in range(len(ids)):  # small-loop(the indices admitted so far)
+        for j in range(0 if logical else len(ids)):  # small-loop(the indices admitted so far)
             if ids[j] == id:
                 raise Error("ValueError: devices must be distinct nonnegative integer indices")
         ids.append(id)

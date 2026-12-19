@@ -150,9 +150,9 @@ class Publication:
         # (the digest of dist/macos/SHA256SUMS; smoke-macos wrote it), and the MATLAB toolbox's row, made of the
         # candidate's native archives (the digest of NATIVE-SHA256SUMS; .github/workflows/matlab-toolbox.yml's result,
         # written with `verdict_table.py install --unit mltbx`: docs/release/MATLAB.md). No waiver.
-        # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit and
-        # one asserted on a two-GPU machine (verdict_table.release_device_gate; the GPU columns of the byte LM, the
-        # pretrained networks, the tree import and multi-GPU training, which the deleted byte-LM gate held for its one)
+        # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit
+        # (verdict_table.release_device_gate; the GPU columns of the byte LM, the pretrained network, the tokenizer and
+        # the tree import); the gates wrote those tables in their own box jobs (lane w507: write_devices)
         ok, problems = VT.release_gate(self.repo, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
                                        brew=self.macos_artifacts(), native=self.native_artifacts(), devices=True)
         if not ok:
