@@ -10432,9 +10432,10 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, parts: Int, mode
     composed models (core/multi_gpu_evidence.mojo), its record written to the NUL-ended path `out_path`. `mode`: NULL
     or "" for the in-process run of `parts` (devices, optimizer, profiles; the processes part is refused there: its
     only form is the roles); else the NUL-ended mode words of one role of the OS-process form
-    ("coordinator ...", "worker ...", "compare ...": core/multi_gpu_evidence.mojo THE OS-PROCESS FORM; lane mgpu-procs),
-    whose other arguments are then unused. 0 when the record was written (PASS or FAIL: read it), 1 refused (words in
-    mojolearn_core_last_error). Only the release check tests/native/release_multi_gpu.mojo calls it."""
+    ("coordinator ...", "worker ...", "reference ...", "compare ...": core/multi_gpu_evidence.mojo THE OS-PROCESS FORM
+    and THE CROSS-VENDOR FORM; lanes mgpu-procs, w507), whose other arguments are then unused. 0 when the record was
+    written (PASS or FAIL: read it), 1 refused (words in mojolearn_core_last_error). Only the program of the release
+    check tests/native/release_multi_gpu.mojo calls it (also when tools/ops/cross_vendor_once.sh starts its roles)."""
     if out_path == 0:
         return _arguments("mojolearn_verify_multi_gpu: out_path must not be NULL")
     # as mojolearn_verify_run: its one caller (tests/native/release_multi_gpu.mojo) makes no handshake, and each role
