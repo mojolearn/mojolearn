@@ -234,6 +234,10 @@ struct _Run(Copyable, Movable):
     var plans: Int
     var wide: Int
     var ranks: Int
+    #: the distinct physical devices the ONE-DEVICE plans named (lane w507): a driver whose device units each bind
+    #: their own one-device plan (parallel/parallel_drive.mojo `par_unit_enter`: fit_forest's tree ranges) spreads its
+    #: work by those plans, not by one wide plan
+    var unit_devices: Int
 
     def __init__(out self, var digest: String, var error: String):
         self.digest = digest^
@@ -241,6 +245,7 @@ struct _Run(Copyable, Movable):
         self.plans = 0
         self.wide = 0
         self.ranks = -1
+        self.unit_devices = 0
 
 
 def _variant(which: Int, before: Int, after: Int) -> _Run:
@@ -255,9 +260,18 @@ def _variant(which: Int, before: Int, after: Int) -> _Run:
         var run = _Run(_lane_digest(lane, False, 0), String(""))
         var logged = device_plan_log_take()
         run.plans = len(logged)
+        var seen = List[Int]()
         for p in range(len(logged)):  # small-loop(the plans one variant bound: a few)
             if len(logged[p]) > 1:
                 run.wide += 1
+            elif len(logged[p]) == 1:
+                var known = False
+                for s in range(len(seen)):  # small-loop(the distinct devices seen: a few)
+                    if seen[s] == logged[p][0]:
+                        known = True
+                if not known:
+                    seen.append(logged[p][0])
+        run.unit_devices = len(seen)
         run.ranks = device_plan_ranks_take()
         return run^
     except error:
@@ -270,12 +284,18 @@ def _spread_refusal(run: _Run, n: Int) -> String:
     entry that routes a small input to its one-device path). A variant at N > 1 that bound a device plan must have
     bound one of two or more devices and given work to two or more ranks; the words of the refusal, else "". A lane
     that binds no plan (the composed models open DeviceContext(device_id=rank) without one) has no witness here: its
-    proof is the digest of each count."""
+    proof is the digest of each count.
+    THE UNIT PLANS (lane w507): a driver whose device units each bind a ONE-device plan of their own (fit_forest: one
+    unit a device, `par_unit_enter`, and a unit with no tree range binds none) spread its work when those plans name
+    two or more distinct physical devices; only when they all name one device did the rewrite not reach it. A wide plan
+    keeps its rule: two or more of its ranks received work."""
     if n < 2 or run.error.byte_length() > 0 or run.plans == 0:
+        return String("")
+    if run.unit_devices >= 2:
         return String("")
     if run.wide == 0:
         return (String("devices=") + String(n) + ": every device plan it bound (" + String(run.plans)
-                + ") held one device: the device rewrite did not reach the dispatcher")
+                + ") held one device, and all of them the same one: the device rewrite did not reach the dispatcher")
     if run.ranks < 2:
         return (String("devices=") + String(n) + ": the work reached " + String(run.ranks) + " rank(s) of " + String(n)
                 + ": the fixture is under the dispatcher's split, so equal digests would prove nothing")
@@ -294,6 +314,7 @@ def _run_node(mut doc: JsonDoc, label: String, count: Int, run: _Run) -> Int:
         json_put(doc, node, String("plans"), json_add_int(doc, run.plans))
         json_put(doc, node, String("wide_plans"), json_add_int(doc, run.wide))
         json_put(doc, node, String("ranks"), json_add_int(doc, run.ranks))
+        json_put(doc, node, String("unit_devices"), json_add_int(doc, run.unit_devices))
     if run.error.byte_length() > 0:
         json_put(doc, node, String("error"), json_add_string(doc, run.error))
     return node
