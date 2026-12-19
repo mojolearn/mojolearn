@@ -329,6 +329,15 @@ def gate_rows(release, vendor, plan=None):
     elif not detail and plan and plan.get("fast"):
         detail = "will run: " + "; ".join(plan["fast"][:2])
     rows.append((device, "fast checks", fast_state, detail))
+    # (lane w507) THE DEVICE COLUMN'S CHECKS: the device table the publish gate needs, written by this gate's own job
+    # (capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS), shown from the start
+    if parts is not None and not parts.get("devices") and state != "NOT STARTED":
+        dev_state, dev_detail = "PASSED", "the device table of this commit is in the evidence table"
+    else:
+        dev_state = part_state(parts is None or bool(parts.get("devices")), False, False, "the device column's checks")
+        dev_detail = ("will run: " + "; ".join(plan["devices"][:2])) if plan and plan.get("devices") else (
+            "in the evidence table for this commit" if plan else "")
+    rows.append((device, "device column's checks (device table)", dev_state, dev_detail))
     return rows, state, kind, record
 
 
@@ -387,13 +396,6 @@ def rows(release):
     return out
 
 
-def device_gate_note(release):
-    """The one thing the publish gate needs that no step runs (tools/ops/verdict_table.py release_device_gate): the
-    release checks' rows of a device table written for exactly the frozen commit on each GPU kind."""
-    return ("the publish gate also needs the release checks on each GPU (tools/ops/native_checks_gpu_job.sh at the "
-            "frozen commit, then `tools/nvidia_central.sh evidence <id>`): no step runs it; do it while the boxes are up")
-
-
 def lines(release):
     """The status screen."""
     import release_fast_rows as FR
@@ -428,8 +430,6 @@ def lines(release):
         out.append("NOW: everything asked for has passed.")
     else:
         out.append("NOW: run the release again: the next step is ready.")
-    if release.commit and not (state.get("steps") or {}).get("publish", {}).get("status") == "done":
-        out.append("NOTE: " + device_gate_note(release))
     out.append("")
     out.append("MACHINES (the box tools' own records; not a live question to the provider):")
     out += ["  " + m for m in machines(RC.EVIDENCE)]

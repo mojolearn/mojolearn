@@ -47,9 +47,11 @@ The fault arm is one of two kinds:
 - Mixed card models in one plan, two vendors in one box, Apple, and the CPU column.
 - `ParallelByteLanguageModelTrainer(schedule="offload")` (one device by design), `par-boosting-pointwise`, `par-border-types` and
   `par-ordered` configurations of `fit_boosting` (the driver is covered by the two boosting units).
-- The same drivers held to one device through the C functions: that is the release check
-  `tests/native/release_multi_gpu_check.mojo` (its `distributed.driver_*` lanes), which the release runs on a
-  two-GPU machine. The Mojo-level two-device programs and their gate `tools/two_device_checks.sh` are deleted.
+- The same drivers held to one device through the C functions: that is the verify's multi-driver check
+  (`src/core/verify_run.mojo`: each `distributed.driver_*` lane again with two ranks on one GPU), in every release's
+  one verification. Two vendors' GPUs at once is the one-time test `tools/ops/cross_vendor_once.sh`
+  (`docs/verification/CROSS_VENDOR_ONCE.md`). The Mojo-level two-device programs and their gate
+  `tools/two_device_checks.sh` are deleted.
 
 ## How to run it on a two-GPU pod
 
