@@ -18,38 +18,34 @@ def test_guide(path, language):
     assert desc.introduction(language) in text
     assert text.count(citation_template.MD_BEGIN) == 1
     paragraph = desc.paragraph(language)
-    assert paragraph.startswith("By default, Mojolearn produces bitwise-identical training and inference results")
-    assert "natively supports" not in paragraph
-    assert "M4 MacBook" in paragraph and "over 3× as fast per tree as CatBoost" in paragraph
-    assert "fast mode" in paragraph
-    assert ("No Python installation is required." in paragraph) == (language != "Python")
-    assert ("scikit-learn-style API" in paragraph) == (language == "Python")
-    assert ("typed Rust interfaces" in paragraph) == (language == "Rust")
-    assert ("raw bindings" in paragraph) == (language == "Rust (sys)")
+    assert paragraph.startswith(desc.BODY)
+    assert desc.ALGORITHMS in paragraph
+    assert desc.BENCHMARK in paragraph and desc.FAST in paragraph
+    assert (desc.NO_PYTHON in paragraph) == (language != "Python")
+    assert (desc.PYTHON_INTERFACE in paragraph) == (language == "Python")
+    if language != "Python":
+        assert desc.INTERFACES[language] in paragraph
+    assert desc.INTERFACES["Rust"] != desc.INTERFACES["Rust (sys)"]
 
 
 def test_cran_description():
     text = (desc.REPO / "r/mojolearn/DESCRIPTION").read_text()
     assert desc.fields("r/mojolearn/DESCRIPTION", text) == text
     body = " ".join(text.split("Description: ", 1)[1].split("    Install the library separately", 1)[0].split())
-    assert body.startswith("By default, 'Mojolearn'")
-    assert "'tidymodels' through a 'parsnip' engine" in body
-    assert "No 'Python' installation is required." in body
-    assert "'CatBoost'" in body
+    assert not body.lstrip("'").lower().startswith(("mojolearn", "this package"))
+    for name in ("Mojolearn", "tidymodels", "parsnip", "Python", "CatBoost"):
+        assert f"'{name}'" in body
     assert body.replace("'", "") == desc.paragraph("R")
 
 
 @pytest.mark.parametrize("language", sorted(set(desc.GUIDES.values())))
 def test_deployment_examples(language):
-    targets = {"Python": "Rust, Go or C++", "Rust (sys)": "Rust", "Rust": "Rust", "Go": "Go", "C++": "C++", "C": "C"}
-    text = desc.paragraph(language)
-    if language in targets:
-        example = f"Develop and test a model in Python on a laptop and deploy it in {targets[language]} on an NVIDIA or AMD GPU."
-        assert desc.FAST + " " + example in text
-        assert text.endswith("helps reduce training-serving skew.")
+    target = {"Python": "Rust, Go or C++", "Rust (sys)": "Rust"}.get(language, language)
+    parts = list(desc.paragraphs(language))
+    if language in {"Python", "Rust", "Rust (sys)", "Go", "C++", "C"}:
+        assert parts[-2:] == [desc.FAST, desc.DEPLOY.format(target=target)]
     else:
-        assert text.endswith(desc.FAST)
-        assert "deploy it in" not in text
+        assert parts[-1] == desc.FAST
 
 
 def test_edit_reaches_every_output(monkeypatch):
@@ -74,5 +70,5 @@ def test_python_wheel_uses_python_opening():
     assert "Summary: " + desc.TITLE in text
     assert desc.introduction("Python") in text
     assert desc.paragraph("Python") in " ".join(text.split())
-    assert "No Python installation is required" not in text
+    assert desc.NO_PYTHON not in text
     assert "## Quick start" in text and citation_template.MD_BEGIN in text

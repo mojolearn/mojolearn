@@ -31,6 +31,8 @@ FAST = (
     "Mojolearn also offers a fast mode for faster training and inference without guaranteeing bitwise "
     "identity across devices."
 )
+PYTHON_INTERFACE = " through a scikit-learn-style API."
+NO_PYTHON = "No Python installation is required."
 INTERFACES = {
     "R": "Use S3 methods and integrate with tidymodels through a parsnip engine.",
     "Julia": "Train models and make predictions directly with Julia arrays using fit! and predict. "
@@ -72,9 +74,9 @@ END = "<!-- end generated introduction -->"
 def paragraphs(language):
     yield BODY
     if language == "Python":
-        yield ALGORITHMS + " through a scikit-learn-style API."
+        yield ALGORITHMS + PYTHON_INTERFACE
     else:
-        yield ALGORITHMS + ". " + INTERFACES[language] + " No Python installation is required."
+        yield f"{ALGORITHMS}. {INTERFACES[language]} {NO_PYTHON}"
     yield BENCHMARK
     yield FAST
     if language in DEPLOY_TARGETS:
