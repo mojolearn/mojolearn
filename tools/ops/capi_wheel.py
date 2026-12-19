@@ -511,6 +511,11 @@ def relocate(platform, src, dst, tools):
             if not tools.get("patchelf"):
                 raise SystemExit("capi_wheel: %s has RUNPATH %s; --patchelf (pip install patchelf) sets $ORIGIN"
                                  % (src.name, ":".join(paths) or "(none)"))
+            # THE SAME RUN PATH BYTES IN EVERY PACK (lane w506; check_tiers.canonical_runtime): the job's own directory
+            # in the old run path is written over with a fixed word first, so what patchelf leaves of the old string
+            # behind `$ORIGIN` is the same bytes whichever job built or fetched this library
+            import check_tiers
+            check_tiers.canonical_runtime(dst)
             subprocess.run([tools["patchelf"], "--set-rpath", "$ORIGIN", str(dst)], check=True)
         return
     _dylibs, rpaths = macho_dynamic(dst.read_bytes())

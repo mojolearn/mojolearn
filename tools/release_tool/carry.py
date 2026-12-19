@@ -29,6 +29,31 @@ this package: a change to the release tool moves no key.
 from .base import *  # noqa: F401,F403
 
 
+def loaded_digest(data):
+    """THE DIGEST A VERIFICATION IS KEYED BY (lane w506, 2026-12-19; Andrew, of a repack: "WHY WOULD IT REQUIRE
+    VERIFY?"): the bytes of a core library that can change what it computes, as one word.
+
+    ELF (Linux): tools/ops/built_bytes.py code_digest with no build path: EVERY byte of the file, except the
+    descriptor of the linker's build id where it is certainly only an identifier (its own rule: a GNU note of type 3
+    in a note section that is neither writable nor executable, parses to its end and shares no byte with another
+    section). Nothing else is left out. In particular the run path is IN: the dynamic string table is mapped and read
+    by the loader, and one of its strings may be the tail of another, so no byte of it is provably dead. It needs no
+    exception: tools/ops/capi_wheel.py relocate writes one fixed run path ($ORIGIN) over one fixed residue
+    (check_tiers.canonical_runtime), so those bytes are the same in every pack of the same code.
+    Mach-O (macOS): the whole file (its sha256). LC_UUID and the code signature are identifiers of the content and
+    could be left out soundly, but a Mach-O library that differs from another only there is no longer made: the
+    front compiles from a fixed directory, the owned math library is signed under a fixed name, and an ad-hoc
+    signature holds no time. Kept in, on the rule "when in doubt it runs"."""
+    import struct
+    import built_bytes   # tools/ops is on sys.path (base)
+    if data[:4] == b"\x7fELF":
+        try:
+            return built_bytes.code_digest(bytes(data))
+        except (ValueError, IndexError, KeyError, OverflowError, struct.error):
+            pass   # (a file that does not parse is keyed whole)
+    return "raw:" + hashlib.sha256(data).hexdigest()
+
+
 class Carry:
     # ---- THE CARRY (lane w501; the module note): a green part of a freeze, kept under the content key it consumed
     @property
@@ -144,6 +169,7 @@ class Carry:
         every other file of mojolearn/lib/ by "<wheel>/<file>" (audit w501a: two wheels may each ship a runtime library
         of one name; by file name alone the second hid the first), and the two manifests' rows."""
         cache = self.__dict__.setdefault("_library_files", {})
+        loaded = self.__dict__.setdefault("_library_loaded", {}).setdefault(platform, {})
         wheels = sorted(self.dist(platform).glob("*.whl"))
         stamp = tuple((str(w), w.stat().st_size, w.stat().st_mtime_ns) for w in wheels)
         if cache.get(platform, (None,))[0] == stamp:
@@ -168,9 +194,17 @@ class Carry:
                         found[base] = ("pack", base)
                         continue
                     h = hashlib.sha256()
-                    with z.open(n) as fh:
-                        for block in iter(lambda: fh.read(1 << 22), b""):
-                            h.update(block)
+                    if CW.LIB_RE.match(base) or CW.UNIT_RE.match(base):
+                        # WHAT THE LOADER MAPS (lane w506; loaded_digest): a core library is read whole, for its
+                        # sha256 (what ships) and for the digest a verification is keyed by
+                        data = z.read(n)
+                        h.update(data)
+                        loaded[base] = loaded_digest(data)
+                        del data
+                    else:
+                        with z.open(n) as fh:
+                            for block in iter(lambda: fh.read(1 << 22), b""):
+                                h.update(block)
                     name = base if (CW.LIB_RE.match(base) or CW.UNIT_RE.match(base)) else "%s/%s" % (wheel.name, base)
                     found[name] = h.hexdigest()
             return found, packs, columns, units
@@ -204,10 +238,25 @@ class Carry:
         if front is None:
             return ""
         suffix = front[len("libmojolearn_core"):]
-        mine = {f: h for f, h in files.items()
+        # EVIDENCE IS BOUND TO WHAT THE LIBRARY LOADS (lane w506, 2026-12-19; loaded_digest): a front or a unit is in
+        # the key by its loaded digest, so a repack that leaves every byte the loader maps as it was (a new build id)
+        # moves no key and asks for no verification. The file's own sha256 is still what the freeze manifest holds
+        # and what admit and publish hash again. Where a manifest row names a file's sha256, the key reads the same
+        # file's loaded digest in its place; every other word of a row is in the key as it is.
+        loaded = self.__dict__.get("_library_loaded", {}).get(platform, {})
+        mine = {f: loaded.get(f, h) for f, h in files.items()
                 if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)
                 or "/" in f}
         columns, units = self.library_meta(platform)
+        swap = {files[f]: d for f, d in loaded.items() if f in files}
+
+        def as_loaded(value):
+            if isinstance(value, dict):
+                return {k: as_loaded(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [as_loaded(v) for v in value]
+            return swap.get(value, value) if isinstance(value, str) else value
+        columns, units = as_loaded(columns), as_loaded(units)
         rows = dict(columns=sorted((c for c in columns if c.get("library") == library or c.get("file") == front),
                                    key=lambda c: json.dumps(c, sort_keys=True)),
                     units=sorted((u for u in units if u.get("file") in mine or front in (u.get("front"), )

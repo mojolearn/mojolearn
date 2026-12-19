@@ -688,3 +688,44 @@ def test_a_fetched_library_is_the_compiled_bytes_but_for_the_characters_of_its_r
     assert check_tiers.repoint_in_place(other, new) == "not ELF64"
     # LIEF stays for a path of another length only, and nothing forces a rewrite any more
     assert "force" not in check_tiers._REPOINT and not hasattr(us, "same_bytes")
+
+
+def test_two_jobs_pack_the_same_run_path_bytes(tmp_path):
+    """(lane w506) patchelf writes `$ORIGIN` over the start of the old run path and leaves the rest, the job's own
+    directory, in the file: one library from two jobs shipped with other bytes. The pack first writes a fixed word
+    over the job's directory, in place, so both files are the same bytes before patchelf and so after it."""
+    import check_tiers
+    a = tmp_path / "a.so"
+    b = tmp_path / "b.so"
+    a.write_bytes(_elf(b"/root/cpu-checks/wt/nvc-cpuchk-20261218T132843Z-4391a8/.pixi/envs/default/lib"))
+    b.write_bytes(_elf(b"/root/cpu-checks/wt/nvc-cpuchk-20261218T183000Z-77aa01/.pixi/envs/default/lib"))
+    assert a.read_bytes() != b.read_bytes() and len(a.read_bytes()) == len(b.read_bytes())
+    assert check_tiers.canonical_runtime(a) == "1" and check_tiers.canonical_runtime(b) == "1"
+    assert a.read_bytes() == b.read_bytes()
+    fixed = b"/" + b"_" * (len("/root/cpu-checks/wt/nvc-cpuchk-20261218T132843Z-4391a8") - 1) + b"/.pixi/envs/default/lib"
+    assert fixed in a.read_bytes() and b"cpu-checks" not in a.read_bytes()
+    assert check_tiers.canonical_runtime(a) == "0"                       # already the fixed word
+    c = tmp_path / "c.so"
+    c.write_bytes(_elf(b"$ORIGIN"))                                      # nothing of a job in it: untouched
+    before = c.read_bytes()
+    assert check_tiers.canonical_runtime(c) == "0" and c.read_bytes() == before
+    other = tmp_path / "x.dylib"
+    other.write_bytes(b"\xcf\xfa\xed\xfe not an elf")
+    assert check_tiers.canonical_runtime(other) == "not ELF64"
+
+
+def test_a_verification_is_keyed_by_what_the_library_loads(tmp_path):
+    """(lane w506) loaded_digest: every byte of an ELF library but a build id that is certainly only an identifier;
+    a Mach-O library whole. Any other byte that differs is another digest (when in doubt it runs)."""
+    import sys as _sys
+    from pathlib import Path as _Path
+    tools = _Path(__file__).resolve().parents[1]
+    if str(tools) not in _sys.path:
+        _sys.path.insert(0, str(tools))
+    from release_tool.carry import loaded_digest
+    one = _elf(b"$ORIGIN")
+    assert loaded_digest(one) == loaded_digest(bytes(one))
+    assert loaded_digest(_elf(b"$ORIGIN", body=b"CODF" * 8)) != loaded_digest(one)       # one byte of code
+    assert loaded_digest(_elf(b"$ORIGIM")) != loaded_digest(one)                          # one byte of the run path
+    macho = b"\xcf\xfa\xed\xfe" + b"x" * 64
+    assert loaded_digest(macho).startswith("raw:") and loaded_digest(macho + b"y") != loaded_digest(macho)

@@ -64,6 +64,11 @@ REASONED = (
                               "release-provenance.yml"),
     ("tools/release_tool/*.py", "the release driver's package (tools/release_capi.py is its command): the publish "
                                 "step and its preflight"),
+    ("tools/ops/release_channels.py", "the one table of what each channel can refuse (file limits per index and "
+                                      "project, the import jobs' runners), read by the rehearsal and the workflow"),
+    ("tools/ops/release_seal.py", "the seal of a release's files and evidence, which every channel checks before "
+                                  "it uploads"),
+    ("tools/ops/release_tail_restore.sh", "the tail's restore step (names the publishing stages)"),
     ("tools/ops/capi_wheel.py", "packs and audits the C library wheels against PyPI's per-file limits"),
     ("packaging/pypi_limits.json", "the per-file limits PyPI granted, read by tools/ops/capi_wheel.py"),
     # (the old measurement build path's rows, tools/release_candidate.py, release_reuse.py,

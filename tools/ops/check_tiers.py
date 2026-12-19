@@ -1097,6 +1097,48 @@ def repoint_in_place(path, runtime: str) -> str:
     return "1"
 
 
+def canonical_runtime(path) -> str:
+    """THE SAME RUN PATH BYTES IN EVERY PACK (lane w506, 2026-12-19). A library's run path holds its build job's own
+    directory (`<job worktree>/.pixi/envs/default/lib`), and the pack sets it to $ORIGIN with patchelf, which writes
+    the short new string over the start of the old one: the rest of the old string, the job's directory, stayed in the
+    shipped file (measured at 0.9.1: one library fetched from the store in two freezes shipped with 10 different
+    bytes, the characters of the job's name). Before patchelf runs, each runtime directory entry of PATH is written
+    over, in place and at the same length, with one fixed word (`/` and underscores, then the same ending), so what
+    patchelf leaves behind is the same bytes whichever job built or fetched the library. Only the characters of the
+    job's directory change, and only in the copy that is being packed; the string keeps its length and its ending, so
+    a string of the table that shares its tail still reads the same. Returns repoint_in_place's word for the last
+    entry it wrote ("0": nothing to write; "not ELF64": another file)."""
+    import struct
+    path = Path(path)
+    data = path.read_bytes()
+    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        return "not ELF64"
+    e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
+    e_shentsize, e_shnum = struct.unpack_from("<HH", data, 0x3A)
+    secs = [struct.unpack_from("<IIQQQQIIQQ", data, e_shoff + i * e_shentsize) for i in range(e_shnum)]
+    dyn = [s for s in secs if s[1] == 6]   # SHT_DYNAMIC
+    if not dyn:
+        return "0"
+    off, size, link = dyn[0][4], dyn[0][5], dyn[0][6]
+    str_off, str_size = secs[link][4], secs[link][5]
+    word = "0"
+    seen = set()
+    for i in range(size // 16):
+        tag, val = struct.unpack_from("<qQ", data, off + i * 16)
+        if tag == 0:
+            break
+        if tag not in (15, 29) or val in seen:   # DT_RPATH, DT_RUNPATH
+            continue
+        seen.add(val)
+        start = str_off + val
+        end = data.index(b"\0", start, str_off + str_size)
+        for entry in data[start:end].decode("utf-8", "surrogateescape").split(":"):
+            fixed = "/" + "_" * (len(entry) - len(RUNTIME_SUFFIX) - 1) + RUNTIME_SUFFIX
+            if entry.endswith(RUNTIME_SUFFIX) and len(entry) > len(RUNTIME_SUFFIX) and entry != fixed:
+                word = repoint_in_place(path, fixed)
+    return word
+
+
 def repoint_runtime(out: Path, repo: Path) -> list[str]:
     """Point the copied libraries' runtime search path at this checkout's Mojo runtime (module note above `_REPOINT`).
     Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). IN PLACE where the new directory
