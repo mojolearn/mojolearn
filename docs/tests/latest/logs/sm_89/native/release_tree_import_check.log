@@ -1,0 +1,10 @@
+12984 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39fe80000000, nodemask=2)
+12984 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53d8c0000000, nodemask=1)
+
+Running 3 tests for box-out/nvc-relchk-20261219T163108Z-aef22e.work/bin/tslink-inc/native/release_tree_import_check.mojo 
+    PASS [ 843.099 ] test_xgboost
+    PASS [ 0.861 ] test_lightgbm
+    PASS [ 1.460 ] test_catboost
+--------
+Summary [ 845.421 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

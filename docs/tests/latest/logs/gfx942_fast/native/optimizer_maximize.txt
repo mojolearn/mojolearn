@@ -1,0 +1,15 @@
+check: optimizer_maximize
+own_sha256: 903addb98aab6b7f07255d3c721163d8d246d745ba42dd144b18b3bc2361df9a
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1833756
+--- first error ---
+
+Running 1 tests for bin-fast-gfx942/tsgen/ts_optimizer_maximize.mojo 
+    PASS [ 1060.010 ] test_maximize
+--------
+Summary [ 1060.010 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

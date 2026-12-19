@@ -1,0 +1,8 @@
+426092 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73e500000000, nodemask=1)
+426092 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a01c0000000, nodemask=2)
+
+Running 1 tests for src/checks/native_tests/resident_second_call.mojo 
+    PASS [ 5404.077 ] test_counted_uploads
+--------
+Summary [ 5404.077 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

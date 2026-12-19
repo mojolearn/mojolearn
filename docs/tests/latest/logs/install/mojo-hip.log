@@ -1,0 +1,6 @@
+INSTALL_CHECK from the release's native archive alone: the Mojo API's package (-I lib/mojo, mojo_api.mojoc) and the library lib/mojolearn_select chooses, built by the pinned Mojo (no source of the checkout on the import path)
+INSTALL_CHECK mojo package /tmp/mojolearn-install-checks.2Ltbid/native/mojolearn-0.9.1/lib/mojo/mojo_api.mojoc, library mojolearn_core_gfx942_identical
+/root/mojolearn/box-out/nvc-cpuchk-20261218T183920Z-1342c3/mojo-package/mojo-api-stage-kakheenc/mojo_api/member.mojo:1170:9: warning: try body doesn't raise an exception
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "hip", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": false, "gpu_arch": "gfx942", "gpu_arch_how": "this core library was built for gfx942 (tools/ops/capi_build.sh --target gfx942); the caller chose it by name (libmojolearn_core_gfx942_identical)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "read back from this core library's compiled accelerator target", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "hip identical", "schema_hash": 788968162977289930} linked_schema_hash=788968162977289930
+INSTALL_CHECK column device=0 vendor=3 mode=1
+INSTALL_CHECK rows 6

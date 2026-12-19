@@ -1,0 +1,17 @@
+check: resident_second_call
+own_sha256: d1e5d45bb3c36ecc1d8604d1156a7de0ef776c47c7bece3fedd37fbfd25f347b
+rc: 0
+seconds: 7
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1540592
+--- first error ---
+426092 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73e500000000, nodemask=1)
+426092 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a01c0000000, nodemask=2)
+
+Running 1 tests for src/checks/native_tests/resident_second_call.mojo 
+    PASS [ 5404.077 ] test_counted_uploads
+--------
+Summary [ 5404.077 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

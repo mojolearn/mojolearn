@@ -5,9 +5,9 @@ the exact code of that commit; the table is written only when every row passes, 
 whole (older tables are not kept here).
 
 - 957 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
-- 28 verify rows
+- 33 verify rows
 - written for: the release of `a0bed0ba0e071268329f6e9687768ed0f4e384eb`
-- the rows were proven at 16 commits
+- the rows were proven at 17 commits
 
 ## How to read a row
 
@@ -33,6 +33,42 @@ Check out the row's commit (`ran_sha`), then:
 1 checks are marked only for a column no runner plans yet; they are no row of the table (neither passed nor failed):
 
 - `gemm_int8_apple_chunk` (marked `apple`)
+
+## Device column `gfx942`
+
+`verdicts-gfx942.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes every native check of the device column:
+
+- GPU: `AMD_Instinct_MI300X_VF`, driver `6.12.12`
+- 5 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/gfx942/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
+## Device column `gfx942_fast`
+
+`verdicts-gfx942_fast.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes the native checks that stand for the code only the `fast` mode compiles, built for `fast`:
+
+- GPU: `AMD_Instinct_MI300X_VF`, driver `6.12.12`
+- 30 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/gfx942_fast/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
+## Device column `sm_80_fast`
+
+`verdicts-sm_80_fast.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes the native checks that stand for the code only the `fast` mode compiles, built for `fast`:
+
+- GPU: `NVIDIA_L40S`, driver `595.112.07`
+- 30 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/sm_80_fast/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
+
+## Device column `sm_89`
+
+`verdicts-sm_89.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes every native check of the device column:
+
+- GPU: `NVIDIA_L40S`, driver `595.112.07`
+- 4 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/sm_89/`
+- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
+- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
 
 ## The adapters' forms tests
 

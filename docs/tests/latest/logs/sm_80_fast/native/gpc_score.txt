@@ -1,0 +1,16 @@
+check: gpc_score
+own_sha256: 97200b404761662e35ad527f3a2d662a05caeceaf513946aaed1fea7cfcbac0f
+rc: 0
+seconds: 10
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1551028
+--- first error ---
+423837 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a7440000000, nodemask=2)
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_gpc_score.mojo 
+    PASS [ 6674.728 ] test_gpc_score
+--------
+Summary [ 6674.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,15 @@
+check: vdf_scope_neural2_rows
+own_sha256: 1be1960fef35769c76b880c32713bc756430d9c29e3ddfb51f0ee488d01f2a13
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2565892
+--- first error ---
+
+Running 1 tests for bin-fast-gfx942/tsgen/ts_vdf_scope_neural2_rows.mojo 
+    PASS [ 1695.506 ] test_resident_rows
+--------
+Summary [ 1695.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

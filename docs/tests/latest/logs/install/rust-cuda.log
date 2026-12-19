@@ -1,0 +1,40 @@
+INSTALL_CHECK from the two crates as cargo publish --dry-run packs them, by version from a directory source (offline), the release's native archive (library)
+    Updating crates.io index
+   Packaging mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/src/rust/mojolearn-sys)
+    Packaged 8 files, 584.6KiB (103.6KiB compressed)
+   Packaging mojolearn v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/src/rust/mojolearn)
+warning: ignoring test `stub_forms` as `tests/stub_forms.rs` is not included in the published package
+warning: ignoring test `stub_forms_typed` as `tests/stub_forms_typed.rs` is not included in the published package
+    Updating crates.io index
+    Packaged 12 files, 5.3MiB (646.8KiB compressed)
+   Verifying mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/src/rust/mojolearn-sys)
+   Compiling mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/package-target/package/mojolearn-sys-0.9.1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.46s
+   Verifying mojolearn v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/src/rust/mojolearn)
+    Updating crates.io index
+   Unpacking mojolearn-sys v0.9.1 (registry `/tmp/mojolearn-install-checks.DTT1Mn/rust/package-target/package/tmp-registry`)
+   Compiling mojolearn-sys v0.9.1
+   Compiling mojolearn v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/package-target/package/mojolearn-0.9.1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 18.22s
+   Uploading mojolearn-sys v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/src/rust/mojolearn-sys)
+warning: aborting upload due to dry run
+   Uploading mojolearn v0.9.1 (/tmp/mojolearn-install-checks.DTT1Mn/rust/src/rust/mojolearn)
+warning: aborting upload due to dry run
+INSTALL_CHECK crate mojolearn-sys-0.9.1.crate 106081 bytes
+INSTALL_CHECK crate mojolearn-0.9.1.crate 662353 bytes
+     Locking 2 packages to latest compatible versions
+   Compiling mojolearn-sys v0.9.1
+   Compiling mojolearn v0.9.1
+   Compiling install_check v0.1.0 (/tmp/mojolearn-install-checks.DTT1Mn/rust/app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.43s
+   Compiling mojolearn-sys v0.9.1
+   Compiling mojolearn v0.9.1
+ Documenting mojolearn-sys v0.9.1
+ Documenting mojolearn v0.9.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.74s
+   Generated /tmp/mojolearn-install-checks.DTT1Mn/rust/doc-target/doc/mojolearn/index.html and 1 other file
+INSTALL_CHECK docs.rs build of mojolearn-sys 0.9.1 and mojolearn 0.9.1 without the library passed
+417713 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a96c0000000, nodemask=2)
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cuda", "numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native", "cpu_only": false, "gpu_arch": "sm_89", "gpu_arch_how": "this core library was built for sm_89 (tools/ops/capi_build.sh --target sm_89); the caller chose it by name (libmojolearn_core_sm_89_identical)", "host_dir": null, "host_families_built": [], "host_paths": {}, "vendor_how": "read back from this core library's compiled accelerator target", "bindings": {}, "fallbacks": [], "harness_source": null, "source_commit": null, "checkout_root": null, "package_dir": null, "library": "cuda identical", "schema_hash": 788968162977289930}
+INSTALL_CHECK column Column { device: Gpu, vendor: Cuda, mode: Identical }
+INSTALL_CHECK rows 6

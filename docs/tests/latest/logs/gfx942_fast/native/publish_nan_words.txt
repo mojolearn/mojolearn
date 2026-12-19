@@ -1,0 +1,16 @@
+check: publish_nan_words
+own_sha256: ec875403dbb46bb2b7581f4bd42443f7e5d3d5c87b1b4da1c8a783637ef8b1d7
+rc: 0
+seconds: 1
+cases: 2
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1848692
+--- first error ---
+
+Running 2 tests for bin-fast-gfx942/tsgen/ts_publish_nan_words.mojo 
+    PASS [ 19.183 ] test_device_fixtures
+    PASS [ 674.840 ] test_device_output_words
+--------
+Summary [ 694.023 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+

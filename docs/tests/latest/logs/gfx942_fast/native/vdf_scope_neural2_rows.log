@@ -1,0 +1,6 @@
+
+Running 1 tests for bin-fast-gfx942/tsgen/ts_vdf_scope_neural2_rows.mojo 
+    PASS [ 1695.506 ] test_resident_rows
+--------
+Summary [ 1695.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,0 +1,17 @@
+check: parity_b_device_check
+own_sha256: e1437468446d27b1ad3efc01e40ea49849e705cacf4a6d78188a095396886295
+rc: 0
+seconds: 1
+cases: 3
+failed_cases: 0
+skipped: 0
+maxrss_kb: 2286408
+--- first error ---
+
+Running 3 tests for bin-fast-gfx942/tsgen/ts_parity_b_device_check.mojo 
+    PASS [ 495.896 ] test_device_words
+    PASS [ 422.772 ] test_scaler_device_bytes
+    PASS [ 0.686 ] test_host_scaler_file
+--------
+Summary [ 919.355 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+

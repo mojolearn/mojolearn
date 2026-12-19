@@ -1,0 +1,18 @@
+check: solver_estimators_ops
+own_sha256: 340be22f6db0fcc5efb0992e86101dc7ed1e536058cd4ec7803cfb412cccac70
+rc: 0
+seconds: 8
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 1546800
+--- first error ---
+426192 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5171c0000000, nodemask=1)
+426192 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a1680000000, nodemask=2)
+PASS solver_estimators_ops_gpu: 8 native solver / QN table cases
+
+Running 1 tests for bin-fast-sm_80/tsgen/ts_solver_estimators_ops.mojo 
+    PASS [ 6798.410 ] test_cases
+--------
+Summary [ 6798.410 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

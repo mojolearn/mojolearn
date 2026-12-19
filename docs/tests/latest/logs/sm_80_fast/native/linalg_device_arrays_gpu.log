@@ -1,0 +1,14 @@
+424492 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x391dc0000000, nodemask=2)
+
+Running 8 tests for bin-fast-sm_80/tsgen/ts_linalg_device_arrays_gpu.mojo 
+    PASS [ 0.003 ] test_matmul_device_arrays
+    PASS [ 0.001 ] test_bf16_conversions_device_arrays
+    PASS [ 0.001 ] test_int8_device_arrays
+    PASS [ 0.001 ] test_int15_device_arrays
+    PASS [ 0.001 ] test_from_f16_device_arrays
+    PASS [ 0.001 ] test_svdvals_device_arrays
+    PASS [ 0.001 ] test_qr_r_device_arrays
+    PASS [ 0.001 ] test_copy_device_arrays
+--------
+Summary [ 0.003 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+
