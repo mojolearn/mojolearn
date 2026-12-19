@@ -252,6 +252,22 @@ class Channels:
                          RED if moved else GREEN, ("on another commit: " + ", ".join(moved)) if moved else "git ls-remote"))
         except Failed as e:
             rows.append(("go", "the Go module's tag for this version", RED, str(e)))
+        # THE REHEARSAL'S OWN UNITS for what no install row holds, run here over this checkout (light, local, nothing
+        # published; tools/release_rehearsal.py): the Go module as `go get` takes it, General's registration
+        # preconditions for the Julia package
+        for channel, unit_name, what in (("go", "go-module", "the Go module as the module proxy serves it"),
+                                         ("julia", "julia-registration", "the Julia registration's preconditions")):
+            try:
+                import release_rehearsal as RR   # tools/ is on sys.path (base)
+                ctx = RR.Context(self.version, self.rel / "readiness", self.commit, self.channel_ref,
+                                 RR.find_inputs(self.version))
+                got = RR.run_one(unit_name, ctx)
+                rows.append((channel, "%s (the rehearsal's %s)" % (what, unit_name),
+                             RED if got["status"] == RR.RED else GREEN,
+                             "%s: %s (%s)" % (got["status"], got["line"][:200], got["log"])))
+            except Exception as e:   # noqa: BLE001  (a unit that cannot run is its row's red, never the gate's end)
+                rows.append((channel, "%s (the rehearsal's %s)" % (what, unit_name), RED,
+                             "%s: %s" % (type(e).__name__, str(e)[:200])))
         asked = self.asked_channels()
         tail = getattr(self.args, "tail", False)
         secrets = None
