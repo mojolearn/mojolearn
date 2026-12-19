@@ -8,15 +8,21 @@
 # steps, in order, each run by the release tool itself (`tools/release_capi.py tail <stage>`: the same code the Mac
 # runs, no second copy):
 #
-#   pypi        release-provenance.yml on the candidate tag (TestPyPI first, then PyPI), watched to its end
+#   pypi        release-provenance.yml for the sealed candidate (PyPI), watched to its end
 #   published   published-check.yml: the files on PyPI are the candidate's, installed and verified
 #   crates      (input crates) mojolearn-sys then mojolearn on crates.io            secret CARGO_REGISTRY_TOKEN
 #   record      the evidence commit on the freeze branch, the tags v<version> and go/mojolearn/v<version> on the
-#               frozen commit, the GitHub release made the latest, main fast-forwarded to the evidence commit
-#   homebrew    (input channels) the formula to mojolearn/homebrew-tap, tagged     secret HOMEBREW_TAP_TOKEN
-#   julia       (input channels) Artifacts.toml committed, the Linux install check, the Registrator comment
+#               records commit (the frozen commit plus the R and Julia records of the sealed archives), the GitHub
+#               release made the latest, main fast-forwarded to the evidence commit
+#   homebrew    (channels: homebrew) the formula to mojolearn/homebrew-tap, tagged  secret HOMEBREW_TAP_TOKEN
+#   julia_install, julia   (channels: julia) Pkg.add from the tag and Pkg.test on Linux and macOS, then the
+#               Registrator comment on the tag's commit
+#   r_universe  (channels: r) packages.json's `branch` set to the tag in mojolearn/mojolearn.r-universe.dev
+#                                                                                   secret R_UNIVERSE_TOKEN
+#   cran        (channels: r) R CMD build and R CMD check --as-cran from the tag; the tarball and the check's log on
+#               the release cran-<version> for the CRAN form, which stays Andrew's
 #
-# NOTHING RUNS ON OTHER BYTES. Every job starts with tools/ops/release_tail_restore.sh: the candidate release must be
+# NOTHING RUNS ON OTHER BYTES. Every job that publishes the sealed files starts with tools/ops/release_tail_restore.sh: the candidate release must be
 # immutable and its SHA256SUMS must have the sha256 the dispatch names; the state archive must have the sha256 the
 # dispatch names; every wheel, native archive and the formula is hashed against the freeze manifest in that state.
 # A job runs only when the one before it is green (needs), and the release tool's own steps refuse again (the
@@ -306,61 +312,147 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin HEAD "v$VERSION"
           echo "the tap $TAP_REPOSITORY holds mojolearn $VERSION (tag v$VERSION)"
 
-  julia:
-    name: Julia (Artifacts.toml, the install check, the registration comment)
+  # THE RECORDS COMMIT (tools/release_tool/channels.py records_commit) holds julia/Mojolearn.jl/Artifacts.toml and the
+  # R package's record of the archives, written from the sealed archives right after the seal; the record job put the
+  # tag v<version> on it. The Julia and R jobs below read that one ref and write nothing into this repository.
+  julia_install:
+    name: Julia, installed as a user installs it (${{ matrix.os }})
     needs: record
     if: always() && needs.record.result == 'success' && contains(format(',{0},', inputs.channels), ',julia,')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     permissions:
-      contents: write   # the Artifacts.toml commit on main and the comment on it
+      contents: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: main
-          fetch-depth: 0
-      - name: The release's state and the frozen files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVIDENCE: ${{ runner.temp }}/evidence
-        run: bash tools/ops/release_tail_restore.sh
-      - name: Artifacts.toml from the candidate's archives, committed (docs/release/JULIA.md step 3)
+      - name: Pkg.add from the release's tag, the archives from the published release, Pkg.test (docs/release/JULIA.md step 4)
         run: |
           set -euo pipefail
           command -v julia > /dev/null || { echo "::error::no julia on this runner"; exit 1; }
-          rel="$RELEASE_DIR"
-          test -d "$rel/native/linux" && test -d "$rel/native/macos" || { echo "::error::the frozen files hold no native archives of both platforms under $rel/native"; exit 1; }
-          julia --startup-file=no -t auto tools/ops/julia_artifacts.jl \
-              --native "$rel/native/linux" --native "$rel/native/macos" \
-              --url-base "https://github.com/$REPO/releases/download/$CANDIDATE_TAG" \
-              --out julia/Mojolearn.jl/Artifacts.toml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add julia/Mojolearn.jl/Artifacts.toml
-          if git diff --cached --quiet; then
-            echo "main already holds this Artifacts.toml"
-          else
-            git commit -q -m "Mojolearn $VERSION: the Julia package's Artifacts.toml of the released archives"
-            git push -q origin HEAD:main
-          fi
-          echo "REGISTER_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - name: The install check against the uploaded archives (docs/release/JULIA.md step 4, the Linux side)
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/julia-install"
-          INSTALL_DIST="$RELEASE_DIR/dist/linux" INSTALL_NATIVE="$RELEASE_DIR/native/linux" INSTALL_JULIA_ARTIFACTS=committed \
-              MOJOLEARN_RESULTS_DIR="$out" bash tools/ops/install_checks.sh julia
-          grep -n '^result: green$' "$out/SUMMARY.md" > /dev/null || { echo "::error::the julia install check is not green ($out/SUMMARY.md)"; exit 1; }
+          export JULIA_DEPOT_PATH="$RUNNER_TEMP/depot"
+          julia --startup-file=no -e 'using Pkg; Pkg.add(url = "https://github.com/" * ENV["REPO"], rev = "v" * ENV["VERSION"], subdir = "julia/Mojolearn.jl"); Pkg.test("Mojolearn")'
+
+  julia:
+    name: Julia (the registration comment on the release's commit)
+    needs: julia_install
+    if: always() && needs.julia_install.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # the comment on the release's commit
+    steps:
       - name: The registration comment (docs/release/JULIA.md step 5)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          commit=$(gh api "repos/$REPO/commits/v$VERSION" --jq .sha)
           # once: a commit that already carries the comment is not commented again
-          gh api "repos/$REPO/commits/$REGISTER_COMMIT/comments" --jq '.[].body' > "$RUNNER_TEMP/comments.txt"
+          gh api "repos/$REPO/commits/$commit/comments" --jq '.[].body' > "$RUNNER_TEMP/comments.txt"
           if grep -F 'JuliaRegistrator register subdir=julia/Mojolearn.jl' "$RUNNER_TEMP/comments.txt" > /dev/null; then
-            echo "the registration comment is already on $REGISTER_COMMIT"
+            echo "the registration comment is already on $commit"
           else
-            gh api "repos/$REPO/commits/$REGISTER_COMMIT/comments" -f body='@JuliaRegistrator register subdir=julia/Mojolearn.jl' > /dev/null
-            echo "the registration comment is posted on $REGISTER_COMMIT: the Registrator opens the pull request in JuliaRegistries/General"
+            gh api "repos/$REPO/commits/$commit/comments" -f body='@JuliaRegistrator register subdir=julia/Mojolearn.jl' > /dev/null
+            echo "the registration comment is posted on $commit (the tag v$VERSION): the Registrator opens the pull request in JuliaRegistries/General"
           fi
+
+  r_universe:
+    name: R-universe (packages.json names the release's tag)
+    needs: record
+    if: always() && needs.record.result == 'success' && contains(format(',{0},', inputs.channels), ',r,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - name: packaging/r-universe/packages.json with `branch` the tag, to the registry repository (docs/release/R.md)
+        env:
+          UNIVERSE_TOKEN: ${{ secrets.R_UNIVERSE_TOKEN }}
+          UNIVERSE_REPOSITORY: ${{ vars.R_UNIVERSE_REPOSITORY || 'mojolearn/mojolearn.r-universe.dev' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${UNIVERSE_TOKEN:-}" ]; then
+            echo "::error::the repository secret R_UNIVERSE_TOKEN is not set: add a token that may push to $UNIVERSE_REPOSITORY, then rerun this job"
+            exit 1
+          fi
+          python3 - packaging/r-universe/packages.json "v$VERSION" "$RUNNER_TEMP/packages.json" << 'PY'
+          import json, sys
+          src, tag, out = sys.argv[1:4]
+          doc = json.load(open(src))
+          mine = [e for e in doc if e.get("package") == "mojolearn"]
+          if len(mine) != 1:
+              sys.exit("packages.json holds %d entries of mojolearn" % len(mine))
+          mine[0]["branch"] = tag
+          open(out, "w").write(json.dumps(doc, indent=2) + "\n")
+          PY
+          dest="$RUNNER_TEMP/universe"
+          GH_TOKEN="$UNIVERSE_TOKEN" gh repo clone "$UNIVERSE_REPOSITORY" "$dest" -- --quiet
+          cp "$RUNNER_TEMP/packages.json" "$dest/packages.json"
+          cd "$dest"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages.json
+          if git diff --cached --quiet; then
+            echo "R-universe already builds mojolearn from v$VERSION"
+          else
+            git commit -q -m "mojolearn $VERSION"
+            auth=$(printf 'x-access-token:%s' "$UNIVERSE_TOKEN" | base64 -w0)
+            echo "::add-mask::$auth"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin HEAD
+            echo "R-universe builds mojolearn from v$VERSION"
+          fi
+
+  cran:
+    name: The CRAN tarball, checked, kept for the CRAN form
+    needs: record
+    if: always() && needs.record.result == 'success' && contains(format(',{0},', inputs.channels), ',r,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # the release cran-<version> that holds the tarball and the check's log
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - name: R CMD build and R CMD check --as-cran from the release's tag (docs/release/R.md "Submitting to CRAN")
+        id: check
+        run: |
+          set -euo pipefail
+          command -v R > /dev/null || { echo "::error::no R on this runner"; exit 1; }
+          # the manual is built by the check: LaTeX and qpdf
+          sudo apt-get update -q > "$RUNNER_TEMP/apt.log" 2>&1
+          sudo apt-get install -y -q texlive-latex-base texlive-fonts-recommended texlive-fonts-extra texinfo qpdf >> "$RUNNER_TEMP/apt.log" 2>&1
+          cd "$RUNNER_TEMP"
+          R CMD build --no-build-vignettes "$GITHUB_WORKSPACE/r/mojolearn" > build.log 2>&1
+          tarball=$(ls mojolearn_*.tar.gz)
+          rc=0
+          R CMD check --as-cran "$tarball" > check.log 2>&1 || rc=$?
+          tail -n 15 check.log
+          cp mojolearn.Rcheck/00check.log "$RUNNER_TEMP/mojolearn-$VERSION-00check.log"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+      - name: The tarball and the check's log on the release cran-<version>, for Andrew's CRAN form (the form stays his)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARBALL: ${{ steps.check.outputs.tarball }}
+          CHECK_RC: ${{ steps.check.outputs.rc }}
+        run: |
+          set -euo pipefail
+          # its own release: the candidate release is sealed and takes no new file
+          if gh release view "cran-$VERSION" --repo "$REPO" > /dev/null 2>&1; then
+            echo "the release cran-$VERSION is already there (a tarball is made once per version)"
+          else
+            gh release create "cran-$VERSION" --repo "$REPO" --target "$(git rev-parse HEAD)" --prerelease \
+              --title "Mojolearn $VERSION for CRAN" \
+              --notes "The R source package built from v$VERSION and the log of R CMD check --as-cran (exit $CHECK_RC). For the CRAN submission form." \
+              "$RUNNER_TEMP/$TARBALL" "$RUNNER_TEMP/mojolearn-$VERSION-00check.log"
+          fi
+          test "$CHECK_RC" = 0 || { echo "::error::R CMD check --as-cran exited $CHECK_RC (the log is on the release cran-$VERSION)"; exit 1; }

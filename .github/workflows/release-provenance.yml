@@ -237,6 +237,9 @@ jobs:
           repository-url: ${{ inputs.publish == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
           packages-dir: upload/
           print-hash: true
+          # (lane w506, 2026-12-19: TestPyPI's refusal came back as a bare "400 Bad Request") twine --verbose: the
+          # index's own sentence for a refusal is in the log
+          verbose: true
           # a file the index already holds is skipped: a run that stopped after this upload is dispatched again, and
           # the published check compares every file on the index with the seal
           skip-existing: true
@@ -300,6 +303,7 @@ jobs:
           repository-url: ${{ inputs.publish == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
           packages-dir: upload/
           print-hash: true
+          verbose: true
           skip-existing: true
 
   publish:
@@ -359,4 +363,5 @@ jobs:
           repository-url: ${{ inputs.publish == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
           packages-dir: upload/
           print-hash: true
+          verbose: true
           skip-existing: true

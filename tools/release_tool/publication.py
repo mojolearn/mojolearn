@@ -225,6 +225,9 @@ class Publication:
         the first channel: the tail on GitHub (--tail, tail.py) or the PyPI upload from this Mac."""
         if target == "testpypi":
             return self.publish_upload("testpypi")
+        # THE RECORDS COMMIT (channels.records_commit), once, right after the seal: the R and Julia packages' records
+        # of the sealed archives on one commit, which the tags will be put on
+        self.records_commit()
         line = self.readiness_gate()
         if "pypi" in (self.state.get("held") or {}):
             raise Owed("PyPI is held back (--hold): nothing that follows it is published; %s" % line)
@@ -441,6 +444,16 @@ class Publication:
                 git("fetch", "-q", "origin", self.freeze_branch, check=False)
                 if self.evidence_on(self.repo, git("rev-parse", self.checks + "^{commit}"), tip):
                     self.repo_git("reset", "-q", "--soft", tip)
+            # (lane w506) ON TOP OF THE RECORDS COMMIT (channels.records_commit): the evidence commit's parent is the
+            # commit that holds the R and Julia records of the sealed archives, so the freeze branch and then main
+            # carry them, and the tags below are put on that commit. The tree's HEAD moves to it and its three files
+            # are taken; the evidence table in the tree is left as it is
+            records = (self.state.get("records") or {}).get("commit")
+            head = self.repo_git("rev-parse", "HEAD")
+            if records and head == git("rev-parse", self.checks + "^{commit}"):
+                git("fetch", "-q", "origin", (self.state["records"].get("branch") or records), check=False)
+                self.repo_git("reset", "-q", records)
+                self.repo_git("checkout", "-q", records, "--", *self.state["records"].get("files", []))
         try:
             manifest = ES.write_set(self.evidence_context(), self.repo)
         except ES.EvidenceError as e:
@@ -471,23 +484,28 @@ class Publication:
         # commit, pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
         # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
         # or neither (never the release's tag without the module's)
+        # (lane w506) ON THE RECORDS COMMIT when there is one (channels.release_ref_commit): the frozen commit plus only
+        # the R and Julia records of the sealed archives, so the tag carries them for R-universe, the Julia
+        # Registrator and the CRAN tarball; the Go module's directory is the same bytes on both commits
         go_tag = go_module_tag(self.version)
+        target = self.release_ref_commit()
         for t in ("v" + self.version, go_tag):
-            # (audit w505a) a retry after a failed push finds its own local tags: taken when they name the frozen
+            # (audit w505a) a retry after a failed push finds its own local tags: taken when they name the release's
             # commit; a tag of another commit is never moved
             have = git("rev-parse", "-q", "--verify", "refs/tags/%s^{commit}" % t, check=False)
-            if have and have != git("rev-parse", self.commit + "^{commit}"):
-                raise Failed("the tag %s exists at %s, not the frozen %s: never moved" % (t, have[:12], self.commit[:12]))
+            if have and have != git("rev-parse", target + "^{commit}"):
+                raise Failed("the tag %s exists at %s, not the release's %s: never moved" % (t, have[:12], target[:12]))
             if not have:
-                git("tag", t, self.commit)
+                git("tag", t, target)
         try:
             git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
         except subprocess.CalledProcessError as e:
             raise Failed("the tags v%s and %s were not pushed: %s; retry the record step" % (
                 self.version, go_tag, ((e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-300:]),
                 kind="infrastructure")
-        return "evidence committed (%d items, branch %s); tagged v%s and %s at %s" % (
-            len(manifest["items"]), self.freeze_branch, self.version, go_tag, self.commit[:12])
+        return "evidence committed (%d items, branch %s); tagged v%s and %s at %s%s" % (
+            len(manifest["items"]), self.freeze_branch, self.version, go_tag, target[:12],
+            " (the records commit on the frozen %s)" % self.commit[:12] if target != self.commit else "")
 
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""

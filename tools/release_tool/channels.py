@@ -57,7 +57,7 @@ INSTALL_OF = {
 ARCHIVE_LANGUAGES = ("c", "cpp", "mojo")
 GREEN, RED, HELD = "green", "RED", "held"
 #: the repository secret a channel's job needs when the tail publishes it (tail.py), by channel
-SECRET_OF = {"crates": "CARGO_REGISTRY_TOKEN", "homebrew": "HOMEBREW_TAP_TOKEN"}
+SECRET_OF = {"crates": "CARGO_REGISTRY_TOKEN", "homebrew": "HOMEBREW_TAP_TOKEN", "r": "R_UNIVERSE_TOKEN"}
 READINESS_FILE = "READINESS.md"
 
 
@@ -107,7 +107,113 @@ def crate_bytes(root, commit="HEAD"):
     return out
 
 
+#: THE RECORDS (Andrew, 2026-12-19: "should that be part of our ci cd? if so update to fix that"). The files that tell
+#: a language's package where the released archives are and what they hash to. They can only be written once the
+#: archives exist, so the frozen commit cannot hold them; at 0.9.1 they were written by hand after the tag, and the tag
+#: v0.9.1 did not carry them.
+RECORDS_FILES = ("r/mojolearn/R/native_archives.R", "julia/Mojolearn.jl/Artifacts.toml", "julia/Mojolearn.jl/README.md")
+JULIA_INSTALL_MARK = 'Pkg.add(url = "https://github.com/%s", subdir = "julia/Mojolearn.jl")'
+JULIA_INSTALL = '''```julia
+using Pkg
+%s
+Pkg.test("Mojolearn")                        # loads the library, fits and predicts one model
+```
+
+Pkg installs the Mojolearn native library with the package, as an artifact: the libraries of the release, for macOS
+on Apple silicon (CPU and Metal) and Linux x86-64 with glibc (CPU; the NVIDIA and AMD libraries too where their driver
+is installed). Nothing is compiled, and no Python or library path is needed. When the package loads it uses the GPU
+library whose device is present, else the CPU library. The variables below take the place of the artifact for a
+library of your own.
+
+'''
+
+
+def julia_readme(text, repo):
+    """The Julia package's README with the install from the repository at the top of its Install section
+    (docs/release/JULIA.md step 3: true from the commit that holds Artifacts.toml). The same text when it is there
+    already; ValueError when the README has no `## Install` heading to put it under."""
+    mark = JULIA_INSTALL_MARK % repo
+    if mark in text:
+        return text
+    head = "## Install\n\n"
+    if head not in text:
+        raise ValueError("julia/Mojolearn.jl/README.md has no `## Install` section")
+    return text.replace(head, head + JULIA_INSTALL % mark, 1)
+
+
 class Channels:
+    # ---- THE RECORDS COMMIT: one ref that carries the archives' addresses and hashes for every consumer
+    @property
+    def records_branch(self):
+        return "release/%s-records-%s" % (self.version, (self.commit or "")[:10])
+
+    def records_commit(self):
+        """THE RECORDS COMMIT, made once, right after the candidate is sealed: ONE commit on top of the checks commit
+        that changes exactly RECORDS_FILES: the R package's record of the archives (tools/ops/native_archive.py r),
+        the Julia package's Artifacts.toml (tools/ops/julia_artifacts.jl) and the install lines of its README, each
+        written from the sealed archives of both platforms with the candidate release's download address. No shipped
+        byte of the verified artifacts is in it or built from it. It is pushed to release/<version>-records, and the
+        record step puts the tags v<version> and go/mojolearn/v<version> ON it and the evidence commit on top of it,
+        so one ref, the tag, carries the records for every consumer: R-universe's `branch`, the Julia Registrator's
+        commit, the CRAN tarball. Made in its own worktree (the frozen tree stays at the checks commit, with its
+        evidence table). Returns the commit; a commit already made for this candidate is returned as it is."""
+        have = self.state.get("records") or {}
+        if have.get("candidate") == self.candidate_tag and have.get("commit"):
+            return have["commit"]
+        logs = self.rel / "logs"
+        base = "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag)
+        natives = [self.native(p) for p in ("linux", "macos")]
+        if not all((n / "NATIVE-SHA256SUMS").is_file() for n in natives):
+            raise Failed("the records are written from both platforms' native archives (%s)" % ", ".join(
+                str(n) for n in natives))
+        if not shutil.which("julia"):
+            raise Failed("no julia on PATH: julia/Mojolearn.jl/Artifacts.toml is written by tools/ops/julia_artifacts.jl",
+                         kind="dependency")
+        tree = self.rel / "records-tree"
+        if tree.exists():
+            git("worktree", "remove", "--force", str(tree), check=False)
+            shutil.rmtree(tree, ignore_errors=True)
+        git("worktree", "prune", check=False)
+        git("worktree", "add", "--detach", str(tree), self.checks)
+        try:
+            git("-C", str(tree), "sparse-checkout", "disable", check=False)
+            native_args = [a for n in natives for a in ("--native", str(n))]
+            run([PY, "tools/ops/native_archive.py", "r", *native_args, "--url-base", base + "/"],
+                logs / "records-r.log", cwd=tree)
+            run(["julia", "--startup-file=no", "-t", "auto", "tools/ops/julia_artifacts.jl", *native_args,
+                 "--url-base", base, "--out", "julia/Mojolearn.jl/Artifacts.toml"], logs / "records-julia.log", cwd=tree)
+            readme = tree / "julia" / "Mojolearn.jl" / "README.md"
+            try:
+                readme.write_text(julia_readme(readme.read_text(), REPO))
+            except ValueError as e:
+                raise Failed(str(e))
+            git("-C", str(tree), "add", "--", *RECORDS_FILES)
+            other = [ln for ln in git("-C", str(tree), "status", "--porcelain", "--untracked-files=all").splitlines()
+                     if ln.strip() and ln.split(None, 1)[-1] not in RECORDS_FILES]
+            if other:
+                raise Failed("writing the records changed other files than %s: %s" % (
+                    ", ".join(RECORDS_FILES), ", ".join(other[:6])))
+            if subprocess.run(["git", "-C", str(tree), "diff", "--cached", "--quiet"]).returncode != 0:
+                git("-C", str(tree), "-c", "user.name=Mojolearn release", "-c",
+                    "user.email=release@mojolearn.org", "commit", "-q", "-m",
+                    "Mojolearn %s: the records of the released archives (R, Julia)" % self.version)
+            commit = git("-C", str(tree), "rev-parse", "HEAD")
+            try:
+                git("-C", str(tree), "push", "-q", "origin", "HEAD:refs/heads/%s" % self.records_branch)
+            except subprocess.CalledProcessError as e:
+                raise Failed("the records commit %s was not pushed to %s: %s" % (commit[:12], self.records_branch, (
+                    (e.stderr or "") if isinstance(e.stderr, str) else "").strip()[-200:]), kind="infrastructure")
+        finally:
+            git("worktree", "remove", "--force", str(tree), check=False)
+        self.state["records"] = dict(candidate=self.candidate_tag, commit=commit, branch=self.records_branch,
+                                     url_base=base, at=now(), files=list(RECORDS_FILES))
+        self.save()
+        return commit
+
+    def release_ref_commit(self):
+        """The commit the release's tags go on: the records commit when there is one, else the frozen commit."""
+        return (self.state.get("records") or {}).get("commit") or self.commit
+
     # ---- THE CHANNEL REF: the current tooling, on a branch the publishing environments allow
     @property
     def channel_ref(self):
@@ -216,6 +322,12 @@ class Channels:
         check again."""
         held = self.held()
         rows = []
+        records = self.state.get("records") or {}
+        rows.append(("r, julia", "the records commit: the R package's archive record and the Julia package's "
+                     "Artifacts.toml, written from the sealed archives",
+                     GREEN if records.get("candidate") == self.candidate_tag and records.get("commit") else RED,
+                     "%s on %s" % (str(records.get("commit"))[:12], records.get("branch")) if records.get("commit")
+                     else "not made yet (channels.records_commit: it needs julia on this machine)"))
         install = VT.install_gate(self.repo, self.checks, self.linux_artifacts(), brew=self.macos_artifacts(),
                                   native=self.native_artifacts(), linked=tuple(VT.LINKED_VENDORS))
         forms = VT.forms_gate(self.repo, self.checks)

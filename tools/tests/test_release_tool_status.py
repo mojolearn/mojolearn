@@ -259,7 +259,10 @@ def test_a_tail_stage_is_the_tools_own_step_and_an_owed_stage_is_not_green(tmp_p
     # the workflow runs the stages in the tool's order and each job starts from the frozen files
     text = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
     order = [text.index("\n  %s:\n" % job) for job in ("pypi", "published", "crates", "record", "homebrew", "julia")]
-    assert order == sorted(order) and text.count("bash tools/ops/release_tail_restore.sh") == 6
+    # (the Julia and R jobs read the release's tag, which carries the records commit: they restore nothing)
+    assert order == sorted(order) and text.count("bash tools/ops/release_tail_restore.sh") == 5
+    for job in ("julia_install", "r_universe", "cran"):
+        assert "\n  %s:\n" % job in text, job
     # the website is not part of a release (Andrew, 2026-12-19), and the tail runs from the channel ref, by the seal
     assert "\n  site:\n" not in text and "publish_sites" not in text
     assert 'test "$GITHUB_REF"' not in text and "SEAL_SHA256: ${{ inputs.seal_sha256 }}" in text

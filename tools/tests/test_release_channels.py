@@ -246,6 +246,44 @@ def test_the_rows_read_from_the_candidates_files_are_the_rehearsals_and_the_gate
     assert state == CH.GREEN and WHEELS[1] in words and WHEELS[2] in words
 
 
+def test_the_records_commit_is_one_ref_for_r_and_julia_and_the_tags_go_on_it(tmp_path, monkeypatch):
+    """Andrew, 2026-12-19: at 0.9.1 the R record of the archives and Julia's Artifacts.toml were written by hand after
+    the tag, so the tag did not carry them. The tool makes one commit of exactly those files right after the seal;
+    the tags go on it and the evidence commit sits on top of it."""
+    r = _release(tmp_path, monkeypatch)
+    assert r.records_branch == "release/0.9.2-records-" + COMMIT[:10]
+    assert r.release_ref_commit() == COMMIT                          # no records commit: the frozen commit, as before
+    r.state["records"] = dict(candidate=r.candidate_tag, commit="a" * 40, branch=r.records_branch)
+    assert r.release_ref_commit() == "a" * 40 and r.records_commit() == "a" * 40      # made once per candidate
+    assert CH.RECORDS_FILES == ("r/mojolearn/R/native_archives.R", "julia/Mojolearn.jl/Artifacts.toml",
+                                "julia/Mojolearn.jl/README.md")
+    # the Julia README gains the install from the repository at the top of its Install section, once
+    readme = (ROOT / "julia" / "Mojolearn.jl" / "README.md").read_text()
+    once = CH.julia_readme(readme, "mojolearn/mojolearn")
+    mark = 'Pkg.add(url = "https://github.com/mojolearn/mojolearn", subdir = "julia/Mojolearn.jl")'
+    assert once.count(mark) == 1 and once.index("## Install") < once.index(mark) < once.index("| `MOJOLEARN_LIB_DIR`")
+    assert CH.julia_readme(once, "mojolearn/mojolearn") == once
+    with pytest.raises(ValueError):
+        CH.julia_readme("# no install section\n", "mojolearn/mojolearn")
+    # a tree whose evidence commit sits on the records commit is still this freeze's tree
+    source = RC.source()
+    assert "p.startswith(allowed) or p in RECORDS_FILES" in source and "target = self.release_ref_commit()" in source
+    tail = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
+    assert 'rev = "v" * ENV["VERSION"]' in tail and "os: [ubuntu-latest, macos-15]" in tail
+    assert 'gh release create "cran-$VERSION"' in tail and "R CMD check --as-cran" in tail
+    assert "mojolearn/mojolearn.r-universe.dev" in tail and 'mine[0]["branch"] = tag' in tail
+
+
+def test_the_published_check_waits_for_the_index_to_list_a_file():
+    """2026-12-19: the check ran seconds after the upload and read "sha256 None" for a package PyPI had not listed."""
+    text = (ROOT / "tools" / "ops" / "capi_wheel.py").read_text()
+    body = text[text.index("def published(args):"):text.index("def executable(name):")]
+    assert "PUBLISHED_WAIT_TRIES" in body and "No matching distribution found" in body
+    assert body.index("if got.is_file() or attempt == tries") < body.index("time.sleep(")
+    flow = (ROOT / ".github" / "workflows" / "release-provenance.yml").read_text()
+    assert flow.count("verbose: true") == 3                          # the index's own sentence for a refusal
+
+
 # ---------------------------------------------------------------- an unchanged release, as a proof that can fail
 def _all_carried():
     return dict(shipped_inputs=[], compared="none of 3 changed paths feeds a shipped file",

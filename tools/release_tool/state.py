@@ -127,6 +127,10 @@ class State:
             raise Failed("the frozen tree %s could not be made at %s: %s" % (
                 self.tree_path, (self.checks or "?")[:12], ((e.stderr or "") if isinstance(e.stderr, str)
                                                             else "").strip()[-300:] or e))
+        # THE WHOLE TREE (lane w506, 2026-12-19): a release checkout made lean (a sparse checkout) hands its patterns to
+        # the worktrees made from it, and at 0.9.1 the record step's `git add` of bench/results/release_evidence/ was
+        # refused because that directory was outside them. The frozen tree always holds every path of its commit.
+        git("-C", str(tree), "sparse-checkout", "disable", check=False)
         self.table_restore()
         return tree
 
@@ -277,7 +281,9 @@ class State:
             return False
         changed = git("-C", str(tree), "diff", "--name-only", want, head, check=False).splitlines()
         allowed = (LATEST_DIR.rstrip("/") + "/", str(ES.EVIDENCE_DIR).rstrip("/") + "/")
-        return bool(changed) and all(p.startswith(allowed) for p in changed)
+        # (lane w506) and the records commit's own files, which the evidence commit sits on (channels.records_commit)
+        from .channels import RECORDS_FILES
+        return bool(changed) and all(p.startswith(allowed) or p in RECORDS_FILES for p in changed)
 
     def mojo_compiler(self):
         """THE PINNED MOJO of the frozen tree's one laptop compile (native_archive.py mojo, build-macos), as its --mojo

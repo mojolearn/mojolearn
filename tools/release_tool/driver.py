@@ -322,7 +322,7 @@ def main(argv=None, doc=""):
                          "0 verify lanes, 0 fast checks, 0 device checks, 0 box jobs, uploads skipped by sha256")
     ap.add_argument("--channels", default="",
                     help="with --tail: comma list of the channels the tail also publishes after the record "
-                         "(homebrew, julia); each needs its repository secret")
+                         "(homebrew, julia, r: R-universe and the CRAN tarball); each needs its repository secret")
     ap.add_argument("--metal-devices", action="store_true",
                     help="smoke-macos also runs the release checks on this Mac's GPU and writes the Metal device table "
                          "(the publish gate then reads it; without this the Apple column is gated by the core verify)")

@@ -123,6 +123,8 @@ for folder, names in sorted(by_dir.items()):
 if os.environ.get("GITHUB_ENV"):
     with open(os.environ["GITHUB_ENV"], "a") as fh:
         fh.write("RELEASE_DIR=%s\n" % rel)
+        # the commit that holds the R and Julia records of the sealed archives (the tags are on it)
+        fh.write("RECORDS_COMMIT=%s\n" % ((state.get("records") or {}).get("commit") or ""))
 print("release_tail_restore: %s %s restored under %s: %d files are the manifest's bytes (manifest %s)" % (
     version, str(state["commit"])[:12], rel, len(files), str(sealed.get("sha256"))[:12]))
 PY

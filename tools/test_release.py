@@ -1384,7 +1384,9 @@ def test_the_go_module_tag_refuses_a_version_it_cannot_carry(version):
 def test_the_record_step_tags_the_go_module_on_the_frozen_commit_with_the_release_tag():
     src = RC.source()
     record = src[src.index("    def step_record(self):"):src.index("    def evidence_context(self):")]
-    assert 'git("tag", t, self.commit)' in record and 'for t in ("v" + self.version, go_tag):' in record
+    # (lane w506) on the records commit when the release made one, else the frozen commit (release_ref_commit)
+    assert 'git("tag", t, target)' in record and 'for t in ("v" + self.version, go_tag):' in record
+    assert "target = self.release_ref_commit()" in record
     assert 'git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)' in record
 
 

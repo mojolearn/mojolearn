@@ -1523,12 +1523,24 @@ def published(args):
         dest = out / "download" / m.group("plat")
         dest.mkdir(parents=True, exist_ok=True)
         req = "%s==%s" % (m.group("dist").replace("_", "-"), m.group("version"))
-        p = subprocess.run([args.python, "-m", "pip", "download", "--disable-pip-version-check", "--no-deps",
-                            "--no-cache-dir", "--only-binary", ":all:", "--platform", m.group("plat"),
-                            "--index-url", index, "-d", str(dest), req], capture_output=True, text=True)
         got = dest / name
+        # THE INDEX LISTS A FILE SOME TIME AFTER ITS UPLOAD (lane w506, 2026-12-19: the 0.9.1 check ran seconds after
+        # the last upload and read "sha256 None" for a package PyPI had not listed yet). A file that is not there yet
+        # is asked for again, every 30 seconds for up to 20 minutes (PUBLISHED_WAIT_TRIES); a file that IS there is
+        # hashed once and never asked for again, whatever its hash: other bytes are other bytes at once.
+        import time
+        tries = int(os.environ.get("PUBLISHED_WAIT_TRIES", "40"))
+        for attempt in range(1, max(1, tries) + 1):
+            p = subprocess.run([args.python, "-m", "pip", "download", "--disable-pip-version-check", "--no-deps",
+                                "--no-cache-dir", "--only-binary", ":all:", "--platform", m.group("plat"),
+                                "--index-url", index, "-d", str(dest), req], capture_output=True, text=True)
+            # (only pip's own words for "the index does not list it" are waited on; any other failure is said at once)
+            if got.is_file() or attempt == tries or not re.search(
+                    r"No matching distribution found|Could not find a version that satisfies", p.stdout + p.stderr):
+                break
+            time.sleep(float(os.environ.get("PUBLISHED_WAIT_SECONDS", "30")))
         return {"file": name, "rc": p.returncode, "sha256": sha256_file(got) if got.is_file() else None,
-                "expected": expected[name], "log": (p.stdout + p.stderr)[-2000:]}
+                "expected": expected[name], "tries": attempt, "log": (p.stdout + p.stderr)[-2000:]}
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(expected))) as pool:
         rows = list(pool.map(fetch, sorted(expected)))
