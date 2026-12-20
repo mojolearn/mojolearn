@@ -97,7 +97,7 @@ with its outcome, digest and reference, the counts, the verdict and the exit cod
 
 ## From any language
 
-The verifier is a set of public functions of the core library (`verify_lanes`, `verify_model`, `verify_recipe` and
+The verifier is a set of public functions of the core library (the module `verification`: `verification.lanes`, `verification.model`, `verification.recipe` and
 the rest of the table above), so the C, C++, R, Rust, Go, Julia, MATLAB and Mojo packages run the same lanes and
 return the same report as the Python command.
 

@@ -83,7 +83,7 @@ python -m mojolearn verify --quick    # one representative lane per family, agai
 `python -m mojolearn verify --tamper-test` changes one input by one ULP and shows
 the verifier catch it. Every fitted model has a `digest_`: print it on two
 machines and compare. The verifier is part of the core library too, so every
-language package runs it (`verify_lanes`, `verify_model`, `verify_recipe`).
+language package runs it (its module `verification`: `verification.lanes`, `verification.model`, `verification.recipe`).
 The full protocol, every profile and how to check the
 claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
 [docs/VERIFY_EXTERNALLY.md](docs/VERIFY_EXTERNALLY.md).

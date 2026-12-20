@@ -151,7 +151,7 @@ def test_api_inventory_lists_the_c_library_names():
     assert names.resolve("uplift_curve") == names.resolve("causal.uplift_curve") == "mojolearn.causal.uplift_curve"
     assert names.resolve("pharmacometrics.expm") == "mojolearn.linalg.expm"
     assert "mojolearn.matmul" in rows and "mojolearn.linalg.matmul" in rows      # different docs: two rows
-    assert MC.not_measured("mojolearn.verify_report", api=True)
+    assert MC.not_measured("mojolearn.verification.report", api=True)
 
 
 def test_api_mode_covers_the_new_family_and_loop_lanes():

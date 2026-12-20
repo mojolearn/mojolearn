@@ -21,6 +21,7 @@
 # -- gen_member_schema.py
 /src/capi/mojolearn_api.json linguist-generated=true
 /src/capi/mojolearn_estimators.h linguist-generated=true
+/src/capi/tests/internal_estimators.json linguist-generated=true
 /src/core/member_schema_table.mojo linguist-generated=true
 /src/core/member_schema_hooks.mojo linguist-generated=true
 /src/core/member_schema_hash.mojo linguist-generated=true

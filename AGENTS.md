@@ -177,10 +177,42 @@ parameters should be parameters."
 - A duplicate is kept only where it is necessary, and the reason is written beside it (a different operation, a
   different input form, a reference implementation that itself has two names). "It was easier to add" is not a
   reason.
+- Two names that return different answers are not duplicates, even on one body (`precision_score` beside
+  `precision_recall_fscore_support`); they share the body ("One body per operation"). The aim is a library that is
+  easier to learn and harder to misuse; a smaller count of names follows from that and is not itself the aim
+  (the orchestrator's wording, 2026-12-20, from a review Andrew passed on; decisions per group:
+  `docs/plans/NO_DUPLICATES_2026-12-20.md` section 6).
 - Every brief that adds a public name, a lane or a check names what was searched for and why nothing existing
   could take it. Every report lists what it merged into an existing name, or "nothing added".
 - Existing duplicates are found by audit and merged, one at a time, each with its proof; a merge that changes
   the public interface is listed for Andrew before it is done (the orchestrator's wording, 2026-12-20).
+
+### What we compute and is useful, we expose (Andrew, 2026-12-20)
+
+Andrew's words: "expose what we have that is useful even if not machine learning.... and set up verify commands for
+them... and tests and fault injections and we store evidence". The principle he passed on and took: "Every
+independently useful scientific or numerical operation implemented by Mojolearn should be considered for a public
+API, including intermediate computations and diagnostics. Public operations should share their implementation with
+the algorithms that use them." And: "expose everything we have intermediate that can maybe be useful even if not ml
+especially if results would change between cpu and gpu vendors if not for our work."
+
+- First in line are the operations whose answers differ between a CPU and the GPU vendors in other libraries (sums
+  and products in a different order, fused multiply-adds, transcendental functions, reductions): there the same
+  bits on every vendor is what a researcher cannot get elsewhere.
+- A numerical operation the library already implements for its own algorithms (a pairwise distance, a triangular
+  solve, a special function, a graph Laplacian, a linkage) gets a public function where the reference's users look
+  for it (`linalg`, `stats`, `special`, `spatial`, `signal`, `fft`, `optimize`, `sparse`, as SciPy names them), with
+  the reference's signature ("Parameters are what people expect"). It is ONE body: the public function and every
+  algorithm that uses the operation call the same code ("One body per operation"); a public function is never a
+  second copy, and never a second name for something already public ("No duplicates").
+- A quantity an algorithm computes and a researcher would use (innovations and gains of a Kalman filter, per-iteration
+  losses, a linkage matrix, a graph Laplacian, a convergence history) is available on request, as the reference
+  exposes it (a fitted attribute, a `return_*` parameter). A caller who does not ask pays nothing: nothing more is
+  stored, copied or downloaded on the default path ("No refactor adds cost on a hot path").
+- Each exposed name ships complete: the full public contract for arbitrary valid inputs (not only the shapes the
+  owning algorithm used), CPU and every GPU vendor, its test in verify with a recorded reference ("All testing is in
+  verify"), its fault arm (a sabotage the test must catch), its evidence in the repository, its row in every
+  language package and its docs. A name that cannot yet meet this is not exposed ("Omit, never caveat").
 
 ### Identity and bits
 
@@ -825,6 +857,19 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
   taken, and for a published claim from the published wheel.
 - Order: all code in, one compile, (measure, fix, measure again only when Andrew asked for it), freeze, the one
   cross-vendor verification, publish. Measuring the published wheel happens when Andrew asks.
+
+### One verification per vendor, however many devices it supports (Andrew, 2026-12-20)
+
+Andrew's words: "WE ONLY VERIFY NVIDIA ONCE NO MATTER HOW MANY DEVICES WE SUPPORT and same for AMD." "we only verify
+nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those vendors".
+
+- A release verifies NVIDIA once and AMD once: one machine, one GPU, one run of the lanes per vendor. Supporting more
+  GPU models or architectures of a vendor (more `sm_*` or `gfx*` targets, PTX, a new card) adds no verification run,
+  no box and no column. Where another rule in this file says "every device", it means one device per vendor.
+- No plan, tool, gate or brief adds a per-architecture or per-model verify, identity record or release check for a
+  vendor that already has its one. A tool that would is fixed.
+- A difference between two devices of one vendor, when one is found, is a bug to fix in code ("Identity and bits");
+  it does not create a second verification.
 
 ### Verify once, before the release, at the very end (Andrew, 2026-11-05)
 
