@@ -1456,6 +1456,9 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=max(cols * nc, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=(nc * d) if code != 0 else 0, fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=d if code != 0 else 0, fill=Float32(0)))
+    # lane w520-s3a: W, the unmixing matrix (scikit-learn's `_unmixing`, which `fastica` returns), block 4: one nc x nc
+    # copy the solve already holds, written once per fit; not a saved block (a loaded state has none)
+    slot[].blocks.append(List[Float32](length=max(nc * nc, 1), fill=Float32(0)))
     var spare = _address(slot, 0)
     # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
     # only receives it): scalars word 5
@@ -1464,7 +1467,8 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         _address(slot, 2) if code != 0 else spare, _address(slot, 3) if code != 0 else spare,
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
-        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held))
+        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
+        _address(slot, 4))
     var iterations = ica_fit_call(call[].route.entry, request)
     slot[].count = nc
     slot[].features = d
@@ -1520,10 +1524,17 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     # (whitening, when kept) and mean_ (whitening). The count was 5 for every state, so a save or the fitted
     # digest of a whiten=False state asked for blocks it has not and was refused.
     var held = 3 + (1 if whitening else 0) + (1 if whiten else 0)
+    # lane w520-s3a: W (`_unmixing`, block 4) is the LAST saved block when the state holds it (a fit since this lane,
+    # or a file saved from one); a file saved before holds none and loads without it
+    var unmixing = len(slot[].blocks) > 4 and len(slot[].blocks[4]) == nc * nc and nc > 0
+    if unmixing:
+        held += 1
     if by_index:
         if block < 0 or block >= held:
             raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
-        if block == 0:
+        if unmixing and block == held - 1:
+            block = XDECOMP_BLOCK_COMPONENTS + 4
+        elif block == 0:
             block = MEMBER_BLOCK_SCALARS
         elif block < 3 or whitening:
             block = XDECOMP_BLOCK_COMPONENTS + block - 1
@@ -1541,6 +1552,11 @@ def _export_ica(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(_address(slot, 2), nc, d)
     elif block == XDECOMP_BLOCK_COMPONENTS + 3 and whiten:
         call[].dst = MemberMatrix(_address(slot, 3), 1, d)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 4 and unmixing:
+        # lane w520-s3a: `_unmixing` (W), the last saved block when held (`unmixing` above)
+        call[].dst = MemberMatrix(_address(slot, 4), nc, nc)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 4:
+        raise Error("AttributeError: 'FastICA' object has no attribute '_unmixing'")
     else:
         raise Error("member ABI: a FastICA member has no fitted block " + String(block))
     call[].block = block
@@ -1550,9 +1566,9 @@ def _export_ica(slot: _Slot, call: _Call) raises:
 def _import_ica(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
-    if slot[].fitted or len(slot[].blocks) != 4:
+    if slot[].fitted or len(slot[].blocks) != 5:
         slot[].clear()
-        for _ in range(4):  # driver-loop: four fitted blocks
+        for _ in range(5):  # driver-loop: five fitted blocks (lane w520-s3a: W the fifth, absent in older files)
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
@@ -1563,7 +1579,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         slot[].scalars = List[Float64](length=_ICA_SCALARS + 1, fill=0.0)
         for index in range(given):  # driver-loop: five or six fitted scalars
             slot[].scalars[index] = source[index]
-    elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 3:
+    elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 4:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
         if size > 0:

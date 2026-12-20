@@ -137,7 +137,7 @@ comptime XD_R_SIGNS = 73          # a: [r, c] i: [n]
 # parameter list and one float list per call), appended. Typed requests and
 # their packing: core/decomp_factor_api.mojo; bodies:
 # x_decomp/descriptor_factor_ops.mojo (both images, one generic body).
-comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project] f: [alpha, tol] -> n_iter
+comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none), unmixing W out (nc x nc f32; 0: none; lane w520-s3a)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project] f: [alpha, tol] -> n_iter
 comptime XD_ICA_PROJECT = 75      # a: [x, matrix, mean, dst] i: [inverse, n, width, rows, whiten]
 comptime XD_FA_FIT = 76           # a: [x, psi0, components, noise, mean, loglike(f64)] i: [n, d, nc, max_iter, rotation] f: [tol] -> n_iter
 comptime XD_FA_QUERY = 77         # a: [x, components, noise, mean, dst, value out(f64)] i: [op, n, d, nc]
@@ -352,7 +352,7 @@ def xd_schema(op: Int) -> Int:
     # The last int word of ICA_FIT, ICA_PROJECT, FA_FIT and FA_QUERY (lane vdf-scope-neural3): X's resident pool
     # id (a fold the XDecomp member took on the device), -1: X is a[0].
     if op == XD_ICA_FIT:
-        return 8590589960  # (8, 10, 2)
+        return 8590589961  # (9, 10, 2)
     if op == XD_ICA_PROJECT:
         return 393220  # (4, 6, 0)
     if op == XD_FA_FIT:

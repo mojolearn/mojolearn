@@ -31,12 +31,15 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     x: F32Ptr, n: Int, d: Int, nc: Int, whiten: Int, winit: F32Ptr, has_winit: Bool, seed: Int,
     algo: Int, fun: Int, max_iter: Int, alpha: Float64, tol: Float64, project: Bool,
     components_out: F32Ptr, mixing_out: F32Ptr, whitening_out: F32Ptr, mean_out: F32Ptr, sources_out: F32Ptr,
-    loop_word: Int = 0, x_dev: Int = -1,
+    loop_word: Int = 0, x_dev: Int = -1, unmixing_word: Int = 0,
 ) raises -> Int:
     """`_fit(X, project)`. whiten: 0 False, 1 'unit-variance', 2
     'arbitrary-variance'. Writes components (nc x d, or the unmixing matrix
     without whitening), mixing (its pseudo-inverse), whitening (nc x d) and
-    mean (d) when whitening, and with `project` the sources (n x nc).
+    mean (d) when whitening, and with `project` the sources (n x nc). `unmixing_word` (lane w520-s3a): when nonzero,
+    the host address of nc x nc float32 words receiving W, the unmixing matrix the solve ends with (after the
+    unit-variance rescale; scikit-learn's `_unmixing`, which `fastica` returns): the matrix the components are made
+    from, copied once, no extra pass.
     Returns n_iter_. `loop_word`: when nonzero, the host address of one Int
     that receives the fixed-point loop's nanoseconds (`fit_loop_`)."""
     # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
@@ -104,6 +107,10 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             comp = w
         var comp_count = kit.r(comp) * kit.c(comp)
         kit.copy_out(comp, components_out, comp_count)
+        if unmixing_word != 0:
+            # lane w520-s3a: W itself (scikit-learn's `_unmixing`), the nc x nc matrix `comp` is W K of (W without
+            # whitening), copied once
+            kit.copy_out(w, F32Ptr(unsafe_from_address=unmixing_word), nc * nc)
         var mixing = kit_pinv_rows[E, D, RES, X](kit, comp)
         var mixing_count = kit.r(mixing) * kit.c(mixing)
         kit.copy_out(mixing, mixing_out, mixing_count)
