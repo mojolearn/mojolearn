@@ -151,19 +151,24 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
     local step=$1 log=$2
     shift 2
     # (MOJOLEARN_RUNTIME_LIB_DIR, when the caller sets it, is inherited)
-    ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" "$@" ) \
-        > "$out/$log" 2>&1
+    ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" \
+        MOJOLEARN_MODELS_DIR="$MODELS_DIR" "$@" ) > "$out/$log" 2>&1
     local rc=$?
     echo "$step rc=$rc $log" >> "$out/SUMMARY.txt"
     return $rc
 }
+# THE PACKAGED MODELS (lane w526): the checkout's copy for a library of this tree (core/verify_scratch.mojo
+# `verify_models_path`); an installed package reads its own (MOJOLEARN_MODELS_DIR unset below)
+MODELS_DIR="$ROOT/python_capi/mojolearn_capi/models"
 # THE VERIFY RUNNER (--installed, header): the environment and the command every unit and the tamper test run with.
 # This tree's adapter over --lib-dir, or the installed package's public command with nothing from the environment.
 if [ "$installed" = 1 ]; then
-    VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR)
+    VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR
+                -u MOJOLEARN_MODELS_DIR)
     VERIFY_CMD=("$PY" -I -m mojolearn verify)
 else
-    VERIFY_ENV=(env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name")
+    VERIFY_ENV=(env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name"
+                MOJOLEARN_MODELS_DIR="$MODELS_DIR")
     VERIFY_CMD=("$PY" -m mojolearn_capi verify)
 fi
 run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE VERIFY RUNNER
