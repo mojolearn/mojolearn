@@ -62,7 +62,7 @@ scikit-learn shaped unless a line below says otherwise)
   explainers   Cls(model, ...).shap_values(X)   (the shap package's shape)
   linalg       mojolearn.linalg.<name>(...) as numpy/scipy name it
   functions    mojolearn.resample.bootstrap / permutation_test / resample and
-               mojolearn.cross_val_score, SciPy's and scikit-learn's call shapes
+               mojolearn.model_selection.cross_val_score, SciPy's and scikit-learn's call shapes
 
 Every lane's settings, datasets, rows, quality metric and each mismatch that
 cannot be avoided are in LANES below; tools/bench_board.py copies them into
@@ -1093,8 +1093,7 @@ _add("resample-indices", xlane="resample", ours=("resample.resample_indices",), 
             "scikit-learn: sklearn.utils.resample(np.arange(n), replace=True, n_samples=n, random_state=7)"],
      mism=["the drawn indices are each library's own (ours the Philox position map, scikit-learn numpy "
            "RandomState(7)); quality is the index distribution's mean and its multiplicity"])
-_add("cross-val-score", xlane="model_selection", ours=("cross_val_score",
-                                                        "model_selection.cross_val_score"),
+_add("cross-val-score", xlane="model_selection", ours=("model_selection.cross_val_score",),
      kind="fn", task="cv", block="reg",
      params=dict(estimator=_E("LinearRegression"), cv=5, scoring="r2"),
      other={"sklearn-cpu": "sklearn"},
