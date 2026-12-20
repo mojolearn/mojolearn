@@ -1,7 +1,7 @@
 # Release checklist
 
 The release of the core's C library and the Python adapter over it is ONE command, `pixi run release`
-(`tools/release_capi.py`; `python3 tools/release.py` runs the same). Its docstring is the authoritative list of
+(`tools/release_capi.py`). Its docstring is the authoritative list of
 steps; this page is the walk through them. Andrew says when it is time to release (AGENTS.md part 4); no agent starts,
 schedules or proposes one.
 

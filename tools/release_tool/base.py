@@ -112,7 +112,7 @@ PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "man
 #: capi_split.KEY_BUILD (a build key's own inputs) is ever allowed, whatever this list says (retool_refusals).
 RETOOL_MAY_CHANGE = (
     "tests/", "docs/", ".github/", "tools/tests/", "tools/test_", "tools/conftest.py", "tools/release_tool/",
-    "tools/release_capi.py", "tools/release.py", "tools/release_rehearsal.py", "tools/release_evidence_set.py",
+    "tools/release_capi.py", "tools/release_rehearsal.py", "tools/release_evidence_set.py",
     "tools/release_core_columns.py", "tools/release_changed.py", "tools/column_records.py", "tools/box_persist.py",
     "tools/cpu_central.sh", "tools/nvidia_central.sh", "tools/do_amd_steward.sh", "tools/dataset_store.sh",
     "tools/mac_slot.py", "tools/ops/verdict_table.py", "tools/ops/merge_checks.sh",

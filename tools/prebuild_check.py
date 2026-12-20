@@ -5,7 +5,7 @@
 
     python3 tools/prebuild_check.py --commit <sha> [--only audits] [--work DIR]
 
-`tools/release.py candidate` runs it first and refuses to dispatch the build when it fails (`--no-prebuild-check`
+`pixi run release candidate` runs it first and refuses to dispatch the build when it fails (`--no-prebuild-check`
 skips it). Builds were lost on 2026-11-15 to defects these catch:
   audits      (The old Python package's pack audits, the staged wheel's NumPy / platform-math / payload refusals of
               bindings/linux/pack_wheel.py, bindings/portable_math/wheel.py and tools/wheel_api_audit.py, left with that
@@ -46,7 +46,7 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               commit's Python files and smoked it; the old package is gone. `--only probe` is refused.
 
 The parts run in their own processes, each with its own log under the work dir (default
-<candidate work dir>/prebuild when release.py runs it, else ~/mojolearn-evidence/release-candidates/prebuild/<sha12>),
+<candidate work dir>/prebuild when `pixi run release candidate` runs it, else ~/mojolearn-evidence/release-candidates/prebuild/<sha12>),
 and each prints one line: `PREBUILD <part> PASS|FAIL (<s>s) log <path>`. The exit status is non-zero when any part
 failed. A pass is recorded in <work>/PASS.json, which a resumed candidate reuses for the same sha and parts.
 """

@@ -20,9 +20,9 @@ publication and is not matched.
 THE REASONED LIST (REASONED below) is explicit: every file outside the adapter that still names the publication is
 listed by path or glob with the reason it is there, and a file not on it fails. `--list` prints every listed file
 with its reason and line count (the RESULT of lane RELSPLIT is that listing at its head). (The old driver
-tools/release.py and its cap, DRIVER_CAP, went with the old release graph: lane leftovers-tools, 2026-12-09.
-tools/release.py now only runs tools/release_capi.py and is not on the list, so publication code added back to it
-fails like any other file.)
+tools/release.py and its cap, DRIVER_CAP, went with the old release graph: lane leftovers-tools, 2026-12-09;
+its last shim, which only ran tools/release_capi.py, was deleted by lane w520-c1, 2026-12-20: the command is
+`pixi run release`.)
 
 The files are split over every core (os.cpu_count() workers, chunks of files).
 

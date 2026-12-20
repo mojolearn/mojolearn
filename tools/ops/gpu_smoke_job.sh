@@ -13,7 +13,7 @@
 #       --env GS_WHEEL_DIR=/root/pc-in/<sha12>/nvidia tools/ops/gpu_smoke_job.sh
 # GS_WHEEL_DIR holds exactly the build's two wheels (one mojolearn_core-*.whl, one mojolearn_nvidia-*.whl), as
 # `tools/ops/measure_candidate.py stage nvidia` leaves them; the lane tree must be the build's commit (the tests and
-# the harness provenance come from it): `tools/release.py candidate` prints the stage, sync and submit lines.
+# the harness provenance come from it): `pixi run release candidate` prints the stage, sync and submit lines.
 # Optional: GS_GPU_MB_PER_WORKER (device MB a worker; default the smoke's GPU_MEM_PER_WORKER_MB), GS_STEPS (the
 # smoke's STEPS), GS_MEMORY_FROM (an earlier GPU smoke's results dir: plan each pool from its measured seconds and RSS),
 # GS_NUMERIC_MODE (identical, the default, or fast: the smoke's SMOKE_NUMERIC_MODE, every unit's MOJOLEARN_NUMERIC_MODE;

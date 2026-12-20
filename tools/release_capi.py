@@ -38,7 +38,7 @@ tools/release_tool/, one module a subject, each with its own note:
     driver.py        the Release object, the order of the steps, the preflight, the command line
 A change to one module moves no other step's carry key: the keys hash the files a step's job reads on its machine
 (base.py COLUMN_RUNNER, SMOKE_RUNNER, FAST_RUNNER, MAC_SMOKE_RUNNER), never this tool. `import release_capi` gives every
-name of the package (tools/release.py, tools/release_rehearsal.py and the tests read it so).
+name of the package (tools/release_rehearsal.py and the tests read it so).
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
 `mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,

@@ -1932,7 +1932,7 @@ def scope_build_defines(repo, script, args, environ):
     the variable unset: the same argv and environment as the build without the defines, so the binding
     cache serves it the same bytes, and only the bindings that can read a define compile again.
 
-    CANDIDATE B SETS (lane candidate-build, 2026-11-09; tools/release.py candidate --defines): a define A/B
+    CANDIDATE B SETS (lane candidate-build, 2026-11-09; pixi run release candidate --defines): a define A/B
     is one candidate build of the same commit with MOJOLEARN_BUILD_DEFINES set. Unscoped, every build
     script reads the variable (bindings/build_defines.sh), so every binding's key moved and the whole set
     recompiled for a define that a handful of closures read. A define no file of the closure names cannot
