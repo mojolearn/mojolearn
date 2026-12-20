@@ -136,6 +136,7 @@ from mixture.mixture_native_api import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
+from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
@@ -162,6 +163,10 @@ comptime MIXTURE_SAMPLE = MEMBER_BLOCK_FAMILY + 6
 # bic / aic word of the same entry call (module docstring), one schema method each.
 comptime MIXTURE_BIC = MEMBER_BLOCK_FAMILY + 7
 comptime MIXTURE_AIC = MEMBER_BLOCK_FAMILY + 8
+# w520-s2 (scikit-learn's precisions_): an export block by name only (never by index nor imported), the precision
+# matrices made from the precision Cholesky factors (FAMILY + 3, either route) per covariance_type at each read
+# (core/mixture_precisions.mojo `mixture_precisions`), in the factors' shape.
+comptime MIXTURE_PRECISIONS = MEMBER_BLOCK_FAMILY + 9
 # THE SCHEMA FORM's scalar words (module docstring); its starts' headers at 9, 12, 15.
 comptime _SCHEMA_WORDS = 18
 comptime _START_AT = 9
@@ -202,6 +207,7 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
     var starts: List[Float32]    # weights_init, means_init, precisions_init (the given ones) end to end
     var start_shape: List[Int]   # per start [given, rows, cols]
     var inner: Int               # the option route's fitted x_cluster kind-5 state (0: none)
+    var precisions_full: List[Float32]  # w520-s2: precisions_ (MIXTURE_PRECISIONS), made per read
 
     def __init__(out self):
         self.components = 0
@@ -228,6 +234,7 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
         self.starts = List[Float32]()
         self.start_shape = List[Int]()
         self.inner = 0
+        self.precisions_full = List[Float32]()
 
     def clear(mut self):
         self.fitted = False
@@ -246,7 +253,8 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 (lane P3-M-MIX): the slot gained the schema form's fields (core/shared_slot.mojo: the name's V<n> and the
 # version move together on any field change of the slot).
-comptime _STORE = MemberStore[MixtureMemberSlot, "MojolearnMixtureMemberStoreV4", 4, "GaussianMixture", _CHUNK, _INDEX_SPAN]
+# V5 (w520-s2): the slot's `precisions_full` (precisions_).
+comptime _STORE = MemberStore[MixtureMemberSlot, "MojolearnMixtureMemberStoreV5", 5, "GaussianMixture", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[MixtureMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -969,6 +977,17 @@ def _export(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this GaussianMixture member is not fitted yet")
     var block = call[].block
+    if block == MIXTURE_PRECISIONS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: precisions_ from the factor view of this route (the block precisions_cholesky_ reads)
+        call[].block = MEMBER_BLOCK_FAMILY + 3
+        _export(slot, call)
+        var factors = call[].dst
+        mixture_precisions(factors.data, factors.rows * factors.cols, slot[].components, slot[].features,
+                           slot[].covariance_code, slot[].precisions_full)
+        call[].dst = MemberMatrix(Int(slot[].precisions_full.unsafe_ptr()), factors.rows, factors.cols)
+        call[].block = MIXTURE_PRECISIONS
+        call[].out_cols = _BLOCKS
+        return
     if slot[].ext and (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         _ext_walk_export(slot, call)  # THE OPTION ROUTE's SAVE walk: its kind-5 state's (lane SFIX-RESTORE)
         return
