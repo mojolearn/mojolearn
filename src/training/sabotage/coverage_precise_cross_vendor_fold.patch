@@ -12,4 +12,4 @@ diff --git a/training/cross_vendor_fn_entry.mojo b/training/cross_vendor_fn_entr
 +        _ = ordered_fold_f32_device_run(total, table, shards, n - 1)  # SABOTAGE (coverage-precise-bindings-cross_vendor_fold): every added shard's last element is left out of the fold
  
  
- def _fold(a: _IntP, q: _IntP, pair: Bool) raises -> Int:
+ def _fold(a: _IntP, q: _IntP) raises -> Int:

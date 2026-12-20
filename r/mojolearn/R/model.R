@@ -2570,7 +2570,7 @@ print.mojolearn_model <- function(x, ...) {
 
 # ---- float32 and float16 values (lane w22-r) ------------------------------------------------------------------
 # R has no float32 or float16 vector, so a function that takes float32 (or float16) only and refuses float64 by design
-# (the exact-bits cross_vendor.ordered_fold / fold_pair, parallel_training.ordered_sum_gradients, the lowbit pack
+# (the exact-bits cross_vendor.ordered_fold, parallel_training.ordered_sum_gradients, the lowbit pack
 # family's float32 weights, models_safetensors$widen_f16's half bits) could not be called from R. A value of class
 # c("mojolearn_float32" | "mojolearn_float16", "mojolearn_float") is the elements' IEEE bytes, little-endian, in R's
 # column-major order, as a raw vector; its extents (rank 2 and above) in attr "ml_dim"; a rank-0 array keeps

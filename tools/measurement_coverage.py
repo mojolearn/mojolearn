@@ -223,8 +223,6 @@ API_NOT_MEASURED = (
     ("mojolearn.adapters.single_cell.*", "the single-cell front-ends' plan and name lookups (which step, which slots, "
                                          "name positions): call planning, no numeric work to race"),
     # lane verify-in-core round 3
-    ("mojolearn.cross_vendor.trainer_state_hash", "the cross-vendor evidence's digest of a trainer's state (a SHA-256 "
-                                                  "over its blocks): identity tooling, no product compute to time"),
     ("mojolearn.models.safetensors.widen_f16", "the safetensors loader's float16 -> float32 widening of one tensor, "
                                               "timed inside every safetensors model load lane; alone it is a copy "
                                               "with no library opponent (numpy astype is not a race)"),
@@ -260,8 +258,6 @@ API_NOT_MEASURED = (
                                             "compute (the cross-conformal lanes time the fits that use it)"),
     ("mojolearn.cross_vendor.ordered_fold", "the cross-vendor multi-device training's gradient fold over shard "
                                             "buffers: multi-GPU, excluded from the single-GPU board (COVERAGE.md)"),
-    ("mojolearn.cross_vendor.fold_pair", "the cross-vendor multi-device training's two-buffer fold: multi-GPU, "
-                                         "excluded from the single-GPU board (COVERAGE.md)"),
     ("mojolearn.cross_vendor.state_hash", "a SHA-256 step witness the cross-vendor workers compare; a digest, not a "
                                           "race"),
     ("mojolearn.Worker", "one device's part of the cross-vendor multi-device training (connects to a Coordinator): "

@@ -1925,7 +1925,7 @@ RUNTIME_DOCS = [
     ("as_float32", "Float32 and float16 values",
      "R holds numbers as doubles. as_float32() and as_float16() make a value whose elements are float32 (or float16) "
      "numbers, rounded to nearest even, for the functions that take only that type (cross_vendor$ordered_fold, "
-     "cross_vendor$fold_pair, models_safetensors$widen_f16, ...); a float32 or float16 result of a call given such "
+     "models_safetensors$widen_f16, ...); a float32 or float16 result of a call given such "
      "a value comes back as one too. as.numeric() gives the doubles back exactly; [, length() and dim() work as for "
      "a numeric vector or array.",
      [("as_float32", None, "x"), ("as_float16", None, "x"), ("print", "mojolearn_float", "x, ..."),
