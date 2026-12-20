@@ -225,8 +225,9 @@ class Publication:
         the first channel: the tail on GitHub (--tail, tail.py) or the PyPI upload from this Mac."""
         if target == "testpypi":
             return self.publish_upload("testpypi")
-        # THE RECORDS COMMIT (channels.records_commit), once, right after the seal: the R and Julia packages' records
-        # of the sealed archives on one commit, which the tags will be put on
+        # THE RECORDS COMMIT (channels.records_commit), once, right after the seal: the Julia package's record
+        # of the sealed archives on one commit, which the tags will be put on (the R package has none: it reads each
+        # release's manifest, release_manifest below)
         self.records_commit()
         line = self.readiness_gate()
         if "pypi" in (self.state.get("held") or {}):
@@ -570,8 +571,8 @@ class Publication:
             # (lane w506) THE RECORDS COMMIT (channels.records_commit) IS NOT UNDER THE EVIDENCE COMMIT. It is a commit
             # beside the verified source, a child of the checks commit, and the tags below go on it; the evidence
             # commit stays a child of the checks commit and is what main moves to. So main, and the next release's
-            # source, never hold one release's archive addresses: the R and Julia packages in the tree stay as the
-            # source wrote them, and each release's records live under its own tag
+            # source, never hold one release's archive addresses: the Julia package in the tree stays as the
+            # source wrote it, and each release's record lives under its own tag
         try:
             manifest = ES.write_set(self.evidence_context(), self.repo)
         except ES.EvidenceError as e:
@@ -603,8 +604,8 @@ class Publication:
         # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
         # or neither (never the release's tag without the module's)
         # (lane w506) ON THE RECORDS COMMIT when there is one (channels.release_ref_commit): the frozen commit plus only
-        # the R and Julia records of the sealed archives, so the tag carries them for R-universe, the Julia
-        # Registrator and the CRAN tarball; the Go module's directory is the same bytes on both commits
+        # Julia's record of the sealed archives, so the tag carries it for the Julia Registrator (and is the ref the
+        # R jobs build from when the R package changed); the Go module's directory is the same bytes on both commits
         go_tag = go_module_tag(self.version)
         target = self.release_ref_commit()
         for t in ("v" + self.version, go_tag):
