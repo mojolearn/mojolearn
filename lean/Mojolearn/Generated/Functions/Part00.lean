@@ -303,11 +303,15 @@ def check (estimator : Arg) (X : NDArray) (method : Arg := .unset) (fit : Array 
 def recipe (model : Arg) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (data : Arg := .unset) (fitParams : Arg := .unset) (XTest : Option NDArray := Option.none) (method : Arg := .unset) (predictOn : Arg := .unset) (score : Arg := .unset) (digest : Arg := .unset) (parameters : Arg := .unset) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 67 "recipe" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "X" X) "y" y) "X_test" XTest) (Runtime.given #[("model", model), ("data", data), ("fit_params", fitParams), ("method", method), ("predict_on", predictOn), ("score", score), ("digest", digest), ("parameters", parameters), ("path", path)] kwargs)
 
-/-- Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code. Python's `verify_check_model`; returns its output. -/
-def verifyCheckModel (path : Arg) (inputs : Arg := .unset) (method : Arg := .unset) (estimator : Arg := .unset) (library : Arg := .unset) (sha256 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 68 "verify_check_model" (#[]) (Runtime.given #[("path", path), ("inputs", inputs), ("method", method), ("estimator", estimator), ("library", library), ("sha256", sha256)] kwargs)
-
 end Mojolearn
+
+namespace Mojolearn.Verification
+
+/-- Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code. Python's `verification.check_model`; returns its output. -/
+def checkModel (path : Arg) (inputs : Arg := .unset) (method : Arg := .unset) (estimator : Arg := .unset) (library : Arg := .unset) (sha256 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 68 "verification.check_model" (#[]) (Runtime.given #[("path", path), ("inputs", inputs), ("method", method), ("estimator", estimator), ("library", library), ("sha256", sha256)] kwargs)
+
+end Mojolearn.Verification
 
 namespace Mojolearn.Chem
 

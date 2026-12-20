@@ -1909,7 +1909,7 @@ _F_recipe = _Function('recipe', {}, json_outputs=('value',), json_text=('data', 
 _FD_F_recipe = (None, None, 'predict', None, False, True, False, None)
 
 
-def recipe(model, X=None, y=None, *, data=_FD_F_recipe[0], fit_params=_FD_F_recipe[1], X_test=None, method=_FD_F_recipe[2], predict_on=_FD_F_recipe[3], score=_FD_F_recipe[4], digest=_FD_F_recipe[5], parameters=_FD_F_recipe[6], path=_FD_F_recipe[7]):
+def _top__recipe(model, X=None, y=None, *, data=_FD_F_recipe[0], fit_params=_FD_F_recipe[1], X_test=None, method=_FD_F_recipe[2], predict_on=_FD_F_recipe[3], score=_FD_F_recipe[4], digest=_FD_F_recipe[5], parameters=_FD_F_recipe[6], path=_FD_F_recipe[7]):
     """Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for
     bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a
     built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare
@@ -1947,11 +1947,14 @@ def recipe(model, X=None, y=None, *, data=_FD_F_recipe[0], fit_params=_FD_F_reci
     """
     return _function_call(_F_recipe, (('X', X), ('y', y), ('X_test', X_test)), (('model', model, _REQUIRED), ('data', data, _FD_F_recipe[0]), ('fit_params', fit_params, _FD_F_recipe[1]), ('method', method, _FD_F_recipe[2]), ('predict_on', predict_on, _FD_F_recipe[3]), ('score', score, _FD_F_recipe[4]), ('digest', digest, _FD_F_recipe[5]), ('parameters', parameters, _FD_F_recipe[6]), ('path', path, _FD_F_recipe[7])))
 
-_F_verify_check_model = _Function('verify_check_model', {}, json_outputs=('value',))
-_FD_F_verify_check_model = (None, None, None, None, None)
+
+_top__recipe.__name__ = _top__recipe.__qualname__ = 'recipe'
+
+_F_verification_check_model = _Function('verification.check_model', {}, json_outputs=('value',))
+_FD_F_verification_check_model = (None, None, None, None, None)
 
 
-def verify_check_model(path, *, inputs=_FD_F_verify_check_model[0], method=_FD_F_verify_check_model[1], estimator=_FD_F_verify_check_model[2], library=_FD_F_verify_check_model[3], sha256=_FD_F_verify_check_model[4]):
+def check_model(path, *, inputs=_FD_F_verification_check_model[0], method=_FD_F_verification_check_model[1], estimator=_FD_F_verification_check_model[2], library=_FD_F_verification_check_model[3], sha256=_FD_F_verification_check_model[4]):
     """Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file
     had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED
     and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file:
@@ -1982,7 +1985,7 @@ def verify_check_model(path, *, inputs=_FD_F_verify_check_model[0], method=_FD_F
     -------
     its output
     """
-    return _function_call(_F_verify_check_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verify_check_model[0]), ('method', method, _FD_F_verify_check_model[1]), ('estimator', estimator, _FD_F_verify_check_model[2]), ('library', library, _FD_F_verify_check_model[3]), ('sha256', sha256, _FD_F_verify_check_model[4])))
+    return _function_call(_F_verification_check_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verification_check_model[0]), ('method', method, _FD_F_verification_check_model[1]), ('estimator', estimator, _FD_F_verification_check_model[2]), ('library', library, _FD_F_verification_check_model[3]), ('sha256', sha256, _FD_F_verification_check_model[4])))
 
 _F_chem_read_smiles = _Function('chem.read_smiles', {}, result_object=True, python_result='namespace')
 
@@ -2385,6 +2388,77 @@ def adaptive_conformal_interval(y_true, y_pred, *, confidence_level=_FD_F_confor
     a tuple of its outputs (y_pred_intervals, alpha); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_conformal_adaptive_conformal_interval, (('y_true', y_true), ('y_pred', y_pred)), (('confidence_level', confidence_level, _FD_F_conformal_adaptive_conformal_interval[0]), ('gamma', gamma, _FD_F_conformal_adaptive_conformal_interval[1]), ('window', window, _FD_F_conformal_adaptive_conformal_interval[2]), ('device', device, _FD_F_conformal_adaptive_conformal_interval[3])))
+
+_F_conformance_export = _Function('conformance_export', {}, json_outputs=('value',))
+_FD_F_conformance_export = (None, False)
+
+
+def conformance_export(out, *, from_card=_FD_F_conformance_export[0], force=_FD_F_conformance_export[1]):
+    """Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and
+    this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself
+    against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+
+    Parameters
+    ----------
+    out : str
+        The bundle directory to create.
+    from_card : str or None, default=None
+        Assemble from this evidence document instead of running the lanes.
+    force : bool, default=False
+        Write into a non-empty directory.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformance_export, (), (('out', out, _REQUIRED), ('from_card', from_card, _FD_F_conformance_export[0]), ('force', force, _FD_F_conformance_export[1])))
+
+_F_conformance_validate = _Function('conformance_validate', {}, json_outputs=('value',))
+_FD_F_conformance_validate = (None,)
+
+
+def conformance_validate(bundle, *, report=_FD_F_conformance_validate[0]):
+    """Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated
+    hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch
+    or a report without provenance is refused before any digest is compared).
+
+    Parameters
+    ----------
+    bundle : str
+        The bundle directory.
+    report : str or None, default=None
+        An external implementation's report to grade.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformance_validate, (), (('bundle', bundle, _REQUIRED), ('report', report, _FD_F_conformance_validate[0])))
+
+_F_conformance_diff = _Function('conformance_diff', {}, json_outputs=('value',))
+_FD_F_conformance_diff = (None, False, False)
+
+
+def conformance_diff(bundle, *, report=_FD_F_conformance_diff[0], self_check=_FD_F_conformance_diff[1], all_lanes=_FD_F_conformance_diff[2]):
+    """Localize the first divergence between a conformance bundle and an implementation's report (or, with self,
+    between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+
+    Parameters
+    ----------
+    bundle : str
+        The bundle directory.
+    report : str or None, default=None
+        The implementation's report.
+    self_check : bool, default=False
+        Diff the bundle's run digests against its references (the corruption witness).
+    all_lanes : bool, default=False
+        List every divergent lane, not only the first.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformance_diff, (), (('bundle', bundle, _REQUIRED), ('report', report, _FD_F_conformance_diff[0]), ('self_check', self_check, _FD_F_conformance_diff[1]), ('all_lanes', all_lanes, _FD_F_conformance_diff[2])))
 
 _F_covariance_empirical_covariance = _Function('covariance.empirical_covariance', {})
 _FD_F_covariance_empirical_covariance = (False,)
@@ -2799,6 +2873,57 @@ def johnson_lindenstrauss_min_dim(n_samples, *, eps=_FD_F_johnson_lindenstrauss_
     its output
     """
     return _function_call(_F_johnson_lindenstrauss_min_dim, (), (('n_samples', n_samples, _REQUIRED), ('eps', eps, _FD_F_johnson_lindenstrauss_min_dim[0])))
+
+_F_diagnostics_activity_begin = _Function('diagnostics.activity_begin', {}, json_outputs=('value',))
+
+
+def activity_begin():
+    """Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the
+    host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what
+    each side ran.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_diagnostics_activity_begin, (), ())
+
+_F_diagnostics_activity_end = _Function('diagnostics.activity_end', {}, json_outputs=('value',))
+
+
+def activity_end():
+    """Stop this library's activity record and return what it counted since activity_begin: the format word, the
+    launch, upload, download and host-task counts and the names of the kernels and host routines with their counts,
+    as a JSON object.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_diagnostics_activity_end, (), ())
+
+_F_diagnostics_mode_policy_mask = _Function('diagnostics.mode_policy_mask', {}, json_outputs=('value',))
+
+
+def mode_policy_mask():
+    """The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i
+    of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix
+    units, 5 waits, 6 tile shape). 0 for every identical library.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_diagnostics_mode_policy_mask, (), ())
 
 _F_ensemble_catboost_auto_learning_rate = _Function('ensemble.catboost_auto_learning_rate', {}, forms={'learning_rate': {'result_word': 'has_rate'}})
 _FD_F_ensemble_catboost_auto_learning_rate = (None,)
@@ -8747,11 +8872,11 @@ def _top__cross_val_score(estimator, X, y, *, cv=_FD_F_cross_val_score[0], scori
 
 _top__cross_val_score.__name__ = _top__cross_val_score.__qualname__ = 'cross_val_score'
 
-_F_verify_model = _Function('verify_model', {}, json_outputs=('value',))
-_FD_F_verify_model = (None, None, None, None, False)
+_F_verification_model = _Function('verification.model', {}, json_outputs=('value',))
+_FD_F_verification_model = (None, None, None, None, False)
 
 
-def verify_model(path, *, inputs=_FD_F_verify_model[0], expect=_FD_F_verify_model[1], numeric_mode=_FD_F_verify_model[2], device=_FD_F_verify_model[3], no_sidecar=_FD_F_verify_model[4]):
+def model(path, *, inputs=_FD_F_verification_model[0], expect=_FD_F_verification_model[1], numeric_mode=_FD_F_verification_model[2], device=_FD_F_verification_model[3], no_sidecar=_FD_F_verification_model[4]):
     """Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device
     and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash,
     and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs,
@@ -8780,7 +8905,7 @@ def verify_model(path, *, inputs=_FD_F_verify_model[0], expect=_FD_F_verify_mode
     -------
     its output
     """
-    return _function_call(_F_verify_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verify_model[0]), ('expect', expect, _FD_F_verify_model[1]), ('numeric_mode', numeric_mode, _FD_F_verify_model[2]), ('device', device, _FD_F_verify_model[3]), ('no_sidecar', no_sidecar, _FD_F_verify_model[4])))
+    return _function_call(_F_verification_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verification_model[0]), ('expect', expect, _FD_F_verification_model[1]), ('numeric_mode', numeric_mode, _FD_F_verification_model[2]), ('device', device, _FD_F_verification_model[3]), ('no_sidecar', no_sidecar, _FD_F_verification_model[4])))
 
 _F_neuralops_gcn_conv = _Function('neuralops.gcn_conv', {})
 _FD_F_neuralops_gcn_conv = (False, True, True, None)
@@ -12105,11 +12230,11 @@ def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], referenc
     _kw_state = _class_for('LogisticRegression')(**kwds) if kwds else None
     return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8]), ('estimator', _kw_state, None)))
 
-_F_verify_recipe = _Function('verify_recipe', {}, json_outputs=('value',))
-_FD_F_verify_recipe = (None, None, False, None, None, False)
+_F_verification_recipe = _Function('verification.recipe', {}, json_outputs=('value',))
+_FD_F_verification_recipe = (None, None, False, None, None, False)
 
 
-def verify_recipe(recipe, *, against=_FD_F_verify_recipe[0], record_out=_FD_F_verify_recipe[1], tamper_test=_FD_F_verify_recipe[2], save=_FD_F_verify_recipe[3], library=_FD_F_verify_recipe[4], result_only=_FD_F_verify_recipe[5]):
+def verification__recipe(recipe, *, against=_FD_F_verification_recipe[0], record_out=_FD_F_verification_recipe[1], tamper_test=_FD_F_verification_recipe[2], save=_FD_F_verification_recipe[3], library=_FD_F_verification_recipe[4], result_only=_FD_F_verification_recipe[5]):
     """Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a
     Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as
     NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted
@@ -12144,7 +12269,10 @@ def verify_recipe(recipe, *, against=_FD_F_verify_recipe[0], record_out=_FD_F_ve
     -------
     its output
     """
-    return _function_call(_F_verify_recipe, (), (('recipe', recipe, _REQUIRED), ('against', against, _FD_F_verify_recipe[0]), ('record_out', record_out, _FD_F_verify_recipe[1]), ('tamper_test', tamper_test, _FD_F_verify_recipe[2]), ('save', save, _FD_F_verify_recipe[3]), ('library', library, _FD_F_verify_recipe[4]), ('result_only', result_only, _FD_F_verify_recipe[5])))
+    return _function_call(_F_verification_recipe, (), (('recipe', recipe, _REQUIRED), ('against', against, _FD_F_verification_recipe[0]), ('record_out', record_out, _FD_F_verification_recipe[1]), ('tamper_test', tamper_test, _FD_F_verification_recipe[2]), ('save', save, _FD_F_verification_recipe[3]), ('library', library, _FD_F_verification_recipe[4]), ('result_only', result_only, _FD_F_verification_recipe[5])))
+
+
+verification__recipe.__name__ = verification__recipe.__qualname__ = 'recipe'
 
 _F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}})
 _FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None)
@@ -12539,40 +12667,6 @@ def set_numeric_mode(mode):
     """
     return _function_call(_F_set_numeric_mode, (), (('mode', mode, _REQUIRED),))
 
-_F_activity_begin = _Function('activity_begin', {}, json_outputs=('value',))
-
-
-def activity_begin():
-    """Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the
-    host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what
-    each side ran.
-
-    Parameters
-    ----------
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_activity_begin, (), ())
-
-_F_activity_end = _Function('activity_end', {}, json_outputs=('value',))
-
-
-def activity_end():
-    """Stop this library's activity record and return what it counted since activity_begin: the format word, the
-    launch, upload, download and host-task counts and the names of the kernels and host routines with their counts,
-    as a JSON object.
-
-    Parameters
-    ----------
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_activity_end, (), ())
-
 _F_check_verdict = _Function('check_verdict', {}, json_outputs=('value',), lists={'gpu': 'list', 'cpu': 'list'})
 
 
@@ -12592,23 +12686,6 @@ def check_verdict(gpu=None, cpu=None):
     its output
     """
     return _function_call(_F_check_verdict, (('gpu', gpu), ('cpu', cpu)), ())
-
-_F_mode_policy_mask = _Function('mode_policy_mask', {}, json_outputs=('value',))
-
-
-def mode_policy_mask():
-    """The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i
-    of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix
-    units, 5 waits, 6 tile shape). 0 for every identical library.
-
-    Parameters
-    ----------
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_mode_policy_mask, (), ())
 
 _F_cite = _Function('cite', {}, json_outputs=('value',))
 
@@ -14969,11 +15046,11 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
     """
     return _function_call(_F_select_d, (('y', y),), (('D', D, _FD_F_select_d[0]), ('s', s, _FD_F_select_d[1]), ('d_max', d_max, _FD_F_select_d[2]), ('pval_threshold', pval_threshold, _FD_F_select_d[3]), ('device', device, _FD_F_select_d[4])))
 
-_F_verify_lanes = _Function('verify_lanes', {}, json_outputs=('value',))
-_FD_F_verify_lanes = (None, None, False, 1, False, False, None, False, None)
+_F_verification_lanes = _Function('verification.lanes', {}, json_outputs=('value',))
+_FD_F_verification_lanes = (None, None, False, 1, False, False, None, False, None)
 
 
-def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], quick=_FD_F_verify_lanes[2], repeats=_FD_F_verify_lanes[3], tamper=_FD_F_verify_lanes[4], smoke=_FD_F_verify_lanes[5], out=_FD_F_verify_lanes[6], as_json=_FD_F_verify_lanes[7], units=_FD_F_verify_lanes[8]):
+def lanes(*, lanes=_FD_F_verification_lanes[0], profile=_FD_F_verification_lanes[1], quick=_FD_F_verification_lanes[2], repeats=_FD_F_verification_lanes[3], tamper=_FD_F_verification_lanes[4], smoke=_FD_F_verification_lanes[5], out=_FD_F_verification_lanes[6], as_json=_FD_F_verification_lanes[7], units=_FD_F_verification_lanes[8]):
     """Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with
     quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between
     runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must
@@ -15009,13 +15086,13 @@ def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], 
     -------
     its output
     """
-    return _function_call(_F_verify_lanes, (), (('lanes', lanes, _FD_F_verify_lanes[0]), ('profile', profile, _FD_F_verify_lanes[1]), ('quick', quick, _FD_F_verify_lanes[2]), ('repeats', repeats, _FD_F_verify_lanes[3]), ('tamper', tamper, _FD_F_verify_lanes[4]), ('smoke', smoke, _FD_F_verify_lanes[5]), ('out', out, _FD_F_verify_lanes[6]), ('as_json', as_json, _FD_F_verify_lanes[7]), ('units', units, _FD_F_verify_lanes[8])))
+    return _function_call(_F_verification_lanes, (), (('lanes', lanes, _FD_F_verification_lanes[0]), ('profile', profile, _FD_F_verification_lanes[1]), ('quick', quick, _FD_F_verification_lanes[2]), ('repeats', repeats, _FD_F_verification_lanes[3]), ('tamper', tamper, _FD_F_verification_lanes[4]), ('smoke', smoke, _FD_F_verification_lanes[5]), ('out', out, _FD_F_verification_lanes[6]), ('as_json', as_json, _FD_F_verification_lanes[7]), ('units', units, _FD_F_verification_lanes[8])))
 
-_F_verify_tamper_test = _Function('verify_tamper_test', {}, json_outputs=('value',))
-_FD_F_verify_tamper_test = (None, False)
+_F_verification_tamper_test = _Function('verification.tamper_test', {}, json_outputs=('value',))
+_FD_F_verification_tamper_test = (None, False)
 
 
-def verify_tamper_test(*, lanes=_FD_F_verify_tamper_test[0], as_json=_FD_F_verify_tamper_test[1]):
+def tamper_test(*, lanes=_FD_F_verification_tamper_test[0], as_json=_FD_F_verification_tamper_test[1]):
     """Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its
     first input word moved one unit in its last place; passes only if the first run matches its reference (or gives
     its digest while the reference is owed) and the second differs.
@@ -15031,13 +15108,13 @@ def verify_tamper_test(*, lanes=_FD_F_verify_tamper_test[0], as_json=_FD_F_verif
     -------
     its output
     """
-    return _function_call(_F_verify_tamper_test, (), (('lanes', lanes, _FD_F_verify_tamper_test[0]), ('as_json', as_json, _FD_F_verify_tamper_test[1])))
+    return _function_call(_F_verification_tamper_test, (), (('lanes', lanes, _FD_F_verification_tamper_test[0]), ('as_json', as_json, _FD_F_verification_tamper_test[1])))
 
-_F_verify_cross_check = _Function('verify_cross_check', {}, json_outputs=('value',))
-_FD_F_verify_cross_check = ('default', None, None, False)
+_F_verification_cross_check = _Function('verification.cross_check', {}, json_outputs=('value',))
+_FD_F_verification_cross_check = ('default', None, None, False)
 
 
-def verify_cross_check(scope=_FD_F_verify_cross_check[0], *, lanes=_FD_F_verify_cross_check[1], library=_FD_F_verify_cross_check[2], as_json=_FD_F_verify_cross_check[3]):
+def cross_check(scope=_FD_F_verification_cross_check[0], *, lanes=_FD_F_verification_cross_check[1], library=_FD_F_verification_cross_check[2], as_json=_FD_F_verification_cross_check[3]):
     """Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every
     lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else
     libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library
@@ -15058,13 +15135,13 @@ def verify_cross_check(scope=_FD_F_verify_cross_check[0], *, lanes=_FD_F_verify_
     -------
     its output
     """
-    return _function_call(_F_verify_cross_check, (), (('scope', scope, _FD_F_verify_cross_check[0]), ('lanes', lanes, _FD_F_verify_cross_check[1]), ('library', library, _FD_F_verify_cross_check[2]), ('as_json', as_json, _FD_F_verify_cross_check[3])))
+    return _function_call(_F_verification_cross_check, (), (('scope', scope, _FD_F_verification_cross_check[0]), ('lanes', lanes, _FD_F_verification_cross_check[1]), ('library', library, _FD_F_verification_cross_check[2]), ('as_json', as_json, _FD_F_verification_cross_check[3])))
 
-_F_verify_compare = _Function('verify_compare', {}, json_outputs=('value',))
-_FD_F_verify_compare = (None, None, None, None, False)
+_F_verification_compare = _Function('verification.compare', {}, json_outputs=('value',))
+_FD_F_verification_compare = (None, None, None, None, False)
 
 
-def verify_compare(a, b, *, commitment_a=_FD_F_verify_compare[0], commitment_b=_FD_F_verify_compare[1], challenge_commitment_a=_FD_F_verify_compare[2], challenge_commitment_b=_FD_F_verify_compare[3], as_json=_FD_F_verify_compare[4]):
+def compare(a, b, *, commitment_a=_FD_F_verification_compare[0], commitment_b=_FD_F_verification_compare[1], challenge_commitment_a=_FD_F_verification_compare[2], challenge_commitment_b=_FD_F_verification_compare[3], as_json=_FD_F_verification_compare[4]):
     """Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable
     (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each
     published commitment and challenge line checked against its document (without them the result is labelled
@@ -15091,12 +15168,12 @@ def verify_compare(a, b, *, commitment_a=_FD_F_verify_compare[0], commitment_b=_
     -------
     its output
     """
-    return _function_call(_F_verify_compare, (), (('a', a, _REQUIRED), ('b', b, _REQUIRED), ('commitment_a', commitment_a, _FD_F_verify_compare[0]), ('commitment_b', commitment_b, _FD_F_verify_compare[1]), ('challenge_commitment_a', challenge_commitment_a, _FD_F_verify_compare[2]), ('challenge_commitment_b', challenge_commitment_b, _FD_F_verify_compare[3]), ('as_json', as_json, _FD_F_verify_compare[4])))
+    return _function_call(_F_verification_compare, (), (('a', a, _REQUIRED), ('b', b, _REQUIRED), ('commitment_a', commitment_a, _FD_F_verification_compare[0]), ('commitment_b', commitment_b, _FD_F_verification_compare[1]), ('challenge_commitment_a', challenge_commitment_a, _FD_F_verification_compare[2]), ('challenge_commitment_b', challenge_commitment_b, _FD_F_verification_compare[3]), ('as_json', as_json, _FD_F_verification_compare[4])))
 
-_F_verify_commitment = _Function('verify_commitment', {}, json_outputs=('value',))
+_F_verification_commitment = _Function('verification.commitment', {}, json_outputs=('value',))
 
 
-def verify_commitment(doc):
+def commitment(doc):
     """Commit to your own evidence document before you see the other party's: a random nonce is written into the
     document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written
     beside it (DOC.commitment). Publish that line before the two documents are exchanged.
@@ -15104,18 +15181,18 @@ def verify_commitment(doc):
     Parameters
     ----------
     doc : str
-        Your evidence document (verify_lanes' out).
+        Your evidence document (verification.lanes' out).
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_verify_commitment, (), (('doc', doc, _REQUIRED),))
+    return _function_call(_F_verification_commitment, (), (('doc', doc, _REQUIRED),))
 
-_F_verify_challenge = _Function('verify_challenge', {}, json_outputs=('value',))
+_F_verification_challenge = _Function('verification.challenge', {}, json_outputs=('value',))
 
 
-def verify_challenge(doc, challenge_from_a, challenge_from_b):
+def challenge(doc, challenge_from_a, challenge_from_b):
     """Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted
     order; the document's lanes run again with their first input word moved by a number of units derived from it,
     the answers are appended to the document and a second commitment, over the response, is printed and written
@@ -15134,13 +15211,13 @@ def verify_challenge(doc, challenge_from_a, challenge_from_b):
     -------
     its output
     """
-    return _function_call(_F_verify_challenge, (), (('doc', doc, _REQUIRED), ('challenge_from_a', challenge_from_a, _REQUIRED), ('challenge_from_b', challenge_from_b, _REQUIRED)))
+    return _function_call(_F_verification_challenge, (), (('doc', doc, _REQUIRED), ('challenge_from_a', challenge_from_a, _REQUIRED), ('challenge_from_b', challenge_from_b, _REQUIRED)))
 
-_F_verify_report = _Function('verify_report', {}, json_outputs=('value',))
-_FD_F_verify_report = (False,)
+_F_verification_report = _Function('verification.report', {}, json_outputs=('value',))
+_FD_F_verification_report = (False,)
 
 
-def verify_report(*, as_json=_FD_F_verify_report[0]):
+def report(*, as_json=_FD_F_verification_report[0]):
     """The references this library carries, without running anything: the lanes backed by a recorded reference and the
     lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule
     references are recorded by.
@@ -15154,13 +15231,13 @@ def verify_report(*, as_json=_FD_F_verify_report[0]):
     -------
     its output
     """
-    return _function_call(_F_verify_report, (), (('as_json', as_json, _FD_F_verify_report[0]),))
+    return _function_call(_F_verification_report, (), (('as_json', as_json, _FD_F_verification_report[0]),))
 
-_F_verify_env = _Function('verify_env', {}, json_outputs=('value',))
-_FD_F_verify_env = (False,)
+_F_verification_env = _Function('verification.env', {}, json_outputs=('value',))
+_FD_F_verification_env = (False,)
 
 
-def verify_env(*, as_json=_FD_F_verify_env[0]):
+def env(*, as_json=_FD_F_verification_env[0]):
     """What this library is, without touching a device: its version, numeric mode and how that is established, its
     column and vendor, the schema it serves and its verify table's.
 
@@ -15173,13 +15250,13 @@ def verify_env(*, as_json=_FD_F_verify_env[0]):
     -------
     its output
     """
-    return _function_call(_F_verify_env, (), (('as_json', as_json, _FD_F_verify_env[0]),))
+    return _function_call(_F_verification_env, (), (('as_json', as_json, _FD_F_verification_env[0]),))
 
-_F_verify_check_fixture = _Function('verify_check_fixture', {}, json_outputs=('value',))
-_FD_F_verify_check_fixture = (None, False)
+_F_verification_check_fixture = _Function('verification.check_fixture', {}, json_outputs=('value',))
+_FD_F_verification_check_fixture = (None, False)
 
 
-def verify_check_fixture(*, expect=_FD_F_verify_check_fixture[0], as_json=_FD_F_verify_check_fixture[1]):
+def check_fixture(*, expect=_FD_F_verification_check_fixture[0], as_json=_FD_F_verification_check_fixture[1]):
     """Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and
     one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison
     of digests across machines is known to hash the same inputs.
@@ -15195,12 +15272,12 @@ def verify_check_fixture(*, expect=_FD_F_verify_check_fixture[0], as_json=_FD_F_
     -------
     its output
     """
-    return _function_call(_F_verify_check_fixture, (), (('expect', expect, _FD_F_verify_check_fixture[0]), ('as_json', as_json, _FD_F_verify_check_fixture[1])))
+    return _function_call(_F_verification_check_fixture, (), (('expect', expect, _FD_F_verification_check_fixture[0]), ('as_json', as_json, _FD_F_verification_check_fixture[1])))
 
-_F_verify_install_reference = _Function('verify_install_reference', {}, json_outputs=('value',))
+_F_verification_install_reference = _Function('verification.install_reference', {}, json_outputs=('value',))
 
 
-def verify_install_reference(produced, confirmed, out):
+def install_reference(produced, confirmed, out):
     """Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from
     another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing
     lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references
@@ -15219,13 +15296,13 @@ def verify_install_reference(produced, confirmed, out):
     -------
     its output
     """
-    return _function_call(_F_verify_install_reference, (), (('produced', produced, _REQUIRED), ('confirmed', confirmed, _REQUIRED), ('out', out, _REQUIRED)))
+    return _function_call(_F_verification_install_reference, (), (('produced', produced, _REQUIRED), ('confirmed', confirmed, _REQUIRED), ('out', out, _REQUIRED)))
 
-_F_verify_identity = _Function('verify_identity', {}, json_outputs=('value',))
-_FD_F_verify_identity = (None, None, 1, False, False)
+_F_verification_identity = _Function('verification.identity', {}, json_outputs=('value',))
+_FD_F_verification_identity = (None, None, 1, False, False)
 
 
-def verify_identity(*, lanes=_FD_F_verify_identity[0], keep=_FD_F_verify_identity[1], repeats=_FD_F_verify_identity[2], check=_FD_F_verify_identity[3], as_json=_FD_F_verify_identity[4]):
+def identity(*, lanes=_FD_F_verification_identity[0], keep=_FD_F_verification_identity[1], repeats=_FD_F_verification_identity[2], check=_FD_F_verification_identity[3], as_json=_FD_F_verification_identity[4]):
     """Run identity checks on this machine against the references this library carries: the lanes named (default every
     lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify
     table and its references and runs nothing.
@@ -15247,13 +15324,13 @@ def verify_identity(*, lanes=_FD_F_verify_identity[0], keep=_FD_F_verify_identit
     -------
     its output
     """
-    return _function_call(_F_verify_identity, (), (('lanes', lanes, _FD_F_verify_identity[0]), ('keep', keep, _FD_F_verify_identity[1]), ('repeats', repeats, _FD_F_verify_identity[2]), ('check', check, _FD_F_verify_identity[3]), ('as_json', as_json, _FD_F_verify_identity[4])))
+    return _function_call(_F_verification_identity, (), (('lanes', lanes, _FD_F_verification_identity[0]), ('keep', keep, _FD_F_verification_identity[1]), ('repeats', repeats, _FD_F_verification_identity[2]), ('check', check, _FD_F_verification_identity[3]), ('as_json', as_json, _FD_F_verification_identity[4])))
 
-_F_verify_generation = _Function('verify_generation', {}, json_outputs=('value',))
-_FD_F_verify_generation = (None, None)
+_F_verification_generation = _Function('verification.generation', {}, json_outputs=('value',))
+_FD_F_verification_generation = (None, None)
 
 
-def verify_generation(*, device=_FD_F_verify_generation[0], out, expect=_FD_F_verify_generation[1]):
+def generation(*, device=_FD_F_verification_generation[0], out, expect=_FD_F_verification_generation[1]):
     """Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba,
     Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed
     and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256
@@ -15272,13 +15349,13 @@ def verify_generation(*, device=_FD_F_verify_generation[0], out, expect=_FD_F_ve
     -------
     its output
     """
-    return _function_call(_F_verify_generation, (), (('device', device, _FD_F_verify_generation[0]), ('out', out, _REQUIRED), ('expect', expect, _FD_F_verify_generation[1])))
+    return _function_call(_F_verification_generation, (), (('device', device, _FD_F_verification_generation[0]), ('out', out, _REQUIRED), ('expect', expect, _FD_F_verification_generation[1])))
 
-_F_verify_causal_lm = _Function('verify_causal_lm', {}, json_outputs=('value',))
-_FD_F_verify_causal_lm = (None, None, None, None, None)
+_F_verification_causal_lm = _Function('verification.causal_lm', {}, json_outputs=('value',))
+_FD_F_verification_causal_lm = (None, None, None, None, None)
 
 
-def verify_causal_lm(*, device=_FD_F_verify_causal_lm[0], formats=_FD_F_verify_causal_lm[1], output=_FD_F_verify_causal_lm[2], compare_left=_FD_F_verify_causal_lm[3], compare_right=_FD_F_verify_causal_lm[4]):
+def causal_lm(*, device=_FD_F_verification_causal_lm[0], formats=_FD_F_verification_causal_lm[1], output=_FD_F_verification_causal_lm[2], compare_left=_FD_F_verification_causal_lm[3], compare_right=_FD_F_verification_causal_lm[4]):
     """Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral,
     Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward,
     prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed
@@ -15302,13 +15379,13 @@ def verify_causal_lm(*, device=_FD_F_verify_causal_lm[0], formats=_FD_F_verify_c
     -------
     its output
     """
-    return _function_call(_F_verify_causal_lm, (), (('device', device, _FD_F_verify_causal_lm[0]), ('formats', formats, _FD_F_verify_causal_lm[1]), ('output', output, _FD_F_verify_causal_lm[2]), ('compare_left', compare_left, _FD_F_verify_causal_lm[3]), ('compare_right', compare_right, _FD_F_verify_causal_lm[4])))
+    return _function_call(_F_verification_causal_lm, (), (('device', device, _FD_F_verification_causal_lm[0]), ('formats', formats, _FD_F_verification_causal_lm[1]), ('output', output, _FD_F_verification_causal_lm[2]), ('compare_left', compare_left, _FD_F_verification_causal_lm[3]), ('compare_right', compare_right, _FD_F_verification_causal_lm[4])))
 
-_F_verify_graph = _Function('verify_graph', {}, json_outputs=('value',))
-_FD_F_verify_graph = (None, None, None, False)
+_F_verification_graph = _Function('verification.graph', {}, json_outputs=('value',))
+_FD_F_verification_graph = (None, None, None, False)
 
 
-def verify_graph(*, vendor=_FD_F_verify_graph[0], expect=_FD_F_verify_graph[1], out=_FD_F_verify_graph[2], as_json=_FD_F_verify_graph[3]):
+def graph(*, vendor=_FD_F_verification_graph[0], expect=_FD_F_verification_graph[1], out=_FD_F_verification_graph[2], as_json=_FD_F_verification_graph[3]):
     """Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a
     saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and
     the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by
@@ -15329,13 +15406,13 @@ def verify_graph(*, vendor=_FD_F_verify_graph[0], expect=_FD_F_verify_graph[1], 
     -------
     its output
     """
-    return _function_call(_F_verify_graph, (), (('vendor', vendor, _FD_F_verify_graph[0]), ('expect', expect, _FD_F_verify_graph[1]), ('out', out, _FD_F_verify_graph[2]), ('as_json', as_json, _FD_F_verify_graph[3])))
+    return _function_call(_F_verification_graph, (), (('vendor', vendor, _FD_F_verification_graph[0]), ('expect', expect, _FD_F_verification_graph[1]), ('out', out, _FD_F_verification_graph[2]), ('as_json', as_json, _FD_F_verification_graph[3])))
 
-_F_verify_distributed_program = _Function('verify_distributed_program', {}, json_outputs=('value',))
-_FD_F_verify_distributed_program = (None, None)
+_F_verification_distributed_program = _Function('verification.distributed_program', {}, json_outputs=('value',))
+_FD_F_verification_distributed_program = (None, None)
 
 
-def verify_distributed_program(*, compare=_FD_F_verify_distributed_program[0], output=_FD_F_verify_distributed_program[1]):
+def distributed_program(*, compare=_FD_F_verification_distributed_program[0], output=_FD_F_verification_distributed_program[1]):
     """Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a
     checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram
     lane; the report written to output and compared case by case with another install's (compare).
@@ -15351,13 +15428,13 @@ def verify_distributed_program(*, compare=_FD_F_verify_distributed_program[0], o
     -------
     its output
     """
-    return _function_call(_F_verify_distributed_program, (), (('compare', compare, _FD_F_verify_distributed_program[0]), ('output', output, _FD_F_verify_distributed_program[1])))
+    return _function_call(_F_verification_distributed_program, (), (('compare', compare, _FD_F_verification_distributed_program[0]), ('output', output, _FD_F_verification_distributed_program[1])))
 
-_F_verify_partitioned_program = _Function('verify_partitioned_program', {}, json_outputs=('value',))
-_FD_F_verify_partitioned_program = (None, None)
+_F_verification_partitioned_program = _Function('verification.partitioned_program', {}, json_outputs=('value',))
+_FD_F_verification_partitioned_program = (None, None)
 
 
-def verify_partitioned_program(*, compare=_FD_F_verify_partitioned_program[0], output=_FD_F_verify_partitioned_program[1]):
+def partitioned_program(*, compare=_FD_F_verification_partitioned_program[0], output=_FD_F_verification_partitioned_program[1]):
     """Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic
     tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an
     uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with
@@ -15374,84 +15451,13 @@ def verify_partitioned_program(*, compare=_FD_F_verify_partitioned_program[0], o
     -------
     its output
     """
-    return _function_call(_F_verify_partitioned_program, (), (('compare', compare, _FD_F_verify_partitioned_program[0]), ('output', output, _FD_F_verify_partitioned_program[1])))
+    return _function_call(_F_verification_partitioned_program, (), (('compare', compare, _FD_F_verification_partitioned_program[0]), ('output', output, _FD_F_verification_partitioned_program[1])))
 
-_F_conformance_export = _Function('conformance_export', {}, json_outputs=('value',))
-_FD_F_conformance_export = (None, False)
-
-
-def conformance_export(out, *, from_card=_FD_F_conformance_export[0], force=_FD_F_conformance_export[1]):
-    """Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and
-    this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself
-    against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-
-    Parameters
-    ----------
-    out : str
-        The bundle directory to create.
-    from_card : str or None, default=None
-        Assemble from this evidence document instead of running the lanes.
-    force : bool, default=False
-        Write into a non-empty directory.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_conformance_export, (), (('out', out, _REQUIRED), ('from_card', from_card, _FD_F_conformance_export[0]), ('force', force, _FD_F_conformance_export[1])))
-
-_F_conformance_validate = _Function('conformance_validate', {}, json_outputs=('value',))
-_FD_F_conformance_validate = (None,)
+_F_verification_show_paths = _Function('verification.show_paths', {}, json_outputs=('value',))
+_FD_F_verification_show_paths = (None, None, None, False)
 
 
-def conformance_validate(bundle, *, report=_FD_F_conformance_validate[0]):
-    """Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated
-    hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch
-    or a report without provenance is refused before any digest is compared).
-
-    Parameters
-    ----------
-    bundle : str
-        The bundle directory.
-    report : str or None, default=None
-        An external implementation's report to grade.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_conformance_validate, (), (('bundle', bundle, _REQUIRED), ('report', report, _FD_F_conformance_validate[0])))
-
-_F_conformance_diff = _Function('conformance_diff', {}, json_outputs=('value',))
-_FD_F_conformance_diff = (None, False, False)
-
-
-def conformance_diff(bundle, *, report=_FD_F_conformance_diff[0], self_check=_FD_F_conformance_diff[1], all_lanes=_FD_F_conformance_diff[2]):
-    """Localize the first divergence between a conformance bundle and an implementation's report (or, with self,
-    between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-
-    Parameters
-    ----------
-    bundle : str
-        The bundle directory.
-    report : str or None, default=None
-        The implementation's report.
-    self_check : bool, default=False
-        Diff the bundle's run digests against its references (the corruption witness).
-    all_lanes : bool, default=False
-        List every divergent lane, not only the first.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_conformance_diff, (), (('bundle', bundle, _REQUIRED), ('report', report, _FD_F_conformance_diff[0]), ('self_check', self_check, _FD_F_conformance_diff[1]), ('all_lanes', all_lanes, _FD_F_conformance_diff[2])))
-
-_F_verify_show_paths = _Function('verify_show_paths', {}, json_outputs=('value',))
-_FD_F_verify_show_paths = (None, None, None, False)
-
-
-def verify_show_paths(lanes=_FD_F_verify_show_paths[0], *, out=_FD_F_verify_show_paths[1], from_doc=_FD_F_verify_show_paths[2], as_json=_FD_F_verify_show_paths[3]):
+def show_paths(lanes=_FD_F_verification_show_paths[0], *, out=_FD_F_verification_show_paths[1], from_doc=_FD_F_verification_show_paths[2], as_json=_FD_F_verification_show_paths[3]):
     """Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The
     lanes run one after another with the record on, and the evidence document written to out keeps each lane's
     record; with from_doc, a saved document's records are printed and nothing runs.
@@ -15471,7 +15477,7 @@ def verify_show_paths(lanes=_FD_F_verify_show_paths[0], *, out=_FD_F_verify_show
     -------
     its output
     """
-    return _function_call(_F_verify_show_paths, (), (('lanes', lanes, _FD_F_verify_show_paths[0]), ('out', out, _FD_F_verify_show_paths[1]), ('from_doc', from_doc, _FD_F_verify_show_paths[2]), ('as_json', as_json, _FD_F_verify_show_paths[3])))
+    return _function_call(_F_verification_show_paths, (), (('lanes', lanes, _FD_F_verification_show_paths[0]), ('out', out, _FD_F_verification_show_paths[1]), ('from_doc', from_doc, _FD_F_verification_show_paths[2]), ('as_json', as_json, _FD_F_verification_show_paths[3])))
 
 
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables)
@@ -15563,16 +15569,18 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': recipe, 'verify_check_model': verify_check_model, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'verify_model': verify_model, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'verify_recipe': verify_recipe, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'mode_policy_mask': mode_policy_mask, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify_lanes': verify_lanes, 'verify_tamper_test': verify_tamper_test, 'verify_cross_check': verify_cross_check, 'verify_compare': verify_compare, 'verify_commitment': verify_commitment, 'verify_challenge': verify_challenge, 'verify_report': verify_report, 'verify_env': verify_env, 'verify_check_fixture': verify_check_fixture, 'verify_install_reference': verify_install_reference, 'verify_identity': verify_identity, 'verify_generation': verify_generation, 'verify_causal_lm': verify_causal_lm, 'verify_graph': verify_graph, 'verify_distributed_program': verify_distributed_program, 'verify_partitioned_program': verify_partitioned_program, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'verify_show_paths': verify_show_paths, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult'), 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult'), 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
     'survival': {'to_long_format': to_long_format, 'add_covariate_to_timeline': add_covariate_to_timeline, 'schoenfeld_residuals': schoenfeld_residuals, 'proportional_hazard_test': proportional_hazard_test, 'survival_along_path': survival_along_path, 'concordance_index_time_varying': concordance_index_time_varying, 'cox_elastic_net_path': cox_elastic_net_path},
     'causal': {'compute_propensity_score': causal__compute_propensity_score, 'trim_propensity': causal__trim_propensity, 'overlap_diagnostics': causal__overlap_diagnostics, 'uplift_curve': causal__uplift_curve, 'qini_curve': causal__qini_curve, 'perfect_uplift_curve': causal__perfect_uplift_curve, 'perfect_qini_curve': causal__perfect_qini_curve, 'uplift_auc_score': causal__uplift_auc_score, 'qini_auc_score': causal__qini_auc_score, 'OverlapResult': _record_class('OverlapResult')},
+    'verification': {'check_model': check_model, 'model': model, 'recipe': verification__recipe, 'lanes': lanes, 'tamper_test': tamper_test, 'cross_check': cross_check, 'compare': compare, 'commitment': commitment, 'challenge': challenge, 'report': report, 'env': env, 'check_fixture': check_fixture, 'install_reference': install_reference, 'identity': identity, 'generation': generation, 'causal_lm': causal_lm, 'graph': graph, 'distributed_program': distributed_program, 'partitioned_program': partitioned_program, 'show_paths': show_paths},
     'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
     'conformal': {'split_conformal_interval': split_conformal_interval, 'split_conformal_set': split_conformal_set, 'regression_coverage_score': regression_coverage_score, 'regression_mean_width_score': regression_mean_width_score, 'classification_coverage_score': classification_coverage_score, 'classification_mean_width_score': classification_mean_width_score, 'conformal_folds': conformal_folds, 'cross_conformal_interval': cross_conformal_interval, 'conformalized_quantile_interval': conformalized_quantile_interval, 'adaptive_conformal_interval': adaptive_conformal_interval},
     'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood},
     'cross_vendor': {'ordered_fold': ordered_fold, 'fold_pair': fold_pair, 'state_hash': state_hash, 'trainer_state_hash': trainer_state_hash},
+    'diagnostics': {'activity_begin': activity_begin, 'activity_end': activity_end, 'mode_policy_mask': mode_policy_mask},
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
     'fft': {'fft': fft, 'ifft': ifft, 'rfft': rfft, 'irfft': irfft, 'hfft': hfft, 'ihfft': ihfft, 'fftn': fftn, 'ifftn': ifftn, 'rfftn': rfftn, 'irfftn': irfftn, 'fft2': fft2, 'ifft2': ifft2, 'rfft2': rfft2, 'irfft2': irfft2, 'fftfreq': fftfreq, 'rfftfreq': rfftfreq, 'fftshift': fftshift, 'ifftshift': ifftshift},
     'adapters.h5ad': {'read_h5ad': read_h5ad},
@@ -15619,4 +15627,4 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('SmallByteLanguageModelTrainer', 'parameter_registry', SmallByteLanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verify_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verify_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verify_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_mode_policy_mask, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verify_lanes, _F_verify_tamper_test, _F_verify_cross_check, _F_verify_compare, _F_verify_commitment, _F_verify_challenge, _F_verify_report, _F_verify_env, _F_verify_check_fixture, _F_verify_install_reference, _F_verify_identity, _F_verify_generation, _F_verify_causal_lm, _F_verify_graph, _F_verify_distributed_program, _F_verify_partitioned_program, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_verify_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)

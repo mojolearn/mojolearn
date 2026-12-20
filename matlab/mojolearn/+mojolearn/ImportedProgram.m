@@ -97,8 +97,8 @@ classdef ImportedProgram < mojolearn.Model
         function varargout = save(obj, varargin)
             %SAVE  The Python method save (keywords: path, verify). Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`.
             %   path: The file to write (str, required).
-            %   verify: Also write the verification report <path>.verify.json beside it, for verify_model on another
-            %     machine (bool, default true).
+            %   verify: Also write the verification report <path>.verify.json beside it, for verification.model on
+            %     another machine (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
