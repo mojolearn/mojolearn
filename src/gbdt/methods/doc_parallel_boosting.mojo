@@ -4778,7 +4778,7 @@ def fit_with_test(
         feature_fraction < 1, random_strength, trace.enabled, objective,
         leaf_estimation_method, approx_dim, not device_plan.single(),
         n_estimators, need_estimation, len(tree_ctr) == 1,
-    )
+    ) and detector.rule == 0  # a scikit-learn stopping rule is the host detector's only (lane w520-s4a)
     # `fit_loop_` (lane ab-loop-mode, core/fit_loop_clock.mojo): the trees
     # the model held before the first round, and the clock read once
     # immediately before the first round's first launch (after the seeds,

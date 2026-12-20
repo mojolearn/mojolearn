@@ -57,6 +57,36 @@ from core.soft_f64 import sf64_exp
 comptime OD_NONE = 0
 comptime OD_INC_TO_DEC = 1
 comptime OD_ITER = 2
+#: SCIKIT-LEARN'S TWO EARLY-STOPPING RULES (lane w520-s4a), the stopping rules of the scikit-learn classes
+#: (gbdt/gbdt_schema.mojo `_sk_learner`; not a GradientBoosting od_type: its fit hook checks od_type against
+#: ('None', 'IncToDec', 'Iter') only). The od_pvalue word carries their `tol`, od_wait their `n_iter_no_change`.
+#:   OD_SK_GB   sklearn/ensemble/_gb.py `_fit_stages`: a ring of the last n accepted validation losses, all +inf at
+#:              the start; a loss is accepted when loss + tol is below ANY of them, else the fit stops (the stage that
+#:              stopped it kept).
+#:   OD_SK_HGB  sklearn/ensemble/_hist_gradient_boosting `_should_stop`: once more than n scores (negative losses)
+#:              exist, stop when none of the last n beats the score n + 1 back by more than tol.
+#: The loss is scaled to the reference's own number first (`OD_SK_*` transforms): CatBoost's RMSE metric squared
+#: (2 * HalfSquaredError, the MSE) or squared and halved (HalfSquaredError), Logloss doubled (2 * HalfBinomialLoss,
+#: the deviance), any other loss as it is. The code is rule + OD_SK_STEP * transform.
+comptime OD_SK_GB = 3
+comptime OD_SK_HGB = 4
+comptime OD_SK_STEP = 16
+comptime OD_SK_SAME = 0
+comptime OD_SK_DOUBLE = 1
+comptime OD_SK_SQUARE = 2
+comptime OD_SK_HALF_SQUARE = 3
+
+
+def od_sk_scaled(raw: Float64, transform: Int) -> Float64:
+    """The held-out loss as the scikit-learn rule reads it (`OD_SK_*` transforms). One multiply."""
+    if transform == OD_SK_DOUBLE:
+        return 2.0 * raw
+    if transform == OD_SK_SQUARE:
+        return raw * raw
+    if transform == OD_SK_HALF_SQUARE:
+        return 0.5 * raw * raw
+    return raw
+
 
 #: `TOverfittingDetectorIncToDec`'s four constants (`:160-163`).
 comptime OD_LAMBDA_FORGET = Float64(0.99)
@@ -73,6 +103,17 @@ def od_type_from_name(name: String) raises -> Int:
         return OD_INC_TO_DEC
     if name == "Iter":
         return OD_ITER
+    # the scikit-learn classes' rules (lane w520-s4a; `OD_SK_GB` note): not offered by GradientBoosting's od_type
+    if name == "sklearn_gb":
+        return OD_SK_GB
+    if name == "sklearn_gb_x2":
+        return OD_SK_GB + OD_SK_STEP * OD_SK_DOUBLE
+    if name == "sklearn_gb_sq":
+        return OD_SK_GB + OD_SK_STEP * OD_SK_SQUARE
+    if name == "sklearn_hgb":
+        return OD_SK_HGB
+    if name == "sklearn_hgb_hsq":
+        return OD_SK_HGB + OD_SK_STEP * OD_SK_HALF_SQUARE
     if name == "Wilcoxon":
         raise Error(
             "od_type=Wilcoxon is NOT IMPLEMENTED: it needs"
@@ -98,6 +139,16 @@ def od_type_name(od_type: Int) raises -> String:
         return String("IncToDec")
     if od_type == OD_ITER:
         return String("Iter")
+    if od_type == OD_SK_GB:
+        return String("sklearn_gb")
+    if od_type == OD_SK_GB + OD_SK_STEP * OD_SK_DOUBLE:
+        return String("sklearn_gb_x2")
+    if od_type == OD_SK_GB + OD_SK_STEP * OD_SK_SQUARE:
+        return String("sklearn_gb_sq")
+    if od_type == OD_SK_HGB:
+        return String("sklearn_hgb")
+    if od_type == OD_SK_HGB + OD_SK_STEP * OD_SK_HALF_SQUARE:
+        return String("sklearn_hgb_hsq")
     raise Error("unknown od_type code " + String(od_type))
 
 
@@ -131,15 +182,70 @@ struct OverfittingDetector(Copyable, Movable):
     var best_error: Float64
     var seen: Int
 
+    #: THE SCIKIT-LEARN RULES (lane w520-s4a; `OD_SK_GB` note): `rule` 0 for CatBoost's detector above, else
+    #: OD_SK_GB / OD_SK_HGB; `transform` the loss scaling (`od_sk_scaled`); `tol` their tolerance (the od_pvalue
+    #: word); `active` whether a held-out set exists; `history` the GB rule's ring of the last `iterations_wait`
+    #: accepted losses (+inf at the start), or the HGB rule's last `iterations_wait + 1` scores; `ring_at` the GB
+    #: ring's write position (its iteration counter, scikit-learn's `i % n`); `stop` set when the rule stops.
+    var rule: Int
+    var transform: Int
+    var tol: Float64
+    var active: Bool
+    var history: List[Float64]
+    var ring_at: Int
+    var stop: Bool
+
     def is_active(self) -> Bool:
-        """`IsActive()` (`:66-68`)."""
+        """`IsActive()` (`:66-68`); a scikit-learn rule is active with a held-out set."""
+        if self.rule != 0:
+            return self.active
         return self.threshold > 0.0
 
     def is_need_stop(self) -> Bool:
-        """`IsNeedStop()` (`:62-64`)."""
+        """`IsNeedStop()` (`:62-64`); a scikit-learn rule's own decision."""
+        if self.rule != 0:
+            return self.stop
         return (not self.is_empty) and (
             self.current_p_value < self.threshold
         )
+
+    def _add_sklearn(mut self, raw_err: Float64):
+        """One held-out loss under a scikit-learn rule (`OD_SK_GB` note), once per iteration; the loop is over the
+        rule's own n words."""
+        if not self.active:
+            return
+        var loss = od_sk_scaled(raw_err, self.transform)
+        var n = len(self.history)
+        if self.rule == OD_SK_GB:
+            # `if np.any(validation_loss + self.tol < loss_history): loss_history[i % n] = validation_loss; else: break`
+            var accepted = False
+            for k in range(n):  # small-loop(n_iter_no_change: the ring's words)
+                if loss + self.tol < self.history[k]:
+                    accepted = True
+                    break
+            if accepted:
+                self.history[self.ring_at % n] = loss
+            else:
+                self.stop = True
+            self.ring_at += 1
+            return
+        # OD_SK_HGB: `scores` grows by -loss; `_should_stop` once len(scores) > n_iter_no_change. scikit-learn's first
+        # score is the starting point's, which no fit here records: the first score is the first tree's, so a fit
+        # stops at most one iteration later than scikit-learn's
+        var wait = self.iterations_wait
+        self.history.append(-loss)
+        if n + 1 > wait + 1:
+            _ = self.history.pop(0)  # keep the last wait + 1 scores
+        if len(self.history) <= wait:
+            return
+        var reference = self.history[0] + self.tol
+        var improved = False
+        for k in range(1, len(self.history)):  # small-loop(n_iter_no_change: the recent scores)
+            if self.history[k] > reference:
+                improved = True
+                break
+        if not improved:
+            self.stop = True
 
     def add_error(mut self, raw_err: Float64):
         """`AddError` (`:127-157`), copied.
@@ -153,6 +259,10 @@ struct OverfittingDetector(Copyable, Movable):
             self.best_error = raw_err
             self.best_iteration = self.seen
         self.seen += 1
+
+        if self.rule != 0:
+            self._add_sklearn(raw_err)
+            return
 
         if self.threshold <= 0.0:
             return
@@ -237,6 +347,24 @@ def make_overfitting_detector(
     detector with no test set is inert.
     """
     var t = threshold
+    var rule = od_type % OD_SK_STEP
+    if rule == OD_SK_GB or rule == OD_SK_HGB:
+        # a scikit-learn rule (lane w520-s4a): `threshold` is its tol, `iterations_wait` its n_iter_no_change; the
+        # GB ring starts at +inf (`np.full(n_iter_no_change, np.inf)`), the HGB score list empty
+        if iterations_wait < 1:
+            raise Error("n_iter_no_change must be at least 1, got " + String(iterations_wait))
+        if not (threshold >= 0.0):
+            raise Error("tol must be a nonnegative number, got " + String(threshold))
+        var history = List[Float64]()
+        if rule == OD_SK_GB:
+            history = List[Float64](length=iterations_wait, fill=Float64.MAX_FINITE)
+        return OverfittingDetector(
+            0.0, max_is_optimal, iterations_wait,
+            True, 1.0,
+            List[Float64](), 0.0, 0.0, 0.0, 0,
+            0, 0.0, 0,
+            rule, od_type // OD_SK_STEP, threshold, has_test, history^, 0, False,
+        )
     if od_type == OD_NONE:
         t = 0.0
     elif od_type == OD_ITER:
@@ -257,4 +385,5 @@ def make_overfitting_detector(
         True, 1.0,
         List[Float64](), 0.0, 0.0, 0.0, 0,
         0, 0.0, 0,
+        0, OD_SK_SAME, 0.0, has_test, List[Float64](), 0, False,
     )
