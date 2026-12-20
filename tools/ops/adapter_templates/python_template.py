@@ -708,8 +708,6 @@ def python_estimator_reason(e):
     """offer.py's `estimator_reason` with the Python method rule for its fit (a fit without X is offered here)."""
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
-    if e.get("alias_of"):
-        return e["reason"]
     if not e.get("routed", True):
         return "its family has no core route yet"
     if e.get("role") in ("spec", "splitter") or no_fit_class(e):
@@ -756,8 +754,6 @@ def python_offered(plans):
     estimators, left = [], []
     ctors = []
     for e in plans["estimators"]:
-        if e.get("alias_of") and e.get("public_alias"):
-            continue  # parity-nn W-NN15: laid out as its target below
         reason = python_estimator_reason(e)
         if reason:
             left.append((e["name"], None, reason))
@@ -910,22 +906,6 @@ def python_offered(plans):
                 left.append((name, py_def, "Python: its maker function: %s" % why))
                 py_def = None
         out.append(dict(e, offered_methods=keep, offered_attributes=attrs, py_def=py_def, named_ctors=[]))
-    by_name = {e["name"]: e for e in out}
-    # parity-nn W-NN15 (lane parity): a public alias ("alias_of" + "public_alias") is its offered target under a
-    # second public name, laid out as `Alias = Target` (estimators_py) in the package and in its own modules
-    for e in plans["estimators"]:
-        if not (e.get("alias_of") and e.get("public_alias")):
-            continue
-        target = by_name.get(e["alias_of"])
-        if target is None:
-            left.append((e["name"], None, "Python: an alias of %s, which this package does not offer" % e["alias_of"]))
-            continue
-        if e["name"] in seen or e["name"] in RUNTIME_NAMES or e["name"] in modules:
-            left.append((e["name"], None, "Python: the name %s is taken in the package" % e["name"]))
-            continue
-        seen[e["name"]] = e["name"]
-        out.append(dict(target, name=e["name"], public_alias_of=e["alias_of"], modules=list(e.get("modules") or ()),
-                        deprecated_text=e.get("deprecated_text"), py_def=None, maker_defs=[]))
     by_name = {e["name"]: e for e in out}
     for c in ctors:
         cls_name, method = c["constructs"]
@@ -1102,22 +1082,7 @@ def python_functions(plans, estimator_names):
             continue
         names[(f["module"], f["name"])] = f["path"]
         out.append(f)
-    # lane owed-py (audit fix-py-conf: LanguageModelTrainer.parameter_registry answered in
-    # "LanguageModelTrainer.parameter_registry()"'s words): a public alias's class-level method whose target class has
-    # the same method is that method in Python, where the alias IS the target class (`Alias = Target`); attaching the
-    # alias's def too replaced the target's. Listed with its reason, never silently dropped
-    aliases = {e["name"]: e["alias_of"] for e in _plans_of(plans)["estimators"]
-               if e.get("alias_of") and e.get("public_alias")}
-    own = {(f["class_method_of"], f["class_method"]) for f in out if f.get("class_method_of")}
-    kept = []
-    for f in out:
-        target = aliases.get(f.get("class_method_of"))
-        if target is not None and (target, f["class_method"]) in own:
-            left.append((f["path"], None, "Python: %s is the class %s itself; this is its %s" % (
-                f["class_method_of"], target, f["class_method"])))
-            continue
-        kept.append(f)
-    return kept, left
+    return out, left
 
 
 def _deep_tuple(v):
@@ -2764,11 +2729,6 @@ def _estimators_lines(plans):
     placed_in = {}  # module -> the module-level forms placed there by "python_function_module"
     taken = {e["name"] for e in estimators} | RUNTIME_NAMES
     for e in estimators:
-        if e.get("public_alias_of"):
-            # parity-nn W-NN15 (lane parity): a public alias is the target class itself under a second name
-            # (`LanguageModelTrainer = LanguageModelTrainer`; GPT2Tokenizer warns: DEPRECATED below)
-            out += ["", "%s = %s" % (e["name"], e["public_alias_of"])]
-            continue
         out.append("")
         out.append("# ---- %s" % e["name"])
         out.append("")
@@ -2850,11 +2810,6 @@ def _estimators_lines(plans):
         if held:
             out.append("    %r: (%s%s)," % (module, ", ".join(repr(n) for n in held), "," if len(held) == 1 else ""))
     out.append("}")
-    # parity-nn W-NN15 (lane parity): {deprecated public alias: its DeprecationWarning's words} (GPT2Tokenizer):
-    # python_capi/mojolearn_capi/__init__.py answers these names through a module __getattr__ that warns first
-    deprecated = {e["name"]: e["deprecated_text"] for e in estimators if e.get("public_alias_of")
-                  and e.get("deprecated_text")}
-    out += ["#: deprecated public aliases and their warning's words", "DEPRECATED = %s" % py_value(deprecated)]
     return out
 
 
@@ -3769,8 +3724,6 @@ def identifiers(plans):
         yield pkg, "estimator", cls, cls
         for module in e.get("modules") or ():
             yield "%s.%s" % (pkg, module), "estimator", cls, cls
-        if e.get("public_alias_of"):
-            continue  # the alias is its target's class under a second name: its members are the target's
         if e.get("py_def"):
             yield pkg, "function", e["py_def"], e["py_def"]
         for c in e.get("maker_defs") or ():

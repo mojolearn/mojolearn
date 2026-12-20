@@ -534,8 +534,8 @@ def rich_literal(m, keyword_arrays=False):
 
 
 def julia_estimator_reason(e):
-    """Why the estimator plan is not offered in Julia, or None: the shared estimator rules (c_pending, an alias, no
-    route; lane parity29: a PUBLIC alias is judged as its target is), a specification / splitter offered without a fit,
+    """Why the estimator plan is not offered in Julia, or None: the shared estimator rules (c_pending, no
+    route), a specification / splitter offered without a fit,
     a class offered without a fit by JULIA_RULES, any other estimator only with a fit Julia offers."""
     return plan.estimator_left_reason(e, JULIA_RULES, julia_method_reason)
 

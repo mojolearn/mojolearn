@@ -571,7 +571,7 @@ def cpp_estimator_reason(e):
     is offered when C++ has a form for that fit (lane A3-CPP)."""
     base = e["reason"]
     if base is None or e["c_pending"] or not e[
-            "routed"]:  # (lane parity29: a PUBLIC alias is judged as its target is)
+            "routed"]:
         return base
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None or cpp_method_reason(fit) is not None:

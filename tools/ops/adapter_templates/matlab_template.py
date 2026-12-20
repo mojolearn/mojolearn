@@ -394,8 +394,7 @@ def matlab_method_reason(mp):
 
 
 def matlab_estimator_reason(ep):
-    """Why MATLAB does not offer an estimator plan, or None: plan.estimator_left_reason by MATLAB_RULES (lane parity29:
-    a PUBLIC alias is judged as its target is)."""
+    """Why MATLAB does not offer an estimator plan, or None: plan.estimator_left_reason by MATLAB_RULES."""
     return plan.estimator_left_reason(ep, MATLAB_RULES)
 
 

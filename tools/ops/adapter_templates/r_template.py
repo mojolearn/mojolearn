@@ -834,7 +834,7 @@ def r_estimator_reason(e):
     forecaster, a label transformer) or of a rank-3 X (a sequence model) is offered."""
     why = e["reason"]
     if why is None or e["c_pending"] or not e[
-            "routed"]:  # (lane parity29: a PUBLIC alias is judged as its target is)
+            "routed"]:
         return why
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
