@@ -339,7 +339,8 @@
 
     {"lane": "identity.x-perceptron", "old_case": "linear.py:x-perceptron", "profile": "identity",
      "note": "Perceptron(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
-     "estimator": "Perceptron", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "Perceptron", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-perceptron-score", "old_case": "tools/identity_lanes/m_score.py:x-perceptron-score", "note": "Perceptron(max_iter=5, tol=None, random_state=5) (base x-perceptron) score(X, y); the fixture's two classes stand for the old three.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-pa-clf", "old_case": "linear.py:x-pa-clf", "profile": "identity",
      "note": "PassiveAggressiveClassifier(loss='squared_hinge', max_iter=5, tol=None, random_state=5) (the PA-II update); coef_ and intercept_ digested.",
