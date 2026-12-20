@@ -26,6 +26,8 @@ from gemm.checks.gemm_identical import (
     gemm_nv_step_kpack_rows,
     gemm_tile_min_blocks,
     gemm_nv_block_floor,
+    gemm_split_cells_cap,
+    GEMM_SPLIT_CELLS_DEFAULT,
     GEMM_TILE_MIN_BLOCKS_DEFAULT,
     amd_short_contract_large_output,
     choose_gemm_plan,
@@ -146,12 +148,34 @@ def run_checks() raises:
             assert_true(choose_gemm_plan(32768, 1100, 1100) == PLAN_TUNED_128_8X8)
             assert_true(choose_gemm_plan(2048, 1025, 1025) == PLAN_TUNED_128_8X8)
     else:
+        # The three wide outputs (32768 rows: at least 2048 tiles of 128x128)
+        # keep the 128 tile on every column.
         assert_true(choose_gemm_plan(32768, 1024, 768) == PLAN_TUNED_128_8X8)
         assert_true(choose_gemm_plan(32768, 2304, 768) == PLAN_TUNED_128_8X8)
         assert_true(choose_gemm_plan(32768, 3072, 768) == PLAN_TUNED_128_8X8)
-        assert_true(choose_gemm_plan(768, 768, 2048) == PLAN_TUNED_128_8X8)
-        assert_true(choose_gemm_plan(768, 2048, 2048) == PLAN_TUNED_128_8X8)
-        assert_true(choose_gemm_plan(768, 3072, 2048) == PLAN_TUNED_128_8X8)
+        comptime if TARGET_COLUMN == COLUMN_AMD:
+            # THE AMD COLUMN'S TWO RULES decide the three 768-row outputs
+            # (gemm_identical.mojo: GEMM_SPLIT_CELLS_DEFAULT, 1 M cells, and
+            # GEMM_TILE_MIN_BLOCKS_DEFAULT, 1024 blocks at every k, both
+            # measured on the MI325X's 304 CUs). 768 x 768 (590 K cells, 16
+            # leaves) is under the split cap, so its leaves are spread over
+            # blocks; 768 x 2048 and 768 x 3072 are over the cap and make 96
+            # and 144 tiles of 128x128, 384 and 576 of 64x64, all under the
+            # floor, so they step down to the 32x32 tile. Stated for the
+            # column's defaults: a process that set either knob is not judged.
+            if (
+                gemm_split_cells_cap() == GEMM_SPLIT_CELLS_DEFAULT
+                and gemm_tile_min_blocks() == GEMM_TILE_MIN_BLOCKS_DEFAULT
+            ):
+                assert_true(choose_gemm_plan(768, 768, 2048) == PLAN_SPLIT_64_4X4)
+                assert_true(choose_gemm_plan(768, 2048, 2048) == PLAN_TUNED_32_2X2)
+                assert_true(choose_gemm_plan(768, 3072, 2048) == PLAN_TUNED_32_2X2)
+        else:
+            # NVIDIA steps down only short chains (k <= 512) and long ones
+            # (k >= 4096): k = 2048 is in the middle and keeps the wide tile.
+            assert_true(choose_gemm_plan(768, 768, 2048) == PLAN_TUNED_128_8X8)
+            assert_true(choose_gemm_plan(768, 2048, 2048) == PLAN_TUNED_128_8X8)
+            assert_true(choose_gemm_plan(768, 3072, 2048) == PLAN_TUNED_128_8X8)
     # AMD short-contraction band (a pure host rule, checked on every column):
     # 4 < P <= 8 leaves of 128, i.e. 512 < k <= 1024, with a large output.
     # The band is stated in leaves (5..8), so its k range follows the

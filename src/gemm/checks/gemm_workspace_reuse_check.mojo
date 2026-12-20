@@ -5,7 +5,8 @@ from max.gpu.host import DeviceContext
 from gemm.checks.gemm_identical import (
     GemmWorkspace, GEMM_REUSE_GROUP_WS, GEMM_KPACK_RPT, GEMM_KPACK_CPT,
     GEMM_KPACK_KS, GEMM_KPACK_FS, GEMM_KPACK_PAD, GEMM_KPACK_ALIGN,
-    TUNED_TC, _kpack_run, gemm_default_ksplit_leaves,
+    GEMM_IDENTICAL_MFMA, IDN_GEMM_MFMA_REUSE_WS,
+    TUNED_TC, _kpack_run, _mfma_run, _mfma_group_leaves, gemm_default_ksplit_leaves,
     identical_gemm_shipped_into, identical_gemm_workspace_max_floats,
 )
 from gemm.checks.gemm_step_arms import (
@@ -15,7 +16,16 @@ from gemm.checks.gemm_step_arms import (
 
 
 def run_checks() raises:
-    comptime assert GEMM_REUSE_GROUP_WS, "this check must exercise reusable grouped scratch"
+    # THE GROUPED SCRATCH OF THE COLUMN. Two bodies keep group partials in the
+    # caller's workspace: the packed body where the kernel body row is 1 (the
+    # NVIDIA column: `_kpack_run`'s groups, GEMM_REUSE_GROUP_WS) and the
+    # matrix-core body on the AMD column (`_mfma_run`'s groups,
+    # IDN_GEMM_MFMA_REUSE_WS). The check exercises the one its column ships,
+    # at shapes that column's dispatcher sends to it, against that body's own
+    # allocating runner as the reference.
+    comptime assert (
+        GEMM_REUSE_GROUP_WS or (GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA_REUSE_WS)
+    ), "this check must exercise reusable grouped scratch"
     var ctx = DeviceContext()
     var ws = GemmWorkspace(ctx)
     var prior = 1
@@ -38,8 +48,25 @@ def run_checks() raises:
             # short-chain and the long-chain (4096) step-down gates keeps the
             # 128x128 plan and its grouped scratch, like shapes 0 and 1.
             k = 641
+        comptime if GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA_REUSE_WS:
+            # THE AMD COLUMN'S SHAPES. Its dispatcher spreads every output
+            # under 1 M cells over split plans and steps a tuned tile down
+            # below 1024 blocks (gemm_identical.mojo: GEMM_SPLIT_CELLS_DEFAULT,
+            # GEMM_TILE_MIN_BLOCKS_DEFAULT), so the three shapes above never
+            # reach the 128x128 matrix-core body or its groups there. These
+            # do: 1024 and 1056 tiles of 128x128 keep the wide tile, and
+            # k = 1024 is eight leaves in two groups of four, so the group
+            # partials are m n 2 floats: 33.5 M, then 34.6 M (grow), then
+            # 33.5 M again (shrink: the larger buffer is kept).
+            m = 4096
+            n = 4096
+            k = 1024
+            if shape == 1:
+                n = 4224
         var mn = m*n
         var gl = gemm_default_ksplit_leaves(m,n,k)
+        comptime if GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA_REUSE_WS:
+            gl = _mfma_group_leaves(m, n, k)
         var required = identical_gemm_workspace_max_floats(m,n,k)
         if gl <= 0 or required <= 1:
             raise Error("blind shape: grouped workspace not selected (shape="
@@ -57,11 +84,15 @@ def run_checks() raises:
         ctx.synchronize()
         gemm_step_fill(ctx,a,m*k,31+shape,False)
         gemm_step_fill(ctx,b,k*n,43+shape,False)
-        # Independent legacy reference, unchanged allocating group runner.
+        # Independent legacy reference, unchanged allocating group runner (the
+        # column's own: the matrix-core one on AMD, the packed one elsewhere).
         for op in range(2):
-            _kpack_run[GEMM_KPACK_RPT,GEMM_KPACK_CPT,TUNED_TC,GEMM_KPACK_KS,
-                GEMM_KPACK_FS,False,GEMM_KPACK_PAD,GEMM_KPACK_ALIGN,0,True,True](
-                ctx,c0,a,b,m,n,k,op,gl)
+            comptime if GEMM_IDENTICAL_MFMA and IDN_GEMM_MFMA_REUSE_WS:
+                _mfma_run(ctx,c0,a,b,m,n,k,op,gl)
+            else:
+                _kpack_run[GEMM_KPACK_RPT,GEMM_KPACK_CPT,TUNED_TC,GEMM_KPACK_KS,
+                    GEMM_KPACK_FS,False,GEMM_KPACK_PAD,GEMM_KPACK_ALIGN,0,True,True](
+                    ctx,c0,a,b,m,n,k,op,gl)
             if op == 0:
                 gemm_step_readback(ctx,c0,ref0)
             else:
