@@ -3224,7 +3224,10 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         # the scikit-learn classes' staged_* (lane w520-s4)
         _staged(slot, call, which)
         return
-    raise Error("member ABI: a " + _name(kind) + " member has no query " + String(which))
+    if which == GB_QUERY_APPLY and (kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR):
+        _apply_leaves(slot, call)  # the GradientBoosting pair's apply (lane w520-s4a)
+        return
+    raise Error("member ABI: a " + _sk_name(slot) + " member has no query " + String(which))
 
 
 def _query_blocks(slot: _SlotPtr, block: Int) raises -> MemberMatrix:
@@ -3263,6 +3266,12 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the predict output")
     if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].dim:
         raise Error("TypeError: a Gbdt member predict writes rows x " + String(slot[].dim) + " float32")
+    if slot[].kind == _KIND_REGRESSOR and slot[].config.loss == "Poisson":
+        # HistGradientBoostingRegressor(loss='poisson') predicts exp of the raw score (lane w520-s4a): the per-call
+        # predict's exponential link on the device or the host column (the resident predict has no such link)
+        if call[].x.rows > 0:
+            _ = _captured(slot, call, _PREDICT_MULTI_EXP, 0, 0, call[].dst.data)
+        return
     var width = _apply(slot, call, _PREDICT_RAW, call[].dst.data)
     if width != slot[].dim:
         raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected " + String(slot[].dim))
@@ -3380,6 +3389,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
                             Float64(_text_bytes(slot)), 1.0 if slot[].ordered else 0.0]
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _sk_family(slot) == _SK_GB and slot[].fitted:
+            # (lane w520-s4a) a read by name (never a save's walk) carries word 9: estimators_' item count, trees x K
+            slot[].x_scalars.append(Float64(_sk_tree_count(slot) * _sk_columns(slot)))
+            call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS + 1, MEMBER_F64)
     elif (block == GB_BLOCK_LEAF_COUNTS or block == GB_BLOCK_LEAF_VALUES or block == GB_BLOCK_BOOSTING) and (
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # THE QUERY BLOCKS (by name only: `_block_of` never yields them, so a save's walk is unchanged)
@@ -3418,9 +3431,24 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == GB_BLOCK_MAX_FEATURES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # `max_features_` (lane w520-s4), by name only: the count the last fit resolved, in the query words
         if slot[].max_features < 1:
-            raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'max_features_'")
+            raise Error("AttributeError: '" + _sk_name(slot) + "' object has no attribute 'max_features_'")
         slot[].x_query = List[UInt64](length=1, fill=bitcast[DType.uint64](Float64(slot[].max_features)))
         call[].dst = MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif (block == GB_BLOCK_TRAIN_SCORE or block == GB_BLOCK_VALIDATION_SCORE) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # train_score_ / validation_score_ in the reference's numbers (lane w520-s4a, `_sk_scores`), by name only
+        _require_fitted(slot, "train_score_")
+        _sk_scores(slot, block == GB_BLOCK_VALIDATION_SCORE)
+        var n = len(slot[].est_scores)
+        call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F64)
+    elif block == GB_BLOCK_EARLY and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # do_early_stopping_ (lane w520-s4a), by name only: whether the last fit stopped early on validation rows
+        _require_fitted(slot, "do_early_stopping_")
+        slot[].est_scores = [1.0 if slot[].early_on else 0.0]
+        call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (_sk_tree_export(slot, call, GB_BLOCK_INIT, block)
+            or _sk_tree_export(slot, call, GB_BLOCK_ESTIMATORS, block)):
+        pass  # init_ / estimators_ (lane w520-s4a): the TREE family's blocks, `_sk_tree_export`
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block
@@ -3704,6 +3732,19 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             call[].dst.rows = call[].x.rows
             call[].out_cols = max(asked[].config.n_estimators, 1) * _staged_width(asked, call[].block)
             call[].out_dtype = MEMBER_I32 if (kind == _KIND_CLASSIFIER and call[].block == GB_QUERY_STAGED) else MEMBER_F32
+            call[].classes = classes
+            return 0
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and (kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR) and (
+                call[].block == GB_QUERY_APPLY):
+            # apply (lane w520-s4a), sized from the fitted state as `_apply_leaves` checks it: rows X's, trees x K
+            # float64 node numbers
+            if call[].state == 0:
+                raise Error("NotFittedError: mojolearn: apply() before fit(): this member is not fitted yet")
+            var applied = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+            _require_fitted(applied, "apply()")
+            call[].dst.rows = call[].x.rows
+            call[].out_cols = _sk_tree_count(applied) * _sk_columns(applied)
+            call[].out_dtype = MEMBER_F64
             call[].classes = classes
             return 0
         if kind == _KIND_CLASSIFIER:
