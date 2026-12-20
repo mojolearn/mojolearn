@@ -314,7 +314,7 @@
           "value": "float",
           "doc": "Stopping tolerance of the solve."
         },
-        {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step."},
         {"name": "cache_size", "type": "ignored", "default": 200, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {
