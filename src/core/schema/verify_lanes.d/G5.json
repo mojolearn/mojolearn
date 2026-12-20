@@ -54,7 +54,9 @@
 
     {"lane": "identity.x-prep-multinomial-nb", "old_case": "prep.py:x-prep-multinomial-nb", "profile": "identity",
      "note": "MultinomialNB(alpha=0.5) on counts: feature_count_, feature_log_prob_ and class_log_prior_ digested.",
-     "estimator": "MultinomialNB", "construct": {"alpha": 0.5}, "fixture": "counts"},
+     "estimator": "MultinomialNB", "construct": {"alpha": 0.5}, "fixture": "counts",
+   "digests": [{"lane": "identity.x-prep-multinomial-nb-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-multinomial-nb-methods", "note": "MultinomialNB(alpha=0.5) (base x-prep-multinomial-nb) on counts, score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-multinomial-nb-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-multinomial-nb-methods", "note": "MultinomialNB(alpha=0.5).predict_joint_log_proba(X) on counts.", "call": {"input":"x","method":"predict_joint_log_proba"}}]},
 
     {"lane": "identity.x-prep-bernoulli-nb", "old_case": "prep.py:x-prep-bernoulli-nb", "profile": "identity",
      "note": "BernoulliNB(binarize=0.25): the binarized feature counts and log probabilities digested.",
