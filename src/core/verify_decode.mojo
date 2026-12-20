@@ -181,9 +181,12 @@ def verify_array_decode(mut r: PackedReader, owner: String) raises -> VerifyArra
 
 
 def verify_ref_decode(mut r: PackedReader, owner: String) raises -> VerifyRef:
-    """One VerifyRef: its param, whether it is a list, the makes it names and their names."""
+    """One VerifyRef: its param, whether it is a list, the makes it names, their names and (lane w509) the columns
+    words of its entries (empty for every reference but ColumnTransformer's entries: tools/ops/gen_verify_table.py
+    `LanePacking.ref` always writes the cell)."""
     var param = r.next_text()
     var is_list = r.next_flag()
     var makes = r.next_ints()
     var names = r.next_texts()
-    return VerifyRef(param^, is_list, makes^, names^)
+    var columns = r.next_ints()
+    return VerifyRef(param^, is_list, makes^, names^, columns^)

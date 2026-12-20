@@ -216,6 +216,7 @@ from core.column_forward import (
 )
 from core.member_route_rule import member_route_column_name
 from core.member_schema_types import SCHEMA_VALUE_BOOL
+from core.member_schema_types import SCHEMA_VALUE_NONE  # lane w509: `_columns_tree` (an empty value made a TREE)
 # lane w507: THE MULTI-DRIVER CHECK (two ranks on the lane's one device; the device rewrite and the logical ranks)
 from core.verify_devices import verify_devices_rewrite, verify_lane_device, multi_driver_fact
 from core.device_plan import device_plan_logical_set, device_plan_log_take, device_plan_ranks_take
@@ -1357,7 +1358,72 @@ def _ref_value(r: VerifyRef, held: List[Int], lane_handle: Int = 0) raises -> Sc
             raise Error("RuntimeError: " + _WORDS + r.param + " names make " + String(at) + " of "
                 + String(len(held)) + " (an internal error: the tables of this build disagree; please report it)")
         handles.append(Int64(held[at]))
+    if len(r.columns) > 0:
+        return _columns_tree(r, handles)
     return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST if r.is_list else SCHEMA_VALUE_ESTIMATOR, handles^, r.names.copy())
+
+
+#: lane w509: the TREE value's kind and its container node kinds (core/member_param_tree.mojo SCHEMA_VALUE_TREE 16,
+#: TREE_LIST 20, TREE_TUPLE 21; C MOJOLEARN_VALUE_TREE), written here as the C library decodes them
+comptime _TREE_VALUE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+
+
+def _tree_node(mut exact: List[Int64], mut numbers: List[Float64], mut texts: List[String], kind: Int, count: Int,
+               word: Int64, var text: String):
+    """One TREE node pre-order: its kind with its child count, its word (an INT's value, an ESTIMATOR's handle), no
+    number, its text (a TEXT's; "" for any other)."""
+    exact.append(Int64(kind | (count << 8)))
+    exact.append(word)
+    numbers.append(0.0)
+    texts.append(text^)
+
+
+def _columns_tree(r: VerifyRef, handles: List[Int64]) raises -> SchemaValue:
+    """lane w509 (2026-12-20): a reference with columns as the ONE TREE a caller's language hands ColumnTransformer's
+    (and make_column_transformer's) `transformers` over: a list of (name, transformer, columns) tuples, (transformer,
+    columns) when the reference has no names, the transformer an ESTIMATOR node holding the made state's handle and the
+    columns a list of INT nodes (`r.columns`: per entry its count, then its indices). The C library reads it as it reads
+    every adapter's (core/meta_make_names.mojo `meta_columns_value`). Once per construction of such a lane; its few
+    entries."""
+    var exact = List[Int64]()
+    var numbers = List[Float64]()
+    var texts = List[String]()
+    var named = len(r.names) > 0
+    if named and len(r.names) != len(handles):
+        raise Error("RuntimeError: " + _WORDS + r.param + " gives " + String(len(r.names)) + " names for "
+            + String(len(handles)) + " entries (an internal error: the tables of this build disagree; please report it)")
+    _tree_node(exact, numbers, texts, _TREE_LIST, len(handles), 0, String(""))
+    var at = 0
+    for k in range(len(handles)):  # small-loop(the entries: a few)
+        if at >= len(r.columns):
+            raise Error("RuntimeError: " + _WORDS + r.param + " has no columns for entry " + String(k)
+                + " (an internal error: the tables of this build disagree; please report it)")
+        var count = r.columns[at]
+        if count < 0 or at + 1 + count > len(r.columns):
+            raise Error("RuntimeError: " + _WORDS + r.param + "'s columns of entry " + String(k) + " overrun its words"
+                + " (an internal error: the tables of this build disagree; please report it)")
+        _tree_node(exact, numbers, texts, _TREE_TUPLE, 3 if named else 2, 0, String(""))
+        if named:
+            _tree_node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, r.names[k].copy())
+        _tree_node(exact, numbers, texts, SCHEMA_VALUE_ESTIMATOR, 0, handles[k], String(""))
+        _tree_node(exact, numbers, texts, _TREE_LIST, count, 0, String(""))
+        for j in range(count):  # small-loop(one entry's column indices)
+            _tree_node(exact, numbers, texts, SCHEMA_VALUE_INT, 0, Int64(r.columns[at + 1 + j]), String(""))
+        at += 1 + count
+    if at != len(r.columns):
+        raise Error("RuntimeError: " + _WORDS + r.param + " has columns words past its " + String(len(handles))
+            + " entries (an internal error: the tables of this build disagree; please report it)")
+    var n = len(numbers)
+    var tree = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    tree.kind = _TREE_VALUE
+    tree.exact = exact^
+    tree.numbers = numbers^
+    tree.texts = texts^
+    tree.integer = Int64(n)
+    tree.number = Float64(n)
+    return tree^
 
 
 def _made_with(name: String, keys: List[String], values: List[SchemaValue], refs: List[VerifyRef],
