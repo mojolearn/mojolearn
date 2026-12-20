@@ -1382,7 +1382,7 @@ _verify_api_estimators.py	mojolearn.RandomForestClassifier.staged_predict	staged
 _verify_api_estimators.py	mojolearn.RandomForestRegressor	__getstate__ (predict_proba ABSENT)	RandomForestRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.RandomForestRegressor.apply	leaf index per row and tree	identity.api.RandomForestRegressor.apply	NEW	call lane
 _verify_api_estimators.py	mojolearn.RandomForestRegressor.predict_with_leaves	predictions + leaves	identity.api.RandomForestRegressor.predict_with_leaves	NEW	call lane
-_verify_api_estimators.py	mojolearn.RandomForestRegressor.staged_predict	staged predictions	identity.api.RandomForestRegressor.staged_predict	NEW	call lane
+_verify_api_estimators.py	mojolearn.RandomForestRegressor.staged_predict	staged predictions	identity.m-rf-methods.reg_staged	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.RandomTreesEmbedding	fit_transform	RandomTreesEmbedding	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.model_selection.RandomizedSearchCV	classes_ over LinearDiscriminantAnalysis(n_components=1), n_iter=1	identity.api.RandomizedSearchCV.lda	NEW	existing lane searches LogisticRegression C
 _verify_api_estimators.py	mojolearn.RidgeCV	score	RidgeCV	EXISTING	fitted state
