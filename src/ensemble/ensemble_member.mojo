@@ -6968,6 +6968,43 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(name, operation)
     if operation == MEMBER_OP_DECISION and (mask & MEMBER_CAN_DECISION) == 0:
         member_unsupported(name, operation)
+    if operation == MEMBER_OP_INVERSE_TRANSFORM:
+        # lane w520-s5 (scikit-learn's SelectorMixin.inverse_transform): X (n x k, the kept columns) back to the fitted
+        # width, each kept column in its place and every removed column zero; host copies, as transform's gather
+        # (`_rfe_block`). Once per call: one pass over the n x k words.
+        var kk = len(slot[].rfe_columns)
+        var dd = slot[].features
+        var rows = call[].x.rows
+        if call[].x.cols != kk or not call[].x.dense_host(MEMBER_F32):
+            raise Error("ValueError: X has a different shape than during fitting.")
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != rows or call[].dst.cols != dd:
+            raise Error("TypeError: an RFE member writes inverse_transform as dense host float32 rows of its "
+                        + String(dd) + " fitted features")
+        var src_at = call[].x.data
+        var dst_at = call[].dst.data
+        var cols_at = Int(slot[].rfe_columns.unsafe_ptr())
+        var tasks = max(1, min(rows, native_unit_cores()))
+        var per = (rows + tasks - 1) // tasks
+
+        def _part(t: Int) {imm src_at, imm dst_at, imm cols_at, imm rows, imm kk, imm dd, imm per}:
+            # row tasks across the host cores (rows are independent; copies only, the same words in any split)
+            var src = _F32P(unsafe_from_address=src_at)
+            var dst = _F32P(unsafe_from_address=dst_at)
+            var cols = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_at)
+            for r in range(t * per, min(rows, t * per + per)):  # small-loop(one task's rows)
+                for c in range(dd):  # small-loop(one row's fitted features: zeros first)
+                    dst[r * dd + c] = Float32(0)
+                for j in range(kk):  # small-loop(one row's kept columns)
+                    dst[r * dd + Int(cols[j])] = src[r * kk + j]
+
+        host_parallelize(_part, tasks)
+        _ = len(slot[].rfe_columns)  # read by the tasks above
+        call[].out_cols = dd
+        return
+    # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA (the search kinds'
+    # number): the final estimator's probabilities on the kept columns, then their natural log in place
+    var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                     and call[].block == SEARCH_QUERY_LOG_PROBA)
     var block = _rfe_block(slot, call, name)
     var n = call[].x.rows
     var k = len(slot[].rfe_columns)
@@ -6993,12 +7030,14 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
-    inner.flags = call[].flags
+    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
     member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    if log_proba:
+        meta_log_in_place(call[].dst)
 
 
 def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
@@ -7007,6 +7046,9 @@ def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
         call[].out_cols = len(slot[].rfe_columns)
+        call[].out_dtype = MEMBER_F32
+    elif asked == MEMBER_OP_INVERSE_TRANSFORM:
+        call[].out_cols = slot[].features  # lane w520-s5: the fitted width (`_call_rfe`)
         call[].out_dtype = MEMBER_F32
     else:
         var plan = slot[].plans[0].copy()
@@ -9883,7 +9925,8 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         # operation its class does not have, in its own words)
         _fitted(slot)
         _forward_best(slot, call, operation)
-    elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM) and _rfe_kind(slot[].kind):
+    elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM) and _rfe_kind(
+            slot[].kind):  # lane w520-s5: inverse_transform
         _call_rfe(slot, call, operation)
     elif operation == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
         _transform_meta(slot, call)  # audit-p3-e1a SHARED NEED 3b (applied by lane p3-e0b)
