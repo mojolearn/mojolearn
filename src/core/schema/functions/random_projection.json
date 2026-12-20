@@ -1,0 +1,22 @@
+{
+  "module": "random_projection",
+  "source": "lane w520-s3 (2026-12-20, docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md top ten item 2): scikit-learn's sklearn.random_projection.johnson_lindenstrauss_min_dim, moved from the top level (functions/decomposition.json, lane P3-F3b: bindings/mojolearn/_decomp_jl.py johnson_lindenstrauss_min_dim :13) to the module a scikit-learn user imports it from, and only there (no top-level alias). The same entry and words: x_decomp/fn_entry.mojo (mojolearn.decomposition.functions.v1), the x_decomp table of the library's column (decomposition/function_rows_f3b.mojo). Refusal texts and order: bindings/jl_scalar_pyapi_unpack.mojo :99-140.",
+  "functions": [
+    {
+      "name": "johnson_lindenstrauss_min_dim",
+      "doc": "Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.",
+      "signature": ["n_samples", "*", "eps"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 6, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "arrays": [],
+      "params": [
+        {"name": "eps", "type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires scalar or zero-dimensional numeric inputs", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"], "stage": "construct", "value": "float|int|bool", "doc": "Maximum distortion, strictly between 0 and 1."},
+        {"name": "n_samples", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires scalar or zero-dimensional numeric inputs", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"], "stage": "construct", "value": "int|float|bool", "doc": "Number of samples, greater than zero."}
+      ],
+      "outputs": [
+        {"name": "n_components", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "doc": "The minimal number of components (an int64: Python's int)."}
+      ],
+      "conformance": {"refusal": {"param": "n_samples", "kind": "None", "value": "", "text": "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"}}
+    }
+  ]
+}

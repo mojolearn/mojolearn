@@ -1,6 +1,6 @@
 {
   "module": "manifold",
-  "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 2 public functions of mojolearn.manifold (spectral_embedding, diffusion_pseudotime: bindings/mojolearn/_spectral_impl.py) through the generic C function call, on the typed entry spectral/fn_entry.mojo.",
+  "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 2 public functions of mojolearn.manifold (spectral_embedding, diffusion_pseudotime: bindings/mojolearn/_spectral_impl.py) and (lane w520-s3, 2026-12-20) trustworthiness, moved from functions/metrics.json (mojolearn.metrics) to mojolearn.manifold where scikit-learn has it (sklearn.manifold.trustworthiness), on its metrics entry (mojolearn.metrics.functions.v1 operation 21) unchanged, through the generic C function call, on the typed entry spectral/fn_entry.mojo.",
   "note": "spectral_embedding runs the SpectralEmbedding member (family SPECTRAL 30, kind 1) as the Python function does (old door member_spectral_boundary_door `se_public_function`); its parameter texts are the class's validator's (core/schema/spectral.json SpectralEmbedding, old door cfb_spectral_admit_unpack `_se_validate_options`). diffusion_pseudotime takes the fitted DiffusionMap as a C state handle (MOJOLEARN_VALUE_ESTIMATOR, spec 3.3) and runs where the map lives (this library).",
   "functions": [
     {
@@ -48,6 +48,25 @@
         {"name": "pseudotime", "kind": "data", "entry": true, "dtype": "F32", "doc": "The pseudotime of each node of the map (float32, one per node)."}
       ],
       "conformance": {"refusal": {"param": "root", "kind": "bool", "value": true, "text": "TypeError: diffusion_pseudotime: root must be an integer, got a bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, make 0 a DiffusionMap (n_comps 1) fitted on the conformance 'square' fixture's 3 x 3 connectivities, then the pseudotime of its three nodes from root 0", "makes": [{"estimator": "DiffusionMap", "construct": {"n_comps": 1}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]}], "values": [{"key": "diffmap", "ref": "make:0"}, {"key": "root", "kind": "int", "integer": 0}]}}
+    },
+    {
+      "name": "trustworthiness", "doc": "How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).",
+      "signature": ["X", "X_embedded", "*", "n_neighbors", "metric", "batch_size", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 21, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "dims": {"n": {"int": 0}, "c": {"int": 5}, "d": {"int": 18}},
+      "mismatch_text": "ValueError: mojolearn trustworthiness: X has {expected} rows and X_embedded has {got}",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn trustworthiness: X contains NaN or infinity; remove or replace the non-finite values first"},
+        {"name": "X_embedded", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 1}, "finite_text": "ValueError: mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or replace the non-finite values first"}
+      ],
+      "params": [
+        {"name": "n_neighbors", "type": "number", "default": 5, "pack": {"int": 16}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(n_neighbors)` = Python's int() (old door mcls_cluster_door): a float truncated, a numeric str parsed, None refused in int()'s words; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The neighbourhood size."},
+        {"name": "metric", "type": "union", "default": "euclidean", "pack": {"int": 12}, "fold": "lower", "forms": [{"accept": "spelling", "spellings": {"euclidean": 0}, "enum_text": "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'"}], "kind_texts": ["NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'", "", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'"], "stage": "construct", "value": "str", "doc": "'euclidean' only."},
+        {"name": "batch_size", "type": "number", "default": 512, "pack": {"int": 17}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(batch_size)` = Python's int() (old door mcls_cluster_door); its refusal below 1 prints repr(batch_size) of the given value (core prints the int: a float below 1 reads '0', Python '0.5': DOUBT)", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Rows per k-NN batch (at least 1)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The trustworthiness."}],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "cosine", "text": "NotImplementedError: mojolearn trustworthiness: metric='cosine' is refused; only 'euclidean' is implemented, so pass metric='euclidean'"}}
     }
   ]
 }

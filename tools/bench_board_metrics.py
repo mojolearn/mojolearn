@@ -46,6 +46,14 @@ any opponent keys on them.
 #: binding the function's module loads (bindings/mojolearn/_metrics_impl.py: _mojolearn_metrics;
 #: _expansion_metrics.py: _mojolearn_x_metrics), read back for the numeric mode and named in the BUILDS list.
 _M, _X = "_mojolearn_metrics", "_mojolearn_x_metrics"
+
+
+def _ours_module(name):
+    """The public module of our metric `name`: `manifold` for trustworthiness (scikit-learn's sklearn.manifold, where
+    Mojolearn has it since lane w520-s3, 2026-12-20), else `metrics`."""
+    return "manifold" if name == "trustworthiness" else "metrics"
+
+
 _SK = "sklearn.metrics"
 _SKC = "sklearn.metrics.cluster"
 _BIN = dict(average="binary", pos_label=1, zero_division=0.0)
@@ -183,7 +191,7 @@ def register(add):
             other["scipy-cpu"] = "scipy"
         if name in CUML:
             other["cuml-gpu"] = "cuml"
-        add(slug(name), xlane="metrics", ours=("metrics." + name,), kind="extra", task="metric",
+        add(slug(name), xlane="metrics", ours=(_ours_module(name) + "." + name,), kind="extra", task="metric",
             metric=name, metric_inputs=kind, block=block, datasets=TAB, params=dict(params), sub=dict(sub),
             binding=binding, quality="x-metric",
             fit_text="metrics.%s on the %s inputs (%s rows), host in, result on the host" % (
@@ -329,7 +337,7 @@ def build(lane, arm, D, A, ours, fn, info, rec, Runner, S, np):
     rec["input_arrays"] = A["_input_array_records"](args)
     host = [a for _, a in args]
     if ours:
-        info["config"] = "mojolearn.metrics.%s(%s, %s)" % (name, ", ".join(n for n, _ in args), ", ".join(
+        info["config"] = "mojolearn.%s.%s(%s, %s)" % (_ours_module(name), name, ", ".join(n for n, _ in args), ", ".join(
             "%s=%r" % kv for kv in sorted(p.items())))
 
         def fit():

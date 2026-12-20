@@ -727,7 +727,7 @@ _add("lstsq", xlane="decomp", ours=("lstsq", "linalg.lstsq"), kind="linalg", tas
      mism=["torch-gpu: torch.linalg.lstsq on CUDA/ROCm has only driver='gels' (QR without "
            "pivoting, full rank assumed); ours, scipy (gelsd) and CuPy are rank-revealing; a "
            "non-finite torch solution (rank-deficient X, e.g. Istella) refuses the arm"])
-_add("randomized-svd", xlane="decomp", ours=("randomized_svd", "linalg.randomized_svd"),
+_add("randomized-svd", xlane="decomp", ours=("decomposition.randomized_svd", "linalg.randomized_svd"),
      kind="linalg", task="rsvd", block="tsvd",
      other={"sklearn-cpu": "sklearn", "torch-gpu": "torch"},
      # FAIRNESS FIX (2026-10-13 audit): power_iteration_normalizer was left at scikit-learn's

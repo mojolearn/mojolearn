@@ -2583,7 +2583,7 @@
    "fixture": "test_parity_device_words.py:74-92 (archive) metrics.trustworthiness, arguments None (checks-fn 955, 956)",
    "calls": [
     {
-     "function": "metrics.trustworthiness",
+     "function": "manifold.trustworthiness",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
@@ -2597,7 +2597,7 @@
      }
     },
     {
-     "function": "metrics.trustworthiness",
+     "function": "manifold.trustworthiness",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
@@ -2611,7 +2611,7 @@
      }
     },
     {
-     "function": "metrics.trustworthiness",
+     "function": "manifold.trustworthiness",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
@@ -7095,7 +7095,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) randomized_svd(ones (2, 2) float32, 1) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7129,7 +7129,7 @@
      }
     },
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7163,7 +7163,7 @@
      }
     },
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7197,7 +7197,7 @@
      }
     },
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7245,7 +7245,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) sparse_encode(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
@@ -7288,7 +7288,7 @@
      }
     },
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
@@ -7331,7 +7331,7 @@
      }
     },
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
@@ -7374,7 +7374,7 @@
      }
     },
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",

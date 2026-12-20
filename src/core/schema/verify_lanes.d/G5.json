@@ -825,7 +825,7 @@
 
     {"lane": "identity.x-decomp-lstsq-rsvd", "old_case": "decomp.py:x-decomp-lstsq-rsvd", "profile": "identity",
      "note": "randomized_svd(M, n_components=2, n_iter=2, random_state=1) of a wide 3 x 6 matrix: the range finder with two power iterations on the transposed sketch (lstsq is an existing function lane).",
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "n_iter", "kind": "int", "integer": 2}, {"key": "random_state", "kind": "int", "integer": 1}],
      "arrays": [{"key": "M", "dtype": "F32", "rows": 3, "cols": 6, "data": [1.0, 2.0, -0.5, 0.25, 3.0, 1.5, -1.5, 0.75, 2.5, 1.0, -0.25, 0.5, 0.5, -2.0, 1.25, 4.0, 0.5, -1.0]}]},
 
