@@ -240,9 +240,24 @@ comptime GB_QUERY_STAGED_DECISION = 6
 #: `max_features_` of the scikit-learn classes (lane w520-s4): float64 1 x 1, the count `_sk_fit_config` resolved, by
 #: name only (never in the index walk: a save's blocks are unchanged); absent (AttributeError) for an imported state.
 comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
-#: The words GradientBoostingClassifier / Regressor append before the feature-list tail (gbdt/gbdt_schema.mojo
-#: GBDT_SK_WORDS, `_sk_words`): [max_features form, its number, n_iter_no_change (0 None), validation_fraction].
-comptime _SK_WORDS = 4
+#: The words the four scikit-learn classes append before the feature-list tail (gbdt/gbdt_schema.mojo GBDT_SK_WORDS,
+#: `_sk_words`), kept whole in the slot's `sk` at these indices: max_features' form and number, n_iter_no_change (0:
+#: no early stopping), validation_fraction (a fraction in (0, 1); -k: k rows; 0: None, the training rows), early
+#: stopping (0 off, 1 on, 2 'auto': on above 10000 rows), the family (1 GradientBoosting*, 2 HistGradientBoosting*),
+#: min_samples_leaf, min_weight_fraction_leaf.
+comptime _SK_WORDS = 8
+comptime _SK_W_MF_FORM = 0
+comptime _SK_W_MF_VALUE = 1
+comptime _SK_W_ITER = 2
+comptime _SK_W_VFRAC = 3
+comptime _SK_W_EARLY = 4
+comptime _SK_W_FAMILY = 5
+comptime _SK_W_LEAF = 6
+comptime _SK_W_WFRAC = 7
+comptime _SK_GB = 1
+comptime _SK_HGB = 2
+#: early stopping 'auto' is on above this many rows (scikit-learn's HistGradientBoosting `n_samples > 10000`)
+comptime _SK_AUTO_ROWS = 10000
 comptime _SK_MF_ALL = 0
 comptime _SK_MF_COUNT = 1
 comptime _SK_MF_FRACTION = 2
@@ -361,26 +376,50 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     # clock reads, `xg_fit`'s FitLoop), the Python door's `fit_loop_` tuple; empty when the fit recorded none (an
     # import, a text fit), refused then as Python's missing attribute.
     var fit_loop_ms: List[Float64]
-    # THE SCIKIT-LEARN CLASSES (lane w520-s4, kinds 0 and 2): the config NEW made (`base_config`; each fit starts from
-    # it, `_sk_fit_config`, since a fit of more than two classes switches the working config to MultiClass), the
-    # `_SK_WORDS` words NEW read (max_features' form and number, n_iter_no_change: 0 None, validation_fraction) and
-    # the max_features count the last fit resolved (`max_features_`; 0 none: an import or another kind).
+    # THE SCIKIT-LEARN CLASSES (lanes w520-s4, w520-s4a; kinds 0 and 2): the config NEW made (`base_config`; each fit
+    # starts from it, `_sk_fit_config`, since a fit of more than two classes switches the working config to MultiClass
+    # and early stopping 'auto' may switch the detector off), the `_SK_WORDS` words NEW read (`sk`, empty for every
+    # other kind), the max_features count the last fit resolved (`max_features_`; 0 none: an import or another kind),
+    # whether the last fit stopped early on validation rows (`do_early_stopping_`), and THE TREES AS DECISION TREES
+    # (`estimators_`, `apply`): `trees_ready` 0 until the first read after a fit or import parses the model text once
+    # (`_sk_trees`), then each tree's nodes in the TREE family's layout (`tree_offsets` the prefix of node counts;
+    # `tree_colid`, `tree_quesval`, `tree_left` with -1 for a leaf, `tree_value` nodes x outputs, the leaves' values
+    # divided by the learning rate as scikit-learn's trees hold them; `tree_leaf_node` each leaf's node, leaf after
+    # leaf in the model's leaf order, `tree_leaf_offsets` its prefix), and the words one estimators_ read hands out.
     var base_config: GbdtConfig
-    var sk_mf_form: Int
-    var sk_mf_value: Float64
-    var sk_iter: Int
-    var sk_vfrac: Float64
+    var sk: List[Float64]
     var max_features: Int
+    var early_on: Bool
+    var trees_ready: Int
+    var tree_offsets: List[Int32]
+    var tree_colid: List[Int32]
+    var tree_quesval: List[Float32]
+    var tree_left: List[Int32]
+    var tree_value: List[Float32]
+    var tree_leaf_node: List[Int32]
+    var tree_leaf_offsets: List[Int32]
+    var tree_outputs: Int
+    var est_words: List[Float64]
+    var est_offsets: List[Int32]
 
     def __init__(out self):
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
         self.base_config = GbdtConfig()
-        self.sk_mf_form = 0
-        self.sk_mf_value = 0.0
-        self.sk_iter = 0
-        self.sk_vfrac = 0.1
+        self.sk = List[Float64]()
         self.max_features = 0
+        self.early_on = False
+        self.trees_ready = 0
+        self.tree_offsets = List[Int32]()
+        self.tree_colid = List[Int32]()
+        self.tree_quesval = List[Float32]()
+        self.tree_left = List[Int32]()
+        self.tree_value = List[Float32]()
+        self.tree_leaf_node = List[Int32]()
+        self.tree_leaf_offsets = List[Int32]()
+        self.tree_outputs = 0
+        self.est_words = List[Float64]()
+        self.est_offsets = List[Int32]()
         self.fitted = False
         self.text = String("")
         self.learn = List[Float64]()
@@ -442,6 +481,8 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].x_query = List[UInt64]()
     slot[].fit_loop_ms = List[Float64]()
     slot[].max_features = 0
+    slot[].early_on = False
+    _sk_trees_clear(slot)
     slot[].cat_map = List[UInt64]()
     slot[].test = List[Float64]()
     slot[].has_test = False
@@ -631,20 +672,22 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         od_rate = words[at + 3]
         od_l2 = words[at + 4]
         head = at
-    # Kinds 0 and 2 (lane w520-s4): the scikit-learn classes' `_SK_WORDS` before the feature-list tail.
-    var sk_mf_form = 0
-    var sk_mf_value = 0.0
-    var sk_iter = 0
-    var sk_vfrac = 0.1
+    # Kinds 0 and 2 (lanes w520-s4, w520-s4a): the scikit-learn classes' `_SK_WORDS` before the feature-list tail.
+    var sk = List[Float64]()
     if kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR:
         if head - _SK_WORDS < 2:
-            raise Error("member ABI: a " + _name(kind) + " member takes its four scikit-learn words")
+            raise Error("member ABI: a " + _name(kind) + " member takes its " + String(_SK_WORDS)
+                + " scikit-learn words")
         var at = head - _SK_WORDS
-        sk_mf_form = Int(words[at])
-        sk_mf_value = words[at + 1]
-        sk_iter = Int(words[at + 2])
-        sk_vfrac = words[at + 3]
-        if sk_mf_form < _SK_MF_ALL or sk_mf_form > _SK_MF_LOG2 or sk_iter < 0 or not (sk_vfrac > 0.0 and sk_vfrac < 1.0):
+        sk = List[Float64](length=_SK_WORDS, fill=0.0)
+        for i in range(_SK_WORDS):  # small-loop(the scikit-learn words, once per NEW)
+            sk[i] = words[at + i]
+        var form = Int(sk[_SK_W_MF_FORM])
+        var family = Int(sk[_SK_W_FAMILY])
+        var early = Int(sk[_SK_W_EARLY])
+        if (form < _SK_MF_ALL or form > _SK_MF_LOG2 or sk[_SK_W_ITER] < 0.0 or not (sk[_SK_W_VFRAC] < 1.0)
+                or early < 0 or early > 2 or (family != _SK_GB and family != _SK_HGB) or not (sk[_SK_W_LEAF] >= 1.0)
+                or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5)):
             raise Error("member ABI: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -654,8 +697,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     # switches to MultiClass at its fit (`_sk_fit_config`).
     if kind == _KIND_CLASSIFIER and config.loss != "Logloss":
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
-    if kind == _KIND_REGRESSOR and not (config.loss == "RMSE" or config.loss == "MAE" or config.loss == "Quantile"):
-        raise Error("member ABI: a GradientBoostingRegressor member fits loss='RMSE', 'MAE' or 'Quantile'")
+    if kind == _KIND_REGRESSOR and not (config.loss == "RMSE" or config.loss == "MAE" or config.loss == "Quantile"
+                                        or config.loss == "Poisson"):
+        raise Error("member ABI: a GradientBoostingRegressor member fits loss='RMSE', 'MAE', 'Quantile' or 'Poisson'")
     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
     # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
@@ -664,10 +708,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     state.kind = kind
     state.base_config = config.copy()
     state.config = config^
-    state.sk_mf_form = sk_mf_form
-    state.sk_mf_value = sk_mf_value
-    state.sk_iter = sk_iter
-    state.sk_vfrac = sk_vfrac
+    state.sk = sk^
     state.cat_given = cat^
     state.hot_given = hot^
     state.ff_sources = sources^
@@ -1592,46 +1633,108 @@ def _sk_set_fraction(mut config: GbdtConfig, fraction: Float64):
     config.tail = t^
 
 
+def _sk_family(slot: _SlotPtr) -> Int:
+    """`_SK_GB` or `_SK_HGB` for one of the four scikit-learn classes, 0 for any other state."""
+    if len(slot[].sk) < _SK_WORDS:
+        return 0
+    return Int(slot[].sk[_SK_W_FAMILY])
+
+
+def _sk_name(slot: _SlotPtr) -> String:
+    """The public class name of a state (the HistGradientBoosting pair shares the member kinds 0 and 2)."""
+    if _sk_family(slot) == _SK_HGB:
+        return String("HistGradientBoostingClassifier") if slot[].kind == _KIND_CLASSIFIER else String(
+            "HistGradientBoostingRegressor")
+    return _name(slot[].kind)
+
+
+def _sk_set_child_bound(mut config: GbdtConfig, bound: Float64):
+    """The learner's child bound: the config's second tail word (`_sk_set_fraction`'s order); GBDT_UNSET (-1) clears it."""
+    var gain = config.tail[0] if len(config.tail) >= 1 else GBDT_UNSET
+    var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
+    var t: List[Float64] = [gain, bound, fraction]
+    config.tail = t^
+
+
 def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
-    """The working config of this fit, from the config NEW made (`base_config`): a classifier given more than two
-    classes fits MultiClass on symmetric trees (the kernels grow no MultiClass tree level by level: the learner's
-    R18, gbdt/gbdt_schema.mojo `_non_symmetric_losses`) starting at zero (MultiClass takes no boost_from_average:
-    gbdt/train.mojo), so min_samples_split and max_leaf_nodes, which need level-by-level trees, are refused there;
-    max_features resolved against X's width (scikit-learn's counts: int, int(fraction * n), int(sqrt(n)),
-    int(log2(n)), each at least 1) into the learner's per-tree feature fraction. The count it returns is
-    `max_features_`. A few word writes, once per fit."""
+    """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
+    pass over the weights only for min_weight_fraction_leaf with sample_weight):
+    - more than two classes fit MultiClass, which the kernels grow as symmetric trees only (the learner's R18,
+      gbdt/gbdt_schema.mojo `_non_symmetric_losses`), starting at zero (MultiClass takes no boost_from_average:
+      gbdt/train.mojo): max_leaf_nodes becomes the deepest symmetric tree of at most that many leaves (depth
+      floor(log2(max_leaf_nodes)), at most max_depth); min_samples_split and a min_samples_leaf above 1, which need
+      a tree whose nodes split on their own rows, are refused there in words; the detector reads the multinomial loss
+      as it is (scikit-learn's factor 1);
+    - min_weight_fraction_leaf: the child bound becomes max(min_samples_leaf, fraction * the summed weights), as
+      scikit-learn requires both;
+    - early stopping off (`_fit` decides 'auto': on above 10000 rows, scikit-learn's rule): the detector cleared;
+    - max_features resolved against X's width (scikit-learn's counts: int, int(fraction * n), int(sqrt(n)),
+      int(log2(n)), each at least 1) into the learner's per-tree feature fraction. The count it returns is
+      `max_features_`."""
     slot[].config = slot[].base_config.copy()
     var cols = call[].x.cols
+    var rows = call[].x.rows
+    var family = _sk_family(slot)
+    var leaf = slot[].sk[_SK_W_LEAF]
+    var bound = leaf
+    var wfrac = slot[].sk[_SK_W_WFRAC]
+    if wfrac > 0.0:
+        var total = Float64(rows)
+        if call[].weights.rows > 0:
+            _dense(call[].weights, MEMBER_F32, "sample weights")
+            var w = _F32P(unsafe_from_address=call[].weights.data)
+            total = 0.0
+            for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
+                total += Float64(w[i])
+        bound = max(bound, wfrac * total)
     if slot[].kind == _KIND_CLASSIFIER and call[].classes > 2:
         var classes = call[].classes
         if slot[].config.min_data_in_leaf != 1:
             raise Error("NotImplementedError: min_samples_split=" + String(slot[].config.min_data_in_leaf + 1)
                 + " is taken for two classes only: with " + String(classes) + " classes the trees are symmetric (one "
                 + "split per level), so a node's row count does not stop its split. Pass min_samples_split=2.")
+        if bound > 1.0:
+            raise Error("NotImplementedError: min_samples_leaf=" + String(Int(leaf)) + (String(
+                " with min_weight_fraction_leaf") if wfrac > 0.0 else String("")) + " is taken for two classes only: "
+                + "with " + String(classes) + " classes the trees are symmetric (one split per level), which cannot "
+                + "bound the rows of each leaf. Pass min_samples_leaf=1" + (String(" and min_weight_fraction_leaf=0.0")
+                if wfrac > 0.0 else String("")) + ".")
         if slot[].config.grow_code == _GROW_LOSSGUIDE:
-            raise Error("NotImplementedError: max_leaf_nodes is taken for two classes only: with " + String(classes)
-                + " classes the trees are symmetric, grown level by level to max_depth. Pass max_leaf_nodes=None.")
+            var depth = 0
+            while depth < slot[].config.max_depth and (2 << depth) <= slot[].config.max_leaves:  # small-loop(depth)
+                depth += 1
+            slot[].config.max_depth = max(depth, 1)
         slot[].config.loss = String("MultiClass")
         slot[].config.grow_code = _GROW_SYMMETRIC
         slot[].config.grow_symmetric = True
         slot[].config.max_leaves = -1
         slot[].config.boost_from_average = 0
-    var form = slot[].sk_mf_form
+        _sk_set_child_bound(slot[].config, GBDT_UNSET)
+        if slot[].config.od == "sklearn_gb_x2":
+            slot[].config.od = String("sklearn_gb")
+    elif bound > 1.0 and bound != leaf:
+        _sk_set_child_bound(slot[].config, bound)
+    # early stopping off (or 'auto' at most 10000 rows): `_fit` decided it on the caller's rows, before any split
+    if not slot[].early_on:
+        slot[].config.od = String("")
+    var form = Int(slot[].sk[_SK_W_MF_FORM])
     var k = cols
     if form == _SK_MF_COUNT:
-        k = Int(slot[].sk_mf_value)
+        k = Int(slot[].sk[_SK_W_MF_VALUE])
         if k > cols:
             raise Error("ValueError: max_features must be in (0, n_features], got " + String(k) + " for "
                 + String(cols) + " features")
     elif form == _SK_MF_FRACTION:
-        k = max(1, Int(slot[].sk_mf_value * Float64(cols)))
+        k = max(1, Int(slot[].sk[_SK_W_MF_VALUE] * Float64(cols)))
     elif form == _SK_MF_SQRT:
         k = max(1, Int(sqrt(Float64(cols))))
     elif form == _SK_MF_LOG2:
         k = max(1, Int(log2(Float64(cols))))
     if k < cols:
         _sk_set_fraction(slot[].config, Float64(k) / Float64(cols))
+    _ = family
     return k
+
 
 
 @always_inline
@@ -1675,8 +1778,24 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 + " values for " + String(rows) + " rows")
     if call[].cat_keys.rows > 0:
         raise Error("TypeError: a Gbdt member reads categorical keys only with cat_features")
-    var vfrac = slot[].sk_vfrac
+    var vfrac = slot[].sk[_SK_W_VFRAC]
+    if vfrac == 0.0:
+        # validation_fraction=None (HistGradientBoosting): the loss of the training rows themselves decides
+        var saved_ex0 = call[].eval_x
+        var saved_ey0 = call[].eval_y
+        try:
+            call[].eval_x = call[].x
+            call[].eval_y = call[].y
+            _fit_body[I](slot, call)
+        finally:
+            call[].eval_x = saved_ex0
+            call[].eval_y = saved_ey0
+        return
     var n_val = Int(ceil(vfrac * Float64(rows)))
+    if vfrac < 0.0:
+        # an int validation_fraction (HistGradientBoosting): that many rows
+        n_val = Int(-vfrac)
+        vfrac = Float64(n_val) / Float64(rows)
     if n_val < 1 or n_val >= rows:
         raise Error("ValueError: validation_fraction=" + String(vfrac) + " sets aside " + String(n_val) + " of "
             + String(rows) + " rows; the training and the validation rows must both be non-empty")
@@ -1812,12 +1931,20 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == _KIND_ORDERED:
         _fit_ordered[I](slot, call)
         return
-    if (slot[].kind == _KIND_CLASSIFIER or slot[].kind == _KIND_REGRESSOR) and slot[].sk_iter > 0 and (
-            call[].eval_x.rows == 0):
+    if _sk_family(slot) != 0:
+        slot[].early_on = _sk_early(slot, call[].x.rows)  # decided on the rows the caller gave, before any split
+    if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
         # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
         _sk_fit_split[I](slot, call)
         return
     _fit_body[I](slot, call)
+
+
+def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
+    """Whether a scikit-learn class's fit stops early (`_SK_W_EARLY`: on, or 'auto' above 10000 rows) with
+    n_iter_no_change set."""
+    var early = Int(slot[].sk[_SK_W_EARLY])
+    return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and rows > _SK_AUTO_ROWS))
 
 
 def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -2088,6 +2215,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _clear[I](slot)
     swap(slot[].cat_map, fitted_map)
     slot[].max_features = sk_features  # `max_features_` (lane w520-s4; 0 for the booster)
+    slot[].early_on = slot[].config.od.byte_length() > 0 and sk_features > 0  # `do_early_stopping_` (lane w520-s4a)
     swap(slot[].imp, imp)
     slot[].bias = gbdt_bias_of(outcome.text)
     swap(slot[].text, outcome.text)  # by swap: `outcome` is read after (moving a field out of it is refused)

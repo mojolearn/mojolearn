@@ -196,6 +196,7 @@ from gbdt.models.kernel.add_bin_values import (
     compute_bins_and_add_kernel,
     launch_oblivious_apply_four,
 )
+from gbdt.models.kernel.stage_capture import stage_capture_kernel
 from checks.kernel_matrix import (
     TARGET_COLUMN,
     deterministic_flush_for,
@@ -6205,6 +6206,13 @@ def model_approx_dim(model: TAdditiveModel) raises -> Int:
     return d
 
 
+#: THE PREDICT'S CAPTURE (lane w520-s4a; gbdt/models/kernel/stage_capture.mojo): 0 none (the ordinary predict),
+#: PREDICT_CAPTURE_STAGED the cursor after each tree (stage k: the first k trees' sum, the bias included),
+#: PREDICT_CAPTURE_PER_TREE each tree's own value alone (the cursor zeroed before each tree, no bias).
+comptime PREDICT_CAPTURE_STAGED = 1
+comptime PREDICT_CAPTURE_PER_TREE = 2
+
+
 def predict(
     model: TAdditiveModel,
     ctx: DeviceContext,
@@ -6214,7 +6222,69 @@ def predict(
     mut cursor: DeviceBuffer[DType.float32],
     one_hot: List[Bool] = List[Bool](),
 ) raises:
-    """Apply a stored ensemble by EVALUATING every tree.
+    """`_predict_body` with no capture: the ordinary predict (every caller before lane w520-s4a)."""
+    _predict_body[0](model, ctx, n_rows, fold_counts, cindex, cursor, cursor.unsafe_ptr(), 0, one_hot)
+
+
+def predict_capture[capture: Int](
+    model: TAdditiveModel,
+    ctx: DeviceContext,
+    n_rows: Int,
+    fold_counts: List[Int],
+    mut cindex: DeviceBuffer[DType.uint32],
+    mut cursor: DeviceBuffer[DType.float32],
+    mut stage: DeviceBuffer[DType.float32],
+    n_stages: Int,
+    one_hot: List[Bool] = List[Bool](),
+) raises:
+    """The predict with its cursor captured into `stage` (approx_dim x n_rows x n_stages words, the layout of
+    gbdt/models/kernel/stage_capture.mojo) after every tree (`PREDICT_CAPTURE_*`): the trees are launched one at a
+    time (the same kernels and the same adds in the same order, so the cursor's bits are the ordinary predict's), one
+    capture launch after each. A staged capture of a model of fewer trees than `n_stages` repeats its last stage. Only
+    a caller of the staged methods or apply runs it."""
+    comptime assert capture == PREDICT_CAPTURE_STAGED or capture == PREDICT_CAPTURE_PER_TREE, "a capture kind"
+    if n_stages < 1:
+        raise Error("predict_capture: n_stages must be positive, got " + String(n_stages))
+    if capture == PREDICT_CAPTURE_PER_TREE and n_stages != model.size():
+        raise Error("predict_capture: a per-tree capture holds one stage per tree (" + String(model.size())
+            + "), got " + String(n_stages))
+    _predict_body[capture](model, ctx, n_rows, fold_counts, cindex, cursor, stage.unsafe_ptr(), n_stages, one_hot)
+    _ = stage.unsafe_ptr()  # the captures were written through the pointer above, before the body's drain
+
+
+def _capture_stages(
+    ctx: DeviceContext,
+    mut cursor: DeviceBuffer[DType.float32],
+    stage: MutPointer[Float32, MutAnyOrigin],
+    n_rows: Int,
+    approx_dim: Int,
+    n_stages: Int,
+    first: Int,
+    count: Int,
+) raises:
+    """One capture launch: stages `first` .. `first + count - 1` take the cursor (stage_capture.mojo). Enqueue only."""
+    if count < 1 or n_rows < 1:
+        return
+    var blocks = min((n_rows + 255) // 256, 1024)
+    ctx.enqueue_function[stage_capture_kernel](
+        cursor.unsafe_ptr(), stage, Int32(n_rows), Int32(approx_dim), Int32(n_stages), Int32(first), Int32(count),
+        grid_dim=(blocks, 1, 1), block_dim=(256, 1, 1),
+    )
+
+
+def _predict_body[capture: Int](
+    model: TAdditiveModel,
+    ctx: DeviceContext,
+    n_rows: Int,
+    fold_counts: List[Int],
+    mut cindex: DeviceBuffer[DType.uint32],
+    mut cursor: DeviceBuffer[DType.float32],
+    stage: MutPointer[Float32, MutAnyOrigin],
+    n_stages: Int,
+    one_hot: List[Bool],
+) raises:
+    """Apply a stored ensemble by EVALUATING every tree (`capture` 0; `predict_capture` for the others: `stage` and
+    `n_stages` are read only then).
 
     Their `TAdditiveModel` prediction: sum over weak models. The learning
     rate is already in the stored leaf values (`Rescale(step)`), so nothing
@@ -6257,6 +6327,22 @@ def predict(
         # TOMBSTONE: MOJOLEARN_GBDT_NS_PREDICT_BITVEC (DELETE-ARM, opt-in arm, never tested or measured, rule a) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 4cdd684efa.
         # Restore: git apply experiments/removed/MOJOLEARN_GBDT_NS_PREDICT_BITVEC.patch; record in docs/TOMBSTONES.md.
         # (Sweep 2026-11-15: its folded False read and gbdt/models/ns_bitvector_predict.mojo removed.)
+        comptime if capture != 0:
+            # a capture (lane w520-s4a): the trees one at a time (the packed form's same kernels and adds, its own
+            # comment says so), the cursor captured after each
+            for t in range(model.size()):  # driver-loop: over the trees of the model
+                comptime if capture == PREDICT_CAPTURE_PER_TREE:
+                    enqueue_fill(ctx, cursor, Float32(0.0))
+                add_non_symmetric_tree_to_cursor(
+                    ctx, layout, model.non_symmetric_models[t], cindex,
+                    n_rows, cursor,
+                )
+                _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, t, 1)
+            comptime if capture == PREDICT_CAPTURE_STAGED:
+                _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, model.size(),
+                                n_stages - model.size())
+            ctx.synchronize()
+            return
         comptime if IDN_NS_PREDICT_PACKED:
             add_non_symmetric_trees_packed(
                 ctx, layout, model.non_symmetric_models, cindex, n_rows,
@@ -6281,6 +6367,8 @@ def predict(
             (1 << model.weak_models[t].structure.get_depth()) * approx_dim
         )
     if model.size() == 0:
+        comptime if capture == PREDICT_CAPTURE_STAGED:
+            _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, 0, n_stages)  # every stage: the bias
         ctx.synchronize()
         return
 
@@ -6378,7 +6466,7 @@ def predict(
     # lane/fam2-gbdt F3 / F4: the same per-row ordered adds in fewer
     # launches (`gbdt/models/kernel/add_bin_values.mojo`)
     var grouped = False
-    comptime if IDN_PREDICT_FOUR:
+    comptime if IDN_PREDICT_FOUR and capture == 0:  # a capture launches one tree at a time (lane w520-s4a)
         var tree_depths = List[Int](capacity=model.size())
         for t in range(model.size()):  # small-loop(model: one entry per tree): collects tree depths for the apply dispatch
             tree_depths.append(model.weak_models[t].structure.get_depth())
@@ -6391,6 +6479,8 @@ def predict(
         lvl = 0
         leaf = 0
         for t in range(model.size()):
+            comptime if capture == PREDICT_CAPTURE_PER_TREE:
+                enqueue_fill(ctx, cursor, Float32(0.0))  # each tree's own value (lane w520-s4a)
             ref weak = model.weak_models[t]
             var depth = weak.structure.get_depth()
             # With depth zero the existing kernel's level loop is empty and
@@ -6416,6 +6506,10 @@ def predict(
             )
             lvl += depth
             leaf += (1 << depth) * approx_dim
+            comptime if capture != 0:
+                _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, t, 1)
+        comptime if capture == PREDICT_CAPTURE_STAGED:
+            _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, model.size(), n_stages - model.size())
     ctx.synchronize()
     _ = d_vals^  # past the drain (step-33 race class, device side)
     _ = d_eq^  # past the drain (step-33 race class, device side)
