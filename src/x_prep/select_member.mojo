@@ -168,6 +168,8 @@ comptime SELECT_BLOCK_GET_SUPPORT = MEMBER_BLOCK_FAMILY + 3
 comptime _INT32_BOUND = 2147483647
 #: x_prep op 140 (x_prep/units.mojo `hcat_unit`): [A | B] row by row (lane w520-s5: the inverse's zero column)
 comptime _OP_HCAT = 140
+#: x_prep op 24 (`fill_unit`): the inverse's zero column made on the transport (lane w520-s5a)
+comptime _OP_FILL = 24
 # Call flag (TRANSFORM; lane pyout-w4i-L6, 2^47 as a Select-family word; lane pyout-w5-L6: the words are read in
 # place): `call.column_index` is NOT a column selection of X's input then: it is a dense host MEMBER_F32 view of the
 # caller's CURRENT kept column indices as float32 index words (rows x cols = k words in total: the door's `_words(keep)`
@@ -952,12 +954,13 @@ def _transform_select(slot: _Slot, call: _Call) raises:
 def _inverse_select(slot: _Slot, call: _Call) raises:
     """inverse_transform of SelectKBest and VarianceThreshold (lane w520-s5; scikit-learn's
     `SelectorMixin.inverse_transform`): X (n x k, the kept columns) back to the fitted width d, each kept column in its
-    place and every removed column zero. Two x_prep stages on the transport, as the transform's gather: [X | 0]
-    (`hcat_unit`, op 140, with an n-word zero column given as an input) then the gather of d columns
+    place and every removed column zero. Three x_prep stages on the transport, as the transform's gather: the zero column
+    (`fill_unit`, op 24), [X | 0]
+    (`hcat_unit`, op 140) then the gather of d columns
     (`gather_cols_unit`, op 61) whose index word is the column's place among the kept ones, or k (the zero column).
     Bit for bit (copies only): the same words on every column.
-    CARE: once per call: the d index words (one pass over the fitted support, outside the element loop), one n-word zero
-    column, one program run; the element loops are the stages'."""
+    CARE: once per call: the d index words (one pass over the fitted support, outside the element loop), three one-word
+    inputs, one program run; the element loops are the stages'."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
@@ -977,8 +980,14 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
     var keep = List[Float32](length=d, fill=Float32(k))
     for i in range(k):  # driver-loop: over the kept columns (feature metadata, once per call)
         keep[Int(slot[].columns[i])] = Float32(i)
-    var zeros = List[Float32](length=n, fill=Float32(0))
-    var z = n * k
+    # lane w520-s5a: the zero column is made by a stage (`fill_unit`, op 24, reading one NaN word for every row so each
+    # takes STAT, 0.0), not an n-word host list filled and copied per call (a host loop over the rows)
+    var nan_word: List[Float32] = [bitcast[DType.float32](UInt32(0x7FC00000))]
+    var zero_word: List[Float32] = [Float32(0)]
+    var nan_at = n * k
+    var stat_at = nan_at + 1
+    var kz_at = stat_at + 1
+    var z = kz_at + 1
     var x1 = z + n
     var width = k + 1
     var ko = x1 + n * width
@@ -987,8 +996,10 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
     if host > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
     var program = List[Int32]()
-    var inputs = List[XprepRunInput](capacity=3)
+    var inputs = List[XprepRunInput](capacity=5)
     var held = PrepXHeld()
+    # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column of zeros
+    _stage(program, _OP_FILL, n, nan_at, n, 0, stat_at, z, kz_at, 1)
     if k > 0:
         _stage(program, _OP_HCAT, n * width, 0, k, z, 1, x1)
         inputs.append(prep_x_record(call, 0, n * k, held, False, _gathers(call[].route.flags)))
@@ -996,12 +1007,15 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
     else:
         # no column was kept: every output word is the zero column's
         _stage(program, OP_GATHER_COLS, n * d, z, n, 1, ko, d, out)
-    inputs.append(XprepRunInput(z, n, Int(zeros.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(nan_at, 1, Int(nan_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(stat_at, 1, Int(zero_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(kz_at, 1, Int(zero_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     inputs.append(XprepRunInput(ko, d, Int(keep.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var arena = HostZeroArena(max(host, 1))
     prep_execute(call, arena, host, 0, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
-    _ = len(zeros)  # read by the run through their addresses
+    _ = len(nan_word)  # read by the run through their addresses
+    _ = len(zero_word)
     _ = len(keep)
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
         src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * d)
