@@ -10316,7 +10316,10 @@ VERIFY_LANES_FILE = "verify_lanes.json"
 VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case",
                                               # lane w520-v1 (2026-12-20): the CPU route rerun (B2) and the riders
                                               # (B3): `_rider_lanes`, `_cpu_rerun`
-                                              "cpu_rerun", "digests"}
+                                              "cpu_rerun", "digests",
+                                              # lane w526 (2026-12-21): true when `verify --quick` runs the lane
+                                              # besides the first lane of each family (MNIST-12, the models' one)
+                                              "quick"}
 #: lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY
 #: CODE"): core/schema/verify_lanes.d/*.json, fragments of this file (same top level {"source", "lanes"}), one per family
 #: of the old Python verify's lanes (tools/identity_lanes/*.py, bindings/mojolearn/_verify_api_*.py) moved into the core
@@ -10551,6 +10554,12 @@ def check_verify_lanes(estimators, functions=()):
             extra["same_as"] = x["same_as"]
         if name in owner_of:
             extra["fit_of"] = owner_of[name]  # lane w520-v1 (B3): a rider of its owner (`_rider_lanes`)
+        if "quick" in x:
+            # lane w526: `verify --quick` runs this lane too (tools/ops/gen_verify_table.py VERIFY_LANE_QUICK)
+            if x["quick"] is not True:
+                problem(w, "quick takes true (verify --quick runs the lane besides the first lane of each family)")
+                continue
+            extra["quick"] = True
         if "cpu_rerun" in x:
             rerun = _cpu_rerun(x, w)  # lane w520-v1 (B2): the CPU route rerun, in place of a device='cpu' twin
             if rerun is None:
