@@ -305,14 +305,14 @@ def test_the_named_constructors_are_covered_by_their_classes_lanes(tmp_path, cap
     exempt, problems = c.read_exempt(ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv")
     assert problems == []
     want = {"make_column_transformer": "covered-by:identity.column-transformer.passthrough-remainder",
-            "make_pipeline": "covered-by:identity.pipeline.scaler-logistic",
+            "make_pipeline": "covered-by:Pipeline",
             "make_union": "covered-by:FeatureUnion"}
     assert {name: exempt[name][0] for name in want} == want
     rows = [["ColumnTransformer", "estimator", "0", "1",
              "identity.column-transformer.passthrough-remainder[fit,call:transform,batch,answer]", "", "-"],
             ["make_column_transformer", "estimator", "0", "0", "", "", "a named constructor"],
-            ["Pipeline", "estimator", "1", "2",
-             "Pipeline[fit,call:predict_proba]; identity.pipeline.scaler-logistic[fit,call:predict_proba]", "", "-"],
+            ["Pipeline", "estimator", "1", "1",
+             "Pipeline[fit,call:predict_proba]", "", "-"],
             ["make_pipeline", "estimator", "0", "0", "", "", "a named constructor"],
             ["FeatureUnion", "estimator", "1", "1", "FeatureUnion[fit,call:transform]", "", "-"],
             ["make_union", "estimator", "0", "0", "", "", "a named constructor"]]
