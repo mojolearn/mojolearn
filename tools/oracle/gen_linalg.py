@@ -96,7 +96,7 @@ def gemm_ref(c, a, b, op, why_extra=""):
 
 
 def gen_matmul():
-    f = fx("linalg.matmul", f"{NUMPY} numpy.matmul (float64 on the float32 operands)", "linalg.matmul")
+    f = fx("linalg.matmul", f"{NUMPY} numpy.matmul (float64 on the float32 operands)", "mojolearn.linalg.matmul")
     r = rng("matmul")
     shapes = [(1, 1, 1), (3, 5, 7), (16, 9, 33), (5, 4, 300), (2, 3, 1000)]
     for (m, n, k) in shapes:
