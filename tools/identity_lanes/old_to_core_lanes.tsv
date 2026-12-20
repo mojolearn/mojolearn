@@ -1271,7 +1271,7 @@ _verify_api_estimators.py	mojolearn.ExtraTreesClassifier.staged_predict	staged p
 _verify_api_estimators.py	mojolearn.ExtraTreesRegressor	score, __getstate__ (predict_proba ABSENT)	ExtraTreesRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.ExtraTreesRegressor.apply	leaf index per row and tree	identity.api.ExtraTreesRegressor.apply	NEW	call lane
 _verify_api_estimators.py	mojolearn.ExtraTreesRegressor.predict_with_leaves	predictions + leaves	identity.api.ExtraTreesRegressor.predict_with_leaves	NEW	call lane
-_verify_api_estimators.py	mojolearn.ExtraTreesRegressor.staged_predict	staged predictions	identity.api.ExtraTreesRegressor.staged_predict	NEW	call lane
+_verify_api_estimators.py	mojolearn.ExtraTreesRegressor.staged_predict	staged predictions	identity.m-et-reg-methods.staged	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.FactorAnalysis	score (X only)	FactorAnalysis	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GammaRegressor	score	GammaRegressor	EXISTING	positive_y fixture
 _verify_api_estimators.py	mojolearn.GaussianMixture	fit_predict, score (X only)	GaussianMixture	EXISTING	fitted state
