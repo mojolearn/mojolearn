@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Oracle fixtures of the linalg products and low-bit conversions (`mojolearn.matmul` / `linalg.matmul`,
+"""Oracle fixtures of the linalg products and low-bit conversions (`linalg.matmul`,
 `linalg.matmul_bf16`, `linalg.to_bf16`, `linalg.from_bf16`, `linalg.quantize_int8`, `linalg.dequantize_int8`,
 `linalg.matmul_int8`, `linalg.quantize_int15`, `linalg.dequantize_int15`, `linalg.matmul_int15`; lane oracle-G3,
 2026-12-04).
@@ -96,7 +96,7 @@ def gemm_ref(c, a, b, op, why_extra=""):
 
 
 def gen_matmul():
-    f = fx("matmul", f"{NUMPY} numpy.matmul (float64 on the float32 operands)", "mojolearn.matmul / linalg.matmul")
+    f = fx("linalg.matmul", f"{NUMPY} numpy.matmul (float64 on the float32 operands)", "linalg.matmul")
     r = rng("matmul")
     shapes = [(1, 1, 1), (3, 5, 7), (16, 9, 33), (5, 4, 300), (2, 3, 1000)]
     for (m, n, k) in shapes:
