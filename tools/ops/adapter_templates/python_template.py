@@ -3570,6 +3570,11 @@ def main_py(plans):
     specs = {}
     for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verification.lanes"),):
         f = by_path.get(path)
+        if f is None and by_path:
+            # audit w513a: a command whose function path is in no manifest (a rename the table missed) is refused
+            # HERE, loudly; it was left out of COMMANDS, so the command vanished from the command line unseen. (A
+            # manifest of no functions, a template test's, has no commands at all.)
+            raise ValueError("python -m mojolearn: the command for %s names no function of the manifest" % path)
         if f is None or f.get("c_pending"):
             continue
         positional = [s["name"] for s in f.get("signature", []) if not s.get("keyword_only") and not s.get("array")]
