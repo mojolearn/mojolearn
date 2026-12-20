@@ -56,7 +56,9 @@ install-checked by the release.
    the branch and the tag together, and reads both back. It uses the machine's own GitHub login (git through
    `gh`'s credential helper): no token is stored as a secret, read or printed. A clone or a push is tried up to six
    times. Run again it finds the tag and pushes nothing; a tag `v<v>` with another formula stops it, because a tag
-   is never moved. The readiness gate checks beforehand that the login may push to the tap.
+   is never moved. The readiness gate checks beforehand that the login may push to the tap. (The tail's `homebrew`
+   job does the same push from GitHub only when a repository secret `HOMEBREW_TAP_TOKEN` exists; without it the job
+   says so and ends green, and this step does the work.)
 3. Nothing else lives in the tap. Its URLs point at the candidate prerelease of `mojolearn/mojolearn`, which stays
    public with its assets.
 

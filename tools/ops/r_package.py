@@ -5,9 +5,10 @@ is published").
 
 The R package pins no library release (r/mojolearn/R/library.R: install_mojolearn() installs the newest release whose
 C API version and estimator schema are the package's, from the release's own manifest). So a Mojolearn release that
-leaves r/mojolearn as it was needs no new R package: R-universe keeps building the tag it has, and nothing is sent
-to CRAN. This file is the one place that decides it, for the readiness gate (tools/release_tool/channels.py) and for
-the tail's two R jobs (.github/workflows/release-tail.yml).
+leaves r/mojolearn as it was needs no new R package: the branch R-universe builds stays where it is, and nothing is
+sent to CRAN. This file is the one place that decides it, for the readiness gate and the branch
+(tools/release_tool/channels.py readiness, publish_r_branch) and for the tail's CRAN job
+(.github/workflows/release-tail.yml r_package).
 
     r_package.py changed --version V --to REF [--remote origin]
         one line and, under GitHub Actions, the outputs `changed` (true / false) and `since` (the version last

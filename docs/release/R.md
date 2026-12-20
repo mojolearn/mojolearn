@@ -7,8 +7,8 @@ one generated C file; it compiles with R's own toolchain and links no Mojolearn 
 release's manifest, and unpacks it into `tools::R_user_dir("mojolearn", "data")`. A Homebrew installation or a
 directory named by `MOJOLEARN_LIB_DIR` (or the option `mojolearn.lib_dir`) is used as it is. Nothing is downloaded
 when the package is installed or loaded. Without the library the package loads, `mojolearn_available()` is FALSE, and
-every model function stops with one sentence saying how to install it. Nothing has been submitted to CRAN or set up
-on R-universe: both wait for Andrew's word.
+every model function stops with one sentence saying how to install it. Nothing has been submitted to CRAN: that
+waits for Andrew's word.
 
 ## The package pins no library release
 
@@ -138,12 +138,13 @@ A Mojolearn release publishes a new R package only when `r/mojolearn` changed si
   DESCRIPTION, `.ml_package_version` in the generated R file). Anything else is a change; so is no earlier
   `cran-<x>` tag, or a comparison git cannot make.
 - **Unchanged.** The readiness gate's row reads "R package unchanged since the CRAN version <x>: no submission
-  needed". R-universe keeps building the tag it has; no tarball is made. Users' packages go on working: their
+  needed". The branch R-universe builds stays where it is; no tarball is made. Users' packages go on working: their
   `install_mojolearn()` finds the new library by its manifest, when its schema is theirs.
 - **Changed** (the estimator schema changed, so the generated wrappers changed; or the hand-written R code did). The
-  row reads "changed since the CRAN version <x>: <files>". With `--channels r` the tail sets R-universe's
-  `packages.json` to the tag, builds the tarball from the tag, runs `R CMD check --as-cran` and puts the tarball and
-  the check's log on the release `cran-<version>`. The CRAN form stays Andrew's.
+  row reads "changed since the CRAN version <x>: <files>". With `--channels r` the release fast-forwards the branch
+  `r-package` (R-universe rebuilds from it), and the tail builds the tarball from the tag, runs
+  `R CMD check --as-cran` and puts the tarball and the check's log on the release `cran-<version>`. The CRAN form
+  stays Andrew's.
 - The records commit holds no R file. It holds Julia's `Artifacts.toml`, which Julia's Pkg reads from the package's
   own commit (docs/release/JULIA.md).
 
@@ -203,13 +204,18 @@ repository", and `branch`, "any Git reference (either a branch or a tag)"; then 
 your account".
 
 - `packaging/r-universe/packages.json` is that file for this repository: package `mojolearn`, the repository URL,
-  subdir `r/mojolearn`, branch a release tag. The tail sets `branch` to the release's tag in the registry repository
-  only at a release whose R package changed; otherwise the registry keeps the tag it has, and R-universe builds
-  nothing new.
-- With Andrew's word: the orchestrator creates the repository `mojolearn/mojolearn.r-universe.dev` with that
-  `packages.json` as its only file, and Andrew installs the R-universe GitHub app on the `mojolearn` account.
-  R-universe then builds the package itself; the build needs no Mojolearn library (the package compiles without
-  it). Users install with
+  subdir `r/mojolearn`, branch `r-package`. The registry repository `mojolearn/mojolearn.r-universe.dev` holds the
+  same file. It is set once and never written by a release; no token or secret for it exists.
+- **The branch `r-package`** of this repository is the R package as last published. A release whose R package
+  changed fast-forwards it to the release's checks commit, the verified source (`channels.publish_r_branch`, at the
+  end of the record; the pushed ref is read back). It is never forced. Why not `main`: between releases main's
+  schema can be ahead of every published library, and an R package built from it would find no library to install.
+  Why the checks commit and not the tag: the tag sits on the records commit, a side commit that the next release
+  does not descend from, so a branch on it could not be fast-forwarded; `r/mojolearn` is the same on both.
+- R-universe notices the branch move and rebuilds by itself (the build needs no Mojolearn library: the package
+  compiles without it). The release's line says what R-universe serves at that moment, read from
+  `https://mojolearn.r-universe.dev/api/packages/mojolearn`; the new build appears there later, on R-universe's
+  schedule. Users install with
   `install.packages("mojolearn", repos = c("https://mojolearn.r-universe.dev", "https://cloud.r-project.org"))`,
   then call `mojolearn::install_mojolearn()` as CRAN users do.
 - The same source package serves CRAN and R-universe: nothing differs between them.
