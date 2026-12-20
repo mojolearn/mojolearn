@@ -37,7 +37,7 @@ THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowe
             NMF's H, dict_learning's code_init), 4 affinity_propagation's preference per sample (the union's lent
             float64 elements, their count in ints 7), 5 reserved
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
-  ints      0 n, 1 d, 2 3 the rows and columns of address 2, 4 5 of address 3, 6 the rows of address 1, 7 of address 4;
+  ints      0 n, 1 d, 2 3 the rows and columns of address 2 (k_means: the element count in 2), 4 5 of address 3, 6 unused (sample_weight has n rows), 7 the element count of address 4;
             8 .. the operation's parameters (each operation's `_op_*` names its words), every enum as the code of the
             function row's spellings, every int-or-None with its given flag
   floats    0 .. the operation's float parameters
@@ -185,7 +185,7 @@ def _x(a: _IntP, q: _IntP) -> MemberMatrix:
 def _weights(a: _IntP, q: _IntP) -> MemberMatrix:
     if a[1] == 0:
         return MemberMatrix()
-    return MemberMatrix(a[1], q[_W_ROWS], 1, MEMBER_F32)
+    return MemberMatrix(a[1], q[_N], 1, MEMBER_F32)
 
 
 @always_inline
