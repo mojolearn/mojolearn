@@ -75,7 +75,7 @@
       "role": "transformer",
       "doc": "Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one).",
       "note": "lane w28-compose: scikit-learn's make_pipeline(*steps, memory=None, transform_input=None, verbose=False) as a named constructor (C56): the core names the steps (core/meta_make_names.mojo `meta_name_estimators`, scikit-learn's `_name_estimators`) and makes the Pipeline by name with those named steps (core/member_host_params.mojo `member_host_meta_new_named`), so the state IS a Pipeline (its record, get_params, clone, save and load).",
-      "conformance_verify": {"none": "A named constructor of Pipeline; Pipeline's lane covers the state it makes (src/checks/native_tests/w28_compose.mojo checks the names and the answer)."},
+      "conformance_verify": {"none": "A named constructor of Pipeline; Pipeline's lane identity.pipeline.scaler-logistic (core/schema/verify_lanes.d/pipeline.json) covers the state it makes (src/checks/native_tests/w28_compose.mojo checks the names and the answer)."},
       "signature": ["steps", "*", "memory", "transform_input", "verbose"],
       "words": 6,
       "params": [
@@ -102,7 +102,7 @@
       "role": "transformer",
       "doc": "Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one).",
       "note": "lane w28-compose: scikit-learn's make_union(*transformers, n_jobs=None, verbose=False) as a named constructor (C56) of FeatureUnion (core/meta_make_names.mojo: the names, and `transformers` given as FeatureUnion's transformer_list).",
-      "conformance_verify": {"none": "A named constructor of FeatureUnion; FeatureUnion's lane covers the state it makes."},
+      "conformance_verify": {"none": "A named constructor of FeatureUnion; FeatureUnion's lane FeatureUnion (its conformance_verify in core/schema/compose.json) covers the state it makes."},
       "signature": ["transformers", "*", "n_jobs", "verbose"],
       "words": 6,
       "params": [

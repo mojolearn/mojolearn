@@ -8755,7 +8755,23 @@ def _construct_kind(p, value):
     if (isinstance(value, list) and value and all(isinstance(d, dict) and d for d in value)
             and all(_is_num(v) and not isinstance(v, bool) for d in value for v in d.values())):
         return "tree" if "list" in parts else None
+    # lane w509b (2026-12-20): a list of entries, each a nonempty list of texts, ints and lists of ints, is a TREE value
+    # too: ColumnTransformer's transformers [[name, 'passthrough' | 'drop', [column, ...]], ...] as a caller's language
+    # holds them (core/meta_make_names.mojo `meta_columns_value` reads that TREE); the verify table builds it
+    # (tools/ops/gen_verify_table.py construct_value_lines "tree", `tree_value_nodes`); the C smoke cases have no form
+    if isinstance(value, list) and value and all(isinstance(r, list) and r and all(_tree_entry_item(x) for x in r)
+                                                 for r in value):
+        return "tree" if "list" in parts else None
     return None
+
+
+def _tree_entry_item(x):
+    """One item of a TREE entry (`_construct_kind`): a text, an int, or a nonempty list of ints (never a bool)."""
+    if isinstance(x, bool):
+        return False
+    if isinstance(x, (str, int)):
+        return True
+    return isinstance(x, list) and bool(x) and all(isinstance(j, int) and not isinstance(j, bool) for j in x)
 
 
 def check_conformance_construct(e, where):
@@ -9691,8 +9707,9 @@ def _verify_refs(target, refs, n_made, where):
         if not makes or not all(_is_int(k) and 0 <= k < n_made for k in makes):
             problem(where, "%s names makes %r; this construction may name makes 0 .. %d" % (name, makes, n_made - 1))
             continue
-        if names and (not isinstance(names, list) or len(names) != len(makes)
-                      or not all(isinstance(s, str) and s for s in names)):
+        if not isinstance(names, list) or (names and (len(names) != len(makes)
+                                                      or not all(isinstance(s, str) and s for s in names))):
+            # (audit w509a: a names that is no list, None or a text, was read by list(names) below and crashed)
             problem(where, "%s's names are one nonempty text per make" % name)
             continue
         if is_list != (p.get("type") == "estimator_list"):

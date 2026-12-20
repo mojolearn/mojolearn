@@ -50,7 +50,12 @@
 #             count is the two generators' "files differ" summed); then tools/ops/gen_adapters.py --check (every
 #             language's wrappers generated from the manifest: C++, Go, Julia, MATLAB, Mojo, Python, R, Rust; lane
 #             ADAPTER-GEN)
-#   formats   tools/ops/gen_import_formats.py --check           count = generated files that differ from
+#   vcover    tools/ops/gen_verify_table.py --check, then tools/ops/check_verify_coverage.py
+#                                                               count = VERIFY TABLE files that differ from their
+#             inputs, then VERIFY_UNCOVERED / VERIFY_EXEMPT_* findings (every public name of the manifest is executed
+#             by a verify lane or has its reasoned row in tools/ops/verify_coverage_exempt.tsv; it was in no gate and
+#             stayed red from 2026-12-12 through 0.9.1 with four names no lane ran; lane w509, 2026-12-20)
+#   formats   tools/ops/gen_import_formats.py --check          count = generated files that differ from
 #             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
 #             the docs-site and R pages), with any rule-zero problem, DRIFT
 #             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
@@ -131,7 +136,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr)
+names=(pyfree imports names hand adapter core capi pypi schema vcover formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -144,6 +149,7 @@ script_of() {
         capi) echo tools/ops/check_capi_header.py ;;
         pypi) echo tools/ops/check_pypi_in_adapter.py ;;
         schema) echo tools/ops/gen_member_schema.py ;;
+        vcover) echo tools/ops/check_verify_coverage.py ;;
         formats) echo tools/ops/gen_import_formats.py ;;
         layering) echo tools/ops/check_layering.py ;;
         versions) echo tools/ops/check_versions.py ;;
@@ -176,6 +182,9 @@ run_one() {
         pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
         schema) python3 tools/ops/gen_core_header.py --check && python3 tools/ops/gen_member_schema.py --check \
                     && python3 tools/ops/gen_function_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
+        # the coverage table is the verify table generator's: it is compared with its inputs first, so a stale
+        # table never passes the coverage check (lane w509)
+        vcover) python3 tools/ops/gen_verify_table.py --check && python3 tools/ops/check_verify_coverage.py ;;
         formats) python3 tools/ops/gen_import_formats.py --check ;;
         layering) python3 tools/ops/check_layering.py ;;
         versions) python3 tools/ops/check_versions.py ;;
@@ -235,6 +244,8 @@ for name in "${names[@]}"; do
                     -e 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' \
                     -e 's/^gen_function_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' "$log" \
                     | awk '{ s += $1; n++ } END { if (n) print s }') ;;
+        # the coverage findings, or the verify table files that differ from their inputs
+        vcover) count=$(grep -c -E '^VERIFY_(UNCOVERED|EXEMPT_[A-Z]+) |^VERIFY TABLE ' "$log") ;;
         formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         layering) count=$(grep -c '^LAYERING ' "$log") ;;
         versions) count=$(grep -c '^VERSION ' "$log") ;;
