@@ -36,11 +36,8 @@ def settings_of(algo: String) -> String:
         )
     if algo == "gradient_boosting":
         return (
-            "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 l2_leaf_reg=3.0 border_count=32 "
-            + "random_state=5 bootstrap_type=Bernoulli subsample=0.8 leaf_estimation_method=Newton "
-            + "leaf_estimation_iterations=1 grow_policy=SymmetricTree boosting_type=Plain score_function=Cosine "
-            + "random_strength=1.0 min_data_in_leaf=1 feature_border_type=GreedyLogSum nan_mode=Min feature_fraction=1.0 "
-            + "boost_from_average=False numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)"
+            "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 subsample=0.8 random_state=5 "
+            + "numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)"
         )
     if algo == "mlp":
         return (
@@ -175,13 +172,8 @@ def run() raises:
         finish(out_dir, algo, words_f64(pred), "F64", n_test, len(pred), model.member.digest())
     elif algo == "gradient_boosting":
         var model = GradientBoostingClassifier(
-            n_estimators=Int(16), max_depth=Int(4), learning_rate=Float64(0.1), l2_leaf_reg=Float64(3.0),
-            border_count=32, random_state=5, bootstrap_type=String("Bernoulli"), subsample=Float64(0.8),
-            leaf_estimation_method=String("Newton"), leaf_estimation_iterations=Int(1),
-            grow_policy=String("SymmetricTree"), boosting_type=String("Plain"), score_function=String("Cosine"),
-            random_strength=Float64(1.0), min_data_in_leaf=1, feature_border_type="GreedyLogSum", nan_mode="Min",
-            feature_fraction=1.0, boost_from_average=Value.boolean(False), numeric_mode=String("identical"),
-            device=String("cpu"),
+            n_estimators=Int(16), max_depth=Int(4), learning_rate=Float64(0.1), subsample=Float64(0.8), random_state=5,
+            numeric_mode=String("identical"), device=String("cpu"),
         )
         model.fit(x, y, n_train, d, MEMBER_CLASSES_GIVEN)
         var pred = model.predict_proba(xt, n_test, d)

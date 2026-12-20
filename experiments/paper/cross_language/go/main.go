@@ -29,10 +29,7 @@ const (
 	forestSettings = "RandomForestClassifier n_estimators=8 criterion=gini max_depth=6 min_samples_split=2 min_samples_leaf=1 " +
 		"min_weight_fraction_leaf=0.0 max_features=sqrt min_impurity_decrease=0.0 bootstrap=True random_state=11 " +
 		"ccp_alpha=0.0 n_bins=128 numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)"
-	boostingSettings = "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 l2_leaf_reg=3.0 border_count=32 " +
-		"random_state=5 bootstrap_type=Bernoulli subsample=0.8 leaf_estimation_method=Newton leaf_estimation_iterations=1 " +
-		"grow_policy=SymmetricTree boosting_type=Plain score_function=Cosine random_strength=1.0 min_data_in_leaf=1 " +
-		"feature_border_type=GreedyLogSum nan_mode=Min feature_fraction=1.0 boost_from_average=False " +
+	boostingSettings = "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 subsample=0.8 random_state=5 " +
 		"numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)"
 	mlpSettings = "MLPClassifier hidden_layer_sizes=16 activation=relu solver=adam alpha=0.0001 batch_size=32 " +
 		"learning_rate=constant learning_rate_init=0.001 max_iter=20 shuffle=True random_state=3 tol=0.0001 beta_1=0.9 " +
@@ -130,13 +127,8 @@ func main() {
 		check(m.Release())
 	case "gradient_boosting":
 		m, err := ml.NewGradientBoostingClassifier(ml.GradientBoostingClassifierParams{
-			NEstimators: ml.Some(16), MaxDepth: ml.Some(4), LearningRate: ml.Some(0.1), L2LeafReg: ml.Some(3.0),
-			BorderCount: ml.Some(32), RandomState: ml.Some(5), BootstrapType: ml.Some("Bernoulli"),
-			Subsample: ml.Some(0.8), LeafEstimationMethod: ml.Some("Newton"), LeafEstimationIterations: ml.Some(1),
-			GrowPolicy: ml.Some("SymmetricTree"), BoostingType: ml.Some("Plain"), ScoreFunction: ml.Some("Cosine"),
-			RandomStrength: ml.Some(1.0), MinDataInLeaf: ml.Some(1), FeatureBorderType: ml.Some("GreedyLogSum"),
-			NanMode: ml.Some("Min"), FeatureFraction: ml.Some(1.0), BoostFromAverage: ml.Some(false),
-			NumericMode: ml.Some("identical"), Device: ml.Some("cpu"),
+			NEstimators: ml.Some(16), MaxDepth: ml.Some(4), LearningRate: ml.Some(0.1), Subsample: ml.Some(0.8),
+			RandomState: ml.Some(5), NumericMode: ml.Some("identical"), Device: ml.Some("cpu"),
 		})
 		check(err)
 		check(m.Fit(x, y))

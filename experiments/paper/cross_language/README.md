@@ -75,7 +75,7 @@ row that says so.
 ## The four estimators and their settings
 
 Each chosen for what it exercises: KMeans iterative numerics; RandomForestClassifier seeded randomness and discrete
-split decisions; GradientBoostingClassifier tree training (it is binary: the labels are 0 and 1); MLPClassifier
+split decisions; GradientBoostingClassifier tree training (the labels are 0 and 1); MLPClassifier
 gradients and optimizer updates. MLPClassifier is the smallest neural estimator every adapter exposes: it is
 generated from the schema into all ten interfaces (Python `MLPClassifier`, Go `NewMLPClassifier`, Rust
 `MLPClassifier::builder`, C++ `mojolearn::MLPClassifier`, Julia `Mojolearn.MLPClassifier`, R `mlp_classifier`,
@@ -88,7 +88,7 @@ The settings text (each program writes it beside its result; the table is `SETTI
 |---|---|---|
 | KMeans | n_clusters=3 init=k-means++ n_init=1 max_iter=50 tol=0.0001 random_state=7 metric=euclidean oversampling_factor=2.0 | predict(X_test), int32 |
 | RandomForestClassifier | n_estimators=8 criterion=gini max_depth=6 min_samples_split=2 min_samples_leaf=1 min_weight_fraction_leaf=0.0 max_features=sqrt min_impurity_decrease=0.0 bootstrap=True random_state=11 ccp_alpha=0.0 n_bins=128 | predict_proba(X_test) |
-| GradientBoostingClassifier | n_estimators=16 max_depth=4 learning_rate=0.1 l2_leaf_reg=3.0 border_count=32 random_state=5 bootstrap_type=Bernoulli subsample=0.8 leaf_estimation_method=Newton leaf_estimation_iterations=1 grow_policy=SymmetricTree boosting_type=Plain score_function=Cosine random_strength=1.0 min_data_in_leaf=1 feature_border_type=GreedyLogSum nan_mode=Min feature_fraction=1.0 boost_from_average=False | predict_proba(X_test) |
+| GradientBoostingClassifier | n_estimators=16 max_depth=4 learning_rate=0.1 subsample=0.8 random_state=5 | predict_proba(X_test) |
 | MLPClassifier | hidden_layer_sizes=16 activation=relu solver=adam alpha=0.0001 batch_size=32 learning_rate=constant learning_rate_init=0.001 max_iter=20 shuffle=True random_state=3 tol=0.0001 beta_1=0.9 beta_2=0.999 epsilon=1e-08 n_iter_no_change=10 | predict_proba(X_test) |
 
 Every estimator also has numeric_mode=identical and device=cpu. The classifiers' prediction is `predict_proba`, the
@@ -140,7 +140,7 @@ whole number below 2^12 over 256, exact in float32), so the bytes are the same w
   float32 or float64 answer comes back as R doubles and the R adapter does not expose which the library returned, so
   the R program writes the doubles it holds as F64 and the tool compares them with the reference's float32 values
   widened exactly to float64 (compared as float64 bits); the row says so. Nothing is narrowed or rounded.
-- R and MATLAB send a numeric setting given as a double (tol=0.0001, oversampling_factor=2.0, l2_leaf_reg=3.0, ...)
+- R and MATLAB send a numeric setting given as a double (tol=0.0001, oversampling_factor=2.0, learning_rate=0.1, ...)
   as an untyped number (`MOJOLEARN_VALUE_UNTYPED`); the core applies its int-or-float rule by the parameter's type,
   and every such parameter here takes a float, so it is the same float C passes. Their integers are given as R
   integers (`3L`) and MATLAB `int32`, the integer C passes.

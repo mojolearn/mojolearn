@@ -43,13 +43,8 @@ static const param FOREST[] = {
     P_FLOAT("min_impurity_decrease", 0.0), P_BOOL("bootstrap", 1), P_INT("random_state", 11),
     P_FLOAT("ccp_alpha", 0.0), P_INT("n_bins", 128), P_TEXT("numeric_mode", "identical"), P_TEXT("device", "cpu")};
 static const param BOOSTING[] = {
-    P_INT("n_estimators", 16), P_INT("max_depth", 4), P_FLOAT("learning_rate", 0.1), P_FLOAT("l2_leaf_reg", 3.0),
-    P_INT("border_count", 32), P_INT("random_state", 5), P_TEXT("bootstrap_type", "Bernoulli"),
-    P_FLOAT("subsample", 0.8), P_TEXT("leaf_estimation_method", "Newton"), P_INT("leaf_estimation_iterations", 1),
-    P_TEXT("grow_policy", "SymmetricTree"), P_TEXT("boosting_type", "Plain"), P_TEXT("score_function", "Cosine"),
-    P_FLOAT("random_strength", 1.0), P_INT("min_data_in_leaf", 1), P_TEXT("feature_border_type", "GreedyLogSum"),
-    P_TEXT("nan_mode", "Min"), P_FLOAT("feature_fraction", 1.0), P_BOOL("boost_from_average", 0),
-    P_TEXT("numeric_mode", "identical"), P_TEXT("device", "cpu")};
+    P_INT("n_estimators", 16), P_INT("max_depth", 4), P_FLOAT("learning_rate", 0.1), P_FLOAT("subsample", 0.8),
+    P_INT("random_state", 5), P_TEXT("numeric_mode", "identical"), P_TEXT("device", "cpu")};
 static const param MLP[] = {
     P_INT("hidden_layer_sizes", 16), P_TEXT("activation", "relu"), P_TEXT("solver", "adam"), P_FLOAT("alpha", 0.0001),
     P_INT("batch_size", 32), P_TEXT("learning_rate", "constant"), P_FLOAT("learning_rate_init", 0.001),
@@ -78,10 +73,7 @@ static const experiment EXPERIMENTS[] = {
      "min_weight_fraction_leaf=0.0 max_features=sqrt min_impurity_decrease=0.0 bootstrap=True random_state=11 "
      "ccp_alpha=0.0 n_bins=128 numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)"},
     {"gradient_boosting", "GradientBoostingClassifier", "predict_proba", BOOSTING, COUNT(BOOSTING), 1,
-     "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 l2_leaf_reg=3.0 border_count=32 "
-     "random_state=5 bootstrap_type=Bernoulli subsample=0.8 leaf_estimation_method=Newton leaf_estimation_iterations=1 "
-     "grow_policy=SymmetricTree boosting_type=Plain score_function=Cosine random_strength=1.0 min_data_in_leaf=1 "
-     "feature_border_type=GreedyLogSum nan_mode=Min feature_fraction=1.0 boost_from_average=False "
+     "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 subsample=0.8 random_state=5 "
      "numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)"},
     {"mlp", "MLPClassifier", "predict_proba", MLP, COUNT(MLP), 1,
      "MLPClassifier hidden_layer_sizes=16 activation=relu solver=adam alpha=0.0001 batch_size=32 "
