@@ -82,7 +82,7 @@
    ]},
 
   {"name": "method_outputs_radius_estimators_return_distance",
-   "fixture": "RadiusNeighbors(radius=0.5), RadiusNeighborsClassifier(radius=0.5) and RadiusNeighborsRegressor(radius=0.5) fitted on X: radius_neighbors(queries) with the distances, and with return_distance=False the indptr / indices alone",
+   "fixture": "NearestNeighbors(radius=0.5), RadiusNeighborsClassifier(radius=0.5) and RadiusNeighborsRegressor(radius=0.5) fitted on X: radius_neighbors(queries) with the distances, and with return_distance=False the indptr / indices alone",
    "calls": [
      {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.5}]}, "as": "$rn"},
      {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
@@ -107,7 +107,7 @@
    ]},
 
   {"name": "method_outputs_parallel_return_distance",
-   "fixture": "ParallelQueries(NearestNeighbors(n_neighbors=2), devices (0,), rows_per_shard 1).query(method='kneighbors') and ParallelQueries(RadiusNeighbors(radius=0.5)).query(method='radius_neighbors'); ReferenceShardedNeighbors(KNeighborsClassifier(n_neighbors=2, algorithm='brute'), devices (0,), reference_rows_per_shard 2).kneighbors: each with the distances, and with return_distance=False the indices alone, the distances absent and marked absent by the core",
+   "fixture": "ParallelQueries(NearestNeighbors(n_neighbors=2), devices (0,), rows_per_shard 1).query(method='kneighbors') and ParallelQueries(NearestNeighbors(radius=0.5)).query(method='radius_neighbors'); ReferenceShardedNeighbors(KNeighborsClassifier(n_neighbors=2, algorithm='brute'), devices (0,), reference_rows_per_shard 2).kneighbors: each with the distances, and with return_distance=False the indices alone, the distances absent and marked absent by the core",
    "calls": [
      {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}]}, "as": "$nn"},
      {"method": "fit", "on": "$nn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
