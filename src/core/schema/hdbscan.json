@@ -10,7 +10,7 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "Hierarchical density-based clustering (HDBSCAN).",
-      "signature": ["min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "alpha", "cluster_selection_method", "allow_single_cluster", "prediction_data", "*", "numeric_mode", "device"],
+      "signature": ["min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "metric_params", "alpha", "algorithm", "leaf_size", "n_jobs", "cluster_selection_method", "allow_single_cluster", "store_centers", "copy", "*", "prediction_data", "numeric_mode", "device"],
       "words": 11,
       "fixed": {"0": 0.0},
       "derived_words": {"10": {"any_not_none": ["device"]}},
@@ -34,18 +34,20 @@
         {
           "name": "max_cluster_size",
           "type": "number",
-          "default": 0,
+          "default": null,
+          "none": 0,
           "pack": {"word": 3},
           "kind_texts": [
             "",
             "TypeError: mojolearn HDBSCAN: max_cluster_size must be an int, got float",
             "TypeError: mojolearn HDBSCAN: max_cluster_size must be an int, got bool",
             "TypeError: mojolearn HDBSCAN: max_cluster_size must be an int, got str",
-            "TypeError: mojolearn HDBSCAN: max_cluster_size must be an int, got NoneType"
+            ""
           ],
           "stage": "fit_data",
-          "value": "int",
-          "doc": "Largest cluster the excess-of-mass selection may return; 0 means no limit."
+          "value": "int|None",
+          "doc": "Largest cluster the excess-of-mass selection may return; None (the default, as scikit-learn's) means no limit, as does 0.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default None, packed as the old default 0 (the same words)"
         },
         {
           "name": "min_samples",
@@ -138,6 +140,63 @@
           "stage": "fit_data",
           "value": "bool",
           "doc": "Keep the condensed tree and build prediction data during `fit`."
+        },
+        {
+          "name": "metric_params",
+          "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn HDBSCAN: metric_params is not taken; metric='euclidean' takes no keywords",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "dict|None",
+          "doc": "Only None is taken: metric='euclidean' has no keywords."
+        },
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {"auto": 0, "brute": 0, "kd_tree": 0, "ball_tree": 0},
+          "enum_text": "ValueError: The 'algorithm' parameter of HDBSCAN must be a str among {'auto', 'brute', 'kd_tree', 'ball_tree'}. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'algorithm' parameter of HDBSCAN must be a str among {'auto', 'brute', 'kd_tree', 'ball_tree'}. Got {repr} instead.", "ValueError: The 'algorithm' parameter of HDBSCAN must be a str among {'auto', 'brute', 'kd_tree', 'ball_tree'}. Got {repr} instead.", "ValueError: The 'algorithm' parameter of HDBSCAN must be a str among {'auto', 'brute', 'kd_tree', 'ball_tree'}. Got {repr} instead.", "", "ValueError: The 'algorithm' parameter of HDBSCAN must be a str among {'auto', 'brute', 'kd_tree', 'ball_tree'}. Got {repr} instead."],
+          "stage": "fit_data",
+          "value": "str",
+          "doc": "How scikit-learn finds the core distances and the mutual-reachability tree; every value finds the same exact neighbors, so the clusters do not depend on it. Accepted with scikit-learn's spellings; the library runs its one exact search.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's HDBSCAN algorithm (sklearn/cluster/_hdbscan/hdbscan.py), validated, no word: one exact body"
+        },
+        {
+          "name": "leaf_size",
+          "type": "ignored",
+          "default": 40,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; the fit runs on every core of the device."
+        },
+        {
+          "name": "store_centers",
+          "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn HDBSCAN: store_centers is not implemented (centroids_ and medoids_ are not computed); only None is taken",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "str|None",
+          "doc": "Only None is taken: centroids_ and medoids_ are not computed."
+        },
+        {
+          "name": "copy",
+          "type": "ignored",
+          "default": "warn",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "bool|str",
+          "doc": "Accepted for scikit-learn compatibility: the fit never writes into X, so copying it changes nothing."
         },
         {
           "name": "numeric_mode",
