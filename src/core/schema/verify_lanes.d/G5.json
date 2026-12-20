@@ -371,7 +371,8 @@
 
     {"lane": "identity.x-enet-cv", "old_case": "linear.py:x-enet-cv", "profile": "identity",
      "note": "ElasticNetCV(l1_ratio=[0.2, 0.7], alphas=8, cv=3, max_iter=100): the grid over l1 ratios as well as alphas; mse_path_, alphas_, alpha_, l1_ratio_ digested.",
-     "estimator": "ElasticNetCV", "construct": {"l1_ratio": [0.2, 0.7], "alphas": 8, "cv": 3, "max_iter": 100}, "fixture": "shared"},
+     "estimator": "ElasticNetCV", "construct": {"l1_ratio": [0.2, 0.7], "alphas": 8, "cv": 3, "max_iter": 100}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-enet-cv-score", "old_case": "tools/identity_lanes/m_score.py:x-enet-cv-score", "note": "ElasticNetCV(l1_ratio=[0.2, 0.7], alphas=8, cv=3, max_iter=100) (base x-enet-cv) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-isotonic", "old_case": "linear.py:x-isotonic", "profile": "identity",
      "note": "IsotonicRegression(y_min=-2.0): the clipped pool-adjacent-violators fit; X_thresholds_ and y_thresholds_ digested.",
