@@ -1265,7 +1265,7 @@ _verify_api_estimators.py	mojolearn.ExperimentalTwoLevelFeatureFreq	__getstate__
 _verify_api_estimators.py	mojolearn.ExperimentalTwoLevelFeatureFreq.get_leaf_values	leaf values	identity.api.ExperimentalTwoLevelFeatureFreq.get_leaf_values	NEW	call lane, no input
 _verify_api_estimators.py	mojolearn.ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts	leaf counts	identity.api.ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts	NEW	call lane, no input
 _verify_api_estimators.py	mojolearn.ExtraTreesClassifier	score, __getstate__	ExtraTreesClassifier	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.ExtraTreesClassifier.apply	leaf index per row and tree	identity.api.ExtraTreesClassifier.apply	NEW	call lane
+_verify_api_estimators.py	mojolearn.ExtraTreesClassifier.apply	leaf index per row and tree	identity.et-clf-methods	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.ExtraTreesClassifier.predict_with_leaves	predictions + leaves	identity.et-clf-methods.with_leaves	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.ExtraTreesClassifier.staged_predict	staged predictions	identity.et-clf-methods.staged	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.ExtraTreesRegressor	score, __getstate__ (predict_proba ABSENT)	ExtraTreesRegressor	EXISTING	fitted state
