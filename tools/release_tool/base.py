@@ -120,7 +120,7 @@ RETOOL_MAY_CHANGE = (
     "tools/ops/native_testsuite.sh", "tools/ops/cpu_box_checks_job.sh", "tools/ops/core_verify_column.sh",
     "tools/ops/core_verify_merge.py", "tools/ops/core_verify_admit.py", "tools/ops/install_checks.sh",
     "tools/ops/release_assets_upload.sh", "tools/ops/verify_smoke_dispatch.py", "tools/ops/fast_pass.sh",
-    "tools/ops/check_pypi_in_adapter.py", "AGENTS.md", "CLAUDE.md")
+    "tools/ops/check_python_only_in_adapter.py", "AGENTS.md", "CLAUDE.md")
 #: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
 #: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
 #: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it
