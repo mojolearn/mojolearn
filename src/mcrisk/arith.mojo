@@ -95,7 +95,14 @@ def mc_log(x: Float32) -> Float32:
 @always_inline
 def mc_log1p(x: Float32) -> Float32:
     """log(1 + x) without the cancellation of `mc_log(1 + x)` near x = 0 (Kahan's form, the companion of
-    `mc_expm1`): u = 1 + x; x when u == 1, else log(u) x / (u - 1). x = -1 gives -inf, below it NaN (as log)."""
+    `mc_expm1`): u = 1 + x; x when u == 1, else log(u) (x / (u - 1)). x = -1 gives -inf, below it NaN (as log);
+    +inf gives +inf.
+
+    THE ORDER OF THE THREE OPERATIONS (2026-12-19; bits change on every column together, the host's included: one
+    source). The correction x / (u - 1) is formed first: it is within a rounding of 1 for every finite x, so no
+    intermediate can overflow. The earlier order, (log(u) x) / (u - 1), overflowed the product for a very large x
+    (log(1e38) 1e38 is past float32) and answered +inf where the value is 87.5, and answered NaN for x = +inf. The
+    `fast` series form has the same order outside its band (mcrisk/arith_fast.mojo)."""
     comptime if MC_FAST_SERIES:
         # `fast` vendor math (lane w493): `mc_expm1`'s reason; the fast-only atanh series (mcrisk/arith_fast.mojo).
         from mcrisk.arith_fast import mc_log1p_fast
@@ -105,9 +112,10 @@ def mc_log1p(x: Float32) -> Float32:
     if u == Float32(1):
         return ftz(x)
     var um = mc_s(u, Float32(1))
-    if um == Float32(-1):
+    # x = -1 (u = 0: -inf), x < -1 (NaN), +inf and NaN: the log as it is
+    if um == Float32(-1) or not (um - um == Float32(0)):
         return mc_log(u)
-    return mc_q(mc_m(mc_log(u), x), um)
+    return mc_m(mc_log(u), mc_q(x, um))
 
 
 @always_inline

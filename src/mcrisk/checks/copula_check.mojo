@@ -37,6 +37,7 @@ from std.math import exp, log, pow, lgamma, sqrt
 from mcrisk.host_run import mcrisk_copula_host
 from mcrisk.device_run import mcrisk_copula_device
 from mcrisk.copula import COP_GAUSS, COP_T, COP_CLAYTON, COP_GUMBEL, COP_FRANK, COP_RVS, COP_LOGPDF, COP_CDF, COP_FIT
+from mcrisk.arith import mc_log1p
 from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -392,11 +393,31 @@ def check_densities(mut words: List[Float32]) raises:
     words.append(fc[1][0])
 
 
+def check_log1p_range() raises:
+    """`mc_log1p` over its whole range (2026-12-19), against the float64 log of 1 + x: near 0 (where it must not
+    cancel), ordinary values, and very large ones, where the correction x / (u - 1) is 1 and the answer is the log
+    itself (log(1e38) is 87.5: nothing in between may overflow). +inf gives +inf, -1 gives -inf, below -1 NaN."""
+    var xs: List[Float32] = [1.0e-10, -1.0e-10, 3.0e-5, -1.8e-5, 0.25, -0.5, 1.0, 12.5, 1.0e6, 3.0e19, 1.0e38, 3.0e38]
+    for i in range(len(xs)):  # small-loop(twelve values)
+        var x = xs[i]
+        var got = Float64(mc_log1p(x))
+        var want = log(1.0 + Float64(x))
+        if abs(Float64(x)) < 1.0e-6:
+            want = Float64(x)  # log(1 + x) = x to float32's precision there; 1.0 + x has lost x in float64 too
+        mc_close(_S, "mc_log1p(" + String(Float64(x)) + ")", got, want, 0.0, 2.0e-6)
+    var inf = Float32(1.0e38) * Float32(10.0)
+    mc_require(_S, mc_log1p(inf) == inf, "mc_log1p(+inf) is not +inf")
+    mc_require(_S, mc_log1p(Float32(-1.0)) == -inf, "mc_log1p(-1) is not -inf")
+    var below = mc_log1p(Float32(-2.0))
+    mc_require(_S, not (below == below), "mc_log1p(-2) is not NaN")
+
+
 def run_checks() raises:
     var words = List[Float32]()
     check_fit_back(words)
     check_densities(words)
     check_frank_wide()
     check_frank_small()
+    check_log1p_range()
     print("MCRISK_COPULA digest", mc_digest(words))
     print("PASS mcrisk copula_check")
