@@ -1,0 +1,58 @@
+{
+  "module": "",
+  "source": "lane w513 (2026-12-20): the three conformance commands, kept at the top level when the verify functions moved into the module `verification`; before that, lane core-verify-commands (2026-12-07; Andrew: everything behind the C interface): the old `python -m mojolearn` verify subcommands that were not in core (docs/plans/NOT_IN_CORE_2026-12-07.md rows 40-52: verify's run, tamper test, cross-check, compare / commitment / challenge, the ledger report, env, check-fixture, install-reference, identity, verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and conformance export / validate / diff) as ONE core table, mojolearn.verify_commands.v1 (core/verify_commands_entry.mojo, routed by core/function_rows_verify_commands.mojo). Every body is the ONE core verify (core/core_verify.mojo: its lanes, references, tamper, selection, repeats, same_as and oracles; the old single-family commands' cases are its lanes, core/schema/verify_lanes.json) or the transformer core's CausalLM (the loaded-model captures). The old Python commands are protected and stay as they are.",
+  "note": "Each answer is ONE JSON text {lines, exit, report}: the lines the old command printed, its exit code (0 verified / pass, 1 mismatch / fail, 2 usage / could not judge, 3 refused: a fast library, 4 cannot run, 5 no reference) and its report (an evidence document, a capture, a profile report) or null. An adapter's CLI prints the lines and exits with the code. A C library is one column and one mode: the old --device and --vendor name the library loaded (another column's word is refused, naming the library that serves it). The request layout of every operation: addresses 0 the output, 1 .. 6 texts; ints 0 the capacity, 1 .. 6 the texts' lengths, 7 .. 12 integer words.",
+  "functions": [
+    {
+      "name": "conformance_export", "command": "python -m mojolearn conformance export",
+      "doc": "Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).",
+      "signature": ["out", "*", "from_card", "force"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.verify_commands.v1", "operation": 16, "host": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "device": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 13, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "out", "type": "ignored", "required": true, "default": null, "path": "write", "kind_texts": ["TypeError: conformance_export: out is a directory's path (str)", "TypeError: conformance_export: out is a directory's path (str)", "TypeError: conformance_export: out is a directory's path (str)", "", "TypeError: conformance_export: out is a directory's path (str)"], "stage": "construct", "value": "str", "doc": "The bundle directory to create."},
+        {"name": "from_card", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: conformance_export: from_card is an evidence document's path (str) or None", "TypeError: conformance_export: from_card is an evidence document's path (str) or None", "TypeError: conformance_export: from_card is an evidence document's path (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "Assemble from this evidence document instead of running the lanes."},
+        {"name": "force", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Write into a non-empty directory."}
+      ],
+      "texts": [{"param": "out", "address": 1, "length": {"int": 1}}, {"param": "from_card", "address": 2, "length": {"int": 2}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
+      "conformance": {"refusal": {"param": "out", "kind": "int", "value": 3, "text": "TypeError: conformance_export: out is a directory's path (str)"}}
+    },
+    {
+      "name": "conformance_validate", "command": "python -m mojolearn conformance validate",
+      "doc": "Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).",
+      "signature": ["bundle", "*", "report"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.verify_commands.v1", "operation": 17, "host": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "device": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 13, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "bundle", "type": "ignored", "required": true, "default": null, "path": "read", "kind_texts": ["TypeError: conformance_validate: bundle is a directory's path (str)", "TypeError: conformance_validate: bundle is a directory's path (str)", "TypeError: conformance_validate: bundle is a directory's path (str)", "", "TypeError: conformance_validate: bundle is a directory's path (str)"], "stage": "construct", "value": "str", "doc": "The bundle directory."},
+        {"name": "report", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: conformance_validate: report is a path (str) or None", "TypeError: conformance_validate: report is a path (str) or None", "TypeError: conformance_validate: report is a path (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "An external implementation's report to grade."}
+      ],
+      "texts": [{"param": "bundle", "address": 1, "length": {"int": 1}}, {"param": "report", "address": 2, "length": {"int": 2}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
+      "conformance": {"verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json."}
+    },
+    {
+      "name": "conformance_diff", "command": "python -m mojolearn conformance diff",
+      "doc": "Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.",
+      "signature": ["bundle", "*", "report", "self_check", "all_lanes"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.verify_commands.v1", "operation": 18, "host": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "device": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 13, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "bundle", "type": "ignored", "required": true, "default": null, "path": "read", "kind_texts": ["TypeError: conformance_diff: bundle is a directory's path (str)", "TypeError: conformance_diff: bundle is a directory's path (str)", "TypeError: conformance_diff: bundle is a directory's path (str)", "", "TypeError: conformance_diff: bundle is a directory's path (str)"], "stage": "construct", "value": "str", "doc": "The bundle directory."},
+        {"name": "report", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: conformance_diff: report is a path (str) or None", "TypeError: conformance_diff: report is a path (str) or None", "TypeError: conformance_diff: report is a path (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "The implementation's report."},
+        {"name": "self_check", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Diff the bundle's run digests against its references (the corruption witness)."},
+        {"name": "all_lanes", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "List every divergent lane, not only the first."}
+      ],
+      "texts": [{"param": "bundle", "address": 1, "length": {"int": 1}}, {"param": "report", "address": 2, "length": {"int": 2}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
+      "conformance": {"verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json."}
+    }
+  ]
+}
