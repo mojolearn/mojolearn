@@ -291,7 +291,7 @@ if want units-load; then
   fi
 fi
 # THE CHECK-MODEL STEP (audit deleted-api-audit P1): `verify --check MODEL --sha256 HEX` (the core's
-# verify_check_model) from the installed wheel can fail and can pass: a file given another file's digest is reported
+# verification.check_model) from the installed wheel can fail and can pass: a file given another file's digest is reported
 # TAMPERED with exit 1, the same file given its own digest passes the integrity step and stops only at the missing
 # --inputs. Any file is a model file's stand-in for the integrity step: the wheel itself, hashed by the shell.
 if want check-model && [ -e "$WHEEL" ]; then
