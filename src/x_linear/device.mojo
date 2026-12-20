@@ -57,6 +57,7 @@ from core.bounded_loop import LoopTimers, fit_epochs_per_read
 from core.bounded_loop_device import LoopOutcome, LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from x_linear.vfold import vscratch
 from x_linear.sgd import LR_INVSCALING
+from x_linear.sgd import SGD_IP_WARM, SGD_IP_T0, SGD_IP_EPOCH_BASE
 from x_linear.sgd import (
     sgd_batch, mb_dot, mb_oc_mode, mb_oc_row, oc_delta, oc_count, oc_count_tie, oc_hinge_at, mb_oc_bias_step,
 )
@@ -1114,6 +1115,35 @@ def sgd_finite_kernel(p: FP, count: Int32, flag: IP, slot: Int32, wf: IP, woff: 
     witness_end(wf, woff, nonce)
 
 
+@fieldwise_init
+struct _SgdWarm(Copyable, Movable):
+    """THE WARM START of an SGD fit on the device (x_linear/sgd.mojo, lane
+    w520-s1): whether the request's word 14 asks for it, the first t, the
+    shuffle's epoch base and the start words' offset in the host target block
+    (behind the labels and the weights)."""
+    var warm: Bool
+    var t0: Int
+    var epoch_base: Int
+    var at: Int
+
+
+def _sgd_warm_of(ip: List[Int32], n: Int, has_sw: Bool) -> _SgdWarm:
+    """The request's warm-start words, once per fit (a 14-word request is cold)."""
+    if len(ip) <= SGD_IP_EPOCH_BASE or Int(ip[SGD_IP_WARM]) == 0:
+        return _SgdWarm(False, 1, 0, 0)
+    return _SgdWarm(True, max(Int(ip[SGD_IP_T0]), 1), max(Int(ip[SGD_IP_EPOCH_BASE]), 0), n * (2 if has_sw else 1))
+
+
+def _sgd_warm_intercept(y: FP, warm: _SgdWarm, problems: Int, d: Int, c: Int, one_class: Bool) -> Float32:
+    """Problem c's start intercept: the kind's when cold (1 for SGDOneClassSVM,
+    else 0), else the start word (SGDOneClassSVM's offset_ o gives 1 - o), the
+    host's `sgd_start_intercept`."""
+    if not warm.warm:
+        return Float32(1) if one_class else Float32(0)
+    var v = ld(y, warm.at + problems * d + c)
+    return fs(Float32(1), v) if one_class else v
+
+
 def _sgd_finite_device(mut ctx: DeviceContext, dxp: FP, n_x: Int, y: FP, n_y: Int) raises:
     """Raises the binding's error when the uploaded X (dxp, n_x words) or the
     host y block (n_y words: labels, then sample weights) holds a NaN or an
@@ -1412,6 +1442,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
     var chunk: Int
     var need_obj: Bool
     var t: Int
+    var epoch_base: Int
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -1521,8 +1552,16 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         ctx.enqueue_copy(dst_buf=self.dcf, src_ptr=hcf.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dstt, src_ptr=hstt.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dact, src_ptr=hact.unsafe_ptr())
-        self.dw.enqueue_fill(Float32(0))
-        self.dbias.enqueue_fill(Float32(0))
+        # THE WARM START (lane w520-s1; one-vs-rest is a classifier's: no one-class offset): the P x d start weights
+        # and the P start intercepts from the host target block
+        var warm = _sgd_warm_of(ip, n, has_sw)
+        if warm.warm:
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y + warm.at)
+            ctx.enqueue_copy(dst_buf=self.dbias, src_ptr=y + warm.at + problems * d)
+        else:
+            self.dw.enqueue_fill(Float32(0))
+            self.dbias.enqueue_fill(Float32(0))
+        self.epoch_base = warm.epoch_base
         var seed = (UInt64(UInt32(ip[9])) << 32) | UInt64(UInt32(ip[8]))
         self.seed_lo = Int32(Int(UInt32(seed & UInt64(0xFFFFFFFF))))
         self.seed_hi = Int32(Int(UInt32(seed >> 32)))
@@ -1559,7 +1598,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         self.tol = tol
         self.chunk = chunk
         self.need_obj = need_obj
-        self.t = 1
+        self.t = warm.t0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -1596,8 +1635,8 @@ struct _SgdOvrEpochs(LoopStep, Movable):
             var t = t_start
             if self.do_shuffle:
                 cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(epoch), Int32(0), Int32(problems),
-                    gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
+                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.epoch_base + epoch),
+                    Int32(0), Int32(problems), gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
                 )
             self.dobj.enqueue_fill(Float32(0))
             var start = 0
@@ -1854,6 +1893,10 @@ struct _SgdMbEpochs(LoopStep, Movable):
     var wneg: Float32
     var opt_init: Float32
     var t: Int
+    # THE WARM START (lane w520-s1): the request's words and the address of its
+    # start words [coef (P x d) | intercept (P)] in the host target block (0: cold)
+    var warm: _SgdWarm
+    var warm_block: Int
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -2023,6 +2066,9 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.wneg = Float32(1)
         self.opt_init = Float32(0)
         self.t = 1
+        self.warm = _sgd_warm_of(ip, n, has_sw)
+        # the host target block outlives this step (the caller's words, alive for the whole fit call)
+        self.warm_block = Int(y + self.warm.at) if self.warm.warm else 0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -2048,12 +2094,20 @@ struct _SgdMbEpochs(LoopStep, Movable):
             self.dy.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(), Int32(self.n), Int32(self.k), Int32(c),
             Int32(1 if self.one_class else 0), grid_dim=_xg_blocks(self.n), block_dim=XG_TPB,
         )
-        self.dw.enqueue_fill(Float32(0))
+        if self.warm.warm:
+            # THE WARM START: problem c's d start weights and its start intercept
+            cx.enqueue_copy(dst_buf=self.dw, src_ptr=FP(unsafe_from_address=self.warm_block) + c * self.d)
+            # (SGDOneClassSVM's start word is its offset_ o: the intercept 1 - o, `_sgd_warm_intercept`)
+            var v = ld(FP(unsafe_from_address=self.warm_block), self.problems * self.d + c)
+            self.hb0[0] = fs(Float32(1), v) if self.one_class else v
+            self.hb0[1] = Float32(0)
+        else:
+            self.dw.enqueue_fill(Float32(0))
         cx.enqueue_copy(dst_buf=self.dbias, src_ptr=self.hb0.unsafe_ptr())
         self.wpos = self.fp[6 + c] if self.has_cw else Float32(1)
         self.wneg = self.fp[6 + self.problems + c] if self.has_cw else Float32(1)
         self.opt_init = mb_optimal_init(self.loss, self.alpha, self.eps) if self.lr == LR_OPTIMAL else Float32(0)
-        self.t = 1
+        self.t = self.warm.t0
         self.hst[0] = Float32(3.0e38)
         self.hst[1] = Float32(0)
         self.hst[2] = self.eta0
@@ -2098,7 +2152,8 @@ struct _SgdMbEpochs(LoopStep, Movable):
             if self.do_shuffle:
                 # the epoch's order on the device (a thread a row; idempotent)
                 cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(epoch), Int32(self.c), Int32(1),
+                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.warm.epoch_base + epoch),
+                    Int32(self.c), Int32(1),
                     gate, grid_dim=_xg_blocks(n), block_dim=XG_TPB,
                 )
             # TOMBSTONE: MOJOLEARN_CLASSICAL_SGD_EPOCH_CONTIGUOUS (removed: the per-epoch re-gather of
@@ -3136,6 +3191,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
     var spw: Bool
     var e0: Int
     var r0: Int
+    var epoch_base: Int
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -3217,8 +3273,10 @@ struct _SgdPsEpochs(LoopStep, Movable):
         var seed = (UInt64(UInt32(ip[9])) << 32) | UInt64(UInt32(ip[8]))
         self.seed_lo = Int32(Int(UInt32(seed & UInt64(0xFFFFFFFF))))
         self.seed_hi = Int32(Int(UInt32(seed >> 32)))
+        # THE WARM START (lane w520-s1): the start weights, intercepts and t
+        var warm = _sgd_warm_of(ip, n, has_sw)
         var hps = List[Float32](length=SGD_PS_ST * problems, fill=Float32(0))
-        var hpt = List[Int32](length=problems, fill=Int32(1))
+        var hpt = List[Int32](length=problems, fill=Int32(warm.t0))
         var hact = List[Int32](length=problems, fill=Int32(1))
         var hpf = List[Float32](length=3 * problems, fill=Float32(0))
         # the epoch end's state on the device (x_linear/sgd_end.mojo), parity 0
@@ -3229,7 +3287,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         self.dres = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
         self.dres.enqueue_fill(Float32(0))
         for c in range(problems):  # small-loop(problems: OvR problems): per-problem launch constants and start state, a few words a class
-            hps[SGD_PS_ST * c] = Float32(1) if one_class else Float32(0)
+            hps[SGD_PS_ST * c] = _sgd_warm_intercept(y, warm, problems, d, c, one_class)
             hps[SGD_PS_ST * c + 4] = Float32(1)
             hpf[3 * c] = eta0
             hpf[3 * c + 1] = fp[6 + c] if has_cw else Float32(1)
@@ -3245,7 +3303,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         var r0 = 0
         comptime if SGDOC_FAST_TAIL:
             if (one_class and lr == LR_OPTIMAL and penalty == P_L2 and fi and do_shuffle and not need_obj
-                    and not has_sw and max_iter * n > sgdoc_tail_k(d)):
+                    and not has_sw and not warm.warm and max_iter * n > sgdoc_tail_k(d)):
                 if sgdoc_centered(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n, d):
                     var s0 = max_iter * n - sgdoc_tail_k(d)
                     e0 = s0 // n
@@ -3263,7 +3321,11 @@ struct _SgdPsEpochs(LoopStep, Movable):
         ctx.enqueue_copy(dst_buf=self.dact, src_ptr=hact.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dpf, src_ptr=hpf.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dstt, src_ptr=hst.unsafe_ptr())
-        self.dw.enqueue_fill(Float32(0))
+        if warm.warm:
+            # the P x d start weights from the host target block (THE WARM START)
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y + warm.at)
+        else:
+            self.dw.enqueue_fill(Float32(0))
         self.dq.enqueue_fill(Float32(0))
         ctx.enqueue_function[sgd_iota_kernel](self.didx.unsafe_ptr(), Int32(n), Int32(problems),
                                               grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB)
@@ -3294,6 +3356,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         self.spw = spw
         self.e0 = e0
         self.r0 = r0
+        self.epoch_base = warm.epoch_base
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -3328,8 +3391,8 @@ struct _SgdPsEpochs(LoopStep, Movable):
                 # which problems still run is the device's (dact); every
                 # problem's order is written (a stopped one's is never read)
                 cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(epoch), Int32(0), Int32(problems),
-                    gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
+                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.epoch_base + epoch),
+                    Int32(0), Int32(problems), gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
                 )
             var start = self.r0 if epoch == self.e0 else 0
             while start < n:  # driver-loop: over the epoch's sample chunks, one launch each (the samples' order is the algorithm)

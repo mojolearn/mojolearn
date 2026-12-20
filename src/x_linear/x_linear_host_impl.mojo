@@ -17,7 +17,8 @@ from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, ro
 from std.memory import bitcast
 from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
-from x_linear.dispatch import ALGO_GLM
+from x_linear.dispatch import ALGO_GLM, ALGO_SGD
+from x_linear.sgd import SGD_IP_WORDS
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
 from x_linear.bayes import BAYES_EIGH_REFUSAL, bayes_posterior_cell, ard_posterior_cell, ard_kept_count, ard_std_row, bayes_factor_std_row
 from x_linear.bayes_words import bayes_out_words, ard_out_words
@@ -86,6 +87,11 @@ def x_linear_fit_host(
     if n <= 0 or d < 0 or n_out <= 0:
         raise Error("x_linear: positive dimensions required")
     isotonic_abi_check(a, n, dims[3], n_out, n_fw, n_iw, n_ip)
+    if a == ALGO_SGD:
+        # THE WARM START's words (x_linear/sgd.mojo, lane w520-s1): a 14-word
+        # request (the checks' callers) is a cold start; once per fit
+        while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the three warm-start words)
+            ipl.append(Int32(0))
     comptime if ENETCV_FOLD_BLOCKS:
         if a == 9 and n_ip >= 4:
             n_fw += fb_host_words(d, Int(ipl[3]))
