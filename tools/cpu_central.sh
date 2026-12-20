@@ -182,7 +182,7 @@ refuse_apple "${MOJOLEARN_CPC_FLAVORS:-}" "${MOJOLEARN_DEVPOD_CPU_IMAGE:-}" "${C
 # RESULT line: exit 1 when the job was queued, starting or running (lost), 2 otherwise (its results are in R2).
 utc_of() { date -u -r "$1" +%FT%TZ 2> /dev/null || date -u -d "@$1" +%FT%TZ 2> /dev/null || echo "@$1"; }
 lost_box() {  # [<job n>]: only when $CPC_KEY has no live state and a retired one exists; exits
-    local d gone ll at dl jobs st hits tag sub
+    local d gone ll at dl jobs st hits tag sub man ex
     # first lines by `sed -n 1p` (reads all its input), never `head`: under set -e + pipefail a SIGPIPE'd ls ends the script
     d=$(ls -1td "$STATE_ROOT/$CPC_KEY".down-* 2> /dev/null | sed -n 1p) || d=''
     [ -n "$d" ] || return 0
@@ -213,6 +213,18 @@ lost_box() {  # [<job n>]: only when $CPC_KEY has no live state and a retired on
     fi
     if [ -n "$tag" ]; then echo "job $CPC_KEY-$1: results tag $tag (tools/box_persist.py fetch --tag $tag)"
     else echo "job $CPC_KEY-$1: no submit record on this Mac"; fi
+    # The Mac's last lease answer can be older than the job's end (2026-12-20: the connection dropped for nine hours
+    # at "0003:running"; the job ended green five minutes later, its final upload landed in R2, the box deleted
+    # itself on its lease, and summary said "lost", so `evidence` refused a green run). R2's manifest decides: a
+    # final upload is the job's own end and its exit is the job's (0 only when every check passed).
+    if [ -n "$tag" ]; then
+        man=$(python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --list 2> /dev/null | sed -n 's/^MANIFEST //p' | sed -n 1p) || man=''
+        if grep -q 'state=final' <<< "$man"; then
+            ex=$(sed -n 's/.*exit=\([0-9]*\).*/\1/p' <<< "$man")
+            if [ "$ex" = 0 ]; then echo "RESULT $CPC_KEY-$1 ?: green (job done; from R2's final manifest of $tag, the box is deleted)"; exit 0; fi
+            echo "RESULT $CPC_KEY-$1 ?: red (job exit ${ex:-?}; from R2's final manifest of $tag, the box is deleted)"; exit 1
+        fi
+    fi
     case "$st" in
         queued*|starting*|running*)
             echo "RESULT $CPC_KEY-$1 ?: lost: box $CPC_KEY deleted ${gone%% *} while job $CPC_KEY-$1 was $st"; exit 1 ;;
