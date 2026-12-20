@@ -1093,6 +1093,8 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     if batch < 2 or (arima and Int(_attr_f64(entry, "n_exog_", 0.0)) > 0):
         return False
     var index = -1 if arima else _keyword_int(keys, values, "index")
+    if index >= batch:
+        return False  # an index past the batch: the forecaster's own call refuses it in its words
     var steps = dst.cols if arima else dst.rows
     if arima and dst.rows != batch:
         return False
