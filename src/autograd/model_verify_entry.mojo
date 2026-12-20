@@ -211,7 +211,7 @@ def _names_of(doc: JsonDoc, entries: Int) -> List[String]:
 
 def _verify(a: _IntP, q: _IntP) raises -> String:
     if not a[1] or q[1] <= 0:
-        raise Error("TypeError: verify_model: model is the path of a saved model (str)")
+        raise Error("TypeError: verification.model: model is the path of a saved model (str)")
     var path = _text_at(a[1], q[1])
     if not exists(path):
         raise Error("ValueError: verify-model: no file " + path)
@@ -328,16 +328,16 @@ def model_verify_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     try:
         if (na != MODEL_VERIFY_ADDRESSES or np != MODEL_VERIFY_INTS or nf != MODEL_VERIFY_FLOATS or not aa or not pp
                 or not result):
-            raise Error("RuntimeError: verify_model entry: the request layout differs")
+            raise Error("RuntimeError: verification.model entry: the request layout differs")
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         if operation != MODEL_VERIFY_OP_VERIFY:
-            raise Error("RuntimeError: unknown verify_model operation " + String(operation))
+            raise Error("RuntimeError: unknown verification.model operation " + String(operation))
         var text = _verify(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
         if not a[0] or q[0] < length:
-            raise Error("RuntimeError: verify_model entry: the answer has " + String(length)
+            raise Error("RuntimeError: verification.model entry: the answer has " + String(length)
                 + " bytes, the buffer holds " + String(q[0]))
         var dst = _U8P(unsafe_from_address=a[0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))

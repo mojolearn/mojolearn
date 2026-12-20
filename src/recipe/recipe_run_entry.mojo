@@ -2286,13 +2286,13 @@ def verify_recipe_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
     try:
         if (na != VERIFY_RECIPE_ADDRESSES or np != VERIFY_RECIPE_INTS or nf != VERIFY_RECIPE_FLOATS or not aa or not pp
                 or not result):
-            raise Error("RuntimeError: verify_recipe entry: the request layout differs")
+            raise Error("RuntimeError: verification.recipe entry: the request layout differs")
         if operation != VERIFY_RECIPE_OP:
-            raise Error("RuntimeError: unknown verify_recipe operation " + String(operation))
+            raise Error("RuntimeError: unknown verification.recipe operation " + String(operation))
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         if not a[1]:
-            raise Error("TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name>")
+            raise Error("TypeError: verification.recipe: recipe is a recipe's path, its JSON text or example:<name>")
         var text = verify_recipe_text(
             _text_at(a[1], q[1]), _text_at(a[2], q[2]) if a[2] != 0 else String(""),
             _text_at(a[3], q[3]) if a[3] != 0 else String(""), _text_at(a[4], q[4]) if a[4] != 0 else String(""),
@@ -2300,7 +2300,7 @@ def verify_recipe_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         var bytes = text.as_bytes()
         var length = len(bytes)
         if not a[0] or q[0] < length:
-            raise Error("RuntimeError: verify_recipe entry: the answer has " + String(length) + " bytes, the buffer "
+            raise Error("RuntimeError: verification.recipe entry: the answer has " + String(length) + " bytes, the buffer "
                 + "holds " + String(q[0]))
         unsafe_memcpy(dest=_U8P(unsafe_from_address=a[0]), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                       count=length)

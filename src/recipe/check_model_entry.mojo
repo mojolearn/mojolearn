@@ -227,7 +227,7 @@ def _check_model(a: _IntP, q: _IntP) raises -> String:
     """The command (module note), its report as one JSON text."""
     var path = _text_at(a[1], q[1])
     if path.byte_length() == 0:
-        raise Error("TypeError: verify_check_model: path is the path of a saved model (str)")
+        raise Error("TypeError: verification.check_model: path is the path of a saved model (str)")
     var inputs = _text_at(a[2], q[2])
     var expected_class = _text_at(a[4], q[4])
     var expected_sha = _text_at(a[6], q[6])
@@ -297,16 +297,16 @@ def check_model_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     try:
         if (na != CHECK_MODEL_ADDRESSES or np != CHECK_MODEL_INTS or nf != CHECK_MODEL_FLOATS or not aa or not pp
                 or not result):
-            raise Error("RuntimeError: verify_check_model entry: the request layout differs")
+            raise Error("RuntimeError: verification.check_model entry: the request layout differs")
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         if operation != CHECK_MODEL_OP_CHECK:
-            raise Error("RuntimeError: unknown verify_check_model operation " + String(operation))
+            raise Error("RuntimeError: unknown verification.check_model operation " + String(operation))
         var text = _check_model(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
         if not a[0] or q[0] < length:
-            raise Error("RuntimeError: verify_check_model entry: the answer has " + String(length)
+            raise Error("RuntimeError: verification.check_model entry: the answer has " + String(length)
                 + " bytes, the buffer holds " + String(q[0]))
         var dst = _U8P(unsafe_from_address=a[0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
