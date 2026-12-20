@@ -2485,6 +2485,12 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             mask |= MEMBER_CAN_DECISION
         if len(masks) > 0 and _all(masks, MEMBER_CAN_SCORE):
             mask |= MEMBER_CAN_SCORE
+        # lane w520-s5a: score_samples and inverse_transform, delegated to best_estimator_ (`_forward_best`), when
+        # every candidate answers them (a Pipeline over the search reads these bits for its own inverse_transform)
+        if len(masks) > 0 and _all(masks, MEMBER_CAN_SCORE_SAMPLES):
+            mask |= MEMBER_CAN_SCORE_SAMPLES
+        if len(masks) > 0 and _all(masks, MEMBER_CAN_INVERSE_TRANSFORM):
+            mask |= MEMBER_CAN_INVERSE_TRANSFORM
         if (len(masks) > 0 and _all(masks, MEMBER_CAN_MULTI_OUTPUT)) or _transformer_search(masks):
             # LANE w3-fix-6: a pure-transformer search takes a 2-D y too (its
             # scorers', `_fit` two_d), so the search fit's UNPACK
@@ -2615,10 +2621,13 @@ def _all_either(masks: List[Int]) -> Bool:
     return True
 
 
+#: lane w520-s5a: inverse_transform and score_samples are in the family's union (Pipeline's pipe_mask, the searches'
+#: delegations to best_estimator_, RFE's SelectorMixin inverse_transform)
 comptime _UNION = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
     | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_BORROWS_FIT
     | MEMBER_GIL_FREE | MEMBER_GIL_DOOR | MEMBER_CAN_SCORE | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_SCOPE
-    | MEMBER_CAN_TRANSFORM | MEMBER_READS_Y_GIVEN | MEMBER_CAN_STEPS | MEMBER_CAN_ROW_INDEX)
+    | MEMBER_CAN_TRANSFORM | MEMBER_READS_Y_GIVEN | MEMBER_CAN_STEPS | MEMBER_CAN_ROW_INDEX
+    | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE_SAMPLES)
 
 
 def _set_word(mask: Int) -> UInt8:
@@ -6687,7 +6696,9 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
     not traced for parallel workers). MEMBER_CAN_SCOPE when the image keeps a pinned X resident in a
     caller's scope. No MEMBER_BORROWS_FIT: the rounds read X during the fit only and the final estimator
     owns its rows (`rfe_fit_run`)."""
-    var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    # lane w520-s5a: inverse_transform is SelectorMixin's, so every fitted RFE answers it (`_call_rfe`)
+    var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
+                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
     if slot[].kind == META_RFE_CLASSIFIER:
         mask |= MEMBER_CAN_CLASSIFIER
     var base = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
