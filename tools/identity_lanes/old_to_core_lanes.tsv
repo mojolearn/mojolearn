@@ -1356,7 +1356,7 @@ _verify_api_estimators.py	mojolearn.OneClassSVM.score_samples	raw scores	identit
 _verify_api_estimators.py	mojolearn.OneHotEncoder	fit_transform	OneHotEncoder	EXISTING	fitted categories
 _verify_api_estimators.py	mojolearn.OneVsRestClassifier	score (fit_transform/transform ABSENT)	OneVsRestClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.OrderedRMSE	__getstate__ with fit(permutation=arange)	OrderedRMSE	EXISTING	conformance_fit permutation keyword; apply/predict_with_leaves/score/staged_predict ABSENT; classification refusal PROPERTY row
-_verify_api_estimators.py	mojolearn.OrderedRMSE.get_leaf_values	leaf values	identity.api.OrderedRMSE.get_leaf_values	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.OrderedRMSE.get_leaf_values	leaf values	identity.m-gbdt-readbacks.ordered_leaf_values	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.OrderedRMSE.get_tree_leaf_counts	leaf counts	identity.m-gbdt-readbacks.ordered_leaf_counts	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.OrdinalEncoder	fit_transform	OrdinalEncoder	EXISTING	fitted categories
 _verify_api_estimators.py	mojolearn.PLSCanonical	fit_transform (y two columns), inverse_transform (protocol row)	PLSCanonical	EXISTING	fitted state
