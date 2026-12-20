@@ -416,3 +416,45 @@ and one group of misplaced names (section 1.4).
 10. **`mcrisk.value_at_risk` and `expected_shortfall` beside `var_es` (T11): delete the two?** Recommendation: yes;
     `var_es` returns both from one pass. If you would rather keep the two plain names, delete `var_es` instead: one
     of the two forms goes.
+
+## 6. Decisions (2026-12-20, after Andrew's "please fix do everything before the release" and a review he passed on)
+
+Andrew: "please do what you recommend and think best. i want to do everything before the next release. but do the
+best thing. no shortcuts". These decisions are the orchestrator's; they replace the recommendation of the question
+they name, and every agent task of waves 3 and 4 reads them.
+
+- **Questions 1, 2, T14, T21 (one home per name): the module, as the reference has it.** An estimator or function that
+  a reference library puts in a module is importable from that module and only from there
+  (`from mojolearn.cluster import KMeans`, as `from sklearn.cluster import KMeans`): AGENTS.md "A user moving from the
+  reference changes the import, not the call". A top-level copy of 300 classes is a second path and is what made the
+  top level 650 names. The review asked to keep `ml.KMeans()`; with one home only, the top level cannot be it, since
+  the reference's own import would then fail. A name whose reference has it at the top level stays there.
+- **Question 10 / T11 (`mcrisk`): the three names stay.** `value_at_risk`, `expected_shortfall` and `var_es` return
+  different answers, as `precision_score` beside `precision_recall_fscore_support`; they are one body. Not a duplicate.
+- **T19 (`DampedETS`): merged only on proof** that `ETS(damped=True)` reproduces every parameter, default,
+  configuration, method and fitted attribute; where it does not, `ETS` is extended first.
+- **Question 6 / P9 (model checks): two operations, not one.** Checking a saved file's bytes against a recorded
+  digest and running a saved model against recorded answers are different claims and keep different names, so that
+  nobody takes a file check for a numerical one: `verification.model(...)` runs the model;
+  the file check keeps a name that says "file" (`models.verify_catalog_entry` and the `--check` body are merged only
+  if they are the same body).
+- **P8 and T10, T15 (profiles and the verify entry points): `profile=` is a parameter of `verify`**:
+  `verify()`, `verify(quick=True)`, `verify(profile="graph" | "distributed" | "partitioned")`; `verification.lanes`
+  keeps the selection of single tests; `verify_identity` merges into it. `verify_coverage` moves to
+  `verification.coverage`, beside `compare`, `report`, `cross_check`, `model`. Every command of the command line keeps
+  its name, arguments and output. Nothing of verify becomes internal; the docs group the module's names as
+  everyday, advanced (tamper test, challenge and commitment) and release tools (`install_reference`), the module
+  stays one.
+- **P4 (the six Parallel*/Distributed* classes): merged into `devices=`, keeping reusable state.** A predictor or
+  index built once and queried many times stays built once: `devices` on the estimator binds the plan at
+  construction or first use and the per-device state is reused across calls (AGENTS.md "No refactor adds cost on a
+  hot path"); a merge that rebuilds per call is a defect.
+- **P11 (`forward` / `forward_tensor` and the like): one name by the argument's type, resolved once per call**, with
+  no added lookup inside a loop; the task's report has one row per method.
+- **Named constructors.** `make_pipeline`, `make_union` and `make_column_transformer` have no verify lane of their own
+  (their fitted body is the estimator's), but what each does itself, the automatic names and the argument
+  conversion, has a direct check: `src/checks/native_tests/w28_compose.mojo` case 3 for the first two; the same case
+  for `make_column_transformer` was missing and is added in this wave.
+- **What a duplicate is not.** Two names that return different answers, or take a different input form, are not
+  duplicates even on one body; a name the reference's users look for is kept where they look for it. The aim is a
+  library that is easier to learn and harder to misuse; a smaller count follows from that and is not the aim.
