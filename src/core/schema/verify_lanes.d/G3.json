@@ -87,15 +87,10 @@
      "estimator": "ExtraTreesRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
 
-    {"lane": "identity.from-arrays.etc", "old_case": "identity.saved-model-host-infer-trees.etc (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
+    {"lane": "identity.from-arrays.etc", "cpu_rerun": true, "old_case": "identity.saved-model-host-infer-trees.etc (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
      "note": "ExtraTreesClassifier.from_arrays (was HostForest of an ExtraTreesClassifier model): one stump of two outputs per node (classes 0 and 1), predict_proba on the shared fixture, on every column.",
      "estimator": "ExtraTreesClassifier.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "num_outputs": 2, "classes": [0, 1]},
      "fit": false, "fixture": "shared", "call": {"method": "predict_proba", "input": "x"}},
-
-    {"lane": "identity.from-arrays.etc.cpu", "old_case": "identity.saved-model-host-infer-trees.etc", "profile": "identity",
-     "note": "The same ExtraTreesClassifier stump with device='cpu' (the CPU route on a GPU install), held to the lane without a device.",
-     "estimator": "ExtraTreesClassifier.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "num_outputs": 2, "classes": [0, 1], "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.etc", "call": {"method": "predict_proba", "input": "x"}},
 
     {"lane": "identity.from-arrays.rfc", "old_case": "new (2026-12-17): the fourth forest class's from_arrays", "profile": "identity",
      "note": "RandomForestClassifier.from_arrays: the same two-class stump, predict_proba on the shared fixture, on every column.",
