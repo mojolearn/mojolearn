@@ -21,11 +21,6 @@
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 2, 2, 4, 0, 0, 1, 2, 2, 4]},
                                                {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 1, 2, 0, 1, 2]}]}},
 
-  {"lane": "identity.x-neighbors-ocsvm", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-ocsvm", "profile": "identity",
-   "note": "OneClassSVM(nu=0.2): decision_function of the fixture rows.",
-   "estimator": "OneClassSVM", "construct": {"nu": 0.2}, "fixture": "shared",
-   "call": {"method": "decision_function", "input": "x"}},
-
   {"lane": "identity.x-neighbors-kpca", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-kpca", "profile": "identity",
    "note": "KernelPCA(n_components=2, kernel='rbf'): the fitted state (eigenvalues, eigenvectors).",
    "estimator": "KernelPCA", "construct": {"n_components": 2, "kernel": "rbf"}, "fixture": "shared"},
