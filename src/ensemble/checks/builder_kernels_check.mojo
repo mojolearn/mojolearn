@@ -71,6 +71,7 @@ Fixtures are analytic and hashed. No real dataset appears anywhere.
 
 from std.math import ceildiv
 from std.sys.info import size_of
+from max.gpu import WARP_SIZE
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from ensemble.decisiontree.batched_levelalgo.bins import ClassificationBin
@@ -628,7 +629,14 @@ def arm_histogram[
 # reach this bug and this one can.
 # --------------------------------------------------------------------------
 
-comptime C_TPB = 32
+#: ONE WAVE OF THREADS, at least 32. `block_inclusive_sum` (ensemble/
+#: block_scan.mojo) takes a whole number of waves, and a wave is 32 threads
+#: on Apple and NVIDIA and 64 on AMD, so the arm runs at 32 where a wave is
+#: 32 and at 64 on the AMD column. 100 bins are then four chunks or two, in
+#: both cases more than one with a ragged last one, which is what the arm is
+#: for: the chunk carry is exercised and a check confined to the first chunk
+#: would be blind.
+comptime C_TPB = WARP_SIZE if WARP_SIZE > 32 else 32
 comptime C_NBINS = 100
 comptime C_CLASSES = 2
 comptime C_NODES = 4
@@ -685,7 +693,13 @@ def arm_c_cdf_and_splits[
     if not quiet:
         print(
             "arm C: pdf_to_cdf (:259-283) + findBestSplitsKernel"
-            " (:353-393), TPB 32, n_bins 100 -> 4 scan chunks"
+            " (:353-393), TPB "
+            + String(C_TPB)
+            + ", n_bins "
+            + String(C_NBINS)
+            + " -> "
+            + String((C_NBINS + C_TPB - 1) // C_TPB)
+            + " scan chunks"
         )
     var cells = C_NODES * C_SLOTS * C_NBINS * C_CLASSES
     var l_h = List[UInt32]()
@@ -1357,7 +1371,9 @@ def arm_f_sabotage(ctx: DeviceContext, mut fx: Fixture) raises -> Int:
         f5.bucket_a == 0 and f5.wrong > 0,
         String(f5.wrong) + " cdf cells wrong, of which "
         + String(f5.bucket_a)
-        + " are in the first chunk (bins 0-31, predicted 0)",
+        + " are in the first chunk (bins 0-"
+        + String(C_TPB - 1)
+        + ", predicted 0)",
         failures,
     )
 
