@@ -155,7 +155,8 @@ def _list_fact(owner: String, method: String, keys: List[String], values: List[S
     var word = String(_SHARD_KEYS_SHARDS) if shards >= 0 else String(_SHARD_KEYS_STAGES)
     if count < 0:
         var door = _shard_mapped(owner, method)
-        if door == 0:
+        if door == 0 or door == 2:
+            # (2: Sequential's count, unnamed, is its device count: two ranks are two shards, so it is rerun)
             return String("")
         count = 1
         word = String("default count (the door's)")

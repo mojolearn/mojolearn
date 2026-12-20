@@ -4824,7 +4824,11 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept:
 # and stream, the optimizer's plan is two ranks): the drivers split, move and fold exactly as on two GPUs, and the run
 # must give the lane's own one-device digest. A run that bound device plans must also have spread: a plan of two ranks
 # with work on both, or two of a driver's one-device unit plans (THE SPREAD RULE: equal digests of work that stayed on
-# one rank prove nothing). Untampered runs only; every column (on the CPU column the ranks are host workers). It is part
+# one rank prove nothing). Untampered runs only; every column (on the CPU column the ranks are host workers). WHICH
+# LANES: every one whose driver has a two-rank form on this column; a driver that has none by a stated fact (an
+# offloaded replay, fewer logical shards or stages than ranks, the CPU library's one-device doors) is not rerun, decided
+# before the run by THE TABLE (core/verify_devices.mojo `multi_driver_fact`), and a refusal of the rerun fails the lane
+# on every column: no refusal's words are read (2026-12-20; the first CPU and Mac runs). It is part
 # of the lane, so it is in the one verification of every release, on every device, public, through the C functions.
 # Two different vendors' GPUs at once is the one-time cross-vendor test (core/multi_gpu_evidence.mojo), never this.
 # A lane whose run joins a Coordinator (its peer is another process or thread) or that expects a refusal is not rerun.

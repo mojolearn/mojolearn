@@ -325,6 +325,14 @@ class BuildMacos:
         if not got.is_file() or (shipped and sha256(got) != shipped):
             raise Failed("%s is not the Metal library the macOS wheel's columns.json names (%s)" % (
                 got, (shipped or "no entry")[:12]))
+        # THE CPU LIBRARY BESIDE IT (2026-12-20): the Metal library serves a device='cpu' lane by loading
+        # libmojolearn_core.dylib from its own directory, and the column has such lanes (19 were refused by a check
+        # that ran before the CPU library was built). Here both come out of the one macOS wheel, so the order is the
+        # wheel's; this line says so before an hour of verify, not after
+        if not (shipped_lib / "libmojolearn_core.dylib").is_file():
+            raise Failed("%s holds no libmojolearn_core.dylib: the Metal library loads the CPU library from its own "
+                         "directory for every device='cpu' lane (%s)" % (
+                             shipped_lib, self.rel / "logs" / "smoke-macos-unpack.log"))
         libs = str(shipped_lib)
         # THE APPLE COLUMN: the core verify of every lane, its tamper test and the per-lane budget, under the Metal
         # lock (one Metal job on this Mac at a time; the core verify spreads its lanes over the cores itself)

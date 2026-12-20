@@ -3139,6 +3139,8 @@ def test_the_apple_column_runs_once_over_the_shipped_bytes_with_their_keys_and_t
         cmds.append(words)
         if "unpack" in words:
             put(Path(words[words.index("--out") + 1]) / lib.name, "metal")
+            if with_host[0]:
+                put(Path(words[words.index("--out") + 1]) / "libmojolearn_core.dylib", "host")
         elif "tools/mac_slot.py" in words:
             put(Path(words[-1]) / "core-verify.json", evidence("metal"))
         return 0
@@ -3146,6 +3148,14 @@ def test_the_apple_column_runs_once_over_the_shipped_bytes_with_their_keys_and_t
     monkeypatch.setattr(RC.Release, "library_sha", lambda self, library: None)
     monkeypatch.setattr(RC.CHANGED, "store", lambda column, name: None)
     monkeypatch.setattr(column_records, "priors", lambda column: ["/records/a.json.gz", "/records/b"])
+    # the CPU library must be beside the Metal one before the column starts (its device='cpu' lanes load it from
+    # there): without it the step stops by name and no verify is started
+    with_host = [False]
+    with pytest.raises(RC.Failed, match="holds no libmojolearn_core.dylib"):
+        r.metal_column(out, lib, "k" * 64)
+    assert not any("tools/mac_slot.py" in c for c in cmds)
+    with_host[0] = True
+    del cmds[:]
     r.metal_column(out, lib, "k" * 64)
     unpack, column = cmds[0], cmds[1]
     assert unpack[unpack.index("--keys-from") + 1] == str(r.dist("macos") / "unit-keys")

@@ -94,7 +94,8 @@ def fact(lane, host=False):
         if count is None:
             if method in ("load_distributed", "load_partitioned", "from_checkpoint"):
                 continue
-            if method in ("distribute", "partition") or owner in PROGRAMS or owner == "Sequential":
+            # (Sequential's count, unnamed, is its device count: two ranks are two shards, so it is rerun)
+            if method in ("distribute", "partition") or owner in PROGRAMS:
                 count = 1
             else:
                 continue
