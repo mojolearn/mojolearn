@@ -360,11 +360,8 @@
    "digests": [{"lane": "identity.m-gbdt-readbacks.ordered_leaf_values", "old_case": "tools/identity_lanes/m_predict.py:m-gbdt-readbacks", "note": "The same OrderedRMSE's get_leaf_values().", "call": {"input":"none","method":"get_leaf_values"}}]},
   {"lane": "identity.m-gbdt-readbacks.featurefreq_leaf_counts", "old_case": "tools/identity_lanes/m_predict.py:m-gbdt-readbacks", "profile": "identity",
    "note": "ExperimentalTwoLevelFeatureFreq(random_state=7, its conformance sources) on its counts fixture, get_tree_leaf_counts().",
-   "estimator": "ExperimentalTwoLevelFeatureFreq", "construct": {"random_state": 7}, "fixture": "counts", "call": {"method": "get_tree_leaf_counts", "input": "none"}},
-  {"lane": "identity.m-gbdt-readbacks.featurefreq_leaf_values", "old_case": "tools/identity_lanes/m_predict.py:m-gbdt-readbacks", "profile": "identity",
-   "note": "The same ExperimentalTwoLevelFeatureFreq's get_leaf_values().",
-   "estimator": "ExperimentalTwoLevelFeatureFreq", "construct": {"random_state": 7}, "fixture": "counts", "call": {"method": "get_leaf_values", "input": "none"}},
-
+   "estimator": "ExperimentalTwoLevelFeatureFreq", "construct": {"random_state": 7}, "fixture": "counts", "call": {"method": "get_tree_leaf_counts", "input": "none"},
+   "digests": [{"lane": "identity.m-gbdt-readbacks.featurefreq_leaf_values", "old_case": "tools/identity_lanes/m_predict.py:m-gbdt-readbacks", "note": "The same ExperimentalTwoLevelFeatureFreq's get_leaf_values().", "call": {"input":"none","method":"get_leaf_values"}}]},
   {"lane": "identity.x-cluster-bisecting-kmeans-fit-calls", "old_case": "tools/identity_lanes/m_transform.py:x-cluster-bisecting-kmeans-fit-calls", "profile": "identity",
    "note": "BisectingKMeans(n_clusters=4 (5 on 2000 rows), n_init=2, random_state=3).fit_transform on twelve distinct rows; the fit output digested.",
    "estimator": "BisectingKMeans", "construct": {"n_clusters": 4, "n_init": 2, "random_state": 3},
