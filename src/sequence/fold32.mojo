@@ -10,8 +10,12 @@ the caller's operation), then the slots pairwise, offsets 16, 8, 4, 2, 1
 
 The device team computes the slots on up to 32 threads and every thread runs
 the tree on the stored slots; the host column runs the same slots and pairs
-in a loop. Every vendor and the CPU column: one order."""
-from sequence.ops import add
+in a loop. Every vendor and the CPU column: one order.
+
+A LEAF (lane w530-t5, 2026-12-20): this module imports only checks.numerics, so core/lse_line.mojo (the one body of
+log-sum-exp and softmax, which sequence/ops.mojo itself calls) can fold with it without an import cycle. `ftz(a + b)` is
+sequence/ops.mojo `add`'s statement, so no word moves."""
+from checks.numerics import ftz
 
 comptime FOLD_L = 32
 
@@ -22,5 +26,5 @@ def tree32(mut s: Array[Float32, FOLD_L]) -> Float32:
     comptime for e in range(5):
         comptime off = FOLD_L >> (e + 1)
         comptime for l in range(off):
-            s[l] = add(s[l], s[l + off])
+            s[l] = ftz(s[l] + s[l + off])
     return s[0]
