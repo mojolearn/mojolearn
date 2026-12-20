@@ -561,15 +561,23 @@ def _name(kind: Int) -> String:
 #: saved loss) and every attribute answer as for any fitted GradientBoosting. Every other caller's kind words are
 #: unchanged.
 comptime _KIND_TEXT_MODEL = 6
+#: NEW's kind words of HistGradientBoostingClassifier / Regressor (core/gbdt_names.mojo GBDT_KIND_HIST_*; lane w520-s4a)
+comptime _KIND_HIST_CLASSIFIER = 7
+comptime _KIND_HIST_REGRESSOR = 8
 
 
 def _kind_word(word: Float64) raises -> Int:
-    """NEW's kind word as the member kind (6 is the booster, kind 1, with its model in its words; 5, the deleted
+    """NEW's kind word as the member kind (6 is the booster, kind 1, with its model in its words; 7 and 8 the
+    HistGradientBoosting pair, served as kinds 0 and 2 with their scikit-learn words, lane w520-s4a; 5, the deleted
     HostGBDT, is refused)."""
-    if word < 0.0 or word > 6.0 or word != Float64(Int(word)) or Int(word) == 5:
-        raise Error("member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4 or 6")
+    if word < 0.0 or word > 8.0 or word != Float64(Int(word)) or Int(word) == 5:
+        raise Error("member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4, 6, 7 or 8")
     if Int(word) == _KIND_TEXT_MODEL:
         return _KIND_BOOSTER
+    if Int(word) == _KIND_HIST_CLASSIFIER:
+        return _KIND_CLASSIFIER
+    if Int(word) == _KIND_HIST_REGRESSOR:
+        return _KIND_REGRESSOR
     return Int(word)
 
 

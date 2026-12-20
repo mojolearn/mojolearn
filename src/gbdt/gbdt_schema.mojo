@@ -105,7 +105,7 @@ from core.seed_u64 import seed_word_of
 # split-seams-a; moved unchanged, model-free)
 from core.gbdt_names import (
     GBDT_KIND_CLASSIFIER, GBDT_KIND_BOOSTER, GBDT_KIND_REGRESSOR, GBDT_KIND_FEATURE_FREQ, GBDT_KIND_ORDERED,
-    GBDT_KIND_TEXT_MODEL, _same, GbdtNames, gbdt_schema_names,
+    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR, _same, GbdtNames, gbdt_schema_names,
 )
 
 # ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
@@ -716,7 +716,7 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     parameters (min_samples_split, min_samples_leaf, max_features, validation_fraction, early_stopping, scoring,
     monotonic_cst, interaction_cst, categorical_features, class_weight); each simple range is the schema's own."""
     var family = _sk_family(e)
-    var classifier = e.kind == GBDT_KIND_CLASSIFIER
+    var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
     if classifier:
         if family == _SK_GB and _is(loss, "exponential"):
@@ -827,7 +827,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     `_sk_refusals` or the schema refuses packs a value the learner accepts."""
     var v = _learner_defaults()
     var family = _sk_family(e)
-    var classifier = e.kind == GBDT_KIND_CLASSIFIER
+    var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
     if classifier:
         # binary here; more classes switch the fit to MultiClass (gbdt/gbdt_member.mojo `_sk_fit_config`)
@@ -1618,7 +1618,7 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     """GradientBoosting `reg_alpha` / the four scikit-learn classes' `loss` (GradientBoostingClassifier, -Regressor,
     HistGradientBoostingClassifier, -Regressor; module note): their own checks (`_sk_refusals`), R2-R36, then the NEW
     words [kind, config, (the four classes' `_sk_words`), cat, hot, C, H]."""
-    var sk = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_REGRESSOR
+    var sk = _sk_family(e) != 0  # the four scikit-learn classes (kinds 0, 2, 7, 8)
     if sk and validate:
         _sk_refusals(e, finals)
     var v: List[SchemaValue]
