@@ -955,6 +955,7 @@ def _k64_w[A: DType](w: UInt64) -> Scalar[A]:
         return rebind[Scalar[A]](w)  # W64 (the Apple column)
 
 
+@always_inline
 def _act2_w[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
     """PyTorch's double forms (a float64 model, on either word type: one body): gelu x Phi(x) (erf: 0.5 x
     erfc(-x / sqrt 2), the cancellation-free spelling of 0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 /
@@ -984,6 +985,7 @@ def _act2_w[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Sca
     return _mul[A](f, _expm1[A](x))
 
 
+@always_inline
 def _act2_vjp_w[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
     """ATen's backward formulas of the forms above at the input x (lane w524: the former `_act2_vjp64` over the
     seams, one body for both float64 word types)."""
@@ -2092,10 +2094,46 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
 
 
+# ---------------------------------------------------------------- one formula per kernel on the Apple column
+# Audit w524a (AGENTS.md part 6: "a kernel does not choose among many float formulas by a run-time code", after Apple's
+# shader compiler looped for ever on the elementwise losses). Four operations pick their formula from a run-time code:
+# W_ACT2_FWD / W_ACT2_BWD (the activation, a.i0), W_LOSS2 (the loss, a.i1) and W_OPT2 (the optimizer, a.i0). On the
+# Apple column's W64 words every formula is tens to hundreds of soft_f64 integer instructions, so there each is
+# launched with its code fixed at compile time: OP + _W_CODED (code + 1), one formula per kernel (`_launch_coded`
+# picks it once per launch on the host; `_wide_coded` puts the constant code where the body reads it, and the
+# bodies, all inlined, fold to that one formula). The bodies are the same functions: one body, the same words. Every
+# other instantiation (the host, NVIDIA and AMD float64, every float16 model) launches the plain OP and reads the
+# code at run time, as before: their kernels and bits do not change.
+comptime _W_CODED = 1 << 12  # above every W_* code
+
+
+@always_inline
+def _wide_coded[S: DType, A: DType, BASE: Int, CODE: Int](t: Int, a: WArgs):
+    """`wide_apply`'s arm of BASE with its run-time code replaced by the compile-time CODE (the note above)."""
+    comptime assert BASE == W_ACT2_FWD or BASE == W_ACT2_BWD or BASE == W_LOSS2 or BASE == W_OPT2, (
+        "seq_wide: a compile-time code is only given to the activation, loss and optimizer operations"
+    )
+    var b = a
+    comptime if BASE == W_LOSS2:
+        b.i1 = CODE
+    else:
+        b.i0 = CODE
+    comptime if BASE == W_ACT2_FWD:
+        _sts[S, A](b.p1, t, _act2[A](b.i0, b.i1, _lds[S, A](b.p0, t), _fw[A](b.f0)))
+    elif BASE == W_ACT2_BWD:
+        _acc_into[S, A](b.p2, t, _act2_vjp[A](b.i0, b.i1, _lds[S, A](b.p0, t), _lds[S, A](b.p1, t), _fw[A](b.f0)))
+    elif BASE == W_LOSS2:
+        _loss2_body[S, A](t, b)
+    else:
+        _opt2_body[S, A](t, b)
+
+
 @always_inline
 def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     """Element t of operation OP (the W_* notes above), the one body of both columns."""
-    comptime if OP == W_FILL:
+    comptime if OP >= _W_CODED:
+        _wide_coded[S, A, OP % _W_CODED, OP // _W_CODED - 1](t, a)
+    elif OP == W_FILL:
         _sts[S, A](a.p0, t, _fw[A](a.f0))
     elif OP == W_FILL_A:
         _sta[A](a.p0, t, _fw[A](a.f0))
@@ -2563,6 +2601,86 @@ def wide_host[S: DType, A: DType, OP: Int](a: WArgs, n: Int, work: Int):
         for t in range(worker * chunk, min((worker + 1) * chunk, n)):
             wide_apply[S, A, OP](t, a)
     host_parallelize(task, tasks)
+
+
+def _launch_coded[S: DType, A: DType, OP: Int, DEV: Bool](mut rt: WideRun[DEV], a: WArgs, code: Int, n: Int,
+                                                          work: Int = 0) raises:
+    """Operation OP (W_ACT2_FWD / W_ACT2_BWD, W_LOSS2, W_OPT2) whose run-time code is `code`: on W64 (the Apple
+    column) the kernel of that one formula (the note above `_wide_coded`), chosen here once per launch; on every other
+    word type the plain OP, which reads the code from its arguments. A code outside the lists below (none reaches
+    here today) takes the plain OP on W64 too: the same body, its formula chosen at run time."""
+    comptime if A == W64:
+        comptime if OP == W_ACT2_FWD or OP == W_ACT2_BWD:
+            if code == LAYER_GELU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_GELU + 1)](a, n, work)
+                return
+            if code == LAYER_SILU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_SILU + 1)](a, n, work)
+                return
+            if code == LAYER_SOFTPLUS:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_SOFTPLUS + 1)](a, n, work)
+                return
+            if code == LAYER_LEAKY_RELU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_LEAKY_RELU + 1)](a, n, work)
+                return
+            if code == LAYER_ELU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_ELU + 1)](a, n, work)
+                return
+        elif OP == W_LOSS2:
+            if code == WIDE_LOSS_BCE_LOGITS:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_BCE_LOGITS + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_HUBER:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_HUBER + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_SMOOTH_L1:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_SMOOTH_L1 + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_NLL:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_NLL + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_KL_DIV:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_KL_DIV + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_BCE:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_BCE + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_POISSON:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_POISSON + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_SOFT_MARGIN:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_SOFT_MARGIN + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_MULTILABEL:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_MULTILABEL + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_HINGE:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_HINGE + 1)](a, n, work)
+                return
+        elif OP == W_OPT2:
+            # _opt2_body's kinds: 3 rmsprop, 4 adagrad, 7 lion, 8 adamax, 9 nadam, 12 radam, 13 adadelta
+            if code == 3:
+                rt.launch[S, A, OP + _W_CODED * 4](a, n, work)
+                return
+            if code == 4:
+                rt.launch[S, A, OP + _W_CODED * 5](a, n, work)
+                return
+            if code == 7:
+                rt.launch[S, A, OP + _W_CODED * 8](a, n, work)
+                return
+            if code == 8:
+                rt.launch[S, A, OP + _W_CODED * 9](a, n, work)
+                return
+            if code == 9:
+                rt.launch[S, A, OP + _W_CODED * 10](a, n, work)
+                return
+            if code == 12:
+                rt.launch[S, A, OP + _W_CODED * 13](a, n, work)
+                return
+            if code == 13:
+                rt.launch[S, A, OP + _W_CODED * 14](a, n, work)
+                return
+    rt.launch[S, A, OP](a, n, work)
 
 
 # ---------------------------------------------------------------- the run: one arena, launches, copies
@@ -3854,7 +3972,7 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         a.i0 = k
         a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
         a.f0 = wide_word[A](plan.farg[i])
-        rt.launch[S, A, W_ACT2_FWD](a, cnt, 8 * cnt)
+        _launch_coded[S, A, W_ACT2_FWD, DEV](rt, a, k, cnt, 8 * cnt)
     elif k == LAYER_LOG_SOFTMAX:
         var sh = spec.in_shape[i]
         var ax = log_softmax_axis(_xa(spec, i, 0), sh)
@@ -4168,7 +4286,7 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             a.i0 = k
             a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
             a.f0 = wide_word[A](plan.farg[i])
-            rt.launch[S, A, W_ACT2_BWD](a, cnt, 8 * cnt)
+            _launch_coded[S, A, W_ACT2_BWD, DEV](rt, a, k, cnt, 8 * cnt)
     elif k == LAYER_LOG_SOFTMAX:
         if gin >= 0:
             var sh = spec.in_shape[i]
@@ -4840,7 +4958,7 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
         a.f0 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
         a.f5 = wide_word[A](sc[0])
         a.f6 = wide_word[A](sc[1])
-    rt.launch[S, A, W_OPT2](a, r.count)
+    _launch_coded[S, A, W_OPT2, DEV](rt, a, kind, r.count)
 
 
 def _loss_launch[S: DType, A: DType, DEV: Bool](
@@ -4874,7 +4992,7 @@ def _loss_launch[S: DType, A: DType, DEV: Bool](
         la.i1 = cfg.loss
         la.i2 = Int(cfg.loss_k) if cfg.loss == WIDE_LOSS_POISSON else 0
         la.i3 = 1 if cfg.loss == WIDE_LOSS_BCE_LOGITS and cfg.codes else 0
-        rt.launch[S, A, W_LOSS2](la, B, 8 * B * O)
+        _launch_coded[S, A, W_LOSS2, DEV](rt, la, cfg.loss, B, 8 * B * O)
     return (lscale, 1.0 if cfg.reduction_sum else Float64(B))
 
 
