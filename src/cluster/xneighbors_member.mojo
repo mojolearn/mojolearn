@@ -2222,7 +2222,7 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         var tasks = max(host_predict_task_count_work(d, d * max(n_sv, 1)), 1)
         var chunk = host_predict_chunk(d, tasks)
 
-        def _coef(t: Int) {imm coef_ptr, imm dual_ptr, imm sv_ptr, imm n_sv, imm d, imm chunk}:
+        def _coef_task(t: Int) {imm coef_ptr, imm dual_ptr, imm sv_ptr, imm n_sv, imm d, imm chunk}:
             var lo = t * chunk
             var hi = min(lo + chunk, d)
             for j in range(lo, hi):  # attribute read: this task's features
@@ -2232,9 +2232,9 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
                 coef_ptr.unsafe_store(j, Float32(s))
 
         if tasks <= 1:
-            _coef(0)
+            _coef_task(0)
         else:
-            host_parallelize(_coef, tasks)
+            host_parallelize(_coef_task, tasks)
         call[].dst = MemberMatrix(Int(slot[].oc_coef.unsafe_ptr()), 1, d)
     elif block == OC_BLOCK_SHAPE_FIT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # w520-s2: shape_fit_, the fit's rows and features
