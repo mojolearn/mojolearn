@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tslink-inc/native/seq_optimizer_state_read_check.mojo 
-    PASS [ 1.703 ] test_rmsprop_plain
-    PASS [ 0.145 ] test_rmsprop_momentum_centered
-    PASS [ 0.297 ] test_adagrad_initial_accumulator
-    PASS [ 0.266 ] test_lion
-    PASS [ 0.225 ] test_adamax
-    PASS [ 0.518 ] test_nadam
-    PASS [ 1.174 ] test_lamb
-    PASS [ 0.375 ] test_adafactor_matrix_and_vector
-    PASS [ 0.140 ] test_adafactor_maximize
+    PASS [ 2.367 ] test_rmsprop_plain
+    PASS [ 0.085 ] test_rmsprop_momentum_centered
+    PASS [ 0.363 ] test_adagrad_initial_accumulator
+    PASS [ 0.199 ] test_lion
+    PASS [ 0.149 ] test_adamax
+    PASS [ 0.230 ] test_nadam
+    PASS [ 0.792 ] test_lamb
+    PASS [ 0.388 ] test_adafactor_matrix_and_vector
+    PASS [ 0.109 ] test_adafactor_maximize
 --------
-Summary [ 4.846 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 4.687 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

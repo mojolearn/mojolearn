@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tslink-inc/native/lock_device_decomp_check.mojo 
-    PASS [ 8.835 ] test_pca_threads
-    PASS [ 6.326 ] test_truncated_svd_threads
-    PASS [ 1044.152 ] test_nmf_threads
-    PASS [ 28.736 ] test_factor_analysis_threads
-    PASS [ 12.358 ] test_gaussian_random_projection_threads
+    PASS [ 13.860 ] test_pca_threads
+    PASS [ 10.193 ] test_truncated_svd_threads
+    PASS [ 994.188 ] test_nmf_threads
+    PASS [ 27.276 ] test_factor_analysis_threads
+    PASS [ 14.368 ] test_gaussian_random_projection_threads
 --------
-Summary [ 1100.409 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1059.887 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

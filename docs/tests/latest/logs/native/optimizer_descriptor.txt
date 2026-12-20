@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 35840
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_optimizer_descriptor.mojo 
-    PASS [ 3.014 ] test_descriptor
+    PASS [ 2.821 ] test_descriptor
 --------
-Summary [ 3.014 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.821 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_forest_fit_loop.mojo 
-    PASS [ 88.949 ] test_forest_fit_loop
+    PASS [ 68.975 ] test_forest_fit_loop
 --------
-Summary [ 88.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 68.975 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: fit_loop_decomp
 own_sha256: f64090f092794f3454d4cc2c65b7f28b23c724c20bb90d87ff3f9ac8fe32cc08
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_fit_loop_decomp.mojo 
-    PASS [ 16.484 ] test_fit_loop_decomp
+    PASS [ 15.858 ] test_fit_loop_decomp
 --------
-Summary [ 16.484 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.858 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

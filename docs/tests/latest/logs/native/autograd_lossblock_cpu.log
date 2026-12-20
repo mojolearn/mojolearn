@@ -20,7 +20,7 @@ LOSSBLOCK epoch_higgs batches 1954 epoch 0.60393477 ref 0.6039348585128784 rel 1
 PASS lossblock_cases 19
 
 Running 1 tests for bin/tsgen/ts_autograd_lossblock_cpu.mojo 
-    PASS [ 133.929 ] test_lossblock_cpu
+    PASS [ 91.627 ] test_lossblock_cpu
 --------
-Summary [ 133.929 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 91.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: parity_b_neighbors2_check
 own_sha256: ac2495f2fe690da9f43f4e750ca8b27be729400d15fcaab177a32e587cda3740
 rc: 0
-seconds: 0
+seconds: 1
 cases: 13
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-    PASS [ 2.050 ] test_leiden_csr_twin
-    PASS [ 0.493 ] test_centroid_empty_query
-    PASS [ 14.509 ] test_saved_cluster_model
-    PASS [ 6.604 ] test_saved_mixture_keeps_no_seed
-    PASS [ 14.506 ] test_sparse_twins
-    PASS [ 0.186 ] test_radius_returned
-    PASS [ 4.866 ] test_radius_x_none
-    PASS [ 2.953 ] test_radius_multi_output
-    PASS [ 0.089 ] test_radius_text_labels
-    PASS [ 0.083 ] test_radius_fingerprint
-    PASS [ 11.496 ] test_text_form_after_load
-    PASS [ 15.451 ] test_label_dtype_after_load
+    PASS [ 3.815 ] test_leiden_csr_twin
+    PASS [ 0.313 ] test_centroid_empty_query
+    PASS [ 14.679 ] test_saved_cluster_model
+    PASS [ 11.335 ] test_saved_mixture_keeps_no_seed
+    PASS [ 18.311 ] test_sparse_twins
+    PASS [ 0.256 ] test_radius_returned
+    PASS [ 5.747 ] test_radius_x_none
+    PASS [ 3.361 ] test_radius_multi_output
+    PASS [ 0.141 ] test_radius_text_labels
+    PASS [ 0.124 ] test_radius_fingerprint
+    PASS [ 19.429 ] test_text_form_after_load
+    PASS [ 22.068 ] test_label_dtype_after_load
 --------
-Summary [ 74.761 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 101.631 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: decomp_classical_infer_one_call
 own_sha256: c3f613c1107f5c9d10da042e9f78b32318a39eecad32d0dac809476540f1f9ba
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_decomp_classical_infer_one_call.mojo 
-    PASS [ 4.966 ] test_decomp_classical_infer_one_call
+    PASS [ 7.634 ] test_decomp_classical_infer_one_call
 --------
-Summary [ 4.966 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.634 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

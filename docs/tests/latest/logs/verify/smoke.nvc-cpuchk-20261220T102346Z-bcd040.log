@@ -1676,9 +1676,9 @@ capi_smoke: refused as expected (LinearRegression.fit with no y): TypeError: Lin
 capi_smoke: refused as expected (LinearRegression.fit with a given empty y): TypeError: a LinearRegression member reads y as a dense host float32 view
 capi_smoke: refused as expected (an unknown verify lane name): ValueError: mojolearn core verify: no lane named 'NoSuchEstimatorOrFunction' (mojolearn_verify_count and mojolearn_verify_name list the lanes)
 capi_smoke: refused as expected (a NULL verify lane name): ValueError: mojolearn core C API: mojolearn_verify_find: name and lane must not be NULL
-capi_smoke: refused as expected (a verify lane past the end): ValueError: mojolearn core verify: lane 3730 is not 0 .. 3729
-capi_smoke: refused as expected (a negative verify lane): ValueError: mojolearn core verify: lane -1 is not 0 .. 3729
-capi_smoke: refused as expected (a verify run of a lane past the end): ValueError: mojolearn core verify: lane 3730 is not 0 .. 3729
+capi_smoke: refused as expected (a verify lane past the end): ValueError: mojolearn core verify: lane 3735 is not 0 .. 3734
+capi_smoke: refused as expected (a negative verify lane): ValueError: mojolearn core verify: lane -1 is not 0 .. 3734
+capi_smoke: refused as expected (a verify run of a lane past the end): ValueError: mojolearn core verify: lane 3735 is not 0 .. 3734
 capi_smoke: refused as expected (a verify run with an unknown flag): ValueError: mojolearn core verify: flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with 2 for the activity record; the known bits are 7), got 8
 capi_smoke: refused as expected (a verify run with both tampers): ValueError: mojolearn core verify: MOJOLEARN_VERIFY_FLAG_TAMPER and MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER are two runs (the first moves an input and judges no answer, the second moves an answer and no input), got both
 capi_smoke: refused as expected (a verify run with a negative flag word): ValueError: mojolearn core verify: flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with 2 for the activity record; the known bits are 7), got -1
@@ -2730,16 +2730,12 @@ function_smoke: case 774 parallel_classical.apply_kernel_method
 function_smoke: case 775 parallel_classical.transform_rbf_sampler
 function_smoke: case 776 parallel_ensemble.fit_boosting
 function_smoke: case 777 parallel_ensemble.fit_forest
-function_smoke: case 780 parallel_ensemble.fit_ordered_rmse
-function_smoke: case 781 parallel_ensemble.fit_feature_freq
 function_smoke: case 782 parallel_forecasting.predict_arima
 function_smoke: case 783 parallel_forecasting.forecast_arima
 function_smoke: case 784 parallel_forecasting.predict_exponential_smoothing
 function_smoke: case 785 parallel_forecasting.forecast_exponential_smoothing
 function_smoke: case 786 parallel_gaussian_process.fit_gaussian_process_classifier
 function_smoke: case 787 parallel_gaussian_process.predict_gaussian_process_classifier
-function_smoke: case 788 parallel_graph.fit_graph
-function_smoke: case 789 parallel_graph.transform_umap
 function_smoke: case 790 parallel_model_selection.cross_val_score
 function_smoke: case 791 parallel_preprocessing.fit_scaler
 function_smoke: case 792 parallel_preprocessing.transform_scaler
@@ -3203,7 +3199,7 @@ function_smoke: case 1251 verify_partitioned_program
 function_smoke: case 1252 conformance_export
 function_smoke: case 1253 conformance_validate
 function_smoke: case 1254 conformance_diff
-function_smoke: 11 GPU-only cases skipped on the CPU library
+function_smoke: 15 GPU-only cases skipped on the CPU library
 function_smoke: replayed 1255 generated cases
 function_smoke: estimator case 0 parallel_classical.fit_logistic
 function_smoke: estimator case 1 parallel_classical.fit_exponential_smoothing
@@ -3244,5 +3240,5 @@ function_smoke: estimator case 35 parallel_preprocessing.fit_scaler
 function_smoke: estimator case 36 parallel_preprocessing.transform_scaler
 function_smoke: estimator case 37 parallel_preprocessing.transform_scaler
 function_smoke: replayed 38 estimator cases (23 of another column, mode or vendor skipped)
-CONFORMANCE replayed 1259 failed 0
+CONFORMANCE replayed 1255 failed 0
 function_smoke: PASS

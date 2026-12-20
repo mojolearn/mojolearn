@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_tree_apply_int64.mojo 
-    PASS [ 1.339 ] test_tree_apply_int64
-    PASS [ 3.491 ] test_forest_apply_int64
+    PASS [ 1.302 ] test_tree_apply_int64
+    PASS [ 2.597 ] test_forest_apply_int64
 --------
-Summary [ 4.831 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.899 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

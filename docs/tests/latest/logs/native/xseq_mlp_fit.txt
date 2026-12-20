@@ -1,15 +1,15 @@
 check: xseq_mlp_fit
 own_sha256: 13949567e552f60f254afb6f432c041b4a0c2e54e6bd3ec46a556987f59e58dd
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xseq_mlp_fit.mojo 
-    PASS [ 6.282 ] test_host_against_sklearn
+    PASS [ 2.402 ] test_host_against_sklearn
 --------
-Summary [ 6.282 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.402 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

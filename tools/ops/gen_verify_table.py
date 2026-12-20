@@ -386,7 +386,8 @@ def construct_value(c, where):
         else:
             value = "SchemaValue(SCHEMA_VALUE_ARRAY, %s, 0, List[String]())" % items
     elif kind == "tree":
-        # lane trees-multi2: a nested value (a list of dicts), as the C library decodes MOJOLEARN_VALUE_TREE
+        # lane trees-multi2: a nested value (a list of dicts; lane w509b: or of entry lists, ColumnTransformer's
+        # transformers), as the C library decodes MOJOLEARN_VALUE_TREE
         exact, numbers, texts = tree_value_nodes(v, where)
         value = "_tree_value(%s, %s, %s)" % (
             "_i64([%s])" % ", ".join("Int64(%d)" % x for x in exact),
@@ -3649,7 +3650,8 @@ _TREE_INT, _TREE_FLOAT, _TREE_TEXT, _TREE_LIST, _TREE_DICT = 0, 1, 3, 20, 22
 
 def tree_value_nodes(v, where):
     """A JSON list of dicts (or a nested scalar) as TREE nodes pre-order: (exact words, numbers, texts). Lane
-    trees-multi2: a multi-output classifier's class_weight [{label: weight, ...}, ...] (labels int or str)."""
+    trees-multi2: a multi-output classifier's class_weight [{label: weight, ...}, ...] (labels int or str). Lane w509b:
+    ColumnTransformer's transformers [[name, 'passthrough', [column, ...]], ...], each list a TREE_LIST node."""
     exact, numbers, texts = [], [], []
 
     def node(kind, children=0, word=0, number=0.0, text=""):

@@ -5,20 +5,20 @@ seconds: 1
 cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 34556
 --- first error ---
-    PASS [ 3.131 ] test_agnostic_vote
-    PASS [ 3.946 ] test_agnostic_meta_hard_vote
-    PASS [ 4.665 ] test_agnostic_meta_bagging
-    PASS [ 5.030 ] test_agnostic_meta_stacking
-    PASS [ 4.099 ] test_agnostic_meta_ovr
-    PASS [ 4.187 ] test_agnostic_meta_calibrated
-    PASS [ 4.672 ] test_agnostic_meta_adaboost
-    PASS [ 6.802 ] test_agnostic_meta_regressor_shapes
-    PASS [ 4.911 ] test_agnostic_meta_stacking_labels
-    PASS [ 3.969 ] test_agnostic_select_member
-    PASS [ 3.299 ] test_agnostic_int_values
-    PASS [ 2.458 ] test_agnostic_label_propagation
+    PASS [ 2.779 ] test_agnostic_vote
+    PASS [ 3.256 ] test_agnostic_meta_hard_vote
+    PASS [ 2.520 ] test_agnostic_meta_bagging
+    PASS [ 2.743 ] test_agnostic_meta_stacking
+    PASS [ 2.205 ] test_agnostic_meta_ovr
+    PASS [ 2.250 ] test_agnostic_meta_calibrated
+    PASS [ 2.557 ] test_agnostic_meta_adaboost
+    PASS [ 3.618 ] test_agnostic_meta_regressor_shapes
+    PASS [ 2.620 ] test_agnostic_meta_stacking_labels
+    PASS [ 2.135 ] test_agnostic_select_member
+    PASS [ 1.729 ] test_agnostic_int_values
+    PASS [ 1.260 ] test_agnostic_label_propagation
 --------
-Summary [ 538.861 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 432.599 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

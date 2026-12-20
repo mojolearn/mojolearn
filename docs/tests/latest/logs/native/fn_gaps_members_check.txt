@@ -9,10 +9,10 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/fn_gaps_members_check.mojo 
-    PASS [ 17.600 ] test_sht_defaults_and_shapes
-    PASS [ 6.743 ] test_sht_refusals
-    PASS [ 0.335 ] test_pelt
-    PASS [ 0.186 ] test_wavelet_packet
+    PASS [ 20.922 ] test_sht_defaults_and_shapes
+    PASS [ 10.376 ] test_sht_refusals
+    PASS [ 2.023 ] test_pelt
+    PASS [ 0.320 ] test_wavelet_packet
 --------
-Summary [ 24.866 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 33.642 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

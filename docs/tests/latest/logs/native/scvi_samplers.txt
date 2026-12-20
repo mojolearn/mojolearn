@@ -5,19 +5,19 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
-SCVI_SAMPLERS 0 13673962517172715054
-SCVI_SAMPLERS 3 4900377860070517920
-SCVI_SAMPLERS 4 4660633519087171659
 SCVI_SAMPLERS 5 5574013600701094443
+SCVI_SAMPLERS 4 4660633519087171659
+SCVI_SAMPLERS 3 4900377860070517920
 SCVI_SAMPLERS 6 9208468563983926145
+SCVI_SAMPLERS 0 13673962517172715054
 SCVI_SAMPLERS 2 6580079453996461891
 SCVI_SAMPLERS 1 10489575105855639387
 PASS SCVI_SAMPLERS units 7
 
 Running 1 tests for bin/tsgen/ts_scvi_samplers.mojo 
-    PASS [ 6.911 ] test_scvi_samplers
+    PASS [ 3.360 ] test_scvi_samplers
 --------
-Summary [ 6.911 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.360 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

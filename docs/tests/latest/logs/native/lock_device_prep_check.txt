@@ -1,22 +1,22 @@
 check: lock_device_prep_check
 own_sha256: f014b3a64ccd33fa62789f97a33a58696f41ae813f26ca3ccf394273c3f0c96b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/lock_device_prep_check.mojo 
-    PASS [ 9.458 ] test_standard_scaler_threads
-    PASS [ 13.581 ] test_minmax_scaler_threads
-    PASS [ 15.133 ] test_robust_scaler_threads
-    PASS [ 5.400 ] test_maxabs_scaler_threads
-    PASS [ 10.461 ] test_variance_threshold_threads
-    PASS [ 21.308 ] test_gaussian_nb_threads
-    PASS [ 68.579 ] test_lda_threads
-    PASS [ 13.209 ] test_empirical_covariance_threads
+    PASS [ 15.903 ] test_standard_scaler_threads
+    PASS [ 12.188 ] test_minmax_scaler_threads
+    PASS [ 16.148 ] test_robust_scaler_threads
+    PASS [ 6.403 ] test_maxabs_scaler_threads
+    PASS [ 10.651 ] test_variance_threshold_threads
+    PASS [ 28.846 ] test_gaussian_nb_threads
+    PASS [ 71.677 ] test_lda_threads
+    PASS [ 22.959 ] test_empirical_covariance_threads
 --------
-Summary [ 157.131 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 184.779 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/parity_b_misc_check.mojo 
-    PASS [ 7.504 ] test_leave_p_out_order
-    PASS [ 0.680 ] test_kfold_too_many_splits
-    PASS [ 2.198 ] test_classical_mds_refusal
-    PASS [ 1.847 ] test_sgd_fit_loop_after
-    PASS [ 0.199 ] test_sgd_fit_loop_before
+    PASS [ 3.755 ] test_leave_p_out_order
+    PASS [ 0.420 ] test_kfold_too_many_splits
+    PASS [ 1.412 ] test_classical_mds_refusal
+    PASS [ 1.853 ] test_sgd_fit_loop_after
+    PASS [ 0.232 ] test_sgd_fit_loop_before
 --------
-Summary [ 12.430 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 7.674 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

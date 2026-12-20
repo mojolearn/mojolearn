@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_kmeans_native.mojo 
-    PASS [ 0.195 ] test_fit_loop
-    PASS [ 6.016 ] test_fixtures
+    PASS [ 0.213 ] test_fit_loop
+    PASS [ 0.607 ] test_fixtures
 --------
-Summary [ 6.212 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.821 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

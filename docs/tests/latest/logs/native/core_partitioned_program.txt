@@ -1,15 +1,15 @@
 check: core_partitioned_program
 own_sha256: 86faf888e78377ee4b16bf6662e35ba0930436eb3dd782435462826351b3a9fe
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_partitioned_program.mojo 
-    PASS [ 0.853 ] test_partitioned_program
+    PASS [ 1.479 ] test_partitioned_program
 --------
-Summary [ 0.853 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.479 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

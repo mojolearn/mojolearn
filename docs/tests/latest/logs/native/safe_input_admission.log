@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tsgen/ts_safe_input_admission.mojo 
-    PASS [ 2.878 ] test_admission_array_damaged
-    PASS [ 0.008 ] test_hand_admission_array
-    PASS [ 0.004 ] test_hand_dst_described
-    PASS [ 1.382 ] test_table_damaged
-    PASS [ 0.017 ] test_hand_table
-    PASS [ 0.029 ] test_hand_arrow
-    PASS [ 1.235 ] test_block_extents_damaged
-    PASS [ 0.006 ] test_hand_block_extents
+    PASS [ 3.881 ] test_admission_array_damaged
+    PASS [ 0.016 ] test_hand_admission_array
+    PASS [ 0.006 ] test_hand_dst_described
+    PASS [ 2.014 ] test_table_damaged
+    PASS [ 0.033 ] test_hand_table
+    PASS [ 0.041 ] test_hand_arrow
+    PASS [ 3.668 ] test_block_extents_damaged
+    PASS [ 0.005 ] test_hand_block_extents
     PASS [ 0.010 ] test_contiguous_and_dlpack
 --------
-Summary [ 5.575 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 9.676 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

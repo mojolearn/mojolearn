@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_optimizer_device.mojo 
-    PASS [ 3.491 ] test_storage
+    PASS [ 2.188 ] test_storage
 --------
-Summary [ 3.491 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.188 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

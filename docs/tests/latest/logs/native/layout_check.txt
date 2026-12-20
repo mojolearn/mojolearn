@@ -16,9 +16,9 @@ maxrss_kb: 30720
   every feature boundary and policy crossing resolves correctly
 
 Running 3 tests for bin/tsgen/ts_layout_check.mojo 
-    PASS [ 0.068 ] test_layout
-    PASS [ 0.038 ] test_feature_blocks
-    PASS [ 0.012 ] test_split_resolution
+    PASS [ 0.182 ] test_layout
+    PASS [ 0.047 ] test_feature_blocks
+    PASS [ 0.016 ] test_split_resolution
 --------
-Summary [ 0.119 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.246 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

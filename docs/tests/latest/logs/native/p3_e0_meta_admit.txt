@@ -1,15 +1,15 @@
 check: p3_e0_meta_admit
 own_sha256: 8539fc7aded6c807980ae247601976e55196a29a56a788e613af4caf7ed70fb1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_p3_e0_meta_admit.mojo 
-    PASS [ 13.349 ] test_p3_e0_meta_admit
+    PASS [ 4.761 ] test_p3_e0_meta_admit
 --------
-Summary [ 13.349 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.761 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: verify_commands_public_check
 own_sha256: 0d3ceec0e38f8584b701062a2e69f79da1a23a8e958ba5047eb78edaa70464ee
 rc: 0
-seconds: 6
+seconds: 4
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 56320
+maxrss_kb: 49152
 --- first error ---
 
 Running 7 tests for bin/tslink-inc/native/verify_commands_public_check.mojo 
-    PASS [ 33.880 ] test_commitment_challenge_compare
-    PASS [ 4865.534 ] test_check_fixture_and_export
-    PASS [ 4.171 ] test_install_reference
-    PASS [ 11.664 ] test_show_paths
-    PASS [ 421.397 ] test_program_profiles
-    PASS [ 247.380 ] test_generation
-    PASS [ 61.840 ] test_causal_lm
+    PASS [ 54.140 ] test_commitment_challenge_compare
+    PASS [ 3058.238 ] test_check_fixture_and_export
+    PASS [ 3.211 ] test_install_reference
+    PASS [ 4.799 ] test_show_paths
+    PASS [ 393.353 ] test_program_profiles
+    PASS [ 216.855 ] test_generation
+    PASS [ 58.141 ] test_causal_lm
 --------
-Summary [ 5645.868 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 3788.740 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 27648
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gbdt_feature_freq_experimental.mojo 
-    PASS [ 7.139 ] test_cases
+    PASS [ 13.146 ] test_cases
 --------
-Summary [ 7.139 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.146 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

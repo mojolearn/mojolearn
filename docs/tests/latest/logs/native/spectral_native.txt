@@ -1,15 +1,15 @@
 check: spectral_native
 own_sha256: 46cbb911305c2ff2e7f251862747f0c8a2437b09fe1f07b81554a874cede34e5
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_spectral_native.mojo 
-    PASS [ 23.315 ] test_graphs
+    PASS [ 13.180 ] test_graphs
 --------
-Summary [ 23.315 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

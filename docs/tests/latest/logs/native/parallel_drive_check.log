@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parallel_drive_check.mojo 
-    PASS [ 0.033 ] test_parallel_drive_check
+    PASS [ 0.049 ] test_parallel_drive_check
 --------
-Summary [ 0.033 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.049 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

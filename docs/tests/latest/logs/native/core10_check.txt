@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_core10_check.mojo 
-    PASS [ 0.039 ] test_import_problems_are_field_lines
-    PASS [ 0.013 ] test_item_numbers_read_from_a_tree
-    PASS [ 0.016 ] test_ids_given_as_float64_cast_once
-    PASS [ 0.006 ] test_ids_edge_cases
+    PASS [ 0.051 ] test_import_problems_are_field_lines
+    PASS [ 0.020 ] test_item_numbers_read_from_a_tree
+    PASS [ 0.027 ] test_ids_given_as_float64_cast_once
+    PASS [ 0.009 ] test_ids_edge_cases
 --------
-Summary [ 0.075 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.109 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

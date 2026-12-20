@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_training_autograd_model.mojo 
-    PASS [ 40.589 ] test_autograd_model
+    PASS [ 33.011 ] test_autograd_model
 --------
-Summary [ 40.589 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 33.011 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/w22_bagging_general.mojo 
-    PASS [ 8.652 ] test_general_bagging
+    PASS [ 5.341 ] test_general_bagging
 --------
-Summary [ 8.652 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.341 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

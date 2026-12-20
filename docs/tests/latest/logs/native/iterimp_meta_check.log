@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_iterimp_meta_check.mojo 
-    PASS [ 17.955 ] test_iterimp_meta
+    PASS [ 11.369 ] test_iterimp_meta
 --------
-Summary [ 17.955 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

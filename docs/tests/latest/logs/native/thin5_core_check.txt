@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_thin5_core_check.mojo 
-    PASS [ 3.674 ] test_fold_tail_and_tail_of_sizes
-    PASS [ 0.211 ] test_tail_of_call_lays_the_answer_out
-    PASS [ 0.035 ] test_per_key_sizes_and_refusals
+    PASS [ 0.787 ] test_fold_tail_and_tail_of_sizes
+    PASS [ 0.272 ] test_tail_of_call_lays_the_answer_out
+    PASS [ 0.037 ] test_per_key_sizes_and_refusals
     PASS [ 0.078 ] test_per_key_call_answers_each_key_as_its_own_call
-    PASS [ 0.014 ] test_method_output_container
-    PASS [ 0.046 ] test_per_key_one_key_and_none
-    PASS [ 0.009 ] test_method_container_of_one_and_rows
-    PASS [ 0.018 ] test_bool32_strided_refused
+    PASS [ 0.019 ] test_method_output_container
+    PASS [ 0.037 ] test_per_key_one_key_and_none
+    PASS [ 0.012 ] test_method_container_of_one_and_rows
+    PASS [ 0.031 ] test_bool32_strided_refused
 --------
-Summary [ 4.087 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 1.276 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_image_check_suite.mojo 
-    PASS [ 2.713 ] test_image_resample
+    PASS [ 9.506 ] test_image_resample
 --------
-Summary [ 2.713 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

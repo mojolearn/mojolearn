@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_meta_copy_owner_check.mojo 
-    PASS [ 6.958 ] test_meta_copy_owner
+    PASS [ 9.282 ] test_meta_copy_owner
 --------
-Summary [ 6.958 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.282 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

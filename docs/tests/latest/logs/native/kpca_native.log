@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kpca_native.mojo 
-    PASS [ 90.363 ] test_kpca_native
+    PASS [ 104.561 ] test_kpca_native
 --------
-Summary [ 90.363 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 104.561 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

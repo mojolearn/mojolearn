@@ -232,3 +232,111 @@ def test_a_lane_made_with_device_cpu_runs_on_every_gpu_column():
         assert "no column runs it" in str(e)
     else:
         raise AssertionError("a gpu_only lane made with device='cpu' is refused")
+
+
+# ---- lane w509 (2026-12-20; lane w509b): ColumnTransformer gets one lane, its entries a TREE construct value; the three
+# named constructors are covered by their classes' lanes (no lane of their own: AGENTS.md "No duplicates"); the check
+# is a merge check
+
+
+def _schema_gen():
+    spec = importlib.util.spec_from_file_location("gen_member_schema_w509", ROOT / "tools" / "ops" /
+                                                  "gen_member_schema.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_column_transformer_entries_are_a_tree_construct_value():
+    # ColumnTransformer's transformers [[name, 'passthrough' | 'drop', [column, ...]], ...] is a TREE value on a list
+    # param, built by the verify table as TREE_LIST nodes (core/meta_make_names.mojo `meta_columns_value` reads it);
+    # (planted fault: a kind that drops the entry lists gives None and the lane's construct is a problem)
+    s = _schema_gen()
+    p = {"name": "transformers", "type": "estimator_list", "value": "list|estimator_list"}
+    entries = [["col1", "passthrough", [1]], ["col0", "passthrough", [0]]]
+    assert s._construct_kind(p, entries) == "tree"
+    assert s._construct_kind({"name": "x", "value": "estimator_list"}, entries) is None  # no list value type
+    for bad in ([["a", "passthrough", [True]]], [["a", None, [0]]], [[]], [["a", "drop", []]], [["a", 1.5, [0]]]):
+        assert s._construct_kind(p, bad) is None, bad
+    del s._PROBLEMS[:]
+    got = s._verify_values("ColumnTransformer", {"transformers": entries}, "w", [p])
+    assert s._PROBLEMS == [] and got == [{"param": "transformers", "kind": "tree", "value": entries}]
+    g = _gen()
+    exact, numbers, texts = g.tree_value_nodes(entries, "w")
+    # the root list of 2, then per entry: a list of 3, its name, its transformer word, a list of 1, its column
+    kinds = [w & 0xFF for w in exact[0::2]]
+    counts = [w >> 8 for w in exact[0::2]]
+    assert kinds == [20, 20, 3, 3, 20, 0, 20, 3, 3, 20, 0]
+    assert counts == [2, 3, 0, 0, 1, 0, 3, 0, 0, 1, 0]
+    assert exact[1::2] == [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+    assert texts == ["", "", "col1", "passthrough", "", "", "", "col0", "passthrough", "", ""]
+    assert len(numbers) == len(texts) == 11
+
+
+def test_a_refs_names_that_is_no_list_is_a_problem_not_a_crash():
+    # (audit w509a) {"names": None, "makes": [...]} was read by list(names) and crashed the generator
+    s = _schema_gen()
+    target = {"name": "Pipeline", "params": [{"name": "steps", "type": "estimator_list"}]}
+    for names in (None, "scaler"):
+        del s._PROBLEMS[:]
+        assert s._verify_refs(target, {"steps": {"names": names, "makes": [0, 1]}}, 2, "w") == []
+        assert len(s._PROBLEMS) == 1 and "names are one nonempty text per make" in s._PROBLEMS[0]
+
+
+def test_the_column_transformer_lane_executes_it_and_its_remainder():
+    # identity.column-transformer.passthrough-remainder's form: ColumnTransformer and the remainder it is given
+    g = _gen()
+    est_rows = {"ColumnTransformer": {"name": "ColumnTransformer", "methods": []},
+                "MaxAbsScaler": {"name": "MaxAbsScaler", "methods": []}}
+    form = {"estimator": "ColumnTransformer", "fit_method": "fit", "call": {"method": "transform"}, "grid": [],
+            "construct": [{"param": "transformers", "kind": "tree",
+                           "value": [["col1", "passthrough", [1]], ["col0", "passthrough", [0]]]}],
+            "makes": [{"estimator": "MaxAbsScaler"}],
+            "refs": [{"param": "remainder", "list": False, "makes": [0], "names": []}]}
+    lane = {"kind": 0, "own": "", "src": form, "lines": [], "gpu_only": False}
+    est, _fns = g.lane_executes(lane, est_rows, {})
+    assert est == {"ColumnTransformer", "MaxAbsScaler"}
+
+
+def test_the_named_constructors_are_covered_by_their_classes_lanes(tmp_path, capsys):
+    # the shipped exemptions file: make_column_transformer, make_pipeline and make_union are covered-by rows naming the
+    # lane that runs the class they make; with those lanes in the table the check passes, and without them each row
+    # dangles (planted fault: a covered-by row naming a deleted lane, identity.make-union.std-minmax, fails)
+    exempt, problems = c.read_exempt(ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv")
+    assert problems == []
+    want = {"make_column_transformer": "covered-by:identity.column-transformer.passthrough-remainder",
+            "make_pipeline": "covered-by:identity.pipeline.scaler-logistic",
+            "make_union": "covered-by:FeatureUnion"}
+    assert {name: exempt[name][0] for name in want} == want
+    rows = [["ColumnTransformer", "estimator", "0", "1",
+             "identity.column-transformer.passthrough-remainder[fit,call:transform,batch,answer]", "", "-"],
+            ["make_column_transformer", "estimator", "0", "0", "", "", "a named constructor"],
+            ["Pipeline", "estimator", "1", "2",
+             "Pipeline[fit,call:predict_proba]; identity.pipeline.scaler-logistic[fit,call:predict_proba]", "", "-"],
+            ["make_pipeline", "estimator", "0", "0", "", "", "a named constructor"],
+            ["FeatureUnion", "estimator", "1", "1", "FeatureUnion[fit,call:transform]", "", "-"],
+            ["make_union", "estimator", "0", "0", "", "", "a named constructor"]]
+    lines = ["%s\t%s\t%s" % (name, exempt[name][0], exempt[name][1]) for name in want]
+    rc, out = _run(tmp_path, rows, lines, capsys)
+    assert rc == 0 and "0 problems" in out, out
+    lines[2] = "make_union\tcovered-by:identity.make-union.std-minmax\tthe deleted lane"
+    rc, out = _run(tmp_path, rows, lines, capsys)
+    assert rc == 1 and "VERIFY_EXEMPT_DANGLING make_union" in out, out
+
+
+def test_the_coverage_check_is_a_merge_check():
+    # tools/ops/merge_checks.sh runs it as its own check (read, not run: running it starts every merge check), after
+    # the verify table is compared with its inputs, and counts the lines this checker prints
+    script = (ROOT / "tools" / "ops" / "merge_checks.sh").read_text()
+    import re
+    names = re.search(r"^names=\(([^)]*)\)$", script, re.M).group(1).split()
+    assert "vcover" in names and len(names) == len(set(names))
+    assert "        vcover) echo tools/ops/check_verify_coverage.py ;;\n" in script
+    assert ("        vcover) python3 tools/ops/gen_verify_table.py --check && "
+            "python3 tools/ops/check_verify_coverage.py ;;\n") in script
+    assert "        vcover) count=$(grep -c -E '^VERIFY_(UNCOVERED|EXEMPT_[A-Z]+) |^VERIFY TABLE ' \"$log\") ;;\n" in script
+    # every prefix the count reads is one this checker (or the table's --check) prints
+    for prefix in ("VERIFY_UNCOVERED", "VERIFY_EXEMPT_STALE", "VERIFY_EXEMPT_UNKNOWN", "VERIFY_EXEMPT_DANGLING",
+                   "VERIFY_EXEMPT_BAD"):
+        assert prefix in (ROOT / "tools" / "ops" / "check_verify_coverage.py").read_text(), prefix
+    assert "VERIFY TABLE %s differs" in (ROOT / "tools" / "ops" / "gen_verify_table.py").read_text()

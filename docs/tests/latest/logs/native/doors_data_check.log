@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_doors_data_check.mojo 
-    PASS [ 3.829 ] test_label_dtypes_kept
+    PASS [ 2.282 ] test_label_dtypes_kept
     PASS [ 0.001 ] test_narrow_rule
-    PASS [ 0.023 ] test_ids_not_wrapped
-    PASS [ 0.007 ] test_result_rank4_square
+    PASS [ 0.040 ] test_ids_not_wrapped
+    PASS [ 0.009 ] test_result_rank4_square
     PASS [ 0.001 ] test_copy_false_write_back
 --------
-Summary [ 3.861 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 2.332 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

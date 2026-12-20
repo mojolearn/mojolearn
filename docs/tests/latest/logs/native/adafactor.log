@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_adafactor.mojo 
-    PASS [ 0.318 ] test_host_fixtures
+    PASS [ 1.137 ] test_host_fixtures
 --------
-Summary [ 0.318 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.137 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_member_abi.mojo 
-    PASS [ 3.721 ] test_member_abi
+    PASS [ 4.612 ] test_member_abi
 --------
-Summary [ 3.721 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.612 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: parity_a_batch_source_check
 own_sha256: cea3755c4230e3393597374ca70d65157d0b9d9d260a4fa044628c318a84f312
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_batch_source_check.mojo 
-    PASS [ 50.369 ] test_batch_source_refusals
+    PASS [ 29.375 ] test_batch_source_refusals
 --------
-Summary [ 50.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 29.375 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

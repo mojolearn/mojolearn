@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_finance_garch_sim.mojo 
-    PASS [ 42.173 ] test_normal_moments
-    PASS [ 81.236 ] test_student_t_moments
-    PASS [ 9.467 ] test_forecast_mode
-    PASS [ 0.070 ] test_seed
+    PASS [ 43.610 ] test_normal_moments
+    PASS [ 57.386 ] test_student_t_moments
+    PASS [ 9.648 ] test_forecast_mode
+    PASS [ 0.098 ] test_seed
 --------
-Summary [ 132.947 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 110.743 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 
