@@ -1281,7 +1281,7 @@ _verify_api_estimators.py	mojolearn.GaussianNB	score, fit_transform (CONDITIONAL
 _verify_api_estimators.py	mojolearn.GaussianNB.predict_joint_log_proba	joint log likelihood per class	identity.api.GaussianNB.predict_joint_log_proba	NEW	call lane
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier	score	GaussianProcessClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier.latent_mean_and_variance	Laplace latent mean, variance	identity.api.GaussianProcessClassifier.latent_mean_and_variance	NEW	call lane
-_verify_api_estimators.py	mojolearn.GaussianProcessClassifier.log_marginal_likelihood	LML of the fitted kernel	identity.api.GaussianProcessClassifier.log_marginal_likelihood	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.GaussianProcessClassifier.log_marginal_likelihood	LML of the fitted kernel	identity.gpc-methods.lml	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.GaussianProcessRegressor	score	GaussianProcessRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GaussianRandomProjection	__getstate__; inverse_transform with compute_inverse_components=True	identity.api.GaussianRandomProjection.inverse_components	NEW	the inverse components path; GaussianRandomProjection's own lane covers the default __getstate__
 _verify_api_estimators.py	mojolearn.GradientBoosting	__getstate__, predict_classes with loss='Logloss' on labels	identity.api.GradientBoosting.logloss	NEW	the old factory forced loss='Logloss' (existing lane runs RMSE); apply/predict_with_leaves/score/staged_predict are ABSENT rows
