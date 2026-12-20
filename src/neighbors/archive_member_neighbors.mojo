@@ -357,7 +357,7 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
 # TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10: NearestNeighbors(radius=).radius_neighbors runs
 # the same `_radius_csr` search) deleted 2026-12-20 by lane w520-s2; its save `archive_save_radius` and the writer
 # core/native_archive_writer.mojo `native_archive_radius_members` are recoverable at 064887f131.
-# Restore: ~/mojolearn-evidence/experiments-removed/RadiusNeighbors.patch
+# Restore: experiments/removed/RadiusNeighbors.patch
 
 
 def archive_load_radius(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:

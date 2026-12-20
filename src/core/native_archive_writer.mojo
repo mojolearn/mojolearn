@@ -255,7 +255,7 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
 # TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2: its writer
 # `native_archive_radius_members` (`mojolearn-radius-1`) is recoverable at 064887f131; the reader
 # (core/native_archive_reader.mojo native_archive_radius_plan) still loads such a file, as a NearestNeighbors.
-# Restore: ~/mojolearn-evidence/experiments-removed/RadiusNeighbors.patch
+# Restore: experiments/removed/RadiusNeighbors.patch
 
 
 def native_archive_embedding_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,

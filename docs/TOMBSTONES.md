@@ -27199,5 +27199,5 @@ each marker now live. Nothing here was deleted or rewritten.
   with the same arguments; the native check tests/native/parity_a_tail4_check_suite.mojo case 5 saves and loads a
   NearestNeighbors(radius=1.5).
 - Bits: the radius search is unchanged; radius_neighbors(X=None) of what was a RadiusNeighbors now leaves self out.
-- Recoverable at: `064887f131` (the lane's base). Restore: `~/mojolearn-evidence/experiments-removed/RadiusNeighbors.patch`
+- Recoverable at: `064887f131` (the lane's base). Restore: `experiments/removed/RadiusNeighbors.patch`
   (the code files the merge touched, reversed to the base).
