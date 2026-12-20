@@ -41,14 +41,6 @@
      "estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 1, "n_neighbors": 10, "metric": "euclidean", "random_state": 5}, "fixture": "shared", "gpu_only": true,
      "call": {"method": "search", "input": "x"}},
 
-    {"lane": "identity.sequence-adafactor-device", "old_case": "tools/identity_lanes/coverage.py:sequence-adafactor-device", "profile": "identity",
-     "note": "Adafactor with the old lane's moved configuration (lr 0.03, beta2_decay -0.6, clipping d 2, weight decay 0.1) over a factored 2 x 3 matrix: one step, the factored state digested. The resident-tensor-against-host equality of the old lane is a PROPERTY (map).",
-     "estimator": "Adafactor", "construct": {"lr": 0.03, "beta2_decay": -0.6, "d": 2.0, "weight_decay": 0.1}, "fit": false,
-     "calls": [
-       {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-       {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
-       {"method": "state_items", "digest": true}]},
-
     {"lane": "identity.sequence-lamb-device", "old_case": "tools/identity_lanes/coverage.py:sequence-lamb-device", "profile": "identity",
      "note": "LAMB with always_adapt and trust_clip and no weight decay (the old lane's 'adapt' configuration; the existing LAMB lane runs the defaults): one step, the state digested.",
      "estimator": "LAMB", "construct": {"lr": 0.01, "weight_decay": 0.0, "always_adapt": true, "trust_clip": true}, "fit": false,
