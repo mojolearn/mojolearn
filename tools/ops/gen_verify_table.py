@@ -112,6 +112,7 @@ SRC = REPO / "src"  # the Mojo import root (2026-12-09): every source, reference
 CASES = SRC / "capi" / "tests" / "conformance.cases"
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
 RUNTIME_FUNCTIONS = SRC / "core" / "schema" / "functions" / "runtime.json"
+DIAGNOSTICS_FUNCTIONS = SRC / "core" / "schema" / "functions" / "diagnostics.json"  # lane w513 (`function_lanes`)
 REFERENCES = SRC / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
 REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the references themselves
 TABLE = SRC / "core" / "verify_table.mojo"
@@ -2323,11 +2324,13 @@ def refuse_repository_texts(form, where):
 def function_lanes(function_conformance, manifest, references):
     """(lanes, fixture, why): the function lanes in the file's order, the functions with a succeeding case, and per
     function without a lane the reason."""
-    runtime = json.loads(RUNTIME_FUNCTIONS.read_text())
-    describes = {f["name"] for f in runtime.get("functions", [])} - RUNTIME_COMPUTES
-    if runtime.get("module"):
-        describes = {runtime["module"] + "." + n for n in describes}
-    describes |= LIBRARY_DESCRIBES
+    describes = set(LIBRARY_DESCRIBES)
+    # lane w513: the module diagnostics (activity_begin / _end, mode_policy_mask, moved out of runtime.json) describes
+    # the library as the runtime functions do; each file's public paths are its module's
+    for path in (RUNTIME_FUNCTIONS, DIAGNOSTICS_FUNCTIONS):
+        doc = json.loads(path.read_text())
+        prefix = doc["module"] + "." if doc.get("module") else ""
+        describes |= {prefix + f["name"] for f in doc.get("functions", []) if f["name"] not in RUNTIME_COMPUTES}
     # lane fnfix's schema word: a function that reads or writes PROCESS STATE ("process_state": true; two equal calls
     # may differ by design: set_numeric_profile, activity_begin / activity_end) has no fixed reference either
     process_state = set()
