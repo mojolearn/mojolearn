@@ -363,7 +363,9 @@
 
     {"lane": "identity.x-isotonic", "old_case": "linear.py:x-isotonic", "profile": "identity",
      "note": "IsotonicRegression(y_min=-2.0): the clipped pool-adjacent-violators fit; X_thresholds_ and y_thresholds_ digested.",
-     "estimator": "IsotonicRegression", "construct": {"y_min": -2.0}, "fixture": "one_feature"},
+     "estimator": "IsotonicRegression", "construct": {"y_min": -2.0}, "fixture": "one_feature",
+   "digests": [{"lane": "identity.x-isotonic-methods", "old_case": "tools/identity_lanes/m_predict.py:x-isotonic-methods", "note": "IsotonicRegression(y_min=-2.0) (base x-isotonic) on one feature, score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-isotonic-methods.transform", "old_case": "tools/identity_lanes/m_predict.py:x-isotonic-methods", "note": "IsotonicRegression(y_min=-2.0).transform(X).", "call": {"input":"x","method":"transform"}}]},
 
     {"lane": "identity.x-isotonic.auto", "old_case": "linear.py:x-isotonic (increasing='auto' arm)", "profile": "identity",
      "note": "IsotonicRegression(increasing='auto'): the direction from the sign of Spearman's rho; increasing_ and y_thresholds_ digested.",
