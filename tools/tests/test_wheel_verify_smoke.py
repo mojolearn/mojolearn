@@ -445,17 +445,27 @@ class AdaptersStep(unittest.TestCase):
         self.assertTrue(body.rstrip().endswith('exit "$rc"'))
 
     def test_the_public_verify_command_runs_from_the_installed_package(self):
-        # audit reuse-probe (2026-12-11): the verify step runs `python -m mojolearn verify` of the INSTALLED package
-        # (the venv's python -I, no library directory from the environment) and its tamper test, and holds it to
-        # every lane of the core-verify step's document
+        # audit reuse-probe (2026-12-11): the public command `python -m mojolearn verify` of the INSTALLED package
+        # (the venv's python -I, no library directory from the environment) and its tamper test run in every smoke.
+        # lane w520-c1 (C1): ONCE, in parts: the core-verify step runs it per unit (core_verify_column.sh --installed);
+        # the verify step keeps only the lane-list comparison against the installed library's own lane list
         text = SMOKE_SH.read_text()
+        core = text[text.index("if want core-verify; then"):text.index("if want verify; then")]
+        self.assertIn("--installed", core)
         block = text[text.index("if want verify; then"):text.index("if want units-load; then")]
-        self.assertIn('"$VPY" -I -m mojolearn verify --json-out "$DIR/verify.json"', block)
-        self.assertIn('"$VPY" -I -m mojolearn verify --tamper-test', block)
+        self.assertIn('"$VPY" -I -m mojolearn verify --report --json', block)
+        self.assertNotIn("--tamper-test", block)
+        self.assertNotIn("--json-out", block)
         for var in ("MOJOLEARN_LIB_DIR", "MOJOLEARN_LIB_NAME", "MOJOLEARN_RUNTIME_LIB_DIR", "PYTHONPATH"):
             self.assertIn("-u " + var, block)
-        self.assertIn('comm -23 "$DIR/lanes.column" "$DIR/lanes.public"', block)
-        self.assertIn("case \"$vrc\" in 0|5) ;; *)", block)
+        self.assertIn('comm -23 "$DIR/lanes.public" "$DIR/lanes.column"', block)
+        self.assertIn('comm -13 "$DIR/lanes.public" "$DIR/lanes.column"', block)
+        column = (ROOT / "tools" / "ops" / "core_verify_column.sh").read_text()
+        self.assertIn('VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR)',
+                      column)
+        self.assertIn('VERIFY_CMD=("$PY" -I -m mojolearn verify)', column)
+        self.assertIn('run_verify tamper tamper.log --tamper-test', column)
+        self.assertIn('"${VERIFY_CMD[@]}" --units "$u"', column)
 
     def test_units_load_finds_a_front_without_a_unit_and_units_without_their_list(self):
         # audit reuse-probe (2026-12-11): tools/ops/wheel_units_load.py's plan, on file names only
