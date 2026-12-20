@@ -533,8 +533,8 @@ def _op_lle(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
 def _op_smacof(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """smacof(dissimilarities, *, metric, n_components, init, n_init, n_jobs, max_iter, verbose, eps, random_state,
     return_n_iter, normalized_stress): MDS(metric='precomputed', metric_mds=metric, ...).fit(D, init=init). ints 8
-    metric, 9 n_components, 10 n_init, 11 max_iter, 12 13 random_state, 14 return_n_iter, 15 normalized_stress (0
-    'auto', 1 False, 2 True); floats 0 eps; init at address 2."""
+    metric, 9 n_components, 10 n_init, 11 max_iter, 12 13 random_state, 14 return_n_iter, 15 normalized_stress as a
+    bool, 16 normalized_stress is 'auto'; floats 0 eps; init at address 2."""
     var s = _Settings()
     s.put_text(String("metric"), String("precomputed"))
     s.put_flag(String("metric_mds"), q[_I])
@@ -543,11 +543,10 @@ def _op_smacof(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rais
     s.put_int(String("max_iter"), fn_word_int(q, _I + 3))
     s.put_float(String("eps"), f[0])
     _random_state(s, q, _I + 4)
-    var stress = fn_word_int(q, _I + 7)
-    if stress == 0:
+    if fn_word_int(q, _I + 8) == 1:
         s.put_text(String("normalized_stress"), String("auto"))
     else:
-        s.put_flag(String("normalized_stress"), 1 if stress == 2 else 0)
+        s.put_flag(String("normalized_stress"), q[_I + 7])
     var fit = _Settings()
     if a[2] != 0:
         fit.put_matrix(String("init"), a[2], q[_M2_ROWS], q[_M2_COLS])
