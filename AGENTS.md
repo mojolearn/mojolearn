@@ -162,6 +162,26 @@ that is already queued or running is left to finish: never cancel a job without 
 - This costs nothing inside a loop: a parameter is read once per call or per fit and resolved outside every loop
   ("Care").
 
+### No duplicates; what can be a parameter is a parameter (Andrew, 2026-12-20)
+
+Andrew's words: "I DO NOT WANT DUPLICATES." "avoid duplicates unless necessary. things that can should be
+parameters should be parameters."
+
+- One public name per operation. A second name for work an existing estimator, method or function already does
+  (the same inputs, the same answer, a different way of running it: which devices, how many, which shards, which
+  engine) is not added; the difference becomes a parameter of the existing name, where the reference's users
+  would look for it ("Parameters are what people expect").
+- The same holds for verify lanes, checks, tests, tools and code paths: before adding one, find the existing one
+  that already executes that body and extend it (a parameter, a case, a column) instead of adding a second.
+  A named constructor whose body an existing lane runs is covered by that lane, not by a lane of its own.
+- A duplicate is kept only where it is necessary, and the reason is written beside it (a different operation, a
+  different input form, a reference implementation that itself has two names). "It was easier to add" is not a
+  reason.
+- Every brief that adds a public name, a lane or a check names what was searched for and why nothing existing
+  could take it. Every report lists what it merged into an existing name, or "nothing added".
+- Existing duplicates are found by audit and merged, one at a time, each with its proof; a merge that changes
+  the public interface is listed for Andrew before it is done (the orchestrator's wording, 2026-12-20).
+
 ### Identity and bits
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
