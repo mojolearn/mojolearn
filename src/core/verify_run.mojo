@@ -208,6 +208,7 @@ from core.verify_batch_shards import batch_source_rows_write
 from core.resident_scope import resident_open, resident_close  # lane doors-device (P1): a resident lane's scope
 from core.resident_scope import resident_stats  # doors-device-audit: the resident lane ran inside its scope
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # doors-device-audit: the CPU column keeps nothing
+from core.member_route_rule import MEMBER_ROUTE_HOST_ONE_DEVICE_MARK  # the multi-driver check on the CPU column
 # THE CPU ROUTE (2026-12-17): a lane made with device='cpu' runs on a GPU column through its C functions' forward to the
 # CPU column's library beside it (VerifyLane.cpu_route; `_made`, `_roundtrip_check`, `_outcome_run`)
 from core.verify_types import VERIFY_CPU_ROUTE_NONE, VERIFY_CPU_ROUTE_REPEAT
@@ -4872,8 +4873,21 @@ def _multi_driver_check(lane: VerifyLane, digest: String) raises:
         used = device_plan_ranks_take()
     except error:
         device_plan_logical_set(0)
+        var said = String(error)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            # THE CPU LIBRARY'S ONE-DEVICE DOORS (core/member_route_rule.mojo MEMBER_ROUTE_HOST_ONE_DEVICE_MARK;
+            # CPU job cpc1-0002, 2026-12-20: every distributed lane without a `run` call came out FAIL on the CPU
+            # column). DistributedProgram, PartitionedProgram and a fit plan's devices admit devices=(0,) only on the
+            # CPU library: its one device is the host, and those drivers run as one replay over their logical shards
+            # there, which is the lane's own one-device run. A two-rank list is refused at the door in those words,
+            # so on this column the driver has no two-rank form and the check has nothing to compare. Only that
+            # refusal, and only on the CPU column: any other refusal, and every refusal on a GPU column, fails the
+            # lane as below. The drivers whose host form does take ranks (the parallel drivers' host workers, the
+            # optimizer's all-reduce) are rerun and compared on this column like on any other.
+            if said.find(String(MEMBER_ROUTE_HOST_ONE_DEVICE_MARK)) >= 0:
+                return
         raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)
-            + " ranks on device " + String(max(device, 0)) + ") was refused: " + String(error))
+            + " ranks on device " + String(max(device, 0)) + ") was refused: " + said)
     device_plan_logical_set(0)
     if got != digest:
         raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)

@@ -532,7 +532,14 @@ def test_program_profiles() raises:
             var path = String("verify_") + whichs[w] + "_program"
             var o1 = d + "/" + whichs[w] + "1.json"
             var first = _answer(path, _kw1(String("output"), o1))
-            require(_exit(first) == 0 and has(first, '"status": "PASS"'), path + ": " + _head(first))
+            if not (_exit(first) == 0 and has(first, '"status": "PASS"')):
+                # THE REASON FIRST (CPU job cpc1-0002, 2026-12-20: the line held only the cases' statuses, cut at
+                # 600 bytes): the report's own failure message (the first failing case, its outcome and its words),
+                # then the head of the answer
+                var why = String("the command wrote no report")
+                if exists(o1):
+                    why = _value(_read(o1), String("message"))
+                require(False, path + ": " + why + " | " + _head(first))
             var report = _read(o1)
             var passed = report.find('"status": "PASS"', report.find('"cases"'))
             require(passed >= 0, path + " holds no passing case on this library")
