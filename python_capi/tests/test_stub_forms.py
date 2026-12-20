@@ -2544,7 +2544,7 @@ SESSION_OPS = [
                        "momentum", "eps"]),
     ("prelu", ["self", "input", "weight"]),
     ("mish", ["self", "input"]),
-    ("multi_head_attention", ["self", "query", "key", "value", "num_heads", "in_proj_weight", "in_proj_bias",
+    ("multihead_attention", ["self", "query", "key", "value", "num_heads", "in_proj_weight", "in_proj_bias",
                               "out_proj_weight", "out_proj_bias", "key_lengths", "attn_mask", "is_causal",
                               "dropout_p", "training", "seed", "counter"]),
     ("positional_encoding", ["self", "x", "dropout_p", "training", "seed", "counter"]),

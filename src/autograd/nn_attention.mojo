@@ -413,7 +413,7 @@ def nn_mha_core[E: Exec](
     the columns [q | k | v] and b_in (1, 3E); cross-attention w_in = Wq (E, E), b_in = bq (1, E), w_kv =
     [Wk | Wv] (kdim, 2E), b_kv (1, 2E); the output projection wo (E, E), bo (1, E). Biases None without bias.
     flags: NN_MHA_CAUSAL, NN_MHA_KEY_PADDING (`lengths`: B float key counts). The body of Sequential's
-    multihead_attention layer (nn_mha_forward) and of Session.multi_head_attention: the same records.
+    multihead_attention layer (nn_mha_forward) and of Session.multihead_attention: the same records.
     `value` (torch's value tensor when it is not the key; (B, S, E) for self-attention, (B, S, kdim) for
     cross-attention): the values are its projection by the same weight columns ([v] of w_in, [Wv] of w_kv), the
     keys the key's; the weight layout is unchanged. Without it the one projection of before."""

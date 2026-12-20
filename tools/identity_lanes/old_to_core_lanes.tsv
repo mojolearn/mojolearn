@@ -1214,7 +1214,7 @@ session_ops_pool.py	ops-pool-adaptive	Session adaptive avg/max pool 1d/2d/3d une
 session_ops_resize.py	ops-resize	Session interpolate bilinear/nearest/linear, pixel_shuffle/unshuffle, pad reflect/replicate; program	identity.ops-resize.interp, .interp1d, .shuffle, .pad	NEW	program part PROPERTY
 session_ops_rest.py	ops-layer-norms	Session batch_norm (train, running stats), group_norm, instance_norm; eval program	identity.ops-layer-norms	NEW	eval program part not laned
 session_ops_rest.py	ops-layer-activations	Session prelu (per channel, shared), mish	identity.ops-layer-activations	NEW
-session_ops_rest.py	ops-layer-attention	Session multi_head_attention self causal, cross with key_lengths; positional_encoding	identity.ops-layer-attention	NEW	cross-attention (separate q/kv projections) not laned
+session_ops_rest.py	ops-layer-attention	Session multihead_attention self causal, cross with key_lengths; positional_encoding	identity.ops-layer-attention	NEW	cross-attention (separate q/kv projections) not laned
 session_ops_rest.py	ops-layer-losses	Session smooth_l1_loss, nll_loss, kl_div batchmean, binary_cross_entropy_with_logits pos_weight	identity.ops-layer-losses.p, identity.ops-layer-losses.lp	NEW
 session_ops_rest.py	ops-layer-ctc	Session ctc_loss mean and sum, ids and float targets	identity.ops-layer-ctc	NEW	float-tensor target form not laned
 session_ops_rest.py	ops-layer-ssm	Session selective_scan, ssd_scan, trapezoid_scan gradients	identity.ops-layer-ssm.selective, .ssd, .trapezoid	NEW

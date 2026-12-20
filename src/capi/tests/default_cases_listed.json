@@ -215,7 +215,7 @@
   "ExperimentalTwoLevelFeatureFreq.predict_proba": "predict_proba is defined for Logloss, CrossEntropy, MultiClass and MultiClassOneVsAll",
   "ExperimentalTwoLevelFeatureFreq.predict_classes": "predict_classes needs a classification loss",
   "Session.clamp": "clamp: give min, max or both",
-  "Session.multi_head_attention": "cross-attention (key is not query) takes in_proj_weight as a pair",
+  "Session.multihead_attention": "cross-attention (key is not query) takes in_proj_weight as a pair",
     "Session.interpolate": "give exactly one of size or scale_factor",
   "GradScaler.update": "No inf checks were recorded prior to update",
   "Sequential.lm_head": "lm_head is missing vocab",
