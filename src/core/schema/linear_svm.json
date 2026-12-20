@@ -94,11 +94,12 @@
           "doc": "Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model."
         },
         {
-          "name": "intercept_scaling", "type": "ignored", "default": 1.0,
+          "name": "intercept_scaling", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 1.0,
+          "refuse_text": "NotImplementedError: mojolearn: intercept_scaling is not implemented: the intercept is fitted unpenalized, the limit scikit-learn approaches as intercept_scaling grows; leave intercept_scaling at 1",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "float",
-          "note": "w520-s2 (scikit-learn alignment): scikit-learn's liblinear fits the intercept as the weight of a synthetic feature of value intercept_scaling and so penalizes it, less as intercept_scaling grows; this solver fits an intercept that is never penalized (penalized_intercept=True is refused), the limit of a large intercept_scaling. Accepted by name; the docstring states the difference.",
-          "doc": "Accepted for scikit-learn compatibility. The intercept here is never penalized, which is what scikit-learn approaches as intercept_scaling grows; the value does not change the fit."
+          "note": "w520-s2 (scikit-learn alignment): scikit-learn's liblinear fits the intercept as the weight of a synthetic feature of value intercept_scaling and so penalizes it, less as intercept_scaling grows; this solver fits an intercept that is never penalized (penalized_intercept=True is refused), the limit of a large intercept_scaling. Accepted by name at its default (the docstring states the difference); any other value would change scikit-learn's answer and is refused (w520-s2-audit).",
+          "doc": "Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little."
         },
         {
           "name": "random_state", "type": "ignored", "default": null,
@@ -243,11 +244,12 @@
           "doc": "Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model."
         },
         {
-          "name": "intercept_scaling", "type": "ignored", "default": 1.0,
+          "name": "intercept_scaling", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 1.0,
+          "refuse_text": "NotImplementedError: mojolearn: intercept_scaling is not implemented: the intercept is fitted unpenalized, the limit scikit-learn approaches as intercept_scaling grows; leave intercept_scaling at 1",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "float",
           "note": "w520-s2 (scikit-learn alignment): as LinearSVC's intercept_scaling.",
-          "doc": "Accepted for scikit-learn compatibility. The intercept here is never penalized, which is what scikit-learn approaches as intercept_scaling grows; the value does not change the fit."
+          "doc": "Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little."
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null,
