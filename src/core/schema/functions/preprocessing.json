@@ -214,7 +214,7 @@
       "name": "add_dummy_feature",
       "doc": "Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).",
       "note": "lane w520-s5a: two copy stages of one x_prep program (x_prep/prep_fn_entry.mojo `_add_dummy_feature`, operation 17): the constant column (fill_unit) and the row concat (hcat_unit); no arithmetic, the same words on every column. No class of scikit-learn's has this body: no duplicate.",
-      "signature": ["X", "value", "device"],
+      "signature": ["X", "value", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 17, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
