@@ -175,7 +175,9 @@
 
     {"lane": "identity.x-prep-categorical-nb", "old_case": "prep.py:x-prep-categorical-nb", "profile": "identity",
      "note": "CategoricalNB(alpha=0.5) on category codes: category_count_ and feature_log_prob_ digested.",
-     "estimator": "CategoricalNB", "construct": {"alpha": 0.5}, "fixture": "counts"},
+     "estimator": "CategoricalNB", "construct": {"alpha": 0.5}, "fixture": "counts",
+   "digests": [{"lane": "identity.x-prep-categorical-nb-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-categorical-nb-methods", "note": "CategoricalNB(alpha=0.5) (base x-prep-categorical-nb) on counts (category codes), score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-categorical-nb-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-categorical-nb-methods", "note": "CategoricalNB(alpha=0.5).predict_joint_log_proba(X) on counts.", "call": {"input":"x","method":"predict_joint_log_proba"}}]},
 
     {"lane": "identity.x-prep-priors", "old_case": "prep.py:x-prep-priors", "profile": "identity",
      "note": "The old lane's held model, LinearDiscriminantAnalysis(priors=...) with explicit unequal priors (two classes on the light fixture: 0.25, 0.75); priors_, coef_ and intercept_ digested.",
