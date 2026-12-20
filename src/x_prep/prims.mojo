@@ -203,8 +203,9 @@ def quantile_unit(t: Int, f: FP, q: IP):
 
 
 def affine_unit(t: Int, f: FP, q: IP):
-    """q = [X, count, d, C, S, OUT]; t = element. OUT = (X - C[c]) / S[c]
-    (C or S < 0: skipped). A NaN input is copied bit for bit."""
+    """q = [X, count, d, C, S, OUT, CLIP]; t = element. OUT = (X - C[c]) / S[c]
+    (C or S < 0: skipped), then with CLIP 1 held to [-1, 1] (MaxAbsScaler(clip=True), lane w520-s5; a program
+    written before the word pads it 0: no clip, the same words as before). A NaN input is copied bit for bit."""
     var x = raw(f, p(q, 0) + t)
     var d = p(q, 2)
     var c = t % d
@@ -216,6 +217,11 @@ def affine_unit(t: Int, f: FP, q: IP):
         v = sub(v, ld(f, p(q, 3) + c))
     if p(q, 4) >= 0:
         v = div(v, ld(f, p(q, 4) + c))
+    if p(q, 6) != 0:
+        if v < Float32(-1):
+            v = Float32(-1)
+        elif v > Float32(1):
+            v = Float32(1)
     st(f, p(q, 5) + t, v)
 
 

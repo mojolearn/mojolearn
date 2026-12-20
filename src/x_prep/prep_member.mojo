@@ -369,6 +369,7 @@ from core.member_abi import (
     MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
     MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT,  # lane w520-s5: MaxAbsScaler.partial_fit
 )
 from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
@@ -396,7 +397,7 @@ from core.prep_kinds import (
 )
 
 comptime PREP_ROBUST_PARAM_COUNT = 9
-comptime PREP_MAXABS_PARAM_COUNT = 3
+comptime PREP_MAXABS_PARAM_COUNT = 4  # lane w520-s5: word 3 is clip (MaxAbsScaler(clip=True))
 comptime PREP_STATELESS_PARAM_COUNT = 2
 comptime PREP_POLY_PARAM_COUNT = 5
 comptime PREP_QUANTILE_PARAM_COUNT = 8
@@ -1585,7 +1586,8 @@ def _block_dtype(slot: _Slot, block: Int) -> Int:
 
 
 def _invertible(kind: Int) -> Bool:
-    return (kind == PREP_KIND_QUANTILE or kind == PREP_KIND_POWER or kind == PREP_KIND_KBINS
+    return (kind == PREP_KIND_QUANTILE or kind == PREP_KIND_POWER or kind == PREP_KIND_KBINS or kind == PREP_KIND_ROBUST
+            or kind == PREP_KIND_MAXABS  # lane w520-s5: scikit-learn's inverse_transform (`_inverse_scale`)
             or _encoder(kind) or kind == PREP_KIND_LABEL)
 
 
@@ -1785,7 +1787,7 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var in_dst = given and plan.fused
     var arena = HostZeroArena(unallocated=True) if in_dst else HostZeroArena(max(plan.arena, 1))
     var program = List[Int32]()
-    maxabs_fit_program(program, plan)
+    maxabs_fit_program(program, plan, _maxabs_clip(slot))
     var inputs = List[XprepRunInput](capacity=1)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
@@ -1862,7 +1864,7 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     if has_scale:
         inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
-    maxabs_apply_program(program, plan)
+    maxabs_apply_program(program, plan, _maxabs_clip(slot))
     _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: scale_ (lane pyout-w6-L6e)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
@@ -1872,6 +1874,104 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     if not plan.dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.dest, count=n * d)
+    _ = arena^
+
+
+def _partial_fit_maxabs(slot: _Slot, call: _Call) raises:
+    """MaxAbsScaler.partial_fit (lane w520-s5; scikit-learn's `MaxAbsScaler.partial_fit`): a first batch is the fit
+    (`_fit_maxabs`); a later batch runs the same fit program over the batch, then keeps the larger of each column's two
+    maxima as max_abs_, scale_ from it (a zero made one, `_handle_zeros_in_scale`) and n_samples_seen_ the sum. The
+    batch's refusals (an infinite value) come before the state changes. CARE: once per batch, one d-word merge on the
+    host after the fit program (a maximum has one answer: no order to fix), outside every element loop."""
+    if call[].fit_output != 0:
+        member_unsupported(_name(slot), call[].fit_output)
+    if not slot[].fitted:
+        _fit_maxabs(slot, call)
+        return
+    var d = slot[].features
+    maxabs_check_features(call[].x.cols, d)
+    var old_max = slot[].center.copy()
+    var seen = slot[].scalars[1] if len(slot[].scalars) > 1 else Float64(0)
+    _fit_maxabs(slot, call)
+    var n = Float64(_rows(call))
+    if len(old_max) == d and len(slot[].center) == d and len(slot[].scale) == d:
+        for j in range(d):  # driver-loop: over the fitted columns (the merge, once per batch)
+            var m = slot[].center[j]
+            if old_max[j] > m:
+                m = old_max[j]
+            slot[].center[j] = m
+            slot[].scale[j] = Float32(1) if m == Float32(0) else m
+    slot[].scalars = [Float64(d), seen + n]
+
+
+@always_inline
+def _maxabs_clip(slot: _Slot) -> Bool:
+    """MaxAbsScaler(clip=True): parameter word 3 (lane w520-s5, scikit-learn's `clip`); read once per program build."""
+    return len(slot[].words) > 3 and slot[].words[3] != 0.0
+
+
+def _inverse_scale(slot: _Slot, call: _Call) raises:
+    """inverse_transform of RobustScaler and MaxAbsScaler (lane w520-s5; scikit-learn's X * scale_ + center_ and
+    X * scale_): the SAME affine stage 3 the transform runs (x_prep/robust_native_run.mojo `robust_apply_plan` /
+    `robust_apply_program`, one body), given the inverse map's words: (X - C') / S' with S' = 1 / scale_ and
+    C' = -center_ / scale_ (RobustScaler with centering; -center_ without scaling), computed once per call over the d
+    fitted columns on the host (the same IEEE float32 division on every column, so every vendor's words agree). The
+    two words are not the state's, so the state's device copy (`_dev_inputs`) is not used: they travel as inputs.
+    A NaN entry is copied bit for bit, as the transform copies it. Rounding: the result is within about one and a half
+    float32 units in the last place of scikit-learn's X * scale_ + center_ (a reciprocal and a division in place of one
+    product). MaxAbsScaler keeps max_abs_ in `center`: no centre is read for it.
+    CARE: one d-word loop per call outside the element loop; the element loop is the transform's own stage."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using inverse_transform.")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var n = _rows(call)
+    var d = slot[].features
+    var maxabs = slot[].kind() == PREP_KIND_MAXABS
+    if maxabs:
+        maxabs_check_features(call[].x.cols, d)
+    else:
+        robust_check_features(call[].x.cols, d)
+    if call[].dst.rows != n or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds one value per element of X")
+    var has_center = (not maxabs) and len(slot[].center) == d and d > 0
+    var has_scale = len(slot[].scale) == d and d > 0
+    var inv_scale = List[Float32]()
+    var inv_center = List[Float32]()
+    if has_scale:
+        inv_scale = List[Float32](length=d, fill=Float32(0))
+        for j in range(d):  # driver-loop: over the fitted columns (the inverse map's d words, once per call)
+            inv_scale[j] = Float32(1) / slot[].scale[j]
+    if has_center:
+        inv_center = List[Float32](length=d, fill=Float32(0))
+        for j in range(d):  # driver-loop: over the fitted columns (once per call)
+            if has_scale:
+                inv_center[j] = -(slot[].center[j] / slot[].scale[j])
+            else:
+                inv_center[j] = -slot[].center[j]
+    var plan = robust_apply_plan(n, d, has_center, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var dest = plan.dest
+    var dev_out = plan.dev_out
+    var arena = HostZeroArena(max(plan.host, 1))
+    var inputs = List[XprepRunInput](capacity=3)
+    var held = PrepXHeld()
+    inputs.append(_x_input(call, n * d, held))
+    if has_center:
+        inputs.append(XprepRunInput(plan.center_at, d, Int(inv_center.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    if has_scale:
+        inputs.append(XprepRunInput(plan.scale_at, d, Int(inv_scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    var program = List[Int32]()
+    robust_apply_program(program, plan)
+    _execute(call, arena, plan.host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
+    _ = held^  # the fold words X's record addresses live past the run
+    _ = len(inv_scale)  # read by the run through their addresses
+    _ = len(inv_center)
+    if not dev_out:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + dest, count=n * d)
     _ = arena^
 
 
@@ -7668,7 +7768,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         var mask = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
                     | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_GIL_FREE)
         if call[].state == 0:
-            return (mask | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_TEST_ROWS
+            return (mask | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_PARTIAL_FIT
                     | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)  # the family's union
         # Kind-exact: QuantileTransformer, PowerTransformer and
         # KBinsDiscretizer invert; KBinsDiscretizer and SplineTransformer
@@ -7728,6 +7828,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # words, no CPython) and its RUN `_run_layout` / `_execute_at`, the transport the door's `_run_layout`
             # and `xprep_run_caps` ran inside their GIL release.
             mask |= MEMBER_GIL_FREE
+        if held[].kind() == PREP_KIND_MAXABS:
+            mask |= MEMBER_CAN_PARTIAL_FIT  # lane w520-s5: scikit-learn's MaxAbsScaler.partial_fit (`_partial_fit_maxabs`)
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM
         if held[].kind() >= PREP_KIND_ROBUST and held[].kind() <= PREP_KIND_ONEHOT:
@@ -7873,7 +7975,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind()
-    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_IMPORT:
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_IMPORT or operation == MEMBER_OP_PARTIAL_FIT:
         # THE STATE'S DEVICE COPY: a fit or import replaces the blocks; their scope copies go first (`_dev_drop`;
         # a state that built none pays two compares).
         var dropped = _dev_drop(slot)
@@ -7955,6 +8057,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             member_unsupported(_name(slot), operation)  # Scrublet has fit and fit_predict only
         else:
             _transform_robust(slot, call)
+    elif operation == MEMBER_OP_PARTIAL_FIT and kind == PREP_KIND_MAXABS:
+        _partial_fit_maxabs(slot, call)  # lane w520-s5
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM and (kind == PREP_KIND_ROBUST or kind == PREP_KIND_MAXABS):
+        _inverse_scale(slot, call)  # lane w520-s5
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
         _apply_quantile(slot, call, True)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_POWER:
