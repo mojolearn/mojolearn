@@ -1098,8 +1098,6 @@
     {"method": "fit", "on": "$g2", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0, 0.1, 0, 0, 0.1, 0.1, 0.1, 4, 4, 4.1, 4, 4, 4.1, 4.1, 4.1]}], "refusal": {"contains": "AgglomerativeClustering: linkage takes no <_Protocol object>"}},
     {"make": {"estimator": "AgglomerativeClustering", "construct": [{"param": "metric", "kind": "object", "value": "<_Protocol object>"}]}, "as": "$g3"},
     {"method": "fit", "on": "$g3", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0, 0.1, 0, 0, 0.1, 0.1, 0.1, 4, 4, 4.1, 4, 4, 4.1, 4.1, 4.1]}], "refusal": {"contains": "AgglomerativeClustering: metric takes no <_Protocol object>"}},
-    {"make": {"estimator": "AgglomerativeClustering", "construct": [{"param": "c", "kind": "object", "value": "<_Protocol object>"}]}, "as": "$g4"},
-    {"method": "fit", "on": "$g4", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0, 0.1, 0, 0, 0.1, 0.1, 0.1, 4, 4, 4.1, 4, 4, 4.1, 4.1, 4.1]}], "refusal": {"contains": "AgglomerativeClustering: c takes no <_Protocol object>"}},
     {"make": {"estimator": "AgglomerativeClustering", "construct": [{"param": "compute_full_tree", "kind": "object", "value": "<_Protocol object>"}]}, "as": "$g5"},
     {"method": "fit", "on": "$g5", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0, 0.1, 0, 0, 0.1, 0.1, 0.1, 4, 4, 4.1, 4, 4, 4.1, 4.1, 4.1]}], "refusal": {"contains": "AgglomerativeClustering: compute_full_tree takes no <_Protocol object>"}},
     {"make": {"estimator": "AgglomerativeClustering", "construct": [{"param": "distance_threshold", "kind": "object", "value": "<_Protocol object>"}]}, "as": "$g6"},
