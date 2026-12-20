@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GP MEMBER'S ONE-CLASS FIT FLAG WORDS (lane untangle3, 2026-12-09: SPLIT out of gaussian_process/gp_member.mojo
 with their statements unchanged; that module imports them back). The Parallel family's GPC class split
-(parallel/parallel_fn_entry.mojo `_fit_gpc`) sets the flag on the Gp member's FIT call, so it names these words, not the
+(parallel/parallel_devices_shard.mojo `devices_fit_gpc`, GaussianProcessClassifier(devices=...).fit; was the deleted
+parallel/parallel_fn_entry.mojo `_fit_gpc`) sets the flag on the Gp member's FIT call, so it names these words, not the
 Gp member. Words only: no import, no state (untangle2-meta-RESULT OWED: meta -> kernel 1)."""
 
 #: THE ONE-CLASS FIT FORM (lane p1b2, 2026-12-07; parallel_gaussian_process.fit_gaussian_process_classifier's class
