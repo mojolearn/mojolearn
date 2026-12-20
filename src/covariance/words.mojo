@@ -84,3 +84,52 @@ comptime COVARIANCE_FN_OPERATION_COUNT = 3
 comptime COVARIANCE_FN_ADDRESSES = 4
 comptime COVARIANCE_FN_INTS = 5
 comptime COVARIANCE_FN_FLOATS = 1
+
+
+# ------------------------------------------------------------------------------------------- error_norm (one body)
+# lane w520-s3a (2026-12-20): moved here unchanged from covariance/run.mojo (which imports it back), so that every
+# member with a covariance_ runs ONE body for scikit-learn's EmpiricalCovariance.error_norm: the covariance members
+# (covariance/covariance_member.mojo) and MinCovDet / EllipticEnvelope (decomposition/xdecomp_member.mojo), whose
+# family may import this leaf but not covariance/run.mojo. A typed call through the x_prep program entry the caller's
+# route holds (`plan`); imports only the floor and leaves (x_prep's program words and its run seam).
+from x_prep.prep_classify_prog_run import ClsProgram, ClsBorrowed, ClsRunPlan, CLS_NONE, cls_buffer, CLS_OP_EIGH
+from x_prep.prep_classify_prog_run import CLS_OP_DA_POOL
+from x_prep.cls_run_seam import cls_borrowed_run
+
+#: x_prep op 71 (`sqsum_cols_unit`: the column sums of squares; x_prep/units.mojo)
+comptime COV_X_OP_SQSUM = 71
+
+
+def cov_error_norm_run(plan: ClsRunPlan, comp: Int, covariance: Int, d: Int, norm: Int, scaling: Bool,
+                       squared: Bool) raises -> Float64:
+    """`error_norm(comp_cov, norm, scaling, squared)` of the d x d float32 matrices at `comp` and `covariance`."""
+    var program = ClsProgram(False)
+    var co = cls_buffer(program, d * d)
+    var vo = cls_buffer(program, d * d)  # laid right after `co`: the two matrices end to end for op 82
+    _ = vo
+    var pm: List[Float64] = [1.0, -1.0]
+    var w = program.put_list(pm)
+    var diff = program.alloc(d * d)
+    var diff_words: List[Int] = [co, 2, d, w, diff, CLS_NONE, CLS_NONE]
+    program.stage(CLS_OP_DA_POOL, d * d, diff_words)
+    var v = CLS_NONE
+    if norm == COV_NORM_SPECTRAL:
+        v = program.alloc(d)
+        var vecs = program.alloc(d * d)
+        var eigh: List[Int] = [diff, d, 0, v, vecs]
+        program.stage(CLS_OP_EIGH, 1, eigh)
+    else:
+        v = program.alloc(d)
+        var sq_words: List[Int] = [diff, d, d, v]
+        program.stage(COV_X_OP_SQSUM, d, sq_words)
+    var out = program.alloc(1)
+    var err_words: List[Int] = [v, d, norm, 1 if scaling else 0, 1 if squared else 0, out]
+    program.stage(COV_OP_ERROR, 1, err_words)
+    var sources = List[ClsBorrowed](capacity=2)
+    sources.append(ClsBorrowed(comp, d * d, 0, 0, 0, 0))
+    sources.append(ClsBorrowed(covariance, d * d, 0, 0, 0, 0))
+    var kept = 0
+    var done = cls_borrowed_run(plan, program, sources, -1, kept)
+    var value = Float64(done.arena.f32(out)[0])
+    _ = done^
+    return value

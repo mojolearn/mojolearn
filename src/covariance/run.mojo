@@ -52,9 +52,9 @@ from covariance.words import (
     COV_BLOCK_ROWS, COV_NORM_SPECTRAL,
 )
 from covariance.units import COV_ROWS_PRODUCT
-
-#: x_prep op 71 (`sqsum_cols_unit`: the column sums of squares; x_prep/units.mojo)
-comptime COV_X_OP_SQSUM = 71
+# lane w520-s3a: error_norm's body and x_prep op 71 live in the leaf covariance/words.mojo (one body for the
+# covariance members and MinCovDet / EllipticEnvelope); imported back so every caller of this module is unchanged
+from covariance.words import COV_X_OP_SQSUM, cov_error_norm_run
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -245,39 +245,7 @@ def cov_score_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, location: In
     return value
 
 
-def cov_error_norm_run(plan: ClsRunPlan, comp: Int, covariance: Int, d: Int, norm: Int, scaling: Bool,
-                       squared: Bool) raises -> Float64:
-    """`error_norm(comp_cov, norm, scaling, squared)` of the d x d float32 matrices at `comp` and `covariance`."""
-    var program = ClsProgram(False)
-    var co = cls_buffer(program, d * d)
-    var vo = cls_buffer(program, d * d)  # laid right after `co`: the two matrices end to end for op 82
-    _ = vo
-    var pm: List[Float64] = [1.0, -1.0]
-    var w = program.put_list(pm)
-    var diff = program.alloc(d * d)
-    var diff_words: List[Int] = [co, 2, d, w, diff, CLS_NONE, CLS_NONE]
-    program.stage(CLS_OP_DA_POOL, d * d, diff_words)
-    var v = CLS_NONE
-    if norm == COV_NORM_SPECTRAL:
-        v = program.alloc(d)
-        var vecs = program.alloc(d * d)
-        var eigh: List[Int] = [diff, d, 0, v, vecs]
-        program.stage(CLS_OP_EIGH, 1, eigh)
-    else:
-        v = program.alloc(d)
-        var sq_words: List[Int] = [diff, d, d, v]
-        program.stage(COV_X_OP_SQSUM, d, sq_words)
-    var out = program.alloc(1)
-    var err_words: List[Int] = [v, d, norm, 1 if scaling else 0, 1 if squared else 0, out]
-    program.stage(COV_OP_ERROR, 1, err_words)
-    var sources = List[ClsBorrowed](capacity=2)
-    sources.append(ClsBorrowed(comp, d * d, 0, 0, 0, 0))
-    sources.append(ClsBorrowed(covariance, d * d, 0, 0, 0, 0))
-    var kept = 0
-    var done = cls_borrowed_run(plan, program, sources, -1, kept)
-    var value = Float64(done.arena.f32(out)[0])
-    _ = done^
-    return value
+# cov_error_norm_run: moved to covariance/words.mojo (lane w520-s3a), imported above.
 
 
 def cov_shrunk_run(plan: ClsRunPlan, covariances: Int, batch: Int, d: Int, shrinkage: Float64, dst: Int) raises:
