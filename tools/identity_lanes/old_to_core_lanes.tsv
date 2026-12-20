@@ -1287,7 +1287,7 @@ _verify_api_estimators.py	mojolearn.GaussianRandomProjection	__getstate__; inver
 _verify_api_estimators.py	mojolearn.GradientBoosting	__getstate__, predict_classes with loss='Logloss' on labels	identity.api.GradientBoosting.logloss	NEW	the old factory forced loss='Logloss' (existing lane runs RMSE); apply/predict_with_leaves/score/staged_predict are ABSENT rows
 _verify_api_estimators.py	mojolearn.GradientBoosting.predict_classes	class codes under Logloss	identity.api.GradientBoosting.logloss_predict_classes	NEW	call lane
 _verify_api_estimators.py	mojolearn.GradientBoosting.get_leaf_values	leaf values	identity.api.GradientBoosting.get_leaf_values	NEW	call lane, no input
-_verify_api_estimators.py	mojolearn.GradientBoosting.get_tree_leaf_counts	leaf counts	identity.api.GradientBoosting.get_tree_leaf_counts	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.GradientBoosting.get_tree_leaf_counts	leaf counts	identity.m-gbdt-readbacks.leaf_counts	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.GradientBoostingClassifier	(apply/predict_with_leaves/staged_predict: ABSENT rows); fit through the sweep	GradientBoostingClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GradientBoostingRegressor	(apply/predict_proba/predict_with_leaves/staged_predict: ABSENT rows)	GradientBoostingRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.model_selection.GridSearchCV	classes_, decision_function, predict_proba, score, transform over LinearDiscriminantAnalysis(n_components=1), grid n_components [1]	identity.api.GridSearchCV.lda	NEW	the existing lane searches LogisticRegression C; the old fixture's LDA member and grid are the NEW lane
