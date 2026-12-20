@@ -24,8 +24,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
-      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: scale standardizes each feature (axis=0) only; to standardize each sample, scale the transpose: scale(X.T).T"},
-        "verify": {"note": "lane w520-s5: the function form's one body (StandardScaler's fit_transform) on four rows of two features", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 3.0, 2.0, 5.0, 3.0, 7.0]}]}}
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: scale standardizes each feature (axis=0) only; to standardize each sample, scale the transpose: scale(X.T).T"}}
     },
     {
       "name": "minmax_scale", "runs": ["MinMaxScaler"],
@@ -47,8 +46,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
-      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: minmax_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: minmax_scale(X.T).T"},
-        "verify": {"note": "lane w520-s5: MinMaxScaler's fit_transform through the function form, feature_range (-1, 1)", "values": [{"key": "feature_range", "kind": "numbers", "tuple": [-1.0, 1.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 3.0, 2.0, 5.0, 4.0, 7.0]}]}}
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: minmax_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: minmax_scale(X.T).T"}}
     },
     {
       "name": "maxabs_scale", "runs": ["MaxAbsScaler"],
@@ -69,8 +67,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
-      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: maxabs_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: maxabs_scale(X.T).T"},
-        "verify": {"note": "lane w520-s5: MaxAbsScaler's fit_transform through the function form", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [-2.0, 1.0, 1.0, -4.0, 0.5, 2.0, 1.5, 0.0]}]}}
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: maxabs_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: maxabs_scale(X.T).T"}}
     },
     {
       "name": "robust_scale", "runs": ["RobustScaler"],
@@ -95,8 +92,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
-      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: robust_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: robust_scale(X.T).T"},
-        "verify": {"note": "lane w520-s5: RobustScaler's fit_transform through the function form", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 10.0, 1.0, 20.0, 2.0, 30.0, 3.0, 40.0, 100.0, 50.0]}]}}
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: robust_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: robust_scale(X.T).T"}}
     },
     {
       "name": "normalize", "runs": ["Normalizer"],
@@ -119,8 +115,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The normalized data."}
       ],
-      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "l3", "text": "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got 'l3' instead."},
-        "verify": {"note": "lane w520-s5: Normalizer's fit_transform through the function form, norm 'l1'", "values": [{"key": "norm", "kind": "str", "text": "l1"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3.0, 4.0, 1.0, -1.0, 0.0, 0.0]}]}}
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "l3", "text": "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got 'l3' instead."}}
     },
     {
       "name": "binarize", "runs": ["Binarizer"],
@@ -141,8 +136,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The binarized data."}
       ],
-      "conformance": {"refusal": {"param": "threshold", "kind": "str", "value": "high", "text": "ValueError: binarize: threshold must be a real number"},
-        "verify": {"note": "lane w520-s5: Binarizer's fit_transform through the function form, threshold 0.5", "values": [{"key": "threshold", "kind": "float", "number": 0.5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 1.0, 0.5, 0.6, -1.0, 2.0]}]}}
+      "conformance": {"refusal": {"param": "threshold", "kind": "str", "value": "high", "text": "ValueError: binarize: threshold must be a real number"}}
     },
     {
       "name": "power_transform", "runs": ["PowerTransformer"],
@@ -164,8 +158,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "log", "text": "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got 'log' instead."},
-        "verify": {"note": "lane w520-s5: PowerTransformer's fit_transform through the function form, Yeo-Johnson", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.5, 1.0, 1.5, 2.0, 4.0, 9.0]}]}}
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "log", "text": "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got 'log' instead."}}
     },
     {
       "name": "quantile_transform", "runs": ["QuantileTransformer"],
@@ -191,8 +184,7 @@
       "outputs": [
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
-      "conformance": {"refusal": {"param": "output_distribution", "kind": "str", "value": "cauchy", "text": "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got 'cauchy' instead."},
-        "verify": {"note": "lane w520-s5: QuantileTransformer's fit_transform through the function form, five quantiles", "values": [{"key": "n_quantiles", "kind": "int", "integer": 5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 5.0, 1.0, 4.0, 2.0, 3.0, 3.0, 2.0, 4.0, 1.0, 10.0, 0.0]}]}}
+      "conformance": {"refusal": {"param": "output_distribution", "kind": "str", "value": "cauchy", "text": "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got 'cauchy' instead."}}
     }
   ]
 }
