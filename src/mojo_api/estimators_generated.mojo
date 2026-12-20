@@ -498,8 +498,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LeavePGroupsOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    PredefinedSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    PredefinedSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
-   _IterableCV.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
-   _IterableCV.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    ShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    ShuffleSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    GroupShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
@@ -784,7 +782,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LeaveOneGroupOut: save / load: the model file does not serve this class
    LeavePGroupsOut: save / load: the model file does not serve this class
    PredefinedSplit: save / load: the model file does not serve this class
-   _IterableCV: save / load: the model file does not serve this class
    ShuffleSplit: save / load: the model file does not serve this class
    GroupShuffleSplit: save / load: the model file does not serve this class
    StratifiedShuffleSplit: save / load: the model file does not serve this class
@@ -889,7 +886,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 674415047302512821
+comptime MOJO_API_SCHEMA_HASH = 1066316515275757985
 
 
 trait MojolearnModel:
@@ -43553,40 +43550,6 @@ struct PredefinedSplit(MojolearnModel, Movable):
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PredefinedSplit (`load`, `clone`)."""
-        self.member = wrapped^
-
-    def core_words(self) -> MemberWords:
-        return self.member.words()
-
-    @staticmethod
-    def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
-        var names: List[String] = ["cpu", "gpu"]
-        return names^
-
-    @staticmethod
-    def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
-        var names: List[String] = ["identical", "fast"]
-        return names^
-
-
-struct _IterableCV(MojolearnModel, Movable):
-    """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs"""
-
-    var member: Member
-
-    def __init__(out self, cv: Optional[Value] = None, *, device: Optional[String] = None) raises:
-        """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None; `Value.none()` is Python's None)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        if cv:
-            put(keys, values, "cv", cv.value().named())
-        put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("_IterableCV"), keys^, values^)
-
-    def __init__(out self, *, var wrapped: Member):
-        """This estimator over a state the core made and named _IterableCV (`load`, `clone`)."""
         self.member = wrapped^
 
     def core_words(self) -> MemberWords:

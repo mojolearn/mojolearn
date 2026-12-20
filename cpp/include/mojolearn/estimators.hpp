@@ -251,7 +251,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 674415047302512821LL;
+inline constexpr std::int64_t schema_hash = 1066316515275757985LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -16823,27 +16823,6 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit PredefinedSplit(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    std::vector<Split> split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) { return detail::splits_of(call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}})); }  ///< The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time. Outputs: - train: Every split's train rows, end to end, in split order. - train_ends: Where each split's train rows end in train. - test: Every split's test rows, end to end, in split order. - test_ends: Where each split's test rows end in test. split(X, y, groups): the (train, test) splits, in Python's order: each Split's train() and test() the core's int64 row indices. Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
-    Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}}); }  ///< The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups. Outputs: - n_splits: The number of splitting iterations, one exact int64. get_n_splits(X, y, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64). Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
-};
-
-/// Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
-///
-/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()). Its core name is `_IterableCV`.
-///
-/// The X of split, get_n_splits may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
-class n_IterableCV : public Model {
-public:
-    struct Params {
-        std::optional<Value> cv;  ///< array or list of numbers, required: The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note).
-        std::optional<Value> device;  ///< str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"cv", &Params::cv}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
-    };
-    explicit n_IterableCV(const Params &params) : Model("_IterableCV", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
-    static constexpr const char *python_class = "_IterableCV"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
-    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
-    void save_model(const std::string &path) = delete;
-    explicit n_IterableCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     std::vector<Split> split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) { return detail::splits_of(call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}})); }  ///< The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time. Outputs: - train: Every split's train rows, end to end, in split order. - train_ends: Where each split's train rows end in train. - test: Every split's test rows, end to end, in split order. - test_ends: Where each split's test rows end in test. split(X, y, groups): the (train, test) splits, in Python's order: each Split's train() and test() the core's int64 row indices. Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}}); }  ///< The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups. Outputs: - n_splits: The number of splitting iterations, one exact int64. get_n_splits(X, y, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64). Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
 };
