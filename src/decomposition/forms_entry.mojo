@@ -1,0 +1,592 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE ESTIMATOR FUNCTION FORMS' TYPED ENTRY (lane w520-s3a, 2026-12-20; docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md
+section A.2 "Function forms of estimators we have"): scikit-learn 1.9.1's functions that construct a class, fit it once
+and return some of its fitted attributes, for the classes of ours in sklearn.cluster, sklearn.decomposition and
+sklearn.manifold. NECESSARY DUPLICATES (AGENTS.md "No duplicates"): scikit-learn itself has both the class and the
+function; ONE BODY: each operation makes its class BY NAME with the function's settings and fits it once
+(core/estimator_form.mojo `EstimatorForm`), so `k_means(X, 3)` and `KMeans(3).fit(X)` run the same member and give the
+same words. Routed by decomposition/function_rows_f7.mojo (table mojolearn.estimator_forms.v1).
+
+  op  public name                   class (scikit-learn's own body)            returns (in scikit-learn's order)
+  0   cluster.k_means               KMeans                                     cluster_centers_, labels_, inertia_
+                                                                               [, n_iter_ with return_n_iter]
+  1   cluster.dbscan                DBSCAN                                     core_sample_indices_, labels_
+  2   cluster.affinity_propagation  AffinityPropagation(affinity='precomputed') cluster_centers_indices_, labels_
+                                                                               [, n_iter_]
+  3   cluster.mean_shift            MeanShift                                  cluster_centers_, labels_
+  4   cluster.spectral_clustering   SpectralClustering(affinity='precomputed') labels_
+  5   cluster.compute_optics_graph  OPTICS                                     ordering_, core_distances_,
+                                                                               reachability_, predecessor_
+  6   cluster.ward_tree             AgglomerativeClustering(linkage='ward',     children_, n_connected_components_,
+                                    compute_full_tree=True)                    n_leaves_, None [, distances_]
+  7   cluster.linkage_tree          AgglomerativeClustering(compute_full_tree)  as ward_tree
+  8   decomposition.dict_learning   DictionaryLearning (its fit_transform)     code, components_, error_ [, n_iter_]
+  9   decomposition.dict_learning_online
+                                    MiniBatchDictionaryLearning                [transform(X),] components_
+  10  decomposition.non_negative_factorization
+                                    NMF (its fit_transform)                    W, components_, n_iter_
+  11  manifold.locally_linear_embedding
+                                    LocallyLinearEmbedding                     embedding_, reconstruction_error_
+  12  manifold.smacof               MDS(metric='precomputed')                  embedding_, stress_ [, n_iter_]
+
+THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowed until return):
+  addresses 0 the data (float32 n x d: X, or S / affinity / dissimilarities, n x n), 1 sample_weight (float32 n; 0
+            none), 2 the first optional matrix (k_means' init, mean_shift's seeds, NMF's W, dict_init, smacof's init),
+            3 the second (NMF's H, dict_learning's code_init), 4 affinity_propagation's preference per sample (float32
+            n), 5 reserved
+  result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
+  ints      0 n, 1 d, 2 3 the rows and columns of address 2, 4 5 of address 3, 6 the rows of address 1, 7 of address 4;
+            8 .. the operation's parameters (each operation's `_op_*` names its words), every enum as the code of the
+            function row's spellings, every int-or-None with its given flag
+  floats    0 .. the operation's float parameters
+
+CARE: once per call: one construction by name, one fit (the class's own program, parallel inside), one read per
+returned attribute, one free (core/estimator_form.mojo). An optional matrix the class takes as a parameter (KMeans'
+starting centers, MeanShift's seeds, dict_init, code_init, NMF's W and H, the preference) is widened to float64 once
+(the parameter's value form, as the C library's own construction receives it). Nothing per row or element here.
+State: none kept between calls.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.member_abi import MemberMatrix, MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F32
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_ARRAY,
+)
+from core.fn_entry_kit import fn_given, fn_word_int
+from core.estimator_form import EstimatorForm
+from core.answer_fields import answer_none
+from core.result_store import ResultArray, result_mint
+
+comptime FORMS_ABI = "mojolearn.estimator_forms.v1"
+comptime FORMS_K_MEANS = 0
+comptime FORMS_DBSCAN = 1
+comptime FORMS_AFFINITY_PROPAGATION = 2
+comptime FORMS_MEAN_SHIFT = 3
+comptime FORMS_SPECTRAL_CLUSTERING = 4
+comptime FORMS_COMPUTE_OPTICS_GRAPH = 5
+comptime FORMS_WARD_TREE = 6
+comptime FORMS_LINKAGE_TREE = 7
+comptime FORMS_DICT_LEARNING = 8
+comptime FORMS_DICT_LEARNING_ONLINE = 9
+comptime FORMS_NMF = 10
+comptime FORMS_LLE = 11
+comptime FORMS_SMACOF = 12
+comptime FORMS_OPERATION_COUNT = 13
+comptime FORMS_ADDRESSES = 6
+comptime FORMS_INTS = 32
+comptime FORMS_FLOATS = 6
+#: The operation list a later tool reads (code, public name, the class it runs).
+comptime FORMS_OPERATIONS = "0 k_means KMeans;1 dbscan DBSCAN;2 affinity_propagation AffinityPropagation;3 mean_shift MeanShift;4 spectral_clustering SpectralClustering;5 compute_optics_graph OPTICS;6 ward_tree AgglomerativeClustering;7 linkage_tree AgglomerativeClustering;8 dict_learning DictionaryLearning;9 dict_learning_online MiniBatchDictionaryLearning;10 non_negative_factorization NMF;11 locally_linear_embedding LocallyLinearEmbedding;12 smacof MDS"
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+# the shape words (ints 0 .. 7) and the first parameter word
+comptime _N = 0
+comptime _D = 1
+comptime _M2_ROWS = 2
+comptime _M2_COLS = 3
+comptime _M3_ROWS = 4
+comptime _M3_COLS = 5
+comptime _W_ROWS = 6
+comptime _P_ROWS = 7
+comptime _I = 8
+
+
+# ---------------------------------------------------------------- the values a class's constructor reads
+
+
+struct _Settings(Movable):
+    """The keys and values one class is made with (core/member_host_door.mojo `member_host_new_named`)."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+
+    def put_int(mut self, var key: String, value: Int):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(value), String("")))
+
+    def put_int_or_none(mut self, var key: String, q: _IntP, slot: Int, flag: Int):
+        """An int-or-None param: its word when its given flag is set, else None."""
+        if fn_given(q, flag):
+            self.put_int(key^, fn_word_int(q, slot))
+        else:
+            self.put_none(key^)
+
+    def put_float(mut self, var key: String, value: Float64):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, value, String("")))
+
+    def put_flag(mut self, var key: String, word: Int):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if word != 0 else 0.0, String("")))
+
+    def put_text(mut self, var key: String, var value: String):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value^))
+
+    def put_none(mut self, var key: String):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+
+    def put_matrix(mut self, var key: String, address: Int, rows: Int, cols: Int):
+        """A float32 matrix lent by address as the parameter's array value (float64 elements, row-major); not given
+        (address 0): None."""
+        if address == 0:
+            self.put_none(key^)
+            return
+        self.keys.append(key^)
+        self.values.append(_array_value(address, rows, cols))
+
+
+def _array_value(address: Int, rows: Int, cols: Int) -> SchemaValue:
+    """A float32 matrix (cols > 0) or vector (cols 0) as an ARRAY value, widened once."""
+    var count = rows * max(cols, 1)
+    var numbers = List[Float64](capacity=max(count, 0))
+    var src = _F32P(unsafe_from_address=address)
+    for k in range(count):  # small-loop(one parameter array: starting centers, seeds, W / H, a dictionary, once per call)
+        numbers.append(Float64(src[k]))
+    return SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, cols, List[String]())
+
+
+@always_inline
+def _spelling(code: Int, var names: List[String]) raises -> String:
+    """The function row's spelling of enum code `code` (the order of its "spellings" codes)."""
+    if code < 0 or code >= len(names):
+        raise Error("RuntimeError: mojolearn estimator forms: enum code " + String(code) + " is not one of "
+            + String(len(names)))
+    return names[code].copy()
+
+
+@always_inline
+def _x(a: _IntP, q: _IntP) -> MemberMatrix:
+    return MemberMatrix(a[0], q[_N], q[_D], MEMBER_F32)
+
+
+@always_inline
+def _weights(a: _IntP, q: _IntP) -> MemberMatrix:
+    if a[1] == 0:
+        return MemberMatrix()
+    return MemberMatrix(a[1], q[_W_ROWS], 1, MEMBER_F32)
+
+
+@always_inline
+def _random_state(mut s: _Settings, q: _IntP, slot: Int):
+    """random_state: an int, or None (its given flag at slot + 1): the class's own None (the fixed seed 0, AGENTS.md
+    "Unseeded calls")."""
+    s.put_int_or_none(String("random_state"), q, slot, slot + 1)
+
+
+def _float32_field(var name: String, var data: List[Float32], rows: Int, cols: Int) -> ResultArray:
+    """A float32 matrix the entry wrote (a fit_transform's output) as a RESULT field."""
+    var count = rows * cols
+    var bytes = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    if count > 0:
+        var dst = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+        for k in range(count):  # small-loop(one output's words, one copy per call)
+            dst[k] = data[k]
+    return ResultArray(name^, MEMBER_F32, 2, rows, cols, bytes^)
+
+
+# ---------------------------------------------------------------- the operations
+
+
+def _op_k_means(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """k_means(X, n_clusters, *, sample_weight, init, n_init, max_iter, verbose, tol, random_state, copy_x, algorithm,
+    return_n_iter). ints 8 n_clusters, 9 init (0 'k-means++', 1 'random'; an array at address 2 instead), 10 n_init
+    (0 'auto'), 11 max_iter, 12 13 random_state, 14 algorithm (0 lloyd, 1 elkan), 15 return_n_iter; floats 0 tol."""
+    var s = _Settings()
+    s.put_int(String("n_clusters"), fn_word_int(q, _I))
+    if a[2] != 0:
+        s.put_matrix(String("init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    else:
+        s.put_text(String("init"), _spelling(fn_word_int(q, _I + 1), [String("k-means++"), String("random")]))
+    var n_init = fn_word_int(q, _I + 2)
+    if n_init == 0:
+        s.put_text(String("n_init"), String("auto"))
+    else:
+        s.put_int(String("n_init"), n_init)
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 3))
+    s.put_float(String("tol"), f[0])
+    _random_state(s, q, _I + 4)
+    s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 6), [String("lloyd"), String("elkan")]))
+    var form = EstimatorForm(String("KMeans"), String("k_means"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("cluster_centers_"), String("centroid"), fields)
+    form.attribute(String("labels_"), String("label"), fields)
+    form.attribute(String("inertia_"), String("inertia"), fields)
+    if q[_I + 7] != 0:
+        form.attribute(String("n_iter_"), String("best_n_iter"), fields)
+
+
+def _op_dbscan(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """dbscan(X, eps, *, min_samples, metric, metric_params, algorithm, leaf_size, p, sample_weight, n_jobs). ints 8
+    min_samples, 9 metric (codes below), 10 algorithm (0 auto, 1 ball_tree, 2 kd_tree, 3 brute), 11 leaf_size, 12 p's
+    given flag; floats 0 eps, 1 p."""
+    var s = _Settings()
+    s.put_float(String("eps"), f[0])
+    s.put_int(String("min_samples"), fn_word_int(q, _I))
+    s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 1), [String("minkowski"), String("euclidean"),
+        String("l2"), String("manhattan"), String("l1"), String("cityblock"), String("cosine"), String("precomputed")]))
+    s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 2), [String("auto"), String("ball_tree"),
+        String("kd_tree"), String("brute")]))
+    s.put_int(String("leaf_size"), fn_word_int(q, _I + 3))
+    if fn_given(q, _I + 4):
+        s.put_float(String("p"), f[1])
+    else:
+        s.put_none(String("p"))
+    var form = EstimatorForm(String("DBSCAN"), String("dbscan"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("core_sample_indices_"), String("core_sample_indices"), fields)
+    form.attribute(String("labels_"), String("labels"), fields)
+
+
+def _op_affinity_propagation(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """affinity_propagation(S, *, preference, convergence_iter, max_iter, damping, copy, verbose, return_n_iter,
+    random_state). ints 8 preference given (0 None, 1 the scalar in floats 0, 2 one value per sample at address 4),
+    9 convergence_iter, 10 max_iter, 11 return_n_iter, 12 13 random_state; floats 0 preference, 1 damping."""
+    var s = _Settings()
+    s.put_text(String("affinity"), String("precomputed"))
+    var mode = fn_word_int(q, _I)
+    if mode == 2 and a[4] != 0:
+        s.keys.append(String("preference"))
+        s.values.append(_array_value(a[4], q[_P_ROWS], 0))
+    elif mode == 1:
+        s.put_float(String("preference"), f[0])
+    else:
+        s.put_none(String("preference"))
+    s.put_int(String("convergence_iter"), fn_word_int(q, _I + 1))
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 2))
+    s.put_float(String("damping"), f[1])
+    _random_state(s, q, _I + 4)
+    var form = EstimatorForm(String("AffinityPropagation"), String("affinity_propagation"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("cluster_centers_indices_"), String("cluster_centers_indices"), fields)
+    form.attribute(String("labels_"), String("labels"), fields)
+    if q[_I + 3] != 0:
+        form.attribute(String("n_iter_"), String("n_iter"), fields)
+
+
+def _op_mean_shift(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """mean_shift(X, *, bandwidth, seeds, bin_seeding, min_bin_freq, cluster_all, max_iter, n_jobs). ints 8
+    bandwidth's given flag, 9 bin_seeding, 10 min_bin_freq, 11 cluster_all, 12 max_iter; floats 0 bandwidth; seeds at
+    address 2."""
+    var s = _Settings()
+    if fn_given(q, _I):
+        s.put_float(String("bandwidth"), f[0])
+    else:
+        s.put_none(String("bandwidth"))
+    s.put_matrix(String("seeds"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    s.put_flag(String("bin_seeding"), q[_I + 1])
+    s.put_int(String("min_bin_freq"), fn_word_int(q, _I + 2))
+    s.put_flag(String("cluster_all"), q[_I + 3])
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 4))
+    var form = EstimatorForm(String("MeanShift"), String("mean_shift"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("cluster_centers_"), String("cluster_centers"), fields)
+    form.attribute(String("labels_"), String("labels"), fields)
+
+
+def _op_spectral_clustering(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """spectral_clustering(affinity, *, n_clusters, n_components, eigen_solver, random_state, n_init, eigen_tol,
+    assign_labels, verbose). ints 8 n_clusters, 9 10 n_components and its given flag, 11 12 random_state, 13 n_init,
+    14 eigen_tol is 'auto', 15 assign_labels (0 kmeans, 1 discretize, 2 cluster_qr); floats 0 eigen_tol. eigen_solver
+    is None only (the function row refuses another, as the class does)."""
+    var s = _Settings()
+    s.put_text(String("affinity"), String("precomputed"))
+    s.put_int(String("n_clusters"), fn_word_int(q, _I))
+    s.put_int_or_none(String("n_components"), q, _I + 1, _I + 2)
+    _random_state(s, q, _I + 3)
+    s.put_int(String("n_init"), fn_word_int(q, _I + 5))
+    if q[_I + 6] != 0:
+        s.put_text(String("eigen_tol"), String("auto"))
+    else:
+        s.put_float(String("eigen_tol"), f[0])
+    s.put_text(String("assign_labels"), _spelling(fn_word_int(q, _I + 7), [String("kmeans"), String("discretize"),
+        String("cluster_qr")]))
+    var form = EstimatorForm(String("SpectralClustering"), String("spectral_clustering"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("labels_"), String("labels"), fields)
+
+
+def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """compute_optics_graph(X, *, min_samples, max_eps, metric, p, metric_params, algorithm, leaf_size, n_jobs). ints
+    8 min_samples is a fraction (floats 0 holds it; else ints 9), 9 min_samples, 10 metric (codes below), 11
+    algorithm (0 auto, 1 ball_tree, 2 kd_tree, 3 brute), 12 leaf_size; floats 0 min_samples' fraction, 1 max_eps, 2
+    p."""
+    var s = _Settings()
+    if q[_I] != 0:
+        s.put_float(String("min_samples"), f[0])
+    else:
+        s.put_int(String("min_samples"), fn_word_int(q, _I + 1))
+    s.put_float(String("max_eps"), f[1])
+    s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 2), [String("minkowski"), String("euclidean"),
+        String("l2"), String("manhattan"), String("cityblock"), String("l1"), String("chebyshev"), String("infinity"),
+        String("cosine"), String("precomputed")]))
+    s.put_float(String("p"), f[2])
+    s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 3), [String("auto"), String("ball_tree"),
+        String("kd_tree"), String("brute")]))
+    s.put_int(String("leaf_size"), fn_word_int(q, _I + 4))
+    var form = EstimatorForm(String("OPTICS"), String("compute_optics_graph"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("ordering_"), String("ordering_"), fields)
+    form.attribute(String("core_distances_"), String("core_distances_"), fields)
+    form.attribute(String("reachability_"), String("reachability_"), fields)
+    form.attribute(String("predecessor_"), String("predecessor_"), fields)
+
+
+def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
+    """ward_tree(X, *, connectivity, n_clusters, return_distance) and linkage_tree(X, connectivity, n_clusters,
+    linkage, affinity, return_distance): the full merge tree (n_clusters and connectivity are None only: the function
+    rows refuse another value naming AgglomerativeClustering). ints 8 return_distance, 9 linkage (0 complete, 1
+    average, 2 single, 3 ward), 10 affinity (0 euclidean, 1 l1, 2 l2, 3 manhattan, 4 cityblock, 5 cosine, 6
+    precomputed). scikit-learn's parents is None without a connectivity matrix; distances_ with return_distance."""
+    var s = _Settings()
+    s.put_int(String("n_clusters"), 1)
+    s.put_flag(String("compute_full_tree"), 1)
+    var public = String("ward_tree")
+    if operation == FORMS_WARD_TREE:
+        s.put_text(String("linkage"), String("ward"))
+    else:
+        public = String("linkage_tree")
+        s.put_text(String("linkage"), _spelling(fn_word_int(q, _I + 1), [String("complete"), String("average"),
+            String("single"), String("ward")]))
+        s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 2), [String("euclidean"), String("l1"), String("l2"),
+            String("manhattan"), String("cityblock"), String("cosine"), String("precomputed")]))
+    var distances = q[_I] != 0
+    s.put_flag(String("compute_distances"), 1 if distances else 0)
+    var form = EstimatorForm(String("AgglomerativeClustering"), public, s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("children_"), String("children"), fields)
+    form.attribute(String("n_connected_components_"), String("n_connected_components"), fields)
+    form.attribute(String("n_leaves_"), String("n_leaves"), fields)
+    fields.append(answer_none(String("parents")))
+    if distances:
+        form.attribute(String("distances_"), String("distances"), fields)
+
+
+def _op_dict_learning(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """dict_learning(X, n_components, *, alpha, max_iter, tol, method, n_jobs, dict_init, code_init, callback,
+    verbose, random_state, return_n_iter, positive_dict, positive_code, method_max_iter): scikit-learn's own body,
+    DictionaryLearning(...).fit_transform(X). ints 8 n_components, 9 max_iter, 10 method (0 lars, 1 cd), 11 12
+    random_state, 13 return_n_iter, 14 positive_dict, 15 positive_code, 16 method_max_iter; floats 0 alpha, 1 tol;
+    dict_init at address 2, code_init at address 3."""
+    var s = _Settings()
+    var k = fn_word_int(q, _I)
+    s.put_int(String("n_components"), k)
+    s.put_float(String("alpha"), f[0])
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 1))
+    s.put_float(String("tol"), f[1])
+    s.put_text(String("fit_algorithm"), _spelling(fn_word_int(q, _I + 2), [String("lars"), String("cd")]))
+    s.put_matrix(String("dict_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    s.put_matrix(String("code_init"), a[3], q[_M3_ROWS], q[_M3_COLS])
+    _random_state(s, q, _I + 3)
+    s.put_flag(String("positive_dict"), q[_I + 6])
+    s.put_flag(String("positive_code"), q[_I + 7])
+    s.put_int(String("transform_max_iter"), fn_word_int(q, _I + 8))
+    var form = EstimatorForm(String("DictionaryLearning"), String("dict_learning"), s.keys, s.values)
+    var n = q[_N]
+    var code = List[Float32](length=max(n * k, 1), fill=Float32(0))
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, MemberMatrix(Int(code.unsafe_ptr()), n, k,
+             MEMBER_F32), List[String](), List[SchemaValue]())
+    fields.append(_float32_field(String("code"), code^, n, k))
+    form.attribute(String("components_"), String("dictionary"), fields)
+    form.attribute(String("error_"), String("errors"), fields)
+    if q[_I + 5] != 0:
+        form.attribute(String("n_iter_"), String("n_iter"), fields)
+
+
+def _op_dict_learning_online(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """dict_learning_online(X, n_components, *, alpha, max_iter, return_code, dict_init, callback, batch_size,
+    verbose, shuffle, n_jobs, method, random_state, positive_dict, positive_code, method_max_iter, tol,
+    max_no_improvement): scikit-learn's own body, MiniBatchDictionaryLearning(..., transform_algorithm='lasso_' +
+    method, transform_alpha=alpha).fit(X), then transform(X) with return_code. ints 8 n_components, 9 max_iter, 10
+    return_code, 11 batch_size, 12 shuffle, 13 method (0 lars, 1 cd), 14 15 random_state, 16 positive_dict, 17
+    positive_code, 18 method_max_iter, 19 max_no_improvement (its given flag 20); floats 0 alpha, 1 tol; dict_init at
+    address 2."""
+    var s = _Settings()
+    s.put_int(String("n_components"), fn_word_int(q, _I))
+    s.put_float(String("alpha"), f[0])
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 1))
+    s.put_matrix(String("dict_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    s.put_int(String("batch_size"), fn_word_int(q, _I + 3))
+    s.put_flag(String("shuffle"), q[_I + 4])
+    var method = fn_word_int(q, _I + 5)
+    s.put_text(String("fit_algorithm"), _spelling(method, [String("lars"), String("cd")]))
+    s.put_text(String("transform_algorithm"), _spelling(method, [String("lasso_lars"), String("lasso_cd")]))
+    s.put_float(String("transform_alpha"), f[0])
+    _random_state(s, q, _I + 6)
+    s.put_flag(String("positive_dict"), q[_I + 8])
+    s.put_flag(String("positive_code"), q[_I + 9])
+    s.put_int(String("transform_max_iter"), fn_word_int(q, _I + 10))
+    s.put_float(String("tol"), f[1])
+    s.put_int_or_none(String("max_no_improvement"), q, _I + 11, _I + 12)
+    var form = EstimatorForm(String("MiniBatchDictionaryLearning"), String("dict_learning_online"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    if q[_I + 2] != 0:
+        form.call(MEMBER_OP_TRANSFORM, _x(a, q), String("code"), fields)
+    form.attribute(String("components_"), String("dictionary"), fields)
+
+
+def _op_nmf(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """non_negative_factorization(X, W, H, n_components, *, init, update_H, solver, beta_loss, tol, max_iter, alpha_W,
+    alpha_H, l1_ratio, random_state, verbose, shuffle): scikit-learn's own body with update_H=True (the function row
+    refuses False naming NMF.transform), W = NMF(...).fit_transform(X, W=W, H=H), H = components_. ints 8
+    n_components' form (0 'auto', 1 None, 2 the int in ints 9), 9 n_components, 10 init (0 None, 1 random, 2 nndsvd, 3
+    nndsvda, 4 nndsvdar, 5 custom), 11 solver (0 cd, 1 mu), 12 beta_loss (0 frobenius, 1 kullback-leibler, 2
+    itakura-saito), 13 max_iter, 14 alpha_H is 'same', 15 16 random_state, 17 shuffle; floats 0 tol, 1 alpha_W, 2
+    alpha_H, 3 l1_ratio; W at address 2, H at address 3."""
+    var s = _Settings()
+    var form_word = fn_word_int(q, _I)
+    var n = q[_N]
+    var d = q[_D]
+    var k = d  # None: n_features (scikit-learn's _check_params)
+    if form_word == 2:
+        k = fn_word_int(q, _I + 1)
+        s.put_int(String("n_components"), k)
+    elif form_word == 0:
+        s.put_text(String("n_components"), String("auto"))
+        # 'auto': inferred from H, else W (scikit-learn's _check_w_h), else n_features
+        if a[3] != 0:
+            k = q[_M3_ROWS]
+        elif a[2] != 0:
+            k = q[_M2_COLS]
+    else:
+        s.put_none(String("n_components"))
+    var init = fn_word_int(q, _I + 2)
+    if init == 0:
+        s.put_none(String("init"))
+    else:
+        s.put_text(String("init"), _spelling(init - 1, [String("random"), String("nndsvd"), String("nndsvda"),
+            String("nndsvdar"), String("custom")]))
+    s.put_text(String("solver"), _spelling(fn_word_int(q, _I + 3), [String("cd"), String("mu")]))
+    s.put_text(String("beta_loss"), _spelling(fn_word_int(q, _I + 4), [String("frobenius"), String("kullback-leibler"),
+        String("itakura-saito")]))
+    s.put_float(String("tol"), f[0])
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
+    s.put_float(String("alpha_W"), f[1])
+    if q[_I + 6] != 0:
+        s.put_text(String("alpha_H"), String("same"))
+    else:
+        s.put_float(String("alpha_H"), f[2])
+    s.put_float(String("l1_ratio"), f[3])
+    _random_state(s, q, _I + 7)
+    s.put_flag(String("shuffle"), q[_I + 9])
+    var fit = _Settings()
+    fit.put_matrix(String("W"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    fit.put_matrix(String("H"), a[3], q[_M3_ROWS], q[_M3_COLS])
+    var form = EstimatorForm(String("NMF"), String("non_negative_factorization"), s.keys, s.values)
+    var w = List[Float32](length=max(n * k, 1), fill=Float32(0))
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, MemberMatrix(Int(w.unsafe_ptr()), n, k,
+             MEMBER_F32), fit.keys, fit.values)
+    fields.append(_float32_field(String("W"), w^, n, k))
+    form.attribute(String("components_"), String("H"), fields)
+    form.attribute(String("n_iter_"), String("n_iter"), fields)
+
+
+def _op_lle(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """locally_linear_embedding(X, *, n_neighbors, n_components, reg, eigen_solver, tol, max_iter, method,
+    hessian_tol, modified_tol, random_state, n_jobs). ints 8 n_neighbors, 9 n_components, 10 eigen_solver (0 auto, 1
+    arpack, 2 dense), 11 max_iter, 12 method (0 standard, 1 hessian, 2 modified, 3 ltsa), 13 14 random_state; floats 0
+    reg, 1 tol, 2 hessian_tol, 3 modified_tol."""
+    var s = _Settings()
+    s.put_int(String("n_neighbors"), fn_word_int(q, _I))
+    s.put_int(String("n_components"), fn_word_int(q, _I + 1))
+    s.put_float(String("reg"), f[0])
+    s.put_text(String("eigen_solver"), _spelling(fn_word_int(q, _I + 2), [String("auto"), String("arpack"),
+        String("dense")]))
+    s.put_float(String("tol"), f[1])
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 3))
+    s.put_text(String("method"), _spelling(fn_word_int(q, _I + 4), [String("standard"), String("hessian"),
+        String("modified"), String("ltsa")]))
+    s.put_float(String("hessian_tol"), f[2])
+    s.put_float(String("modified_tol"), f[3])
+    _random_state(s, q, _I + 5)
+    var form = EstimatorForm(String("LocallyLinearEmbedding"), String("locally_linear_embedding"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("embedding_"), String("Y"), fields)
+    form.attribute(String("reconstruction_error_"), String("squared_error"), fields)
+
+
+def _op_smacof(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """smacof(dissimilarities, *, metric, n_components, init, n_init, n_jobs, max_iter, verbose, eps, random_state,
+    return_n_iter, normalized_stress): MDS(metric='precomputed', metric_mds=metric, ...).fit(D, init=init). ints 8
+    metric, 9 n_components, 10 n_init, 11 max_iter, 12 13 random_state, 14 return_n_iter, 15 normalized_stress (0
+    'auto', 1 False, 2 True); floats 0 eps; init at address 2."""
+    var s = _Settings()
+    s.put_text(String("metric"), String("precomputed"))
+    s.put_flag(String("metric_mds"), q[_I])
+    s.put_int(String("n_components"), fn_word_int(q, _I + 1))
+    s.put_int(String("n_init"), fn_word_int(q, _I + 2))
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 3))
+    s.put_float(String("eps"), f[0])
+    _random_state(s, q, _I + 4)
+    var stress = fn_word_int(q, _I + 7)
+    if stress == 0:
+        s.put_text(String("normalized_stress"), String("auto"))
+    else:
+        s.put_flag(String("normalized_stress"), 1 if stress == 2 else 0)
+    var fit = _Settings()
+    if a[2] != 0:
+        fit.put_matrix(String("init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    var form = EstimatorForm(String("MDS"), String("smacof"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), fit.keys, fit.values)
+    form.attribute(String("embedding_"), String("X"), fields)
+    form.attribute(String("stress_"), String("stress"), fields)
+    if q[_I + 6] != 0:
+        form.attribute(String("n_iter_"), String("n_iter"), fields)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def estimator_forms_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != FORMS_ADDRESSES or np != FORMS_INTS or nf != FORMS_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: estimator forms entry: the request layout differs")
+        if operation < 0 or operation >= FORMS_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown estimator function form " + String(operation))
+        var a = _IntP(unsafe_from_address=aa)
+        var q = _IntP(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        if not a[0]:
+            raise Error("RuntimeError: estimator forms entry: the request layout differs (no data)")
+        var fields = List[ResultArray]()
+        if operation == FORMS_K_MEANS:
+            _op_k_means(a, q, f, fields)
+        elif operation == FORMS_DBSCAN:
+            _op_dbscan(a, q, f, fields)
+        elif operation == FORMS_AFFINITY_PROPAGATION:
+            _op_affinity_propagation(a, q, f, fields)
+        elif operation == FORMS_MEAN_SHIFT:
+            _op_mean_shift(a, q, f, fields)
+        elif operation == FORMS_SPECTRAL_CLUSTERING:
+            _op_spectral_clustering(a, q, f, fields)
+        elif operation == FORMS_COMPUTE_OPTICS_GRAPH:
+            _op_compute_optics_graph(a, q, f, fields)
+        elif operation == FORMS_WARD_TREE or operation == FORMS_LINKAGE_TREE:
+            _op_tree(operation, a, q, fields)
+        elif operation == FORMS_DICT_LEARNING:
+            _op_dict_learning(a, q, f, fields)
+        elif operation == FORMS_DICT_LEARNING_ONLINE:
+            _op_dict_learning_online(a, q, f, fields)
+        elif operation == FORMS_NMF:
+            _op_nmf(a, q, f, fields)
+        elif operation == FORMS_LLE:
+            _op_lle(a, q, f, fields)
+        else:
+            _op_smacof(a, q, f, fields)
+        _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
