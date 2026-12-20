@@ -8,6 +8,8 @@ started and judged through the exported C functions (`mojolearn_verify_run`); th
 runs. Small loops over a lane's few values, once per lane run: nothing to split across cores."""
 from core.verify_types import VerifyLane, VerifyArray
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
+from core.member_schema import schema_find  # lane w520-d2a: row 3's estimators with the drivers' devices
+from core.member_devices import member_devices_class
 
 
 def _device_value(ids: List[Int]) -> SchemaValue:
@@ -85,7 +87,10 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
 #                                      run there as ONE replay over their logical shards, which is the lane's own
 #                                      run; their doors admit devices=(0,) only (autograd/owned_program_member.mojo
 #                                      `_devices`, autograd/model_descriptor.mojo). The drivers whose host form does
-#                                      take ranks (the optimizer's all-reduce: host workers) are rerun there.
+#                                      take ranks (the optimizer's all-reduce: host workers) are rerun there. And an
+#                                      estimator's own `devices` (lane w520-d2a): the CPU library does not read it
+#                                      (core/member_devices.mojo), so its lane is the estimator's ordinary fit on the
+#                                      CPU column and is not rerun there.
 #   4    every column                  THE LANE'S OWN REQUEST LIES UNDER ITS COOPERATIVE DRIVER'S SPLIT, by a fact of
 #                                      the request that is read here (the second Mac run, 2026-12-20: six lanes of
 #                                      the functions' eight-row conformance case). A cooperative driver binds the
@@ -197,6 +202,16 @@ def _list_fact(owner: String, method: String, keys: List[String], values: List[S
 def _host_fact(lane: VerifyLane) -> String:
     """Row 3 (the CPU column): "" unless the lane's `devices` value is at one of the CPU library's one-device doors."""
     var owner = lane.estimator.copy() if lane.estimator.byte_length() > 0 else lane.name.copy()
+    if lane.estimator.byte_length() > 0 and _names_devices(lane.keys) and member_devices_class(schema_find(owner)):
+        # lane w520-d2a (item 7): the CPU library does not read an estimator's own `devices` (core/member_devices.mojo
+        # resolves it to nothing there): the lane IS the estimator's ordinary fit and calls, recorded on the CPU column
+        # like any other lane, and a rerun with two ranks would run the same ordinary fit again and prove nothing
+        return String("row 3: the CPU library does not read ") + owner + "'s devices: the lane is its ordinary fit"
+    for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+        # (a nested estimator's devices: a Pipeline step's, made as a make; the same fact)
+        if _names_devices(lane.makes[k].keys) and member_devices_class(schema_find(lane.makes[k].estimator)):
+            return (String("row 3: the CPU library does not read ") + lane.makes[k].estimator
+                    + "'s devices: the lane is its ordinary fit")
     if (owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "Sequential") and (
             _names_devices(lane.keys) or _names_devices(lane.fit_keys) or _names_devices(lane.call_keys)):
         return String("row 3: the CPU library runs ") + owner + " as one replay over its logical shards"
