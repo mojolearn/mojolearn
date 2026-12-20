@@ -1489,7 +1489,7 @@ _add("bagging-reg", xlane="trees", ours="BaggingRegressor", task="reg", block="r
 _add("adaboost-clf", xlane="trees", ours="AdaBoostClassifier", task="clf", block="cls",
      sk="sklearn.ensemble:AdaBoostClassifier",
      params=dict(estimator=_E("DecisionTreeClassifier", max_depth=3, random_state=SEED),
-                 n_estimators=50, learning_rate=1.0, algorithm="SAMME", random_state=SEED),
+                 n_estimators=50, learning_rate=1.0, random_state=SEED),  # (lane w520-s4: no `algorithm`, scikit-learn 1.9 has none)
      mism=["ours' DecisionTree* is its forest builder with one tree: it splits on n_bins=128 quantile bins per feature (ours only; not a scikit-learn parameter), scikit-learn on exact thresholds"])
 _add("adaboost-reg", xlane="trees", ours="AdaBoostRegressor", task="reg", block="reg",
      sk="sklearn.ensemble:AdaBoostRegressor",
