@@ -82,15 +82,10 @@
      "estimator": "RandomForestRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
 
-    {"lane": "identity.from-arrays.etr", "old_case": "identity.saved-model-host-infer-trees.etr (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
+    {"lane": "identity.from-arrays.etr", "cpu_rerun": true, "old_case": "identity.saved-model-host-infer-trees.etr (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
      "note": "ExtraTreesRegressor.from_arrays (was HostForest of an ExtraTreesRegressor model): one stump in the flat layout, predict on the shared fixture, on every column.",
      "estimator": "ExtraTreesRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
-
-    {"lane": "identity.from-arrays.etr.cpu", "old_case": "identity.saved-model-host-infer-trees.etr", "profile": "identity",
-     "note": "The same ExtraTreesRegressor stump with device='cpu' (the CPU route), held to the lane without a device (audit post091a: every from_arrays has its device='cpu' twin).",
-     "estimator": "ExtraTreesRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1, "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.etr", "call": {"method": "predict", "input": "x"}},
 
     {"lane": "identity.from-arrays.etc", "old_case": "identity.saved-model-host-infer-trees.etc (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
      "note": "ExtraTreesClassifier.from_arrays (was HostForest of an ExtraTreesClassifier model): one stump of two outputs per node (classes 0 and 1), predict_proba on the shared fixture, on every column.",
