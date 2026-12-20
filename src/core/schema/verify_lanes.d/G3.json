@@ -77,15 +77,10 @@
      "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "random_state", "kind": "int", "integer": 0}],
      "arrays": [{"key": "M", "dtype": "F32", "rows": 3, "cols": 4, "data": [1.0, 2.0, 2.0, 4.0, 0.5, 1.0, 1.0, 2.0, 3.0, 0.0, 6.0, 0.0]}]},
 
-    {"lane": "identity.from-arrays.rfr", "old_case": "the schema lane HostForest (conformance_verify: a RandomForestRegressor stump)", "profile": "identity",
+    {"lane": "identity.from-arrays.rfr", "cpu_rerun": true, "old_case": "the schema lane HostForest (conformance_verify: a RandomForestRegressor stump)", "profile": "identity",
      "note": "RandomForestRegressor.from_arrays (was HostForest(estimator='RandomForestRegressor')): one stump in the flat forest layout (xtrees/ops.mojo apply_trees: a node is a leaf iff left == -1, its children left and left + 1, x[colid] <= quesval goes left): x0 <= 0.5 predicts 1.0, else 2.0; predict on the shared fixture, on every column.",
      "estimator": "RandomForestRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
-
-    {"lane": "identity.from-arrays.rfr.cpu", "old_case": "the schema lane HostForest", "profile": "identity",
-     "note": "The same stump made with device='cpu': on a GPU install the CPU route of the library set (HostForest ran there whatever its device said; now the device is the route), held to the lane without a device.",
-     "estimator": "RandomForestRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1, "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.rfr", "call": {"method": "predict", "input": "x"}},
 
     {"lane": "identity.from-arrays.etr", "old_case": "identity.saved-model-host-infer-trees.etr (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
      "note": "ExtraTreesRegressor.from_arrays (was HostForest of an ExtraTreesRegressor model): one stump in the flat layout, predict on the shared fixture, on every column.",
