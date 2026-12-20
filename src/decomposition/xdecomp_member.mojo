@@ -261,6 +261,15 @@ from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
+# lane w520-s3a: error_norm's one body (the covariance members'), an x_prep program on the transport the
+# MinCovDet / EllipticEnvelope route carries in `second` (decomposition/member_route_rows_fam2e.mojo)
+from covariance.words import cov_error_norm_run, COV_NORM_FROBENIUS, COV_NORM_SPECTRAL
+from x_prep.prep_classify_prog_run import ClsRunPlan
+from naive_bayes.nb_route_rows import (
+    naive_bayes_route_image_flags, NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE,
+    NB_ROUTE_TAKE_ROWS,
+)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count, seq_rows_host
 from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -2518,6 +2527,46 @@ def _score_mcd(slot: _Slot, call: _Call) raises:
     finally:
         kit.close()
         seq_rows_close(call, held)
+
+
+#: lane w520-s3a: `error_norm(comp_cov, norm, scaling, squared)` named by its schema query (SCORE query 3), scikit-learn's
+#: EmpiricalCovariance.error_norm, which MinCovDet and EllipticEnvelope inherit
+comptime _MCD_QUERY_ERROR_NORM = 3
+
+
+def _error_norm_mcd(slot: _Slot, call: _Call) raises:
+    """`error_norm(comp_cov, norm='frobenius', scaling=True, squared=True)` of the fitted covariance_ (block 4) into
+    `call.value`: ONE BODY with the covariance members' (covariance/words.mojo `cov_error_norm_run`, an x_prep
+    program on the x_prep transport this kind's route carries in `second`), the same refusals in the same words
+    (covariance/covariance_member.mojo `_score`). Once per call; X is comp_cov (p x p), nothing per row here."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var p = slot[].features
+    if (not call[].x.dense_host(MEMBER_F32) or call[].x.rows != p or call[].x.cols != p
+            or call[].row_index.rows > 0):
+        raise Error("ValueError: operands could not be broadcast together with shapes (" + String(call[].x.rows)
+                    + "," + String(call[].x.cols) + ") (" + String(p) + "," + String(p) + ")")
+    var norm = Int(_mcd_option(call, 0, Float64(COV_NORM_FROBENIUS)))
+    if norm != COV_NORM_FROBENIUS and norm != COV_NORM_SPECTRAL:
+        raise Error("NotImplementedError: Only spectral and frobenius norms are implemented")
+    if not call[].route.has_second:
+        raise Error("TypeError: a " + estimator + " member answers error_norm only on a route with the x_prep "
+            + "transport")
+    var flags = naive_bayes_route_image_flags[not MEMBER_ROUTE_COLUMN_HOST]()
+    var dev_store = (flags & NB_ROUTE_DEV_STORE) != 0
+    var plan = ClsRunPlan(call[].route.second, (flags & NB_ROUTE_OUT) != 0, (flags & NB_ROUTE_SCRATCH) != 0,
+                          (flags & NB_ROUTE_RANGES) != 0, dev_store, dev_store and (flags & NB_ROUTE_TAKE_ROWS) != 0)
+    call[].value = cov_error_norm_run(plan, call[].x.data, _address(slot, 4), p, norm,
+                                      _mcd_option(call, 1, 1.0) != 0.0, _mcd_option(call, 2, 1.0) != 0.0)
+
+
+def _mcd_option(call: _Call, k: Int, default: Float64) -> Float64:
+    """Option word k of this call (MEMBER_FIT_OPTIONS on a non-fit call: the method's keyword options), else the
+    method's default (covariance/covariance_member.mojo `_option`'s rule)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
+        return default
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[k]
 
 
 def _derived_mcd(slot: _Slot, call: _Call) raises:
@@ -4935,6 +4984,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
                     String("decision_function") if operation == MEMBER_OP_DECISION else String("score_samples")))
                 + "'")
         _query_mcd(slot, call, operation)
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == _MCD_QUERY_ERROR_NORM):
+        # lane w520-s3a: `error_norm(comp_cov, ...)` named by its schema query, MinCovDet's and EllipticEnvelope's
+        _error_norm_mcd(slot, call)
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
             and (slot[].words[4] == 0.0 or (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0)):
         _score_mcd(slot, call)

@@ -918,7 +918,20 @@
         {"name": "mahalanobis", "doc": "The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "lane P3-M-XDEC: the squared distances (decomposition/xdecomp_member.mojo `_query_mcd` under XDECOMP_MCD_MAHALANOBIS, the public door's form) named by query 2 (`_MCD_QUERY_MAHALANOBIS`)"},
         {"name": "get_precision", "doc": "The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
-         "note": "lane P3-M-XDEC: the fitted precision (`_derived_mcd`, the public door's MEMBER_DERIVED block 1) named by query 1; no X; dst n_features_in_ x n_features_in_"}
+         "note": "lane P3-M-XDEC: the fitted precision (`_derived_mcd`, the public door's MEMBER_DERIVED block 1) named by query 1; no X; dst n_features_in_ x n_features_in_"},
+        {"name": "error_norm", "op": "SCORE", "query": 3, "inputs": ["X:F32[d,d]"], "output": "F64",
+         "doc": "The norm of the difference between a given covariance and the fitted covariance_: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
+         "note": "lane w520-s3a: query 3 (decomposition/xdecomp_member.mojo `_error_norm_mcd`), ONE BODY with the covariance members' error_norm (covariance/words.mojo `cov_error_norm_run`) on the x_prep transport this kind's route carries in `second`; X is scikit-learn's comp_cov",
+         "params": [
+           {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
+            "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
+            "kind_texts": ["NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "", "NotImplementedError: Only spectral and frobenius norms are implemented"],
+            "stage": "call", "value": "str", "doc": "'frobenius' or 'spectral'."},
+           {"name": "scaling", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Divide the squared norm by the number of features."},
+           {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
+         ]}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The robust location."},
@@ -979,7 +992,20 @@
         {"name": "mahalanobis", "doc": "The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "lane P3-M-XDEC: as MinCovDet's (inherited in Python): query 2, the squared distances, not negated"},
         {"name": "get_precision", "doc": "The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
-         "note": "lane P3-M-XDEC: as MinCovDet's: query 1, the fitted precision, no X"}
+         "note": "lane P3-M-XDEC: as MinCovDet's: query 1, the fitted precision, no X"},
+        {"name": "error_norm", "op": "SCORE", "query": 3, "inputs": ["X:F32[d,d]"], "output": "F64",
+         "doc": "The norm of the difference between a given covariance and the fitted covariance_: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.",
+         "note": "lane w520-s3a: query 3 (decomposition/xdecomp_member.mojo `_error_norm_mcd`), ONE BODY with the covariance members' error_norm (covariance/words.mojo `cov_error_norm_run`) on the x_prep transport this kind's route carries in `second`; X is scikit-learn's comp_cov",
+         "params": [
+           {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
+            "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
+            "kind_texts": ["NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "", "NotImplementedError: Only spectral and frobenius norms are implemented"],
+            "stage": "call", "value": "str", "doc": "'frobenius' or 'spectral'."},
+           {"name": "scaling", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Divide the squared norm by the number of features."},
+           {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
+         ]}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The robust location."},
