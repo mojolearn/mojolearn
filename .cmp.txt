@@ -1,0 +1,277 @@
+770:        if x < n:
+783:    return Int(word) >= a.i3
+788:    if code == LAYER_RELU:
+793:    if code == LAYER_SIGMOID:
+800:    """ATen's backward formulas at the output y: threshold_backward (y <= 0 ? 0 : g, so a NaN output passes g:
+801:    lane audit-wide, it read y > 0 before), sigmoid_backward g (1 - y) y, tanh_backward g (1 - y y)."""
+802:    if code == LAYER_RELU:
+804:    if code == LAYER_SIGMOID:
+811:    """torch.lerp: |w| < 0.5 ? s + w (e - s) : e - (e - s) (1 - w)."""
+813:    var aw = w if w >= Scalar[A](0) else -w
+814:    if aw < _k[A](_K_HALF, 0.5):
+830:    if kind <= 1:
+831:        if wd != Scalar[A](0):
+833:        if kind == 1:
+836:            if a.i2 != 0:
+841:                if a.i3 != 0:
+845:            if a.i1 != 0:
+849:        _sts[S, A](a.p0, t, _fma[A](g, -_fw[A](a.f0), p))  # param.add_(d_p, alpha=-lr)
+851:    if kind == 3:
+853:    elif wd != Scalar[A](0):
+864:    _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, denom))))  # addcdiv_(m, denom, -step_size)
+906:    return lens - Int(p) if lens != 0 else NO_LENGTHS
+914:    if off == NO_LENGTHS:
+928:    if code == LAYER_GELU:
+929:        return IMP_GELU_TANH if approx == 1 else IMP_GELU_ERF
+930:    if code == LAYER_SILU:
+932:    if code == LAYER_SOFTPLUS:
+934:    if code == LAYER_LEAKY_RELU:
+940:    """PyTorch's double forms: gelu x Phi(x) (erf: 0.5 x erfc(-x / sqrt 2), the cancellation-free spelling of
+941:    0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x),
+943:    if code == LAYER_GELU:
+944:        if approx == 1:
+948:    if code == LAYER_SILU:
+949:        return x / (1.0 + _exp[DType.float64](-x))
+950:    if code == LAYER_SOFTPLUS:
+951:        if x > 20.0:
+954:    if code == LAYER_LEAKY_RELU:
+955:        if x > 0.0:
+958:    if x > 0.0:
+965:    if code == LAYER_GELU:
+966:        if approx == 1:
+977:    if code == LAYER_SILU:
+978:        var s = 1.0 / (1.0 + _exp[DType.float64](-x))
+980:    if code == LAYER_SOFTPLUS:
+981:        if x > 20.0:
+985:    if code == LAYER_LEAKY_RELU:
+986:        if x > 0.0:
+989:    if x > 0.0:
+996:    comptime assert not (is_apple_gpu() and A == DType.float64), (
+999:    comptime if not is_apple_gpu() and A == DType.float64:
+1008:    comptime assert not (is_apple_gpu() and A == DType.float64), (
+1011:    comptime if not is_apple_gpu() and A == DType.float64:
+1030:        if v > m or v != v:
+1035:    if a.i2 != 0:
+1052:    if a.i2 != 0:
+1071:    if wmode == 0:
+1117:                if ny < 0 or ny % SH != 0:
+1122:                if iy < 0:
+1124:            if iy >= Hs:
+1130:                    if nx < 0 or nx % SW != 0:
+1135:                    if ix < 0:
+1137:                if ix >= Ws:
+1141:    if a.i6 != 0:
+1143:    if (a.i7 & 2) != 0:
+1186:            if by < 0 or by >= BH:
+1190:                if bx < 0 or bx >= BW:
+1213:    if mode == 2:
+1222:    """The window's max and its flat position: ATen's max_pool rule `(val > maxval) || isnan(val)` in row-major order
+1229:            if at < 0 or v > best or v != v:
+1252:    if mode == 0:
+1255:        if a.i6 != 0:
+1291:    if mode != 2:
+1293:        oy0 = 0 if ly <= 0 else (ly + SH - 1) // SH
+1296:        ox0 = 0 if lx <= 0 else (lx + SW - 1) // SW
+1300:        if iy < wy[0] or iy >= wy[1]:
+1304:            if ix < wx[0] or ix >= wx[1]:
+1307:            if mode == 0:
+1308:                if _i32(a.p3, (oplane + oy) * OW + ox) == iy * W + ix:
+1325:    if a.i3 == 0:
+1390:    if cell == BLOCK_CELL_LSTM:
+1392:    if cell == BLOCK_CELL_GRU:
+1400:    if cell == BLOCK_CELL_GRU:
+1427:    if sp >= 0:
+1429:        if cell == BLOCK_CELL_LSTM:
+1432:    if s >= _len_at(a.p0, a.i5, b):
+1434:        if cell == BLOCK_CELL_LSTM:
+1447:        if sp >= 0:
+1453:        if cell == BLOCK_CELL_GRU and g == 2:
+1456:        if g == 0:
+1458:        elif g == 1:
+1460:        elif g == 2:
+1464:    if cell == BLOCK_CELL_LSTM:
+1476:    elif cell == BLOCK_CELL_GRU:
+1513:    if a.i4 < 0:
+1515:    elif s == a.i4:
+1518:    if sn >= 0:
+1520:        if sn < L:
+1525:            if cell == BLOCK_CELL_GRU:
+1527:            if cell == BLOCK_CELL_LSTM:
+1531:            if cell == BLOCK_CELL_LSTM:
+1533:    if s >= L:
+1541:    if cell == BLOCK_CELL_LSTM:
+1549:        if sp >= 0 and sp < T:
+1561:    elif cell == BLOCK_CELL_GRU:
+1590:    return Int(philox4x32_10(ctr, key)[0]) >= thr
+1596:    storage type), the scores q . k (rounded to it), the causal (j > i) and key padding (j >= length) masks, the
+1615:    if (a.i4 & NN_MHA_CAUSAL) != 0:
+1617:    if (a.i4 & NN_MHA_KEY_PADDING) != 0:
+1621:    if jmax <= 0:
+1637:        if j == 0 or sc > m or sc != sc:
+1642:    var drop = (a.i4 & 8) != 0
+1646:        if j < jmax:
+1701:    if (a.i4 & 8) != 0:
+1788:    if pos >= a.i0:
+1792:        if pos >= start + a.i1:
+1796:            if pos >= start + a.i2:
+1800:                if pos >= start + a.i3:
+1804:                    if pos >= start + a.i4:
+1827:    comptime assert not (is_apple_gpu() and A == DType.float64), (
+1830:    comptime if not is_apple_gpu() and A == DType.float64:
+1838:    return x if x >= Scalar[A](0) else -x
+1843:    if x > Scalar[A](0):
+1845:    if x < Scalar[A](0):
+1859:    if kind == WIDE_LOSS_HUBER or kind == WIDE_LOSS_SMOOTH_L1:
+1862:        if kind == WIDE_LOSS_HUBER:
+1865:            if ad < k:
+1868:        if k == zero:
+1870:        if ad < k:
+1873:    if kind == WIDE_LOSS_BCE_LOGITS or kind == WIDE_LOSS_MULTILABEL:
+1875:        var mx = -p if p < zero else zero
+1876:        var sp = _add[A](_log1p[A](_exp[A](-_abs[A](p))), mx)
+1879:    if kind == WIDE_LOSS_KL_DIV:
+1881:        if y > zero:
+1883:        return (term, -y)
+1884:    if kind == WIDE_LOSS_BCE:
+1888:        if lp < log_cap:
+1890:        if lq < log_cap:
+1892:        var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
+1895:        if den < lo:
+1898:    if kind == WIDE_LOSS_POISSON:
+1901:        if variant == 0 or variant == 2:
+1909:        if (variant == 2 or variant == 3) and y > one:
+1914:    if kind == WIDE_LOSS_SOFT_MARGIN:
+1915:        var z = -_mul[A](y, p)
+1916:        return (_log1p[A](_exp[A](z)), -_mul[A](y, _sigmoid[A](z)))
+1920:    if y != -one:
+1923:    if y != one:
+1925:        if mm > zero:
+1935:    i2 the poisson variant; f1 the loss scalar. nll: -x[c] (a NaN class word cannot occur: codes are labels)."""
+1940:    if a.i1 == WIDE_LOSS_NLL:
+1944:            if j == c:
+1945:                acc = -_lds[S, A](a.p0, t * O + j)
+1953:        var y = _fi[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
+1970:      nadam    p2, p3 the moments; f5 -lr (1 - mu_t) / (1 - prod mu), f6 -lr mu_t+1 / (1 - prod mu mu_t+1), f7 1 - beta2^t
+1980:    var decoupled = (a.i1 & 1) != 0 and (kind == 9 or kind == 12)
+1981:    if kind == 7:
+1983:        if wd != Scalar[A](0):
+1991:        if wd != Scalar[A](0):
+1993:    elif wd != Scalar[A](0):
+1995:    if kind == 3:
+1997:        var centered = (a.i1 & 1) != 0
+2011:        if mom > Scalar[A](0):
+2015:            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, buf)))
+2017:            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, _div[A](g, avg))))
+2019:    if kind == 4:
+2023:        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](g, std))))
+2027:    if kind == 13:
+2039:        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f0), delta)))
+2043:    if kind == 8:
+2046:        if ag > ei or ag != ag:
+2049:        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, ei))))
+2054:    if kind == 9:
+2060:    if a.f6 != 0:
+2070:    comptime if OP == W_FILL:
+2072:    elif OP == W_FILL_A:
+2074:    elif OP == W_FILL32:
+2076:    elif OP == W_CAST_IN:
+2084:    elif OP == W_INIT32:
+2094:    elif OP == W_WIDEN32:
+2096:    elif OP == W_PERM:
+2098:    elif OP == W_IOTA:
+2100:    elif OP == W_GATHER:
+2106:    elif OP == W_GATHER_I32:
+2109:    elif OP == W_COPY:
+2111:    elif OP == W_LINEAR_FWD:
+2119:        if a.i2 != 0:
+2122:    elif OP == W_LINEAR_DW:
+2132:    elif OP == W_COLSUM:
+2139:    elif OP == W_LINEAR_DX:
+2148:    elif OP == W_ACT_FWD:
+2150:    elif OP == W_ACT_BWD:
+2152:    elif OP == W_SOFTMAX_FWD:
+2158:            if v > m:
+2165:    elif OP == W_SOFTMAX_BWD:
+2174:    elif OP == W_LN_FWD:
+2192:    elif OP == W_LN_BWD:
+2210:    elif OP == W_LN_DPARAM:
+2222:    elif OP == W_DROP_FWD:
+2227:    elif OP == W_DROP_BWD:
+2232:    elif OP == W_ADD:
+2234:    elif OP == W_ADD_INTO:
+2236:    elif OP == W_MSE or OP == W_L1:
+2243:            comptime if OP == W_MSE:
+2247:                var sg = _one[A]() if d > Scalar[A](0) else (_k[A](_K_NEG_ONE, -1.0) if d < Scalar[A](0) else Scalar[A](0))
+2248:                acc = _add[A](acc, d if d >= Scalar[A](0) else -d)
+2251:    elif OP == W_CE:
+2260:            if v > m:
+2266:        var sd = _rnd[S, A](-_fw[A](a.f0))
+2271:            if j == c:
+2276:    elif OP == W_FOLD:
+2283:    elif OP == W_TOTAL:
+2290:    elif OP == W_OPT:
+2292:    elif OP == W_ARGMAX:
+2299:            if v > best:
+2302:        if O == 1:
+2304:            at = 1 if best > Scalar[A](0) else 0
+2306:    elif OP == W_LABELS:
+2312:    elif OP == W_ACT2_FWD:
+2314:    elif OP == W_ACT2_BWD:
+2316:    elif OP == W_SMAX_AX_FWD:
+2318:    elif OP == W_SMAX_AX_BWD:
+2320:    elif OP == W_CONV_DIRECT:
+2322:    elif OP == W_CONV_ADJ:
+2324:    elif OP == W_CONV_DW:
+2326:    elif OP == W_CHSUM:
+2328:    elif OP == W_POOL_FWD:
+2330:    elif OP == W_POOL_BWD:
+2332:    elif OP == W_BN_STATS:
+2334:    elif OP == W_BN_FWD:
+2338:    elif OP == W_BN_DPARAM:
+2340:    elif OP == W_BN_DX:
+2342:    elif OP == W_CAST_IDS:
+2354:        if v == v and v > _k[A](_K_NEG_2P31, -2147483648.0) and v < _k[A](_K_2P31, 2147483648.0):
+2356:            if _fi[A](iv) == v:
+2357:                if iv < 0:
+2359:                if iv >= 0 and iv < num:
+2361:        if id < 0:
+2365:    elif OP == W_GATHER32:
+2371:    elif OP == W_EMB_FWD:
+2375:    elif OP == W_EMB_BWD:
+2386:    elif OP == W_EMB_RUN:
+2394:        if a.i7 == 0:
+2396:        elif a.i7 == 1:
+2398:        elif a.i7 == 2:
+2400:        elif a.i7 == 3:
+2404:    elif OP == W_MM_NT:
+2412:        if a.i2 != 0:
+2415:    elif OP == W_MM_ACC:
+2424:    elif OP == W_RNN_STEP:
+2426:    elif OP == W_RNN_BSTEP:
+2428:    elif OP == W_RNN_LAST:
+2433:    elif OP == W_ATT_PROBS:
+2435:    elif OP == W_ATT_CTX:
+2437:    elif OP == W_ATT_DP:
+2439:    elif OP == W_ATT_DS:
+2441:    elif OP == W_ATT_DQ:
+2443:    elif OP == W_ATT_DKV:
+2445:    elif OP == W_CONCAT:
+2447:    elif OP == W_SLICE_ADD:
+2454:    elif OP == W_MUL2:
+2456:    elif OP == W_MUL_ACC:
+2458:    elif OP == W_OPT2:
+2460:    elif OP == W_SQSUM:
+2466:    elif OP == W_SCALE:
+2468:        if a.i0 != 0:
+2470:            if v > c:
+2472:            elif v < -c:
+2473:                v = -c
+2475:        elif a.i1 != 0:
+2479:    elif OP == W_CLIP_COEF:
+2484:        if coef > _one[A]():
+2487:    elif OP == W_LABEL_CODE:
+2494:                if a.p0.unsafe_load(off + b) != a.p2.unsafe_load(c * item + b):
+2500:        if code < 0:
+2504:    elif OP == W_ACC_GRAD:
+2505:        if a.i0 != 0:
+2509:    elif OP == W_LOSS2:
