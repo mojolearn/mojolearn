@@ -367,9 +367,10 @@ def minibatch_dev_run(
     var counter = k.zeros(1, 1)
     var steps = minibatch_loop_dev(k, X, D, A, B, counter, a, bs, n_steps)
     var hd = k.get(D)
-    var ha = k.get(A)
-    var hb = k.get(B)
-    var hc = k.get(counter)
+    # the statistics come home only when asked (MiniBatchSparsePCA asks none: no download added to its fit)
+    var ha = k.get(A) if pa != 0 else Mat(1, 1)
+    var hb = k.get(B) if pb != 0 else Mat(1, 1)
+    var hc = k.get(counter) if pcounter != 0 else Mat(1, 1)
     k.sync()
     for i in range(nc * m):
         pd.unsafe_store(i, hd.d[i])
