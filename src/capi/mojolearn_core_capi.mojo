@@ -5006,7 +5006,7 @@ def _devices_fit(state: Int, var words: List[Float64], mut call: MemberCall, row
     arrays) and the fit's keywords handed to the drivers' entry, which fits the state in place (core/member_devices.mojo).
     Once per fit with devices."""
     var request = _devices_request(state, words^, named)
-    request.operation = 0  # MEMBER_OP_FIT
+    request.operation = MEMBER_OP_FIT
     request.call = Int(MutPointer(to=call))
     request.rows = rows
     request.cols = cols
