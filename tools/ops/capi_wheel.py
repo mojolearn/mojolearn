@@ -105,9 +105,15 @@ LIBDIR = IMPORT + "/lib"
 # cannot import), and the console script that runs it: origin/main's `mojolearn = "mojolearn_diagnostics:main"`
 DIAGNOSTICS = ROOT / "python_capi" / "mojolearn_diagnostics.py"
 CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
-# the package's data files shipped as origin/main shipped them (mojolearn/models/: the MNIST ONNX model and its
-# notice); every other non-Python file of the tree is refused by the audit
-PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt")
+# the package's data files (mojolearn/models/: the three pretrained networks the public verify runs, each with its
+# notice; lane w526, 2026-12-21: MobileNet V3 Small, about 10.4 MB, and BERT-Tiny, about 18 MB, beside MNIST-12,
+# 26 KB). ONE COPY of each: in the package's own wheel only (a vendor wheel carrying one is refused below), read by the
+# core at run time from <lib>/../models (core/verify_scratch.mojo `verify_models_path`), never compiled into a
+# library; the native archive repackages the same files (tools/ops/native_archive.py MODELS_DIR). Every other
+# non-Python file of the tree is refused by the audit
+PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
+                "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
+                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt")
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"
