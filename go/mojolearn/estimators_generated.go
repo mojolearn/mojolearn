@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 674415047302512821
+const schemaHash int64 = 1066316515275757985
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -44778,7 +44778,7 @@ type ProgramSaveTrainingArgs struct {
 	Source Opt[Estimator] `ml:"source"` // The sealed BatchSource the program trains from, whose position (the last batch trained) is saved too; None for training on arrays. Default: None.
 }
 type ProgramSaveArgs struct {
-	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verify_model on another machine. Default: True.
+	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. Default: True.
 }
 
 func (e *Program) bind(m *Model) {
@@ -45331,8 +45331,8 @@ var programSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, q
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
-//   - verify: Also write the verification report <path>.verify.json beside it, for verify_model on
-//     another machine (default True).
+//   - verify: Also write the verification report <path>.verify.json beside it, for
+//     verification.model on another machine (default True).
 //
 // Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramSaveArgs{...}), or Arg(name, v) by name.
 func (e *Program) Save(path string, opts ...CallOption) error {
@@ -45438,7 +45438,7 @@ type ImportedProgram struct {
 	nIterScalar[int64]
 }
 type ImportedProgramSaveArgs struct {
-	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verify_model on another machine. Default: True.
+	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. Default: True.
 }
 type ImportedProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
@@ -45592,8 +45592,8 @@ var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutp
 //
 // Keyword options (Keyword(name, value)):
 //   - path: The file to write (required).
-//   - verify: Also write the verification report <path>.verify.json beside it, for verify_model on
-//     another machine (default True).
+//   - verify: Also write the verification report <path>.verify.json beside it, for
+//     verification.model on another machine (default True).
 //
 // Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramSaveArgs{...}), or Arg(name, v) by name.
 func (e *ImportedProgram) Save(path string, opts ...CallOption) error {
@@ -53638,78 +53638,6 @@ func (e *PredefinedSplit) GetNSplits(x, y Array, opts ...CallOption) (Outputs, e
 }
 
 var predefinedSplitInfo = &estimatorInfo{name: "PredefinedSplit", params: paramsOf[PredefinedSplitParams], wrap: wrapAs[PredefinedSplit], fit: nil, methods: []*methodInfo{predefinedSplitSplitMethod, predefinedSplitGetNSplitsMethod}, attributes: []string{}}
-
-// IterableCV is Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
-//
-// Its core name is `_IterableCV`.
-//
-// Make it with NewIterableCV; its parameters are the fields of IterableCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreIterableCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IterableCV (no LoadIterableCV): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Split, GetNSplits may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type IterableCV struct {
-	*Model
-	cloner[IterableCV]
-}
-type IterableCVParams struct {
-	Device Opt[string] `ml:"device"` // Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-}
-type IterableCVSplitArgs struct {
-	Groups Opt[Value] `ml:"groups"` // Ignored; accepted for scikit-learn compatibility. Default: None.
-}
-type IterableCVGetNSplitsArgs struct {
-	Groups Opt[Value] `ml:"groups"` // Ignored; accepted for scikit-learn compatibility. Default: None.
-}
-
-func (e *IterableCV) bind(m *Model) {
-	*e = IterableCV{m, cloner[IterableCV]{m}}
-}
-
-// NewIterableCV makes a IterableCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewIterableCV(cv Value, p IterableCVParams, more ...Option) (*IterableCV, error) {
-	return newFrom[IterableCV](iterableCVInfo, []Option{With("cv", cv)}, p, more)
-}
-
-var RestoreIterableCV = restoreOf[IterableCV](iterableCVInfo)
-
-var iterableCVSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, args: argsOf[IterableCVSplitArgs]}
-
-// Split: The splitter's (train, test) pairs for the rows of X, one pair per split in order, each
-// side an int64 array of row positions. X is read for its row count; the stratified splitters read
-// `y` as the class label of each row, and the group splitters read `groups`, one group label per
-// row. Python yields the pairs one at a time.
-//
-// Keyword options (Keyword(name, value)):
-//   - groups: Ignored; accepted for scikit-learn compatibility (default None).
-//
-// Outputs:
-//   - train: Every split's train rows, end to end, in split order.
-//   - train_ends: Where each split's train rows end in train.
-//   - test: Every split's test rows, end to end, in split order.
-//   - test_ends: Where each split's test rows end in test.
-//
-// Split returns the Python method split on X and y: its (train, test) splits in Python's order, each [2]Array{train, test} of int64 row indices. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(IterableCVSplitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *IterableCV) Split(x, y Array, opts ...CallOption) ([][2]Array, error) {
-	return splitPairs(modelOf(e).callResult(iterableCVSplitMethod, x, y, opts))
-}
-
-var iterableCVGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, args: argsOf[IterableCVGetNSplitsArgs]}
-
-// GetNSplits: The number of (train, test) pairs `split` yields, an int. Splitters whose count
-// depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or
-// `groups` for it; the others ignore X, y and groups.
-//
-// Keyword options (Keyword(name, value)):
-//   - groups: Ignored; accepted for scikit-learn compatibility (default None).
-//
-// Outputs:
-//   - n_splits: The number of splitting iterations, one exact int64.
-//
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(IterableCVGetNSplitsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *IterableCV) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(iterableCVGetNSplitsMethod, x, y, opts)
-}
-
-var iterableCVInfo = &estimatorInfo{name: "_IterableCV", params: paramsOf[IterableCVParams], wrap: wrapAs[IterableCV], fit: nil, methods: []*methodInfo{iterableCVSplitMethod, iterableCVGetNSplitsMethod}, attributes: []string{}}
 
 // ShuffleSplit is Random permutation cross-validator.
 //
@@ -62364,7 +62292,6 @@ var estimatorInfos = []*estimatorInfo{
 	leaveOneGroupOutInfo,
 	leavePGroupsOutInfo,
 	predefinedSplitInfo,
-	iterableCVInfo,
 	shuffleSplitInfo,
 	groupShuffleSplitInfo,
 	stratifiedShuffleSplitInfo,

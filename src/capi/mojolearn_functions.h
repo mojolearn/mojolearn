@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 559
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 674415047302512821LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1066316515275757985LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1000,8 +1000,8 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_CHECK_MODEL "verify_check_model"
-/* verify_check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+#define MOJOLEARN_FN_VERIFICATION_CHECK_MODEL "verification.check_model"
+/* verification.check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
  *   value  inputs               ignored                construct default null
@@ -1238,6 +1238,33 @@
  *   output alpha                array  F64 [a]
  */
 
+#define MOJOLEARN_FN_CONFORMANCE_EXPORT "conformance_export"
+/* conformance_export: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  out                  ignored                construct default null
+ *   value  from_card            ignored                construct default null
+ *   value  force                truthy                 construct default false
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_CONFORMANCE_VALIDATE "conformance_validate"
+/* conformance_validate: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  bundle               ignored                construct default null
+ *   value  report               ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_CONFORMANCE_DIFF "conformance_diff"
+/* conformance_diff: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  bundle               ignored                construct default null
+ *   value  report               ignored                construct default null
+ *   value  self_check           truthy                 construct default false
+ *   value  all_lanes            truthy                 construct default false
+ *   output value                data   U8 [m]
+ */
+
 #define MOJOLEARN_FN_COVARIANCE_EMPIRICAL_COVARIANCE "covariance.empirical_covariance"
 /* covariance.empirical_covariance: Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
  *   devices cpu, gpu, modes identical, fast
@@ -1421,6 +1448,24 @@
  *   value  eps                  number                 construct default 0.1
  *   value  n_samples            number                 construct default null
  *   output n_components         scalar I64 
+ */
+
+#define MOJOLEARN_FN_DIAGNOSTICS_ACTIVITY_BEGIN "diagnostics.activity_begin"
+/* diagnostics.activity_begin: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_DIAGNOSTICS_ACTIVITY_END "diagnostics.activity_end"
+/* diagnostics.activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_DIAGNOSTICS_MODE_POLICY_MASK "diagnostics.mode_policy_mask"
+/* diagnostics.mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
  */
 
 #define MOJOLEARN_FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE "ensemble.catboost_auto_learning_rate"
@@ -4265,8 +4310,8 @@
  *   output scores               data   F64 [...]
  */
 
-#define MOJOLEARN_FN_VERIFY_MODEL "verify_model"
-/* verify_model: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+#define MOJOLEARN_FN_VERIFICATION_MODEL "verification.model"
+/* verification.model: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
  *   value  inputs               ignored                construct default null
@@ -6007,8 +6052,8 @@
  *   output pts_rest             data   F32 [...]
  */
 
-#define MOJOLEARN_FN_VERIFY_RECIPE "verify_recipe"
-/* verify_recipe: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+#define MOJOLEARN_FN_VERIFICATION_RECIPE "verification.recipe"
+/* verification.recipe: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
  *   devices cpu, gpu, modes identical, fast
  *   value  recipe               ignored                construct default null
  *   value  against              ignored                construct default null
@@ -6182,29 +6227,11 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_ACTIVITY_BEGIN "activity_begin"
-/* activity_begin: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
- *   devices cpu, gpu, modes identical, fast
- *   output value                data   U8 [m]
- */
-
-#define MOJOLEARN_FN_ACTIVITY_END "activity_end"
-/* activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
- *   devices cpu, gpu, modes identical, fast
- *   output value                data   U8 [m]
- */
-
 #define MOJOLEARN_FN_CHECK_VERDICT "check_verdict"
 /* check_verdict: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
  *   devices cpu, gpu, modes identical, fast
  *   array  gpu                  data       F32/F64/I32/I64/U8 [...] (optional)
  *   array  cpu                  data       F32/F64/I32/I64/U8 [...] (optional)
- *   output value                data   U8 [m]
- */
-
-#define MOJOLEARN_FN_MODE_POLICY_MASK "mode_policy_mask"
-/* mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
- *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */
 
@@ -7406,8 +7433,8 @@
  *   output d                    array  I32 [k]
  */
 
-#define MOJOLEARN_FN_VERIFY_LANES "verify_lanes"
-/* verify_lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+#define MOJOLEARN_FN_VERIFICATION_LANES "verification.lanes"
+/* verification.lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
  *   devices cpu, gpu, modes identical, fast
  *   value  lanes                ignored                construct default null
  *   value  profile              ignored                construct default null
@@ -7421,16 +7448,16 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_TAMPER_TEST "verify_tamper_test"
-/* verify_tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+#define MOJOLEARN_FN_VERIFICATION_TAMPER_TEST "verification.tamper_test"
+/* verification.tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
  *   devices cpu, gpu, modes identical, fast
  *   value  lanes                ignored                construct default null
  *   value  as_json              truthy                 construct default false
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_CROSS_CHECK "verify_cross_check"
-/* verify_cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+#define MOJOLEARN_FN_VERIFICATION_CROSS_CHECK "verification.cross_check"
+/* verification.cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
  *   devices cpu, gpu, modes identical, fast
  *   value  scope                ignored                construct default "default"
  *   value  lanes                ignored                construct default null
@@ -7439,8 +7466,8 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_COMPARE "verify_compare"
-/* verify_compare: Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+#define MOJOLEARN_FN_VERIFICATION_COMPARE "verification.compare"
+/* verification.compare: Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
  *   devices cpu, gpu, modes identical, fast
  *   value  a                    ignored                construct default null
  *   value  b                    ignored                construct default null
@@ -7452,15 +7479,15 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_COMMITMENT "verify_commitment"
-/* verify_commitment: Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+#define MOJOLEARN_FN_VERIFICATION_COMMITMENT "verification.commitment"
+/* verification.commitment: Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
  *   devices cpu, gpu, modes identical, fast
  *   value  doc                  ignored                construct default null
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_CHALLENGE "verify_challenge"
-/* verify_challenge: Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+#define MOJOLEARN_FN_VERIFICATION_CHALLENGE "verification.challenge"
+/* verification.challenge: Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
  *   devices cpu, gpu, modes identical, fast
  *   value  doc                  ignored                construct default null
  *   value  challenge_from_a     ignored                construct default null
@@ -7468,30 +7495,30 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_REPORT "verify_report"
-/* verify_report: The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+#define MOJOLEARN_FN_VERIFICATION_REPORT "verification.report"
+/* verification.report: The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
  *   devices cpu, gpu, modes identical, fast
  *   value  as_json              truthy                 construct default false
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_ENV "verify_env"
-/* verify_env: What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+#define MOJOLEARN_FN_VERIFICATION_ENV "verification.env"
+/* verification.env: What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
  *   devices cpu, gpu, modes identical, fast
  *   value  as_json              truthy                 construct default false
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_CHECK_FIXTURE "verify_check_fixture"
-/* verify_check_fixture: Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+#define MOJOLEARN_FN_VERIFICATION_CHECK_FIXTURE "verification.check_fixture"
+/* verification.check_fixture: Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
  *   devices cpu, gpu, modes identical, fast
  *   value  expect               ignored                construct default null
  *   value  as_json              truthy                 construct default false
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_INSTALL_REFERENCE "verify_install_reference"
-/* verify_install_reference: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+#define MOJOLEARN_FN_VERIFICATION_INSTALL_REFERENCE "verification.install_reference"
+/* verification.install_reference: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
  *   devices cpu, gpu, modes identical, fast
  *   value  produced             ignored                construct default null
  *   value  confirmed            ignored                construct default null
@@ -7499,8 +7526,8 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_IDENTITY "verify_identity"
-/* verify_identity: Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+#define MOJOLEARN_FN_VERIFICATION_IDENTITY "verification.identity"
+/* verification.identity: Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
  *   devices cpu, gpu, modes identical, fast
  *   value  lanes                ignored                construct default null
  *   value  keep                 ignored                construct default null
@@ -7510,8 +7537,8 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_GENERATION "verify_generation"
-/* verify_generation: Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+#define MOJOLEARN_FN_VERIFICATION_GENERATION "verification.generation"
+/* verification.generation: Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               ignored                construct default null
  *   value  out                  ignored                construct default null
@@ -7519,8 +7546,8 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_CAUSAL_LM "verify_causal_lm"
-/* verify_causal_lm: Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+#define MOJOLEARN_FN_VERIFICATION_CAUSAL_LM "verification.causal_lm"
+/* verification.causal_lm: Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               ignored                construct default null
  *   value  formats              ignored                construct default null
@@ -7530,8 +7557,8 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_GRAPH "verify_graph"
-/* verify_graph: Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+#define MOJOLEARN_FN_VERIFICATION_GRAPH "verification.graph"
+/* verification.graph: Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
  *   devices cpu, gpu, modes identical, fast
  *   value  vendor               ignored                construct default null
  *   value  expect               ignored                construct default null
@@ -7540,51 +7567,24 @@
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_DISTRIBUTED_PROGRAM "verify_distributed_program"
-/* verify_distributed_program: Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+#define MOJOLEARN_FN_VERIFICATION_DISTRIBUTED_PROGRAM "verification.distributed_program"
+/* verification.distributed_program: Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
  *   devices cpu, gpu, modes identical, fast
  *   value  compare              ignored                construct default null
  *   value  output               ignored                construct default null
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_VERIFY_PARTITIONED_PROGRAM "verify_partitioned_program"
-/* verify_partitioned_program: Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+#define MOJOLEARN_FN_VERIFICATION_PARTITIONED_PROGRAM "verification.partitioned_program"
+/* verification.partitioned_program: Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
  *   devices cpu, gpu, modes identical, fast
  *   value  compare              ignored                construct default null
  *   value  output               ignored                construct default null
  *   output value                data   U8 [m]
  */
 
-#define MOJOLEARN_FN_CONFORMANCE_EXPORT "conformance_export"
-/* conformance_export: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
- *   devices cpu, gpu, modes identical, fast
- *   value  out                  ignored                construct default null
- *   value  from_card            ignored                construct default null
- *   value  force                truthy                 construct default false
- *   output value                data   U8 [m]
- */
-
-#define MOJOLEARN_FN_CONFORMANCE_VALIDATE "conformance_validate"
-/* conformance_validate: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
- *   devices cpu, gpu, modes identical, fast
- *   value  bundle               ignored                construct default null
- *   value  report               ignored                construct default null
- *   output value                data   U8 [m]
- */
-
-#define MOJOLEARN_FN_CONFORMANCE_DIFF "conformance_diff"
-/* conformance_diff: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
- *   devices cpu, gpu, modes identical, fast
- *   value  bundle               ignored                construct default null
- *   value  report               ignored                construct default null
- *   value  self_check           truthy                 construct default false
- *   value  all_lanes            truthy                 construct default false
- *   output value                data   U8 [m]
- */
-
-#define MOJOLEARN_FN_VERIFY_SHOW_PATHS "verify_show_paths"
-/* verify_show_paths: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+#define MOJOLEARN_FN_VERIFICATION_SHOW_PATHS "verification.show_paths"
+/* verification.show_paths: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
  *   devices cpu, gpu, modes identical, fast
  *   value  lanes                ignored                construct default null
  *   value  out                  ignored                construct default null

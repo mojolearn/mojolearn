@@ -243,9 +243,8 @@ def type_ident(name, where):
 
 def rust_type(core, where):
     """An estimator's struct name (lane left-rust, 2026-12-10): the Python class name as it is (type_ident); a core
-    name that is not a Rust type name (the core's make_scorer, the private _IterableCV) is its CamelCase (MakeScorer,
-    IterableCV), as Go's type_name and C++'s n_IterableCV serve them, its doc giving the core name. TemplateError when
-    even that is no type name."""
+    name that is not a Rust type name (the core's make_scorer) is its CamelCase (MakeScorer), as Go's type_name serves
+    it, its doc giving the core name. TemplateError when even that is no type name."""
     try:
         return type_ident(core, where)
     except TemplateError:
