@@ -32,9 +32,10 @@ same words. Routed by decomposition/function_rows_f7.mojo (table mojolearn.estim
 
 THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowed until return):
   addresses 0 the data (float32 n x d: X, or S / affinity / dissimilarities, n x n), 1 sample_weight (float32 n; 0
-            none), 2 the first optional matrix (k_means' init, mean_shift's seeds, NMF's W, dict_init, smacof's init),
-            3 the second (NMF's H, dict_learning's code_init), 4 affinity_propagation's preference per sample (float32
-            n), 5 reserved
+            none), 2 the first optional matrix (float32: mean_shift's seeds, NMF's W, dict_init, smacof's init; k_means'
+            init given as an array: the union's lent float64 elements, their count in ints 2), 3 the second (float32:
+            NMF's H, dict_learning's code_init), 4 affinity_propagation's preference per sample (the union's lent
+            float64 elements, their count in ints 7), 5 reserved
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 n, 1 d, 2 3 the rows and columns of address 2, 4 5 of address 3, 6 the rows of address 1, 7 of address 4;
             8 .. the operation's parameters (each operation's `_op_*` names its words), every enum as the code of the
@@ -156,6 +157,16 @@ def _array_value(address: Int, rows: Int, cols: Int) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, cols, List[String]())
 
 
+def _lent_value(address: Int, count: Int, cols: Int) -> SchemaValue:
+    """A union param's array form, lent as `count` float64 elements (the function call's {"address": k} pack, its
+    count by "aux_counts"), as an ARRAY value of `cols` columns (0: a vector)."""
+    var numbers = List[Float64](capacity=max(count, 0))
+    var src = _F64P(unsafe_from_address=address)
+    for k in range(count):  # small-loop(one parameter array: starting centers or a preference vector, once per call)
+        numbers.append(src[k])
+    return SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, cols, List[String]())
+
+
 @always_inline
 def _spelling(code: Int, var names: List[String]) raises -> String:
     """The function row's spelling of enum code `code` (the order of its "spellings" codes)."""
@@ -205,7 +216,10 @@ def _op_k_means(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     var s = _Settings()
     s.put_int(String("n_clusters"), fn_word_int(q, _I))
     if a[2] != 0:
-        s.put_matrix(String("init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+        # init given as the starting centers (the union's array form: float64 elements, their count in ints 2, as
+        # many columns as X)
+        s.keys.append(String("init"))
+        s.values.append(_lent_value(a[2], q[_M2_ROWS], q[_D]))
     else:
         s.put_text(String("init"), _spelling(fn_word_int(q, _I + 1), [String("k-means++"), String("random")]))
     var n_init = fn_word_int(q, _I + 2)
@@ -257,7 +271,7 @@ def _op_affinity_propagation(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var mode = fn_word_int(q, _I)
     if mode == 2 and a[4] != 0:
         s.keys.append(String("preference"))
-        s.values.append(_array_value(a[4], q[_P_ROWS], 0))
+        s.values.append(_lent_value(a[4], q[_P_ROWS], 0))
     elif mode == 1:
         s.put_float(String("preference"), f[0])
     else:
