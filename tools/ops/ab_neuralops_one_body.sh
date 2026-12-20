@@ -29,6 +29,6 @@ BRANCH="${1:?usage: tools/ops/ab_neuralops_one_body.sh <branch with both B arms>
 # neuralops message-passing network (fn-neuralops-mpnn), the recurrent Sequential lanes and estimators (sequence-gru,
 # sequence-lstm, sequence-composed-recurrent)
 for D in MOJOLEARN_NEURAL_FAST_EDGE_ONE_BODY MOJOLEARN_NEURAL_FAST_GRU_ONE_BODY; do
-  ~/mojolearn-ops/lq add nv CMD "$BRANCH" "ab-${D,,}" \
+  "$(cd "$(dirname "$0")" && pwd)/lq" add nv CMD "$BRANCH" "ab-${D,,}" \
     "python3 tools/ab_loop.py --define $D --lanes ops-gnn-nn-conv,ops-gnn-dmpnn,fn-neuralops-mpnn,sequence-gru,sequence-lstm,sequence-composed-recurrent"
 done
