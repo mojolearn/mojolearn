@@ -64,6 +64,8 @@ SCHEMA_DIR = SRC / "core" / "schema"
 MOJO_OUT = SRC / "core" / "member_schema_table.mojo"
 C_OUT = SRC / "capi" / "mojolearn_estimators.h"
 API_OUT = SRC / "capi" / "mojolearn_api.json"
+#: audit w513a: the internal estimators' manifest entries (`internal_text`; read by tools/ops/gen_verify_table.py only)
+INTERNAL_OUT = SRC / "capi" / "tests" / "internal_estimators.json"
 CAPI_ABI = SRC / "capi" / "capi_abi.mojo"
 ROUTE_RESOLVE = SRC / "core" / "member_route_resolve.mojo"
 ROUTE_RULE = SRC / "core" / "member_route_rule.mojo"
@@ -8065,6 +8067,18 @@ def manifest_text(estimators, digest, functions=(), constants=()):
     return record_lines_json(out)  # lane json-compact: compact, one record per line (was indent=2)
 
 
+def internal_text(estimators, digest):
+    """INTERNAL_OUT (audit w513a): the manifest entries of the estimators the schema marks internal, in the manifest's
+    form. The manifest leaves them out (`public_estimators`), but the core still makes them and the verify keeps their
+    lanes: tools/ops/gen_verify_table.py reads this file so such a lane keeps its class (its family, so its unit and
+    its reference; its methods, so its expectations), never a language package, a header or a doc. Its schema_hash is
+    the manifest's (the generator refuses a pair of different schemas)."""
+    out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
+           "schema_hash": digest,
+           "estimators": manifest_estimators(estimators, internal=True)["estimators"]}
+    return record_lines_json(out)
+
+
 def manifest_body(estimators, functions=(), constants=()):
     """The manifest's adapter-visible body (everything but "generated", "abi_version" and "schema_hash"): what the
     schema hash is computed from. Pass 3 (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5): "functions" (the function schemas,
@@ -8292,9 +8306,17 @@ def public_estimators(estimators):
     return out
 
 
-def manifest_estimators(estimators):
-    """The manifest body up to and with "estimators" (the public estimators only: `public_estimators`)."""
-    estimators = public_estimators(estimators)
+def internal_estimators(estimators):
+    """The estimators the schema marks "internal" (audit w513a): the complement of `public_estimators`, checked by it."""
+    public = set(id(e) for e in public_estimators(estimators))
+    return [e for e in estimators if id(e) not in public]
+
+
+def manifest_estimators(estimators, internal=False):
+    """The manifest body up to and with "estimators" (the public estimators only: `public_estimators`). With
+    `internal`, the same body over the internal estimators only (`internal_estimators`; INTERNAL_OUT, read by
+    tools/ops/gen_verify_table.py alone)."""
+    estimators = internal_estimators(estimators) if internal else public_estimators(estimators)
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5, "list": 5, "array": 6,
                            "dict": 7, "estimator": 8, "estimator_list": 9,
                            # pass 3 wave 1 (decision (c), W1C-CAPI's MOJOLEARN_VALUE_INTEGERS / _TEXTS): exact int64
@@ -10582,7 +10604,8 @@ def main():
         outputs.update({HOOKS_OUT: hooks_text(estimators),
                         HASH_OUT: hash_text(digest), PACKAGE_VERSION_OUT: package_version_text(),
                         C_OUT: c_text(estimators, digest),
-                        API_OUT: manifest_text(estimators, digest, functions, constants)})
+                        API_OUT: manifest_text(estimators, digest, functions, constants),
+                        INTERNAL_OUT: internal_text(estimators, digest)})
         # (lane cases-one, 2026-12-10: capi/tests/conformance.json is no output; gen_function_schema.py builds the
         # member conformance document in memory with `conformance_text` and writes capi/tests/conformance.cases)
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
