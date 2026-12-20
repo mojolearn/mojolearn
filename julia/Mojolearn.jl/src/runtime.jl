@@ -431,7 +431,12 @@ function _artifact_lib_dir()
         dir = _artifact_lib(toml, name)
         dir === nothing || isempty(dir) || push!(gpus, dir)
     end
-    return isempty(gpus) ? core : _joined_lib_dir(core, gpus)
+    isempty(gpus) && return core
+    # the packaged models the verify runs sit beside the core artifact's lib/ (<lib>/../models, where the library looks);
+    # a joined directory of links has none beside it, so the library is told where they are, unless you named a directory
+    models = joinpath(dirname(core), "models")
+    isdir(models) && !haskey(ENV, "MOJOLEARN_MODELS_DIR") && (ENV["MOJOLEARN_MODELS_DIR"] = models)
+    return _joined_lib_dir(core, gpus)
 end
 
 # THE GPU ARCHIVES UNPACKED OVER THE CORE ONE. A GPU archive holds its own libraries only and is made to be unpacked
