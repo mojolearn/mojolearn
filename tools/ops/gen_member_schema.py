@@ -7189,9 +7189,32 @@ def mojo_text(estimators, digest):
            "# files the JSON names (the rows carry their values)."]
     for name in sorted(flags):
         out.append("comptime SCHEMA_FIT_FLAG_%s = %d" % (name, flags[name]))
+    # lane w513a: THE PUBLIC ENUMERATION (capi mojolearn_estimator_count / _name). The table keeps every estimator,
+    # the ones the schema marks "internal" included (the core makes them itself: `_IterableCV` from explicit folds);
+    # the C enumeration names only the public ones, the same set as the manifest and MOJOLEARN_ESTIMATOR_COUNT
+    # (`public_estimators`). Four digits per public estimator: its table index. Read once per enumeration call.
+    public = set(id(e) for e in public_estimators(estimators))
+    public_index = [i for i, e in enumerate(estimators) if id(e) in public]
+    if len(estimators) > 9999:
+        raise SchemaError("the public enumeration's index has four digits: %d estimators do not fit" % len(estimators))
+    out += ["# The public estimators (mojolearn_estimator_count / _name; the manifest's and MOJOLEARN_ESTIMATOR_COUNT's",
+            "# set): every estimator but the ones the schema marks internal, each one's table index in four digits.",
+            "comptime SCHEMA_PUBLIC_ESTIMATOR_COUNT = %d" % len(public_index),
+            "comptime _PUBLIC_INDEX: StaticString = %s" % _literal("".join("%04d" % i for i in public_index),
+                                                                  "the public enumeration's index")]
     # (SCHEMA_INDEX_<ESTIMATOR> is core/member_schema_index.mojo's: a door that names its estimator by index compiles
     # the index, whose bytes move with the LIST of estimators, not this module and its hash)
     out += ["", "",
+            "def schema_public_index(k: Int) -> Int:",
+            '    """The table index of public estimator `k` (0 .. SCHEMA_PUBLIC_ESTIMATOR_COUNT - 1); -1 outside."""',
+            "    if k < 0 or k >= SCHEMA_PUBLIC_ESTIMATOR_COUNT:",
+            "        return -1",
+            "    var p = _PUBLIC_INDEX.unsafe_ptr()",
+            "    var value = 0",
+            "    for j in range(4):  # small-loop(four digits)",
+            "        value = value * 10 + (Int(p[k * 4 + j]) - 48)",
+            "    return value",
+            "", "",
             "@always_inline",
             "def schema_estimator_name(index: Int) -> String:",
             '    """The public class name of estimator `index` ("" outside the table)."""',
