@@ -232,6 +232,7 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM iterations run."},
         {"name": "converged_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "False when the fit stopped at `max_iter` before reaching `tol`."},
         {"name": "lower_bound_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lower bound on the log likelihood at the end of the fit."},
+        {"name": "lower_bounds_", "container": "list", "item_types": ["float"], "block": "FAMILY+10", "shape": "[i]", "dtype": "F64", "note": "w520-s2-audit (scikit-learn alignment): mixture/mixture_member.mojo MIXTURE_LOWER_BOUNDS (by name): each EM iteration's bound as the loop computed it, kept on the device and downloaded once with lower_bound_ (GmmFitRequest.bounds; the option route reads its x_cluster kind-5 state's FAMILY+66); a state restored from a save holds none (AttributeError)", "doc": "The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
