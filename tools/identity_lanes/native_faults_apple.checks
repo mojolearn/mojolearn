@@ -17,6 +17,14 @@ checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_in
 # C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch.
 checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch	# column: gpu
 
+# faults-soft-f64-truncate: core/soft_f64.mojo:146 `_round_pack` truncates instead of rounding to nearest even (lane
+# w524, 2026-12-20). A float64 Sequential model computes in core/soft_f64.mojo's integer binary64 only on the Apple GPU
+# (sequence/seq_wide.mojo W64; the host and NVIDIA use the hardware double throughout, AMD for all but sqrt), so only
+# there does seq_wide_check test_seq_wide_ties_by_hand read a word below the hand-derived 1 (1 - 2^-52: the truncated
+# tie, then the tie rule clears its last bit).
+# Verify: Sequential.float64 / Sequential.float64.conv1d read WRONG on the Apple column against their references.
+checks/native_tests/seq_wide_check.mojo	core/sabotage/soft_f64_truncate.patch	# column: gpu
+
 # check-gemm-int15-apple-chunk-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the
 # by-hand command): the Apple GPU's int15 chunking, which only the Apple GPU runs, must fail the device oracle gates.
 gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1	# column: gpu
