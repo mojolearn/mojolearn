@@ -174,8 +174,6 @@ NOT_MEASURED = (
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
-    ("mojolearn.training.numeric_mode_used", "getter; no compute"),
-    ("mojolearn.training.vendor_used", "getter; no compute"),
     # (`mojolearn.runtime_report`, `check`, `vendor`, `gpu_arch` and `numeric_mode` are C-library names since lane
     # old-python-tools 2026-12-08: their n/a rows are in API_NOT_MEASURED)
     ("mojolearn.ensemble.catboost_auto_learning_rate", "a scalar formula of the row count; no array compute"),
@@ -310,7 +308,6 @@ API_NOT_MEASURED = (
     ("mojolearn.recipe", "describes how a model is made for verify (a record); no compute"),
     ("mojolearn.vendor", "getter; no compute"),
     ("mojolearn.numeric_mode", "getter; no compute"),
-    ("mojolearn.linalg.numeric_mode", "getter; no compute"),
     ("mojolearn.linalg.profile", "getter of the matrix-product profile record; no compute"),
     ("mojolearn.linalg.require_identical", "a build check that refuses a fast build; no compute"),
     ("mojolearn.linalg_fast.*", "the Apple fast GPU kernels: Apple is never timed (AGENTS.md Boxes: the Apple box is "
