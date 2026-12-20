@@ -220,7 +220,6 @@ API_NOT_MEASURED = (
     ("mojolearn.*ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
     ("mojolearn.*OneCycleLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
     # (the `mojolearn.*Inference` row left 2026-12-17: LanguageModelInference was deleted; one name per feature)
-    ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.verification.*", "the verify functions (the module verification): a testing tool, never product work "
      "to time"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
