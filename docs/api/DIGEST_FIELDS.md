@@ -214,7 +214,6 @@ private fields a row names), under the class name followed by `#training`.
 | `RFE` | public fitted attributes | every public fitted attribute; plus `_mask` |
 | `RNNClassifier` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `nonlinearity`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
 | `RNNRegressor` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `nonlinearity`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
-| `RadiusNeighbors` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `algorithm`, `radius`, `p`, `index`, `meta` |
 | `RadiusNeighborsClassifier` | public fitted attributes | every public fitted attribute |
 | `RadiusNeighborsRegressor` | public fitted attributes | every public fitted attribute |
 | `RandomForestClassifier` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
