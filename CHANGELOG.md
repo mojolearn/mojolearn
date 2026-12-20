@@ -11,6 +11,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   installs the newest library the R package works with, checking each download against that list; `version =`
   names a release and `sha256 =` pins one archive. The R package changes only when its own interface does.
 - **Package descriptions** read the same in every language's index.
+- **Smaller GPU wheels.** Every GPU library, `identical` and `fast`, ships compressed in one archive per vendor, and
+  only the files of the library chosen for your GPU are unpacked, the first time it is loaded or ahead of time with
+  `mojolearn unpack` ([Install](docs-site/install.md#the-gpu-libraries)). `mojolearn unpack` replaces
+  `mojolearn unpack-fast`, and `MOJOLEARN_UNPACK_DIR` replaces `MOJOLEARN_FAST_DIR`.
 
 ### Verify
 
