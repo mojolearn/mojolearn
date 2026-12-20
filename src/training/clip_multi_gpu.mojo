@@ -10,7 +10,7 @@ owner, with full host staging before publication. One tensor must fit an owner.
 from std.sys import is_defined
 from std.sys.defines import get_defined_int
 from max.gpu.host import DeviceContext, DeviceBuffer
-from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_keyed_ctx
+from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_rank_ctx
 from core.device_plan import DevicePlan
 from core.hostptr import copy_f32
 from core.step_phase import STEP_PHASE_TIMERS
@@ -94,7 +94,7 @@ def parallel_clip_grad_norm_host(
     var contexts = List[DeviceContext]()
     var caller = driver_caller_device()  # lane driver-ctx: the driving thread's record, read once
     for rank in range(devices):
-        contexts.append(driver_keyed_ctx[MULTI_GPU_DRIVER_CTX](caller, rank))  # ranks are distinct devices here: each takes the process-lifetime context of (caller, rank)
+        contexts.append(driver_rank_ctx[MULTI_GPU_DRIVER_CTX](plan, caller, rank))  # the plan's device of the rank (the rank itself without a bound plan); a repeated device gets its own context
     var tensors = List[OwnedClipTensor]()
     var sums = List[Float32]()
     var counts = List[Int](length=devices,fill=0)

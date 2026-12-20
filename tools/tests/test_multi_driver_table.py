@@ -181,6 +181,62 @@ def test_the_table_is_in_the_core_and_no_refusal_is_read_after_the_run():
     assert 'BUILD_ORDER=("host identical" "metal identical" "metal fast")' in build
 
 
+def test_row_four_and_the_second_mac_run():
+    """The second Mac run (3f25f35394: 10 refused). Six were the functions' eight-row conformance case under its
+    cooperative driver's split (row 4, four stated facts); two an optimizer path that used the rank as the device
+    id; two the k-means split copying a whole centroid buffer into a rank's `n_clusters` rows."""
+    table = (ROOT / "src" / "core" / "verify_devices.mojo").read_text()
+    for words in ("THE LANE'S OWN REQUEST LIES UNDER ITS COOPERATIVE DRIVER'S SPLIT", "WHOLE PACKED",
+                  "A SCORE RUNS OVER THE DEVICES ITS STATE WAS FITTED", "SINGLE-LINKAGE SOLVER ROUTE ONLY",
+                  "A TRANSFORM OF THE FITTED ROWS ANSWERS THE STORED EMBEDDING", "def _split_fact(lane: VerifyLane, "
+                  "ranks: Int) -> String:", "comptime _GBDT_SMALLEST_GROUP = 4"):
+        assert words in table, words
+    # each fact is the family's own code
+    shards = (ROOT / "src" / "gbdt" / "methods" / "pointwise_multi_gpu.mojo").read_text()
+    assert "var group = 32 if policy == 0 else (8 if policy == 1 else 4)" in shards
+    assert "var count = min(requested, groups)" in shards
+    assert "the same-input reuse of the fitted embedding" in (ROOT / "src" / "umap" / "manifold_member.mojo").read_text()
+    assert "The member asks no thread plan" in " ".join(
+        (ROOT / "src" / "isolation_forest" / "isolation_forest_member.mojo").read_text().split())
+    assert "x_cluster tree route" in (ROOT / "src" / "hierarchy" / "hierarchy_member.mojo").read_text()
+    # the six lanes' case: eight rows of two features, a plain prefit, the default linkage, the fitted rows again
+    cases = json.loads((ROOT / "src" / "capi" / "tests" / "function_estimator_cases_p1b.json").read_text())
+    assert cases["fixtures"]["X"]["cols"] == 2 and cases["fixtures"]["codes"]["cols"] == 2
+    by = {}
+
+    def walk(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("function"), str) and "make" in node:
+                by.setdefault(node["function"], node)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(cases)
+    assert "prefit" in by["parallel_ensemble.score_isolation_forest"]
+    graph = by["parallel_graph.fit_graph"]["make"]
+    assert graph["estimator"] == "AgglomerativeClustering"
+    assert not any(c["param"] == "linkage" for c in graph["construct"])
+    umap = by["parallel_graph.transform_umap"]
+    assert umap["prefit"]["arrays"] == [{"key": "X", "fixture": "X"}] == umap["arrays"]
+    # the boosting driver's own lane is over the split (three groups of four): it stays rerun
+    drivers = (SCHEMA / "verify_lanes.d" / "multi_gpu_drivers.json").read_text()
+    assert '"shape": [64, 12]' in drivers
+    # a rank's device is the plan's, never the rank index, in the optimizer's step, clip, accumulate and all-reduce
+    ctx = (ROOT / "src" / "core" / "driver_device_ctx.mojo").read_text()
+    assert "def driver_rank_ctx[name: StaticString = MULTI_GPU_DRIVER_CTX](" in ctx
+    for name in ("optimizer_multi_gpu", "clip_multi_gpu", "accumulate_multi_gpu", "optimizer_all_reduce"):
+        text = (ROOT / "src" / "training" / (name + ".mojo")).read_text()
+        assert "driver_rank_ctx[MULTI_GPU_DRIVER_CTX](plan, caller, rank)" in text, name
+        assert "(caller, rank)" not in text, name
+    # the k-means split copies the centroids by their count, not by their buffer
+    kmeans = (ROOT / "src" / "cluster" / "multi_gpu.mojo").read_text()
+    assert "centroids.create_sub_buffer[DType.float32](0, n_clusters * n_features)" in kmeans
+    assert "centroid_norm.create_sub_buffer[DType.float32](0, n_clusters)" in kmeans
+    assert "centroids.enqueue_copy_to(sc)" not in kmeans and "centroid_norm.enqueue_copy_to(scn)" not in kmeans
+
+
 def test_a_command_is_stopped_at_its_deadline_without_gnu_timeout(tmp_path):
     tool = str(ROOT / "tools" / "ops" / "run_with_timeout.py")
 

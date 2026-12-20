@@ -153,6 +153,23 @@ def driver_device_ctx[name: StaticString = MULTI_GPU_DRIVER_CTX](devices: List[I
     return driver_process_ctx[name](device)
 
 
+def driver_rank_ctx[name: StaticString = MULTI_GPU_DRIVER_CTX](
+    plan: DevicePlan, caller: Int, rank: Int
+) raises -> DeviceContext:
+    """The context rank `rank` of the OPTIMIZER's plan runs on, for a driver that already read its record's device
+    (`caller`, once): the plan's device of that rank (`plan.device(rank)`: the rank itself without a bound plan, as
+    these drivers always opened it), on the kept context of (caller, device); a device an earlier rank already has
+    gets a context of its own (two ranks on one GPU: the verify's multi-driver check). Once per rank per call.
+    (2026-12-20) The step, the clip and the accumulate passed the RANK as the device id, so the check's two ranks on
+    device 0 opened device 1, which a one-GPU machine does not have."""
+    var device = plan.device(rank)
+    if plan.bound:
+        for j in range(rank):  # small-loop(rank: earlier ranks, at most the device list): repeated-device test
+            if plan.devices[j] == device:
+                return DeviceContext(device_id=device)
+    return driver_keyed_ctx[name](caller, device)
+
+
 def driver_device_ctx[name: StaticString = MULTI_GPU_DRIVER_CTX](plan: DevicePlan, rank: Int) raises -> DeviceContext:
     """`driver_device_ctx` for rank `rank` of a plan value; `plan.device(rank)`
     is read once (it records the rank as used); earlier ranks are read from

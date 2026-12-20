@@ -6,7 +6,7 @@ multi-driver check (core/verify_run.mojo THE MULTI-DRIVER CHECK: the lane's devi
 one-time cross-vendor test's roles (core/multi_gpu_evidence.mojo: a worker on its own machine's device). Verify is
 started and judged through the exported C functions (`mojolearn_verify_run`); this file only rewrites a lane before it
 runs. Small loops over a lane's few values, once per lane run: nothing to split across cores."""
-from core.verify_types import VerifyLane
+from core.verify_types import VerifyLane, VerifyArray
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 
 
@@ -86,6 +86,30 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
 #                                      run; their doors admit devices=(0,) only (autograd/owned_program_member.mojo
 #                                      `_devices`, autograd/model_descriptor.mojo). The drivers whose host form does
 #                                      take ranks (the optimizer's all-reduce: host workers) are rerun there.
+#   4    every column                  THE LANE'S OWN REQUEST LIES UNDER ITS COOPERATIVE DRIVER'S SPLIT, by a fact of
+#                                      the request that is read here (the second Mac run, 2026-12-20: six lanes of
+#                                      the functions' eight-row conformance case). A cooperative driver binds the
+#                                      ranks and the FAMILY splits its own work over them; where the family has
+#                                      nothing to split for this request, a second rank would get no work and equal
+#                                      digests would prove nothing (the check's SPREAD RULE says so after the run;
+#                                      these four facts say it before, each from the family's own code):
+#                                      4a  fit_boosting, fit_ordered_rmse, fit_feature_freq: a rank owns WHOLE PACKED
+#                                          FEATURE GROUPS, four features at the least (gbdt/methods/
+#                                          pointwise_multi_gpu.mojo pointwise_feature_shards: count = min(ranks,
+#                                          groups)); an X of fewer than N such groups has no N-rank form.
+#                                      4b  score_isolation_forest: A SCORE RUNS OVER THE DEVICES ITS STATE WAS FITTED
+#                                          ON (isolation_forest/isolation_forest_member.mojo DEVICE PLAN: the fit
+#                                          keeps `call.devices`, and no later run asks a thread plan); a state the
+#                                          lane's make fitted with the plain fit is on one.
+#                                      4c  fit_graph on AgglomerativeClustering: THE DISTANCE ROWS ARE SPLIT ON THE
+#                                          SINGLE-LINKAGE SOLVER ROUTE ONLY (hierarchy/hierarchy_member.mojo: every
+#                                          other linkage is the x_cluster tree route, one device).
+#                                      4d  transform_umap: A TRANSFORM OF THE FITTED ROWS ANSWERS THE STORED EMBEDDING
+#                                          (umap/manifold_member.mojo `_transform_rows`: the same-input reuse), so no
+#                                          neighbor search runs and there are no query rows to split.
+#                                      A lane of these functions outside its fact (twelve features, a state fitted
+#                                      over two ranks, linkage 'single', new rows) is rerun, and the spread rule
+#                                      still judges it.
 #
 # NOT IN THE TABLE, because they do run N ranks on one device: every plan-door driver (the parallel_* functions, the
 # estimators' cooperative fits and predictions, cross-validation, ParallelQueries, ReferenceShardedNeighbors, the
@@ -93,6 +117,9 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
 # thread they admit device 0 repeated (parallel/parallel_plan_run.mojo plan_vendor_admit and its two siblings), and
 # each rank opens its own context on that device (core/driver_device_ctx.mojo).
 
+#: the fewest features one packed group of the boosting family holds (gbdt/methods/pointwise_multi_gpu.mojo
+#: `pointwise_feature_shards`: 32, 8 or 4 by the packing policy; a rank owns whole groups)
+comptime _GBDT_SMALLEST_GROUP = 4
 comptime _SHARD_KEYS_SHARDS = "logical_shards"
 comptime _SHARD_KEYS_STAGES = "stages"
 
@@ -221,7 +248,80 @@ def multi_driver_fact(lane: VerifyLane, ranks: Int, host: Bool) -> String:
             fact = _list_fact(owner, lane.calls[c].method, lane.calls[c].keys, lane.calls[c].values, ranks, schedule)
     if fact.byte_length() == 0 and host:
         fact = _host_fact(lane)
+    if fact.byte_length() == 0:
+        fact = _split_fact(lane, ranks)
     return fact^
+
+
+def _array_named(arrays: List[VerifyArray], name: String) -> Int:
+    """The index of the array keyed `name`, -1 when there is none."""
+    for k in range(len(arrays)):  # small-loop(a lane's arrays: a handful)
+        if arrays[k].key == name:
+            return k
+    return -1
+
+
+def _same_rows(a: VerifyArray, b: VerifyArray) -> Bool:
+    """Whether two lane arrays are the same rows (dtype, shape and bytes). A few hundred bytes of a small fixture,
+    once per lane run."""
+    if a.dtype != b.dtype or len(a.shape) != len(b.shape) or len(a.bytes) != len(b.bytes):
+        return False
+    for k in range(len(a.shape)):  # small-loop(an array's rank: one or two)
+        if a.shape[k] != b.shape[k]:
+            return False
+    for k in range(len(a.bytes)):  # small-loop(a verify fixture's bytes: a few hundred)
+        if a.bytes[k] != b.bytes[k]:
+            return False
+    return True
+
+
+def _split_fact(lane: VerifyLane, ranks: Int) -> String:
+    """Row 4 (every column): "" unless the lane's own request lies under its cooperative driver's split, by a fact
+    read from the lane (the section's table, row 4)."""
+    var path = lane.function_path.copy() if lane.function_path.byte_length() > 0 else lane.name.copy()
+    var x = _array_named(lane.arrays, String("X"))
+    if (path == "parallel_ensemble.fit_boosting" or path == "parallel_ensemble.fit_ordered_rmse"
+            or path == "parallel_ensemble.fit_feature_freq"):
+        # 4a: the boosting family's ranks are whole packed feature groups, four features at the least
+        if x >= 0 and len(lane.arrays[x].shape) == 2:
+            var groups = (Int(lane.arrays[x].shape[1]) + _GBDT_SMALLEST_GROUP - 1) // _GBDT_SMALLEST_GROUP
+            if groups < ranks:
+                return ("row 4a: the lane's X has " + String(Int(lane.arrays[x].shape[1])) + " feature(s), "
+                        + String(groups) + " packed feature group(s), and the boosting family gives a rank whole "
+                        + "groups")
+        return String("")
+    if path == "parallel_ensemble.score_isolation_forest":
+        # 4b: a score runs over the devices its state was fitted on; a make's fit is the plain fit, on one device
+        for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+            if lane.makes[k].estimator == "IsolationForest" and lane.makes[k].fit:
+                return String("row 4b: the lane's IsolationForest is fitted by the plain fit, on one device, and a "
+                              + "score runs over the devices its state was fitted on")
+        return String("")
+    if path == "parallel_graph.fit_graph":
+        # 4c: AgglomerativeClustering's distance rows are split on its single-linkage solver route only
+        for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+            if lane.makes[k].estimator == "AgglomerativeClustering":
+                var linkage = _named_text(lane.makes[k].keys, lane.makes[k].values, String("linkage"))
+                if linkage != "single":
+                    var shown = String("'ward' (the default)")
+                    if linkage.byte_length() > 0:
+                        shown = linkage.copy()
+                    return (String("row 4c: the lane's AgglomerativeClustering has linkage ") + shown
+                            + ", the tree route, which has one device; the distance rows are split on the "
+                            + "single-linkage route")
+        return String("")
+    if path == "parallel_graph.transform_umap":
+        # 4d: a transform of the rows the state was fitted on answers the stored embedding: no neighbor search runs
+        for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+            if lane.makes[k].estimator != "UMAP" or not lane.makes[k].fit or x < 0:
+                continue
+            var fx = _array_named(lane.makes[k].fit_arrays, String("X"))
+            # (a make with no fit arrays of its own is fitted on the lane's X: the same rows)
+            if fx < 0 or _same_rows(lane.makes[k].fit_arrays[fx], lane.arrays[x]):
+                return String("row 4d: the lane transforms the rows its UMAP was fitted on, which answers the stored "
+                              + "embedding: no neighbor search runs, so there are no rows to split")
+        return String("")
+    return String("")
 
 
 def _first_device(keys: List[String], values: List[SchemaValue]) -> Int:

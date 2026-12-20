@@ -113,11 +113,21 @@ def assignment_parallel[veclen: Int, kblk: Int, tr: Int, tc: Int](
         device.synchronize()
         var xv = x.create_sub_buffer[DType.float32](source * n_features, rows * n_features)
         var nv = x_norm.create_sub_buffer[DType.float32](source, rows)
+        # THE CENTROIDS BY THEIR COUNT, NOT BY THEIR BUFFER (2026-12-20). A caller's centroid buffer may hold more
+        # than `n_clusters` rows: the seeding passes its candidate buffers (their capacity, the count in use as
+        # `n_clusters`). A whole-buffer copy of such a buffer into this rank's `n_clusters`-row copy was refused
+        # ("Destination buffer size must be >= source buffer size") at the first split assignment of a seeding,
+        # which is every split fit that seeds on the device (KMeans, and the mixture's KMeans start). The copy is
+        # of the first `n_clusters` rows, the rows the kernel reads; on one device nothing is copied at all.
+        var cv = centroids.create_sub_buffer[DType.float32](0, n_clusters * n_features)
+        var cnv = centroid_norm.create_sub_buffer[DType.float32](0, n_clusters)
         xv.enqueue_copy_to(sx)
         nv.enqueue_copy_to(sxn)
-        centroids.enqueue_copy_to(sc)
-        centroid_norm.enqueue_copy_to(scn)
+        cv.enqueue_copy_to(sc)
+        cnv.enqueue_copy_to(scn)
         ctx.synchronize()
+        _ = cv^
+        _ = cnv^
         shards.append(AssignmentShard(device^, sx^, sxn^, sc^, scn^, key^, value^, begin, rows))
     for rank in range(active):
         ref shard = shards[rank]
