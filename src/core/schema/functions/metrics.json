@@ -630,7 +630,7 @@
     {
       "name": "det_curve",
       "doc": "Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.",
-      "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
+      "signature": ["y_true", "y_score", "pos_label", "sample_weight", "drop_intermediate", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 2, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
@@ -692,13 +692,13 @@
     {
       "name": "log_loss",
       "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).",
-      "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
+      "signature": ["y_true", "y_proba", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 0, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "np": {"int": 19}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "ValueError: y_true must be one-dimensional single-label data"},
-        {"name": "y_pred", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "shape_text": "ValueError: log_loss probabilities must have shape (n,), (n,1) or (n,k)", "note": "audit-p3-f1b (F1 DOUBT 7): the two routes' dtype and row-count words differ (old door mcls_classify_door, :835 with sample_weight; :895, :901 without): the probabilities are handed over as given (any numeric dtype cast once, the CALLER's dtype in int 10, their own row count in int 19) and the entry refuses them in its route's words and order"},
+        {"name": "y_proba", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "shape_text": "ValueError: log_loss probabilities must have shape (n,), (n,1) or (n,k)", "note": "audit-p3-f1b (F1 DOUBT 7): the two routes' dtype and row-count words differ (old door mcls_classify_door, :835 with sample_weight; :895, :901 without): the probabilities are handed over as given (any numeric dtype cast once, the CALLER's dtype in int 10, their own row count in int 19) and the entry refuses them in its route's words and order"},
         {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 14}, "rank_pack": {"int": 25}, "shape": "[m] or [m,lt]", "optional": true, "pack": {"address": 8}, "shape_text": "ValueError: labels must be one-dimensional single-label data", "note": "audit-p3-f1b: an array of the targets' kind, as every other metric's labels= (the lane's number_list took integers only and could not carry TEXT labels)"},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn log_loss: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn log_loss: sample_weight has {got} entries for {expected} samples"}
       ],
@@ -929,7 +929,7 @@
     },
     {
       "name": "fowlkes_mallows_score", "doc": "Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).",
-      "signature": ["labels_true", "labels_pred", "*", "sparse", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 13, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "ValueError: mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
@@ -938,11 +938,10 @@
         {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,cp]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: labels_pred must be 1-D, got shape {got_shape}"}
       ],
       "params": [
-        {"name": "sparse", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "deprecated", "refuse_text": "NotImplementedError: mojolearn fowlkes_mallows_score: sparse= is refused; scikit-learn deprecated and ignores it, and this surface has no sparse arm", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool", "doc": "Deprecated in scikit-learn; anything but 'deprecated' is refused."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The Fowlkes-Mallows index (0.0 for two empty labelings)."}],
-      "conformance": {"refusal": {"param": "sparse", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn fowlkes_mallows_score: sparse= is refused; scikit-learn deprecated and ignores it, and this surface has no sparse arm"}}
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "homogeneity_completeness_v_measure", "doc": "Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).",
