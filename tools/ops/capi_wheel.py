@@ -35,8 +35,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         wheels records each rename); a runtime library left importing a C99 math function refuses the pack.
         The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the three pretrained
         networks the public verify runs and their notices, PACKAGE_DATA), mojolearn_diagnostics.py beside the package
-        with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select (adapters/select/mojolearn_select.c:
-        which library the adapter loads, from columns.json and a device probe) with its program form mojolearn_select
+        with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select
+        (adapters/select/mojolearn_select.c: which library the adapter loads, from columns.json and a device probe) with its program form mojolearn_select
         (SELECT_PROGRAM: what the adapters that link when they are built run; the native archive carries it from here).
     capi_wheel.py columns DIR [--version V]
         (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
