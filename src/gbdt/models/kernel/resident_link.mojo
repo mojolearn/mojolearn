@@ -29,6 +29,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz
+from gbdt.models.exp_link_body import exp_link_value
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -202,15 +203,9 @@ def resident_link_kernel(
 #: The exponential link (lane w520-s4a): HistGradientBoostingRegressor(loss='poisson')'s prediction, exp of the raw
 #: score (scikit-learn's HalfPoissonLoss log link). A kernel of its own, not a mode of `resident_link_kernel`, so no
 #: kernel chooses among more float formulas by a run-time code (AGENTS.md part 6). The host twin is
-#: gbdt/host/gbdt_host_entries_impl.mojo `_entry_exp` (the same soft binary64 exp, rounded to float32 with flush).
+#: gbdt/host/gbdt_host_entries_impl.mojo `_entry_exp`; both call gbdt/models/exp_link_body.mojo `exp_link_value`.
 comptime LINK_EXP = 7
 
-
-@always_inline
-def exp_link_value(raw: Float32) -> Float32:
-    """exp(raw) in soft binary64, rounded to float32 with the flush the other links take: the one body of the host
-    and the device column."""
-    return _f32_out(sf64_exp(sf64_from_f32(raw)))
 
 
 def exp_link_kernel(

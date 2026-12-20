@@ -2423,6 +2423,29 @@ def gbdt_predict_multi_run(
     written. The door calls it with the GIL released."""
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
+    # lane w520-s4a: the capture words and the exponential link (gbdt/estimator.mojo PREDICT_CAPTURE_SHIFT, the same
+    # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
+    var capture = (mode >> 4) & 15
+    var link = mode & 15
+    if capture != 0 or link == 4:
+        if gbdt_host_text_has_ctr(text):
+            raise Error("NotImplementedError: gbdt_predict_multi: the staged answers, apply and the exponential link "
+                + "read a model without categorical columns; this model holds CTR columns")
+        var cm = _parse_model(text)
+        var cdim2 = cm.dim
+        var trees2 = len(cm.tree_offsets) - 1
+        var n_stages = mode >> 8
+        if capture == 0:
+            capture = 1  # the exponential link of the whole model: one stage, the predict
+            n_stages = 1
+        if (link == 1 or link == 2) and cdim2 < 2:
+            raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
+                + String(cdim2))
+        if link != 0 and link != 1 and link != 2 and link != 4:
+            raise Error("gbdt_predict_multi: unknown link " + String(link))
+        var n_feat2 = len(cm.fold_counts)
+        gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
+        return cdim2 + 1 if link == 1 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks
