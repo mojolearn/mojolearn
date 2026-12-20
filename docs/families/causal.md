@@ -25,7 +25,7 @@ predictions the classical host predict bodies. A public method is one native cal
 ## Where it runs
 
 Every public name runs on the CPU and the GPU column (`"devices": ["cpu", "gpu"]` in `src/core/schema/causal.json` and
-`src/core/schema/functions/causal_top.json`). The meta-learners are compositions of the linear family's fits (no second
+`src/core/schema/functions/causal.json`). The meta-learners are compositions of the linear family's fits (no second
 copy of a solver), and the curves are a sort and prefix sums.
 
 Parallel plan: every pass over the rows is split across the host cores (`host_parallelize`, chunks of rows); every

@@ -200,9 +200,9 @@ end
         ML.CrossVendor.ordered_fold(; prefix = typed_array(1, 0))
         check(last_call(), [("function cross_vendor.ordered_fold", String[]), ("array prefix", String["rank=1", "shape=3", "sum=6"])])
     end
-    @testset "cross_vendor.trainer_state_hash" begin
-        ML.CrossVendor.trainer_state_hash(; trainer = state)
-        check(last_call(), [("function cross_vendor.trainer_state_hash", String[]), ("value trainer", String["kind=ESTIMATOR"])])
+    @testset "cross_vendor.state_hash" begin
+        ML.CrossVendor.state_hash()
+        check(last_call(), [("function cross_vendor.state_hash", String[])])
     end
     @testset "lstsq" begin
         ML.lstsq(typed_array(2, 0), typed_array(1, 10); rcond = 0.5)
@@ -219,6 +219,10 @@ end
     @testset "ensemble.catboost_auto_learning_rate" begin
         ML.Ensemble.catboost_auto_learning_rate(; loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = true, boost_from_average = true)
         check(last_call(), [("function ensemble.catboost_auto_learning_rate", String[]), ("value loss", String["kind=TEXT", "text=a"]), ("value n_rows", String["kind=FLOAT", "number=0.5"]), ("value iterations", String["kind=FLOAT", "number=0.5"]), ("value use_best_model", String["kind=BOOL", "number=1"]), ("value boost_from_average", String["kind=BOOL", "number=1"])])
+    end
+    @testset "feature_selection.mutual_info_classif" begin
+        ML.FeatureSelection.mutual_info_classif(typed_array(2, 0), typed_array(1, 10); copy = false, n_jobs = 2)
+        check(last_call(), [("function feature_selection.mutual_info_classif", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array y", String["rank=1", "shape=3", "sum=36"]), ("value copy", String["kind=BOOL", "number=0"]), ("value n_jobs", String["kind=INT", "integer=2"])])
     end
     @testset "fft.fft" begin
         ML.Fft.fft(typed_array(1, 0); out = typed_array(1, 10), n = 2, norm = "backward", pairs = true)
@@ -271,10 +275,6 @@ end
     @testset "image.spline_filter" begin
         ML.Image.spline_filter(typed_array(1, 0); order = 2)
         check(last_call(), [("function image.spline_filter", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("value order", String["kind=INT", "integer=2"])])
-    end
-    @testset "linalg.numeric_mode" begin
-        ML.Linalg.numeric_mode()
-        check(last_call(), [("function linalg.numeric_mode", String[])])
     end
     @testset "linalg.profile" begin
         ML.Linalg.profile()

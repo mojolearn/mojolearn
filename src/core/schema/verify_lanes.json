@@ -1077,8 +1077,8 @@
      "estimator": "GridSearchCV", "make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3, "scoring": "balanced_accuracy"}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "score", "input": "xy"}},
 
     {"lane": "Sequential.float64",
-     "note": "genfix5 (seq-dtypes W6): Sequential's lane (core/schema/nn_sequential.json conformance_verify: linear 4, relu, linear 1, mse, sgd lr 0.01) converted by to(dtype='float64') before the fit (PyTorch's model.double(); sequence/seq_wide.mojo): the fitted state's digest reads params_ / optimizer_m_ / optimizer_v_ / loss_curve_ in float64 (dtype_from_block). needs_float64: NOT_ON_COLUMN on the Apple GPU column (no float64; smoke part seq_dtypes checks its refusal there). Reference OWED until the CPU column's record. Fault arms: sequence/sabotage/seq_wide_bias_sub.patch, seq_wide_sgd_ascent.patch.",
-     "estimator": "Sequential", "calls_first": true, "needs_float64": true,
+     "note": "genfix5 (seq-dtypes W6): Sequential's lane (core/schema/nn_sequential.json conformance_verify: linear 4, relu, linear 1, mse, sgd lr 0.01) converted by to(dtype='float64') before the fit (PyTorch's model.double(); sequence/seq_wide.mojo): the fitted state's digest reads params_ / optimizer_m_ / optimizer_v_ / loss_curve_ in float64 (dtype_from_block). Every column runs it, the Apple GPU in software binary64 (lane w524: seq_wide.mojo W64, the same words). Reference OWED until the CPU column's record. Fault arms: sequence/sabotage/seq_wide_bias_sub.patch, seq_wide_sgd_ascent.patch; on the Apple GPU core/sabotage/soft_f64_truncate.patch (its software binary64 rounds by truncation).",
+     "estimator": "Sequential", "calls_first": true,
      "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
                {"method": "relu"},
                {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
@@ -1106,8 +1106,8 @@
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
 
     {"lane": "Sequential.float64.conv1d",
-     "note": "genfix5 (seq-dtypes2 W4): a float64 convolution: reshape((1, 3)) (one channel of the shared fixture's three columns; the int tuple as an INTEGERS value, which input_shape's construct form cannot carry: a construct list is a float tuple, refused by the shape hook), conv1d(2, 2), flatten, linear(1), mse, sgd lr 0.01, to(dtype='float64') before the fit (sequence/seq_wide.mojo `_conv_body`). needs_float64: NOT_ON_COLUMN on the Apple GPU column. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_conv_bias.patch.",
-     "estimator": "Sequential", "calls_first": true, "needs_float64": true,
+     "note": "genfix5 (seq-dtypes2 W4): a float64 convolution: reshape((1, 3)) (one channel of the shared fixture's three columns; the int tuple as an INTEGERS value, which input_shape's construct form cannot carry: a construct list is a float tuple, refused by the shape hook), conv1d(2, 2), flatten, linear(1), mse, sgd lr 0.01, to(dtype='float64') before the fit (sequence/seq_wide.mojo `_conv_body`). Every column runs it, the Apple GPU in software binary64 (lane w524: seq_wide.mojo W64). Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_conv_bias.patch; on the Apple GPU core/sabotage/soft_f64_truncate.patch.",
+     "estimator": "Sequential", "calls_first": true,
      "calls": [{"method": "reshape", "values": [{"key": "shape", "kind": "integers", "integers": [1, 3]}]},
                {"method": "conv1d", "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "int", "integer": 2}]},
                {"method": "flatten"},

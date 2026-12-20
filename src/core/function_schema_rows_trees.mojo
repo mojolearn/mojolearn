@@ -10,15 +10,15 @@ from core.packed_rows import PackedText, packed_text
 
 comptime _P0: StaticString = "s74:TypeError: {estimator}: {@P} takes str, not a tuple of numbers; got {repr}s52:TypeError: {estimator}: {@P} takes str, not an arrays50:TypeError: {estimator}: {@P} takes str, not a dicti224;t0;t78;t134;s53:ValueError: could not convert string to float: {repr}s77:TypeError: float() argument must be a string or a real number, not 'NoneType's83:TypeError: {estimator}: {@P} takes int or float, not a tuple of numbers; got {repr}s61:TypeError: {estimator}: {@P} takes int or float, not an arrays59:TypeError: {estimator}: {@P} takes int or float, not a dicti248;t205;t262;t343;t430;t495;s75:TypeError: {estimator}: {@P} takes bool, not a tuple of numbers; got {repr}s53:TypeError: {estimator}: {@P} takes bool, not an arrays51:TypeError: {estimator}: {@P} takes bool, not a dicti224;t588;t667;t724;s83:TypeError: {estimator}: {@P} takes dict or None, not a tuple of numbers; got {repr}s61:TypeError: {estimator}: {@P} takes dict or None, not an arrayi96;t799;t886;s230:NotImplementedError: mojolearn core C API: catboost_auto_learning_rate(table=) takes a dict keyed by (loss, use_best_model, boost_from_average) tuples, which has no C value form; leave table=None for the GPU learner's coefficients"
 # ensemble.catboost_auto_learning_rate
-comptime _E108: StaticString = "i3878061636;s27:catboost_auto_learning_ratei-1;i0;i6;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:lossi0;i0;i0;i2;i0;i4;d0;s0:i172;t188;i165;i0;i166;i64;i100;i1;i101;i1;.i12;s6:n_rowsi2;i0;i0;i2;i0;i4;d0;s0:i172;t558;i4;i1;i5;i4;i100;i1;i101;i1;i38;i2;.i12;s10:iterationsi2;i0;i0;i2;i0;i4;d0;s0:i172;t558;i4;i1;i5;i5;i100;i1;i101;i1;i38;i2;.i12;s14:use_best_modeli1;i0;i0;i2;i0;i4;d0;s0:i172;t779;i4;i2;i5;i0;i165;i0;i100;i1;i101;i1;.i12;s18:boost_from_averagei1;i0;i0;i2;i0;i4;d0;s0:i172;t779;i4;i2;i5;i1;i165;i0;i100;i1;i101;i1;.i12;s5:tablei6;i0;i0;i2;i0;i4;d0;s0:i172;t951;i165;i0;i166;i1024;i101;i1;i24;i1;i25;t965;.."
-comptime _L108: StaticString = "i1516015617;s27:catboost_auto_learning_rates36:ensemble.catboost_auto_learning_rates26:mojolearn.gbdt.autorate.v1i0;i0;i2;i4;i2;i11;s13:learning_ratei0;i1;i0;i0;i6;i2;i9;i1;i39;i1;i40;i0;.i11;s8:has_ratei0;i3;i0;i-1;i5;i1;.i14;i3;i15;i3;i21;s4:lossi1;i3;.i25;i1;."
+comptime _E97: StaticString = "i3878061636;s27:catboost_auto_learning_ratei-1;i0;i6;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:lossi0;i0;i0;i2;i0;i4;d0;s0:i172;t188;i165;i0;i166;i64;i100;i1;i101;i1;.i12;s6:n_rowsi2;i0;i0;i2;i0;i4;d0;s0:i172;t558;i4;i1;i5;i4;i100;i1;i101;i1;i38;i2;.i12;s10:iterationsi2;i0;i0;i2;i0;i4;d0;s0:i172;t558;i4;i1;i5;i5;i100;i1;i101;i1;i38;i2;.i12;s14:use_best_modeli1;i0;i0;i2;i0;i4;d0;s0:i172;t779;i4;i2;i5;i0;i165;i0;i100;i1;i101;i1;.i12;s18:boost_from_averagei1;i0;i0;i2;i0;i4;d0;s0:i172;t779;i4;i2;i5;i1;i165;i0;i100;i1;i101;i1;.i12;s5:tablei6;i0;i0;i2;i0;i4;d0;s0:i172;t951;i165;i0;i166;i1024;i101;i1;i24;i1;i25;t965;.."
+comptime _L97: StaticString = "i1516015617;s27:catboost_auto_learning_rates36:ensemble.catboost_auto_learning_rates26:mojolearn.gbdt.autorate.v1i0;i0;i2;i4;i2;i11;s13:learning_ratei0;i1;i0;i0;i6;i2;i9;i1;i39;i1;i40;i0;.i11;s8:has_ratei0;i3;i0;i-1;i5;i1;.i14;i3;i15;i3;i21;s4:lossi1;i3;.i25;i1;."
 
 
 def function_schema_rows_trees(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool; a function of another rows
     module is refused in words. Called twice per function per process per library (its plan's build)."""
-    if index == 108:
+    if index == 97:
         if params:
-            return packed_text(_E108, _P0)
-        return packed_text(_L108, _P0)
+            return packed_text(_E97, _P0)
+        return packed_text(_L97, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the trees rows (an internal error: the tables of this build disagree; please report it)")

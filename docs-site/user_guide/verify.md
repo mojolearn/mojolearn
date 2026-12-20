@@ -53,7 +53,7 @@ package, `mojolearn-<version>/models` in the native archive the other language p
 
 | Command | What it runs |
 |---|---|
-| `verify` | Every lane. `--all`, `--classic` and `--neural` are accepted and do the same. |
+| `verify` | Every lane. |
 | `verify --quick` | One lane per family and function module, and MNIST-12. |
 | `verify --lanes a,b` | Only the named lanes. |
 | `verify --profile P` | The lanes whose names start with `P` (one family's lanes). |

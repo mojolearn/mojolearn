@@ -141,7 +141,7 @@ def archive_class_format(name: String) -> String:
     Pure; one compare chain, once per ask."""
     if name == "KMeans":
         return String("mojolearn-kmeans-1")
-    if name == "SmallByteLanguageModelTrainer" or name == "LanguageModelTrainer":
+    if name == "LanguageModelTrainer":
         return String(_BYTE_LM_FORMAT)  # lane LM2 (W5): its JSON checkpoint
     if name == "StandardScaler" or name == "MinMaxScaler":
         return String("mojolearn-scaler-1")
@@ -382,12 +382,12 @@ def archive_model_load_class(bytes: Int, length: Int, device: Int, expected: Str
 def _archive_model_load_bytes(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
     """The load of a Mojolearn model file (`archive_model_load`'s body before lane onnx-port, unchanged)."""
     if seam_byte_lm_model_format_is(bytes, length):
-        # lane LM2 (W5; applied by lane wire-core): a byte-LM JSON checkpoint makes a SmallByteLanguageModelTrainer on
+        # lane LM2 (W5; applied by lane wire-core): a byte-LM JSON checkpoint makes a LanguageModelTrainer on
         # this library's column (its route resolved once), its record the class's by name with no values
         # (core/member_host_door.mojo `member_host_adopt`). One test of the first bytes for every other file
-        var index = schema_find(String("SmallByteLanguageModelTrainer"))
+        var index = schema_find(String("LanguageModelTrainer"))
         if index < 0:
-            raise Error("RuntimeError: mojolearn core: SmallByteLanguageModelTrainer is not in this library's schema")
+            raise Error("RuntimeError: mojolearn core: LanguageModelTrainer is not in this library's schema")
         var plan = member_route(MEMBER_FAMILY_LM_BYTE, 0, device, MEMBER_ROUTE_MODE_DEFAULT, -1)
         var trainer = seam_byte_lm_trainer_from_checkpoint_bytes(bytes, length, -1, plan.route)
         return member_host_adopt(index, plan^, trainer)

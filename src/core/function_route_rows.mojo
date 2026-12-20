@@ -75,7 +75,7 @@ from autograd.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1
 from training.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
 from tokenizer.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROUTE_TABLES
 from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
-# the second wave (lane integ2): lm2b's SmallByteLanguageModelTrainer.parameter_registry function table
+# the second wave (lane integ2): lm2b's LanguageModelTrainer.parameter_registry function table
 from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
 from autograd.function_rows_custom_evidence import (
     fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,

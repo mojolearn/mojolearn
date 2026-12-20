@@ -161,13 +161,13 @@ comptime _QUANTILE_WORK = 64
 
 @always_inline
 def _unit_work[K: Int]() -> Int:
-    # element ops: 3 affine, 10 i2f, 11 f2i, 12 binarize, 19 where_neg,
+    # element ops: 3 affine, 92 affine_clip, 10 i2f, 11 f2i, 12 binarize, 19 where_neg,
     # 23 mark_missing, 24 fill, 51 label_binarize, 60 nan_mask,
     # 61 gather_cols, 77 ord_inverse, 78 cat_gather, 79 where_code,
     # 80 kbins_inverse, 87 indicator, 89 remap_codes, 90 add_arrays,
     # 102 std_scale, 103 nan_keep, 140 hcat, 141 colblock.
     comptime if (
-        K == 3 or K == 10 or K == 11 or K == 12 or K == 19 or K == 23
+        K == 3 or K == 92 or K == 10 or K == 11 or K == 12 or K == 19 or K == 23
         or K == 24 or K == 51 or K == 60 or K == 61 or K == 77 or K == 78
         or K == 79 or K == 80 or K == 87 or K == 89 or K == 90 or K == 102
         or K == 103 or K == 140 or K == 141

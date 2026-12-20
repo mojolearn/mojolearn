@@ -113,14 +113,24 @@ def main():
         # directories {repo-relative directory: (first-line prefix of its generated files, suffix)}; a file there with
         # that suffix and first line that the render does not name is deleted (--check: reported as differing). A
         # hand-written file there (no such first line) is never touched.
-        for directory, (head, suffix) in sorted(getattr(TEMPLATES[lang], "OWNED", {}).items()):
-            for path in sorted((REPO / directory).glob("*" + suffix)):
+        # (lane w520-d1, 2026-12-20: MATLAB writes one file per function and class in +mojolearn and its sub-packages,
+        # with its GENERATED line after the help block, not first; a removed name's file stayed on disk. An OWNED
+        # value with a third member "tree" covers the directory and every directory under it, and a file there is
+        # generated when one of its lines IS the head line, whole; a hand-written file never carries that line.)
+        for directory, owned in sorted(getattr(TEMPLATES[lang], "OWNED", {}).items()):
+            head, suffix = owned[0], owned[1]
+            tree = len(owned) > 2 and owned[2] == "tree"
+            root = REPO / directory
+            for path in sorted(root.rglob("*" + suffix) if tree else root.glob("*" + suffix)):
                 rel = str(path.relative_to(REPO))
                 if rel in rendered:
                     continue
                 with open(path, encoding="utf-8") as fh:
-                    first = fh.readline()
-                if not first.startswith(head):
+                    if tree:
+                        generated = any(line.rstrip("\r\n") == head for line in fh)
+                    else:
+                        generated = fh.readline().startswith(head)
+                if not generated:
                     continue
                 if args.check:
                     print("ADAPTER %s is no longer generated from capi/mojolearn_api.json: run python3 "

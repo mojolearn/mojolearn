@@ -11,9 +11,6 @@ first step. The names are listed in the [language model API reference](../api/la
 | `lm_corpus` | CPU | Tokenize a corpus once and serve training batches |
 | `models.CausalLM` | GPU or CPU | Loader for Hugging Face-format checkpoints |
 
-`ByteLanguageModelConfig` and `SmallByteLanguageModelTrainer` are older names for `LanguageModelConfig`
-and `LanguageModelTrainer`.
-
 ## The model
 
 The decoder uses Llama-style blocks: RMSNorm before attention and before the MLP, rotary positions,
@@ -89,7 +86,7 @@ reference path. Both give the same bits as the GPU. On a GPU leave `threaded` an
 `BpeTokenizer` encodes and decodes byte-level BPE in the GPT-2 format. Load your own vocabulary:
 
 ```python
-tok = mojolearn.BpeTokenizer.from_ranks_file("ranks.tsv")
+tok = mojolearn.BpeTokenizer("ranks.tsv")
 # or: mojolearn.BpeTokenizer.from_files("encoder.json", "vocab.bpe")
 ids = tok.encode("The water cycle describes how water")
 text = tok.decode(ids)

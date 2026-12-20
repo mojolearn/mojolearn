@@ -68,6 +68,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (old door x_prep_native_inputs_door `_target`): taken as given (any dtype, TEXT labels of a pipeline included), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (x_prep/prep_admit.mojo `_scaler_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "doc": "Scale X back to the original representation: X * scale_ + center_ (center_ and scale_ skipped where they are None), float32. Within about one float32 unit in the last place of scikit-learn's product and sum.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): x_prep/prep_member.mojo `_inverse_scale`, the transform's affine stage over the inverse map's words"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
@@ -83,8 +84,8 @@
       "kind": 1,
       "role": "transformer",
       "doc": "Scale each feature by its maximum absolute value.",
-      "signature": ["*", "copy", "numeric_mode", "device"],
-      "words": 3,
+      "signature": ["*", "copy", "clip", "numeric_mode", "device"],
+      "words": 4,
       "fixed": {"0": 1.0, "1": 1.0, "2": 1.0},
       "route_words": {"2": "R3 work region: xprep_r3(\"work\")"},
       "params": [
@@ -107,11 +108,20 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
           "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        },
+        {
+          "name": "clip", "type": "truthy", "default": false, "pack": {"word": 3},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Hold the transformed values of held-out data to [-1, 1]; inverse_transform then cannot recover the clipped values.",
+          "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B MaxAbsScaler): parameter word 3, read once per program build by x_prep/prep_member.mojo `_maxabs_clip`, which picks the affine stage's op (x_prep/prims.mojo op 3 `affine_unit` or op 92 `affine_clip_unit`, one body)"
         }
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored but checked as the old door checked it (RobustScaler's note; old door prep_maxabs_public_door called the same `_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "doc": "Scale X back to the original representation: X * scale_, float32. Within about one float32 unit in the last place of scikit-learn's product.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): x_prep/prep_member.mojo `_inverse_scale`, the transform's affine stage over 1 / scale_"},
+        {"name": "partial_fit", "doc": "Fit on one more batch of rows: max_abs_ becomes the larger of its value and the batch's column maxima, scale_ follows it and n_samples_seen_ counts the rows seen. A first call is fit. y is ignored. Returns the scaler.", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 8): x_prep/prep_member.mojo `_partial_fit_maxabs`, the fit program over the batch and a d-word merge"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
@@ -466,6 +476,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "doc": "Each fitted feature back in its place from transform's output X (the filled features then the indicator columns), holding missing_values where its indicator column is 1. Only with add_indicator=True (ValueError otherwise). Shape (n_samples, n_features_in_), float32.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): x_prep/prep_member.mojo `_inverse_imputer`"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator", "attribute": "statistics_"}, "note": "lane lack-b2: SimpleImputer's rule (old door feature_names_pack `_keep_indicator`): the kept columns' names (`_keep`, the member's EXTRA block), then missingindicator_<name> of each indicator column (`_indicator`, its ANCHOR block); core/member_names_rules.mojo NAMES_KIND_KEEP_INDICATOR (the attribute is unread by this kind)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
@@ -770,6 +781,7 @@
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
+        {"name": "infrequent_categories_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j + 1, a view of column j's infrequent category words (x_prep/prep_member.mojo `_inf_values_build`, `_list_view`), built once per fit or import from the fitted grouping", "doc": "The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:3651); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
         {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform (:3705-3706); 2026-12-15: the block is `_infrequent`'s words, per column [k, k category indices], 1 x 0 with no grouping (x_prep/prep_member.mojo block table, OrdinalEncoder 7; `_block_view` 1 x len(inf_words)): its extent is the words' count w, never the column count (was [d]: the first strict verify read extents 0 and 9 where it stated 3)", "doc": "Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped)."}
       ]
@@ -867,6 +879,7 @@
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
+        {"name": "infrequent_categories_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j + 1, a view of column j's infrequent category words (x_prep/prep_member.mojo `_inf_values_build`, `_list_view`), built once per fit or import from the fitted grouping", "doc": "The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None."},
         {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1, "positions": true,"note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; old door prep_encode_cats_pack `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:4006); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
         {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform; 2026-12-15: as OrdinalEncoder's, per column [k, k category indices], 1 x 0 with no grouping (was [d])", "doc": "Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped)."}
@@ -1366,7 +1379,8 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
-        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass", "multilabel-indicator"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y."}
+        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass", "multilabel-indicator"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y."},
+        {"name": "sparse_input_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "Whether the fit's y was a sparse matrix: always 0 (False); y is a dense label array.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B LabelBinarizer): scikit-learn's attribute, constant here"}
       ]
     },
     {

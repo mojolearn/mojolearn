@@ -33,7 +33,7 @@ def fake(calls, column_rc=0, record_rc=0):
 
 def test_labels_name_the_columns():
     assert [CC.label_column(x) for x in ("cpu-linux", "apple-m2", "metal", "nvidia-ptx", "nvidia-l40s", "amd-mi300x")] \
-        == ["cpu", "metal", "metal", "ptx", "cuda", "hip"]
+        == ["cpu", "metal", "metal", "cuda", "cuda", "hip"]   # one column per vendor: every NVIDIA label is cuda
     assert CC.label_column("anything", "gfx942") == "hip" and CC.label_column("x", "host") == "cpu"
     with pytest.raises(ValueError):
         CC.label_column("intel")
@@ -58,7 +58,7 @@ def test_the_cpu_column_records_and_a_gpu_column_only_runs(tmp_path, monkeypatch
     calls.clear()
     assert CC.record(["--record-all", "nvidia-l40s", str(tmp_path)], environ=env, run=fake(calls, column_rc=1)) == 1
     assert len(calls) == 1 and "--reuse-unchanged" not in calls[0][0] and "--allow-owed" not in calls[0][0]
-    assert calls[0][0][3] == "sm_89"
+    assert calls[0][0][3] == "sm_80"  # lane w521: NVIDIA's one column runs the sm_80 PTX library
 
 
 def test_a_new_version_needs_its_explained_lanes(tmp_path):

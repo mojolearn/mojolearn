@@ -8,7 +8,7 @@
 \alias{length.mojolearn_float}
 \alias{dim.mojolearn_float}
 \title{Float32 and float16 values}
-\description{R holds numbers as doubles. as_float32() and as_float16() make a value whose elements are float32 (or float16) numbers, rounded to nearest even, for the functions that take only that type (cross_vendor$ordered_fold, cross_vendor$fold_pair, models_safetensors$widen_f16, ...); a float32 or float16 result of a call given such a value comes back as one too. as.numeric() gives the doubles back exactly; [, length() and dim() work as for a numeric vector or array.}
+\description{R holds numbers as doubles. as_float32() and as_float16() make a value whose elements are float32 (or float16) numbers, rounded to nearest even, for the functions that take only that type (cross_vendor$ordered_fold, models_safetensors$widen_f16, ...); a float32 or float16 result of a call given such a value comes back as one too. as.numeric() gives the doubles back exactly; [, length() and dim() work as for a numeric vector or array.}
 \usage{
 as_float32(x)
 as_float16(x)

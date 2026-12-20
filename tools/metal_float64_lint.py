@@ -18,7 +18,7 @@ blanked) of a function reachable from a device kernel:
     identifier followed by `(` or `[` that names a `def`/`fn` in the corpus). Same-named functions of different
     modules merge, so it over-approximates: a flagged site is either fixed or allow-listed with a reason;
   * guards: a `comptime if` / `elif` condition is evaluated for an Apple target from the target tests it names
-    (`TARGET_HAS_APPLE_GPU`, `is_apple_gpu()`, the NVIDIA / AMD tests, `device_has_float64()`, `TARGET_COLUMN ==
+    (`TARGET_HAS_APPLE_GPU`, `is_apple_gpu()`, the NVIDIA / AMD tests, `TARGET_COLUMN ==
     COLUMN_<vendor>`, module-level `comptime` aliases of them, with `not` / `and` / `or`); a name it cannot decide
     decides nothing. A body whose condition is false on Apple, an `elif` / `else` after a branch true on Apple, and
     the `else:` of a test true on Apple are not flagged, and a call made only there is not followed.
@@ -96,7 +96,7 @@ _ALIAS = re.compile(r"^comptime[ \t]+(\w+)[ \t]*(?::[^=\n]*)?=[ \t]*([^\n]+)$", 
 
 
 _APPLE_VALUES = {"TARGET_HAS_APPLE_GPU": True, "is_apple_gpu": True, "TARGET_HAS_NVIDIA_GPU": False,
-                 "TARGET_HAS_AMD_GPU": False, "is_nvidia_gpu": False, "is_amd_gpu": False, "device_has_float64": False}
+                 "TARGET_HAS_AMD_GPU": False, "is_nvidia_gpu": False, "is_amd_gpu": False}
 
 
 @lru_cache(maxsize=4096)

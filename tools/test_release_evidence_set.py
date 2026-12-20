@@ -21,7 +21,7 @@ import verdict_table as E  # noqa: E402  (THE RELEASE RECORD)
 import core_verify_admit as A  # noqa: E402
 
 COMMIT = "a" * 40
-COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
+COLUMNS = ("cpu", "metal", "cuda", "hip")   # one column per vendor (tools/ops/release_targets.py VERIFY)
 LANES = ("estimator:KMeans", "estimator:PCA", "function:wilcoxon")
 
 
@@ -180,7 +180,7 @@ def test_columns_that_disagree_are_not_recorded(tmp_path):
 
 
 def test_a_partial_run_is_not_a_column(tmp_path):
-    docs = {"ptx": evidence("0.9.2", "ptx", quick=True)}
+    docs = {"hip": evidence("0.9.2", "hip", quick=True)}
     with pytest.raises(E.EvidenceError, match="a partial run"):
         E.write_set(make_release(tmp_path, docs=docs), tmp_path / "repo")
 
@@ -335,9 +335,9 @@ def test_the_audit_reads_a_gzipped_document_back(tmp_path):
     d = root / E.EVIDENCE_DIR
     manifest = json.loads((d / "manifest.json").read_text())
     other = gzip.compress(b'{"format": "something else"}\n', mtime=0)
-    (d / "core-verify" / "ptx.json.gz").write_bytes(other)
+    (d / "core-verify" / "hip.json.gz").write_bytes(other)
     for item in manifest["items"]:
-        if item["path"] == "core-verify/ptx.json.gz":
+        if item["path"] == "core-verify/hip.json.gz":
             item["sha256"] = hashlib.sha256(other).hexdigest()     # a forger who rewrote the hash but not the source
     (d / "manifest.json").write_text(json.dumps(manifest))
-    assert any("ptx.json.gz does not hold the bytes its manifest names" in p for p in E.audit(d))
+    assert any("hip.json.gz does not hold the bytes its manifest names" in p for p in E.audit(d))

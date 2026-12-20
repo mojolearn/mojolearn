@@ -10,7 +10,7 @@
 # arithmetic arms, which moved every lane of the side at once and so showed nothing about any one of them):
 #   NORM_EPS (ops-layer-norms): batch_norm normalizes with eps + 1 (every batch_norm output, its gradient and the Program part move).
 #   MISH_SCALE (ops-layer-activations): mish returns twice its value (the mish part and the gradient of x move).
-#   MHA_CAUSAL (ops-layer-attention): multi_head_attention drops is_causal (a query attends to later keys: the self_causal part, the gradients and the Program part move).
+#   MHA_CAUSAL (ops-layer-attention): multihead_attention drops is_causal (a query attends to later keys: the self_causal part, the gradients and the Program part move).
 #   SMOOTH_L1_BETA (ops-layer-losses): smooth_l1_loss uses beta + 1 (its value and gradient move).
 #   CTC_REDUCTION (ops-layer-ctc): ctc_loss swaps 'mean' and 'sum' (the loss, the gradient and the Program part move).
 #   SSM_SCALE (ops-layer-ssm): selective_scan returns twice its output (the selective_scan part and its gradients move).

@@ -6,7 +6,7 @@ classdef GroupShuffleSplit < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     n_splits: Number of splits (int, default 10).
+%     n_splits: Number of splits (int, default 5).
 %     test_size: Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None (float|int|None, default null).
 %     train_size: Fraction or number of groups in the training set. None means the complement of test_size (float|int|None, default null).
 %     random_state: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device (int|None|estimator, default null).

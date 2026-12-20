@@ -9,7 +9,7 @@
 #   fast-only           a fast-mode kernel with no identity claim; the verify runs identical libraries only
 #   covered-by:<lane>   executed under another name by the lane named (the same body)
 # An exemption for a name a lane now executes fails the check (stale): remove the line when a lane covers it.
-SmallByteLanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.from-checkpoint	The JSON checkpoint's bytes through the same parse and restore (training/byte_lm_member.mojo byte_json_checkpoint_read, _trainer_from_data) as from_checkpoint without the file read; a lane cannot state a checkpoint's bytes as a value, since the library writes them at run time.
+LanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.from-checkpoint	The JSON checkpoint's bytes through the same parse and restore (training/byte_lm_member.mojo byte_json_checkpoint_read, _trainer_from_data) as from_checkpoint without the file read; a lane cannot state a checkpoint's bytes as a value, since the library writes them at run time.
 TensorInfo	helper	A record of one tensor's dtype, shape and byte range read from a weight file's header (Checkpoint.info / SafetensorsFile.info): no arithmetic; the Checkpoint.read and SafetensorsFile.read lanes read the same header to find the bytes they digest.
 check	verification-tool	Runs one method on this library and the CPU column's library and compares the answers: the verify's own cross-column comparison.
 check_verdict	verification-tool	The verdict of check(): a byte comparison of two libraries' outputs, no arithmetic a device could change.
@@ -39,7 +39,6 @@ conformance_export	verification-tool	Exports the conformance cases (test data, n
 conformance_validate	verification-tool	Validates a conformance export.
 conformance_diff	verification-tool	Compares two conformance exports.
 cite	describes-library	The citation text of this library and version.
-numeric_mode	describes-library	This library's numeric mode.
 vendor	describes-library	This library's vendor.
 gpu_arch	describes-library	This library's GPU architecture.
 gpu_arch_how	describes-library	How this library's GPU architecture was found.
@@ -50,8 +49,6 @@ numeric_profile_measured	describes-library	The measured numeric profile of this 
 diagnostics.mode_policy_mask	describes-library	This library's mode policy words.
 linalg.profile	describes-library	Answers the loaded library's column and kernel: differs by column by design.
 linalg_fast.has_bf16	describes-library	Whether this column carries the fast BF16 GEMM: differs by column by design.
-training.numeric_mode_used	describes-library	Names this library's own numeric mode: differs between an identical and a fast library by design.
-training.vendor_used	describes-library	Names this library's own vendor: differs by column by design.
 linalg.require_identical	helper	A mode guard: refuses unless this library is the identical build; no output and no arithmetic (every identical library accepts it, which every verify run is).
 set_numeric_mode	process-state	Sets this process's numeric mode.
 set_numeric_profile	process-state	Sets this process's numeric profile (identity.numeric-profile.unknown-refused checks its refusal).
@@ -64,8 +61,7 @@ parallel_classical.device_plan_log	process-state	The placement record of the mul
 linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (modes fast).
 linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
-LanguageModelTrainer.parameter_registry	covered-by:SmallByteLanguageModelTrainer.parameter_registry	The alias of SmallByteLanguageModelTrainer.parameter_registry (the same class, entry and operation), whose lane covers it.
-model_selection.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
+metrics.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
 ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
 adapters.h5ad.read_h5ad	host-io	Reads an AnnData .h5ad file (HDF5) into arrays on the host: a file parse, no device arithmetic.
 adapters.medimage.read_mask	host-io	Reads a label map volume or DICOM series into integer slices on the host: a file parse, no device arithmetic.

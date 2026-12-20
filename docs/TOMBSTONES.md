@@ -2561,6 +2561,7 @@ in the tables after the sections.
 | [`MOJOLEARN_AUTOGRAD_SAMBA_OFF` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
+| [`W520_D1_WAVE1_SECOND_PATHS` (the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm` / `expm_multiply`, `ByteLanguageModelConfig`, `SmallByteLanguageModelTrainer`, `GPT2Tokenizer`, `BpeTokenizer.from_ranks_file`, `linalg.numeric_mode`, `training.numeric_mode_used` / `vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash`, `DampedETS`, `Session.multi_head_attention`, the verify switches `--all` / `--classic` / `--neural`)](#second-paths-deleted-the-top-level-causal-functions-matmul-lowbitmaterialize-pharmacometricsexpm--expm_multiply-the-language-model-and-tokenizer-aliases-the-mode-and-vendor-twins-fold_pair-trainer_state_hash-dampedets-bpetokenizerfrom_ranks_file-sessionmulti_head_attention-three-verify-switches-2026-12-20-lane-w520-d1) | Public API (no duplicates, plan NO_DUPLICATES Wave 1) | removed (second public names of one operation; Andrew 2026-12-20) | 2026-12-20 | [W520_D1_WAVE1_SECOND_PATHS.patch](../experiments/removed/W520_D1_WAVE1_SECOND_PATHS.patch) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -27180,3 +27181,81 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move (no kernel or ordinary class changed). The two schema lanes became
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
+
+## SECOND PATHS deleted: the top-level causal functions, matmul, lowbit.materialize, pharmacometrics.expm / expm_multiply, the language-model and tokenizer aliases, the mode and vendor twins, fold_pair, trainer_state_hash, DampedETS, BpeTokenizer.from_ranks_file, Session.multi_head_attention, three verify switches (2026-12-20, lane w520-d1)
+
+- What they were (docs/plans/NO_DUPLICATES_2026-12-20.md table 1.1, Wave 1): second public names for work another
+  name already did on the same entry or the same words. The nine top-level `compute_propensity_score`,
+  `trim_propensity`, `overlap_diagnostics`, `uplift_curve`, `qini_curve`, `perfect_uplift_curve`,
+  `perfect_qini_curve`, `uplift_auc_score`, `qini_auc_score` (operations 0 .. 8 of `mojolearn.causal.functions.v1`,
+  served by `causal.<name>` too: T1); the top-level `matmul` (operation 0 of the linalg table: T2);
+  `lowbit.materialize` (operation 28, `lowbit.unpack`: T3); `pharmacometrics.expm` / `expm_multiply` (operations 17,
+  18: T4); the alias rows `LanguageModelConfig` / `LanguageModelTrainer` and the function
+  `LanguageModelTrainer.parameter_registry` (T5: the short names now name the classes once, the long names
+  `ByteLanguageModelConfig` / `SmallByteLanguageModelTrainer` are gone); the deprecated alias `GPT2Tokenizer` (T6);
+  `linalg.numeric_mode`, `training.numeric_mode_used`, `training.vendor_used` (T7: the library's `numeric_mode()` and
+  `vendor()` answer them); `cross_vendor.fold_pair` (T8: `ordered_fold([total, shard])`); `cross_vendor.trainer_state_hash`
+  (T9: now `state_hash(trainer=...)`, one row, the same body); the switches `--all`, `--classic`, `--neural` of
+  `python -m mojolearn verify` (T16: each ran every lane); `BpeTokenizer.from_ranks_file` (T18: the constructor
+  `BpeTokenizer(ranks_file)` packs the same words); `DampedETS` (T19: `ETS(model=E + "AN", damped=True, ...)`, and
+  `DampedETS()` is `ETS()`; the same fourteen words, member kind, methods and attributes); `Session.multi_head_attention`
+  (T20: renamed `multihead_attention`, Sequential's and PyTorch's spelling).
+- Why deleted (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES." "please fix do everything before the release"): one
+  public name per operation. Not an experiment: no define, no A/B. `mcrisk.value_at_risk` / `expected_shortfall` were
+  kept beside `var_es` (Andrew's review: different answers, one body; the reason is beside the three rows).
+- Also deleted as unnecessary with them: the entry branches and operation codes only the deleted rows reached
+  (linalg op 1; training ops 14, 15; cross_vendor ops 1, 3 and the fold's pair branch), the ETS hook's `error`
+  branch, the generators' C9 alias grammar (`alias_of`, `public_alias`, `deprecated_text`, `fixed_params`; an alias row
+  is now refused) and the Python package's deprecated-alias `__getattr__`.
+- Bits: none move (every kept name runs the same entry, words and kernels the deleted one ran). Verify lanes and
+  conformance cases of the deleted names were deleted where the kept name's case ran the same inputs, otherwise
+  re-pointed at the kept name (references re-recorded at the release: RECORD OWED).
+- Recoverable at: `064887f131` (the branch base, before the first deletion commit). Patch (the reverse of the lane's
+  code changes, `git apply` from the repo root at the lane's head):
+  `~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch` (sha256
+  5f0ce125f354af9b0046afbccb58844a8bd6a54629f210ac65137c4ea13b5414).
+- Added by the audit lane w520-d1a (2026-12-20; the bullets above are kept as written): the index row
+  `W520_D1_WAVE1_SECOND_PATHS` and the inline `TOMBSTONE` markers at the code deletion sites
+  (training/cross_vendor_fn_entry.mojo, gemm/linalg_fn_entry.mojo, training/fn_entry_nn2b.mojo,
+  sequence/forecast_seq_schema.mojo, python_capi/mojolearn_capi/__init__.py, tools/ops/gen_member_schema.py,
+  tools/ops/adapter_templates/python_template.py). Bits DO change, on every column together, for the verify lanes
+  whose digest names what was renamed or re-pointed: the byte language model's digest is hashed under its class name
+  (training/byte_lm_checkpoint_codec.mojo BYTE_DIGEST_CLASS, now `LanguageModelTrainer`), a method call's RESULT under
+  `<class>.<method>` and a function lane's under its function path, so every lane that now names `LanguageModelTrainer`,
+  `LanguageModelConfig`, `ETS` (for DampedETS), `linalg.expm` / `expm_multiply`, `numeric_mode` or
+  `cross_vendor.state_hash(trainer=...)` is re-recorded at the release with `--new-version --explained`. The one
+  renamed lane whose digest is provably the same bytes, `identity.cover2.bpe-tokenizer.ranks-file` (was
+  `.from-ranks-file`), carries its reference. The restore patch's bytes and sha256 are the row of
+  experiments/tombstones/removed_patches.tsv; until the store `~/mojolearn-evidence/experiments-removed/` is restored
+  on the laptop the file is kept at `~/mojolearn-evidence/w520-d1/W520_D1_WAVE1_SECOND_PATHS.patch`.
+## PUBLIC PATHS moved to their scikit-learn module (2026-12-20, lane w520-s5)
+
+- What they were: second or misplaced import paths of names scikit-learn keeps in one module.
+  `mojolearn.f_classif`, `chi2`, `f_regression`, `r_regression`, `mutual_info_classif`, `mutual_info_regression`
+  (top level, also laid out in `feature_selection`) now live only in `mojolearn.feature_selection`;
+  `mojolearn.cross_val_score` (top level, also `model_selection`) only in `mojolearn.model_selection`;
+  `model_selection.make_scorer`, `model_selection.get_scorer`, `model_selection.get_scorer_names` only in
+  `mojolearn.metrics` (scikit-learn's `sklearn.metrics`); `metrics.trustworthiness` only in `mojolearn.manifold`
+  (scikit-learn's `sklearn.manifold.trustworthiness`; make_scorer still takes it by name). Every language package follows (the C path strings become
+  `feature_selection.f_classif`, `model_selection.cross_val_score`, `metrics.get_scorer`, ...).
+- Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; docs/plans/NO_DUPLICATES_2026-12-20.md T12,
+  docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 2): one public name per operation, where a scikit-learn user
+  imports it. No alias is kept.
+- Same entries and operations (mojolearn.preprocessing.functions.v1 0 to 5, mojolearn.msel.cv.v1 0,
+  mojolearn.msel.functions.v1 3 and 4); the schema rows moved to core/schema/functions/feature_selection.json,
+  model_selection_cv.json and metrics.json; core/schema/functions/model_selection_cv_top.json was deleted.
+- Bits: none move. The verify lanes are renamed with the paths (function:feature_selection.f_classif, ...): RECORD
+  OWED for those names at the next record.
+- Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
+
+## PUBLIC PARAMETERS scikit-learn 1.9.1 no longer has (2026-12-20, lanes w520-s5 and w520-s5a)
+
+- What they were: `force_int_remainder_cols` of `ColumnTransformer` and `make_column_transformer` (accepted and
+  ignored), `sparse` of `metrics.fowlkes_mallows_score` (refused unless its default), `fit_params` of
+  `model_selection.permutation_test_score` (accepted and ignored). scikit-learn 1.9.1 has none of them
+  (sklearn/compose/_column_transformer.py, sklearn/metrics/cluster/_supervised.py `fowlkes_mallows_score(labels_true,
+  labels_pred)`, sklearn/model_selection/_validation.py `permutation_test_score(..., scoring=None, params=None)`), so a
+  caller passing one now gets the unknown-keyword refusal, as scikit-learn's caller does.
+- Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
+- Bits: none move (each was ignored or refused).
+- Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.

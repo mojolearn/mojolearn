@@ -53,7 +53,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             byte_lm_member_digest(split_int(pp, np, 1), split_int(pp, np, 2) != 0))
     elif seam == SEAM_BYTE_LM_CONFIG_FINISH:
-        # the schema table's finish for ByteLanguageModelConfig (core/seam_language.mojo): once per construction
+        # the schema table's finish for LanguageModelConfig (core/seam_language.mojo): once per construction
         var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         byte_lm_config_finish(split_int(pp, np, 1), words[])
     elif seam == SEAM_BYTE_LM_STATE_COPY:

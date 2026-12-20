@@ -87,6 +87,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ptx_contract import APPROX, modules, plain_ops  # noqa: E402
+import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: which NVIDIA targets are native, `pinned`)
 
 _TARGET = re.compile(rb"^\s*\.target\s+(sm_\w+)", re.M)
 _FATBIN_MAGIC = struct.pack("<I", 0xBA55ED50)
@@ -554,9 +555,11 @@ def default_tools_dir():
 
 
 def pinned(target, mode):
-    """True for the builds this pass owns: an `identical` NATIVE NVIDIA library (sm_89). sm_80 is the PTX column
-    (docs/NVIDIA_PTX_IDENTITY.md): it ships the `.rn`-pinned PTX the driver compiles, as the old build's PTX set did."""
-    return mode == "identical" and str(target).startswith("sm_") and str(target) != "sm_80"
+    """True for the builds this pass owns: an `identical` NATIVE NVIDIA library, one whose device code is `cubin` in
+    the one list of targets (tools/ops/release_targets.py: sm_89; an NVIDIA target that is not in the list, built by
+    hand, is native too, as before). The PTX targets (sm_80, sm_75; docs/NVIDIA_PTX_IDENTITY.md) ship the `.rn`-pinned
+    PTX the driver compiles, as the old build's PTX set did."""
+    return mode == "identical" and str(target).startswith("sm_") and release_targets.device_code(str(target)) == "cubin"
 
 
 def main():

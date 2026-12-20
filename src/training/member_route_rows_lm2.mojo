@@ -10,7 +10,7 @@ lm2-RESULT.md).
   family (kinds)              CPU column                                GPU column (one vendor, one mode)
   LM_BYTE (0 trainer,         entry  byte_lm_host_sessions_v1           entry  byte_lm_sessions_v1
    1 for_inference,           second host_trainer_native_v1             second byte_lm_native_v1
-   2 ByteLanguageModelConfig) third  byte_lm_host_glue_v1               third  byte_lm_glue_v1
+   2 LanguageModelConfig) third  byte_lm_host_glue_v1               third  byte_lm_glue_v1
                               (training/byte_lm_host_*: the host        (training/byte_lm_session_entry.mojo,
                               column of `_mojolearn_byte_lm_host`)      byte_lm_native_dispatch.mojo, byte_lm_glue_entry.mojo:
                                                                         the device column of `_mojolearn_byte_lm`)
@@ -18,7 +18,7 @@ lm2-RESULT.md).
 The three entries are the ones the Python door resolves through the byte-LM tables (core/byte_lm_entry_table.mojo) of
 the image it admitted; here they are this library's own compiled functions, so nothing is published or read from a
 table. The member (training/byte_lm_member.mojo) keeps them in its trainer state at NEW (resolved once). One row for
-every kind: the kind decides nothing here (kind 1, a model made by SmallByteLanguageModelTrainer.for_inference, was
+every kind: the kind decides nothing here (kind 1, a model made by LanguageModelTrainer.for_inference, was
 LanguageModelInference and the CPU library's only; since 2026-12-17 it runs on either column; the config spec reads no
 entry).
 `fast`: a fast library compiles the same entries in fast mode (GLOBAL_NUMERIC_MODE); an identical library answers

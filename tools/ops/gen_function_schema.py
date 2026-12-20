@@ -108,6 +108,11 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
+                 # lane w520-s5a: the schema estimators the function's entry makes by name and runs inside its call
+                 # (preprocessing.scale runs StandardScaler's fit_transform): tools/ops/gen_verify_table.py writes them
+                 # into the REACH LINES of the function's verify table, so a change of that class's unit re-keys the
+                 # function's verify verdict in the split build (tools/ops/capi_split.py `_reached_units`)
+                 "runs",
                  # lane core9 (nn-gaps2 FOR orchestrator 2): the function's own refusal of an unknown keyword, "{key}"
                  # the keyword (SchemaEstimator.unknown_text of its params; core/function_call.mojo)
                  "unknown_text",
@@ -710,6 +715,10 @@ def check_function(gen, f):
     if not isinstance(f["name"], str) or not FUNCTION_NAME_RE.match(f["name"]):
         gen.problem(where, "name is the public name (an identifier, or \"Class.method\" for a class's static method)")
         return False
+    if "runs" in f and (not isinstance(f["runs"], list) or not f["runs"]
+                        or not all(isinstance(c, str) and c in _ESTIMATORS for c in f["runs"])):
+        # lane w520-s5a: the classes the entry makes by name (gen_verify_table's REACH LINES read them)
+        gen.problem(where, "runs is a nonempty list of schema estimators the function's entry makes by name")
     if "command" in f and (not isinstance(f["command"], str) or not COMMAND_RE.match(f["command"])):
         gen.problem(where, "command is the command line (\"python -m mojolearn <subcommand ...> [--flag]\")")
     if not isinstance(f["doc"], str) or not f["doc"]:

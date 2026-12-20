@@ -108,15 +108,14 @@ retired with a reason within two weeks. Applies to hardware, firmware and softwa
 Agents get this wrong over and over. Read it before writing any brief, gate or box plan.
 
 **Every development round (every merge to main, every integration branch, every fix wave) runs ONLY:**
-1. the compile: the integration build and the GitHub build (`tools/release.py candidate`);
+1. the compile: the integration build and the GitHub build (`pixi run release candidate`);
 2. the tests: pytest, the native checks, the proving suite;
 3. the GPU smoke: the built wheels installed on the box, every lane run once on the GPU. It compares nothing and
    records nothing. Its job is to find what crashes or refuses on the GPU.
 
 **RELEASE ONLY: once, on the frozen release commit, when Andrew says it is time to release. Never in a round:**
 - `python -m mojolearn verify` comparing lanes against references, on any side, CPU column included;
-- the identity record (recording reference columns, `tools/ops/identity_record_job.sh`,
-  `tools/identity_wheel_record.py`);
+- the identity record (recording reference columns, `tools/release_core_columns.py record`);
 - `_identity_break` or any other same-bits, repeat or stability check of lanes. We do not check the same bits of every
   lane per round. That includes "the lanes the change touched" and "all lanes because the change was wide";
 - the sabotage arms, host and GPU (building and running them). Checking that the patches still apply is static and
@@ -937,9 +936,9 @@ nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those 
   split is one checked-in map from every binding and every verify lane to its family. A release rebuilds a
   family's binaries, and records that family's lanes on each device, only when the family changed: its source
   closure, the shared core it compiles in, the compiler, the flags or the build scripts. An unchanged family ships
-  the previous release's bytes and keeps its recorded columns. This is the default of `tools/release.py` and of
-  `tools/record_identity_column.sh`; a full rebuild and record is the flag (`--rebuild-all`).
-- "Changed" is decided by code from the binding's identity (`tools/release_reuse.py`), never by an agent's reading
+  the previous release's bytes and keeps its recorded columns. This is the default of `pixi run release` (`tools/release_capi.py`)
+  and of `tools/release_core_columns.py record`; a full rebuild and record is the flag (`--record-all`).
+- "Changed" is decided by code from the binding's identity (`tools/release_changed.py`), never by an agent's reading
   of a diff. A change to the shared core changes every family that compiles it in, so the shared core is kept
   small: code used by one family lives in that family.
 - A family is reused only whole and only from bytes that were recorded: same binaries, same columns, on every
@@ -1142,7 +1141,7 @@ count. "The library's public functions" means the C functions the library export
   one build is cheaper to run and to back out than several. Caveats: a build already running finishes and feeds
   the same round; a red test does not name its lane, so each lane's report lists the tests that decide its work.
 - **The integration compile is the GitHub measurement build (Andrew, 2026-11-13).** An integration branch is
-  compiled once by `tools/release.py candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
+  compiled once by `pixi run release candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
   targets that are measured), which is also the measurement build of that sha. The Mac's optimized compile
   happens once, at the release, for the Apple wheel and the Apple column of the one verification. Per
   integration the checks are: the local `-O0` compile check, the GitHub build, the box's start-up smoke, the
@@ -1159,7 +1158,7 @@ count. "The library's public functions" means the C functions the library export
   (`x_linear/ops.mojo`, `x_decomp/host_simd.mojo`; modular/modular#7837, reproducer in
   `~/mojolearn-evidence/modular-asks/o0-strided-gather/`). Those two groups count as checked only when their log's
   first error is exactly that one; any other error is ours to fix. Delete this note when Modular fixes it.
-- A "measurement build" (`tools/release.py candidate`) is wheels built from a commit. It is NOT a release
+- A "measurement build" (`pixi run release candidate`) is wheels built from a commit. It is NOT a release
   candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
   The slot count and the laptop's one-compiler-worker rule live in that script and only there.
@@ -1187,7 +1186,7 @@ count. "The library's public functions" means the C functions the library export
 
 ### Boxes
 
-- `lq` (`~/mojolearn-ops/lq`, no arguments for usage) is the only way a lane reaches a box. `lq add nv|amd RACE
+- `lq` (`tools/ops/lq` in the checkout, no arguments for usage) is the only way a lane reaches a box. `lq add nv|amd RACE
   <branch> <lane[,lane]> <ds[,ds]>` (one build covers every lane x dataset: batch them; RACE is for the algos
   family); `lq add <box> CMD <branch> <tag> '<command>'` (scripts must be committed in the branch); `lq results` and
   `lq log` give grep-sized output. Full-size RACE lines are for speed and quality only.
