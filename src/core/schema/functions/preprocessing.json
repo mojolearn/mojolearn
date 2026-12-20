@@ -4,7 +4,7 @@
   "note": "float32 throughout (the preprocessing family's dtype); scikit-learn answers float64. axis is accepted at scikit-learn's default only: the bodies work along columns (normalize along rows); another axis is refused naming the transpose. copy is accepted and has no effect: a new array is always returned.",
   "functions": [
     {
-      "name": "scale",
+      "name": "scale", "runs": ["StandardScaler"],
       "doc": "Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).",
       "note": "necessary beside StandardScaler: scikit-learn has both names (sklearn.preprocessing.scale); one body (operation 8 makes the class and runs its fit_transform)",
       "signature": ["X", "*", "axis", "with_mean", "with_std", "copy", "device"],
@@ -28,7 +28,7 @@
         "verify": {"note": "lane w520-s5: the function form's one body (StandardScaler's fit_transform) on four rows of two features", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 3.0, 2.0, 5.0, 3.0, 7.0]}]}}
     },
     {
-      "name": "minmax_scale",
+      "name": "minmax_scale", "runs": ["MinMaxScaler"],
       "doc": "Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).",
       "note": "necessary beside MinMaxScaler: scikit-learn has both names; one body (operation 9)",
       "signature": ["X", "feature_range", "*", "axis", "copy", "device"],
@@ -51,7 +51,7 @@
         "verify": {"note": "lane w520-s5: MinMaxScaler's fit_transform through the function form, feature_range (-1, 1)", "values": [{"key": "feature_range", "kind": "numbers", "tuple": [-1.0, 1.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 3.0, 2.0, 5.0, 4.0, 7.0]}]}}
     },
     {
-      "name": "maxabs_scale",
+      "name": "maxabs_scale", "runs": ["MaxAbsScaler"],
       "doc": "Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).",
       "note": "necessary beside MaxAbsScaler: scikit-learn has both names; one body (operation 10)",
       "signature": ["X", "*", "axis", "copy", "device"],
@@ -73,7 +73,7 @@
         "verify": {"note": "lane w520-s5: MaxAbsScaler's fit_transform through the function form", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [-2.0, 1.0, 1.0, -4.0, 0.5, 2.0, 1.5, 0.0]}]}}
     },
     {
-      "name": "robust_scale",
+      "name": "robust_scale", "runs": ["RobustScaler"],
       "doc": "Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).",
       "note": "necessary beside RobustScaler: scikit-learn has both names; one body (operation 11)",
       "signature": ["X", "*", "axis", "with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "device"],
@@ -99,7 +99,7 @@
         "verify": {"note": "lane w520-s5: RobustScaler's fit_transform through the function form", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 10.0, 1.0, 20.0, 2.0, 30.0, 3.0, 40.0, 100.0, 50.0]}]}}
     },
     {
-      "name": "normalize",
+      "name": "normalize", "runs": ["Normalizer"],
       "doc": "Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).",
       "note": "necessary beside Normalizer: scikit-learn has both names; one body (operation 12)",
       "signature": ["X", "norm", "*", "axis", "copy", "return_norm", "device"],
@@ -123,7 +123,7 @@
         "verify": {"note": "lane w520-s5: Normalizer's fit_transform through the function form, norm 'l1'", "values": [{"key": "norm", "kind": "str", "text": "l1"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3.0, 4.0, 1.0, -1.0, 0.0, 0.0]}]}}
     },
     {
-      "name": "binarize",
+      "name": "binarize", "runs": ["Binarizer"],
       "doc": "Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).",
       "note": "necessary beside Binarizer: scikit-learn has both names; one body (operation 13)",
       "signature": ["X", "*", "threshold", "copy", "device"],
@@ -145,7 +145,7 @@
         "verify": {"note": "lane w520-s5: Binarizer's fit_transform through the function form, threshold 0.5", "values": [{"key": "threshold", "kind": "float", "number": 0.5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 1.0, 0.5, 0.6, -1.0, 2.0]}]}}
     },
     {
-      "name": "power_transform",
+      "name": "power_transform", "runs": ["PowerTransformer"],
       "doc": "Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).",
       "note": "necessary beside PowerTransformer: scikit-learn has both names; one body (operation 14)",
       "signature": ["X", "method", "*", "standardize", "copy", "device"],
@@ -168,7 +168,7 @@
         "verify": {"note": "lane w520-s5: PowerTransformer's fit_transform through the function form, Yeo-Johnson", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.5, 1.0, 1.5, 2.0, 4.0, 9.0]}]}}
     },
     {
-      "name": "quantile_transform",
+      "name": "quantile_transform", "runs": ["QuantileTransformer"],
       "doc": "Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).",
       "note": "necessary beside QuantileTransformer: scikit-learn has both names; one body (operation 15). random_state None is a fixed seed (AGENTS.md 'Unseeded calls': a fit with no seed gives the same result on every run); it matters only when X has more rows than subsample",
       "signature": ["X", "*", "axis", "n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device"],

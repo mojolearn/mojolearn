@@ -3761,13 +3761,36 @@ def packed_table_lines(function, groups, word, what, count_name):
     return out
 
 
+_FUNCTION_RUNS = {}
+
+
+def function_runs():
+    """{function path: the schema estimators its entry makes by name} from core/schema/functions/*.json "runs" (lane
+    w520-s5a; tools/ops/gen_function_schema.py checks the names), read once per process. A path is the file's module
+    then the function's name, as the manifest's."""
+    if not _FUNCTION_RUNS:
+        _FUNCTION_RUNS[""] = ()
+        for path in sorted(RUNTIME_FUNCTIONS.parent.glob("*.json")):
+            doc = json.loads(path.read_text())
+            prefix = doc["module"] + "." if doc.get("module") else ""
+            for f in doc.get("functions", []):
+                if isinstance(f, dict) and f.get("runs"):
+                    _FUNCTION_RUNS[prefix + f["name"]] = tuple(f["runs"])
+    return _FUNCTION_RUNS
+
+
 def unit_table_text(unit, lanes, packing):
     """core/verify_table_<unit>.mojo: the lanes of one unit as PACKED ROWS, numbered 0 .. n - 1 in the order of the
     whole table, and the unit's answer to the front's ask (core/verify_ask.mojo THE REQUEST). A lane's reference is
     the front's (its index): the table writes none, so recording references never rebuilds a unit."""
     word = unit_word(unit)
-    reach = sorted({name for k, lane in enumerate(lanes)
-                    for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))})
+    reach = {name for k, lane in enumerate(lanes)
+             for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))}
+    # lane w520-s5a: a function lane also reaches the classes its function's entry makes by name ("runs":
+    # preprocessing.scale runs StandardScaler), which no statement of the lane names
+    runs = function_runs()
+    reach |= {c for lane in lanes for c in runs.get(lane.get("function") or "", ())}
+    reach = sorted(reach)
     groups = packing.groups(lanes, word)
     out = GENERATED_HEAD + [
         '"""THE CORE VERIFY\'S LANES OF THE `%s` UNIT (sub-lane split-verify), PACKED (lane w55-fn-verify-tables,' % word,

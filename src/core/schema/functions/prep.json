@@ -26,7 +26,7 @@
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "mean", "text": "ValueError: rankdata: unknown method 'mean'; use 'average', 'min', 'max', 'dense' or 'ordinal'"}}
     },
     {
-      "name": "rank_genes_groups",
+      "name": "rank_genes_groups", "runs": ["LogisticRegression"],
       "doc": "Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.",
       "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups", "estimator"],
       "python_kwargs_to": {"param": "estimator", "class": "LogisticRegression"},
