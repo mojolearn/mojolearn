@@ -104,7 +104,7 @@
       "conformal"
     ],
     "ConstantKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "ConstantLR": [
       "training"
@@ -424,7 +424,7 @@
       "mamba"
     ],
     "Matern": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "MaxAbsScaler": [
       "preprocessing"
@@ -436,7 +436,7 @@
       "covariance"
     ],
     "MinMaxKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "MinMaxScaler": [
       "preprocessing"
@@ -570,6 +570,9 @@
     "PredefinedSplit": [
       "model_selection"
     ],
+    "Product": [
+      "gaussian_process.kernels"
+    ],
     "Program": [
       "ops"
     ],
@@ -586,7 +589,7 @@
       "preprocessing"
     ],
     "RBF": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "RBFSampler": [
       "kernel_approximation",
@@ -745,11 +748,14 @@
     "StudentTCopula": [
       "mcrisk"
     ],
+    "Sum": [
+      "gaussian_process.kernels"
+    ],
     "TSNE": [
       "manifold"
     ],
     "TanimotoKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "TargetEncoder": [
       "preprocessing"
@@ -823,7 +829,7 @@
       "survx"
     ],
     "WhiteKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "Worker": [
       "cross_vendor"

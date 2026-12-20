@@ -38,7 +38,7 @@
           "doc": "A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed')."
         },
         {
-          "name": "optimizer", "type": "union", "default": null, "pack": {"word": 3},
+          "name": "optimizer", "type": "union", "default": "fmin_l_bfgs_b", "pack": {"word": 3},
           "forms": [
             {"accept": "none", "words": {"3": 0}},
             {"accept": "spelling",
@@ -50,7 +50,7 @@
           "note": "FILE FIX folded_spellings {none: 0}: 'none' in any case is None (its sixteen case spellings: a fold would also take 'FMIN_L_BFGS_B', which the door refuses, old door gp_regressor_native_door), 'fmin_l_bfgs_b' exactly. FILE FIX and_kernel_free: word 3 (optimize) is finally the finish's (gp_schema_finish: the optimizer AND the default kernel has a free hyperparameter; it has none, so 0).",
           "kind_texts": ["mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "mojolearn GaussianProcessRegressor: optimizer={repr} is not one of None and 'fmin_l_bfgs_b'", "", ""],
           "stage": "fit", "value": "str|None",
-          "doc": "None fits the kernel as passed; 'fmin_l_bfgs_b' maximizes the log marginal likelihood over the kernel's free hyperparameters."
+          "doc": "'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed."
         },
         {
           "name": "n_restarts_optimizer", "type": "number", "default": 0, "pack": {"word": 4},
@@ -98,7 +98,8 @@
           "name": "alpha", "type": "number", "default": 9.5367431640625e-07, "default_python": "2.0 ** -20", "pack": {"word": 1}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
-          "doc": "Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time."
+          "note": "w520-s2 (scikit-learn alignment): the default differs from scikit-learn's 1e-10 because the kernel matrix is factored in float32 (AGENTS.md 'Parameters are what people expect': the parameter keeps its name, the docstring states the difference).",
+          "doc": "Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. The default is 2**-20 (about 9.5e-7) where scikit-learn's is 1e-10: the kernel matrix is factored in float32, in which 1e-10 added to a diagonal near 1 is lost."
         }
       ],
       "methods": [
@@ -207,7 +208,7 @@
           "note": "FILE FIX refuse_unless_default not_none + folded_spellings {none: 0}: None and 'none' in any case (its sixteen case spellings) are accepted, every other value refused in the door's words (old door gp_classifier_native_door).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "None",
-          "doc": "Only None (or 'none') is accepted."
+          "doc": "Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree."
         },
         {
           "name": "n_restarts_optimizer", "type": "number", "truncate": true, "default": 0, "text_read": "int",
