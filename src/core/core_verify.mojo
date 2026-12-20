@@ -606,6 +606,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
             out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), verify_lane_expected(selected[i]),
                                    String("RuntimeError: ") + _WORDS + "its owner lane's run answered nothing for "
                                    + "this rider: " + out[p].text)
+        out[i].fit_of = selected[p]  # audit w520-v1a: the evidence cell names the owner whose run answered
     if trace:
         print("mojolearn verify trace: serial pass done", flush=True)
     if not tamper:
