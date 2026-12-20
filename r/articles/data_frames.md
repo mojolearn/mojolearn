@@ -24,7 +24,7 @@ says which device and numeric mode that is.
   logical columns are read as 1 (`TRUE`) and 0 (`FALSE`), as `as.matrix()` and `model.matrix()` read them.
 - A table with character or factor columns is passed to the core column by column, without making a matrix: number
   columns where they are, a factor by its codes and levels, a character column laid out once as text (`NA` is the
-  missing category). Gradient boosting (`gradient_boosting_classifier()`, `gradient_boosting_regressor()`) reads the
+  missing category). Gradient boosting (`gradient_boosting()`) reads the
   columns its `cat_features` names as categories, and the fitted model keeps those categories, so `predict()` takes
   the same kind of table. Every other estimator takes numbers only and refuses a text or factor column in the core's
   words; encode it as numbers first, for example with `stats::model.matrix()` or `recipes::step_dummy()`.
