@@ -27188,7 +27188,8 @@ each marker now live. Nothing here was deleted or rewritten.
   (top level, also laid out in `feature_selection`) now live only in `mojolearn.feature_selection`;
   `mojolearn.cross_val_score` (top level, also `model_selection`) only in `mojolearn.model_selection`;
   `model_selection.make_scorer`, `model_selection.get_scorer`, `model_selection.get_scorer_names` only in
-  `mojolearn.metrics` (scikit-learn's `sklearn.metrics`). Every language package follows (the C path strings become
+  `mojolearn.metrics` (scikit-learn's `sklearn.metrics`); `metrics.trustworthiness` only in `mojolearn.manifold`
+  (scikit-learn's `sklearn.manifold.trustworthiness`; make_scorer still takes it by name). Every language package follows (the C path strings become
   `feature_selection.f_classif`, `model_selection.cross_val_score`, `metrics.get_scorer`, ...).
 - Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; docs/plans/NO_DUPLICATES_2026-12-20.md T12,
   docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 2): one public name per operation, where a scikit-learn user

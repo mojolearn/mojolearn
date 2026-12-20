@@ -271,7 +271,7 @@
     {"function": "metrics.silhouette_score", "fixture": "the mean of the silhouette_samples case: (2 x 0.904761905 + 2 x 0.894736842) / 4",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "expect": [{"name": "score", "values": [0.899749373433584], "tolerance": 1e-5}]},
-    {"function": "metrics.trustworthiness", "fixture": "the definition: an embedding equal to X keeps every neighbourhood, trustworthiness 1",
+    {"function": "manifold.trustworthiness", "fixture": "the definition: an embedding equal to X keeps every neighbourhood, trustworthiness 1",
      "values": [{"key": "n_neighbors", "kind": "int", "integer": 1}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}],
      "expect": [{"name": "score", "values": [1.0], "tolerance": 1e-6}]},
