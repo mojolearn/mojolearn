@@ -187,7 +187,7 @@
       "kind": 1,
       "role": "clusterer",
       "doc": "Density-based clustering (DBSCAN).",
-      "signature": ["eps", "min_samples", "*", "metric", "algorithm", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device"],
+      "signature": ["eps", "*", "min_samples", "metric", "metric_params", "algorithm", "leaf_size", "p", "n_jobs", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device"],
       "words": 8,
       "fixed": {"0": 1.0},
       "params": [
@@ -208,44 +208,60 @@
           "doc": "Keep the core samples so `predict` can label new rows."
         },
         {
+          "name": "p",
+          "type": "number",
+          "default": null,
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'p' parameter of DBSCAN must be a float in the range [0.0, inf) or None. Got {repr} instead."},
+          "nan_refused": true,
+          "kind_texts": ["", "", "ValueError: The 'p' parameter of DBSCAN must be a float in the range [0.0, inf) or None. Got {repr} instead.", "ValueError: The 'p' parameter of DBSCAN must be a float in the range [0.0, inf) or None. Got {repr} instead.", ""],
+          "stage": "fit",
+          "value": "float|None",
+          "doc": "The power of the Minkowski metric, read with metric='minkowski' only: 1 is the manhattan distance, 2 or None (the default) the euclidean distance; another power is refused.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's DBSCAN p (sklearn/cluster/_dbscan.py); no word: metric's when rule writes the manhattan code for p=1 and its refuse_when refuses another power. Listed before metric, whose conditions read it"
+        },
+        {
           "name": "metric",
           "type": "enum",
           "fold": "lower",
           "text_of_any": true,
           "default": "euclidean",
           "pack": {"word": 3},
-          "spellings": {"euclidean": 0, "l2": 0, "manhattan": 1, "l1": 1, "cityblock": 1, "cosine": 2, "precomputed": 3},
-          "enum_text": "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+          "spellings": {"euclidean": 0, "l2": 0, "manhattan": 1, "l1": 1, "cityblock": 1, "cosine": 2, "precomputed": 3, "minkowski": 0},
+          "when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "p", "equals": 1}]}, "words": {"3": 1}}],
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "p", "none": false}, {"param": "p", "not_equals": 1}, {"param": "p", "not_equals": 2}]}, "text": "NotImplementedError: mojolearn DBSCAN: metric='minkowski' with p={param_repr:p} is not implemented; p=1 (the manhattan distance) and p=2 or None (the euclidean distance) are"}],
+          "enum_text": "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
           "kind_texts": [
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
             "",
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two"
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two"
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "The distance, by name; 'precomputed' takes X as a square distance matrix."
+          "doc": "The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused."
         },
         {
           "name": "algorithm",
           "type": "enum",
-          "default": "rbc",
+          "default": "auto",
           "pack": {"word": 4},
-          "spellings": {"brute": 0, "rbc": 1},
-          "enum_text": "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
-          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "not_codes": [0, 3]}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}],
-          "note": "FILE FIX pair_refused dbscan_method_accepts (Q7 settled by reading dbscan/dbscan_native_state.mojo:62-65: 'rbc' accepts metric codes 0 and 3, 'brute' every code).",
+          "spellings": {"brute": 0, "rbc": 1, "auto": 1, "kd_tree": 1, "ball_tree": 1},
+          "when": [{"if": {"all": [{"param": "@self", "in": ["auto", "kd_tree", "ball_tree"]}, {"param": "metric", "not_codes": [0, 3]}]}, "words": {"4": 0}},
+                   {"if": {"all": [{"param": "@self", "in": ["auto", "kd_tree", "ball_tree"]}, {"param": "metric", "in": ["minkowski"]}, {"param": "p", "equals": 1}]}, "words": {"4": 0}}],
+          "enum_text": "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']",
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "not_codes": [0, 3]}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}, {"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "in": ["minkowski"]}, {"param": "p", "equals": 1}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}],
+          "note": "FILE FIX pair_refused dbscan_method_accepts (Q7 settled by reading dbscan/dbscan_native_state.mojo:62-65: 'rbc' accepts metric codes 0 and 3, 'brute' every code). Lane w520-s3 (2026-12-20): scikit-learn's 'auto' default and its 'kd_tree' / 'ball_tree' spellings (sklearn/cluster/_dbscan.py), which only choose how scikit-learn finds the same exact neighbors, are resolved once at admission by the two when rules into word 4 (1 rbc, 0 brute); 'rbc' and 'brute' stay as the explicit choices.",
           "kind_texts": [
-            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
-            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
-            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']",
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']",
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']",
             "",
-            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring"
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']"
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "The eps-neighborhood search: 'rbc' (random ball cover) or 'brute'."
+          "doc": "The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only."
         },
         {
           "name": "eps",
@@ -298,6 +314,33 @@
           "stage": "fit_xy",
           "value": "int|None",
           "doc": "Memory budget of one neighborhood batch in megabytes; None lets the library choose."
+        },
+        {
+          "name": "metric_params",
+          "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn DBSCAN: metric_params is not taken; the metrics served take no keywords (give the Minkowski power as p)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Only None is taken: none of the metrics served has keywords (the Minkowski power is p)."
+        },
+        {
+          "name": "leaf_size",
+          "type": "ignored",
+          "default": 30,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; the search runs on every core of the device."
         },
         {
           "name": "numeric_mode",
