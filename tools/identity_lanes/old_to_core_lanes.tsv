@@ -1278,7 +1278,7 @@ _verify_api_estimators.py	mojolearn.GaussianMixture	fit_predict, score (X only)	
 _verify_api_estimators.py	mojolearn.GaussianMixture.aic	AIC	identity.api.GaussianMixture.aic	NEW	call lane
 _verify_api_estimators.py	mojolearn.GaussianMixture.bic	BIC	identity.api.GaussianMixture.bic	NEW	call lane
 _verify_api_estimators.py	mojolearn.GaussianNB	score, fit_transform (CONDITIONAL)	GaussianNB	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.GaussianNB.predict_joint_log_proba	joint log likelihood per class	identity.api.GaussianNB.predict_joint_log_proba	NEW	call lane
+_verify_api_estimators.py	mojolearn.GaussianNB.predict_joint_log_proba	joint log likelihood per class	identity.x-prep-gaussian-nb-methods.joint	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier	score	GaussianProcessClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier.latent_mean_and_variance	Laplace latent mean, variance	identity.gpc-methods.latent	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier.log_marginal_likelihood	LML of the fitted kernel	identity.gpc-methods.lml	EXISTING	call lane, no input
