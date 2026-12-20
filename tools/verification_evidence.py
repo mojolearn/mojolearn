@@ -12,7 +12,7 @@ column (cpu, nvidia, amd, apple) in the repo. git history is the history: no dat
                         column record JSON the recorder wrote (the reference tables admission builds from), per-chunk
                         record logs; kept for the records of that recorder still fetched
                verify   the old tools/ops/identity_record_job.sh (deleted; at 838ad63a2e; the core verify's column
-                        is tools/ops/core_verify_column.sh): the whole `verify --all` JSON report, the single-device
+                        is tools/ops/core_verify_column.sh): the whole `verify` JSON report, the single-device
                         verify commands' reports split out of it (extended/<profile>.json), what each side did per
                         lane (what-ran.json, with the "different paths, same bits" sample), the tamper-test summary
                proving  tools/ops/proving_job.sh: pass/fail/error counts and the failed test names per pytest step
@@ -225,9 +225,9 @@ def stage(results, out, column, part, commit=None, root=ROOT):
             for name, block in (report.get("extended") or {}).items():
                 _write_json(out / "extended" / (name + ".json"), block)
                 files.append("extended/%s.json" % name)
-            # what each side did per lane, counted by the runtime in the run (`verify --all` what_ran), whole, with
+            # what each side did per lane, counted by the runtime in the run (`verify` what_ran), whole, with
             # the run's "different paths, same bits" sample
-            saved = results / "verify-all.what-ran.json"   # `verify --all` saves it beside its JSON (_verify_paths)
+            saved = results / "verify-all.what-ran.json"   # `verify` saves it beside its JSON (_verify_paths)
             if saved.is_file():
                 keep_json(saved, "what-ran.json")
             else:
