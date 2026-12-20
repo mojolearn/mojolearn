@@ -16,15 +16,19 @@ its first predict, XG_RESIDENT_PREDICT per call) where the image holds one
 of a column-major X, as `GradientBoosting.predict` / `predict_proba`. No
 kernel is touched. Three kinds, one fitted form (the booster's model
 text):
-  0 `GradientBoostingClassifier` (binary Logloss; y int32 class codes 0 / 1
-    with `call.classes` 2; predict int32 codes and predict_proba float32
-    rows x 2 through the image's XG_BINARY transform of the margins, as the
-    adapter's `_binary_output`; decision float32 rows x 1, the raw margin;
+  0 `GradientBoostingClassifier` (scikit-learn's parameters, lane w520-s4:
+    Logloss for two classes, y int32 class codes 0 / 1, predict int32 codes
+    and predict_proba float32 rows x 2 through the image's XG_BINARY
+    transform of the margins, decision float32 rows x 1, the raw margin;
+    MultiClass on symmetric trees for more, `_sk_fit_config`: predict the
+    argmax of the softmax, predict_proba the softmax, decision the raw
+    scores with the pinned last class; staged_* and predict_log_proba
+    queries;
     score the unweighted accuracy, float32 count / rows as the adapter's
     metric; MEMBER_CAN_CLASSIFIER),
   1 `GradientBoosting` (the booster: its own predict returns raw scores),
-  2 `GradientBoostingRegressor` (RMSE; predict float32 rows x 1; no score:
-    the caller predicts and runs its own R^2),
+  2 `GradientBoostingRegressor` (scikit-learn's parameters: RMSE, MAE or
+    Quantile; predict float32 rows x 1; staged_predict; its own R^2 score),
   3 `ExperimentalTwoLevelFeatureFreq` (lane mf-meta5): its own fit, the
     estimator's two-level FeatureFreq RUN (`xg_feature_freq_fit`, the gbdt
     entry's `feature_freq_fit`, the body its door runs) after its data checks
