@@ -316,7 +316,7 @@ from x_decomp.mani_decomp_run import (
 )
 from x_decomp.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
-    dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
+    dl_dict_learning, dl_minibatch_fit_stats, dl_minibatch_partial, dl_minibatch_start, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
     dl_encode_budget, dl_needs_gram, dl_fit_components, dl_fit_split, dl_batch_plan, dl_minibatch_iters,
     dl_coder_check_width,
 )
@@ -544,6 +544,13 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # implicit's batch form (an array of ids): the answer's rows, `als_found` the width of each (rows x width,
     # row-major, exported at rank 2); -1 for one id's 1-D answer.
     var als_rows: Int
+    # THE MINI-BATCH STATISTICS (lane w520-s3, 2026-12-20): MiniBatchDictionaryLearning's inner statistics A
+    # (n_components_ x n_components_) and B (n_features_in_ x n_components_) and the atom resample count its last fit
+    # or partial_fit ended with (scikit-learn's `_A`, `_B`), which the next partial_fit continues from; empty and 0
+    # for every other kind and after an import (a partial_fit then starts them from zero on the loaded dictionary).
+    var mb_a: List[Float32]
+    var mb_b: List[Float32]
+    var mb_counter: Int
 
     def __init__(out self):
         self.words = List[Float64]()
@@ -563,6 +570,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.als_scores = List[Float32]()
         self.als_found = -1
         self.als_rows = -1
+        self.mb_a = List[Float32]()
+        self.mb_b = List[Float32]()
+        self.mb_counter = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -582,6 +592,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.als_scores = List[Float32]()
         self.als_found = -1
         self.als_rows = -1
+        self.mb_a = List[Float32]()
+        self.mb_b = List[Float32]()
+        self.mb_counter = 0
 
 
 # THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
@@ -589,12 +602,13 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # word). The pool route's call counted in flight (THE REFIT RELEASE) stays one step under the lookup's lock through
 # `hold` (`_lookup_pinned`); the store's other lock steps (`_release_or_owe`, `_publish_handle`, `_unpin`, the kept
 # pseudo-inverse, the manifold keeps) take the same word through `lock_word()`. FREE's device handles are freed from
-# the state the release returns, after the unlock (as before). V8 / 8: slot als_rows (the ALS batch answer's rows).
+# the state the release returns, after the unlock (as before). V9 / 9 (lane w520-s3): slot mb_a / mb_b / mb_counter
+# (MiniBatchDictionaryLearning's inner statistics for partial_fit). V8 / 8: slot als_rows (the ALS batch answer's rows).
 # V7 / 7: the slot moved (generation / live from the slot
 # to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV8", 8, "XDecomp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV9", 9, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1974,6 +1988,10 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
         var d = -1
         var code = -1
         var scalars = List[Float64]()
+        # MiniBatchDictionaryLearning's inner statistics and resample count, kept for partial_fit (lane w520-s3)
+        var stats_a = List[Float32]()
+        var stats_b = List[Float32]()
+        var stats_counter = 0
         if kind == XDECOMP_KIND_DL:
             var words = DictWords(nc, slot[].words[9], Int(slot[].words[10]), slot[].words[11], Int(slot[].words[12]),
                                   Int(slot[].words[13]), slot[].words[14] != 0.0, slot[].words[15] != 0.0,
@@ -1994,17 +2012,93 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
                                     Int(slot[].words[12] * Float64(per_pass)), Int(slot[].words[13]),
                                     Int(slot[].words[14]), Int(slot[].words[15]), slot[].words[16] != 0.0,
                                     slot[].words[17] != 0.0, slot[].words[18], slot[].words[19])
-            var fit = dl_minibatch_fit(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD,
-                                                              XDECOMP_MBDL_PARAM_COUNT, XDECOMP_MBDL_INIT_WORD), mb)
-            d = fit[0]
-            var steps = fit[1]
+            var fit = dl_minibatch_fit_stats(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD,
+                                                                    XDECOMP_MBDL_PARAM_COUNT, XDECOMP_MBDL_INIT_WORD),
+                                             mb, True)
+            d = fit.d
+            var steps = fit.steps
+            stats_a = _kit_take(kit, fit.a)
+            stats_b = _kit_take(kit, fit.b)
+            stats_counter = fit.counter
             if project:
                 var gram = Gram(-1)
                 code = dl_encode_run(kit, x, d, _encode(slot, m, nc), gram)
             scalars = _four(kit.nrows(d), m, dl_minibatch_iters(steps, per_pass), steps)
         _kit_keep(slot, kit, d, -1, scalars^)
+        slot[].mb_a = stats_a^
+        slot[].mb_b = stats_b^
+        slot[].mb_counter = stats_counter
         if project:
             _kit_out(call, kit, code, estimator)
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
+def _partial_mbdl(slot: _Slot, call: _Call) raises:
+    """`MiniBatchDictionaryLearning.partial_fit(X)` (lane w520-s3, 2026-12-20; scikit-learn's `partial_fit`): ONE
+    mini-batch step over the whole of X in order, at step n_steps_, from this state's dictionary and inner
+    statistics (x_decomp/dict_learning_run.mojo `dl_minibatch_partial`: the fit's step statements). An unfitted state
+    starts as a fit does (dict_init, else the SVD of X: `dl_minibatch_start`) with zero statistics and n_steps_ 0; a
+    fitted one continues from its fit's (or last partial_fit's) statistics, zero after an import. The state keeps
+    the new dictionary, statistics and resample count; n_steps_ grows by one, n_iter_ is the last fit's (0 before
+    one). X must have the fitted width. No X copy beyond the kit's; once per call."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    var held = _rows(call, estimator)
+    var n = held.n
+    var m = held.d
+    if slot[].fitted and m != slot[].features:
+        seq_rows_close(call, held)
+        raise Error("ValueError: X has " + String(m) + " features, but " + estimator + " is expecting "
+                    + String(slot[].features) + " features as input.")
+    var kit = _kit(call)
+    try:
+        var x = _kit_x(kit, held)
+        var mb = MiniBatchWords(n, Int(slot[].words[10]), False, 1, Int(slot[].words[13]), Int(slot[].words[14]),
+                                Int(slot[].words[15]), slot[].words[16] != 0.0, slot[].words[17] != 0.0,
+                                slot[].words[18], slot[].words[19])
+        var nc = 0
+        var d = -1
+        var a = -1
+        var b = -1
+        var steps = 0
+        var iters = 0
+        var counter = 0
+        if slot[].fitted:
+            nc = slot[].count
+            d = kit.borrow(_address(slot, 0), nc, m)
+            steps = Int(slot[].scalars[3])
+            iters = Int(slot[].scalars[2])
+            if len(slot[].mb_a) == nc * nc and len(slot[].mb_b) == m * nc:
+                a = kit.borrow(Int(slot[].mb_a.unsafe_ptr()), nc, nc)
+                b = kit.borrow(Int(slot[].mb_b.unsafe_ptr()), m, nc)
+                counter = slot[].mb_counter
+            else:
+                a = kit.zeros(nc, nc)
+                b = kit.zeros(m, nc)
+        else:
+            nc = dl_fit_components(m, _count_given(slot[].words[8]),
+                                   Int(slot[].words[8]) if _count_given(slot[].words[8]) else 0)
+            d = dl_minibatch_start(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD, XDECOMP_MBDL_PARAM_COUNT,
+                                                          XDECOMP_MBDL_INIT_WORD))
+            a = kit.zeros(nc, nc)
+            b = kit.zeros(m, nc)
+        var fit = dl_minibatch_partial(kit, x, d, a, b, counter, steps, mb)
+        var stats_a = _kit_take(kit, fit.a)
+        var stats_b = _kit_take(kit, fit.b)
+        # The new dictionary replaces the old: its device copies go first (as a fit's `_fit_kit_begin`), after the
+        # step read the old words (the kit copied them to its own host stores).
+        _release(slot)
+        slot[].clear()
+        _kit_keep(slot, kit, fit.d, -1, _four(nc, m, iters, steps + 1))
+        slot[].mb_a = stats_a^
+        slot[].mb_b = stats_b^
+        slot[].mb_counter = fit.counter
     finally:
         kit.close()
         seq_rows_close(call, held)
@@ -4824,6 +4918,8 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
         _partial_ipca(slot, call)
+    elif kind == XDECOMP_KIND_MBDL and operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_mbdl(slot, call)  # lane w520-s3: scikit-learn's MiniBatchDictionaryLearning.partial_fit
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
         if (operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & MEMBER_FAMILY_QUERY) != 0

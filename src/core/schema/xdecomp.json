@@ -648,6 +648,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "doc": "Update the dictionary with one mini-batch step over the rows of X, in order, as scikit-learn's partial_fit does: the first call starts the dictionary as fit does; each call continues from the inner statistics the last fit or partial_fit left, and n_steps_ grows by one. X has the fitted number of features. Returns self.", "note": "lane w520-s3 (2026-12-20): scikit-learn's MiniBatchDictionaryLearning.partial_fit; decomposition/xdecomp_member.mojo _partial_mbdl over x_decomp/dict_learning_run.mojo dl_minibatch_partial (XD_DICT_MB_PARTIAL: the fit's step statements, x_decomp/dictl.mojo minibatch_step and dictl_dev.mojo _mb_step)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
