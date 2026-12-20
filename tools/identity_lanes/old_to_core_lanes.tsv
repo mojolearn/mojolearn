@@ -1345,7 +1345,7 @@ _verify_api_estimators.py	mojolearn.MultiLabelBinarizer	fit_transform on label t
 _verify_api_estimators.py	mojolearn.MultiOutputClassifier	score (y two columns; fit_transform/transform ABSENT)	MultiOutputClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.MultiOutputRegressor	score (y two columns; fit_transform/predict_proba/transform ABSENT)	MultiOutputRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.MultinomialNB	score, fit_transform (CONDITIONAL)	MultinomialNB	EXISTING	counts fixture
-_verify_api_estimators.py	mojolearn.MultinomialNB.predict_joint_log_proba	joint log likelihood per class	identity.api.MultinomialNB.predict_joint_log_proba	NEW	call lane
+_verify_api_estimators.py	mojolearn.MultinomialNB.predict_joint_log_proba	joint log likelihood per class	identity.x-prep-multinomial-nb-methods.joint	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.NearestCentroid	score	NearestCentroid	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.NearestNeighbors	__getstate__, kneighbors with algorithm='rbc' on two columns	identity.api.NearestNeighbors.rbc	NEW	the existing lane runs brute force; the old factory forced the random ball cover (counters: PROPERTY row)
 _verify_api_estimators.py	mojolearn.Normalizer	fit_transform	Normalizer	EXISTING	stateless transform
