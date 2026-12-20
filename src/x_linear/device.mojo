@@ -66,8 +66,8 @@ from x_linear.sgd import (
 from x_linear.sgd import sgd_mb_on, mb_sub_size, mb_dblk, mb_row, mb_row_dot, mb_rowsq, mb_block_dot, MB_DBLK, LR_PA1, LR_PA2, mb_part, mb_step, mb_bias_step, mb_subs, mb_eta, mb_optimal_init, mb_penalty, LR_OPTIMAL, LR_ADAPTIVE, P_L2, P_L1
 from x_linear.bayes import bayes_wy_part, bayes_wx_part, bayes_wgram_part, bayes_wxty_part, bayes_wvar_part, bayes_coef_one
 from x_linear.bayes import bayes_coef, bayes_step, bayes_finish, _sse_part, bayes_eig_place, bayes_eig_prep, bayes_yvar_part, GRAM_SSE_TRUST, BAYES_EIGH_REFUSAL
-from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_row
-from x_linear.bayes_words import bayes_out_words
+from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_row, bayes_score_final
+from x_linear.bayes_words import bayes_out_words, BAYES_FP_WORDS
 from x_decomp.eigh_ops import eigh_op_dense
 from core.step_gate import step_gate_open_word
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
@@ -696,6 +696,25 @@ def _bayes_step_guard_body(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: 
                 trusted = Float32(1)
         st(state, 6, trusted)
         st(state, 7, s)
+
+def bayes_score_open_kernel(state: FP):
+    """compute_score's final residual pass (lane w520-s1a): reopens the stop word (state[5]) that gates
+    `bayes_resid_kernel` / `bayes_part_kernel`, after the loop; nothing after reads it."""
+    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
+        st(state, 5, Float32(0))
+
+
+def bayes_score_final_kernel(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: FP, state: FP, iters: Int32,
+                             wf: IP, woff: Int32, nonce: Int32):
+    """One thread: the final coefficients' sse (the nb partials folded blocks ascending, the step kernels' fold) and
+    compute_score's last entry (x_linear/bayes.mojo `bayes_score_final`, the host's statements)."""
+    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
+        var sse = fold_parts(parts, 0, Int(nb))
+        # iters < 0: the count the device-side batches kept in state[8] (`c1_bayes_finish_kernel`'s)
+        var count = Int(iters) if iters >= 0 else Int(ld(state, 8))
+        bayes_score_final(fw, res, Int(d), fp, ld(state, 1), ld(state, 0), sse, ld(state, 3), count)
+    witness_end(wf, woff, nonce)
+
 
 def bayes_finish_kernel(fw: FP, res: FP, d: Int32, fi: Int32, state: FP, iters: Int32, wf: IP, woff: Int32, nonce: Int32):
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
@@ -5545,7 +5564,13 @@ def fit_device(
         raise Error("x_linear: no device route for fit " + String(algo) + " at this shape")
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
-    var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(fp), 1))
+    # BayesianRidge's compute_score flag word (x_linear/bayes_words.mojo BAYES_FP_WORDS, lane w520-s1a): a shorter
+    # request (the checks' callers) is padded with 0 so the step kernels' fp[7] read stays in the buffer; once per fit
+    var hfp = fp.copy()
+    if algo == ALGO_BAYES:
+        while len(hfp) < BAYES_FP_WORDS:  # small-loop(at most the one flag word)
+            hfp.append(Float32(0))
+    var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
     var dfw = ctx.enqueue_create_buffer[DType.float32](max(n_fw, 1))
     var diw = ctx.enqueue_create_buffer[DType.int32](max(n_iw, 1))
@@ -5611,7 +5636,6 @@ def fit_device(
                 hip[4] = Int32(1)
     var dip = ctx.enqueue_create_buffer[DType.int32](max(len(hip), 1))
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
-    var hfp = fp.copy()
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
@@ -6075,6 +6099,43 @@ def fit_device(
                 if hst[5] != Float32(0):
                     iters = Int(hst[8])
                     break
+        if len(hfp) > BAYES_FP_WORDS - 1 and hfp[BAYES_FP_WORDS - 1] != Float32(0):
+            # compute_score's final entry (lane w520-s1a; the host's `bayes_ridge_fit` tail): the stop word reopened,
+            # one residual pass of the final coefficients, then the score on one thread; only when asked
+            ctx.enqueue_function[bayes_score_open_kernel](dstate.unsafe_ptr(), grid_dim=1, block_dim=1)
+            var tr = 0
+            while True:
+                var nonce = wit2.begin()
+                ctx.enqueue_function[bayes_resid_kernel](
+                    dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), dfw.unsafe_ptr(), dout.unsafe_ptr(),
+                    dstate.unsafe_ptr(), drows.unsafe_ptr(), wit2.p(), Int32(0), nonce,
+                    grid_dim=_xg_blocks(n), block_dim=XG_TPB,
+                )
+                if c1parts:
+                    ctx.enqueue_function[c1_sq_parts_kernel](
+                        drows.unsafe_ptr(), Int32(n), dstate.unsafe_ptr(), Int32(-1), Int32(0), Int32(0),
+                        dparts.unsafe_ptr(), wit2.p(), Int32(_xg_blocks(n)), nonce,
+                        grid_dim=fold_blocks(n), block_dim=C1_TPB,
+                    )
+                else:
+                    ctx.enqueue_function[bayes_part_kernel](
+                        drows.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(sw), dparts.unsafe_ptr(),
+                        dstate.unsafe_ptr(), wit2.p(), Int32(_xg_blocks(n)), nonce,
+                        grid_dim=_xg_blocks(fold_blocks(n)), block_dim=XG_TPB,
+                    )
+                if wit2.ok(ctx, _xg_blocks(n) + pblocks, "Bayes final residuals"):
+                    break
+                tr += 1
+                if tr >= WITNESS_TRIES:
+                    wit2.fail()
+            var nsc = wit2.begin()
+            ctx.enqueue_function[bayes_score_final_kernel](
+                dfw.unsafe_ptr(), dout.unsafe_ptr(), dfp.unsafe_ptr(), Int32(d), Int32(ynb), dparts.unsafe_ptr(),
+                dstate.unsafe_ptr(), Int32(-1 if dev_iters else iters), wit2.p(), Int32(0), nsc,
+                grid_dim=1, block_dim=1,
+            )
+            if not wit2.ok(ctx, 1, "Bayes final score"):
+                wit2.fail()
         var nf = wit2.begin()
         if dev_iters:
             ctx.enqueue_function[c1_bayes_finish_kernel](

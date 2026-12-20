@@ -205,6 +205,7 @@ from model_selection.msel_split_spec_run import (
 )
 from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from x_linear.bayes_words import bayes_out_words, bayes_v_at, bayes_offset_at, ard_out_words, ard_dk_at, ard_offset_at, ard_sigma_at
+from x_linear.bayes_words import bayes_score_at, ard_score_at
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -275,9 +276,9 @@ def xl_member_param_count(kind: Int) -> Int:
     if kind == XL_MEMBER_HUBER:
         return 6
     if kind == XL_MEMBER_BAYES:
-        return 10
+        return 11  # [10] compute_score (lane w520-s1a)
     if kind == XL_MEMBER_ARD:
-        return 9
+        return 10  # [9] compute_score (lane w520-s1a)
     if kind == XL_MEMBER_LARS:
         return 4
     if kind == XL_MEMBER_LASSO_LARS:
@@ -1305,16 +1306,19 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
     var n_iw = 1
     if kind == XL_MEMBER_BAYES:
         ip = [Int(p[2]), intercept, has_sw]
-        fp = [p[3], p[4], p[5], p[6], p[7], p[8], p[9]]
-        n_out = bayes_out_words(d)
+        # fp[7]: compute_score (x_linear/bayes_words.mojo BAYES_FP_WORDS, lane w520-s1a); its scores (max_iter + 1)
+        # after the posterior words, only when asked
+        fp = [p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10]]
+        n_out = bayes_out_words(d) + ((Int(p[2]) + 1) if p[10] != 0.0 else 0)
         n_fw = 3 * d * d + 5 * d + n
     elif kind == XL_MEMBER_ARD:
         if n < 2:
             raise Error("mojolearn ARDRegression: at least 2 samples are required")
         algo = ALGO_ARD
         ip = [Int(p[2]), intercept]
-        fp = [p[3], p[4], p[5], p[6], p[7], p[8]]
-        n_out = ard_out_words(d)
+        # fp[6]: compute_score (ARD_FP_WORDS, lane w520-s1a); its scores (max_iter) after the posterior words
+        fp = [p[3], p[4], p[5], p[6], p[7], p[8], p[9]]
+        n_out = ard_out_words(d) + (Int(p[2]) if p[9] != 0.0 else 0)
         n_fw = 3 * d * d + 4 * d + n
         n_iw = 2 * d
     elif kind == XL_MEMBER_QUANTILE:
@@ -1359,12 +1363,18 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
             unsafe_memcpy(dest=slot[].factor.unsafe_ptr(), src=result.unsafe_ptr() + bayes_v_at(d), count=d * d + d)
         _keep_posterior(slot, result, 0, 0, bayes_offset_at(d), d)
         slot[].dk = d
+        if p[10] != 0.0:
+            # scores_ (compute_score; lane w520-s1a): n_iter_ + 1 words after the posterior, into `path`
+            _keep_scores(slot, result, bayes_score_at(d), Int(result[d + 3]) + 1, n_out)
     elif kind == XL_MEMBER_ARD:
         # [coef | intercept | alpha_ | lambda_ (d) | n_iter | dk | X_offset_ | sigma_ dk x dk]
         slot[].scalars = [Float64(result[d]), Float64(result[d + 1]), Float64(Int(result[2 * d + 2]))]
         slot[].record = List[Float32](length=d, fill=0.0)
         unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + d + 2, count=d)
         _keep_posterior(slot, result, ard_sigma_at(d), Int(result[ard_dk_at(d)]), ard_offset_at(d), d)
+        if p[9] != 0.0:
+            # scores_ (compute_score; lane w520-s1a): n_iter_ words after the posterior, into `path`
+            _keep_scores(slot, result, ard_score_at(d), Int(result[2 * d + 2]), n_out)
     elif kind == XL_MEMBER_QUANTILE:
         # [coef | intercept | n_iter]
         slot[].scalars = [Float64(result[d]), Float64(Int(result[d + 1]))]
@@ -1388,6 +1398,15 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
                 slot[].path[j * steps + s] = result[base + 1 + cap + s * d + j]
     slot[].trained = True
     slot[].fitted = True
+
+
+def _keep_scores(slot: _SlotP, result: List[Float32], at: Int, count: Int, n_out: Int):
+    """BayesianRidge / ARDRegression scores_ (compute_score; lane w520-s1a): `count` result words from `at` into the
+    state's `path` (unused by these kinds otherwise), the export block XL_MEMBER_BLOCK_SCORES. Once per fit."""
+    var kept = min(max(count, 0), max(n_out - at, 0))
+    slot[].path = List[Float32](length=kept, fill=0.0)
+    if kept > 0:
+        unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + at, count=kept)
 
 
 def _keep_posterior(slot: _SlotP, result: List[Float32], sigma_at: Int, dk: Int, offset_at: Int, d: Int):
@@ -1609,6 +1628,8 @@ def _held_blocks(slot: _SlotP) -> List[Int]:
     if _has_posterior(slot):
         names.append(XL_MEMBER_BLOCK_X_OFFSET)
         names.append(XL_MEMBER_BLOCK_SIGMA if _kind(slot) == XL_MEMBER_ARD else XL_MEMBER_BLOCK_FACTOR)
+    if _posterior_kind(kind) and len(slot[].path) > 0:
+        names.append(XL_MEMBER_BLOCK_SCORES)  # compute_score's scores_ (lane w520-s1a), a training record
     return names^
 
 
@@ -1654,6 +1675,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
                 xl_bayes_sigma_run(v, v + 4 * d * d, d, slot[].scalars[1], slot[].scalars[2],
                     Int(slot[].bayes_sigma.unsafe_ptr()))
             call[].dst = MemberMatrix(Int(slot[].bayes_sigma.unsafe_ptr()), d, d)
+        call[].block = block
+        call[].out_cols = count
+        return
+    if (block == XL_MEMBER_BLOCK_SCORES and _posterior_kind(_kind(slot))
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        # BayesianRidge / ARDRegression scores_ (lane w520-s1a): the compute_score values, empty without it (scikit-
+        # learn's empty list); a view of the state's `path`, by name
+        call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), 1, len(slot[].path))
         call[].block = block
         call[].out_cols = count
         return
@@ -1707,6 +1736,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].sigma.unsafe_ptr()), slot[].dk, slot[].dk)
     elif block == XL_MEMBER_BLOCK_FACTOR:
         call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()), slot[].features + 1, slot[].features)
+    elif block == XL_MEMBER_BLOCK_SCORES and _posterior_kind(_kind(slot)):
+        call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), 1, len(slot[].path))  # scores_ (lane w520-s1a)
     else:
         raise Error("member ABI: this " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
@@ -1730,6 +1761,8 @@ def _training_record_block(slot: _SlotP, block: Int) -> Bool:
         return _enetcv(kind) or _lars(kind)
     if block == XL_MEMBER_BLOCK_COEF_PATH:
         return _lars(kind)  # lane w520-s1a
+    if block == XL_MEMBER_BLOCK_SCORES:
+        return _posterior_kind(kind)  # BayesianRidge / ARDRegression scores_ (lane w520-s1a)
     return False
 
 
@@ -1777,8 +1810,9 @@ def _import_training_record(slot: _SlotP, call: _CallP) raises:
     var values = List[Float32](length=count, fill=0.0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
-    if block == XL_MEMBER_BLOCK_COEF_PATH:
-        slot[].path = values^  # Lars / LassoLars coef_path_, features x steps (lane w520-s1a)
+    if block == XL_MEMBER_BLOCK_COEF_PATH or block == XL_MEMBER_BLOCK_SCORES:
+        # Lars / LassoLars coef_path_ (features x steps), BayesianRidge / ARDRegression scores_ (lane w520-s1a)
+        slot[].path = values^
         return
     if block == XL_MEMBER_BLOCK_MSE_PATH:
         slot[].path = values^

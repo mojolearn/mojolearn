@@ -21,7 +21,7 @@ from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.sgd import SGD_IP_WORDS
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
 from x_linear.bayes import BAYES_EIGH_REFUSAL, bayes_posterior_cell, ard_posterior_cell, ard_kept_count, ard_std_row, bayes_factor_std_row
-from x_linear.bayes_words import bayes_out_words, ard_out_words
+from x_linear.bayes_words import bayes_out_words, ard_out_words, BAYES_FP_WORDS, ARD_FP_WORDS
 from x_linear.glm_ydom import XLIN_GLM_DEV_YDOM, GLM_YDOM_REFUSED, glm_ydom_host
 from x_linear.logcv import logcv_fold_ids, lcv_caller_folds
 from x_linear.isotonic_host import isotonic_fit_host
@@ -97,6 +97,11 @@ def x_linear_fit_host(
         # asks for no path; once per fit
         while len(ipl) < 5:  # small-loop(at most the one capacity word)
             ipl.append(Int32(0))
+    if a == ALGO_BAYES or a == ALGO_ARD:
+        # the compute_score flag word (x_linear/bayes_words.mojo, lane w520-s1a): a shorter request scores nothing
+        var words = BAYES_FP_WORDS if a == ALGO_BAYES else ARD_FP_WORDS
+        while len(fpl) < words:  # small-loop(at most the one flag word)
+            fpl.append(Float32(0))
     comptime if ENETCV_FOLD_BLOCKS:
         if a == 9 and n_ip >= 4:
             n_fw += fb_host_words(d, Int(ipl[3]))
