@@ -1259,7 +1259,7 @@ _verify_api_estimators.py	mojolearn.DictionaryLearning	inverse_transform (protoc
 _verify_api_estimators.py	mojolearn.ElasticNet	score	ElasticNet	EXISTING	fitted state; also the estimator-regularization fault arm's endpoint (faults rows)
 _verify_api_estimators.py	mojolearn.ElasticNetCV	score	ElasticNetCV	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.EllipticEnvelope	fit_predict, fit_transform (CONDITIONAL), score vs labels*2-1	EllipticEnvelope	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.EllipticEnvelope.get_precision	precision matrix	identity.api.EllipticEnvelope.get_precision	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.EllipticEnvelope.get_precision	precision matrix	identity.m-robust-cov-methods.ee_precision	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.EllipticEnvelope.score_samples	negative Mahalanobis distances	identity.m-robust-cov-methods.ee_score_samples	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.ExperimentalTwoLevelFeatureFreq	__getstate__ (X*8 mod 3 categories; sources [0,1])	ExperimentalTwoLevelFeatureFreq	EXISTING	conformance_construct sources [0,1]; fitted state. apply/predict_with_leaves/score/staged_predict are ABSENT rows; predict_classes/predict_proba refusal is a PROPERTY row
 _verify_api_estimators.py	mojolearn.ExperimentalTwoLevelFeatureFreq.get_leaf_values	leaf values	identity.m-gbdt-readbacks.featurefreq_leaf_values	EXISTING	call lane, no input
