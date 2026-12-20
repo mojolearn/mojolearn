@@ -3,7 +3,7 @@
 """A forest member flag another family sets on a forest FIT (lane untangle2-meta, 2026-12-09: SPLIT out of
 ensemble/forest_member_run.mojo with its statements unchanged; that module imports it back). The Parallel family's
 tree-ID shards (parallel/parallel_fn_entry.mojo) set it on the forest member's call, so they name this word, not the
-forest member's run. Words only: no import, no state."""
+forest member's run. Words only: no import, no state (one function, `fm_saved_words`, moved here by lane w520-s4a)."""
 
 #: THE TREE START (lane typed-core-L3, wave 4h): a FIT whose `call.flags` has `FM_FLAG_TREE_START` is a tree-ID
 #: shard (`_fit_with_tree_start`): `call.value` holds the first global tree ID, an integer, passed to the image
@@ -35,3 +35,33 @@ comptime FM_BLOCK_TREE_IMPORTANCES = 89
 #: TreeExplainer made without background data (shap's path-dependent covers: xtrees/explain_member.mojo), by a
 #: Bagging's tree slices and by an AdaBoost round's import.
 comptime FM_BLOCK_NODE_COUNTS = 92
+
+
+# (lane w520-s4a) moved here unchanged from ensemble/forest_member_run.mojo (which imports it back), so the GBDT
+# member's estimators_ (gbdt/gbdt_member.mojo) builds its decision-tree states with this one body without importing
+# the forest member. The capacity hint is FM_HEAD (13, core/member_admit_words.mojo) + 3 slots x 3 words.
+def fm_saved_words(kind_word: Float64, et: Bool, groves: Bool) -> List[Float64]:
+    """MEMBER_OP_NEW words of a state that only IMPORTS a saved forest and predicts (a state reads its parameter
+    slots only at FIT): `kind_word` (0 / 1 a classifier / regressor), the layout, unread
+    fit settings, the identical tier (word 8 = 0; a fast caller sets it), the engine (word 9), no importance or
+    out-of-bag fit, three empty parameter slots. Lane M-TREES, pass 3: THE ONE BODY of the Python door's
+    bindings/forest_member_common_boundary_door.mojo `forest_member_saved_words` (word for word), in core so the C
+    library's import constructors (<Class>.from_arrays, a loaded forest archive: lane S1's
+    `mojolearn_model_load`) build the same state; the door switches to this function in the Python pass. Once per
+    import."""
+    var slots = 3
+    var words = List[Float64](capacity=13 + 3 * slots)
+    words.append(kind_word)
+    words.append(1.0 if et else 0.0)
+    words.append(-1.0)
+    for _ in range(6):  # small-loop(words 3 .. 8: the unread fit settings and the identical tier)
+        words.append(0.0)
+    words.append(1.0 if groves else 0.0)
+    words.append(0.0)  # word 10 (FM_WORD_IMPORTANCES)
+    words.append(0.0)  # word 11 (FM_WORD_OOB)
+    words.append(Float64(slots))  # word 12 (FM_WORD_SLOTS)
+    for _ in range(slots):  # small-loop(slots): the three unread parameter slots
+        words.append(0.0)
+        words.append(0.0)
+        words.append(1.0)
+    return words^

@@ -231,7 +231,7 @@ comptime FM_OPTION_CLASS_WEIGHT = 1
 comptime FM_OPTION_CW_TABLE = 2
 comptime FM_WORD_OOB = 11
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
-from ensemble.forest_member_flags import FM_WORD_SLOTS
+from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only
@@ -2559,31 +2559,7 @@ def _tree_shape_query(call: MutPointer[MemberCall, MutUntrackedOrigin], estimato
     tree_shape(_I32P(unsafe_from_address=call[].y.data + 4 * lo), hi - lo, _I32P(unsafe_from_address=call[].dst.data))
 
 
-def fm_saved_words(kind_word: Float64, et: Bool, groves: Bool) -> List[Float64]:
-    """MEMBER_OP_NEW words of a state that only IMPORTS a saved forest and predicts (a state reads its parameter
-    slots only at FIT): `kind_word` (0 / 1 a classifier / regressor), the layout, unread
-    fit settings, the identical tier (word 8 = 0; a fast caller sets it), the engine (word 9), no importance or
-    out-of-bag fit, three empty parameter slots. Lane M-TREES, pass 3: THE ONE BODY of the Python door's
-    bindings/forest_member_common_boundary_door.mojo `forest_member_saved_words` (word for word), in core so the C
-    library's import constructors (<Class>.from_arrays, a loaded forest archive: lane S1's
-    `mojolearn_model_load`) build the same state; the door switches to this function in the Python pass. Once per
-    import."""
-    var slots = 3
-    var words = List[Float64](capacity=FM_HEAD + 3 * slots)
-    words.append(kind_word)
-    words.append(1.0 if et else 0.0)
-    words.append(-1.0)
-    for _ in range(6):  # small-loop(words 3 .. 8: the unread fit settings and the identical tier)
-        words.append(0.0)
-    words.append(1.0 if groves else 0.0)
-    words.append(0.0)  # word 10 (FM_WORD_IMPORTANCES)
-    words.append(0.0)  # word 11 (FM_WORD_OOB)
-    words.append(Float64(slots))  # word 12 (FM_WORD_SLOTS)
-    for _ in range(slots):  # small-loop(slots): the three unread parameter slots
-        words.append(0.0)
-        words.append(0.0)
-        words.append(1.0)
-    return words^
+# (lane w520-s4a) fm_saved_words moved to ensemble/forest_member_flags.mojo (imported above), unchanged.
 
 
 def _glue(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> EntryRef:
