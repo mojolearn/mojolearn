@@ -44,12 +44,14 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
   addresses (RS_FN_ADDRESSES):
     0 bootstrap's / resample's array list table (above), or x (float32: permutation_test), 1 y (float32, 0: None),
     2 lower, 3 upper (float64 lists), 4 .. 10 outputs 0 .. 6 (per function, below), 11 the column's resample table
-    (`NativeDescriptorCall`), 12 the statistic's text (its UTF-8 bytes when given as a str; length in ints 28)
+    (`NativeDescriptorCall`), 12 the statistic's text (its UTF-8 bytes when given as a str; length in ints 28),
+    13 `devices` (float64 words; their count in ints 29; 0 None: lane w520-d2, `_devices_enter`)
   ints (RS_FN_INTS):
     0 1 data / x rows, cols; 2 3 y rows, cols; 4 statistic / integrand code; 5 n_resamples / n_samples (mc);
     6 random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type (0 independent,
     1 samples); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE); 16 replace;
-    17 .. 23 the capacities of outputs 0 .. 6; 24 the constant 2; 25 26 27 reserved; 28 the statistic text's length
+    17 .. 23 the capacities of outputs 0 .. 6; 24 the constant 2; 25 26 27 reserved; 28 the statistic text's length;
+    29 the count of `devices` (0: None)
   floats (RS_FN_FLOATS): 0 confidence_level, 1 q_or_prop
   outputs: bootstrap point_estimate, distribution (float32, n_resamples), sorted_distribution, standard_error,
   confidence_interval (low, high), order_low, order_high; permutation_test statistic, null_distribution (float32),
@@ -74,6 +76,12 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
 # lane caps2-core: a TEXT array of resample's list, gathered as values of their own widths
 from core.text_values import text_value_starts, text_gather
+# lane w520-d2 (NO_DUPLICATES P2): `devices=` of the three replicate functions
+from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
+from core.device_route import VENDOR_METAL
+from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_one_gpu_admits
+from parallel.parallel_classical_plan import pc_devices_admit
 
 comptime RS_FN_ABI = "mojolearn.resample.functions.v1"
 comptime RS_FN_BOOTSTRAP = 0
@@ -82,9 +90,14 @@ comptime RS_FN_MONTE_CARLO = 2
 comptime RS_FN_INDICES = 3
 comptime RS_FN_RESAMPLE = 4
 comptime RS_FN_OPERATION_COUNT = 5
-comptime RS_FN_ADDRESSES = 13
-comptime RS_FN_INTS = 29
+comptime RS_FN_ADDRESSES = 14
+comptime RS_FN_INTS = 30
 comptime RS_FN_FLOATS = 2
+#: lane w520-d2 (NO_DUPLICATES P2): `devices` of bootstrap, permutation_test and monte_carlo_integrate (was the
+#: functions parallel_classical.bootstrap / permutation_test / monte_carlo_integrate): its float64 words at address 13,
+#: their count at int 29 (0: None, one device as before)
+comptime _A_DEVICES = 13
+comptime _I_DEVICES = 29
 #: n_samples None (the schema's "none"; the reader refuses no int, so a caller's own -2**63 reads as None: a doubt)
 comptime RS_FN_NONE = -9223372036854775808
 
@@ -507,6 +520,34 @@ def _resample(a: WP, q: WP) raises:
     drawn[] = Int64(count)
 
 
+def _devices_enter(words: Int, count: Int) raises -> Bool:
+    """`devices=` (lane w520-d2, NO_DUPLICATES P2; was parallel_classical.bootstrap, permutation_test and
+    monte_carlo_integrate, the deleted parallel/parallel_classical_fn_entry.mojo `parallel_resample_fn_entry_v1`, which
+    ran this entry under the plan): the device list bound to the calling thread (core/device_plan.mojo, the cooperative
+    families) around the run, so the device kernels spread the replicates over the devices (resample/multi_gpu.mojo:
+    the same counter-based stream and fold order, the one-device bits); True when bound. None (no words): one device,
+    as before. The CPU library: `devices` does not apply (its host route already splits the replicates over the cores
+    with the same bits), nothing is read. Once per call: k words, one bind."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = words
+        _ = count
+        return False
+    else:
+        if words == 0 or count <= 0:
+            return False
+        var given = List[Float64](capacity=count)
+        var src = FP(unsafe_from_address=words)
+        for k in range(count):  # small-loop(the selected device indices, once per call)
+            given.append(src[k])
+        var devices = pc_devices_admit(given)
+        comptime if MEMBER_ROUTE_VENDOR == VENDOR_METAL:
+            # (0,), or device 0 once per rank on the thread of the verify's multi-driver check
+            if not plan_one_gpu_admits(devices):
+                raise Error(PLAN_VENDOR_REFUSAL)
+        device_plan_enter(devices, DEVICE_PLAN_WORKER)
+        return True
+
+
 def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                          ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -520,16 +561,21 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = FP(unsafe_from_address=ff)
         if not a[_A_TABLE]:
             raise Error("RuntimeError: resample function entry: the request layout differs")
-        if operation == RS_FN_BOOTSTRAP:
-            _bootstrap(a, q, f)
-        elif operation == RS_FN_PERMUTATION:
-            _permutation(a, q)
-        elif operation == RS_FN_MONTE_CARLO:
-            _monte_carlo(a, q)
-        elif operation == RS_FN_INDICES:
-            _indices(a, q)
-        else:
-            _resample(a, q)
+        var bound = _devices_enter(a[_A_DEVICES], q[_I_DEVICES])
+        try:
+            if operation == RS_FN_BOOTSTRAP:
+                _bootstrap(a, q, f)
+            elif operation == RS_FN_PERMUTATION:
+                _permutation(a, q)
+            elif operation == RS_FN_MONTE_CARLO:
+                _monte_carlo(a, q)
+            elif operation == RS_FN_INDICES:
+                _indices(a, q)
+            else:
+                _resample(a, q)
+        finally:
+            if bound:
+                device_plan_exit()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:
