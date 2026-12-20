@@ -248,7 +248,8 @@ def _generated():
         conformance, function_conformance = table.load_conformance()
         manifest = json.loads(table.MANIFEST.read_text())
         references = table.load_references()[0]
-        files, lanes, _rows, units = table.table_text(conformance, function_conformance, manifest, references)
+        internal = json.loads(table.INTERNAL.read_text()).get("estimators") or ()  # audit w513a: as main reads it
+        files, lanes, _rows, units = table.table_text(conformance, function_conformance, manifest, references, internal)
         _LANES.extend(lanes)
         _UNITS.extend(units)
         _GENERATED.update({str(p.relative_to(ROOT)): t for p, t in files.items()})
