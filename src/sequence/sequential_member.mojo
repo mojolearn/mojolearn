@@ -94,6 +94,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU
+from core.device_plan import device_plan_logical
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 from core.member_state_entry import member_state_find
 from core.member_schema_types import (
@@ -1279,10 +1280,13 @@ def _plan_words_read(call: _CallP, at_devices: Int, at_shards: Int, at_every: In
     else:
         raise Error("TypeError: devices require an exact tuple or list of native integers")
     if len(out.devices) > 0:
+        # a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE
+        # MULTI-DRIVER CHECK'S LOGICAL RANKS), as at the distributed program's own doors
+        var logical = len(out.devices) > 1 and device_plan_logical() > 0
         for k in range(len(out.devices)):  # small-loop(the named devices): distinct ownership
             if out.devices[k] < 0:
                 raise Error("ValueError: distributed program: negative physical device ID")
-            for i in range(k):  # small-loop(preceding devices): reject aliasing
+            for i in range(0 if logical else k):  # small-loop(preceding devices): reject aliasing
                 if out.devices[i] == out.devices[k]:
                     raise Error("ValueError: distributed program: duplicate physical device ID")
         if not seq_value_none(call, at_shards):
