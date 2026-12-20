@@ -57,7 +57,7 @@
         "6": 0.0,
         "7": 0.0,
         "8": 0.0,
-        "10": 0.0
+        "10": 1.0
       },
       "fixed_slots": {
         "0": 0,
@@ -631,28 +631,7 @@
             "y:labels[n]",
             "sample_weight:F32[n]?"
           ],
-          "output": "self",
-          "params": [
-            {
-              "name": "feature_importances",
-              "type": "truthy",
-              "default": false,
-              "kind_texts": [
-                "feature_importances must be a boolean fit-output request",
-                "feature_importances must be a boolean fit-output request",
-                "",
-                "feature_importances must be a boolean fit-output request",
-                "feature_importances must be a boolean fit-output request",
-                "feature_importances must be a boolean fit-output request"
-              ],
-              "pack": {
-                "option": 0
-              },
-              "stage": "fit_xy",
-              "value": "bool",
-              "doc": "Also compute `feature_importances_` during this fit."
-            }
-          ]
+          "output": "self"
         },
         {
           "name": "predict",
@@ -691,6 +670,8 @@
           "note": "lane lack-a: Python's score(X, y, sample_weight=None) (scikit-learn's ClassifierMixin.score, old mojolearn._forest_protocol): without sample_weight the member's own SCORE (ensemble/forest_member_run.mojo _score, its resident fold path), with it the core's PREDICT then weighted accuracy (core/member_host_door.mojo _score_composed): the member publishes no weighted score"
         },
         {"name": "apply", "doc": "The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I64[n,k]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); old mojolearn._forest_protocol `apply`"},
+        {"name": "decision_path", "op": "PREDICT", "query": 90, "inputs": ["X:F32[n,d]"], "doc": "The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.", "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY+29", "doc": "Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values)."}, {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+30", "positions": true, "doc": "The node columns each row passes, row after row."}, {"name": "n_nodes_ptr", "kind": "data", "dtype": "I64", "block": "FAMILY+31", "doc": "Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values)."}], "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_QUERY_DECISION_PATH (`_decision_path`: apply's leaves, then their ancestors), a RESULT of its CSR blocks"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 91, "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "size_as": "predict_proba", "split_by_attribute": "n_classes_per_output_", "doc": "The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit.", "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_QUERY_LOG_PROBA (predict_proba's own route, then `_log_in_place`)"},
         {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"param": "n_estimators"}, "doc": "The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); old mojolearn._forest_protocol `staged_predict`"},
         {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "doc": "The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores (undecoded class votes)."}, {"name": "leaves", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Leaf node indices, rows x trees, as `apply` returns them.", "note": "lane w24-audit: [n,k] as apply's (the trees: the core's width), not [n,t] (y's columns), so generated adapters size it by the core's answer"}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"}
       ],
@@ -703,6 +684,8 @@
         {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "positions": true, "note": "lane rt4r2-trees: model array 3, as _offsets. A node index within its tree, the index `apply` answers, so a position in the state's index base as apply's are (core/index_base.mojo; -1, a leaf's, stays -1)", "doc": "Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf)."},
         {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
         {"name": "_n_node_samples", "block": "FAMILY+28", "shape": "[m]", "dtype": "I32", "note": "2026-12-15: ensemble/forest_member_flags.mojo FM_BLOCK_NODE_COUNTS, kept by every fit from the image's export (the split search's InstanceCount), saved as the model file's n_node_samples; a fit over a weighted objective (sample_weight or class_weight reaching the split and leaf sums; not a forest's weight-drawn bootstrap, which fits its drawn rows by count) keeps each node's summed row weights in the fit's fixed-point weight units instead (2026-12-16: the leaf pass's integer totals folded up each tree at the export, ensemble/forest_export_binding_impl.mojo forest_export_tree_covers; such a fit kept none before); absent (AttributeError) for a state loaded from a file written before they were kept. A fitted array, so the core's digest hashes it as it hashes the five model arrays. TreeExplainer made without data reads it", "doc": "Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units."},
+        {"name": "n_outputs_", "block": "FAMILY+32", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of outputs of the fitted y: 1 for a 1-D y, else its columns.", "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_BLOCK_N_OUTPUTS, by name"},
+        {"name": "estimators_", "state": true, "block": "FAMILY+100", "list": {"count_at": 1, "step": 10}, "state_family": "TREE", "state_fitted": 6, "shape": "scalar", "dtype": "I64", "doc": "The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest.", "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_BLOCK_ESTIMATORS (tree u: its spec words, then the scalars and its slices of the five model arrays at FAMILY+100 + 10 u), each a NEW state of the TREE family the caller owns"},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {
@@ -717,7 +700,7 @@
           "block": "FEATURE_IMPORTANCES",
           "shape": "[d]",
           "dtype": "F32",
-          "doc": "Impurity importances, float32; present when `fit` was called with `feature_importances=True`."
+          "doc": "The impurity-based feature importances of the fitted forest (computed at every fit, as scikit-learn's), float32."
         },
         {
           "name": "n_classes_",
@@ -804,7 +787,7 @@
         "6": 0.0,
         "7": 0.0,
         "8": 0.0,
-        "10": 0.0
+        "10": 1.0
       },
       "fixed_slots": {
         "0": 0,
@@ -1357,28 +1340,7 @@
             "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
-          "output": "self",
-          "params": [
-            {
-              "name": "feature_importances",
-              "type": "truthy",
-              "default": false,
-              "kind_texts": [
-                "feature_importances must be a boolean fit-output request",
-                "feature_importances must be a boolean fit-output request",
-                "",
-                "feature_importances must be a boolean fit-output request",
-                "feature_importances must be a boolean fit-output request",
-                "feature_importances must be a boolean fit-output request"
-              ],
-              "pack": {
-                "option": 0
-              },
-              "stage": "fit_xy",
-              "value": "bool",
-              "doc": "Also compute `feature_importances_` during this fit."
-            }
-          ]
+          "output": "self"
         },
         {
           "name": "predict",
@@ -1402,6 +1364,7 @@
           "note": "lane CFIX-2: Python's score (old mojolearn._forest_protocol ForestProtocol.score -> old door trees_public_score_door `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table, `_r2_value` / `_r2_weighted_value`), which core's r2_weighted runs for one target; the member publishes no regressor SCORE"
         },
         {"name": "apply", "doc": "The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I64[n,k]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); old mojolearn._forest_protocol `apply`"},
+        {"name": "decision_path", "op": "PREDICT", "query": 90, "inputs": ["X:F32[n,d]"], "doc": "The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.", "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY+29", "doc": "Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values)."}, {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+30", "positions": true, "doc": "The node columns each row passes, row after row."}, {"name": "n_nodes_ptr", "kind": "data", "dtype": "I64", "block": "FAMILY+31", "doc": "Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values)."}], "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_QUERY_DECISION_PATH (`_decision_path`: apply's leaves, then their ancestors), a RESULT of its CSR blocks"},
         {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"param": "n_estimators"}, "doc": "The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); old mojolearn._forest_protocol `staged_predict`"},
         {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "doc": "The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores."}, {"name": "leaves", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Leaf node indices, rows x trees, as `apply` returns them.", "note": "lane w24-audit: [n,k] as apply's (the trees: the core's width), not [n,t] (y's columns), so generated adapters size it by the core's answer"}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"}
       ],
@@ -1414,6 +1377,8 @@
         {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "positions": true, "note": "lane rt4r2-trees: model array 3, as _offsets. A node index within its tree, the index `apply` answers, so a position in the state's index base as apply's are (core/index_base.mojo; -1, a leaf's, stays -1)", "doc": "Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf)."},
         {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
         {"name": "_n_node_samples", "block": "FAMILY+28", "shape": "[m]", "dtype": "I32", "note": "2026-12-15: ensemble/forest_member_flags.mojo FM_BLOCK_NODE_COUNTS, kept by every fit from the image's export (the split search's InstanceCount), saved as the model file's n_node_samples; a fit over a weighted objective (sample_weight or class_weight reaching the split and leaf sums; not a forest's weight-drawn bootstrap, which fits its drawn rows by count) keeps each node's summed row weights in the fit's fixed-point weight units instead (2026-12-16: the leaf pass's integer totals folded up each tree at the export, ensemble/forest_export_binding_impl.mojo forest_export_tree_covers; such a fit kept none before); absent (AttributeError) for a state loaded from a file written before they were kept. A fitted array, so the core's digest hashes it as it hashes the five model arrays. TreeExplainer made without data reads it", "doc": "Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units."},
+        {"name": "n_outputs_", "block": "FAMILY+32", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of outputs of the fitted y: 1 for a 1-D y, else its columns.", "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_BLOCK_N_OUTPUTS, by name"},
+        {"name": "estimators_", "state": true, "block": "FAMILY+100", "list": {"count_at": 1, "step": 10}, "state_family": "TREE", "state_fitted": 6, "shape": "scalar", "dtype": "I64", "doc": "The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest.", "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_BLOCK_ESTIMATORS (tree u: its spec words, then the scalars and its slices of the five model arrays at FAMILY+100 + 10 u), each a NEW state of the TREE family the caller owns"},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {
@@ -1428,7 +1393,7 @@
           "block": "FEATURE_IMPORTANCES",
           "shape": "[d]",
           "dtype": "F32",
-          "doc": "Impurity importances, float32; present when `fit` was called with `feature_importances=True`."
+          "doc": "The impurity-based feature importances of the fitted forest (computed at every fit, as scikit-learn's), float32."
         },
         {
           "name": "oob_score_",
