@@ -267,7 +267,7 @@ mint, free and the handle lookup. Serial by nature here: the store's
 bookkeeping; the programs are the family's.
 """
 from std.sys.info import size_of
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.seed_u64 import seed_of_word
 from x_prep.x_prep_native_owner_run import XprepRunInput
@@ -1587,7 +1587,7 @@ def _block_dtype(slot: _Slot, block: Int) -> Int:
 
 def _invertible(kind: Int) -> Bool:
     return (kind == PREP_KIND_QUANTILE or kind == PREP_KIND_POWER or kind == PREP_KIND_KBINS or kind == PREP_KIND_ROBUST
-            or kind == PREP_KIND_MAXABS  # lane w520-s5: scikit-learn's inverse_transform (`_inverse_scale`)
+            or kind == PREP_KIND_MAXABS or kind == PREP_KIND_IMPUTER  # lane w520-s5: `_inverse_scale`, `_inverse_imputer`
             or _encoder(kind) or kind == PREP_KIND_LABEL)
 
 
@@ -3301,6 +3301,91 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * cols)
     _ = arena^
     _ = len(prog.consts_f)  # the program's own input words live past the run
+
+
+#: x_prep op ids the imputer's inverse runs (x_prep/units.mojo): gather_cols, where_code (lane w520-s5)
+comptime _OP_GATHER_COLS = 61
+comptime _OP_WHERE_CODE = 79
+#: missing_values as NaN: the one quiet NaN word (x_prep/common.mojo `canonical_nan`'s bits)
+comptime _NAN_BITS = UInt32(0x7FC00000)
+
+
+def _inverse_imputer(slot: _Slot, call: _Call) raises:
+    """SimpleImputer.inverse_transform (lane w520-s5; scikit-learn's): only with add_indicator=True, X being transform's
+    output (the filled kept features, then the indicator columns); each fitted feature is back in its place, holding
+    missing_values where its indicator column says missing. Three x_prep stages, copies and one select (no arithmetic,
+    so the same words on every column): the d source columns gathered from X (each kept feature its column), the d
+    indicator columns gathered from X (each feature with an indicator its column), then `where_code_unit`:
+    missing_values where a feature's indicator is 1, else the source (a feature with no indicator column is never
+    replaced: its code word is -1). scikit-learn's loop gives an imputed column to the next feature not all missing
+    in X's mask; this gives it to the next KEPT feature, the same columns for any X transform returned (a feature
+    dropped at fit was all missing, so it has an indicator and holds missing_values where it says 1).
+    CARE: once per call: 3 d index words on the host (feature metadata, outside the element loops), one program run."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error(_prep_not_fitted(estimator))
+    if slot[].words[8] == 0.0:
+        raise Error("ValueError: 'inverse_transform' works only when 'SimpleImputer' is instantiated with "
+                    + "'add_indicator=True'. Got 'add_indicator=False' instead.")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var n = _rows(call)
+    var d = slot[].features
+    var kept = len(slot[].extra)
+    var indicators = len(slot[].anchor)
+    var w = kept + indicators
+    if call[].x.cols != w:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
+                    + ".inverse_transform expects " + String(w) + " (the filled features and the indicator columns)")
+    if call[].dst.rows != n or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds one value per fitted feature of each row")
+    if n * d == 0:
+        return
+    # missing_values: NaN unless the state marks a number (word 2), then word 3
+    var missing = Float32(slot[].words[3])
+    if slot[].words[2] == 0.0:
+        missing = bitcast[DType.float32](_NAN_BITS)
+    var source = List[Float32](length=d, fill=Float32(0))
+    var codes = List[Float32](length=d, fill=Float32(0))
+    var marks = List[Float32](length=d, fill=Float32(-1))
+    for i in range(kept):  # driver-loop: over the kept features (feature metadata, once per call)
+        source[Int(slot[].extra[i])] = Float32(i)
+    for i in range(indicators):  # driver-loop: over the indicator features (feature metadata, once per call)
+        codes[Int(slot[].anchor[i])] = Float32(kept + i)
+        marks[Int(slot[].anchor[i])] = Float32(1)
+    var value: List[Float32] = [missing]
+    var ks = n * w
+    var kc = ks + d
+    var src = kc + d
+    var cod = src + n * d
+    var mk = cod + n * d
+    var val = mk + d
+    var out = val + 1
+    var host = out + n * d
+    if host > 2147483647:
+        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
+    var program = List[Int32]()
+    _stage(program, _OP_GATHER_COLS, n * d, 0, n, w, ks, d, src)
+    _stage(program, _OP_GATHER_COLS, n * d, 0, n, w, kc, d, cod)
+    _stage(program, _OP_WHERE_CODE, n * d, cod, n, d, mk, val, src, out)
+    var inputs = List[XprepRunInput](capacity=5)
+    var held = PrepXHeld()
+    inputs.append(_x_input(call, n * w, held))
+    inputs.append(XprepRunInput(ks, d, Int(source.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(kc, d, Int(codes.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(mk, d, Int(marks.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(val, 1, Int(value.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    var arena = HostZeroArena(max(host, 1))
+    _execute(call, arena, host, 0, 0, 0, program, inputs)
+    _ = held^  # the fold words X's record addresses live past the run
+    _ = len(source)  # read by the run through their addresses
+    _ = len(codes)
+    _ = len(marks)
+    _ = len(value)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * d)
+    _ = arena^
 
 
 # ---------------------------------------------------------------- the category encoders
@@ -7685,6 +7770,10 @@ def _outputs(call: _Call) raises:
         call[].out_cols = Int(slot[].scalars[1])
         return
     if slot[].kind() == PREP_KIND_IMPUTER:
+        # lane w520-s5: inverse_transform answers the fitted width
+        if call[].flags == MEMBER_OP_INVERSE_TRANSFORM:
+            call[].out_cols = slot[].features
+            return
         call[].out_cols = len(slot[].extra) + len(slot[].anchor)
         return
     if slot[].kind() == PREP_KIND_KBINS and call[].flags == MEMBER_OP_TRANSFORM:
@@ -8061,6 +8150,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         _partial_fit_maxabs(slot, call)  # lane w520-s5
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and (kind == PREP_KIND_ROBUST or kind == PREP_KIND_MAXABS):
         _inverse_scale(slot, call)  # lane w520-s5
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_IMPUTER:
+        _inverse_imputer(slot, call)  # lane w520-s5
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
         _apply_quantile(slot, call, True)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_POWER:

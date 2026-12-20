@@ -40,9 +40,11 @@
      "estimator": "SimpleImputer", "construct": {"strategy": "most_frequent", "missing_values": 0.0}, "fixture": "shared"},
 
     {"lane": "identity.x-prep-simple-imputer-indicator", "old_case": "prep.py:x-prep-simple-imputer-indicator", "profile": "identity",
-     "note": "SimpleImputer(strategy='mean', add_indicator=True) with missing_values=0.0: the imputed columns and the missing indicator columns of the transform digested.",
-     "estimator": "SimpleImputer", "construct": {"strategy": "mean", "add_indicator": true, "missing_values": 0.0}, "fixture": "shared",
-     "call": {"method": "transform"}},
+     "note": "SimpleImputer(strategy='mean', add_indicator=True) with missing_values=0.0 fitted on four rows (a missing value in each column): the transform (the imputed columns and the missing indicator columns) and inverse_transform of two rows of that layout digested in call order (lane w520-s5: inverse_transform as a call of this lane).",
+     "estimator": "SimpleImputer", "construct": {"strategy": "mean", "add_indicator": true, "missing_values": 0.0}, "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 2.0, 3.0, 0.0, 5.0, 4.0, 7.0]}]},
+               {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 2.0, 3.0, 0.0, 5.0, 4.0, 7.0]}], "digest": true},
+               {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [1.5, 2.0, 0.0, 1.0, 7.0, 3.0, 1.0, 0.0]}], "digest": true}]},
 
     {"lane": "identity.x-prep-kbins", "old_case": "prep.py:x-prep-kbins", "profile": "identity",
      "note": "KBinsDiscretizer(strategy='kmeans', encode='ordinal', n_bins=3): the one-dimensional Lloyd bin edges (the default quantile arm is the existing KBinsDiscretizer lane); bin_edges_ digested.",
