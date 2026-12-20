@@ -15,7 +15,7 @@ column's library:
   THE RUN: import_model(file) (with the table's `shapes` where it gives them), numeric_mode identical, run on the fixed
     input of the table (tests/custom_models/inputs/image_mnist, raw little-endian words); the first output's SHA-256
   THE SAVE (the old tool's case "save": cases.json `pretrained_mnist_12`, `"save": true`): the imported program saved with
-    its sidecar (Program.save(path, verify=True)), the core's verify_model run on the saved file against that sidecar:
+    its sidecar (Program.save(path, verify=True)), the core's verification.model run on the saved file against that sidecar:
     the comparison must be MATCH, and its output digest is the `<id>.sidecar_output` digest. With the reference below
     (the same output digest on every column) this stands for the old peer case "saved on one column, reloaded on
     another" (cases.json claim saved_nvidia_reloads_apple), which needed two machines in one run
@@ -149,7 +149,7 @@ def _saves(text: String, id: String) -> Bool:
 
 
 def _saved_and_verified(program: Int, id: String, mut got: Digests) raises:
-    """THE SAVE (module note): the imported program saved with its sidecar, verify_model run on the file; the
+    """THE SAVE (module note): the imported program saved with its sidecar, verification.model run on the file; the
     comparison must be MATCH and its first output digest goes into `got` as `<id>.sidecar_output`."""
     var directory = scratch_dir(String("release-pretrained-") + id)
     try:
@@ -162,20 +162,20 @@ def _saved_and_verified(program: Int, id: String, mut got: Digests) raises:
         # NUL ends it), so it is read by `text_of` (TEXT or UTF-8 bytes); `texts_of` reads NUL-ended TEXT only and would
         # have answered no text
         var report = text_of(fields[0])
-        require(report.byte_length() > 0, id + ": verify_model answered no text")
+        require(report.byte_length() > 0, id + ": verification.model answered no text")
         var at = report.find("\"comparison\":")
-        require(at >= 0, id + ": verify_model compared nothing (no sidecar read beside " + path + ")")
+        require(at >= 0, id + ": verification.model compared nothing (no sidecar read beside " + path + ")")
         var v = report.find("\"verdict\":", at)
-        require(v >= 0, id + ": verify_model's comparison holds no verdict")
+        require(v >= 0, id + ": verification.model's comparison holds no verdict")
         var verdict = String(report[byte=v + 10:min(v + 20, report.byte_length())])
         require(verdict.startswith("\"MATCH\""), id + ": the saved program's replay against its own sidecar is "
-                + verdict + " (verify_model)")
+                + verdict + " (verification.model)")
         var d = report.find("\"digest\":\"", at)
-        require(d >= 0, id + ": verify_model's comparison holds no output digest")
+        require(d >= 0, id + ": verification.model's comparison holds no output digest")
         var end = report.find("\"", d + 10)
-        require(end > d + 10, id + ": verify_model's output digest is not closed")
+        require(end > d + 10, id + ": verification.model's output digest is not closed")
         got.put(id + ".sidecar_output", String(report[byte=d + 10:end]))
-        print("release pretrained " + id + ": saved, verify_model MATCH against its sidecar")
+        print("release pretrained " + id + ": saved, verification.model MATCH against its sidecar")
     finally:
         drop_dir(directory)
 
