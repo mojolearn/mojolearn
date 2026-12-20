@@ -1061,6 +1061,7 @@ def _import(slot: _Slot, call: _Call) raises:
                 + String(k))
         slot[].features = call[].x.cols
         slot[].means = _take(call, k * call[].x.cols, "means")
+        slot[].lower_bounds = List[Float64]()  # w520-s2-audit: a restored state holds no lower_bounds_
     elif block == MEMBER_BLOCK_FAMILY:
         slot[].weights = _take(call, k, "weights")
     elif block == MEMBER_BLOCK_FAMILY + 4:

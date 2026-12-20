@@ -1820,6 +1820,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
         var j = block - _BLOCK_BGMM
         slot[].mixture[j] = _take_f32(call, "mixture")
         slot[].concentration = List[Float32]()  # laid out again from the imported f[4] / f[5] at its next read
+        slot[].lower_bounds = List[Float64]()  # w520-s2-audit: a restored state holds no lower_bounds_
         if j == 1:
             slot[].features = call[].x.cols
             slot[].labels = List[Int32]()
