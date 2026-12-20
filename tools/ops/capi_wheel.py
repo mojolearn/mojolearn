@@ -856,9 +856,12 @@ def pack(args):
         # a split front's units are closure roots with it (their runtime is the front's; capi_split.py builds both)
         roots = {t: ps + [u for p in ps for u in units_of(libs, p.name)] for t, ps in roots.items()}
         built_units = {}
+        built_fronts = {}   # front file -> its record of units.json "fronts" (its device program: same_program_problems)
         if (libs / UNITS_FILE).is_file():
-            for row in json.loads((libs / UNITS_FILE).read_text()).get("units", []):
+            built_doc = json.loads((libs / UNITS_FILE).read_text())
+            for row in built_doc.get("units", []):
                 built_units[row["file"]] = row
+            built_fronts = {f: r for f, r in (built_doc.get("fronts") or {}).items() if isinstance(r, dict)}
         unit_rows = []
         base_roots = [p for t in package_targets for p in roots.get(t, [])]
         # libMojolearnMath is shipped from the libraries' directory (above), never looked up in the runtime directory
@@ -915,6 +918,11 @@ def pack(args):
                     continue
                 row = column_row(dst, project)   # the shipped (relocated) bytes' digest
                 row["file"] = p.name
+                if "program" in built_fronts.get(p.name, {}):
+                    # THE DEVICE PROGRAM of a front's pinned PTX as its build read it (capi_split.py build; an NVIDIA
+                    # `identical` front): beside the front's row, as a unit's is in its row of units.json, so the
+                    # audit of the wheels reads it for a front whose PTX the cubin stage replaced
+                    row["program"] = built_fronts[p.name]["program"]
                 columns.append(row)
             per_project[project] = (role, files)
         # the stage's record beside the wheels: each runtime library's renames, removed dependencies and audit row
@@ -928,6 +936,15 @@ def pack(args):
                 '{"schema": "mojolearn.capi-units.v1", "version": %s, "units": [\n%s\n]}\n'
                 % (json.dumps(version), ",\n".join(" " + json.dumps(r, sort_keys=True)
                                                    for r in sorted(unit_rows, key=lambda r: r["file"])))).encode()
+        # ONE VERIFICATION PER VENDOR, HELD BY THE BYTES (same_program_problems, audit w521a): every NVIDIA `identical`
+        # library the release does not verify is the device program of the one it does, or nothing is packed
+        differs = same_program_problems(
+            {a[len(LIBDIR) + 1:]: data for _role, files in per_project.values() for a, data in files.items()
+             if a.startswith(LIBDIR + "/")},
+            dict({f: r["program"] for f, r in built_units.items() if "program" in r},
+                 **{f: r["program"] for f, r in built_fronts.items() if "program" in r}))
+        if differs:
+            raise SystemExit("capi_wheel: " + "\ncapi_wheel: ".join(differs))
         # THE PACKED SETS (tools/ops/packed_sets.py): each packed set's front and units as one archive of their final
         # bytes; the front's column row names its archive ("packed"), the archive's row goes under "packs"
         packed = pack_sets(platform, per_project)
@@ -1222,6 +1239,73 @@ def device_code_problems(shipped):
     return problems
 
 
+def same_program_problems(shipped, recorded):
+    """ONE VERIFICATION PER VENDOR, HELD BY THE BYTES (audit w521a, 2026-12-20; AGENTS.md "One verification per vendor,
+    however many devices it supports"). The release verifies ONE NVIDIA library, the PTX one release_targets.py VERIFY
+    names, and ships `identical` libraries of other NVIDIA targets that no verification runs. Each of them must be THE
+    SAME DEVICE PROGRAM as the verified library, unit for unit (tools/ops/ptx_contract.py program_digest: the PTX
+    modules compared with their `.version` and `.target` lines masked), or its bits are nobody's to promise:
+      a PTX library (sm_75)       its device program is read HERE from its shipped bytes;
+      a cubin library (sm_89)     its PTX is gone (tools/ops/cubin_contract.py wrote the pinned ptxas's machine code
+                                  over it), so the program is the one its build read before that stage and recorded
+                                  (`recorded`: {file: program} from units.json's rows and the fronts' records). A
+                                  library with no record must hold no machine code at all, as its verified twin holds
+                                  no PTX.
+    `shipped`: {file name: bytes} of the libraries of one platform. Returns the refusals ([] when every unverified
+    NVIDIA `identical` library is its verified twin's program, or when the verified library is not among `shipped`).
+    A refusal means a kernel's code depends on the architecture it was compiled for: fix that in the source (a
+    difference between two devices of one vendor is a bug to fix in code), or take the target's row out of
+    tools/ops/release_targets.py. `fast` libraries are not compared: nothing promises their bits.
+    AMD has one target and no text form to compare; a second AMD target needs its own proof before it is a row.
+    PARALLEL: the libraries are hashed side by side on a thread pool (hashlib releases the interpreter lock)."""
+    sys.path.insert(0, str(ROOT / "tools" / "ops"))
+    import cubin_contract  # noqa: E402
+    import ptx_contract  # noqa: E402
+    by_target = {}   # target -> {"front" or the unit's name: file}, `identical` libraries only
+    for name in shipped:
+        tm = _TARGET_MODE.search(name)
+        unit = UNIT_RE.match(name)
+        if not tm or tm.group(2) != "identical" or not (unit or LIB_RE.match(name)):
+            continue
+        by_target.setdefault(tm.group(1), {})[unit.group(1) if unit else "front"] = name
+    problems, jobs = [], []
+    for vendor in RT.vendors():
+        verified = RT.verify_target(vendor)
+        if RT.device_code(verified) != "ptx" or verified not in by_target:
+            continue
+        # (every other target of this vendor among the libraries: the list's, and one built by hand)
+        for target in sorted(t for t in by_target if t != verified and RT.CODES.get(RT.device_code(t)) == vendor):
+            for key, name in sorted(by_target[target].items()):
+                twin = by_target[verified].get(key)
+                if twin is not None:   # (a unit one front lacks is audit_set's refusal: every front holds every unit)
+                    jobs.append((target, name, twin))
+    if not jobs:
+        return problems
+    read_here = sorted({twin for _t, _n, twin in jobs}
+                       | {name for target, name, _twin in jobs if RT.device_code(target) == "ptx"})
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(read_here))) as pool:
+        program = dict(zip(read_here, pool.map(lambda n: ptx_contract.program_digest(shipped[n]), read_here)))
+    for target, name, twin in jobs:
+        want = program[twin]
+        if RT.device_code(target) == "ptx":
+            got = program[name]
+        elif name in recorded:
+            got = recorded[name] or ""
+        elif not want and not cubin_contract.fatbins(shipped[name]):
+            continue   # no kernel on either side (and no record needed for that)
+        else:
+            problems.append("same program: %s has no record of the PTX its machine code was made from (units.json "
+                            "\"program\", written by tools/ops/capi_split.py build): build it again, not from an "
+                            "older store" % name)
+            continue
+        if got != want:
+            problems.append("same program: %s is not the device program of %s, the library the release verifies "
+                            "(%s, verified %s): a kernel depends on the architecture it is compiled for; fix it in "
+                            "the source or take %s out of tools/ops/release_targets.py"
+                            % (name, twin, got or "no PTX", want or "no PTX", target))
+    return problems
+
+
 def pack_problems(platform, doc, packs, shipped):
     """THE PACKED SETS against columns.json (`doc`), across the wheels of one platform: every shipped archive (`packs`:
     {archive: {"sha256", "size", "members": {file: (sha256, size)}, "identities": {file: content identity}}} as
@@ -1381,6 +1465,13 @@ def audit_set(infos):
                 problems.append("%s: columns.json sha256 of %s is not its bytes" % (platform, n))
         problems += pack_problems(platform, doc, {a: p for i in group for a, p in (i.get("packs") or {}).items()},
                                   shipped)
+        # ONE VERIFICATION PER VENDOR, HELD BY THE BYTES (same_program_problems, audit w521a), read again from the
+        # wheels: a PTX library's device program from its bytes, a cubin library's from the record that ships beside
+        # it (a unit's row of units.json, a front's row of columns.json)
+        recorded = {c["file"]: c["program"] for c in doc.get("columns", []) if "program" in c}
+        for text in unit_docs:
+            recorded.update({r["file"]: r["program"] for r in json.loads(text).get("units", []) if "program" in r})
+        problems += ["%s: %s" % (platform, p) for p in same_program_problems(shipped, recorded)]
         roles ={i["role"] for i in group}
         want = {r for _p, r, _t in PROJECTS[platform]}
         if roles != want:

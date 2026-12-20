@@ -1323,6 +1323,9 @@ def build(m, args):
                          "measured" if peaks else "estimated", out_dir), flush=True)
         print("capi_split: order (%s): %s" % (how, " ".join(sequence)), flush=True)
         results = {}
+        # unit (or "front") -> THE DEVICE PROGRAM of its pinned PTX (tools/ops/ptx_contract.py program_digest), read in
+        # its worker between the `.rn` pin and the native cubin stage; an NVIDIA `identical` build only
+        programs = {}
         account = {}  # unit -> the compiler's account (compile_sched.usage) and "wait_s", the seconds before its start
         hip_objdump = None
         if hip_contract.pinned(args.target, args.mode):
@@ -1416,6 +1419,15 @@ def build(m, args):
                 if errors:
                     rc = 5
                     results[name] = (out, rc, secs, peak)
+            if rc == 0 and ptx_contract.pinned(args.target, args.mode):
+                # THE DEVICE PROGRAM (audit w521a, 2026-12-20; tools/ops/ptx_contract.py program_digest): the digest
+                # of this library's pinned PTX with the `.version` and `.target` lines masked, read HERE, after the
+                # pin and BEFORE the native cubin stage writes machine code over the PTX (after it the text is gone).
+                # It goes into the library's row of units.json (and travels with it through the unit store), and
+                # tools/ops/capi_wheel.py pack refuses a release whose NVIDIA `identical` libraries are not the device
+                # program of the ONE library the release verifies (same_program_problems): what makes one
+                # verification stand for every NVIDIA target. One read and one hash of the library, in its worker
+                programs[name] = ptx_contract.program_digest(Path(out).read_bytes())
             if rc == 0 and cuda_tools:
                 # STAGE "NATIVE CUBIN" (the old build_sets.sh:865-911 pass), AFTER the read-back (it reads the PTX's
                 # .target, which this replaces): every module compiled by the pinned ptxas --fmad=false into a fatbin
@@ -1626,6 +1638,10 @@ def build(m, args):
             "other_exports": len([s for s in syms if s != entry]),
             "seam": seam,
         })
+        if u["unit"] in programs:
+            # THE DEVICE PROGRAM of this unit's pinned PTX ("" with no kernel), as its worker read it before the
+            # native cubin stage (an NVIDIA `identical` build; no other build writes the field)
+            built_rows[-1]["program"] = programs[u["unit"]]
     # every column built into this directory keeps its rows (one front's rows are replaced); one unit per line, as
     # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes). A build of chosen
     # units (--units) replaces only the rows of the units it built: this column's other units stay, as their
@@ -1664,10 +1680,13 @@ def build(m, args):
         if front_ok:
             fronts[front_name]["sha256"] = hashlib.sha256(front[0].read_bytes()).hexdigest()
             fronts[front_name]["code_sha256"] = built_bytes.file_code_digest(front[0], digest_paths)  # THE BUILT BYTES
+            if "front" in programs:
+                fronts[front_name]["program"] = programs["front"]  # THE DEVICE PROGRAM (the units' rows carry theirs)
     elif front is not None and front_name in fronts:
         # the front was compiled here and failed: an older passing front's sha256 no longer stands (its bytes may be the
         # ones this failing build left); the seams stay, the record of what the units beside it were judged against
-        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k not in ("sha256", "code_sha256")}
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items()
+                              if k not in ("sha256", "code_sha256", "program")}
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
