@@ -80,11 +80,17 @@ MODES = ("identical", "fast")
 _BY_TARGET = {row["target"]: row for row in TARGETS}
 
 
-def problems():
+def problems(targets=None, verify=None, gate=None):
     """What is wrong with the list itself (a list of strings; empty when it is consistent): the checks a person adding
-    a row would otherwise learn from a failed build."""
+    a row would otherwise learn from a failed build. The arguments stand for TARGETS, VERIFY and GATE (the tests plant
+    a wrong row with them)."""
+    targets = TARGETS if targets is None else targets
+    verify = VERIFY if verify is None else verify
+    gate = GATE if gate is None else gate
+    by_target = {row["target"]: row for row in targets}
+    prefixes = {"cuda": "sm_", "hip": "gfx", "metal": "metal"}
     out, seen = [], set()
-    for row in TARGETS:
+    for row in targets:
         t = row["target"]
         if t in seen:
             out.append("%s is listed twice" % t)
@@ -97,25 +103,27 @@ def problems():
             out.append("%s: modes %r (identical, or identical and fast)" % (t, row["modes"]))
         if (row["platform"], row["vendor"]) not in PROJECT:
             out.append("%s: no project carries %s on %s" % (t, row["vendor"], row["platform"]))
-        prefix = {"cuda": "sm_", "hip": "gfx", "metal": "metal"}[row["vendor"]] if row["vendor"] in ("cuda", "hip", "metal") else "?"
-        if not t.startswith(prefix):
-            out.append("%s: a %s target is named %s..." % (t, row["vendor"], prefix))
-    vendors_listed = {row["vendor"] for row in TARGETS}
+        prefix = prefixes.get(row["vendor"])
+        if prefix is None or not t.startswith(prefix):
+            out.append("%s: a %s target is named %s..." % (t, row["vendor"], prefix or "?"))
+    vendors_listed = {row["vendor"] for row in targets}
     for vendor in sorted(vendors_listed):
-        t = VERIFY.get(vendor)
+        t = verify.get(vendor)
         if t is None:
             out.append("vendor %s has no verify target (VERIFY)" % vendor)
-        elif t not in _BY_TARGET or _BY_TARGET[t]["vendor"] != vendor:
+        elif t not in by_target or by_target[t]["vendor"] != vendor:
             out.append("VERIFY names %s for %s, which is no %s target of the list" % (t, vendor, vendor))
-    for vendor in sorted(set(VERIFY) - vendors_listed):
+        elif "identical" not in by_target[t]["modes"]:
+            out.append("VERIFY names %s for %s, which is not built in identical" % (t, vendor))
+    for vendor in sorted(set(verify) - vendors_listed):
         out.append("VERIFY names the vendor %s, which has no target" % vendor)
-    for vendor, gate in sorted(GATE.items()):
+    for vendor, words in sorted(gate.items()):
         for what in ("device", "fast"):
-            t = gate.get(what)
-            if t not in _BY_TARGET or _BY_TARGET[t]["vendor"] != vendor:
+            t = words.get(what)
+            if t not in by_target or by_target[t]["vendor"] != vendor:
                 out.append("GATE %s %s names %s, which is no %s target of the list" % (vendor, what, t, vendor))
-        if gate.get("fast") in _BY_TARGET and "fast" not in _BY_TARGET[gate["fast"]]["modes"]:
-            out.append("GATE %s fast names %s, which is not built in fast" % (vendor, gate["fast"]))
+        if words.get("fast") in by_target and "fast" not in by_target[words["fast"]]["modes"]:
+            out.append("GATE %s fast names %s, which is not built in fast" % (vendor, words["fast"]))
     return out
 
 
