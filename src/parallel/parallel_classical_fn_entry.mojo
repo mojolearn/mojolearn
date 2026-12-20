@@ -1001,7 +1001,8 @@ def _device_plan_log() raises -> Int:
     order (plan i is the next plan_sizes[i] entries of plan_devices). Both records are cleared, in the old order
     (ranks, then the plans). The device plan is ONE table per library (a SharedSlot), so this reads the work of every
     multi-GPU entry of the library (parallel_classical, parallel_ensemble, ...), as the old per-binding take did per
-    binding. Read by tools/dev/multi_gpu_checks.py `ranks_take` (its `plan` witness). Once per call: 64 rank flags
+    binding. A public function: the caller reads where its multi-GPU calls ran (its one tool reader, the optional
+    two-GPU job tools/dev/multi_gpu_checks.py, went with that job: lane w520-c1). Once per call: 64 rank flags
     and the log's words; no estimator, no device, no floating-point value."""
     var ranks = device_plan_ranks_take()
     var plans = device_plan_log_take()

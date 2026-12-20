@@ -246,9 +246,9 @@ comptime CONTRACT_IDENTICAL = POLICY_BUILD == POLICY_BUILD_IDENTICAL
 # build. The two forms: (1) the shipped `fast` set on NVIDIA, AMD and Apple, built with no numeric define
 # (bindings/linux/build_sets.sh:397 MOJOLEARN_NUMERIC_MODE=$tier -> bindings/merged_build.sh:177-178 mode_flags=""
 # for tier fast; checks/numerics.mojo `_checked_numeric_mode` -> GLOBAL_NUMERIC_MODE == NUMERIC_FAST,
-# POLICY_BUILD_LEGACY_FAST); (2) the fast-rows measurement set (`tools/release.py candidate --defines
-# MOJOLEARN_MODE_FAST_ROWS`, -D MOJOLEARN_NUMERIC_IDENTICAL + MOJOLEARN_MODE_FAST_ROWS: GLOBAL_NUMERIC_MODE ==
-# NUMERIC_IDENTICAL, POLICY_BUILD_FAST_ROWS). `GLOBAL_NUMERIC_MODE == NUMERIC_FAST` misses form (2); this does not.
+# POLICY_BUILD_LEGACY_FAST); (2) the fast-rows measurement set (a build given -D MOJOLEARN_NUMERIC_IDENTICAL and
+# -D MOJOLEARN_MODE_FAST_ROWS, as the old graph's `tools/release.py candidate --defines` made it; that shim is gone:
+# GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, POLICY_BUILD_FAST_ROWS). `GLOBAL_NUMERIC_MODE == NUMERIC_FAST` misses form (2); this does not.
 # Every fast-only route keys on FAST_BUILD (plus its column terms), never on GLOBAL_NUMERIC_MODE.
 comptime FAST_BUILD = POLICY_BUILD != POLICY_BUILD_IDENTICAL
 
