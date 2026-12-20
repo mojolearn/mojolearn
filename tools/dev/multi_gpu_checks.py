@@ -405,7 +405,8 @@ def _queries(kind):
             # test control: a radius that gives each query a few neighbours (the 5 percent distance quantile)
             d = np.sqrt(((q[:, None, :].astype(np.float64) - index[None, :512, :]) ** 2).sum(-1))
             radius = float(np.float32(np.quantile(d, 0.05)))
-            m, methods = ml.RadiusNeighbors(radius=radius).fit(index), ("radius_neighbors",)
+            # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10)
+            m, methods = ml.NearestNeighbors(radius=radius).fit(index), ("radius_neighbors",)
         with ParallelQueries(m, devices=devices, rows_per_shard=16) as pq:
             for method in methods:
                 kw = dict(sort_results=True) if method == "radius_neighbors" else {}
