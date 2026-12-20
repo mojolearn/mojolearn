@@ -100,6 +100,9 @@ comptime _OP_RESIDUAL = 12
 comptime _OP_RESIDUAL_BACKWARD = 13
 # (14 numeric_mode_used and 15 vendor_used were deleted by lane w520-d1, plan NO_DUPLICATES T7: numeric_mode()
 # and vendor() of the library answer them)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: training.numeric_mode_used and training.vendor_used, ops 14 and 15.
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 comptime _OP_LAYER_NORM = 16
 comptime _OP_LAYER_NORM_BACKWARD = 17
 comptime _OP_SUPPORTED_OPS = 18

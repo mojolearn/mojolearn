@@ -3511,6 +3511,9 @@ CLI_SELECTORS = (("--tamper-test", "verification.tamper_test", 0), ("--cross-che
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from", "from_doc": "--from"}
 #: `verify --coverage` prints the core's coverage listing (verify_coverage). (lane w520-d1, plan NO_DUPLICATES T16: the
 #: old profile switches --all, --classic and --neural, which each ran every lane, were removed from the command line.)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: the verify switches --all, --classic and --neural (PROFILE_SWITCHES).
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 
 
 def main_py(plans):

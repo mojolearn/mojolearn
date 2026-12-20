@@ -2561,6 +2561,7 @@ in the tables after the sections.
 | [`MOJOLEARN_AUTOGRAD_SAMBA_OFF` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
+| [`W520_D1_WAVE1_SECOND_PATHS` (the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm` / `expm_multiply`, `ByteLanguageModelConfig`, `SmallByteLanguageModelTrainer`, `GPT2Tokenizer`, `BpeTokenizer.from_ranks_file`, `linalg.numeric_mode`, `training.numeric_mode_used` / `vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash`, `DampedETS`, `Session.multi_head_attention`, the verify switches `--all` / `--classic` / `--neural`)](#second-paths-deleted-the-top-level-causal-functions-matmul-lowbitmaterialize-pharmacometricsexpm--expm_multiply-the-language-model-and-tokenizer-aliases-the-mode-and-vendor-twins-fold_pair-trainer_state_hash-dampedets-bpetokenizerfrom_ranks_file-sessionmulti_head_attention-three-verify-switches-2026-12-20-lane-w520-d1) | Public API (no duplicates, plan NO_DUPLICATES Wave 1) | removed (second public names of one operation; Andrew 2026-12-20) | 2026-12-20 | [W520_D1_WAVE1_SECOND_PATHS.patch](../experiments/removed/W520_D1_WAVE1_SECOND_PATHS.patch) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -27213,3 +27214,17 @@ each marker now live. Nothing here was deleted or rewritten.
   code changes, `git apply` from the repo root at the lane's head):
   `~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch` (sha256
   5f0ce125f354af9b0046afbccb58844a8bd6a54629f210ac65137c4ea13b5414).
+- Added by the audit lane w520-d1a (2026-12-20; the bullets above are kept as written): the index row
+  `W520_D1_WAVE1_SECOND_PATHS` and the inline `TOMBSTONE` markers at the code deletion sites
+  (training/cross_vendor_fn_entry.mojo, gemm/linalg_fn_entry.mojo, training/fn_entry_nn2b.mojo,
+  sequence/forecast_seq_schema.mojo, python_capi/mojolearn_capi/__init__.py, tools/ops/gen_member_schema.py,
+  tools/ops/adapter_templates/python_template.py). Bits DO change, on every column together, for the verify lanes
+  whose digest names what was renamed or re-pointed: the byte language model's digest is hashed under its class name
+  (training/byte_lm_checkpoint_codec.mojo BYTE_DIGEST_CLASS, now `LanguageModelTrainer`), a method call's RESULT under
+  `<class>.<method>` and a function lane's under its function path, so every lane that now names `LanguageModelTrainer`,
+  `LanguageModelConfig`, `ETS` (for DampedETS), `linalg.expm` / `expm_multiply`, `numeric_mode` or
+  `cross_vendor.state_hash(trainer=...)` is re-recorded at the release with `--new-version --explained`. The one
+  renamed lane whose digest is provably the same bytes, `identity.cover2.bpe-tokenizer.ranks-file` (was
+  `.from-ranks-file`), carries its reference. The restore patch's bytes and sha256 are the row of
+  experiments/tombstones/removed_patches.tsv; until the store `~/mojolearn-evidence/experiments-removed/` is restored
+  on the laptop the file is kept at `~/mojolearn-evidence/w520-d1/W520_D1_WAVE1_SECOND_PATHS.patch`.

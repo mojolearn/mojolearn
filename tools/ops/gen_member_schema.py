@@ -4033,6 +4033,9 @@ def check_file(doc, path, families):
     return fam
 
 
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: the C9 alias grammar (ALIAS_KEYS, alias_of / public_alias / deprecated_text / fixed_params).
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 def resolve_aliases(estimators):
     """C9 is retired (lane w520-d1, 2026-12-20, plan NO_DUPLICATES T5 / T6; AGENTS.md "No duplicates; what can be a
     parameter is a parameter"): one public name per class, so an estimator row {"alias_of": Parent, ...} (a second

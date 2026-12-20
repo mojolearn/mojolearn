@@ -82,6 +82,9 @@ from parallel.parallel_mlp_native_run import mlp_registry_extent, mlp_shards_adm
 comptime CV_FN_ABI = "mojolearn.cross_vendor.functions.v1"
 comptime CV_FN_ORDERED_FOLD = 0
 # (1 fold_pair and 3 trainer_state_hash were deleted by lane w520-d1, plan NO_DUPLICATES T8 / T9)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: cross_vendor.fold_pair, op 1, and cross_vendor.trainer_state_hash, op 3.
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 comptime CV_FN_STATE_HASH = 2
 comptime CV_FN_ORDERED_SUM = 4
 comptime CV_FN_OPERATION_COUNT = 5

@@ -43,6 +43,9 @@ def ets_spec_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
     var spec = value.text.copy()
     # (DampedETS's `error` branch, its spec error + "AN" with damped True, went with the class: lane w520-d1, plan
     # NO_DUPLICATES T19; ETS(model=error + "AN", damped=True) packs the same words through this one path)
+    # TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+    # 064887f131: DampedETS and the hook's error branch.
+    # Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
     var d = schema_param_index(e, "damped")
     var damped = _truthy(finals[d]) if d >= 0 and d < len(finals) else True
     var s = schema_param_index(e, "season_length")

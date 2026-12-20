@@ -50,6 +50,9 @@ _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "Undefin
 # make_scorer); the runtime wraps a loaded model or a handle-valued attribute in its class by the core's name
 # (lane w520-d1, plan NO_DUPLICATES T5 / T6: the schema has no alias rows any more, so the deprecated-alias
 # __getattr__ of parity-nn W-NN15 was deleted with GPT2Tokenizer)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: GPT2Tokenizer and the deprecated-alias __getattr__.
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 for _name in tuple(_estimators.ESTIMATORS) + tuple(getattr(_estimators, "PUBLIC_DEFS", ())):
     globals()[_name] = getattr(_estimators, _name)
     _public.append(_name)

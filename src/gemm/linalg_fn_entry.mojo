@@ -140,6 +140,9 @@ comptime LINALG_FN_F64_OPEN = MEMBER_ROUTE_F64_OPEN
 comptime LINALG_FN_OUT_DTYPE = 15
 comptime LINALG_FN_MATMUL = 0
 # (code 1, linalg.numeric_mode, deleted by lane w520-d1, plan NO_DUPLICATES T7: the library's numeric_mode() answers it)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: linalg.numeric_mode, op 1.
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 comptime LINALG_FN_PROFILE_OP = 2
 comptime LINALG_FN_REQUIRE_IDENTICAL = 3
 comptime LINALG_FN_TO_BF16 = 4
