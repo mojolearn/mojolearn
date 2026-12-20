@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 443
+#define MOJOLEARN_ESTIMATOR_COUNT 442
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 674415047302512821LL
+#define MOJOLEARN_SCHEMA_HASH 1066316515275757985LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -11073,21 +11073,6 @@
  *   split              MOJOLEARN_OP_TRANSFORM (X:F32[n,d]?, y:F32[n,o]?, *, groups=null) -> (train I64, train_ends I64, test I64, test_ends I64)
  *   get_n_splits       MOJOLEARN_OP_SCORE (X:F32[n,d]?, y:F32[n,o]?, *, groups=null) -> (n_splits I64)
  * PredefinedSplit attributes:
- */
-
-#define MOJOLEARN_EST_ITERABLECV "_IterableCV"
-#define MOJOLEARN_EST_ITERABLECV_FAMILY MOJOLEARN_FAMILY_SPLIT
-#define MOJOLEARN_EST_ITERABLECV_KIND 16
-#define MOJOLEARN_EST_ITERABLECV_PARAMS 2
-#define MOJOLEARN_EST_ITERABLECV_DEVICES 3
-#define MOJOLEARN_EST_ITERABLECV_MODES 3
-/* _IterableCV parameters:
- *   device                     device                 construct default null
- *   cv                         int_list               construct default null
- * _IterableCV methods:
- *   split              MOJOLEARN_OP_TRANSFORM (X:F32[n,d]?, y:F32[n,o]?, *, groups=null) -> (train I64, train_ends I64, test I64, test_ends I64)
- *   get_n_splits       MOJOLEARN_OP_SCORE (X:F32[n,d]?, y:F32[n,o]?, *, groups=null) -> (n_splits I64)
- * _IterableCV attributes:
  */
 
 #define MOJOLEARN_EST_SHUFFLESPLIT "ShuffleSplit"

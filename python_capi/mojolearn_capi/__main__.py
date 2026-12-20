@@ -18,9 +18,9 @@ import sys
 
 from . import _generated_functions as _F
 
-SPECS = {'verify_env': [('as_json', 'bool', False)], 'verify_check_fixture': [('expect', 'str', False), ('as_json', 'bool', False)], 'verify_install_reference': [('produced', 'str', True), ('confirmed', 'str', True), ('out', 'str', True)], 'verify_identity': [('lanes', 'str', False), ('keep', 'str', False), ('repeats', 'int', False), ('check', 'bool', False), ('as_json', 'bool', False)], 'verify_model': [('path', 'str', True), ('inputs', 'str', False), ('expect', 'str', False), ('numeric_mode', 'str', False), ('device', 'str', False), ('no_sidecar', 'bool', False)], 'verify_generation': [('device', 'str', False), ('out', 'str', False), ('expect', 'str', False)], 'verify_causal_lm': [('device', 'str', False), ('formats', 'str', False), ('output', 'str', False), ('compare_left', 'str', False), ('compare_right', 'str', False)], 'verify_graph': [('vendor', 'str', False), ('expect', 'str', False), ('out', 'str', False), ('as_json', 'bool', False)], 'verify_distributed_program': [('compare', 'str', False), ('output', 'str', False)], 'verify_partitioned_program': [('compare', 'str', False), ('output', 'str', False)], 'conformance_export': [('out', 'str', True), ('from_card', 'str', False), ('force', 'bool', False)], 'conformance_validate': [('bundle', 'str', True), ('report', 'str', False)], 'conformance_diff': [('bundle', 'str', True), ('report', 'str', False), ('self_check', 'bool', False), ('all_lanes', 'bool', False)], 'verify_tamper_test': [('lanes', 'str', False), ('as_json', 'bool', False)], 'verify_cross_check': [('scope', 'str', True), ('lanes', 'str', False), ('library', 'str', False), ('as_json', 'bool', False)], 'verify_compare': [('a', 'str', True), ('b', 'str', True), ('commitment_a', 'str', False), ('commitment_b', 'str', False), ('challenge_commitment_a', 'str', False), ('challenge_commitment_b', 'str', False), ('as_json', 'bool', False)], 'verify_commitment': [('doc', 'str', True)], 'verify_challenge': [('doc', 'str', True), ('challenge_from_a', 'str', True), ('challenge_from_b', 'str', True)], 'verify_report': [('as_json', 'bool', False)], 'verify_recipe': [('recipe', 'str', True), ('against', 'str', False), ('record_out', 'str', False), ('tamper_test', 'bool', False), ('save', 'str', False), ('library', 'str', False), ('result_only', 'bool', False)], 'verify_show_paths': [('lanes', 'str', True), ('out', 'str', False), ('from_doc', 'str', False), ('as_json', 'bool', False)], 'verify_check_model': [('path', 'str', True), ('inputs', 'str', False), ('method', 'str', False), ('estimator', 'str', False), ('library', 'str', False), ('sha256', 'str', False)], 'verify_lanes': [('lanes', 'str', False), ('profile', 'str', False), ('quick', 'bool', False), ('repeats', 'int', False), ('tamper', 'bool', False), ('smoke', 'bool', False), ('out', 'str', False), ('as_json', 'bool', False), ('units', 'str', False)]}
-COMMANDS = {'env': 'verify_env', 'check-fixture': 'verify_check_fixture', 'install-reference': 'verify_install_reference', 'identity': 'verify_identity', 'verify-model': 'verify_model', 'verify-generation': 'verify_generation', 'verify-causal-lm': 'verify_causal_lm', 'verify-graph': 'verify_graph', 'verify-distributed-program': 'verify_distributed_program', 'verify-partitioned-program': 'verify_partitioned_program', 'conformance export': 'conformance_export', 'conformance validate': 'conformance_validate', 'conformance diff': 'conformance_diff'}
-SELECTORS = (('--tamper-test', 'verify_tamper_test', 0), ('--cross-check', 'verify_cross_check', 1), ('--compare', 'verify_compare', 2), ('--commitment', 'verify_commitment', 1), ('--challenge', 'verify_challenge', 1), ('--report', 'verify_report', 0), ('--recipe', 'verify_recipe', 1), ('--show-paths', 'verify_show_paths', 0), ('--check', 'verify_check_model', 1))
+SPECS = {'verification.env': [('as_json', 'bool', False)], 'verification.check_fixture': [('expect', 'str', False), ('as_json', 'bool', False)], 'verification.install_reference': [('produced', 'str', True), ('confirmed', 'str', True), ('out', 'str', True)], 'verification.identity': [('lanes', 'str', False), ('keep', 'str', False), ('repeats', 'int', False), ('check', 'bool', False), ('as_json', 'bool', False)], 'verification.model': [('path', 'str', True), ('inputs', 'str', False), ('expect', 'str', False), ('numeric_mode', 'str', False), ('device', 'str', False), ('no_sidecar', 'bool', False)], 'verification.generation': [('device', 'str', False), ('out', 'str', False), ('expect', 'str', False)], 'verification.causal_lm': [('device', 'str', False), ('formats', 'str', False), ('output', 'str', False), ('compare_left', 'str', False), ('compare_right', 'str', False)], 'verification.graph': [('vendor', 'str', False), ('expect', 'str', False), ('out', 'str', False), ('as_json', 'bool', False)], 'verification.distributed_program': [('compare', 'str', False), ('output', 'str', False)], 'verification.partitioned_program': [('compare', 'str', False), ('output', 'str', False)], 'conformance_export': [('out', 'str', True), ('from_card', 'str', False), ('force', 'bool', False)], 'conformance_validate': [('bundle', 'str', True), ('report', 'str', False)], 'conformance_diff': [('bundle', 'str', True), ('report', 'str', False), ('self_check', 'bool', False), ('all_lanes', 'bool', False)], 'verification.tamper_test': [('lanes', 'str', False), ('as_json', 'bool', False)], 'verification.cross_check': [('scope', 'str', True), ('lanes', 'str', False), ('library', 'str', False), ('as_json', 'bool', False)], 'verification.compare': [('a', 'str', True), ('b', 'str', True), ('commitment_a', 'str', False), ('commitment_b', 'str', False), ('challenge_commitment_a', 'str', False), ('challenge_commitment_b', 'str', False), ('as_json', 'bool', False)], 'verification.commitment': [('doc', 'str', True)], 'verification.challenge': [('doc', 'str', True), ('challenge_from_a', 'str', True), ('challenge_from_b', 'str', True)], 'verification.report': [('as_json', 'bool', False)], 'verification.recipe': [('recipe', 'str', True), ('against', 'str', False), ('record_out', 'str', False), ('tamper_test', 'bool', False), ('save', 'str', False), ('library', 'str', False), ('result_only', 'bool', False)], 'verification.show_paths': [('lanes', 'str', True), ('out', 'str', False), ('from_doc', 'str', False), ('as_json', 'bool', False)], 'verification.check_model': [('path', 'str', True), ('inputs', 'str', False), ('method', 'str', False), ('estimator', 'str', False), ('library', 'str', False), ('sha256', 'str', False)], 'verification.lanes': [('lanes', 'str', False), ('profile', 'str', False), ('quick', 'bool', False), ('repeats', 'int', False), ('tamper', 'bool', False), ('smoke', 'bool', False), ('out', 'str', False), ('as_json', 'bool', False), ('units', 'str', False)]}
+COMMANDS = {'env': 'verification.env', 'check-fixture': 'verification.check_fixture', 'install-reference': 'verification.install_reference', 'identity': 'verification.identity', 'verify-model': 'verification.model', 'verify-generation': 'verification.generation', 'verify-causal-lm': 'verification.causal_lm', 'verify-graph': 'verification.graph', 'verify-distributed-program': 'verification.distributed_program', 'verify-partitioned-program': 'verification.partitioned_program', 'conformance export': 'conformance_export', 'conformance validate': 'conformance_validate', 'conformance diff': 'conformance_diff'}
+SELECTORS = (('--tamper-test', 'verification.tamper_test', 0), ('--cross-check', 'verification.cross_check', 1), ('--compare', 'verification.compare', 2), ('--commitment', 'verification.commitment', 1), ('--challenge', 'verification.challenge', 1), ('--report', 'verification.report', 0), ('--recipe', 'verification.recipe', 1), ('--show-paths', 'verification.show_paths', 0), ('--check', 'verification.check_model', 1))
 FLAGS = {'as_json': '--json', 'challenge_from_a': '--challenge-from', 'from_doc': '--from'}
 PROFILE_SWITCHES = ('--all', '--classic', '--neural')
 
@@ -30,7 +30,7 @@ def _parse(prog, path, argv):
     for name, kind, positional in SPECS[path]:
         if name == 'challenge_from_b':
             continue  # (--challenge-from A B fills both)
-        if positional and path == 'verify_show_paths':
+        if positional and path == 'verification.show_paths':
             # `verify --show-paths [LANES]`: the one positional that may be left out (every lane)
             parser.add_argument(name, nargs='?', default=None, type=str)
         elif positional:
@@ -41,7 +41,7 @@ def _parse(prog, path, argv):
             parser.add_argument(FLAGS.get(name, '--' + name.replace('_', '-')), dest=name, action='store_true',
                                 default=None)
         else:
-            flag = FLAGS.get(name, '--json-out' if (name == 'out' and path == 'verify_lanes') else
+            flag = FLAGS.get(name, '--json-out' if (name == 'out' and path == 'verification.lanes') else
                              '--' + name.replace('_', '-'))
             parser.add_argument(flag, dest=name, type=int if kind == 'int' else str, default=None)
     given = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
@@ -131,7 +131,7 @@ def main(argv=None):
                 print('%s verify: %s runs every lane of the core verify' % (prog, old), file=sys.stderr)
         if '--coverage' in rest:
             return _coverage()
-        path = 'verify_lanes'
+        path = 'verification.lanes'
         for flag, target, nargs in SELECTORS:
             if flag in rest:
                 k = rest.index(flag)
@@ -146,7 +146,8 @@ def main(argv=None):
         print('%s: %s is not served by this library' % (prog, path), file=sys.stderr)
         return 2
     first, given = _parse('%s %s' % (prog, command), path, rest)
-    answer = getattr(_F, path)(*first, **given)
+    module, _dot, name = path.rpartition('.')
+    answer = _F.FUNCTIONS[module][name](*first, **given)
     if isinstance(answer, (str, bytes, bytearray)):
         answer = json.loads(answer)
     lines = answer.get('lines') if isinstance(answer, dict) else None
@@ -155,7 +156,7 @@ def main(argv=None):
         return 0
     print('\n'.join(str(x) for x in lines))
     code = int(answer.get('exit', 0) or 0)
-    if command == 'verify' and path == 'verify_lanes' and code == 0:
+    if command == 'verify' and path == 'verification.lanes' and code == 0:
         print('To cite this run: %s --cite' % prog)
     return code
 
