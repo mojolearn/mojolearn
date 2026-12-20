@@ -3409,8 +3409,9 @@ def _to(slot: _SlotP, call: _CallP) raises:
     """to(device=None, dtype=None) (bindings/torch_to_unpack.mojo `torch_to_device` and the door's device rule): the
     library's own device (or None) is the model as it is, another column's is refused naming the library that serves
     it (a state belongs to the library that made it: C_LIBRARY_NN_SURFACE.md 9). dtype (lane seq-dtypes): PyTorch's
-    Module.to(dtype): float32, float64 (model.double(); on the Apple GPU in software binary64, sequence/seq_wide.mojo W64) or float16
-    (model.half()); the fitted parameters are converted once (`_wide_convert`), later fits and predicts run in it."""
+    Module.to(dtype): float32, float64 (model.double(); on the Apple GPU in software binary64, sequence/seq_wide.mojo
+    W64) or float16 (model.half()); the fitted parameters are converted once (`_wide_convert`), later fits and
+    predicts run in it."""
     var target = -1
     if not seq_value_none(call, 1):
         target = _dtype_code(seq_value_text(call, 1, "dtype"))
