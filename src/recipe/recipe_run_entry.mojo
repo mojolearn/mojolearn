@@ -112,7 +112,7 @@ comptime VERIFY_RECIPE_OPERATION_COUNT = 1
 comptime VERIFY_RECIPE_ADDRESSES = 6
 comptime VERIFY_RECIPE_INTS = 9
 comptime VERIFY_RECIPE_FLOATS = 0
-comptime VERIFY_RECIPE_OPERATIONS_TEXT = "0 verify_recipe -"
+comptime VERIFY_RECIPE_OPERATIONS_TEXT = "0 verification.recipe -"
 #: _verify_recipe.py FORMAT, RECORD_FORMAT, the exit codes, RECORD_VALUES_MAX, PARAM_PREFIX
 comptime RECIPE_FORMAT = "mojolearn.recipe.v1"
 comptime RECIPE_RECORD_FORMAT = "mojolearn.recipe-record.v1"

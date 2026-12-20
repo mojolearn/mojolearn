@@ -56,7 +56,7 @@ comptime CHECK_MODEL_OPERATION_COUNT = 1
 comptime CHECK_MODEL_ADDRESSES = 7
 comptime CHECK_MODEL_INTS = 7
 comptime CHECK_MODEL_FLOATS = 0
-comptime CHECK_MODEL_OPERATIONS_TEXT = "0 verify_check_model -"
+comptime CHECK_MODEL_OPERATIONS_TEXT = "0 verification.check_model -"
 comptime CHECK_MODEL_FORMAT = "mojolearn.verify-check-model.v1"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
