@@ -208,6 +208,8 @@
         {"name": "probB_", "block": "FAMILY+6", "stride": [1, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid offset per class pair, when probability=True."},
         {"name": "_gamma", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): the gamma the fit resolved ('scale' / 'auto': svm/kernel_svm_member.mojo slot.gamma, SCALARS[2]) that predict reads, hashed by digest_", "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."},
         {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): as OneClassSVM's (xneighbors.json); a fit that fails raises, so a fitted model's status is 0", "doc": "0 when the fit succeeded (a failed fit raises)."},
+        {"name": "shape_fit_", "container": "tuple", "item_types": ["int", "int"], "block": "FAMILY+8", "shape": "[2]", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): svm/kernel_svm_member.mojo KSVM_BLOCK_SHAPE_FIT (by name), kept at fit and carried by the model file", "doc": "The shape (n_samples, n_features) of the training X."},
+        {"name": "class_weight_", "block": "FAMILY+9", "shape": "[k]", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): svm/kernel_svm_member.mojo KSVM_BLOCK_CLASS_WEIGHT (by name): the weight of each class the solves read, 1.0 each without class_weight", "doc": "The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
       ]
     },
@@ -365,6 +367,7 @@
         {"name": "n_iter_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "I32", "doc": "Inner SMO iterations."},
         {"name": "_gamma", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): the gamma the fit resolved (SCALARS[2]) that predict reads, hashed by digest_", "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."},
         {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): as OneClassSVM's (xneighbors.json)", "doc": "0 when the fit succeeded (a failed fit raises)."},
+        {"name": "shape_fit_", "container": "tuple", "item_types": ["int", "int"], "block": "FAMILY+8", "shape": "[2]", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): svm/kernel_svm_member.mojo KSVM_BLOCK_SHAPE_FIT (by name), kept at fit and carried by the model file", "doc": "The shape (n_samples, n_features) of the training X."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
       ]
     }
