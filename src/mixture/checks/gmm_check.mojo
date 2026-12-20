@@ -700,11 +700,20 @@ def check_gmm_refusals() raises:
             "the COLLAPSE fixture at reg_covar=+0.0 (its third component is"
             " six bit-identical points, so its covariance is exactly zero)"
         )
-    if msg.find("DEVIATION 1723") < 0:
+    # The refusal is recognised by WHAT IT SAYS TO THE USER, in the product's
+    # own plain words (estimator.mojo `_collapse_message`: the cause, and that
+    # the component is not reset), never by an internal deviation number:
+    # the product's messages are in plain words and cite none (2026-12-16),
+    # and the check follows the product.
+    if (
+        msg.find("ill-defined empirical covariance") < 0
+        or msg.find("The component is not reset") < 0
+    ):
         raise Error(
             "check_gmm_refusals: the collapse refused but the message does"
-            " not cite DEVIATION 1723, so a reader cannot tell a refusal"
-            " from a bug: " + msg
+            " not say that a component's covariance is ill-defined and that"
+            " the component is not reset, so a reader cannot tell this"
+            " refusal from a bug: " + msg
         )
     if msg.find("COMPONENT") < 0 or msg.find("info=") < 0:
         raise Error(
@@ -732,7 +741,7 @@ def check_gmm_refusals() raises:
         + String(n_refused)
         + " refusals by name (3 covariance types, 3 init_params, 3"
         " non-finite, 2 n_components, tol, reg_covar, a collapsed"
-        " component citing DEVIATION 1723 with its component and info);"
+        " component saying so in plain words, with its component and info);"
         " 'full', 'kmeans', 'random' and the same collapse fixture at"
         " reg_covar=1e-6 all ACCEPTED, so the refusals are not always"
         " firing"
