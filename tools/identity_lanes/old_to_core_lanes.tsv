@@ -1377,7 +1377,7 @@ _verify_api_estimators.py	mojolearn.RBFSampler	fit_transform	RBFSampler	EXISTING
 _verify_api_estimators.py	mojolearn.RFE	decision_function, fit_transform, predict_proba, score over LogisticRegression(max_iter=2)	identity.api.RFE.logistic	NEW	the existing lane eliminates with LinearRegression
 _verify_api_estimators.py	mojolearn.RandomForestClassifier	__getstate__	RandomForestClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.RandomForestClassifier.apply	leaf index per row and tree	identity.api.RandomForestClassifier.apply	NEW	call lane
-_verify_api_estimators.py	mojolearn.RandomForestClassifier.predict_with_leaves	predictions + leaves	identity.api.RandomForestClassifier.predict_with_leaves	NEW	call lane
+_verify_api_estimators.py	mojolearn.RandomForestClassifier.predict_with_leaves	predictions + leaves	identity.m-rf-methods.clf_with_leaves	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.RandomForestClassifier.staged_predict	staged predictions	identity.m-rf-methods.clf_staged	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.RandomForestRegressor	__getstate__ (predict_proba ABSENT)	RandomForestRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.RandomForestRegressor.apply	leaf index per row and tree	identity.m-rf-methods.reg_apply	EXISTING	call lane
