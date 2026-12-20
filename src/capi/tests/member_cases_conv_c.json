@@ -27700,7 +27700,7 @@
    "fixture": "test_parity_pmx_c6.py:46-60 (archive) test_expm_stack_and_limits: pharmacometrics.expm of a 17 x 17 zero matrix is admitted (the largest size; 18 x 18 is refused 'up to 17') (checks-fn 344; the stack, 18 x 18, square and NaN rows are function_conformance_parity_pmx.json's)",
    "calls": [
     {
-     "function": "pharmacometrics.expm",
+     "function": "linalg.expm",
      "arrays": [
       {
        "key": "A",

@@ -1609,7 +1609,7 @@ def _q_expmv(np, X, o, p):
     return rel_err(np, g[:, :k] if g.shape[0] == p["num"] else g, ref)
 
 
-_lane("expm", "pmx", "pharmacometrics.expm", gen_expm, lambda fn, X, P, p: fn(X["A"], **p), _q_expm,
+_lane("expm", "pmx", "linalg.expm", gen_expm, lambda fn, X, P, p: fn(X["A"], **p), _q_expm,
       "expm(200,000 symmetric 8 x 8 matrices)", "max relative error vs the float64 eigendecomposition (first matrices)",
       _PKPD, params=dict(_GPU), out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS * 16]},
       peer="scipy.linalg.expm / torch.linalg.matrix_exp")
@@ -1621,7 +1621,7 @@ def _expmv_out(np, r, X, P, p):
     return {"out": g[:, :k] if (g.ndim == 3 and g.shape[0] == p["num"]) else g[:k]}
 
 
-_lane("expm-multiply", "pmx", "pharmacometrics.expm_multiply", gen_expm,
+_lane("expm-multiply", "pmx", "linalg.expm_multiply", gen_expm,
       lambda fn, X, P, p: fn(X["Am"], X["B"], **p), _q_expmv,
       "expm_multiply(100,000 stable 6 x 6 systems, x0, 25 times on [0, 24])",
       "max relative error vs the float64 eigendecomposition (first systems)", _PKPD,
@@ -3367,7 +3367,7 @@ for _ml in ("SLearner", "TLearner", "XLearner"):
 for _fname, _args in (("uplift_curve", ("yb", "uplift", "Tf")), ("qini_curve", ("yb", "uplift", "Tf")),
                       ("perfect_uplift_curve", ("yb", "Tf")), ("perfect_qini_curve", ("yb", "Tf")),
                       ("qini_auc_score", ("yb", "uplift", "Tf"))):
-    _lane("causal-%s" % _fname.replace("_", "-"), "causal", ("causal." + _fname, _fname), gen_causal,
+    _lane("causal-%s" % _fname.replace("_", "-"), "causal", "causal." + _fname, gen_causal,
           (lambda a: lambda fn, X, P, p: fn(*[X[k] for k in a], **p))(_args), _finite,
           "%s(200,000 rows)" % _fname, "finite fraction of the output", "_mojolearn", params=dict(_GPU),
           peer="scikit-uplift %s" % _fname)
