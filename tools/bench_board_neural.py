@@ -2281,11 +2281,11 @@ class OursLM(Ours):
 
 def fast_bf16_capability():
     """Read the loaded core library's capability without submitting GPU work (2026-12-08, lane old-python-tools:
-    asked of the library through the adapter, `linalg.numeric_mode()` and `linalg_fast.has_bf16()`; the old
+    asked of the library through the adapter, `numeric_mode()` and `linalg_fast.has_bf16()`; the old
     package's binding readback and its private _linalg_impl loader are gone with its doors)."""
     ml = _ours_module()
     linalg, fast = ml.linalg, getattr(ml, "linalg_fast", None)
-    mode = linalg.numeric_mode()
+    mode = ml.numeric_mode()  # the library's one mode (linalg.numeric_mode was deleted: NO_DUPLICATES T7)
     enabled = bool(fast.has_bf16()) if fast is not None and hasattr(fast, "has_bf16") else False
     # the public entry points a FAST bf16 race calls must all be served
     aliases = {name: callable(getattr(linalg, name, None)) for name in ("matmul_bf16", "to_bf16", "from_bf16")}
@@ -2307,7 +2307,7 @@ class OursGEMM(Ours):
         linalg = ml.linalg
         self.linalg = linalg
         self.lane = lane
-        mode = linalg.numeric_mode()
+        mode = ml.numeric_mode()
         capability = None
         if lane == "gemm-bf16" and mode == "fast":
             capability = fast_bf16_capability()
