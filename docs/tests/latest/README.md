@@ -1,6 +1,6 @@
 # Test evidence
 
-This directory shows that commit `aa2532f54128cf8953d108eed237bd8cbf9fa868` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `3f25f35394ed37f8c3ab8f4554d7cf52870c6ac9` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
@@ -11,8 +11,8 @@ whole (older tables are not kept here).
   refusals and
   the tamper check (a lane with one input value moved must differ), so the verify command is shown to
   work and to be able to fail (unit nnscvi: 5 lanes: 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable; tamper differs (untampered matched); answers 4 correct, 0 wrong; answer tamper caught on 3 lanes)
-- written for: the merge to main of `aa2532f54128cf8953d108eed237bd8cbf9fa868`
-- the rows were proven at 16 commits
+- written for: the merge to main of `3f25f35394ed37f8c3ab8f4554d7cf52870c6ac9`
+- the rows were proven at 15 commits
 
 ## How to read a row
 

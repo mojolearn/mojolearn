@@ -1,15 +1,15 @@
 check: vdf_scope_linear_fold
 own_sha256: eec1af0d4d97432310b6b9812c995153e85a0557ad64314366fed1d2ab19f99d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_linear_fold.mojo 
-    PASS [ 12.976 ] test_host_fixtures
+    PASS [ 29.000 ] test_host_fixtures
 --------
-Summary [ 12.976 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 29.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

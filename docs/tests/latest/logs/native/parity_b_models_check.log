@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tslink-inc/native/parity_b_models_check.mojo 
-    PASS [ 1.799 ] test_pca_refusals
-    PASS [ 0.158 ] test_truncated_svd_refusals
-    PASS [ 0.306 ] test_spectral_embedding_size
-    PASS [ 0.199 ] test_nmf_refusals
-    PASS [ 2.885 ] test_svc_refusals
-    PASS [ 0.467 ] test_svc_precomputed_is_linear
-    PASS [ 7.642 ] test_tree_nonfinite_refusals
+    PASS [ 2.220 ] test_pca_refusals
+    PASS [ 0.156 ] test_truncated_svd_refusals
+    PASS [ 1.337 ] test_spectral_embedding_size
+    PASS [ 0.225 ] test_nmf_refusals
+    PASS [ 1.779 ] test_svc_refusals
+    PASS [ 0.432 ] test_svc_precomputed_is_linear
+    PASS [ 4.577 ] test_tree_nonfinite_refusals
 --------
-Summary [ 13.458 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 10.729 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,16 @@
 check: parity_a_lm_check_suite
 own_sha256: 55941a39f057fc9b97ff4385276884eb8f2a48bbd924abbe4b8acf6fdba42bd4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/parity_a_lm_check_suite.mojo 
-    PASS [ 291.379 ] test_language_models_and_checkpoint_files
-    PASS [ 0.035 ] test_check_codec_known_vectors
+    PASS [ 335.583 ] test_language_models_and_checkpoint_files
+    PASS [ 0.039 ] test_check_codec_known_vectors
 --------
-Summary [ 291.414 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 335.622 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

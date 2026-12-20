@@ -7,18 +7,18 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 32768
 --- first error ---
-    PASS [ 0.250 ] test_ttest_ind
-    PASS [ 0.023 ] test_ttest_one_and_paired
-    PASS [ 80.109 ] test_sample_route_known_values
-    PASS [ 0.025 ] test_student_quantile
-    PASS [ 0.048 ] test_word_bodies_match_the_host_set
-    PASS [ 1228.548 ] test_multitest_stages_match_the_serial_rules
-    PASS [ 0.044 ] test_corrections
-    PASS [ 519.156 ] test_corrections_wide_equal_serial
-    PASS [ 54.879 ] test_permutation_mannwhitneyu_exact
-    PASS [ 45.265 ] test_permutation_wilcoxon_exact
-    PASS [ 20.194 ] test_permutation_ttest_exact
-    PASS [ 36.065 ] test_resampled_counts_and_seed
+    PASS [ 2.661 ] test_ttest_ind
+    PASS [ 0.024 ] test_ttest_one_and_paired
+    PASS [ 42.725 ] test_sample_route_known_values
+    PASS [ 0.022 ] test_student_quantile
+    PASS [ 0.040 ] test_word_bodies_match_the_host_set
+    PASS [ 499.833 ] test_multitest_stages_match_the_serial_rules
+    PASS [ 0.037 ] test_corrections
+    PASS [ 282.539 ] test_corrections_wide_equal_serial
+    PASS [ 21.821 ] test_permutation_mannwhitneyu_exact
+    PASS [ 15.537 ] test_permutation_wilcoxon_exact
+    PASS [ 7.411 ] test_permutation_ttest_exact
+    PASS [ 15.798 ] test_resampled_counts_and_seed
 --------
-Summary [ 1995.078 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 889.184 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

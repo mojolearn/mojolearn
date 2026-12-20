@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 45056
+maxrss_kb: 44032
 --- first error ---
-NN_LOSSES_2 unit 4 seconds 0.010463498
-NN_LOSSES_2 ctc_blank0/mean value 2.1373177 digest 8586220040371983542
-NN_LOSSES_2 unit 3 seconds 0.015637109
+NN_LOSSES_2 unit 3 seconds 0.021912904
+NN_LOSSES_2 ctc_blank0/sum value 13.80276 digest 17622665503136537058
+NN_LOSSES_2 unit 4 seconds 0.036743473000000006
 NN_LOSSES_2 ctc_blank2/mean value 1.9620378 digest 14915804909883559250
-NN_LOSSES_2 unit 5 seconds 0.033699594
+NN_LOSSES_2 unit 5 seconds 0.037191228
 NN_LOSSES_2 ctc fit label accuracy 1.0 loss 1.9081916 -> 0.00074775517
 NN_LOSSES_2 ctc_fit digest 8225682339147901451
-NN_LOSSES_2 unit 9 seconds 0.246537792
+NN_LOSSES_2 unit 9 seconds 0.268681359
 PASS NN_LOSSES_2 units 12
 
 Running 1 tests for bin/tsgen/ts_nn_losses_2.mojo 
-    PASS [ 251.193 ] test_nn_losses_2
+    PASS [ 270.107 ] test_nn_losses_2
 --------
-Summary [ 251.193 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 270.107 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

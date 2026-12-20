@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tslink-inc/native/parity_b_neighbors_check.mojo 
-    PASS [ 2.379 ] test_radius_hand_votes
-    PASS [ 0.115 ] test_radius_docstring_and_outliers
-    PASS [ 0.052 ] test_radius_refusals
-    PASS [ 0.394 ] test_nearest_centroid_log_proba
-    PASS [ 0.048 ] test_nearest_centroid_variance
-    PASS [ 0.320 ] test_optics_min_samples
-    PASS [ 0.122 ] test_optics_dbscan_refit
-    PASS [ 0.240 ] test_kernel_ridge_precomputed_multioutput
-    PASS [ 0.726 ] test_kernel_features_check_ignored_y
+    PASS [ 3.394 ] test_radius_hand_votes
+    PASS [ 0.152 ] test_radius_docstring_and_outliers
+    PASS [ 0.074 ] test_radius_refusals
+    PASS [ 0.738 ] test_nearest_centroid_log_proba
+    PASS [ 0.082 ] test_nearest_centroid_variance
+    PASS [ 0.430 ] test_optics_min_samples
+    PASS [ 0.138 ] test_optics_dbscan_refit
+    PASS [ 0.749 ] test_kernel_ridge_precomputed_multioutput
+    PASS [ 0.310 ] test_kernel_features_check_ignored_y
 --------
-Summary [ 4.398 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 6.071 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

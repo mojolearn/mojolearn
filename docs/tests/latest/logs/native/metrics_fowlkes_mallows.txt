@@ -1,15 +1,15 @@
 check: metrics_fowlkes_mallows
 own_sha256: fd4966c4ff64a8e4491001e770abfb5c04ce3efe5027ecc7f3b462bb0743e8c8
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_metrics_fowlkes_mallows.mojo 
-    PASS [ 7.521 ] test_fowlkes_mallows
+    PASS [ 1.529 ] test_fowlkes_mallows
 --------
-Summary [ 7.521 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.529 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

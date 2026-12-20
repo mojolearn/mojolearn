@@ -5,20 +5,20 @@ seconds: 0
 cases: 13
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
-    PASS [ 2.971 ] test_leiden_csr_twin
-    PASS [ 0.214 ] test_centroid_empty_query
-    PASS [ 14.697 ] test_saved_cluster_model
-    PASS [ 16.114 ] test_saved_mixture_keeps_no_seed
-    PASS [ 17.767 ] test_sparse_twins
-    PASS [ 0.172 ] test_radius_returned
-    PASS [ 4.783 ] test_radius_x_none
-    PASS [ 5.767 ] test_radius_multi_output
-    PASS [ 0.101 ] test_radius_text_labels
-    PASS [ 0.100 ] test_radius_fingerprint
-    PASS [ 20.836 ] test_text_form_after_load
-    PASS [ 24.642 ] test_label_dtype_after_load
+    PASS [ 2.050 ] test_leiden_csr_twin
+    PASS [ 0.493 ] test_centroid_empty_query
+    PASS [ 14.509 ] test_saved_cluster_model
+    PASS [ 6.604 ] test_saved_mixture_keeps_no_seed
+    PASS [ 14.506 ] test_sparse_twins
+    PASS [ 0.186 ] test_radius_returned
+    PASS [ 4.866 ] test_radius_x_none
+    PASS [ 2.953 ] test_radius_multi_output
+    PASS [ 0.089 ] test_radius_text_labels
+    PASS [ 0.083 ] test_radius_fingerprint
+    PASS [ 11.496 ] test_text_form_after_load
+    PASS [ 15.451 ] test_label_dtype_after_load
 --------
-Summary [ 109.704 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 74.761 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
 

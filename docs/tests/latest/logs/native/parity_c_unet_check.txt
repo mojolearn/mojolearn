@@ -9,9 +9,9 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/parity_c_unet_check.mojo 
-    PASS [ 5.762 ] test_unet_layers
-    PASS [ 70.452 ] test_unet_fits
-    PASS [ 12.202 ] test_float16
+    PASS [ 4.045 ] test_unet_layers
+    PASS [ 89.379 ] test_unet_fits
+    PASS [ 11.539 ] test_float16
 --------
-Summary [ 88.417 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 104.964 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

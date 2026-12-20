@@ -1,7 +1,7 @@
 check: parity_a_tokenizer_check
 own_sha256: 107b43402190414c763b5c23cb2af2735c02775a82309102f9262f7fddc5c2cb
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_tokenizer_check.mojo 
-    PASS [ 6.907 ] test_parity_tokenizer_fingerprint
+    PASS [ 6.358 ] test_parity_tokenizer_fingerprint
 --------
-Summary [ 6.907 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.358 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: member_abi
 own_sha256: d9536d62f407532f663430016ba720f1602e4527171baa09a2cc476023eb357f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_member_abi.mojo 
-    PASS [ 9.701 ] test_member_abi
+    PASS [ 3.721 ] test_member_abi
 --------
-Summary [ 9.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.721 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

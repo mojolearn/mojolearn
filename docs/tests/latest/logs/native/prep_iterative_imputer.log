@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tsgen/ts_prep_iterative_imputer.mojo 
-    PASS [ 53.230 ] test_iterative
-    PASS [ 21.572 ] test_iterative_single_feature
-    PASS [ 15.029 ] test_iterative_empty_kept
-    PASS [ 297.812 ] test_iterative_class_labels
-    PASS [ 2.693 ] test_iterative_classifier
-    PASS [ 294.192 ] test_iterative_logistic_classifier
-    PASS [ 575.175 ] test_iterative_indicator
-    PASS [ 67.786 ] test_iterative_random
-    PASS [ 73.475 ] test_iterative_posterior
-    PASS [ 21.455 ] test_iterative_estimator
-    PASS [ 25.332 ] test_iterative_estimator_transform
-    PASS [ 49.774 ] test_iterative_estimator_posterior
+    PASS [ 10.326 ] test_iterative
+    PASS [ 0.868 ] test_iterative_single_feature
+    PASS [ 5.665 ] test_iterative_empty_kept
+    PASS [ 59.701 ] test_iterative_class_labels
+    PASS [ 1.441 ] test_iterative_classifier
+    PASS [ 54.610 ] test_iterative_logistic_classifier
+    PASS [ 51.008 ] test_iterative_indicator
+    PASS [ 18.529 ] test_iterative_random
+    PASS [ 23.273 ] test_iterative_posterior
+    PASS [ 8.618 ] test_iterative_estimator
+    PASS [ 5.327 ] test_iterative_estimator_transform
+    PASS [ 17.005 ] test_iterative_estimator_posterior
 --------
-Summary [ 1497.531 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 256.377 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

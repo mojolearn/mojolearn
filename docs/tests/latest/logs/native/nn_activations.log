@@ -1,34 +1,34 @@
-NN_ACTIVATIONS elu params 26 digest 16297280965698229233
-NN_ACTIVATIONS hardswish params 26 digest 1359718371854466513
-NN_ACTIVATIONS celu params 26 digest 1604728129200075526
-NN_ACTIVATIONS leaky_relu params 26 digest 1003246152945393296
+NN_ACTIVATIONS relu6 params 26 digest 13642886816952759347
 NN_ACTIVATIONS hardtanh params 26 digest 6258675564812248115
-NN_ACTIVATIONS softsign params 26 digest 12547301883021881912
+NN_ACTIVATIONS hardsigmoid params 26 digest 10447624012318339352
+NN_ACTIVATIONS selu params 26 digest 8902731922281107472
+NN_ACTIVATIONS hardswish params 26 digest 1359718371854466513
+NN_ACTIVATIONS prelu_shared params 27 digest 5928345840216340137
+NN_ACTIVATIONS prelu_channels params 29 digest 7705402478610619409
+NN_ACTIVATIONS tanhshrink params 26 digest 12964439499120665510
+NN_ACTIVATIONS celu params 26 digest 1604728129200075526
 NN_ACTIVATIONS hardshrink params 26 digest 3932574776557065267
+NN_ACTIVATIONS logsigmoid params 26 digest 3741226500354625533
 NN_ACTIVATIONS softshrink params 26 digest 2292637664705963059
 NN_ACTIVATIONS threshold params 26 digest 13530316094962496563
-NN_ACTIVATIONS tanhshrink params 26 digest 12964439499120665510
-NN_ACTIVATIONS logsigmoid params 26 digest 3741226500354625533
 NN_ACTIVATIONS mish params 26 digest 2956685032833292905
-NN_ACTIVATIONS prelu_shared params 27 digest 5928345840216340137
-NN_ACTIVATIONS relu6 params 26 digest 13642886816952759347
-NN_ACTIVATIONS selu params 26 digest 8902731922281107472
-NN_ACTIVATIONS hardsigmoid params 26 digest 10447624012318339352
-NN_ACTIVATIONS prelu_channels params 29 digest 7705402478610619409
+NN_ACTIVATIONS softsign params 26 digest 12547301883021881912
 NN_ACTIVATIONS identity params 26 digest 14541554893642753075
+NN_ACTIVATIONS elu params 26 digest 16297280965698229233
+NN_ACTIVATIONS leaky_relu params 26 digest 1003246152945393296
 PASS NN_ACTIVATIONS cases 18
 NN_ACTIVATIONS fit identity loss 0.54643834 -> 0.022959392 held-out accuracy 0.94140625
+NN_ACTIVATIONS fit elu loss 0.67625695 -> 0.033044968 held-out accuracy 0.9609375
 NN_ACTIVATIONS fit hardsigmoid loss 0.79416287 -> 0.06380092 held-out accuracy 0.92578125
 NN_ACTIVATIONS fit hardswish loss 0.56390774 -> 0.020500781 held-out accuracy 0.98046875
 NN_ACTIVATIONS fit leaky_relu loss 0.52199245 -> 0.13444005 held-out accuracy 0.953125
-NN_ACTIVATIONS fit elu loss 0.67625695 -> 0.033044968 held-out accuracy 0.9609375
 NN_ACTIVATIONS fit prelu_channels loss 0.59475 -> 0.06564875 held-out accuracy 0.9296875
 NN_ACTIVATIONS fit mish loss 0.485728 -> 0.054319203 held-out accuracy 0.953125
 PASS NN_ACTIVATIONS fits 7
 
 Running 2 tests for bin/tsgen/ts_nn_activations.mojo 
-    PASS [ 1.904 ] test_nn_activations
-    PASS [ 119.765 ] test_nn_activation_fits
+    PASS [ 1.576 ] test_nn_activations
+    PASS [ 120.469 ] test_nn_activation_fits
 --------
-Summary [ 121.670 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 122.046 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

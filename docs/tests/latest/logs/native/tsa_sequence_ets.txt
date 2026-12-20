@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_tsa_sequence_ets.mojo 
-    PASS [ 2.578 ] test_against_statsforecast
-    PASS [ 3.536 ] test_fits_then_forecasts
+    PASS [ 2.991 ] test_against_statsforecast
+    PASS [ 4.402 ] test_fits_then_forecasts
 --------
-Summary [ 6.114 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7.393 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

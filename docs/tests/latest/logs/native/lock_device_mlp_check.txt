@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 27648
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_mlp_check.mojo 
-    PASS [ 20.633 ] test_mlp_regressor_threads
+    PASS [ 20.722 ] test_mlp_regressor_threads
 --------
-Summary [ 20.633 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.722 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

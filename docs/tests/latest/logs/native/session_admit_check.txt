@@ -1,7 +1,7 @@
 check: session_admit_check
 own_sha256: 50798630e1579efe1a4ca107c2d97a7be9074d52772ad287ee5286fe9d01bb68
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
@@ -9,10 +9,10 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_session_admit_check.mojo 
-    PASS [ 0.241 ] test_session_admit_linear
-    PASS [ 0.021 ] test_session_admit_refusals
-    PASS [ 0.039 ] test_session_admit_mse_values
+    PASS [ 0.320 ] test_session_admit_linear
+    PASS [ 0.025 ] test_session_admit_refusals
+    PASS [ 0.040 ] test_session_admit_mse_values
     PASS [ 0.003 ] test_session_sink_no_dst_output_beside_a_dst_block
 --------
-Summary [ 0.305 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.389 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

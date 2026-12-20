@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_msel_search_run.mojo 
-    PASS [ 115.801 ] test_msel_search_run
+    PASS [ 51.709 ] test_msel_search_run
 --------
-Summary [ 115.801 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 51.709 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

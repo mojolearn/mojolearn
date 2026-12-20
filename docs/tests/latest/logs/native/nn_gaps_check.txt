@@ -1,18 +1,18 @@
 check: nn_gaps_check
 own_sha256: b01ef769720f433fa863919f77864538ca85c0dd044363d84a81aa36063b0517
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 35840
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_nn_gaps_check.mojo 
-    PASS [ 0.171 ] test_add_name_takes_the_defaults
-    PASS [ 0.049 ] test_add_refusals_in_the_old_words
-    PASS [ 0.012 ] test_add_threshold_refused_when_built
-    PASS [ 9.912 ] test_sequential_has_check
+    PASS [ 0.125 ] test_add_name_takes_the_defaults
+    PASS [ 0.032 ] test_add_refusals_in_the_old_words
+    PASS [ 0.009 ] test_add_threshold_refused_when_built
+    PASS [ 1.159 ] test_sequential_has_check
 --------
-Summary [ 10.147 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1.327 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

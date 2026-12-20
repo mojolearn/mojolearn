@@ -1,15 +1,15 @@
 check: optimizer_all_reduce_check
 own_sha256: 368721c1b30b5776f6cefff24914ccbec61c26288418426fe1d4823e4e468423
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_optimizer_all_reduce_check.mojo 
-    PASS [ 1.321 ] test_optimizer_all_reduce
+    PASS [ 0.765 ] test_optimizer_all_reduce
 --------
-Summary [ 1.321 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.765 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

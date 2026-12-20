@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsstage/checks/native_tests/training_small_mlp.mojo 
-    PASS [ 0.497 ] test_adamw
-    PASS [ 0.077 ] test_loss_and_grads
-    PASS [ 0.095 ] test_sessions
-    PASS [ 0.048 ] test_parallel_gradient
-    PASS [ 0.053 ] test_parallel_apply
+    PASS [ 0.839 ] test_adamw
+    PASS [ 0.068 ] test_loss_and_grads
+    PASS [ 0.078 ] test_sessions
+    PASS [ 0.037 ] test_parallel_gradient
+    PASS [ 0.044 ] test_parallel_apply
 --------
-Summary [ 0.772 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.069 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

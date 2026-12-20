@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_tsvd_native.mojo 
-    PASS [ 18.671 ] test_tsvd_native
+    PASS [ 5.283 ] test_tsvd_native
 --------
-Summary [ 18.671 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.283 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

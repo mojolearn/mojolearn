@@ -9,8 +9,8 @@ maxrss_kb: 35840
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parallel_classical_check.mojo 
-    PASS [ 0.010 ] test_devices_admitted_in_order
-    PASS [ 0.011 ] test_devices_refused_in_the_pool_words
+    PASS [ 0.009 ] test_devices_admitted_in_order
+    PASS [ 0.014 ] test_devices_refused_in_the_pool_words
 --------
-Summary [ 0.021 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.023 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

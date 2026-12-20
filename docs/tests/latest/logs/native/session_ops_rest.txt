@@ -9,9 +9,9 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_session_ops_rest.mojo 
-    PASS [ 22.361 ] test_session_ops_rest_layers
-    PASS [ 0.497 ] test_session_ops_rest_reference
-    PASS [ 0.018 ] test_session_ops_rest_ctc_admission
+    PASS [ 26.127 ] test_session_ops_rest_layers
+    PASS [ 0.672 ] test_session_ops_rest_reference
+    PASS [ 0.022 ] test_session_ops_rest_ctc_admission
 --------
-Summary [ 22.877 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 26.822 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

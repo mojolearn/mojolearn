@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_core_params_check.mojo 
-    PASS [ 0.040 ] test_parsnip_logistic_c
-    PASS [ 0.008 ] test_parsnip_logistic_mixture
-    PASS [ 0.018 ] test_parsnip_linear_reg
-    PASS [ 0.014 ] test_parsnip_counts_and_both
-    PASS [ 0.044 ] test_tree_json_text
-    PASS [ 0.035 ] test_grid_entries
-    PASS [ 0.007 ] test_param_groups
-    PASS [ 0.005 ] test_block_keywords
+    PASS [ 0.034 ] test_parsnip_logistic_c
+    PASS [ 0.006 ] test_parsnip_logistic_mixture
+    PASS [ 0.014 ] test_parsnip_linear_reg
+    PASS [ 0.010 ] test_parsnip_counts_and_both
+    PASS [ 0.040 ] test_tree_json_text
+    PASS [ 0.028 ] test_grid_entries
+    PASS [ 0.006 ] test_param_groups
+    PASS [ 0.004 ] test_block_keywords
 --------
-Summary [ 0.174 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.145 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: nn_losses
 own_sha256: 0acc0fa68ecff299e7f39c2742f0cc40b5bebd5eb534b160fc44525c4a1e2029
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 NN_LOSSES fit_1 digest 5497763799716909111
 NN_LOSSES fit bce pos_weight 2 accuracy 1.0
@@ -17,8 +17,8 @@ NN_LOSSES tape_fit_10 digest 126689270136654276
 PASS NN_LOSSES fits 5
 
 Running 2 tests for bin/tsgen/ts_nn_losses.mojo 
-    PASS [ 0.444 ] test_nn_losses_tape
-    PASS [ 11.475 ] test_nn_losses_fit
+    PASS [ 0.380 ] test_nn_losses_tape
+    PASS [ 11.293 ] test_nn_losses_fit
 --------
-Summary [ 11.919 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.674 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

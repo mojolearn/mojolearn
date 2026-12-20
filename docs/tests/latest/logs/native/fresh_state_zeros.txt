@@ -1,7 +1,7 @@
 check: fresh_state_zeros
 own_sha256: a57e3393c1d3190ee2679428347453d1e759234792b021d795d190adbcd01063
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
@@ -10,8 +10,8 @@ maxrss_kb: 32768
 
 Running 3 tests for bin/tsgen/ts_fresh_state_zeros.mojo 
     PASS [ 0.034 ] test_fresh_slot
-    PASS [ 0.004 ] test_reopened_slot
-    PASS [ 0.005 ] test_grown_slot
+    PASS [ 0.005 ] test_reopened_slot
+    PASS [ 0.006 ] test_grown_slot
 --------
-Summary [ 0.044 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.045 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

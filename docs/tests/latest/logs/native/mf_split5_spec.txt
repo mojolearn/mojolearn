@@ -1,15 +1,15 @@
 check: mf_split5_spec
 own_sha256: 345bac2aaf364675da107c7b4720170c06bd3212583bf913580e5021e83c908e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_split5_spec.mojo 
-    PASS [ 25.917 ] test_mf_split5_spec
+    PASS [ 16.857 ] test_mf_split5_spec
 --------
-Summary [ 25.917 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.857 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

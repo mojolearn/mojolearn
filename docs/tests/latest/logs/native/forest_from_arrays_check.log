@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/forest_from_arrays_check.mojo 
-    PASS [ 2.069 ] test_regressors_from_arrays
-    PASS [ 1.019 ] test_classifiers_from_arrays
-    PASS [ 0.140 ] test_model_sha256_reads_the_arrays
-    PASS [ 0.045 ] test_from_arrays_device_obeyed
+    PASS [ 2.565 ] test_regressors_from_arrays
+    PASS [ 0.947 ] test_classifiers_from_arrays
+    PASS [ 0.161 ] test_model_sha256_reads_the_arrays
+    PASS [ 0.057 ] test_from_arrays_device_obeyed
 --------
-Summary [ 3.275 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 3.731 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

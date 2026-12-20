@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_gradcheck.mojo 
-    PASS [ 0.746 ] test_nn_gradcheck
+    PASS [ 0.860 ] test_nn_gradcheck
 --------
-Summary [ 0.746 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.860 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

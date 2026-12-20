@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_theta_state.mojo 
-    PASS [ 2.638 ] test_theta_state
+    PASS [ 2.816 ] test_theta_state
 --------
-Summary [ 2.638 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.816 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

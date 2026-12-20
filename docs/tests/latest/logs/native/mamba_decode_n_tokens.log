@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_n_tokens.mojo 
-    PASS [ 9.945 ] test_decode_n_tokens
+    PASS [ 9.422 ] test_decode_n_tokens
 --------
-Summary [ 9.945 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.422 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

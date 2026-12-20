@@ -1,7 +1,7 @@
 check: core_ops_session_blocks
 own_sha256: 9039d14b5d1fb0fbb126a9a8676f13bffa117dacfaf943239534f21052a84c12
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 52224
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_ops_session_blocks.mojo 
-    PASS [ 198.733 ] test_ops_session_blocks
+    PASS [ 179.176 ] test_ops_session_blocks
 --------
-Summary [ 198.733 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 179.176 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

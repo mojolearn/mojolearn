@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/gbdt_from_text_check.mojo 
-    PASS [ 10.872 ] test_gbdt_from_text_multiclass
-    PASS [ 7.990 ] test_gbdt_from_text_one_vs_all
-    PASS [ 15.821 ] test_gbdt_from_text_keeps_its_loss
-    PASS [ 7.029 ] test_gbdt_from_text_device_obeyed
+    PASS [ 9.625 ] test_gbdt_from_text_multiclass
+    PASS [ 9.419 ] test_gbdt_from_text_one_vs_all
+    PASS [ 10.923 ] test_gbdt_from_text_keeps_its_loss
+    PASS [ 4.788 ] test_gbdt_from_text_device_obeyed
 --------
-Summary [ 41.713 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 34.756 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

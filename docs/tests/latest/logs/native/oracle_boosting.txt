@@ -1,15 +1,15 @@
 check: oracle_boosting
 own_sha256: 4117be50b3c55016c70cce0a1f746fa7ad9ee790b893ec068155491a7349c5f8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_boosting.mojo 
-    PASS [ 4.627 ] test_boosting_oracle
+    PASS [ 4.396 ] test_boosting_oracle
 --------
-Summary [ 4.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.396 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

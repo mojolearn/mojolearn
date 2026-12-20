@@ -1,11 +1,11 @@
 check: autograd_lossblock_cpu
 own_sha256: ce8917319ac0eeb7b5a1d1ca620fda92740f682a62ad13677ac25fcaa8929c6d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 43008
+maxrss_kb: 44032
 --- first error ---
 LOSSBLOCK grid_b4096_o1 layers 2 rows 4096 outputs 1 loss 0.89477223 old 0.8947723 ref 0.8947723041094114 rel 8.106038173652312e-08 same_old False rows_same True l2_digest 6082852993451467259 loss_digest 1063587787 PASS
 LOSSBLOCK grid_b4096_o3 layers 2 rows 4096 outputs 3 loss 0.8947207 old 0.8947208 ref 0.8947207664585084 rel 1.038283849998261e-07 same_old False rows_same True l2_digest 2564134315497534203 loss_digest 1063586922 PASS
@@ -18,7 +18,7 @@ LOSSBLOCK epoch_higgs batches 1954 epoch 0.60393477 ref 0.6039348585128784 rel 1
 PASS lossblock_cases 19
 
 Running 1 tests for bin/tsgen/ts_autograd_lossblock_cpu.mojo 
-    PASS [ 73.902 ] test_lossblock_cpu
+    PASS [ 133.929 ] test_lossblock_cpu
 --------
-Summary [ 73.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 133.929 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

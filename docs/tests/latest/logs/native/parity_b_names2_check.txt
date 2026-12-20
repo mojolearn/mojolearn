@@ -5,15 +5,15 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/parity_b_names2_check.mojo 
-    PASS [ 603.055 ] test_one_name_per_output_column
-    PASS [ 7.220 ] test_one_hot_names
-    PASS [ 14.219 ] test_target_encoder_names
-    PASS [ 3.490 ] test_voting_names
-    PASS [ 0.401 ] test_trees_embedding_names
+    PASS [ 464.846 ] test_one_name_per_output_column
+    PASS [ 6.144 ] test_one_hot_names
+    PASS [ 8.748 ] test_target_encoder_names
+    PASS [ 11.943 ] test_voting_names
+    PASS [ 2.981 ] test_trees_embedding_names
 --------
-Summary [ 628.386 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 494.664 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

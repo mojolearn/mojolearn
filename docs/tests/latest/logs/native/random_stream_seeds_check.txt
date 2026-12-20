@@ -7,18 +7,18 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-    PASS [ 1.841 ] test_stream_outlives_its_handle
-    PASS [ 3.493 ] test_two_threads_two_places
-    PASS [ 32.049 ] test_three_rows
-    PASS [ 0.508 ] test_mixture_sample_draws
-    PASS [ 3.644 ] test_conformal_draws
-    PASS [ 6.437 ] test_explainer_draws
-    PASS [ 0.627 ] test_match_draws
-    PASS [ 15.167 ] test_stream_as_grid_value
-    PASS [ 0.760 ] test_clone_of_three_nested_metas
-    PASS [ 0.572 ] test_nested_handles_freed_before_the_fit
-    PASS [ 1.196 ] test_set_params_keeps_explicit_folds
-    PASS [ 0.046 ] test_freed_stream_refused_in_words
+    PASS [ 4.364 ] test_stream_outlives_its_handle
+    PASS [ 5.930 ] test_two_threads_two_places
+    PASS [ 11.357 ] test_three_rows
+    PASS [ 0.631 ] test_mixture_sample_draws
+    PASS [ 2.879 ] test_conformal_draws
+    PASS [ 7.050 ] test_explainer_draws
+    PASS [ 0.751 ] test_match_draws
+    PASS [ 7.263 ] test_stream_as_grid_value
+    PASS [ 1.053 ] test_clone_of_three_nested_metas
+    PASS [ 0.704 ] test_nested_handles_freed_before_the_fit
+    PASS [ 9.914 ] test_set_params_keeps_explicit_folds
+    PASS [ 0.068 ] test_freed_stream_refused_in_words
 --------
-Summary [ 352.317 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+Summary [ 360.148 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
 

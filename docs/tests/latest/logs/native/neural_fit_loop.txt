@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neural_fit_loop.mojo 
-    PASS [ 4.202 ] test_neural_fit_loop
+    PASS [ 5.168 ] test_neural_fit_loop
 --------
-Summary [ 4.202 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.168 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

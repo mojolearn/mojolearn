@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_bayes_check_suite.mojo 
-    PASS [ 58.652 ] test_mcmc_samplers_and_user_models
+    PASS [ 63.762 ] test_mcmc_samplers_and_user_models
 --------
-Summary [ 58.652 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 63.762 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

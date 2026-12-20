@@ -9,10 +9,10 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/lock_device_forecast_check.mojo 
-    PASS [ 6.063 ] test_theta_threads
-    PASS [ 5.252 ] test_auto_theta_threads
-    PASS [ 9.704 ] test_ets_threads
-    PASS [ 33.797 ] test_arima_threads
+    PASS [ 5.521 ] test_theta_threads
+    PASS [ 4.742 ] test_auto_theta_threads
+    PASS [ 8.320 ] test_ets_threads
+    PASS [ 28.536 ] test_arima_threads
 --------
-Summary [ 54.817 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 47.121 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

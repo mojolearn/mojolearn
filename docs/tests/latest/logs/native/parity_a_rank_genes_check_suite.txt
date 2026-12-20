@@ -1,15 +1,15 @@
 check: parity_a_rank_genes_check_suite
 own_sha256: 012d85d16c1cf347056545281fe33c8a04bf0e00615fcc5dffa72472668f61e4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_rank_genes_check_suite.mojo 
-    PASS [ 550.645 ] test_rank_genes_groups
+    PASS [ 512.156 ] test_rank_genes_groups
 --------
-Summary [ 550.645 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 512.156 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

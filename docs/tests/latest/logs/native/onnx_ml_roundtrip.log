@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/onnx_ml_roundtrip.mojo 
-    PASS [ 156.677 ] test_onnx_ml_roundtrip
+    PASS [ 128.210 ] test_onnx_ml_roundtrip
 --------
-Summary [ 156.677 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 128.210 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

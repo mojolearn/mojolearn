@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_tree_apply_int64.mojo 
-    PASS [ 2.140 ] test_tree_apply_int64
-    PASS [ 10.630 ] test_forest_apply_int64
+    PASS [ 1.339 ] test_tree_apply_int64
+    PASS [ 3.491 ] test_forest_apply_int64
 --------
-Summary [ 12.771 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.831 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

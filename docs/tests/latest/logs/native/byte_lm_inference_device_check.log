@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tslink-inc/native/byte_lm_inference_device_check.mojo 
-    PASS [ 76.934 ] test_inference_logits_and_next_bytes
-    PASS [ 8.773 ] test_trainer_routes_answer_on_the_device
-    PASS [ 21.083 ] test_inference_loss
-    PASS [ 7.751 ] test_inference_loss_ignored_target
-    PASS [ 1.812 ] test_inference_loss_all_ignored_is_nan
-    PASS [ 8.757 ] test_non_finite_logit_refused_on_every_column
-    PASS [ 22.823 ] test_a_closed_model_answers_again
+    PASS [ 62.970 ] test_inference_logits_and_next_bytes
+    PASS [ 11.971 ] test_trainer_routes_answer_on_the_device
+    PASS [ 27.805 ] test_inference_loss
+    PASS [ 7.707 ] test_inference_loss_ignored_target
+    PASS [ 4.808 ] test_inference_loss_all_ignored_is_nan
+    PASS [ 9.816 ] test_non_finite_logit_refused_on_every_column
+    PASS [ 21.681 ] test_a_closed_model_answers_again
 --------
-Summary [ 147.936 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 146.761 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

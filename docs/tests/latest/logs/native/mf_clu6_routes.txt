@@ -1,22 +1,22 @@
 check: mf_clu6_routes
 own_sha256: 739dedd9da8e03d809816985a2556d9be259fb72699ea7f85c201b40cdf530fb
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 34816
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_mf_clu6_routes.mojo 
-    PASS [ 0.012 ] test_words_round_trip
-    PASS [ 0.290 ] test_kde_name_words
-    PASS [ 0.014 ] test_dbscan_no_prediction_data
+    PASS [ 0.011 ] test_words_round_trip
+    PASS [ 0.071 ] test_kde_name_words
+    PASS [ 0.012 ] test_dbscan_no_prediction_data
     PASS [ 0.054 ] test_hierarchy_connectivity_refusal
-    PASS [ 0.015 ] test_hierarchy_predict_rule
-    PASS [ 0.050 ] test_spectral_precomputed_square
-    PASS [ 0.048 ] test_mixture_init_name_words
-    PASS [ 0.077 ] test_gmm_plain_weights_shape
+    PASS [ 0.013 ] test_hierarchy_predict_rule
+    PASS [ 0.052 ] test_spectral_precomputed_square
+    PASS [ 0.039 ] test_mixture_init_name_words
+    PASS [ 0.083 ] test_gmm_plain_weights_shape
 --------
-Summary [ 0.563 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.338 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

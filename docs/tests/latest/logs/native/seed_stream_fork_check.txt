@@ -1,16 +1,16 @@
 check: seed_stream_fork_check
 own_sha256: d4787c333d060a7ccd830906ceebc2f94f27444e7e97fdd16c5b7db086629471
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_seed_stream_fork_check.mojo 
-    PASS [ 0.015 ] test_word_of_a_gone_holder_is_taken
-    PASS [ 9.104 ] test_fork_while_held
+    PASS [ 0.011 ] test_word_of_a_gone_holder_is_taken
+    PASS [ 1.837 ] test_fork_while_held
 --------
-Summary [ 9.119 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.848 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

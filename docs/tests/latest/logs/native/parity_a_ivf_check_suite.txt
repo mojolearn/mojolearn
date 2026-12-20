@@ -1,15 +1,15 @@
 check: parity_a_ivf_check_suite
 own_sha256: 8295ed7015ccb447e5db29d5243265bb631e7fa171eed0b70600bbec5739ee7c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_ivf_check_suite.mojo 
-    PASS [ 13.675 ] test_ivf_index
+    PASS [ 9.887 ] test_ivf_index
 --------
-Summary [ 13.675 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.887 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

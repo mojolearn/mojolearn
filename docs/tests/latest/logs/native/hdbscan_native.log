@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_hdbscan_native.mojo 
-    PASS [ 18.067 ] test_fixtures
+    PASS [ 10.907 ] test_fixtures
 --------
-Summary [ 18.067 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.907 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

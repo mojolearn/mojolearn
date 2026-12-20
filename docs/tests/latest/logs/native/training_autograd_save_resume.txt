@@ -1,18 +1,18 @@
 check: training_autograd_save_resume
 own_sha256: 52f0f89342e0dc323f6d3c303dc8f55e77d2d0bf0fc04b17178e96155367a0c1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
 PASS SAVE_RESUME checkpoint keeps the passed floats
 
 Running 3 tests for bin/tsgen/ts_training_autograd_save_resume.mojo 
-    PASS [ 3.277 ] test_checkpoint_keeps_passed_floats
-    PASS [ 9.995 ] test_sequential_save_resume
-    PASS [ 3.882 ] test_session_save_resume
+    PASS [ 5.233 ] test_checkpoint_keeps_passed_floats
+    PASS [ 22.473 ] test_sequential_save_resume
+    PASS [ 19.540 ] test_session_save_resume
 --------
-Summary [ 17.155 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 47.247 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: spectral_dpt_check
 own_sha256: 8b79f19179796a0c79c6b5a39e1d91a7f6e3ea05adc4eb72f3fe9977247846df
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_spectral_dpt_check.mojo 
-    PASS [ 12.561 ] test_hand_case_every_root
-    PASS [ 3.136 ] test_n_dcs_uses_the_first_components
-    PASS [ 2.338 ] test_stationary_split
-    PASS [ 1.275 ] test_all_distances_zero
+    PASS [ 18.794 ] test_hand_case_every_root
+    PASS [ 2.486 ] test_n_dcs_uses_the_first_components
+    PASS [ 0.263 ] test_stationary_split
+    PASS [ 0.634 ] test_all_distances_zero
     PASS [ 0.001 ] test_non_finite_words
-    PASS [ 39.249 ] test_many_cells_match_a_serial_loop
-    PASS [ 0.027 ] test_image_refusals
+    PASS [ 10.173 ] test_many_cells_match_a_serial_loop
+    PASS [ 0.009 ] test_image_refusals
 --------
-Summary [ 58.588 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 32.361 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

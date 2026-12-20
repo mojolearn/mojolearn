@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_croston.mojo 
-    PASS [ 0.195 ] test_croston
+    PASS [ 7.118 ] test_croston
 --------
-Summary [ 0.195 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.118 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: prep_feature_selection
 own_sha256: 68fd5676681892dd638af3fec7410ba8f2ad6049dbfb097f8010b5dc5cbbf2b9
 rc: 0
-seconds: 1
+seconds: 0
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-    PASS [ 10.077 ] test_variance_threshold
-    PASS [ 5.951 ] test_scores_and_kbest
-    PASS [ 1.186 ] test_chi2_negative_count
-    PASS [ 4.139 ] test_score_edges
-    PASS [ 11.252 ] test_mutual_info
-    PASS [ 374.145 ] test_mutual_info_discrete
-    PASS [ 13.911 ] test_rfe
-    PASS [ 2.665 ] test_rfe_getter
-    PASS [ 10.827 ] test_rfe_lda
-    PASS [ 8.950 ] test_rfe_fit_run
-    PASS [ 0.736 ] test_rfe_refusals
+    PASS [ 8.057 ] test_variance_threshold
+    PASS [ 2.925 ] test_scores_and_kbest
+    PASS [ 1.568 ] test_chi2_negative_count
+    PASS [ 3.938 ] test_score_edges
+    PASS [ 8.637 ] test_mutual_info
+    PASS [ 159.497 ] test_mutual_info_discrete
+    PASS [ 9.582 ] test_rfe
+    PASS [ 2.410 ] test_rfe_getter
+    PASS [ 6.263 ] test_rfe_lda
+    PASS [ 7.216 ] test_rfe_fit_run
+    PASS [ 0.607 ] test_rfe_refusals
     PASS [ 0.003 ] test_rfe_source_xneighbors
 --------
-Summary [ 443.848 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 210.709 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

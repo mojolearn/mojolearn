@@ -1,25 +1,25 @@
 
 Running 20 tests for bin/tsgen/ts_trees_shap.mojo 
-    PASS [ 49.543 ] test_tree_explainer_rf
-    PASS [ 29.791 ] test_kernel_explainer
-    PASS [ 132.080 ] test_permutation_explainer
-    PASS [ 72.555 ] test_kernel_explainer_logit
-    PASS [ 69.442 ] test_agnostic_logistic_member
-    PASS [ 956.147 ] test_agn_labels_run
-    PASS [ 157.796 ] test_agnostic_label_member
-    PASS [ 149.639 ] test_agnostic_categorical_member
-    PASS [ 8.343 ] test_agnostic_vote
-    PASS [ 9.505 ] test_agnostic_meta_hard_vote
-    PASS [ 7.266 ] test_agnostic_meta_bagging
-    PASS [ 11.423 ] test_agnostic_meta_stacking
-    PASS [ 10.793 ] test_agnostic_meta_ovr
-    PASS [ 10.573 ] test_agnostic_meta_calibrated
-    PASS [ 19.520 ] test_agnostic_meta_adaboost
-    PASS [ 20.896 ] test_agnostic_meta_regressor_shapes
-    PASS [ 8.972 ] test_agnostic_meta_stacking_labels
-    PASS [ 15.027 ] test_agnostic_select_member
-    PASS [ 8.974 ] test_agnostic_int_values
-    PASS [ 2.863 ] test_agnostic_label_propagation
+    PASS [ 15.914 ] test_tree_explainer_rf
+    PASS [ 7.172 ] test_kernel_explainer
+    PASS [ 44.636 ] test_permutation_explainer
+    PASS [ 13.550 ] test_kernel_explainer_logit
+    PASS [ 8.735 ] test_agnostic_logistic_member
+    PASS [ 368.801 ] test_agn_labels_run
+    PASS [ 13.116 ] test_agnostic_label_member
+    PASS [ 15.760 ] test_agnostic_categorical_member
+    PASS [ 3.131 ] test_agnostic_vote
+    PASS [ 3.946 ] test_agnostic_meta_hard_vote
+    PASS [ 4.665 ] test_agnostic_meta_bagging
+    PASS [ 5.030 ] test_agnostic_meta_stacking
+    PASS [ 4.099 ] test_agnostic_meta_ovr
+    PASS [ 4.187 ] test_agnostic_meta_calibrated
+    PASS [ 4.672 ] test_agnostic_meta_adaboost
+    PASS [ 6.802 ] test_agnostic_meta_regressor_shapes
+    PASS [ 4.911 ] test_agnostic_meta_stacking_labels
+    PASS [ 3.969 ] test_agnostic_select_member
+    PASS [ 3.299 ] test_agnostic_int_values
+    PASS [ 2.458 ] test_agnostic_label_propagation
 --------
-Summary [ 1751.160 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 538.861 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

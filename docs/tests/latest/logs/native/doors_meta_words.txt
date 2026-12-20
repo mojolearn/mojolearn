@@ -9,13 +9,13 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_doors_meta_words.mojo 
-    PASS [ 0.008 ] test_codec_classed
-    PASS [ 0.029 ] test_fit_refusal_words
-    PASS [ 0.022 ] test_outlier_decode
-    PASS [ 0.133 ] test_outlier_warning_and_score
-    PASS [ 1.175 ] test_kfold_sides
-    PASS [ 0.006 ] test_lpo_unrank
-    PASS [ 0.402 ] test_scorer_spec
+    PASS [ 0.006 ] test_codec_classed
+    PASS [ 0.024 ] test_fit_refusal_words
+    PASS [ 0.017 ] test_outlier_decode
+    PASS [ 0.096 ] test_outlier_warning_and_score
+    PASS [ 1.318 ] test_kfold_sides
+    PASS [ 0.002 ] test_lpo_unrank
+    PASS [ 0.104 ] test_scorer_spec
 --------
-Summary [ 1.778 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 1.570 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

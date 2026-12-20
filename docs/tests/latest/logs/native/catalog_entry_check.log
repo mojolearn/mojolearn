@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/catalog_entry_check.mojo 
-    PASS [ 48.680 ] test_catalog_entry_by_name
+    PASS [ 75.959 ] test_catalog_entry_by_name
 --------
-Summary [ 48.680 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 75.959 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
