@@ -79,6 +79,11 @@ comptime PAR_DEVICES_OPERATION_COUNT = 1
 comptime PAR_PLAN_LOG_ABI = "mojolearn.parallel.plan_log.v1"
 comptime PAR_PLAN_LOG_OPERATION_COUNT = 1
 
+#: the ARIMA member's forecast query and the ExponentialSmoothing member's (core/schema/forecast.json "forecast"
+#: query 0; core/schema/forecast_x.json "forecast" query 1)
+comptime _ARIMA_QUERY_FORECAST = 0
+comptime _HW_QUERY_FORECAST = 1
+
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _ReqP = MutPointer[MemberDevicesRequest, MutUntrackedOrigin]
@@ -431,9 +436,11 @@ def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         if name == "GaussianProcessClassifier" and (op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA):
             if devices_rows_call(entry, r[].handle, op, call, keys, values, r[].second, devices, 0):
                 return
-    if (name == "ARIMA" or name == "ExponentialSmoothing") and op == MEMBER_OP_PREDICT:
-        # predict, and the forecast query: THE SERIES SPLIT over the series twins
-        if devices_series_call(entry, r[].handle, call, keys, values, devices, name == "ARIMA"):
+    var arima = name == "ARIMA"
+    if (arima or name == "ExponentialSmoothing") and op == MEMBER_OP_PREDICT and (
+            query < 0 or query == (_ARIMA_QUERY_FORECAST if arima else _HW_QUERY_FORECAST)):
+        # predict, and the forecast query: THE SERIES SPLIT over the series twins (the deleted functions' two methods)
+        if devices_series_call(entry, r[].handle, call, keys, values, devices, arima):
             return
     _plain_call(entry, r)
 
