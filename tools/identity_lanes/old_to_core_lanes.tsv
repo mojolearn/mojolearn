@@ -1575,7 +1575,7 @@ _verify_api_misc.py	mojolearn.HostForest (__getstate__, __setstate__, predict)	s
 _verify_api_misc.py	mojolearn.ProphetForecaster.add_seasonality	a 'tiny' seasonality (period 2, order 1) before fit, predict	-	PROPERTY	still owed: add_seasonality's name typed as a str in ProphetForecaster's schema entry (core/schema, not this sub-lane's file).
 _verify_api_misc.py	mojolearn.IVFPQIndex.__getattr__	missing attribute refused; search one row	IVFPQIndex	EXISTING	search covered by the index lane; the refusal is PROPERTY (attribute contract)
 _verify_api_misc.py	mojolearn.SVR.coef_	kernel linear, max_iter 2	identity.api.SVR.linear	NEW
-_verify_api_misc.py	mojolearn.LatentDirichletAllocation.perplexity	perplexity on the fitted rows	identity.api.LatentDirichletAllocation.perplexity	NEW
+_verify_api_misc.py	mojolearn.LatentDirichletAllocation.perplexity	perplexity on the fitted rows	identity.x-decomp-lda-perplexity	EXISTING
 _verify_api_misc.py	mojolearn.RNN* / GRU* / LSTM* (state_dict)	(8,2,2) sequences	RNNRegressor, RNNClassifier, GRURegressor, GRUClassifier, LSTMRegressor, LSTMClassifier	EXISTING	state_dict is the fitted state
 _verify_api_misc.py	mojolearn.RNN* / GRU* / LSTM* (load_state_dict)	another fitted model loads the state and answers the same	-	PROPERTY	still owed: GRU / LSTM / RNN model files in core/archive_member_entry.mojo `_save_members` (not this sub-lane's file).
 _verify_api_misc.py	mojolearn.SGDClassifier / SGDRegressor / SGDOneClassSVM (score, score_samples)	factory defaults	SGDClassifier, SGDRegressor, SGDOneClassSVM	EXISTING
