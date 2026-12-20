@@ -385,3 +385,63 @@ of the build keys (`capi_split.py` `KEY_BUILD`) and were edited.
 7. `--target-cpu neoverse-n1` for Linux aarch64 was not tried with the pinned compiler.
 8. `tools/ops/install_checks.sh` and `tools/tests/test_select_choice.py` name sm_75's libraries; if the sm_75 row
    is taken out they must follow by hand.
+
+## 10. The audit of this work (agent task w521a, 2026-12-20)
+
+What was read, what was wrong and what was changed. Nothing here was compiled or run either.
+
+### Which NVIDIA library the one verification runs, and what users load
+
+- The one NVIDIA verification runs `libmojolearn_core_sm_80_identical`, the PTX library (`release_targets.py`
+  `VERIFY`). It is the file every NVIDIA card but an Ada one loads by default. The verification machine is an L40S, an
+  Ada card, whose own default is the native sm_89 library: the verification names the sm_80 library, and the gate
+  separately requires the sm_89 choice of the installed package, runs its quick verify and the device column's native
+  checks beside it (`tools/ops/capi_gpu_gate_job.sh`).
+- What was missing: nothing checked that the unverified libraries (sm_89's machine code, sm_75's PTX) are the program
+  that was verified. It rested on a sentence ("`identical` kernels must not key their arithmetic on the
+  architecture"). Now the build reads it from the bytes. `tools/ops/ptx_contract.py` `program_digest` is the digest
+  of a library's PTX modules with the `.version` and `.target` lines masked. `tools/ops/capi_split.py` records it for
+  every NVIDIA `identical` library after the `.rn` pin and before the cubin stage (the unit's row of `units.json`,
+  field `program`). `tools/ops/capi_wheel.py` `same_program_problems` refuses to pack, and the wheel audit refuses,
+  a release in which a unit of an unverified NVIDIA `identical` library is not the program of the same unit of the
+  verified library.
+- Consequence for sm_75: if the compiler writes other instructions for sm_75 than for sm_80, the pack fails and
+  names the unit. Then the kernel is fixed, or the sm_75 row is taken out (with its lines of
+  `tools/ops/install_checks.sh`). It can no longer ship as a library nobody verified and nobody compared.
+- Before the build, on the box, by hand: `python3 tools/ops/ptx_contract.py program
+  build/capi-sm_80-identical/libmojolearn_unit_linear_sm_80_identical.so
+  build/capi-sm_75-identical/libmojolearn_unit_linear_sm_75_identical.so` prints the two digests.
+- AMD has one target. A second AMD target has no such comparison (code objects are per architecture): it needs its
+  own proof before it is a row.
+
+### One archive per vendor, or one per set
+
+Kept: one archive per vendor. Reading one set means reading the stream nearly to its end, because the members are
+in name order. The cost is seconds once per install and the dictionary's 256 MiB of memory; the gain is about half
+the NVIDIA wheel (one archive per set pays the host code again in every set: about 43 + 34 + 43 + 34 + 66 MB against
+about 110 MB, estimates of section 3). `packed_sets.py measure` now prints both sides from real bytes: per vendor the
+size of one archive and of one archive per set, and the seconds to read each (`read_s`; with `--workers 1` they are
+that machine's own). If a vendor's line shows a first load over about ten seconds on the laptop, the next step is two
+archives per vendor (the `identical` sets, the `fast` sets), not one per set.
+
+### Defects fixed
+
+- `python_capi/mojolearn_capi/_packed.py`: a home directory that is not a directory (a service user's `/dev/null`)
+  refused the import in place of going to the temporary directory; with no `flock` on the platform the part files were
+  swept and older directories removed as if a lock were held.
+- `tools/ops/wheel_verify_smoke.sh`: `core-verify` of a GPU column and `units-load` read the installed `lib/`
+  directly, where a GPU library is now a file only after an unpack. Each first runs the installed package's
+  `mojolearn unpack --check` for what it reads.
+- `tools/ops/capi_wheel.py` audit: it accepted an aarch64 Linux wheel, which no release builds or verifies.
+- The removed `ptx` column was still in `docs/RELEASE_CHECKLIST.md` (the column table, the admission command, the
+  gate's words) and in `tools/tests/test_release_rehearsal.py`.
+- `docs/NVIDIA_PTX_IDENTITY.md` described the selector's old rule and the two columns.
+
+### Merging with the tools consolidation (branch `lane/w520-c1`)
+
+Three files conflict. `tools/record_identity_column.sh` and `tools/release_evidence_set.py`: take the deletion
+(that branch folded them into `tools/release_tool/column_by_hand.py` and `tools/ops/verdict_table.py`).
+`tools/release_capi.py`, one paragraph: "cuda on the NVIDIA pod, hip on the AMD droplet" with that branch's path
+`docs/tests/latest/release/core-verify/<column>.record.json.gz`. Then apply
+`~/mojolearn-evidence/w521/after-merging-w520-c1.patch`, which takes the `ptx` word out of that branch's three files
+(`column_by_hand.py` LABELS, `verdict_table.py` VERBATIM_PREFIXES and two texts, `test_release_core_columns_record.py`).
