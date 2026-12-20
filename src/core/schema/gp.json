@@ -9,11 +9,12 @@
       "kind": 0,
       "role": "regressor",
       "doc": "Exact Gaussian process regression on the GPU.",
-      "signature": ["kernel", "*", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device"],
+      "signature": ["kernel", "*", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device", "devices"],
       "words": 12,
       "fixed": {"0": 0.0},
       "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_schema_finish",
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "device", "type": "device", "default": null,
           "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -166,11 +167,12 @@
       "kind": 1,
       "role": "classifier",
       "doc": "Gaussian process classification by the Laplace approximation.",
-      "signature": ["kernel", "*", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device"],
+      "signature": ["kernel", "*", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device", "devices"],
       "words": 12,
       "fixed": {"0": 1.0},
       "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_schema_finish",
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "device", "type": "device", "default": null,
           "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
