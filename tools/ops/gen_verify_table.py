@@ -590,7 +590,18 @@ def lane_extra_lines(v, name):
 def files_lines(files):
     """A lane's own files ([{"name", "text"}]), written into its scratch directory before its makes (W-LO10)."""
     lines = []
-    files = list(files or [])
+    # lane w526 (2026-12-21): a PACKAGED model ("catalog": its catalog name) is never embedded: its file name and the
+    # SHA-256 its catalog entry pins (core VerifyLane.package_files / package_sha256; core/verify_run.mojo
+    # `_package_check` reads the file where the package keeps it). The ONE copy of its bytes is the package's
+    packaged = [f for f in (files or []) if "catalog" in f]
+    for f in packaged:
+        pkg = member_schema().catalog_package(f["catalog"]) or {}
+        if pkg.get("file") != f["name"] or not re.fullmatch(r"[0-9a-f]{64}", str(pkg.get("sha256") or "")):
+            raise TableError("packaged model %s: catalog entry %r pins no file of that name with a SHA-256 (run "
+                             "tools/ops/prepare_verify_models.py)" % (f["name"], f["catalog"]))
+        lines.append("    lane.package_files.append(String(%s))" % mojo_string(f["name"]))
+        lines.append("    lane.package_sha256.append(String(%s))" % mojo_string(pkg["sha256"]))
+    files = [f for f in (files or []) if "catalog" not in f]
     # lane verify-in-core round 2 (sub-lane P): BINARY files (hex, a repository file, a generated safetensors checkpoint
     # or ONNX model): their bytes as hex, with core VerifyLane.file_binary / file_tamper; a lane of text files only is
     # written as before (no binary lines)
@@ -3015,6 +3026,7 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               ("lane.batch = True", "batch"), ("(lane.set_keys, ", "set_params"),
               ("lane.param_reads = ", "get_params"), ("lane.grid.append", "grid"), ("lane.resident = True", "resident"),
               ("lane.shards = True", "shards"), ("lane.peer.append", "peer"), ("lane.file_names.append", "files"),
+              ("lane.package_files.append", "packaged_model"),  # lane w526: a model file the package ships
               (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"),
               # 2026-12-14: the old oracle is the one expectation of the leading form (`oracle_lines`; 2026-12-15: by
               # its form, since a joined member case's expectation of "" names the call's one output too)
