@@ -238,6 +238,11 @@ comptime XL_MEMBER_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 10
 # its first read) and the posterior kinds' X_scale_ (1 x d float32 ones)
 comptime XL_MEMBER_BLOCK_BAYES_SIGMA = MEMBER_BLOCK_FAMILY + 11
 comptime XL_MEMBER_BLOCK_X_SCALE = MEMBER_BLOCK_FAMILY + 12
+# Lane w520-s1a: LassoCV / ElasticNetCV dual_gap_ (float64 1 x 1, the refit's gap / n_samples) and Lars / LassoLars
+# coef_path_ (float32 features x steps; alphas_ is XL_MEMBER_BLOCK_ALPHAS, 1 x steps): training records the SAVE walk
+# carries (`_held_blocks`, `_training_record_block`), optional at import
+comptime XL_MEMBER_BLOCK_DUAL_GAP = MEMBER_BLOCK_FAMILY + 13
+comptime XL_MEMBER_BLOCK_COEF_PATH = MEMBER_BLOCK_FAMILY + 14
 # Family flag of a classifier kind's PREDICT / DECISION / PREDICT_PROBA /
 # SCORE and of ARDRegression's PREDICT_STD (lane R2-LIN; 2^48: a family-local bit, not core/sgd_member.mojo's
 # SGD_MEMBER_VIEWS_READ 2^47, since one public door sets both): the caller
@@ -362,6 +367,8 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     # NOTICES (core/member_notices.mojo: RidgeCV's undefined split R^2).
     var cv_folds: Int
     var notices: List[Float64]
+    # LassoCV / ElasticNetCV dual_gap_ (one word after a fit or an import that brought it; lane w520-s1a)
+    var gap: List[Float64]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -387,6 +394,7 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.x_scale = List[Float32]()
         self.cv_folds = 0
         self.notices = List[Float64]()
+        self.gap = List[Float64]()
 
     def forget(mut self):
         self.fitted = False
@@ -411,6 +419,7 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.x_scale = List[Float32]()
         self.cv_folds = 0
         self.notices = List[Float64]()
+        self.gap = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -419,7 +428,8 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V5 (hand-numbers, 2026-12-08): XLinearMemberSlot gained `bayes_sigma`, `x_scale`, which moved neither
 # (core/shared_slot.mojo THE RULE).
-comptime _STORE = MemberStore[XLinearMemberSlot, "MojolearnXLinearMemberStoreV6", 6, "x_linear", _CHUNK, _INDEX_SPAN]
+# V7 (lane w520-s1a): XLinearMemberSlot gained `gap`; name and version moved together.
+comptime _STORE = MemberStore[XLinearMemberSlot, "MojolearnXLinearMemberStoreV7", 7, "x_linear", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[XLinearMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1209,7 +1219,8 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     for i in range(listed):  # driver-loop: over the l1_ratio and alpha grids
         fp.append(p[10 + i])
     var paths = ratios * grid
-    var n_out = d + 4 + paths + paths * folds
+    # + 1: the refit's duality gap after mse_path_ (x_linear/door_run.mojo `xl_enetcv_sizes`; lane w520-s1a)
+    var n_out = d + 5 + paths + paths * folds
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ENETCV, call[].x.data, n * d, n, d,
         Int(parts.unsafe_ptr()), y_size, ip^, fp^, n_out, d * d + 4 * d + 3 + grid * (d + 2), 1,
@@ -1224,6 +1235,9 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + d + 4, count=paths)
     slot[].path = List[Float32](length=paths * folds, fill=0.0)
     unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + d + 4 + paths, count=paths * folds)
+    # dual_gap_ (scikit-learn: the refit's gap / n_samples; lane w520-s1a): the kernel's Gram-form gap over the rows,
+    # once per fit
+    slot[].gap = [Float64(result[n_out - 1]) / Float64(max(n, 1))]
     slot[].cv_folds = folds
     slot[].trained = True
     slot[].fitted = True
@@ -1566,10 +1580,16 @@ def _held_blocks(slot: _SlotP) -> List[Int]:
         if slot[].trained:
             names.append(XL_MEMBER_BLOCK_ALPHAS)
             names.append(XL_MEMBER_BLOCK_MSE_PATH)
+        if len(slot[].gap) == 1:
+            names.append(XL_MEMBER_BLOCK_DUAL_GAP)
         return names^
     var family = _family_block(slot)
     if family != 0:
         names.append(family)
+    if _lars(kind) and len(slot[].record) > 0 and len(slot[].path) == len(slot[].record) * slot[].features:
+        # lane w520-s1a: the path's alphas_ and coef_path_ (after a fit, or an import that brought both)
+        names.append(XL_MEMBER_BLOCK_ALPHAS)
+        names.append(XL_MEMBER_BLOCK_COEF_PATH)
     if _has_posterior(slot):
         names.append(XL_MEMBER_BLOCK_X_OFFSET)
         names.append(XL_MEMBER_BLOCK_SIGMA if _kind(slot) == XL_MEMBER_ARD else XL_MEMBER_BLOCK_FACTOR)
@@ -1633,7 +1653,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
             # digest of every RidgeCV fitted with the default was refused in this member's words). Once per refusal.
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'cv_results_'")
         raise Error("member ABI: this " + _name(slot) + " member state holds no fitted block " + String(block))
-    if block == XL_MEMBER_BLOCK_ALPHAS:
+    if block == XL_MEMBER_BLOCK_ALPHAS and _lars(_kind(slot)):
+        # Lars / LassoLars alphas_: one word per step of the path (lane w520-s1a)
+        call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 1, len(slot[].record))
+    elif block == XL_MEMBER_BLOCK_COEF_PATH:
+        # Lars / LassoLars coef_path_: features x steps (lane w520-s1a)
+        var steps = len(slot[].path) // max(slot[].features, 1)
+        call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), slot[].features, steps)
+    elif block == XL_MEMBER_BLOCK_DUAL_GAP:
+        call[].dst = MemberMatrix(Int(slot[].gap.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == XL_MEMBER_BLOCK_ALPHAS:
         call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), Int(slot[].params[9]), Int(slot[].params[7]))
     elif block == XL_MEMBER_BLOCK_MSE_PATH:
         call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), Int(slot[].params[9]) * Int(slot[].params[7]),
@@ -1679,8 +1708,12 @@ def _training_record_block(slot: _SlotP, block: Int) -> Bool:
         return _lars(kind)
     if block == XL_MEMBER_BLOCK_CV_RESULTS:
         return kind == XL_MEMBER_RIDGE_CV
-    if block == XL_MEMBER_BLOCK_ALPHAS or block == XL_MEMBER_BLOCK_MSE_PATH:
+    if block == XL_MEMBER_BLOCK_MSE_PATH or block == XL_MEMBER_BLOCK_DUAL_GAP:
         return _enetcv(kind)
+    if block == XL_MEMBER_BLOCK_ALPHAS:
+        return _enetcv(kind) or _lars(kind)
+    if block == XL_MEMBER_BLOCK_COEF_PATH:
+        return _lars(kind)  # lane w520-s1a
     return False
 
 
@@ -1718,17 +1751,27 @@ def _import_training_record(slot: _SlotP, call: _CallP) raises:
             slot[].active = words^
             slot[].trained = True
         return
+    if block == XL_MEMBER_BLOCK_DUAL_GAP:
+        # LassoCV / ElasticNetCV dual_gap_ (lane w520-s1a): one host float64 word, as `_export` gives it
+        if count != 1 or not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the " + _name(slot) + " dual_gap_ block is 1 host float64 word")
+        slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[0]]
+        return
     _dense(call[].x, "a fitted block", _name(slot))
     var values = List[Float32](length=count, fill=0.0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+    if block == XL_MEMBER_BLOCK_COEF_PATH:
+        slot[].path = values^  # Lars / LassoLars coef_path_, features x steps (lane w520-s1a)
+        return
     if block == XL_MEMBER_BLOCK_MSE_PATH:
         slot[].path = values^
         slot[].cv_folds = call[].x.cols
         slot[].trained = True
     else:
-        slot[].record = values^  # cv_results_ (RidgeCV) or alphas_ (LassoCV / ElasticNetCV)
-        if block == XL_MEMBER_BLOCK_ALPHAS:
+        # cv_results_ (RidgeCV) or alphas_ (LassoCV / ElasticNetCV; Lars / LassoLars, whose `trained` is its active_)
+        slot[].record = values^
+        if block == XL_MEMBER_BLOCK_ALPHAS and _enetcv(_kind(slot)):
             slot[].trained = True
 
 

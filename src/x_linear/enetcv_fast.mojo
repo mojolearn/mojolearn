@@ -600,8 +600,15 @@ def ef_final_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, f_n: Int32, l_n: Int32
     var qw = q + d
     var w = qw + d
     var nn = ld(fw, wsc - 1)
-    var iters = _cd_block(fw, gg, q, qw, w, d, ld(fw, wsc - 2), fm(fm(alpha, l1r), nn),
-                          fm(fm(alpha, fs(Float32(1), l1r)), nn), Int(max_iter), ld(fp, 1), positive != 0)
+    var l1_refit = fm(fm(alpha, l1r), nn)
+    var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), nn)
+    var iters = _cd_block(fw, gg, q, qw, w, d, ld(fw, wsc - 2), l1_refit, l2_refit, Int(max_iter), ld(fp, 1),
+                          positive != 0)
+    # dual_gap_ (lane w520-s1a): the refit's gap at its final w (a block fold every thread joins), the word after
+    # mse_path_, as the host's enetcv_fit writes it
+    var gap = _gap_block(fw, q, qw, w, d, ld(fw, wsc - 2), l1_refit, l2_refit, positive != 0)
+    if tid == 0:
+        st(res, mse + pn * nfo, gap)
     for j in range(tid, d, EF_TPB):
         st(res, j, ld(fw, w + j))
     if tid == 0:
