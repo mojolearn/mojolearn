@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ESTIMATOR FUNCTION FORMS' TYPED ENTRY (lane w520-s3a, 2026-12-20; docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md
 section A.2 "Function forms of estimators we have"): scikit-learn 1.9.1's functions that construct a class, fit it once
-and return some of its fitted attributes, for the classes of ours in sklearn.cluster, sklearn.decomposition and
+and return some of its fitted attributes, for the classes of ours in sklearn.cluster, sklearn.decomposition, sklearn.covariance and
 sklearn.manifold. NECESSARY DUPLICATES (AGENTS.md "No duplicates"): scikit-learn itself has both the class and the
 function; ONE BODY: each operation makes its class BY NAME with the function's settings and fits it once
 (core/estimator_form.mojo `EstimatorForm`), so `k_means(X, 3)` and `KMeans(3).fit(X)` run the same member and give the
@@ -29,6 +29,10 @@ same words. Routed by decomposition/function_rows_f7.mojo (table mojolearn.estim
   11  manifold.locally_linear_embedding
                                     LocallyLinearEmbedding                     embedding_, reconstruction_error_
   12  manifold.smacof               MDS(metric='precomputed')                  embedding_, stress_ [, n_iter_]
+  13  decomposition.fastica         FastICA (fit_transform with compute_sources) whitening_ (K), _unmixing (W), S
+                                                                               [, mean_][, n_iter_]
+  14  covariance.fast_mcd           MinCovDet (its fast_mcd step)              raw_location_, raw_covariance_,
+                                                                               raw_support_, _raw_dist
 
 THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowed until return):
   addresses 0 the data (float32 n x d: X, or S / affinity / dissimilarities, n x n), 1 sample_weight (float32 n; 0
@@ -75,12 +79,14 @@ comptime FORMS_DICT_LEARNING_ONLINE = 9
 comptime FORMS_NMF = 10
 comptime FORMS_LLE = 11
 comptime FORMS_SMACOF = 12
-comptime FORMS_OPERATION_COUNT = 13
+comptime FORMS_FASTICA = 13
+comptime FORMS_FAST_MCD = 14
+comptime FORMS_OPERATION_COUNT = 15
 comptime FORMS_ADDRESSES = 6
 comptime FORMS_INTS = 32
 comptime FORMS_FLOATS = 6
 #: The operation list a later tool reads (code, public name, the class it runs).
-comptime FORMS_OPERATIONS = "0 k_means KMeans;1 dbscan DBSCAN;2 affinity_propagation AffinityPropagation;3 mean_shift MeanShift;4 spectral_clustering SpectralClustering;5 compute_optics_graph OPTICS;6 ward_tree AgglomerativeClustering;7 linkage_tree AgglomerativeClustering;8 dict_learning DictionaryLearning;9 dict_learning_online MiniBatchDictionaryLearning;10 non_negative_factorization NMF;11 locally_linear_embedding LocallyLinearEmbedding;12 smacof MDS"
+comptime FORMS_OPERATIONS = "0 k_means KMeans;1 dbscan DBSCAN;2 affinity_propagation AffinityPropagation;3 mean_shift MeanShift;4 spectral_clustering SpectralClustering;5 compute_optics_graph OPTICS;6 ward_tree AgglomerativeClustering;7 linkage_tree AgglomerativeClustering;8 dict_learning DictionaryLearning;9 dict_learning_online MiniBatchDictionaryLearning;10 non_negative_factorization NMF;11 locally_linear_embedding LocallyLinearEmbedding;12 smacof MDS;13 fastica FastICA;14 fast_mcd MinCovDet"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -558,6 +564,83 @@ def _op_smacof(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rais
         form.attribute(String("n_iter_"), String("n_iter"), fields)
 
 
+def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """fastica(X, n_components, *, algorithm, whiten, fun, fun_args, max_iter, tol, w_init, whiten_solver,
+    random_state, return_X_mean, compute_sources, return_n_iter): scikit-learn's own body, FastICA(...) fitted with
+    fit_transform when compute_sources (its sources S), else fit. Returns K = whitening_ (None without whitening),
+    W = _unmixing (the solve's own W, kept by the member: no extra pass), S (None without compute_sources), then
+    X_mean = mean_ (None without whitening) with return_X_mean and n_iter_ with return_n_iter. ints 8 9 n_components
+    and its given flag, 10 algorithm (0 parallel, 1 deflation), 11 whiten (0 False, 1 'unit-variance', 2
+    'arbitrary-variance'), 12 fun (0 logcosh, 1 exp, 2 cube), 13 max_iter, 14 15 random_state, 16 return_X_mean, 17
+    compute_sources, 18 return_n_iter; floats 0 tol; w_init at address 2."""
+    var s = _Settings()
+    s.put_int_or_none(String("n_components"), q, _I, _I + 1)
+    s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 2), [String("parallel"), String("deflation")]))
+    var whiten = fn_word_int(q, _I + 3)
+    if whiten == 0:
+        s.put_flag(String("whiten"), 0)
+    else:
+        s.put_text(String("whiten"), _spelling(whiten - 1, [String("unit-variance"), String("arbitrary-variance")]))
+    s.put_text(String("fun"), _spelling(fn_word_int(q, _I + 4), [String("logcosh"), String("exp"), String("cube")]))
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
+    s.put_float(String("tol"), f[0])
+    s.put_matrix(String("w_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    _random_state(s, q, _I + 6)
+    var form = EstimatorForm(String("FastICA"), String("fastica"), s.keys, s.values)
+    var n = q[_N]
+    var d = q[_D]
+    var compute = q[_I + 9] != 0
+    if compute:
+        # the sources' width, as the member sizes them (decomposition/xdecomp_member.mojo `_fit_ica_rows`):
+        # min(n, d), or min(n_components, min(n, d)) when whitening with n_components given
+        var nc = min(n, d)
+        if whiten != 0 and fn_given(q, _I + 1):
+            nc = min(fn_word_int(q, _I), nc)
+        var sources = List[Float32](length=max(n * nc, 1), fill=Float32(0))
+        form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
+                 MemberMatrix(Int(sources.unsafe_ptr()), n, nc, MEMBER_F32), List[String](), List[SchemaValue]())
+        if whiten != 0:
+            form.attribute(String("whitening_"), String("K"), fields)
+        else:
+            fields.append(answer_none(String("K")))
+        form.attribute(String("_unmixing"), String("W"), fields)
+        fields.append(_float32_field(String("S"), sources^, n, nc))
+    else:
+        form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+        if whiten != 0:
+            form.attribute(String("whitening_"), String("K"), fields)
+        else:
+            fields.append(answer_none(String("K")))
+        form.attribute(String("_unmixing"), String("W"), fields)
+        fields.append(answer_none(String("S")))
+    if q[_I + 8] != 0:
+        if whiten != 0:
+            form.attribute(String("mean_"), String("X_mean"), fields)
+        else:
+            fields.append(answer_none(String("X_mean")))
+    if q[_I + 10] != 0:
+        form.attribute(String("n_iter_"), String("n_iter"), fields)
+
+
+def _op_fast_mcd(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """fast_mcd(X, support_fraction, cov_computation_method, random_state): the raw estimate of MinCovDet's fit
+    (scikit-learn's MinCovDet.fit calls fast_mcd first): raw_location_, raw_covariance_, raw_support_ and the raw
+    distances (the member's `_raw_dist`, the fit's own words before correct_covariance). ints 8 support_fraction's
+    given flag, 9 10 random_state; floats 0 support_fraction."""
+    var s = _Settings()
+    if fn_given(q, _I):
+        s.put_float(String("support_fraction"), f[0])
+    else:
+        s.put_none(String("support_fraction"))
+    _random_state(s, q, _I + 1)
+    var form = EstimatorForm(String("MinCovDet"), String("fast_mcd"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("raw_location_"), String("location"), fields)
+    form.attribute(String("raw_covariance_"), String("covariance"), fields)
+    form.attribute(String("raw_support_"), String("support"), fields)
+    form.attribute(String("_raw_dist"), String("dist"), fields)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -597,8 +680,12 @@ def estimator_forms_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _op_nmf(a, q, f, fields)
         elif operation == FORMS_LLE:
             _op_lle(a, q, f, fields)
-        else:
+        elif operation == FORMS_SMACOF:
             _op_smacof(a, q, f, fields)
+        elif operation == FORMS_FASTICA:
+            _op_fastica(a, q, f, fields)
+        else:
+            _op_fast_mcd(a, q, f, fields)
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
         return 0
     except problem:
