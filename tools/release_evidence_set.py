@@ -18,7 +18,7 @@ release"): the CORE RECORDS of the release's one verification and nothing of the
                                  mojolearn.core-verify-evidence.v1: tools/ops/core_verify_column.sh's core-verify.json;
                                  the CPU column's from the release build's core-verify/cpu/), gzipped
                                  byte for byte; its manifest row keeps the sha256 of the original bytes, the one the
-                                 admission recorded. Columns: cpu, metal, cuda, ptx, hip.
+                                 admission recorded. Columns: cpu, metal, cuda, hip (one per vendor).
   core-verify/<column>.record.json.gz   (optional; lane changed-only) the column's record (tools/release_changed.py
                                  pack: its passed units' documents and its keys when they were bound to the bytes that
                                  ran): the next release's column takes a unit unchanged against it
@@ -163,9 +163,8 @@ ITEMS = (
     ("file-admission-{platform}.json", "publish-{platform}", "optional", "staged:file-admission-{platform}.json"),
 )
 #: Items another record names by sha256: a secret in one fails the set, it is never edited
-VERBATIM_PREFIXES = ("core-verify/admit.json", "core-verify/cpu.", "core-verify/metal.", "core-verify/cuda.",
-                     "core-verify/ptx.", "core-verify/hip.", "file-admission-",
-                     "release-provenance.json")
+VERBATIM_PREFIXES = (("core-verify/admit.json",) + tuple("core-verify/%s." % c for c in CC.COLUMNS)
+                     + ("file-admission-", "release-provenance.json"))
 
 
 def expand(ctx):
@@ -502,7 +501,7 @@ What is here:
   the original bytes too), the release step that produced it and the wheels it was checked against. It also lists
   what was not copied here (logs, the wheels, the references file, box job results) by path or storage tag plus
   sha256.
-- `core-verify/`: each device column's core verify evidence document (`cpu`, `metal`, `cuda`, `ptx`, `hip`; one cell
+- `core-verify/`: each device column's core verify evidence document (`cpu`, `metal`, `cuda`, `hip`; one cell
   per lane with its outcome, digest, reference and wall time, and the provenance of the library and device it ran
   on), the admission that every lane has one digest across the columns that ran it, the ledger over those records,
   and a summary of the references compiled into every library.
