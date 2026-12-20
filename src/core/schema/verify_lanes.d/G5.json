@@ -311,7 +311,8 @@
 
     {"lane": "identity.x-sgd-clf", "old_case": "linear.py:x-sgd-clf", "profile": "identity",
      "note": "SGDClassifier(loss='log_loss', penalty='elasticnet', max_iter=5, tol=None, random_state=3): five full epochs, no stop; coef_ and intercept_ digested.",
-     "estimator": "SGDClassifier", "construct": {"loss": "log_loss", "penalty": "elasticnet", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared"},
+     "estimator": "SGDClassifier", "construct": {"loss": "log_loss", "penalty": "elasticnet", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-sgd-clf-score", "old_case": "tools/identity_lanes/m_score.py:x-sgd-clf-score", "note": "SGDClassifier(loss='log_loss', penalty='elasticnet', max_iter=5, tol=None, random_state=3) (base x-sgd-clf) score(X, y), the accuracy.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-sgd-reg", "old_case": "linear.py:x-sgd-reg", "profile": "identity",
      "note": "SGDRegressor(loss='huber', penalty='l1', max_iter=5, tol=None, random_state=3); coef_ and intercept_ digested.",
