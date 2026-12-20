@@ -75,6 +75,7 @@ now() { date +%s; }
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/do-steward.XXXXXX")"
 trap 'rm -rf "$TMPD"' EXIT
 . "$ROOT/tools/box_persist_lib.sh"
+. "$ROOT/tools/deadman_lib.sh"   # the one dead-man of every rented box: the Mac timer, the on-box unit, the registry
 
 load_token() {
     [ -f "$DO_TOKFILE" ] || die "no DigitalOcean token ($DO_TOKFILE)"
@@ -98,20 +99,14 @@ bx() {  # seconds command; as root on the droplet
 }
 load_state() { [ -f "$S/state.env" ] || die "no steward droplet ($S/state.env); run: $0 up"; . "$S/state.env"; }
 
-arm_mac_deadman() {  # writes the Mac deadman once; it reads $S/mac_deadline
+arm_mac_deadman() {  # the Mac dead-man (tools/deadman_lib.sh), armed at $S/mac_deadline; its kill script is below
     ( umask 077; mkdir -p "$S/deadman"; cp "$TMPD/curlrc" "$S/deadman/curlrc" )
     cat > "$S/deadman/deadman.sh" <<DM
 #!/bin/sh
-# tools/do_amd_steward.sh's Mac dead-man: DELETEs the steward droplet (by id
-# and by name under tag $DO_TAG) once $S/mac_deadline passes.
+# tools/do_amd_steward.sh's KILL SCRIPT, run by the Mac dead-man's timer (tools/deadman_lib.sh) once
+# $S/mac_deadline passes: DELETEs the steward droplet (by id and by name under tag $DO_TAG).
 set -u
 trap '' HUP INT
-while :; do
-    d=\$(cat '$S/mac_deadline' 2>/dev/null); case "\$d" in ''|*[!0-9]*) d=0 ;; esac
-    [ "\$(date +%s)" -ge "\$d" ] && break
-    [ -d '$S' ] || exit 0
-    sleep 30
-done
 L='$S/deadman/deadman.log'
 echo "\$(date -u +%FT%TZ) dead-man firing" >> "\$L"
 ids="\$(cat '$S/droplet_id' 2>/dev/null)"
@@ -123,55 +118,21 @@ for id in \$ids; do
 done
 DM
     sh -n "$S/deadman/deadman.sh" || die "the Mac dead-man did not compose"
-    nohup sh -c 'trap "" HUP INT; exec sh "$0"' "$S/deadman/deadman.sh" > /dev/null 2>&1 < /dev/null &
-    echo $! > "$S/deadman.pid"; sleep 1
-    kill -0 "$(cat "$S/deadman.pid")" 2>/dev/null || die "the Mac dead-man did not start"
+    # one timer per box, in its own session, and the droplet in the list tools/deadman.sh shows; the command that
+    # moves both deadlines is this tool's `extend`, with the state, name and tag this run uses
+    deadman_arm "$NAME" digitalocean "$S" "$S/deadman/deadman.sh" "$(cat "$S/mac_deadline")" \
+        "its own systemd unit deletes the droplet at $G/deadline" \
+        "MOJOLEARN_STEWARD_DO_STATE='$S' MOJOLEARN_STEWARD_DO_NAME='$NAME' MOJOLEARN_STEWARD_DO_TAG='$DO_TAG' bash tools/do_amd_steward.sh extend %MIN%" \
+        || die "the Mac dead-man did not start"
 }
-set_mac_deadline() { printf '%s\n' "$1" > "$S/mac_deadline.tmp" && mv "$S/mac_deadline.tmp" "$S/mac_deadline"; }
+set_mac_deadline() { deadman_set "$S" "$1"; }
 
-selfkill_unit() {  # droplet id -> the on-droplet script + unit, on stdout as a shell installer
-    cat <<INST
-set -e
-umask 077; mkdir -p $G
-cat > $G/selfkill.sh <<'SK'
-#!/bin/sh
-# tools/do_amd_steward.sh's ON-DROPLET self-destruct: DELETEs droplet $1 when
-# $G/deadline passes, or when that file is missing or unreadable.
-set -u
-while :; do
-    d=\$(cat $G/deadline 2>/dev/null); case "\$d" in ''|*[!0-9]*) d=0 ;; esac
-    [ "\$(date +%s)" -ge "\$d" ] && break
-    sleep 20
-done
-# every box-persisted job's results to R2 before the delete (tools/box_persist_run.sh; bounded at 120 s)
-[ ! -f /root/box-persist/bin/box_persist_run.sh ] || bash /root/box-persist/bin/box_persist_run.sh --flush-all 120 >> $G/selfkill.out 2>&1 || true
-n=1
-while [ \$n -le 40 ]; do
-    c=\$(curl -K $G/curlrc --max-time 60 -o $G/selfkill.body -w '%{http_code}' -X DELETE '$DO_API/droplets/$1')
-    echo "\$(date -u +%FT%TZ) DELETE $1 attempt \$n -> \$c" >> $G/selfkill.out
-    case "\$c" in 2*|404) sleep 3600 ;; esac
-    sleep 15; n=\$((n + 1))
-done
-SK
-chmod 700 $G/selfkill.sh
-cat > /etc/systemd/system/mojolearn-selfkill.service <<'UNIT'
-[Unit]
-Description=mojolearn steward self-destruct (DELETE this droplet at $G/deadline)
-After=network-online.target
-[Service]
-ExecStart=/bin/sh $G/selfkill.sh
-Restart=always
-RestartSec=10
-[Install]
-WantedBy=multi-user.target
-UNIT
-systemctl daemon-reload
-systemctl enable --now mojolearn-selfkill.service
-sleep 2; systemctl is-active mojolearn-selfkill.service
-INST
+selfkill_unit() {  # droplet id -> the on-droplet self-destruct's installer, on stdout (tools/deadman_lib.sh)
+    deadman_box_unit "$G" "$DO_API/droplets/$1" 60 "droplet $1"
+    echo "systemctl is-active mojolearn-selfkill.service"
 }
 set_box_deadline() {  # epoch
-    bx 60 "printf '%s\n' $1 > $G/deadline.tmp && mv $G/deadline.tmp $G/deadline && cat $G/deadline && systemctl is-active mojolearn-selfkill.service" < /dev/null
+    bx 60 "$(deadman_box_set "$G" "$1")" < /dev/null
 }
 
 steward_unit() {
@@ -285,7 +246,7 @@ up)
         do_call GET "droplets/$_gone_id"
         [ "$DO_CODE" = 404 ] || die "a steward droplet exists ($S/state.env; the provider answers HTTP $DO_CODE for droplet $_gone_id); down it first"
         say "the recorded droplet $_gone_id is gone at the provider (HTTP 404); its record is set aside and a new droplet is brought up"
-        _p=$(cat "$S/deadman.pid" 2>/dev/null || true); [ -z "$_p" ] || kill "$_p" 2>/dev/null || true
+        deadman_clear "$NAME" "$S"
         mv "$S/state.env" "$S/state.env.gone.$(date -u +%Y%m%dT%H%M%SZ)"
         # the account's one-GPU lock that rental took (its owner file names this script): released with it
         if [ -f "$DO_GPU_LOCK/owner" ] && grep -q '^lane=do-amd-steward$' "$DO_GPU_LOCK/owner"; then rm -rf "$DO_GPU_LOCK"; fi
@@ -320,7 +281,7 @@ up)
     if [ -z "$DROPLET_ID" ]; then
         sleep 10; do_call GET "droplets?tag_name=$DO_TAG&per_page=200"
         [ -z "$(jq_py 'print(" ".join(str(x["id"]) for x in d["droplets"]))')" ] || die "no id parsed but a tagged droplet exists; the Mac dead-man stays armed"
-        kill "$(cat "$S/deadman.pid")" 2>/dev/null || true; rm -rf "$S" "$DO_GPU_LOCK"
+        deadman_clear "$NAME" "$S"; rm -rf "$S" "$DO_GPU_LOCK"
         die "nothing was created"
     fi
     echo "$DROPLET_ID" > "$S/droplet_id"
@@ -370,7 +331,7 @@ extend)
     # then deleted the droplet under the work the extend was for. Now the Mac dead-man is never earlier than any
     # deadline the droplet may hold: when the droplet's part fails it still fires, at the new deadline + 10 min.
     set_mac_deadline $(( $(now) + minutes * 60 + 600 ))
-    if ! kill -0 "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null; then arm_mac_deadman; say "Mac dead-man re-armed"; fi
+    if ! deadman_alive "$S"; then arm_mac_deadman; say "Mac dead-man re-armed"; fi
     out=$(set_box_deadline $(( $(now) + minutes * 60 ))) \
         || die "could not reach the droplet or its self-destruct is not active (its own deadline may be the old one; the Mac dead-man's has moved): $out"
     grep -qx active <<< "$out" || die "the on-droplet self-destruct is not active (the Mac dead-man's deadline has moved): $out"
@@ -507,7 +468,7 @@ down)
     gone=0
     for i in $(seq 1 30); do do_call GET "droplets/$DROPLET_ID"; [ "$DO_CODE" = 404 ] && { gone=1; break; }; sleep 10; done
     [ "$gone" = 1 ] || die "droplet $DROPLET_ID NOT CONFIRMED GONE (GET $DO_CODE); the dead-men stay armed"
-    _p=$(cat "$S/deadman.pid" 2>/dev/null || true); [ -z "$_p" ] || kill "$_p" 2>/dev/null || true
+    deadman_clear "$NAME" "$S"
     grep -q 'do-amd-steward' "$DO_GPU_LOCK/owner" 2>/dev/null && rm -rf "$DO_GPU_LOCK"
     mv "$S" "$S.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "droplet $DROPLET_ID verified gone (GET 404)"
