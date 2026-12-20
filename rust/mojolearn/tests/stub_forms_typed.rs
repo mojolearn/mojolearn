@@ -118,8 +118,8 @@ fn stub_forms_typed_entries() {
     check("covariance.log_likelihood", &record_last(), &[("function covariance.log_likelihood", &[] as &[&str]), ("array emp_cov", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array precision", &["rank=2", "shape=2x2", "sum=50"] as &[&str])]);
     mojolearn::functions::cross_vendor::ordered_fold().prefix(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("cross_vendor.ordered_fold: {e}"));
     check("cross_vendor.ordered_fold", &record_last(), &[("function cross_vendor.ordered_fold", &[] as &[&str]), ("array prefix", &["rank=1", "shape=3", "sum=6"] as &[&str])]);
-    mojolearn::functions::cross_vendor::trainer_state_hash(&state).call().unwrap_or_else(|e| panic!("cross_vendor.trainer_state_hash: {e}"));
-    check("cross_vendor.trainer_state_hash", &record_last(), &[("function cross_vendor.trainer_state_hash", &[] as &[&str]), ("value trainer", &["kind=ESTIMATOR"] as &[&str])]);
+    mojolearn::functions::cross_vendor::state_hash().call().unwrap_or_else(|e| panic!("cross_vendor.state_hash: {e}"));
+    check("cross_vendor.state_hash", &record_last(), &[("function cross_vendor.state_hash", &[] as &[&str])]);
     mojolearn::functions::lstsq(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).rcond(Some(0.5)).call().unwrap_or_else(|e| panic!("lstsq: {e}"));
     check("lstsq", &record_last(), &[("function lstsq", &[] as &[&str]), ("array a", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("array b", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value rcond", &["kind=FLOAT", "number=0.5"] as &[&str])]);
     mojolearn::functions::randomized_svd(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), 2).n_oversamples(2).power_iteration_normalizer("QR").flip_sign(false).call().unwrap_or_else(|e| panic!("randomized_svd: {e}"));
@@ -154,8 +154,6 @@ fn stub_forms_typed_entries() {
     check("image.map_coordinates", &record_last(), &[("function image.map_coordinates", &[] as &[&str]), ("array input", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array coordinates", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value order", &["kind=INT", "integer=2"] as &[&str]), ("value cval", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value prefilter", &["kind=BOOL", "number=0"] as &[&str])]);
     mojolearn::functions::image::spline_filter(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()).order(2).call().unwrap_or_else(|e| panic!("image.spline_filter: {e}"));
     check("image.spline_filter", &record_last(), &[("function image.spline_filter", &[] as &[&str]), ("array input", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value order", &["kind=INT", "integer=2"] as &[&str])]);
-    mojolearn::functions::linalg::numeric_mode().call().unwrap_or_else(|e| panic!("linalg.numeric_mode: {e}"));
-    check("linalg.numeric_mode", &record_last(), &[("function linalg.numeric_mode", &[] as &[&str])]);
     mojolearn::functions::linalg::profile().call().unwrap_or_else(|e| panic!("linalg.profile: {e}"));
     check("linalg.profile", &record_last(), &[("function linalg.profile", &[] as &[&str])]);
     mojolearn::functions::linalg::dequantize_int15(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("linalg.dequantize_int15: {e}"));
@@ -166,6 +164,8 @@ fn stub_forms_typed_entries() {
     check("linalg.expm_multiply", &record_last(), &[("function linalg.expm_multiply", &[] as &[&str]), ("array A", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array B", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array u", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value start", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value num", &["kind=INT", "integer=2"] as &[&str]), ("value endpoint", &["kind=BOOL", "number=1"] as &[&str])]);
     mojolearn::functions::models::tokenizer::pretokenize(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), "gpt2").call().unwrap_or_else(|e| panic!("models.tokenizer.pretokenize: {e}"));
     check("models.tokenizer.pretokenize", &record_last(), &[("function models.tokenizer.pretokenize", &[] as &[&str]), ("array data", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value pattern", &["kind=TEXT", "text=gpt2"] as &[&str])]);
+    mojolearn::functions::lowbit::pack_one(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), "float32").name("a").call().unwrap_or_else(|e| panic!("lowbit.pack_one: {e}"));
+    check("lowbit.pack_one", &record_last(), &[("function lowbit.pack_one", &[] as &[&str]), ("array value", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value fmt", &["kind=TEXT", "text=float32"] as &[&str]), ("value name", &["kind=TEXT", "text=a"] as &[&str])]);
     let made = mojolearn::IVFPQIndex::builder().n_lists(2).n_probes(2).pq_dim(2).build().unwrap_or_else(|e| panic!("IVFPQIndex: {e}"));
     check("IVFPQIndex", &record_last(), &[("construct IVFPQIndex", &[] as &[&str]), ("value n_lists", &["kind=INT", "integer=2"] as &[&str]), ("value n_probes", &["kind=INT", "integer=2"] as &[&str]), ("value pq_dim", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);

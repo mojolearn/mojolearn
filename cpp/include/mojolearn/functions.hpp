@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1066316515275757985LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1137722342685553102LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1448,193 +1448,6 @@ inline double qini_auc_score(const Input &y_true, const Input &uplift, const Inp
 } // namespace causal
 
 
-/// The parameters of compute_propensity_score (Python's names); a field left unset is not sent: the core's default applies.
-struct compute_propensity_score_params {
-    std::optional<Value> p_model;  ///< estimator or None, default None: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
-    std::optional<Value> calibrate_p;  ///< bool, default False: Must be False: True (an isotonic calibration) is refused.
-    std::optional<Value> clip_bounds;  ///< tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds of the default model's scores, 0 < lower <= upper < 1.
-    std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and scored: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<compute_propensity_score_params>(*this, false, {{"p_model", &compute_propensity_score_params::p_model}, {"calibrate_p", &compute_propensity_score_params::calibrate_p}, {"clip_bounds", &compute_propensity_score_params::clip_bounds}, {"device", &compute_propensity_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-/// Python: compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_pred=None, calibrate_p=False, clip_bounds=(0.001, 0.999), device=None). Returns the outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
-inline Outputs compute_propensity_score(const Input &X, const Input &treatment, const Input &X_pred = Input(), const Input &treatment_pred = Input(), const compute_propensity_score_params &params = compute_propensity_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("compute_propensity_score", {}, {{"p_model", false, true, 54, "p_model", false, false}});  // found once per process
-    static const char *const names[] = {"X", "treatment", "X_pred", "treatment_pred"};
-    const Input arrays[] = {X, treatment, X_pred, treatment_pred};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 4, values);
-    return answer;
-}
-
-
-
-/// The parameters of trim_propensity (Python's names); a field left unset is not sent: the core's default applies.
-struct trim_propensity_params {
-    std::optional<Value> method;  ///< str, default 'crump': 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
-    std::optional<Value> bounds;  ///< tuple of numbers or list of numbers or array or str or None, default (0.1, 0.9): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds').
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<trim_propensity_params>(*this, false, {{"method", &trim_propensity_params::method}, {"bounds", &trim_propensity_params::bounds}, {"device", &trim_propensity_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-/// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array, nested: Outputs::nested).
-inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("trim_propensity", {}, {{"band", false, false, 0, "", true, false}});  // found once per process
-    static const char *const names[] = {"propensity"};
-    const Input arrays[] = {propensity};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-
-
-/// The parameters of overlap_diagnostics (Python's names); a field left unset is not sent: the core's default applies.
-struct overlap_diagnostics_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<overlap_diagnostics_params>(*this, false, {{"device", &overlap_diagnostics_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Overlap and balance diagnostics of a propensity score, as an OverlapResult.
-/// Python: overlap_diagnostics(X=None, treatment, propensity, *, device=None). Returns the outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
-inline Outputs overlap_diagnostics(const Input &X = Input(), const Input &treatment = Input(), const Input &propensity = Input(), const overlap_diagnostics_params &params = overlap_diagnostics_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("overlap_diagnostics");  // found once per process
-    static const char *const names[] = {"X", "treatment", "propensity"};
-    const Input arrays[] = {X, treatment, propensity};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer;
-}
-
-
-
-/// The parameters of uplift_curve (Python's names); a field left unset is not sent: the core's default applies.
-struct uplift_curve_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<uplift_curve_params>(*this, false, {{"device", &uplift_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
-/// Python: uplift_curve(y_true, uplift, treatment, *, device=None). Returns the outputs by name: x (data), y (data).
-inline Outputs uplift_curve(const Input &y_true, const Input &uplift, const Input &treatment, const uplift_curve_params &params = uplift_curve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("uplift_curve");  // found once per process
-    static const char *const names[] = {"y_true", "uplift", "treatment"};
-    const Input arrays[] = {y_true, uplift, treatment};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer;
-}
-
-
-
-/// The parameters of qini_curve (Python's names); a field left unset is not sent: the core's default applies.
-struct qini_curve_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<qini_curve_params>(*this, false, {{"device", &qini_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
-/// Python: qini_curve(y_true, uplift, treatment, *, device=None). Returns the outputs by name: x (data), y (data).
-inline Outputs qini_curve(const Input &y_true, const Input &uplift, const Input &treatment, const qini_curve_params &params = qini_curve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("qini_curve");  // found once per process
-    static const char *const names[] = {"y_true", "uplift", "treatment"};
-    const Input arrays[] = {y_true, uplift, treatment};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer;
-}
-
-
-
-/// The parameters of perfect_uplift_curve (Python's names); a field left unset is not sent: the core's default applies.
-struct perfect_uplift_curve_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<perfect_uplift_curve_params>(*this, false, {{"device", &perfect_uplift_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
-/// Python: perfect_uplift_curve(y_true, treatment, *, device=None). Returns the outputs by name: x (data), y (data).
-inline Outputs perfect_uplift_curve(const Input &y_true, const Input &treatment, const perfect_uplift_curve_params &params = perfect_uplift_curve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("perfect_uplift_curve");  // found once per process
-    static const char *const names[] = {"y_true", "treatment"};
-    const Input arrays[] = {y_true, treatment};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of perfect_qini_curve (Python's names); a field left unset is not sent: the core's default applies.
-struct perfect_qini_curve_params {
-    std::optional<Value> negative_effect;  ///< bool, default True: Whether the perfect ranking allows negative effects (any truthy value counts as True).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<perfect_qini_curve_params>(*this, false, {{"negative_effect", &perfect_qini_curve_params::negative_effect}, {"device", &perfect_qini_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The Qini curve of the perfect ranking.
-/// Python: perfect_qini_curve(y_true, treatment, negative_effect=True, *, device=None). Returns the outputs by name: x (data), y (data).
-inline Outputs perfect_qini_curve(const Input &y_true, const Input &treatment, const perfect_qini_curve_params &params = perfect_qini_curve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("perfect_qini_curve");  // found once per process
-    static const char *const names[] = {"y_true", "treatment"};
-    const Input arrays[] = {y_true, treatment};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of uplift_auc_score (Python's names); a field left unset is not sent: the core's default applies.
-struct uplift_auc_score_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<uplift_auc_score_params>(*this, false, {{"device", &uplift_auc_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The area under the uplift curve, normalized by the perfect curve's.
-/// Python: uplift_auc_score(y_true, uplift, treatment, *, device=None). Returns the number score.
-inline double uplift_auc_score(const Input &y_true, const Input &uplift, const Input &treatment, const uplift_auc_score_params &params = uplift_auc_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("uplift_auc_score");  // found once per process
-    static const char *const names[] = {"y_true", "uplift", "treatment"};
-    const Input arrays[] = {y_true, uplift, treatment};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer.scalar(std::size_t{0});
-}
-
-
-
-/// The parameters of qini_auc_score (Python's names); a field left unset is not sent: the core's default applies.
-struct qini_auc_score_params {
-    std::optional<Value> negative_effect;  ///< bool, default True: Whether the perfect Qini ranking allows negative effects (Python's truthiness).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<qini_auc_score_params>(*this, false, {{"negative_effect", &qini_auc_score_params::negative_effect}, {"device", &qini_auc_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The area under the Qini curve, normalized by the perfect Qini curve's.
-/// Python: qini_auc_score(y_true, uplift, treatment, negative_effect=True, *, device=None). Returns the number score.
-inline double qini_auc_score(const Input &y_true, const Input &uplift, const Input &treatment, const qini_auc_score_params &params = qini_auc_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("qini_auc_score");  // found once per process
-    static const char *const names[] = {"y_true", "uplift", "treatment"};
-    const Input arrays[] = {y_true, uplift, treatment};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer.scalar(std::size_t{0});
-}
-
-
-
 /// The parameters of check (Python's names); a field left unset is not sent: the core's default applies.
 struct check_params {
     std::optional<Value> estimator;  ///< estimator or None, required: A Mojolearn estimator, fitted unless fit is given.
@@ -2348,31 +2161,15 @@ inline AnyArray ordered_fold(const std::vector<Input> &gradients = {}, const Inp
 
 namespace cross_vendor {
 
-/// The parameters of fold_pair (Python's names); a field left unset is not sent: the core's default applies.
-struct fold_pair_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column; every column returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<fold_pair_params>(*this, false, {{"device", &fold_pair_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+/// The parameters of state_hash (Python's names); a field left unset is not sent: the core's default applies.
+struct state_hash_params {
+    std::optional<Value> trainer;  ///< estimator or None, default None: The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet); give state or trainer, not both.
+    detail::Pack pack() const { return detail::pack_fields<state_hash_params>(*this, false, {{"trainer", &state_hash_params::trainer}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
-/// Python: fold_pair(total, shard, *, device=None). Returns the array total (F32 [...]).
-inline AnyArray fold_pair(const Input &total, const Input &shard, const fold_pair_params &params = fold_pair_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("cross_vendor.fold_pair");  // found once per process
-    static const char *const names[] = {"total", "shard"};
-    const Input arrays[] = {total, shard};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
-}
-
-} // namespace cross_vendor
-
-namespace cross_vendor {
-
-/// SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
-/// Python: state_hash(state). Returns the texts sha256.
-inline std::vector<std::string> state_hash(const std::vector<std::pair<std::string, Input>> &state, const Keywords &keywords = Keywords()) {
+/// SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+/// Python: state_hash(state=None, *, trainer=None). Returns the texts sha256.
+inline std::vector<std::string> state_hash(const std::vector<std::pair<std::string, Input>> &state = {}, const state_hash_params &params = state_hash_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cross_vendor.state_hash");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -2386,29 +2183,9 @@ inline std::vector<std::string> state_hash(const std::vector<std::pair<std::stri
         names.push_back(keys.back().c_str());
         arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.texts("sha256");
-}
-
-} // namespace cross_vendor
-
-namespace cross_vendor {
-
-/// The parameters of trainer_state_hash (Python's names); a field left unset is not sent: the core's default applies.
-struct trainer_state_hash_params {
-    std::optional<Value> trainer;  ///< estimator, required: The trainer whose state is hashed (its session opens if it has not yet).
-    detail::Pack pack() const { return detail::pack_fields<trainer_state_hash_params>(*this, false, {{"trainer", &trainer_state_hash_params::trainer}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
-/// Python: trainer_state_hash(trainer). Returns the texts sha256.
-inline std::vector<std::string> trainer_state_hash(const trainer_state_hash_params &params = trainer_state_hash_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("cross_vendor.trainer_state_hash");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
     return answer.texts("sha256");
 }
 
@@ -3726,20 +3503,6 @@ inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &para
 
 namespace linalg {
 
-/// The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
-/// Python: numeric_mode(). Returns the texts numeric_mode.
-inline std::vector<std::string> numeric_mode(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.numeric_mode");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.texts("numeric_mode");
-}
-
-} // namespace linalg
-
-namespace linalg {
-
 /// The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
 /// Python: profile(). Returns the outputs by name: profile (data), profile_version (data), numeric_mode (data), identity_claimed (data), dtype (data), ops (data), contract (data), kernel (data), oracle (data), certified_shapes (data), certified_vendors (data), certification_source (data, when given), binary (data), identity_required (data, when given), qualification (data, when given), experiment_source (data, when given).
 inline Outputs profile(const Keywords &keywords = Keywords()) {
@@ -4189,54 +3952,13 @@ inline AnyArray matmul_bf16(const Input &a, const Input &b, const matmul_bf16_pa
 } // namespace linalg_fast
 
 
-/// The parameters of matmul (Python's names); a field left unset is not sent: the core's default applies.
-struct matmul_params {
-    std::optional<Value> transpose_a;  ///< bool, default False: The stored a is the transpose of the left operand (OP_TN).
-    std::optional<Value> transpose_b;  ///< bool, default False: The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
-    std::optional<Value> identical;  ///< bool, default True: Require the identical build (refused in another); False uses this library's build with no identity claim.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<matmul_params>(*this, false, {{"transpose_a", &matmul_params::transpose_a}, {"transpose_b", &matmul_params::transpose_b}, {"identical", &matmul_params::identical}, {"device", &matmul_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
-/// Python: matmul(a, b, *, transpose_a=False, transpose_b=False, out=None, identical=True, device=None). Returns the array product (F32 [m,n]) (given out=, it is written there and the array returned is empty).
-inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &params = matmul_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("matmul");  // found once per process
-    static const char *const names[] = {"a", "b"};
-    const Input arrays[] = {a, b};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values, {{"product", out}});
-    return answer.take(0);
-}
-
-
-
-/// The parameters of SmallByteLanguageModelTrainer.parameter_registry (Python's names); a field left unset is not sent: the core's default applies.
-struct SmallByteLanguageModelTrainer_parameter_registry_params {
-    std::optional<Value> shape;  ///< estimator or None, default None: Model dimensions (a ByteLanguageModelConfig); None uses the defaults.
-    detail::Pack pack() const { return detail::pack_fields<SmallByteLanguageModelTrainer_parameter_registry_params>(*this, false, {{"shape", &SmallByteLanguageModelTrainer_parameter_registry_params::shape}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
-/// Python: SmallByteLanguageModelTrainer.parameter_registry(shape=None). Returns the JSON text registry. Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
-inline std::string SmallByteLanguageModelTrainer_parameter_registry(const SmallByteLanguageModelTrainer_parameter_registry_params &params = SmallByteLanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("SmallByteLanguageModelTrainer.parameter_registry");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_text(0);
-}
-
-
-
 /// The parameters of LanguageModelTrainer.parameter_registry (Python's names); a field left unset is not sent: the core's default applies.
 struct LanguageModelTrainer_parameter_registry_params {
     std::optional<Value> shape;  ///< estimator or None, default None: Model dimensions (a LanguageModelConfig); None uses the defaults.
     detail::Pack pack() const { return detail::pack_fields<LanguageModelTrainer_parameter_registry_params>(*this, false, {{"shape", &LanguageModelTrainer_parameter_registry_params::shape}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
 /// Python: LanguageModelTrainer.parameter_registry(shape=None). Returns the JSON text registry. Its core name is `LanguageModelTrainer.parameter_registry`.
 inline std::string LanguageModelTrainer_parameter_registry(const LanguageModelTrainer_parameter_registry_params &params = LanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("LanguageModelTrainer.parameter_registry");  // found once per process
@@ -4480,39 +4202,6 @@ struct unpack_params {
 /// Python: unpack(weights=None, what='weights', *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested), format (data).
 inline Outputs unpack(const std::vector<std::pair<std::string, Input>> &weights = {}, const unpack_params &params = unpack_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("lowbit.unpack", {}, {{"weights", false, false, 0, "", true, false}});  // found once per process
-    std::vector<const char *> names;
-    std::vector<Input> arrays;
-    std::vector<std::string> keys;
-    const std::size_t count = weights.size();
-    names.reserve(count);
-    arrays.reserve(count);
-    keys.reserve(count);  // no reallocation: each key's c_str stays put
-    for (const auto &item : weights) {
-        keys.push_back(item.first.empty() ? std::string("weights") : std::string("weights") + "." + item.first);
-        names.push_back(keys.back().c_str());
-        arrays.push_back(item.second.present() ? item.second : Input::none_item());
-    }
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer;
-}
-
-} // namespace lowbit
-
-namespace lowbit {
-
-/// The parameters of materialize (Python's names); a field left unset is not sent: the core's default applies.
-struct materialize_params {
-    std::optional<Value> what;  ///< str, default 'weights': A name for error messages (Python reads none here).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<materialize_params>(*this, false, {{"what", &materialize_params::what}, {"device", &materialize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// lowbit.unpack under its other name (the same function).
-/// Python: materialize(weights=None, what='weights', *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested), format (data).
-inline Outputs materialize(const std::vector<std::pair<std::string, Input>> &weights = {}, const materialize_params &params = materialize_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.materialize", {}, {{"weights", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -9001,46 +8690,6 @@ inline Outputs residual_dropout_backward(const Input &gradient, const residual_d
 
 } // namespace training
 
-namespace training {
-
-/// The parameters of numeric_mode_used (Python's names); a field left unset is not sent: the core's default applies.
-struct numeric_mode_used_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode asked: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<numeric_mode_used_params>(*this, false, {{"numeric_mode", &numeric_mode_used_params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The numeric mode the training functions of this library run in ('identical' or 'fast').
-/// Python: numeric_mode_used(numeric_mode=None). Returns the texts value.
-inline std::vector<std::string> numeric_mode_used(const numeric_mode_used_params &params = numeric_mode_used_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("training.numeric_mode_used");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.texts("value");
-}
-
-} // namespace training
-
-namespace training {
-
-/// The parameters of vendor_used (Python's names); a field left unset is not sent: the core's default applies.
-struct vendor_used_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode asked: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<vendor_used_params>(*this, false, {{"numeric_mode", &vendor_used_params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
-/// Python: vendor_used(numeric_mode=None). Returns the texts value.
-inline std::vector<std::string> vendor_used(const vendor_used_params &params = vendor_used_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("training.vendor_used");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.texts("value");
-}
-
-} // namespace training
-
 
 /// The parameters of cross_entropy (Python's names); a field left unset is not sent: the core's default applies.
 struct cross_entropy_params {
@@ -10484,58 +10133,6 @@ inline Outputs npde(const Input &observed, const Input &simulated, const Input &
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
     return answer;
-}
-
-} // namespace pharmacometrics
-
-namespace pharmacometrics {
-
-/// The parameters of expm (Python's names); a field left unset is not sent: the core's default applies.
-struct expm_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<expm_params>(*this, false, {{"numeric_mode", &expm_params::numeric_mode}, {"device", &expm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
-/// Python: expm(A, *, numeric_mode=None, device=None). Returns the array expm (F32 None).
-inline AnyArray expm(const Input &A, const expm_params &params = expm_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("pharmacometrics.expm");  // found once per process
-    static const char *const names[] = {"A"};
-    const Input arrays[] = {A};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace pharmacometrics
-
-namespace pharmacometrics {
-
-/// The parameters of expm_multiply (Python's names); a field left unset is not sent: the core's default applies.
-struct expm_multiply_params {
-    std::optional<Value> start;  ///< float or None, default None: The first time of an evenly spaced grid.
-    std::optional<Value> stop;  ///< float or None, default None: The last time of the grid.
-    std::optional<Value> num;  ///< int or None, default None: The number of grid times.
-    std::optional<Value> endpoint;  ///< bool or None, default None: Whether stop is a grid time (None: True).
-    std::optional<Value> traceA;  ///< float or None, default None: Accepted for SciPy's signature; the result does not depend on it.
-    std::optional<Value> t;  ///< float or array or None, default None: The time, or a 1-D array of times, when no grid is given (None: 1).
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<expm_multiply_params>(*this, false, {{"start", &expm_multiply_params::start}, {"stop", &expm_multiply_params::stop}, {"num", &expm_multiply_params::num}, {"endpoint", &expm_multiply_params::endpoint}, {"traceA", &expm_multiply_params::traceA}, {"t", &expm_multiply_params::t}, {"numeric_mode", &expm_multiply_params::numeric_mode}, {"device", &expm_multiply_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-/// Python: expm_multiply(A, B, start=None, stop=None, num=None, endpoint=None, traceA=None, *, t=None, u=None, numeric_mode=None, device=None). Returns the array values (F32 None).
-inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = Input(), const expm_multiply_params &params = expm_multiply_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("pharmacometrics.expm_multiply");  // found once per process
-    static const char *const names[] = {"A", "B", "u"};
-    const Input arrays[] = {A, B, u};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer.take(0);
 }
 
 } // namespace pharmacometrics

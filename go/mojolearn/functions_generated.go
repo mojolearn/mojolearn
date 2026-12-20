@@ -1545,174 +1545,6 @@ func CausalQiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
 // CausalQiniAucScoreDeviceNone sets device to None.
 func CausalQiniAucScoreDeviceNone() Option { return With("device", None()) }
 
-var fnComputePropensityScore = &function{path: "compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
-
-// ComputePropensityScore is compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-// Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F32/F64/I32/I64, nil: not given).
-// Its options: ComputePropensityScorePModel, ComputePropensityScoreCalibrateP, ComputePropensityScoreClipBounds, ComputePropensityScoreDevice.
-// It returns the function's outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
-func ComputePropensityScore(x Array, treatment Array, xPred Array, treatmentPred Array, opts ...Option) (Outputs, error) {
-	return fnComputePropensityScore.call([]fnArray{{"X", x, 2}, {"treatment", treatment, rank1or2}, {"X_pred", xPred, 2}, {"treatment_pred", treatmentPred, rank1or2}}, opts)
-}
-
-// ComputePropensityScorePModel sets p_model: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). Default: None.
-func ComputePropensityScorePModel(v Estimator) Option { return With("p_model", Nested(v)) }
-
-// ComputePropensityScorePModelNone sets p_model to None.
-func ComputePropensityScorePModelNone() Option { return With("p_model", None()) }
-
-// ComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
-func ComputePropensityScoreCalibrateP(v bool) Option { return With("calibrate_p", Bool(v)) }
-
-// ComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
-func ComputePropensityScoreClipBounds(v Value) Option { return With("clip_bounds", v) }
-
-// ComputePropensityScoreDevice sets device: Where the model is fitted and scored: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ComputePropensityScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// ComputePropensityScoreDeviceNone sets device to None.
-func ComputePropensityScoreDeviceNone() Option { return With("device", None()) }
-
-var fnTrimPropensity = &function{path: "trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
-
-// TrimPropensity is trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-// Its arrays: propensity (F64).
-// Its options: TrimPropensityMethod, TrimPropensityBounds, TrimPropensityDevice.
-// It returns the function's outputs by name: keep (array), band (array).
-func TrimPropensity(propensity Array, opts ...Option) (Outputs, error) {
-	return fnTrimPropensity.call([]fnArray{{"propensity", propensity, rank1or2}}, opts)
-}
-
-// TrimPropensityMethod sets method: 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`). One of 'crump', 'bounds'. Default: 'crump'.
-func TrimPropensityMethod(v string) Option { return With("method", Str(v)) }
-
-// TrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds'). One of 'crump'. Default: (0.1, 0.9).
-func TrimPropensityBounds(v Value) Option { return With("bounds", v) }
-
-// TrimPropensityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrimPropensityDevice(v string) Option { return With("device", Str(v)) }
-
-// TrimPropensityDeviceNone sets device to None.
-func TrimPropensityDeviceNone() Option { return With("device", None()) }
-
-var fnOverlapDiagnostics = &function{path: "overlap_diagnostics"}
-
-// OverlapDiagnostics is overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
-// Its arrays: x (F32, nil: not given); treatment (F64); propensity (F64).
-// Its options: OverlapDiagnosticsDevice.
-// It returns the function's outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
-func OverlapDiagnostics(x Array, treatment Array, propensity Array, opts ...Option) (Outputs, error) {
-	return fnOverlapDiagnostics.call([]fnArray{{"X", x, 2}, {"treatment", treatment, rank1or2}, {"propensity", propensity, rank1or2}}, opts)
-}
-
-// OverlapDiagnosticsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func OverlapDiagnosticsDevice(v string) Option { return With("device", Str(v)) }
-
-// OverlapDiagnosticsDeviceNone sets device to None.
-func OverlapDiagnosticsDeviceNone() Option { return With("device", None()) }
-
-var fnUpliftCurve = &function{path: "uplift_curve"}
-
-// UpliftCurve is uplift_curve: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: UpliftCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func UpliftCurve(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnUpliftCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// UpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func UpliftCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// UpliftCurveDeviceNone sets device to None.
-func UpliftCurveDeviceNone() Option { return With("device", None()) }
-
-var fnQiniCurve = &function{path: "qini_curve"}
-
-// QiniCurve is qini_curve: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: QiniCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func QiniCurve(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnQiniCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// QiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func QiniCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// QiniCurveDeviceNone sets device to None.
-func QiniCurveDeviceNone() Option { return With("device", None()) }
-
-var fnPerfectUpliftCurve = &function{path: "perfect_uplift_curve"}
-
-// PerfectUpliftCurve is perfect_uplift_curve: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
-// Its arrays: yTrue (F64); treatment (F64).
-// Its options: PerfectUpliftCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func PerfectUpliftCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnPerfectUpliftCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// PerfectUpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PerfectUpliftCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// PerfectUpliftCurveDeviceNone sets device to None.
-func PerfectUpliftCurveDeviceNone() Option { return With("device", None()) }
-
-var fnPerfectQiniCurve = &function{path: "perfect_qini_curve"}
-
-// PerfectQiniCurve is perfect_qini_curve: The Qini curve of the perfect ranking.
-// Its arrays: yTrue (F64); treatment (F64).
-// Its options: PerfectQiniCurveNegativeEffect, PerfectQiniCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func PerfectQiniCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnPerfectQiniCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// PerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True). Default: True.
-func PerfectQiniCurveNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
-
-// PerfectQiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PerfectQiniCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// PerfectQiniCurveDeviceNone sets device to None.
-func PerfectQiniCurveDeviceNone() Option { return With("device", None()) }
-
-var fnUpliftAucScore = &function{path: "uplift_auc_score"}
-
-// UpliftAucScore is uplift_auc_score: The area under the uplift curve, normalized by the perfect curve's.
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: UpliftAucScoreDevice.
-// It returns the function's outputs by name: score (scalar).
-func UpliftAucScore(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnUpliftAucScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// UpliftAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func UpliftAucScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// UpliftAucScoreDeviceNone sets device to None.
-func UpliftAucScoreDeviceNone() Option { return With("device", None()) }
-
-var fnQiniAucScore = &function{path: "qini_auc_score"}
-
-// QiniAucScore is qini_auc_score: The area under the Qini curve, normalized by the perfect Qini curve's.
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: QiniAucScoreNegativeEffect, QiniAucScoreDevice.
-// It returns the function's outputs by name: score (scalar).
-func QiniAucScore(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnQiniAucScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// QiniAucScoreNegativeEffect sets negative_effect: Whether the perfect Qini ranking allows negative effects (Python's truthiness). Default: True.
-func QiniAucScoreNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
-
-// QiniAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func QiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// QiniAucScoreDeviceNone sets device to None.
-func QiniAucScoreDeviceNone() Option { return With("device", None()) }
-
 var fnCheck = &function{path: "check"}
 
 // Check is check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
@@ -2456,26 +2288,11 @@ func CrossVendorOrderedFoldDevice(v string) Option { return With("device", Str(v
 // CrossVendorOrderedFoldDeviceNone sets device to None.
 func CrossVendorOrderedFoldDeviceNone() Option { return With("device", None()) }
 
-var fnCrossVendorFoldPair = &function{path: "cross_vendor.fold_pair"}
-
-// CrossVendorFoldPair is cross_vendor.fold_pair: Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
-// Its arrays: total (F32); shard (F32).
-// Its options: CrossVendorFoldPairDevice.
-// It returns the function's outputs by name: total (data).
-func CrossVendorFoldPair(total Array, shard Array, opts ...Option) (Outputs, error) {
-	return fnCrossVendorFoldPair.call([]fnArray{{"total", total, rankAsGiven}, {"shard", shard, rankAsGiven}}, opts)
-}
-
-// CrossVendorFoldPairDevice sets device: Where the computation runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
-func CrossVendorFoldPairDevice(v string) Option { return With("device", Str(v)) }
-
-// CrossVendorFoldPairDeviceNone sets device to None.
-func CrossVendorFoldPairDeviceNone() Option { return With("device", None()) }
-
 var fnCrossVendorStateHash = &function{path: "cross_vendor.state_hash"}
 
-// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
+// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 // Its arrays: state (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8).
+// Its options: CrossVendorStateHashTrainer.
 // It returns the function's outputs by name: sha256 (data).
 func CrossVendorStateHash(state []NamedArray, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
@@ -2483,17 +2300,11 @@ func CrossVendorStateHash(state []NamedArray, opts ...Option) (Outputs, error) {
 	return fnCrossVendorStateHash.call(arrays_, opts)
 }
 
-var fnCrossVendorTrainerStateHash = &function{path: "cross_vendor.trainer_state_hash"}
+// CrossVendorStateHashTrainer sets trainer: The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet); give state or trainer, not both. Default: None.
+func CrossVendorStateHashTrainer(v Estimator) Option { return With("trainer", Nested(v)) }
 
-// CrossVendorTrainerStateHash is cross_vendor.trainer_state_hash: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
-// Its options: CrossVendorTrainerStateHashTrainer.
-// It returns the function's outputs by name: sha256 (data).
-func CrossVendorTrainerStateHash(opts ...Option) (Outputs, error) {
-	return fnCrossVendorTrainerStateHash.call(nil, opts)
-}
-
-// CrossVendorTrainerStateHashTrainer sets trainer: The trainer whose state is hashed (its session opens if it has not yet). Required.
-func CrossVendorTrainerStateHashTrainer(v Estimator) Option { return With("trainer", Nested(v)) }
+// CrossVendorStateHashTrainerNone sets trainer to None.
+func CrossVendorStateHashTrainerNone() Option { return With("trainer", None()) }
 
 var fnLuFactor = &function{path: "lu_factor"}
 
@@ -4264,14 +4075,6 @@ func LinalgMatmulDevice(v string) Option { return With("device", Str(v)) }
 // LinalgMatmulDeviceNone sets device to None.
 func LinalgMatmulDeviceNone() Option { return With("device", None()) }
 
-var fnLinalgNumericMode = &function{path: "linalg.numeric_mode"}
-
-// LinalgNumericMode is linalg.numeric_mode: The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
-// It returns the function's outputs by name: numeric_mode (data).
-func LinalgNumericMode(opts ...Option) (Outputs, error) {
-	return fnLinalgNumericMode.call(nil, opts)
-}
-
 var fnLinalgProfile = &function{path: "linalg.profile"}
 
 // LinalgProfile is linalg.profile: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
@@ -4676,56 +4479,9 @@ func LinalgFastMatmulBf16TransposeB(v bool) Option { return With("transpose_b", 
 // LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulBf16Out(a Array) Option { return Dst("product", a) }
 
-var fnMatmul = &function{path: "matmul"}
-
-// Matmul is matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
-// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8).
-// Its options: MatmulTransposeA, MatmulTransposeB, MatmulOut, MatmulIdentical, MatmulDevice.
-// It returns the function's outputs by name: product (array).
-func Matmul(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnMatmul.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
-}
-
-// MatmulTransposeA sets transpose_a: The stored a is the transpose of the left operand (OP_TN). Default: False.
-func MatmulTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
-
-// MatmulTransposeB sets transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused. Default: False.
-func MatmulTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
-
-// MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
-func MatmulOut(a Array) Option { return Dst("product", a) }
-
-// MatmulIdentical sets identical: Require the identical build (refused in another); False uses this library's build with no identity claim. Default: True.
-func MatmulIdentical(v bool) Option { return With("identical", Bool(v)) }
-
-// MatmulDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MatmulDevice(v string) Option { return With("device", Str(v)) }
-
-// MatmulDeviceNone sets device to None.
-func MatmulDeviceNone() Option { return With("device", None()) }
-
-var fnSmallByteLanguageModelTrainerParameterRegistry = &function{path: "SmallByteLanguageModelTrainer.parameter_registry"}
-
-// SmallByteLanguageModelTrainerParameterRegistry is SmallByteLanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
-// Its options: SmallByteLanguageModelTrainerParameterRegistryShape.
-// It returns the function's outputs by name: registry (data).
-func SmallByteLanguageModelTrainerParameterRegistry(opts ...Option) (Outputs, error) {
-	return fnSmallByteLanguageModelTrainerParameterRegistry.call(nil, opts)
-}
-
-// SmallByteLanguageModelTrainerParameterRegistryShape sets shape: Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Default: None.
-func SmallByteLanguageModelTrainerParameterRegistryShape(v Estimator) Option {
-	return With("shape", Nested(v))
-}
-
-// SmallByteLanguageModelTrainerParameterRegistryShapeNone sets shape to None.
-func SmallByteLanguageModelTrainerParameterRegistryShapeNone() Option {
-	return With("shape", None())
-}
-
 var fnLanguageModelTrainerParameterRegistry = &function{path: "LanguageModelTrainer.parameter_registry"}
 
-// LanguageModelTrainerParameterRegistry is LanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+// LanguageModelTrainerParameterRegistry is LanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
 // Its options: LanguageModelTrainerParameterRegistryShape.
 // It returns the function's outputs by name: registry (data).
 func LanguageModelTrainerParameterRegistry(opts ...Option) (Outputs, error) {
@@ -4943,27 +4699,6 @@ func LowbitUnpackDevice(v string) Option { return With("device", Str(v)) }
 
 // LowbitUnpackDeviceNone sets device to None.
 func LowbitUnpackDeviceNone() Option { return With("device", None()) }
-
-var fnLowbitMaterialize = &function{path: "lowbit.materialize", forms: []outputForm{{name: "weights", nested: true}}}
-
-// LowbitMaterialize is lowbit.materialize: lowbit.unpack under its other name (the same function).
-// Its arrays: weights (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/BF16/I8).
-// Its options: LowbitMaterializeWhat, LowbitMaterializeDevice.
-// It returns the function's outputs by name: weights (data), format (data). A list output's items are Items(name).
-func LowbitMaterialize(weights []NamedArray, opts ...Option) (Outputs, error) {
-	arrays_ := make([]fnArray, 0, 1)
-	arrays_ = appendNamed(arrays_, "weights", weights, rankAsGiven)
-	return fnLowbitMaterialize.call(arrays_, opts)
-}
-
-// LowbitMaterializeWhat sets what: A name for error messages (Python reads none here). Default: 'weights'.
-func LowbitMaterializeWhat(v string) Option { return With("what", Str(v)) }
-
-// LowbitMaterializeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitMaterializeDevice(v string) Option { return With("device", Str(v)) }
-
-// LowbitMaterializeDeviceNone sets device to None.
-func LowbitMaterializeDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitFormatOf = &function{path: "lowbit.format_of"}
 
@@ -9892,36 +9627,6 @@ func TrainingResidualDropoutBackwardDevice(v string) Option { return With("devic
 // TrainingResidualDropoutBackwardDeviceNone sets device to None.
 func TrainingResidualDropoutBackwardDeviceNone() Option { return With("device", None()) }
 
-var fnTrainingNumericModeUsed = &function{path: "training.numeric_mode_used"}
-
-// TrainingNumericModeUsed is training.numeric_mode_used: The numeric mode the training functions of this library run in ('identical' or 'fast').
-// Its options: TrainingNumericModeUsedNumericMode.
-// It returns the function's outputs by name: value (data).
-func TrainingNumericModeUsed(opts ...Option) (Outputs, error) {
-	return fnTrainingNumericModeUsed.call(nil, opts)
-}
-
-// TrainingNumericModeUsedNumericMode sets numeric_mode: Numeric mode asked: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingNumericModeUsedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// TrainingNumericModeUsedNumericModeNone sets numeric_mode to None.
-func TrainingNumericModeUsedNumericModeNone() Option { return With("numeric_mode", None()) }
-
-var fnTrainingVendorUsed = &function{path: "training.vendor_used"}
-
-// TrainingVendorUsed is training.vendor_used: The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
-// Its options: TrainingVendorUsedNumericMode.
-// It returns the function's outputs by name: value (data).
-func TrainingVendorUsed(opts ...Option) (Outputs, error) {
-	return fnTrainingVendorUsed.call(nil, opts)
-}
-
-// TrainingVendorUsedNumericMode sets numeric_mode: Numeric mode asked: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingVendorUsedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// TrainingVendorUsedNumericModeNone sets numeric_mode to None.
-func TrainingVendorUsedNumericModeNone() Option { return With("numeric_mode", None()) }
-
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
 // ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
@@ -11556,83 +11261,6 @@ func PharmacometricsNpdeDevice(v string) Option { return With("device", Str(v)) 
 
 // PharmacometricsNpdeDeviceNone sets device to None.
 func PharmacometricsNpdeDeviceNone() Option { return With("device", None()) }
-
-var fnPharmacometricsExpm = &function{path: "pharmacometrics.expm"}
-
-// PharmacometricsExpm is pharmacometrics.expm: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
-// Its arrays: a (F32).
-// Its options: PharmacometricsExpmNumericMode, PharmacometricsExpmDevice.
-// It returns the function's outputs by name: expm (data).
-func PharmacometricsExpm(a Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsExpm.call([]fnArray{{"A", a, rankAsGiven}}, opts)
-}
-
-// PharmacometricsExpmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsExpmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// PharmacometricsExpmNumericModeNone sets numeric_mode to None.
-func PharmacometricsExpmNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// PharmacometricsExpmDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsExpmDevice(v string) Option { return With("device", Str(v)) }
-
-// PharmacometricsExpmDeviceNone sets device to None.
-func PharmacometricsExpmDeviceNone() Option { return With("device", None()) }
-
-var fnPharmacometricsExpmMultiply = &function{path: "pharmacometrics.expm_multiply"}
-
-// PharmacometricsExpmMultiply is pharmacometrics.expm_multiply: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-// Its arrays: a (F32); b (F32); u (F32, nil: not given).
-// Its options: PharmacometricsExpmMultiplyStart, PharmacometricsExpmMultiplyStop, PharmacometricsExpmMultiplyNum, PharmacometricsExpmMultiplyEndpoint, PharmacometricsExpmMultiplyTraceA, PharmacometricsExpmMultiplyT, PharmacometricsExpmMultiplyNumericMode, PharmacometricsExpmMultiplyDevice.
-// It returns the function's outputs by name: values (data).
-func PharmacometricsExpmMultiply(a Array, b Array, u Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsExpmMultiply.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"u", u, rankAsGiven}}, opts)
-}
-
-// PharmacometricsExpmMultiplyStart sets start: The first time of an evenly spaced grid. Default: None.
-func PharmacometricsExpmMultiplyStart(v float64) Option { return With("start", Float(v)) }
-
-// PharmacometricsExpmMultiplyStartNone sets start to None.
-func PharmacometricsExpmMultiplyStartNone() Option { return With("start", None()) }
-
-// PharmacometricsExpmMultiplyStop sets stop: The last time of the grid. Default: None.
-func PharmacometricsExpmMultiplyStop(v float64) Option { return With("stop", Float(v)) }
-
-// PharmacometricsExpmMultiplyStopNone sets stop to None.
-func PharmacometricsExpmMultiplyStopNone() Option { return With("stop", None()) }
-
-// PharmacometricsExpmMultiplyNum sets num: The number of grid times. Default: None.
-func PharmacometricsExpmMultiplyNum(v int64) Option { return With("num", Int(v)) }
-
-// PharmacometricsExpmMultiplyNumNone sets num to None.
-func PharmacometricsExpmMultiplyNumNone() Option { return With("num", None()) }
-
-// PharmacometricsExpmMultiplyEndpoint sets endpoint: Whether stop is a grid time (None: True). Default: None.
-func PharmacometricsExpmMultiplyEndpoint(v bool) Option { return With("endpoint", Bool(v)) }
-
-// PharmacometricsExpmMultiplyEndpointNone sets endpoint to None.
-func PharmacometricsExpmMultiplyEndpointNone() Option { return With("endpoint", None()) }
-
-// PharmacometricsExpmMultiplyTraceA sets traceA: Accepted for SciPy's signature; the result does not depend on it. Default: None.
-func PharmacometricsExpmMultiplyTraceA(v float64) Option { return With("traceA", Float(v)) }
-
-// PharmacometricsExpmMultiplyTraceANone sets traceA to None.
-func PharmacometricsExpmMultiplyTraceANone() Option { return With("traceA", None()) }
-
-// PharmacometricsExpmMultiplyT sets t (float|array|None: give a Value, such as Int, Float, Str, Dict or None): The time, or a 1-D array of times, when no grid is given (None: 1). Default: None.
-func PharmacometricsExpmMultiplyT(v Value) Option { return With("t", v) }
-
-// PharmacometricsExpmMultiplyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsExpmMultiplyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// PharmacometricsExpmMultiplyNumericModeNone sets numeric_mode to None.
-func PharmacometricsExpmMultiplyNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// PharmacometricsExpmMultiplyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsExpmMultiplyDevice(v string) Option { return With("device", Str(v)) }
-
-// PharmacometricsExpmMultiplyDeviceNone sets device to None.
-func PharmacometricsExpmMultiplyDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsReadNmtran = &function{path: "pharmacometrics.read_nmtran"}
 

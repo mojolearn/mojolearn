@@ -7,335 +7,6 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
-/-- Recurrent state of a Mamba2Block, owned by the caller.
-
-Make it with `Mamba2State.new`. Fitted attributes: `convWindow`, `h`, `bufferXbc`, `bufferDtraw`, `bufferedTokens`. -/
-mojolearn_model Mamba2State
-
-namespace Mamba2State
-
-/-- The parameters of `Mamba2State` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- (B, CD, 4) float32. Required. -/
-  convWindow : Arg := .unset
-  /-- (B, H, 64, 128) float32. Required. -/
-  h : Arg := .unset
-  /-- (B, 256, CD) float32. Required. -/
-  bufferXbc : Arg := .unset
-  /-- (B, 256, H) float32. Required. -/
-  bufferDtraw : Arg := .unset
-  /-- Valid rows of the open chunk, in [0, 256). Default: `0`. -/
-  bufferedTokens : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("conv_window", p.convWindow), ("h", p.h), ("buffer_xbc", p.bufferXbc), ("buffer_dtraw", p.bufferDtraw), ("buffered_tokens", p.bufferedTokens)]
-
-mojolearn_new Mamba2State "Mamba2State"
-
-/-- (B, CD, 4). (Python's `conv_window`, shape [n].) -/
-def convWindow (m : Mamba2State) : IO Value := Runtime.attrDense m.model "conv_window" 0
-
-/-- (B, H, 64, 128). (Python's `h`, shape [n].) -/
-def h (m : Mamba2State) : IO Value := Runtime.attrDense m.model "h" 0
-
-/-- (B, 256, CD). (Python's `buffer_xbc`, shape [n].) -/
-def bufferXbc (m : Mamba2State) : IO Value := Runtime.attrDense m.model "buffer_xbc" 0
-
-/-- (B, 256, H). (Python's `buffer_dtraw`, shape [n].) -/
-def bufferDtraw (m : Mamba2State) : IO Value := Runtime.attrDense m.model "buffer_dtraw" 0
-
-/-- Valid rows of the open chunk. (Python's `buffered_tokens`, shape scalar.) -/
-def bufferedTokens (m : Mamba2State) : IO Value := Runtime.attr m.model "buffered_tokens"
-
-mojolearn_common Mamba2State "Mamba2State"
-
-end Mamba2State
-
-/-- Recurrent state of a Mamba3Block, owned by the caller.
-
-Make it with `Mamba3State.new`. Methods: `setInputStates`. Fitted attributes: `theta`, `h`, `bufferQrot`, `bufferKrot`, `bufferV`, `bufferDt`, `bufferSig`, `bufferAdt`, `pendingK`, `pendingV`, `bufferedTokens`, `pending`. -/
-mojolearn_model Mamba3State
-
-namespace Mamba3State
-
-/-- The parameters of `Mamba3State` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- (B, H, 32) rotary angles. Required. -/
-  theta : Arg := .unset
-  /-- (B, H, 64, 128). Required. -/
-  h : Arg := .unset
-  /-- (B, 64, H, 128). Required. -/
-  bufferQrot : Arg := .unset
-  /-- (B, 64, H, 128). Required. -/
-  bufferKrot : Arg := .unset
-  /-- (B, 64, H, 64). Required. -/
-  bufferV : Arg := .unset
-  /-- (B, 64, H). Required. -/
-  bufferDt : Arg := .unset
-  /-- (B, 64, H). Required. -/
-  bufferSig : Arg := .unset
-  /-- (B, 64, H). Required. -/
-  bufferAdt : Arg := .unset
-  /-- (B, H, 128). Required. -/
-  pendingK : Arg := .unset
-  /-- (B, H, 64). Required. -/
-  pendingV : Arg := .unset
-  /-- Valid buffer rows, in [0, 64]. Default: `0`. -/
-  bufferedTokens : Arg := .unset
-  /-- True when set_input_states supplied the state. Default: `false`. -/
-  pending : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("theta", p.theta), ("h", p.h), ("buffer_qrot", p.bufferQrot), ("buffer_krot", p.bufferKrot), ("buffer_v", p.bufferV), ("buffer_dt", p.bufferDt), ("buffer_sig", p.bufferSig), ("buffer_adt", p.bufferAdt), ("pending_k", p.pendingK), ("pending_v", p.pendingV), ("buffered_tokens", p.bufferedTokens), ("pending", p.pending)]
-
-mojolearn_new Mamba3State "Mamba3State"
-
-/-- Set the state's four recurrent values, `theta`, `h`, `pending_k` and `pending_v` (float32 arrays of the state's sizes for its batch), and mark them as the input the next forward or step continues from. Returns the state. Arrays: `theta`: The accumulated rotation angles, float32, batch x heads x 32 values (any shape with that count); `h`: The recurrent state, float32, batch x heads x 64 x 128 values (any shape with that count); `k`: The pending key (pending_k) of the last token, float32, batch x heads x 128 values; `v`: The pending value (pending_v) of the last token, float32, batch x heads x 64 values. -/
-def setInputStates (m : Mamba3State) (theta : NDArray) (h : NDArray) (k : NDArray) (v : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 777 "set_input_states" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "theta" theta ++ Runtime.blockOne "h" h ++ Runtime.blockOne "k" k ++ Runtime.blockOne "v" v) #[("set_input_states", 6)]
-
-/-- (B, H, 32). (Python's `theta`, shape [n].) -/
-def theta (m : Mamba3State) : IO Value := Runtime.attrDense m.model "theta" 0
-
-/-- (B, H, 64, 128). (Python's `h`, shape [n].) -/
-def h (m : Mamba3State) : IO Value := Runtime.attrDense m.model "h" 0
-
-/-- (B, 64, H, 128). (Python's `buffer_qrot`, shape [n].) -/
-def bufferQrot (m : Mamba3State) : IO Value := Runtime.attrDense m.model "buffer_qrot" 0
-
-/-- (B, 64, H, 128). (Python's `buffer_krot`, shape [n].) -/
-def bufferKrot (m : Mamba3State) : IO Value := Runtime.attrDense m.model "buffer_krot" 0
-
-/-- (B, 64, H, 64). (Python's `buffer_v`, shape [n].) -/
-def bufferV (m : Mamba3State) : IO Value := Runtime.attrDense m.model "buffer_v" 0
-
-/-- (B, 64, H). (Python's `buffer_dt`, shape [n].) -/
-def bufferDt (m : Mamba3State) : IO Value := Runtime.attrDense m.model "buffer_dt" 0
-
-/-- (B, 64, H). (Python's `buffer_sig`, shape [n].) -/
-def bufferSig (m : Mamba3State) : IO Value := Runtime.attrDense m.model "buffer_sig" 0
-
-/-- (B, 64, H). (Python's `buffer_adt`, shape [n].) -/
-def bufferAdt (m : Mamba3State) : IO Value := Runtime.attrDense m.model "buffer_adt" 0
-
-/-- (B, H, 128). (Python's `pending_k`, shape [n].) -/
-def pendingK (m : Mamba3State) : IO Value := Runtime.attrDense m.model "pending_k" 0
-
-/-- (B, H, 64). (Python's `pending_v`, shape [n].) -/
-def pendingV (m : Mamba3State) : IO Value := Runtime.attrDense m.model "pending_v" 0
-
-/-- Valid buffer rows. (Python's `buffered_tokens`, shape scalar.) -/
-def bufferedTokens (m : Mamba3State) : IO Value := Runtime.attr m.model "buffered_tokens"
-
-/-- Whether set_input_states supplied the state. (Python's `pending`, shape scalar.) -/
-def pending (m : Mamba3State) : IO Value := Runtime.attr m.model "pending"
-
-mojolearn_common Mamba3State "Mamba3State"
-
-end Mamba3State
-
-/-- KV cache of a TransformerBlock, owned by the caller.
-
-Make it with `TransformerState.new`. Methods: `keys`, `values`. Fitted attributes: `kCache`, `vCache`, `batchSize`, `cachedTokens`, `maxTokens`, `nKvHeads`, `headDim`, `window`, `capacity`. -/
-mojolearn_model TransformerState
-
-namespace TransformerState
-
-/-- The parameters of `TransformerState` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Number of sequences. Required. -/
-  batchSize : Arg := .unset
-  /-- Key/value heads. Required. -/
-  nKvHeads : Arg := .unset
-  /-- Head dimension. Required. -/
-  headDim : Arg := .unset
-  /-- Maximum total positions per sequence. Required. -/
-  maxTokens : Arg := .unset
-  /-- Key cache, B * n_kv_heads * capacity * head_dim floats. Required. -/
-  kCache : Arg := .unset
-  /-- Value cache, same size. Required. -/
-  vCache : Arg := .unset
-  /-- Positions already held. Default: `0`. -/
-  cachedTokens : Arg := .unset
-  /-- Sliding-window size; 0 is full causal attention. Default: `0`. -/
-  window : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("batch_size", p.batchSize), ("n_kv_heads", p.nKvHeads), ("head_dim", p.headDim), ("max_tokens", p.maxTokens), ("k_cache", p.kCache), ("v_cache", p.vCache), ("cached_tokens", p.cachedTokens), ("window", p.window)]
-
-mojolearn_new TransformerState "TransformerState"
-
-/-- The used part of the key cache, float32 of shape (B, n_kv_heads, held, head_dim), held the positions the cache holds; a sliding window's ring is returned in ascending position order. Outputs: `keys`: (B, n_kv_heads, held, head_dim): the used cache, a window's ring in ascending position order. -/
-def keys (m : TransformerState) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 778 "keys" Option.none Option.none Option.none kwargs
-
-/-- The used part of the value cache, in the shape and order of `keys()`. Outputs: `values`: As keys(), for the value cache. -/
-def values (m : TransformerState) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 779 "values" Option.none Option.none Option.none kwargs
-
-/-- The key cache. (Python's `k_cache`, shape [n].) -/
-def kCache (m : TransformerState) : IO Value := Runtime.attrDense m.model "k_cache" 0
-
-/-- The value cache. (Python's `v_cache`, shape [n].) -/
-def vCache (m : TransformerState) : IO Value := Runtime.attrDense m.model "v_cache" 0
-
-/-- Number of sequences. (Python's `batch_size`, shape scalar.) -/
-def batchSize (m : TransformerState) : IO Value := Runtime.attr m.model "batch_size"
-
-/-- Positions the cache holds. (Python's `cached_tokens`, shape scalar.) -/
-def cachedTokens (m : TransformerState) : IO Value := Runtime.attr m.model "cached_tokens"
-
-/-- Maximum total positions. (Python's `max_tokens`, shape scalar.) -/
-def maxTokens (m : TransformerState) : IO Value := Runtime.attr m.model "max_tokens"
-
-/-- Key/value heads. (Python's `n_kv_heads`, shape scalar.) -/
-def nKvHeads (m : TransformerState) : IO Value := Runtime.attr m.model "n_kv_heads"
-
-/-- Head dimension. (Python's `head_dim`, shape scalar.) -/
-def headDim (m : TransformerState) : IO Value := Runtime.attr m.model "head_dim"
-
-/-- Sliding-window size. (Python's `window`, shape scalar.) -/
-def window (m : TransformerState) : IO Value := Runtime.attr m.model "window"
-
-/-- Slots per (batch, kv head): max_tokens, or window under a sliding window. (Python's `capacity`, shape scalar.) -/
-def capacity (m : TransformerState) : IO Value := Runtime.attr m.model "capacity"
-
-mojolearn_common TransformerState "TransformerState"
-
-end TransformerState
-
-/-- 2-D convolution layer, as PyTorch's nn.Conv2d.
-
-Make it with `Conv2d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setWeights`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `pinWeights`, `unpinWeights`. Fitted attributes: `weight_`, `bias_`, `gradWeight_`, `gradBias_`, `inChannels`, `outChannels`, `groups`, `kernelSize`, `stride`, `dilation`, `padding`, `bias`, `nFeaturesIn_`. -/
-mojolearn_model Conv2d
-
-namespace Conv2d
-
-/-- The parameters of `Conv2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the input. Required. -/
-  inChannels : Arg := .unset
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The window: an int or (height, width). Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between windows. Default: `1`. -/
-  stride : Arg := .unset
-  /-- An int, a pair, 'same' (stride 1) or 'valid'. Default: `0`. -/
-  padding : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-  /-- Independent channel groups; groups == in_channels is a depthwise convolution. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- 'zeros', 'reflect', 'replicate' or 'circular'. Default: `"zeros"`. -/
-  paddingMode : Arg := .unset
-  /-- Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
-  randomState : Arg := .unset
-  /-- (C, H, W) of the rows transform takes. Default: `none`. -/
-  inputShape : Arg := .unset
-  /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
-  numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
-  device : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode), ("random_state", p.randomState), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
-
-mojolearn_new Conv2d "Conv2d"
-
-/-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
-def forward (m : Conv2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 780 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
-
-/-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32; `x`: The forward input to differentiate at, in its shape; leave it out to use the last forward's input. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
-def backward (m : Conv2d) (gradOut : NDArray) (x : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 781 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut ++ Runtime.blockOpt "x" x) #[("dx", 0)]
-
-/-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
-def transform (m : Conv2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 782 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
-
-/-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
-def fit (m : Conv2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 783 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
-
-/-- Replace the convolution's `weight` (shape (out_channels, in_channels / groups, *kernel_size)) and, when given, its `bias` (shape (out_channels,)); values are converted to float32. Returns the layer. Arrays: `weight`: The new weights, (out_channels, in_channels / groups, *kernel_size); converted to float32; `bias`: The new bias, (out_channels,); converted to float32. Left out: the bias is unchanged. Outputs: `self`: The layer itself, so calls can be chained. -/
-def setWeights (m : Conv2d) (weight : NDArray) (bias : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 784 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "weight" weight ++ Runtime.blockOpt "bias" bias) #[("self", 6)]
-
-/-- Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array. Outputs: `state`: An ordered mapping from PyTorch's array names to copies of the arrays. -/
-def stateDict (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 785 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
-
-/-- Copies of the trainable arrays (the weights and biases) in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
-def parameters (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 786 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
-
-/-- The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
-def namedParameters (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 787 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
-
-/-- Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
-def loadStateDict (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 788 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
-
-/-- Keep the convolution's weights resident on the GPU across calls, uploading them now; on the CPU it does nothing. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
-def pinWeights (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 789 "pin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
-
-/-- Drop the pin of `pin_weights`; the next call on the GPU uploads and pins the weights again. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
-def unpinWeights (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 790 "unpin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
-
-/-- The weights (out, in / groups, kh, kw), row-major. (Python's `weight_`, shape [out_channels,in_per_group*kh*kw].) -/
-def weight_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "weight_" 0
-
-/-- The bias (zeros without one). (Python's `bias_`, shape [out_channels].) -/
-def bias_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "bias_" 0
-
-/-- Gradient of the weights from the last backward; None before one. (Python's `grad_weight_`, shape [out_channels,in_per_group*kh*kw].) -/
-def gradWeight_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "grad_weight_" 0
-
-/-- Gradient of the bias from the last backward; None before one. (Python's `grad_bias_`, shape [out_channels].) -/
-def gradBias_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "grad_bias_" 0
-
-/-- Channels of the input. (Python's `in_channels`, shape scalar.) -/
-def inChannels (m : Conv2d) : IO Value := Runtime.attr m.model "in_channels"
-
-/-- Channels of the output. (Python's `out_channels`, shape scalar.) -/
-def outChannels (m : Conv2d) : IO Value := Runtime.attr m.model "out_channels"
-
-/-- Channel groups. (Python's `groups`, shape scalar.) -/
-def groups (m : Conv2d) : IO Value := Runtime.attr m.model "groups"
-
-/-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv2d) : IO Value := Runtime.attr m.model "kernel_size"
-
-/-- The step between windows as a pair. (Python's `stride`, shape [2].) -/
-def stride (m : Conv2d) : IO Value := Runtime.attr m.model "stride"
-
-/-- The spacing between kernel taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv2d) : IO Value := Runtime.attr m.model "dilation"
-
-/-- The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv2d) : IO Value := Runtime.attr m.model "padding"
-
-/-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
-def bias (m : Conv2d) : IO Value := Runtime.attr m.model "bias"
-
-/-- Features of the rows fit saw. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : Conv2d) : IO Value := Runtime.attr m.model "n_features_in_"
-
-mojolearn_common Conv2d "Conv2d"
-
-end Conv2d
-
 /-- 1-D convolution layer, as PyTorch's nn.Conv1d.
 
 Make it with `Conv1d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setWeights`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `pinWeights`, `unpinWeights`. Fitted attributes: `weight_`, `weight1d_`, `bias_`, `gradWeight_`, `gradBias_`, `inChannels`, `outChannels`, `groups`, `kernelSize`, `stride`, `dilation`, `padding`, `bias`, `nFeaturesIn_`. -/
@@ -380,47 +51,47 @@ mojolearn_new Conv1d "Conv1d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, L); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : Conv1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 791 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 763 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32; `x`: The forward input to differentiate at, in its shape; leave it out to use the last forward's input. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : Conv1d) (gradOut : NDArray) (x : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 792 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut ++ Runtime.blockOpt "x" x) #[("dx", 0)]
+  Runtime.callRich m.model 764 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut ++ Runtime.blockOpt "x" x) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : Conv1d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 793 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 765 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : Conv1d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 794 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 766 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Replace the convolution's `weight` (shape (out_channels, in_channels / groups, *kernel_size)) and, when given, its `bias` (shape (out_channels,)); values are converted to float32. Returns the layer. Arrays: `weight`: The new weights, (out_channels, in_channels / groups, *kernel_size); converted to float32; `bias`: The new bias, (out_channels,); converted to float32. Left out: the bias is unchanged. Outputs: `self`: The layer itself, so calls can be chained. -/
 def setWeights (m : Conv1d) (weight : NDArray) (bias : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 795 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "weight" weight ++ Runtime.blockOpt "bias" bias) #[("self", 6)]
+  Runtime.callRich m.model 767 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "weight" weight ++ Runtime.blockOpt "bias" bias) #[("self", 6)]
 
 /-- Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array. Outputs: `state`: An ordered mapping from PyTorch's array names to copies of the arrays. -/
 def stateDict (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 796 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 768 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Copies of the trainable arrays (the weights and biases) in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def parameters (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 797 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 769 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def namedParameters (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 798 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 770 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 799 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 771 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Keep the convolution's weights resident on the GPU across calls, uploading them now; on the CPU it does nothing. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def pinWeights (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 800 "pin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 772 "pin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Drop the pin of `pin_weights`; the next call on the GPU uploads and pins the weights again. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def unpinWeights (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 801 "unpin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 773 "unpin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The weights (out, in / groups, 1, k), row-major. (Python's `weight_`, shape [out_channels,in_per_group*k].) -/
 def weight_ (m : Conv1d) : IO Value := Runtime.attrDense m.model "weight_" 0
@@ -504,23 +175,23 @@ mojolearn_new MaxPool2d "MaxPool2d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : MaxPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 802 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 774 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : MaxPool2d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 803 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 775 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : MaxPool2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 804 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 776 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : MaxPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 805 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 777 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them. Arrays: `value`: The winners, int32, in the shape of indices_ (the forward's output shape) or as one row per sample; the element count must match. Outputs: `none`: Nothing; the winners are replaced in place. -/
 def setIndices (m : MaxPool2d) (value : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 806 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 778 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- The flat h * W + w of each winner of the last forward; None before one. (Python's `indices_`, shape [n,c*oh*ow].) -/
 def indices_ (m : MaxPool2d) : IO Value := Runtime.attrDense m.model "indices_" 2
@@ -577,19 +248,19 @@ mojolearn_new AvgPool2d "AvgPool2d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : AvgPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 807 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 779 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : AvgPool2d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 808 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 780 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : AvgPool2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 809 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 781 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : AvgPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 810 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 782 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
 def kernelSize (m : AvgPool2d) : IO Value := Runtime.attr m.model "kernel_size"
@@ -641,23 +312,23 @@ mojolearn_new MaxPool1d "MaxPool1d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, L); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : MaxPool1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 811 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 783 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : MaxPool1d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 812 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 784 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : MaxPool1d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 813 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 785 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : MaxPool1d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 814 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 786 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them. Arrays: `value`: The winners, int32, in the shape of indices_ (the forward's output shape) or as one row per sample; the element count must match. Outputs: `none`: Nothing; the winners are replaced in place. -/
 def setIndices (m : MaxPool1d) (value : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 815 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 787 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one. (Python's `indices_`, shape [n,c*ol].) -/
 def indices_ (m : MaxPool1d) : IO Value := Runtime.attrDense m.model "indices_" 2
@@ -712,19 +383,19 @@ mojolearn_new AvgPool1d "AvgPool1d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, L); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : AvgPool1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 816 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 788 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : AvgPool1d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 817 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 789 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : AvgPool1d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 818 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 790 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : AvgPool1d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 819 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 791 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
 def kernelSize (m : AvgPool1d) : IO Value := Runtime.attr m.model "kernel_size"
@@ -776,43 +447,43 @@ mojolearn_new BatchNorm2d "BatchNorm2d"
 
 /-- Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer. Keywords: `mode` (default true): Training mode (batch statistics) or not. Outputs: `self`: The layer itself, so calls can be chained. -/
 def train (m : BatchNorm2d) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 820 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 792 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set evaluation mode, as `train(False)`. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def eval (m : BatchNorm2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 821 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 793 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch in PyTorch's layout for the layer, batch first; converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : BatchNorm2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 822 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 794 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : BatchNorm2d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 823 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 795 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : BatchNorm2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 824 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 796 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : BatchNorm2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 825 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 797 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array. Outputs: `state`: An ordered mapping from PyTorch's array names to copies of the arrays. -/
 def stateDict (m : BatchNorm2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 826 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 798 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Copies of the trainable arrays (the weights and biases) in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def parameters (m : BatchNorm2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 827 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 799 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def namedParameters (m : BatchNorm2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 828 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 800 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : BatchNorm2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 829 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 801 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The scale per channel. (Python's `weight_`, shape [num_features].) -/
 def weight_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "weight_" 0
@@ -879,43 +550,43 @@ mojolearn_new BatchNorm1d "BatchNorm1d"
 
 /-- Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer. Keywords: `mode` (default true): Training mode (batch statistics) or not. Outputs: `self`: The layer itself, so calls can be chained. -/
 def train (m : BatchNorm1d) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 830 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 802 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set evaluation mode, as `train(False)`. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def eval (m : BatchNorm1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 831 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 803 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch in PyTorch's layout for the layer, batch first; converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : BatchNorm1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 832 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 804 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : BatchNorm1d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 833 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 805 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : BatchNorm1d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 834 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 806 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : BatchNorm1d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 835 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 807 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array. Outputs: `state`: An ordered mapping from PyTorch's array names to copies of the arrays. -/
 def stateDict (m : BatchNorm1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 836 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 808 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Copies of the trainable arrays (the weights and biases) in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def parameters (m : BatchNorm1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 837 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 809 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def namedParameters (m : BatchNorm1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 838 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 810 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : BatchNorm1d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 839 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 811 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The scale per channel. (Python's `weight_`, shape [num_features].) -/
 def weight_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "weight_" 0
@@ -976,27 +647,27 @@ mojolearn_new Dropout2d "Dropout2d"
 
 /-- Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer. Keywords: `mode` (default true): Training mode (masks drawn) or not. Outputs: `self`: The layer itself, so calls can be chained. -/
 def train (m : Dropout2d) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 840 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 812 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set evaluation mode, as `train(False)`. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def eval (m : Dropout2d) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 841 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 813 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, L) or (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : Dropout2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 842 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 814 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : Dropout2d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 843 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 815 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : Dropout2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 844 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 816 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : Dropout2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 845 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 817 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The scale of every element in the last training forward; None otherwise. (Python's `mask_`, shape [n,c*h*w].) -/
 def mask_ (m : Dropout2d) : IO Value := Runtime.attrDense m.model "mask_" 0
@@ -1040,19 +711,19 @@ mojolearn_new AdaptiveAvgPool2d "AdaptiveAvgPool2d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : AdaptiveAvgPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 846 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 818 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : AdaptiveAvgPool2d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 847 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 819 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : AdaptiveAvgPool2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 848 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 820 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : AdaptiveAvgPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 849 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 821 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- None: an average pool keeps no winners. (Python's `indices_`, shape scalar.) -/
 def indices_ (m : AdaptiveAvgPool2d) : IO Value := Runtime.attr m.model "indices_"
@@ -1087,23 +758,23 @@ mojolearn_new AdaptiveMaxPool2d "AdaptiveMaxPool2d"
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : AdaptiveMaxPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 850 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 822 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : AdaptiveMaxPool2d) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 851 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 823 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : AdaptiveMaxPool2d) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 852 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 824 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : AdaptiveMaxPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 853 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 825 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them. Arrays: `value`: The winners, int32, in the shape of indices_ (the forward's output shape) or as one row per sample; the element count must match. Outputs: `none`: Nothing; the winners are replaced in place. -/
 def setIndices (m : AdaptiveMaxPool2d) (value : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 854 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 826 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- The winners' positions of the last forward; None before one. (Python's `indices_`, shape [n,c*oh*ow].) -/
 def indices_ (m : AdaptiveMaxPool2d) : IO Value := Runtime.attrDense m.model "indices_" 2
@@ -1146,43 +817,43 @@ mojolearn_new BasicBlock "BasicBlock"
 
 /-- Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer. Keywords: `mode` (default true): Training mode of the batch norms. Outputs: `self`: The layer itself, so calls can be chained. -/
 def train (m : BasicBlock) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 855 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 827 "train" Option.none Option.none Option.none 0 #[] (Runtime.given #[("mode", mode)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set evaluation mode, as `train(False)`. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def eval (m : BasicBlock) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 856 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 828 "eval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then. Arrays: `x`: The input batch, (N, C, H, W); converted to float32. Outputs: `y`: The layer's output, float32, in PyTorch's layout for the layer. -/
 def forward (m : BasicBlock) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 857 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
+  Runtime.callRich m.model 829 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("y", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32. Outputs: `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape. -/
 def backward (m : BasicBlock) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 858 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
+  Runtime.callRich m.model 830 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("dx", 0)]
 
 /-- Copies of the trainable arrays (the weights and biases) in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def parameters (m : BasicBlock) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 859 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 831 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`. Outputs: `parameters`: The trainable arrays (weights and biases), in PyTorch's order, under their names. -/
 def namedParameters (m : BasicBlock) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 860 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 832 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- Copies of every array of the layer under PyTorch's names and in its order (weight, bias, and for a batch norm running_mean, running_var and num_batches_tracked), as an ordered mapping from name to array. Outputs: `state`: An ordered mapping from PyTorch's array names to copies of the arrays. -/
 def stateDict (m : BasicBlock) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 861 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 833 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : BasicBlock) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 862 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 834 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features). Arrays: `X`: The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to float32. Outputs: `result`: The forward's output, one sample per row flattened, float32 of shape (n_samples, n_output_features). -/
 def transform (m : BasicBlock) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 863 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
+  Runtime.callRich m.model 835 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("result", 0)]
 
 /-- Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained. `y` is ignored. Returns the layer. Arrays: `X`: The samples, one per row, flattened or in the layer's input layout; converted to float32; `y`: Ignored; accepted for scikit-learn compatibility. Outputs: `self`: The layer itself, so calls can be chained. -/
 def fit (m : BasicBlock) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 864 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
+  Runtime.callRich m.model 836 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Channels of the input. (Python's `inplanes`, shape scalar.) -/
 def inplanes (m : BasicBlock) : IO Value := Runtime.attr m.model "inplanes"
@@ -1266,55 +937,55 @@ mojolearn_new Generator "Generator"
 
 /-- A float32 array of `shape` drawn uniformly from [low, high), from the next stream of the generator (each draw consumes one stream, so the same seed and the same sequence of calls give the same values on every device). Raises for a dimension that is not positive or for `high` below `low`. Keywords: `shape` (required): Output shape; every dimension positive; `low` (default 0.0): Lower bound; `high` (default 1.0): Upper bound; at least low. Outputs: `values`: The draws in [low, high), row-major; `shape`: The output's dimensions. -/
 def uniform (m : Generator) (shape : Arg := .unset) (low : Arg := .unset) (high : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 865 "uniform" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("low", low), ("high", high)] kwargs)
+  Runtime.call m.model 837 "uniform" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("low", low), ("high", high)] kwargs)
 
 /-- A float32 array of `shape` drawn from the normal distribution with `mean` and standard deviation `std` (Box-Muller over the next stream of the generator). Raises for a negative `std`. Keywords: `shape` (required): Output shape; `mean` (default 0.0): Mean; `std` (default 1.0): Standard deviation; at least 0. Outputs: `values`: The draws (Box-Muller), row-major; `shape`: The output's dimensions. -/
 def normal (m : Generator) (shape : Arg := .unset) (mean : Arg := .unset) (std : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 866 "normal" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("mean", mean), ("std", std)] kwargs)
+  Runtime.call m.model 838 "normal" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("mean", mean), ("std", std)] kwargs)
 
 /-- He (Kaiming) uniform initial weights: a float32 array of `shape` drawn uniformly from [-bound, bound) with bound = sqrt(6 / ((1 + a^2) * fan_in)), as PyTorch's kaiming_uniform_ with leaky-ReLU slope `a` (None: sqrt(5), giving 1 / sqrt(fan_in)). Uses the next stream of the generator. Keywords: `shape` (required): Output shape; `fan_in` (required): Fan-in of the layer; `a` (default null): Negative slope; None means sqrt(5) (the bound 1 / sqrt(fan_in)). Outputs: `values`: The draws, row-major; `shape`: The output's dimensions. -/
 def kaimingUniform (m : Generator) (shape : Arg := .unset) (fanIn : Arg := .unset) (a : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 867 "kaiming_uniform" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("a", a)] kwargs)
+  Runtime.call m.model 839 "kaiming_uniform" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("a", a)] kwargs)
 
 /-- Glorot (Xavier) uniform initial weights: a float32 array of `shape` drawn uniformly from [-bound, bound) with bound = gain * sqrt(6 / (fan_in + fan_out)). Uses the next stream of the generator. Keywords: `shape` (required): Output shape; `fan_in` (required): Fan-in; `fan_out` (required): Fan-out; `gain` (default 1.0): Gain: the bound is gain * sqrt(6 / (fan_in + fan_out)). Outputs: `values`: The draws, row-major; `shape`: The output's dimensions. -/
 def xavierUniform (m : Generator) (shape : Arg := .unset) (fanIn : Arg := .unset) (fanOut : Arg := .unset) (gain : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 868 "xavier_uniform" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("fan_out", fanOut), ("gain", gain)] kwargs)
+  Runtime.call m.model 840 "xavier_uniform" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("fan_out", fanOut), ("gain", gain)] kwargs)
 
 /-- He (Kaiming) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain / sqrt(fan_in) (gain None: sqrt(2)). Uses the next stream of the generator. Keywords: `shape` (required): Output shape; `fan_in` (required): Fan-in; `gain` (default null): Gain; None means sqrt(2): the deviation is gain / sqrt(fan_in). Outputs: `values`: The draws, row-major; `shape`: The output's dimensions. -/
 def kaimingNormal (m : Generator) (shape : Arg := .unset) (fanIn : Arg := .unset) (gain : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 869 "kaiming_normal" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("gain", gain)] kwargs)
+  Runtime.call m.model 841 "kaiming_normal" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("gain", gain)] kwargs)
 
 /-- Glorot (Xavier) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain * sqrt(2 / (fan_in + fan_out)). Uses the next stream of the generator. Keywords: `shape` (required): Output shape; `fan_in` (required): Fan-in; `fan_out` (required): Fan-out; `gain` (default 1.0): Gain: the deviation is gain * sqrt(2 / (fan_in + fan_out)). Outputs: `values`: The draws, row-major; `shape`: The output's dimensions. -/
 def xavierNormal (m : Generator) (shape : Arg := .unset) (fanIn : Arg := .unset) (fanOut : Arg := .unset) (gain : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 870 "xavier_normal" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("fan_out", fanOut), ("gain", gain)] kwargs)
+  Runtime.call m.model 842 "xavier_normal" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("fan_in", fanIn), ("fan_out", fanOut), ("gain", gain)] kwargs)
 
 /-- Inverted dropout of `x` (any shape): each element is dropped with probability `p` and the kept ones are scaled by 1 / (1 - p). The mask comes from stream `stream` (None: the generator's next stream) starting at element `offset`. Returns `(y, key)`: `y` float32 in x's shape and `key`, the dict {'seed', 'stream', 'offset', 'p', 'scale'} that `dropout_backward` needs to apply the same mask. Keywords: `p` (required): Drop probability in [0, 1); `offset` (default 0): Element index of x[0] within the stream; `stream` (default null): Stream id; None takes the next one. Outputs: `values`: y, the kept elements scaled by 1 / (1 - p) and the others 0, in x's shape; `seed`: key['seed'] (its 64 bits); `stream`: key['stream']; `offset`: key['offset']; `p`: key['p'] (the float32 probability widened); `scale`: key['scale']. -/
 def dropout (m : Generator) (X : NDArray) (p : Arg := .unset) (offset : Arg := .unset) (stream : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 871 "dropout" (Option.some X) Option.none Option.none (Runtime.given #[("p", p), ("offset", offset), ("stream", stream)] kwargs)
+  Runtime.call m.model 843 "dropout" (Option.some X) Option.none Option.none (Runtime.given #[("p", p), ("offset", offset), ("stream", stream)] kwargs)
 
 /-- The gradient through a dropout: `dy` passed through the mask and scale recorded in `key` (the key `dropout` returned), giving `dx`, float32 in dy's shape. The mask is drawn again from the key, so nothing from the forward has to be kept. Keywords: `key` (required): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}. Outputs: `values`: dx: dy through the recorded mask and scale, in dy's shape. -/
 def dropoutBackward (m : Generator) (X : NDArray) (key : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 872 "dropout_backward" (Option.some X) Option.none Option.none (Runtime.given #[("key", key)] kwargs)
+  Runtime.call m.model 844 "dropout_backward" (Option.some X) Option.none Option.none (Runtime.given #[("key", key)] kwargs)
 
 /-- The dropout of a device tensor: `x` is a tensor of the ops `session`, `y` is returned as a new tensor of that session, and the key's fields (seed, stream, offset, p, scale) beside it. The mask is the one `dropout` draws for the same key. Keywords: `x` (required): A tensor id of `session` (Python's TrainDeviceArray); `p` (required): Drop probability in [0, 1); `offset` (default 0): Element index of x[0] within the stream; `stream` (default null): Stream id; None takes the next one; `session` (default null): The ops.Session that holds x. Outputs: `y`: A new tensor of the session: the kept elements scaled by 1 / (1 - p) and the others 0, in x's shape; `seed`: key['seed'] (its 64 bits); `stream`: key['stream']; `offset`: key['offset']; `p`: key['p'] (the float32 probability widened); `scale`: key['scale']. -/
 def dropoutTensor (m : Generator) (x : Arg := .unset) (p : Arg := .unset) (offset : Arg := .unset) (stream : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 873 "dropout_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("p", p), ("offset", offset), ("stream", stream), ("session", session)] kwargs) (#[]) #[("y", 1), ("seed", 4), ("stream", 4), ("offset", 4), ("p", 0), ("scale", 0)]
+  Runtime.callRich m.model 845 "dropout_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("p", p), ("offset", offset), ("stream", stream), ("session", session)] kwargs) (#[]) #[("y", 1), ("seed", 4), ("stream", 4), ("offset", 4), ("p", 0), ("scale", 0)]
 
 /-- The dropout gradient of a device tensor: `dy` is a tensor of the ops `session`, the forward's key is given as its fields, and `dx` is returned as a new tensor of that session. Keywords: `dy` (required): A tensor id of `session`; `seed` (required): key['seed'] of the forward. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `stream` (required): key['stream']; `offset` (default 0): key['offset']; `p` (required): key['p']; `scale` (required): key['scale']; `session` (default null): The ops.Session that holds dy. Outputs: `dx`: A new tensor of the session: the gradient with respect to x, dy masked and scaled as the forward was, in x's shape. -/
 def dropoutBackwardTensor (m : Generator) (dy : Arg := .unset) (seed : Arg := .unset) (stream : Arg := .unset) (offset : Arg := .unset) (p : Arg := .unset) (scale : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 874 "dropout_backward_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dy", dy), ("seed", seed), ("stream", stream), ("offset", offset), ("p", p), ("scale", scale), ("session", session)] kwargs) (#[]) #[("dx", 1)]
+  Runtime.callRich m.model 846 "dropout_backward_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dy", dy), ("seed", seed), ("stream", stream), ("offset", offset), ("p", p), ("scale", scale), ("session", session)] kwargs) (#[]) #[("dx", 1)]
 
 /-- The generator's state as a dict {'seed', 'counter'}: its seed and the number of streams consumed so far. `load_state_dict` restores it, so the draws that follow repeat. Outputs: `seed`: The seed (its 64 bits as an int64); `counter`: The next-stream counter. -/
 def stateDict (m : Generator) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 875 "state_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 847 "state_dict" Option.none Option.none Option.none kwargs
 
 /-- Restore a state from `state_dict`: the seed and the next-stream counter. Returns None. Keywords: `state` (required): A state from state_dict: a dict {'seed', 'counter'}, or its two int64 words [seed, counter] (exact for every seed). Outputs: `counter`: The counter now held (Python returns None). -/
 def loadStateDict (m : Generator) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 876 "load_state_dict" Option.none Option.none Option.none (Runtime.given #[("state", state)] kwargs)
+  Runtime.call m.model 848 "load_state_dict" Option.none Option.none Option.none (Runtime.given #[("state", state)] kwargs)
 
 /-- Consume and return the next stream id, an int, for a draw made elsewhere (for example a dropout given `stream=`). Raises when every stream has been used. Outputs: `stream`: The stream id consumed. -/
 def nextStream (m : Generator) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 877 "next_stream" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 849 "next_stream" Option.none Option.none Option.none kwargs
 
 /-- The next stream a draw with stream=None uses. (Python's `counter_`, shape scalar.) -/
 def counter_ (m : Generator) : IO Value := Runtime.attr m.model "counter_"
@@ -1364,31 +1035,31 @@ mojolearn_new GCNConv "GCNConv"
 
 /-- Apply the graph convolution to node features `x`, float32 of shape (n_nodes, in_channels), over the edges `edge_index`, an integer array of shape (2, n_edges) of source and target node positions. Returns the new node features, float32 of shape (n_nodes, out_channels). The input is kept for the next `backward`. Arrays: `x`: The node features, float32 (n_nodes, in_channels); `edge_index`: The edges, (2, n_edges): source and target node positions (rows of x), counted from this language's first index; `edge_weight`: One float32 weight per edge, (n_edges,); left out, every edge weighs 1. Outputs: `out`: The new node features, float32 (n_nodes, out_channels). -/
 def forward (m : GCNConv) (x : NDArray) (edgeIndex : NDArray) (edgeWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 878 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x ++ Runtime.blockOne "edge_index" edgeIndex ++ Runtime.blockOpt "edge_weight" edgeWeight) #[("out", 0)]
+  Runtime.callRich m.model 850 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x ++ Runtime.blockOne "edge_index" edgeIndex ++ Runtime.blockOpt "edge_weight" edgeWeight) #[("out", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (n_nodes, out_channels), through the layer. Returns `grad_x`, the float32 gradient with respect to the node features, and stores the weight and bias gradients on the layer. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, float32 (n_nodes, out_channels). Outputs: `grad_x`: The gradient with respect to the node features, float32 (n_nodes, in_channels). -/
 def backward (m : GCNConv) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 879 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("grad_x", 0)]
+  Runtime.callRich m.model 851 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("grad_x", 0)]
 
 /-- Copies of the layer's weights and biases under PyTorch Geometric's names and in its order, as an ordered mapping from name to float32 array. Outputs: `state_dict`: Copies of the layer's arrays by name: lin.weight and, with bias=True, bias. -/
 def stateDict (m : GCNConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 880 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
+  Runtime.callRich m.model 852 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
 
 /-- The arrays of `state_dict`, in its order, without their names. Outputs: `parameters`: Copies of the layer's arrays as a list, in the order of `state_dict`. -/
 def parameters (m : GCNConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 881 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 853 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- The arrays of `state_dict` as (name, array) pairs, in its order. Outputs: `named_parameters`: Copies of the layer's arrays as (name, array) pairs, in the order of `state_dict`. -/
 def namedParameters (m : GCNConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 882 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("named_parameters", 0)]
+  Runtime.callRich m.model 854 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("named_parameters", 0)]
 
 /-- Replace the layer's weights and biases from a mapping with the names and shapes of `state_dict()`; a missing, extra or misshaped entry raises. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : GCNConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 883 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 855 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward. Keywords: `value` (required): True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward. Outputs: `none`: Nothing (None). -/
 def setCached (m : GCNConv) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 884 "set_cached" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 856 "set_cached" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Weight (out_channels, in_channels). (Python's `weight_`, shape [f,d].) -/
 def weight_ (m : GCNConv) : IO Value := Runtime.attrDense m.model "weight_" 0
@@ -1455,31 +1126,31 @@ mojolearn_new SAGEConv "SAGEConv"
 
 /-- Apply the graph convolution to node features `x`, float32 of shape (n_nodes, in_channels), over the edges `edge_index`, an integer array of shape (2, n_edges) of source and target node positions. Returns the new node features, float32 of shape (n_nodes, out_channels). The input is kept for the next `backward`. Arrays: `x`: The node features, float32 (n_nodes, in_channels); `edge_index`: The edges, (2, n_edges): source and target node positions (rows of x), counted from this language's first index. Outputs: `out`: The new node features, float32 (n_nodes, out_channels). -/
 def forward (m : SAGEConv) (x : NDArray) (edgeIndex : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 885 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x ++ Runtime.blockOne "edge_index" edgeIndex) #[("out", 0)]
+  Runtime.callRich m.model 857 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x ++ Runtime.blockOne "edge_index" edgeIndex) #[("out", 0)]
 
 /-- Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (n_nodes, out_channels), through the layer. Returns `grad_x`, the float32 gradient with respect to the node features, and stores the weight and bias gradients on the layer. Raises when no forward came before it. Arrays: `grad_out`: The gradient of the loss with respect to the last forward's output, float32 (n_nodes, out_channels). Outputs: `grad_x`: The gradient with respect to the node features, float32 (n_nodes, in_channels). -/
 def backward (m : SAGEConv) (gradOut : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 886 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("grad_x", 0)]
+  Runtime.callRich m.model 858 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grad_out" gradOut) #[("grad_x", 0)]
 
 /-- Copies of the layer's weights and biases under PyTorch Geometric's names and in its order, as an ordered mapping from name to float32 array. Outputs: `state_dict`: Copies of the layer's arrays by name: lin.weight and lin.bias with project=True, lin_l.weight, lin_l.bias with bias=True, and lin_r.weight with root_weight=True. -/
 def stateDict (m : SAGEConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 887 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
+  Runtime.callRich m.model 859 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
 
 /-- The arrays of `state_dict`, in its order, without their names. Outputs: `parameters`: Copies of the layer's arrays as a list, in the order of `state_dict`. -/
 def parameters (m : SAGEConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 888 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
+  Runtime.callRich m.model 860 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters", 0)]
 
 /-- The arrays of `state_dict` as (name, array) pairs, in its order. Outputs: `named_parameters`: Copies of the layer's arrays as (name, array) pairs, in the order of `state_dict`. -/
 def namedParameters (m : SAGEConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 889 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("named_parameters", 0)]
+  Runtime.callRich m.model 861 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("named_parameters", 0)]
 
 /-- Replace the layer's weights and biases from a mapping with the names and shapes of `state_dict()`; a missing, extra or misshaped entry raises. Returns the layer. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : SAGEConv) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 890 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 862 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward. Keywords: `value` (required): True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward. Outputs: `none`: Nothing (None). -/
 def setCached (m : SAGEConv) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 891 "set_cached" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 863 "set_cached" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- The neighbour projection's weight (out_channels, in_channels). (Python's `lin_l.weight_`, shape [f,d].) Its core name is `lin_l.weight_`. -/
 def linLWeight_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin_l.weight_" 0
@@ -1560,23 +1231,23 @@ mojolearn_new MoEBlock "MoEBlock"
 
 /-- Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights. Returns float32 in x's shape and sets the routing attributes (the chosen experts and their weights) for inspection and for `backward`. -/
 def forward (m : MoEBlock) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 892 "forward" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 864 "forward" (Option.some X) Option.none Option.none kwargs
 
 /-- The gradients of the block at input `x` given `dy`, the gradient of a loss with respect to its output (x's shape). Returns `dx` (float32, x's shape) and stores router_grad_, gate_up_proj_grad_ and down_proj_grad_ on the block, with the routing attributes of `x`. Arrays: `x`: The block's input, (..., hidden_size); converted to float32; `dy`: The gradient of the loss with respect to the block's output, in x's shape. Outputs: `dx`: The gradient with respect to x, float32 in x's shape. -/
 def backward (m : MoEBlock) (x : NDArray) (dy : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 893 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x ++ Runtime.blockOne "dy" dy) #[("dx", 0)]
+  Runtime.callRich m.model 865 "backward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x ++ Runtime.blockOne "dy" dy) #[("dx", 0)]
 
 /-- Replace the block's weights from the mapping `sd`: the keys `router`, `gate_up_proj` and `down_proj` are required and other keys are ignored. Returns the block. Outputs: `self`: The layer itself, so calls can be chained. -/
 def loadStateDict (m : MoEBlock) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 894 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 866 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Assign any of the three weights, `router`, `gate_up_proj` and `down_proj`, each kept as a float32 copy. The shape is checked at the next forward or backward, which raises for a shape that is not the block's. Returns the block. Arrays: `router`: The router's weight, (num_experts, hidden_size); left out, unchanged; `gate_up_proj`: The experts' gate and up projections, (num_experts, 2 * intermediate_size, hidden_size); left out, unchanged; `down_proj`: The experts' down projections, (num_experts, hidden_size, intermediate_size); left out, unchanged. Outputs: `self`: The layer itself, so calls can be chained. -/
 def setWeights (m : MoEBlock) (router : Array (String × NDArray) := #[]) (gateUpProj : Array (String × NDArray) := #[]) (downProj : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 895 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed router ++ Runtime.blockNamed gateUpProj ++ Runtime.blockNamed downProj) #[("self", 6)]
+  Runtime.callRich m.model 867 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed router ++ Runtime.blockNamed gateUpProj ++ Runtime.blockNamed downProj) #[("self", 6)]
 
 /-- Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device. Returns the tensor. Arrays: `a`: The host array to upload; converted to float32. Keywords: `session` (default null): The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Outputs: `tensor`: A new tensor of the session holding the array, in its shape. -/
 def toDevice (m : MoEBlock) (a : NDArray) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 896 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
+  Runtime.callRich m.model 868 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
 
 /-- Router weights (E, D). (Python's `router`, shape [e,d].) -/
 def router (m : MoEBlock) : IO Value := Runtime.attrDense m.model "router" 0
@@ -1661,19 +1332,19 @@ mojolearn_new Embedding "Embedding"
 
 /-- Look up the rows of the embedding table for the integer `ids` (any shape): returns float32 of shape ids.shape + (embedding_dim,). Float and bool ids and an empty `ids` raise. With `device=True` the result is returned as a new tensor of the ops `session` instead of a host array. Arrays: `ids`: The integer ids, any shape, each in 0 .. num_embeddings - 1; float values raise. Keywords: `device` (default false): True: return the rows as a new tensor of the ops `session` instead of a host array; `session` (default null): With device=True: the ops.Session that holds the result (through C a device tensor is a tensor id of a session). Outputs: `y`: The looked-up rows, float32 of shape ids.shape + (embedding_dim,), when device is False; `tensor`: The looked-up rows as a new tensor of the session, when device is True. -/
 def forward (m : Embedding) (ids : NDArray) (device : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 897 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device), ("session", session)] kwargs) (Runtime.blockOne "ids" ids) #[("y", 0), ("tensor", 1)]
+  Runtime.callRich m.model 869 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device), ("session", session)] kwargs) (Runtime.blockOne "ids" ids) #[("y", 0), ("tensor", 1)]
 
 /-- The gradient of the embedding table for `ids` given `dy`, the gradient with respect to the forward's output: each row of `dy` is added into the row of its id. Returns `dW`, float32 of the table's shape; `dy` and `grad` may be device tensors of the ops `session` (`dy_tensor`, `grad_tensor`), and the result is then a tensor of that session. Arrays: `ids`: The integer ids, any shape, each in 0 .. num_embeddings - 1; float values raise; `dy`: The gradient with respect to the forward's output, ids.shape + (embedding_dim,); required unless dy_tensor is given; `grad`: A gradient to accumulate into, of the table's shape (num_embeddings, embedding_dim); left out, dW starts at zero. Keywords: `dy_tensor` (default null): dy as a device tensor: a tensor id of `session`; the result is then a tensor of `session`; `grad_tensor` (default null): grad as a device tensor: a tensor id of `session`; `session` (default null): The ops.Session of dy_tensor / grad_tensor. Outputs: `dW`: The table's gradient, float32 (num_embeddings, embedding_dim), for a host dy; `tensor`: The table's gradient as a new tensor of the session, for a device dy. -/
 def backward (m : Embedding) (ids : NDArray) (dy : Option NDArray := Option.none) (grad : Option NDArray := Option.none) (dyTensor : Arg := .unset) (gradTensor : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 898 "backward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dy_tensor", dyTensor), ("grad_tensor", gradTensor), ("session", session)] kwargs) (Runtime.blockOne "ids" ids ++ Runtime.blockOpt "dy" dy ++ Runtime.blockOpt "grad" grad) #[("dW", 0), ("tensor", 1)]
+  Runtime.callRich m.model 870 "backward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dy_tensor", dyTensor), ("grad_tensor", gradTensor), ("session", session)] kwargs) (Runtime.blockOne "ids" ids ++ Runtime.blockOpt "dy" dy ++ Runtime.blockOpt "grad" grad) #[("dW", 0), ("tensor", 1)]
 
 /-- Replace the embedding table (`layer.weight = table`) with `weight`, a 2-D array of shape (num_embeddings, embedding_dim) kept as float32. Returns the layer. Arrays: `weight`: The new table, (num_embeddings, embedding_dim); kept as float32. Outputs: `self`: The layer itself, so calls can be chained. -/
 def setWeights (m : Embedding) (weight : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 899 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "weight" weight) #[("self", 6)]
+  Runtime.callRich m.model 871 "set_weights" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "weight" weight) #[("self", 6)]
 
 /-- Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for use as `dy` in a device backward. Returns the tensor. Arrays: `a`: The host array to upload; converted to float32. Keywords: `session` (default null): The ops.Session that holds the tensor. Outputs: `tensor`: A new tensor of the session holding the array, in its shape. -/
 def toDevice (m : Embedding) (a : NDArray) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 900 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
+  Runtime.callRich m.model 872 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
 
 /-- The table. (Python's `weight`, shape [v,d].) -/
 def weight (m : Embedding) : IO Value := Runtime.attrDense m.model "weight" 0
@@ -1901,19 +1572,19 @@ mojolearn_new LayerNorm "LayerNorm"
 
 /-- Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them. Returns float32 in x's shape; the input is kept for `backward`. -/
 def forward (m : LayerNorm) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 901 "forward" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 873 "forward" (Option.some X) Option.none Option.none kwargs
 
 /-- Calling the layer, `layer(x)`, is `forward(x)`. -/
 def call (m : LayerNorm) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 902 "call" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 874 "call" (Option.some X) Option.none Option.none kwargs
 
 /-- Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`. Raises when no forward came before it. -/
 def backward (m : LayerNorm) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 903 "backward" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 875 "backward" (Option.some X) Option.none Option.none kwargs
 
 /-- Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device; on a CPU installation the tensor holds the values on the host. Returns the tensor. Arrays: `a`: The host array to upload; converted to float32 (float64 raises). Keywords: `session` (default null): The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Outputs: `tensor`: A new tensor of the session holding the array, in its shape. -/
 def toDevice (m : LayerNorm) (a : NDArray) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 904 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
+  Runtime.callRich m.model 876 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
 
 /-- Elementwise scale; None without elementwise_affine. (Python's `weight`, shape [d].) -/
 def weight (m : LayerNorm) : IO Value := Runtime.attrDense m.model "weight" 0
@@ -1979,89 +1650,89 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SGD := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; clipped in place with `max_norm`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : SGD) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 905 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 877 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `microbatch_grads`: accumulation_steps lists, one per microbatch, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `tokens` (required): The whole step's token count over every microbatch; `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepAccumulated (m : SGD) (microbatchGrads : Array NDArray := #[]) (tokens : Arg := .unset) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 906 "step_accumulated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokens", tokens), ("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "microbatch_grads" microbatchGrads) #[("total_norm", 16)]
+  Runtime.callRich m.model 878 "step_accumulated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokens", tokens), ("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "microbatch_grads" microbatchGrads) #[("total_norm", 16)]
 
 /-- Set every array of `grads` to zero in place. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Outputs: `none`: Nothing (None). -/
 def zeroGrad (m : SGD) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 907 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 879 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized; with parameter groups, each group's under state.<g>. and its options under param_groups.<g>. -/
 def stateDict (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 908 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 880 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None. Keywords: `state` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : SGD) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 909 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 881 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Whether this optimizer can keep the parameters resident on the GPU between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer that steps on the host. Outputs: `available`: True when the parameters can be kept resident on the GPU, else False. -/
 def paramsResidentAvailable (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 910 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
+  Runtime.callRich m.model 882 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
 
 /-- Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def paramsToDevice (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 911 "params_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 883 "params_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Outputs: `params`: The list of parameter arrays, now holding the resident values. -/
 def paramsToHost (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 912 "params_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("params", 7)]
+  Runtime.callRich m.model 884 "params_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("params", 7)]
 
 /-- Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def gradsToDevice (m : SGD) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 913 "grads_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 885 "grads_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Outputs: `grads`: The arrays `grads`, now holding the resident gradients. -/
 def gradsToHost (m : SGD) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 914 "grads_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("grads", 7)]
+  Runtime.callRich m.model 886 "grads_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("grads", 7)]
 
 /-- The step of `step` on the resident parameters and the gradients given by `grads_to_device`, without copying either to the host. Returns the norm before clipping with `max_norm`, else None. Raises when the parameters are not resident. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: Host gradients for this step, one float32 array per parameter in the parameters' order and shapes (clipped in place with `max_norm`); left out, the step reads the gradients given by `grads_to_device`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepDevice (m : SGD) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 915 "step_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 887 "step_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : SGD) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 916 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 888 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (default null): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : SGD) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 917 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 889 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : SGD) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 918 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 890 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `exp_avg` property: the first-moment buffer, float32 with one value per parameter element in the parameters' order. Arrays: `value`: The new buffer, float32 with one value per parameter element in the parameters' order. Keywords: `which` (default 1): Which moment is set: 1, the first moment (exp_avg). Outputs: `none`: Nothing (None). -/
 def setExpAvg (m : SGD) (value : NDArray) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 919 "set_exp_avg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 891 "set_exp_avg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- Set the `exp_avg_sq` property: the second-moment buffer, float32 with one value per parameter element in the parameters' order. Arrays: `value`: The new buffer, float32 with one value per parameter element in the parameters' order. Keywords: `which` (default 2): Which moment is set: 2, the second moment (exp_avg_sq). Outputs: `none`: Nothing (None). -/
 def setExpAvgSq (m : SGD) (value : NDArray) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 920 "set_exp_avg_sq" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 892 "set_exp_avg_sq" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- Parameter `j` (negative counts from the end) of the resident parameters, copied on the device into a new tensor of the ops `session`; nothing passes through the host. Raises when the parameters are not resident (call `params_to_device` first). Keywords: `j` (required): The parameter's position in the optimizer's list; negative counts from the end; `session` (default null): The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Outputs: `tensor`: A new tensor of the session holding a copy of the parameter, in its shape. -/
 def paramDevice (m : SGD) (j : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 921 "param_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("j", j), ("session", session)] kwargs) (#[]) #[("tensor", 1)]
+  Runtime.callRich m.model 893 "param_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("j", j), ("session", session)] kwargs) (#[]) #[("tensor", 1)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Clip the averaged gradient's total norm to this (as step); `world_size` (default null): The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join(). Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepAllReduce (m : SGD) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 922 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("total_norm", 16)]
+  Runtime.callRich m.model 894 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("total_norm", 16)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds (its logical shards); `world_size` (required): Replicas in the whole run: the Coordinator's logical_shards; `name` (default null): This worker's name (distinct in the group); None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : SGD) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 923 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 895 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 924 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 896 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : SGD) : IO Value := Runtime.attr m.model "t"
@@ -2173,89 +1844,89 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adam := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; clipped in place with `max_norm`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : Adam) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 925 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 897 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `microbatch_grads`: accumulation_steps lists, one per microbatch, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `tokens` (required): The whole step's token count over every microbatch; `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepAccumulated (m : Adam) (microbatchGrads : Array NDArray := #[]) (tokens : Arg := .unset) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 926 "step_accumulated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokens", tokens), ("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "microbatch_grads" microbatchGrads) #[("total_norm", 16)]
+  Runtime.callRich m.model 898 "step_accumulated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokens", tokens), ("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "microbatch_grads" microbatchGrads) #[("total_norm", 16)]
 
 /-- Set every array of `grads` to zero in place. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Outputs: `none`: Nothing (None). -/
 def zeroGrad (m : Adam) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 927 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 899 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized; with parameter groups, each group's under state.<g>. and its options under param_groups.<g>. -/
 def stateDict (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 928 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 900 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None. Keywords: `state` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : Adam) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 929 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 901 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Whether this optimizer can keep the parameters resident on the GPU between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer that steps on the host. Outputs: `available`: True when the parameters can be kept resident on the GPU, else False. -/
 def paramsResidentAvailable (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 930 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
+  Runtime.callRich m.model 902 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
 
 /-- Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def paramsToDevice (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 931 "params_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 903 "params_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Outputs: `params`: The list of parameter arrays, now holding the resident values. -/
 def paramsToHost (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 932 "params_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("params", 7)]
+  Runtime.callRich m.model 904 "params_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("params", 7)]
 
 /-- Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def gradsToDevice (m : Adam) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 933 "grads_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 905 "grads_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Outputs: `grads`: The arrays `grads`, now holding the resident gradients. -/
 def gradsToHost (m : Adam) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 934 "grads_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("grads", 7)]
+  Runtime.callRich m.model 906 "grads_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("grads", 7)]
 
 /-- The step of `step` on the resident parameters and the gradients given by `grads_to_device`, without copying either to the host. Returns the norm before clipping with `max_norm`, else None. Raises when the parameters are not resident. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: Host gradients for this step, one float32 array per parameter in the parameters' order and shapes (clipped in place with `max_norm`); left out, the step reads the gradients given by `grads_to_device`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepDevice (m : Adam) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 935 "step_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 907 "step_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : Adam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 936 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 908 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (default null): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : Adam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 937 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 909 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : Adam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 938 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 910 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `exp_avg` property: the first-moment buffer, float32 with one value per parameter element in the parameters' order. Arrays: `value`: The new buffer, float32 with one value per parameter element in the parameters' order. Keywords: `which` (default 1): Which moment is set: 1, the first moment (exp_avg). Outputs: `none`: Nothing (None). -/
 def setExpAvg (m : Adam) (value : NDArray) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 939 "set_exp_avg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 911 "set_exp_avg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- Set the `exp_avg_sq` property: the second-moment buffer, float32 with one value per parameter element in the parameters' order. Arrays: `value`: The new buffer, float32 with one value per parameter element in the parameters' order. Keywords: `which` (default 2): Which moment is set: 2, the second moment (exp_avg_sq). Outputs: `none`: Nothing (None). -/
 def setExpAvgSq (m : Adam) (value : NDArray) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 940 "set_exp_avg_sq" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 912 "set_exp_avg_sq" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- Parameter `j` (negative counts from the end) of the resident parameters, copied on the device into a new tensor of the ops `session`; nothing passes through the host. Raises when the parameters are not resident (call `params_to_device` first). Keywords: `j` (required): The parameter's position in the optimizer's list; negative counts from the end; `session` (default null): The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Outputs: `tensor`: A new tensor of the session holding a copy of the parameter, in its shape. -/
 def paramDevice (m : Adam) (j : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 941 "param_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("j", j), ("session", session)] kwargs) (#[]) #[("tensor", 1)]
+  Runtime.callRich m.model 913 "param_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("j", j), ("session", session)] kwargs) (#[]) #[("tensor", 1)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Clip the averaged gradient's total norm to this (as step); `world_size` (default null): The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join(). Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepAllReduce (m : Adam) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 942 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("total_norm", 16)]
+  Runtime.callRich m.model 914 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("total_norm", 16)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds (its logical shards); `world_size` (required): Replicas in the whole run: the Coordinator's logical_shards; `name` (default null): This worker's name (distinct in the group); None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : Adam) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 943 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 915 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 944 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 916 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adam) : IO Value := Runtime.attr m.model "t"
@@ -2364,89 +2035,89 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdamW := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; clipped in place with `max_norm`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : AdamW) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 945 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 917 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `microbatch_grads`: accumulation_steps lists, one per microbatch, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `tokens` (required): The whole step's token count over every microbatch; `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepAccumulated (m : AdamW) (microbatchGrads : Array NDArray := #[]) (tokens : Arg := .unset) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 946 "step_accumulated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokens", tokens), ("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "microbatch_grads" microbatchGrads) #[("total_norm", 16)]
+  Runtime.callRich m.model 918 "step_accumulated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokens", tokens), ("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "microbatch_grads" microbatchGrads) #[("total_norm", 16)]
 
 /-- Set every array of `grads` to zero in place. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Outputs: `none`: Nothing (None). -/
 def zeroGrad (m : AdamW) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 947 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 919 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized; with parameter groups, each group's under state.<g>. and its options under param_groups.<g>. -/
 def stateDict (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 948 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 920 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None. Keywords: `state` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : AdamW) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 949 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 921 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Whether this optimizer can keep the parameters resident on the GPU between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer that steps on the host. Outputs: `available`: True when the parameters can be kept resident on the GPU, else False. -/
 def paramsResidentAvailable (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 950 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
+  Runtime.callRich m.model 922 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
 
 /-- Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def paramsToDevice (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 951 "params_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 923 "params_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Outputs: `params`: The list of parameter arrays, now holding the resident values. -/
 def paramsToHost (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 952 "params_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("params", 7)]
+  Runtime.callRich m.model 924 "params_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_) #[("params", 7)]
 
 /-- Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def gradsToDevice (m : AdamW) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 953 "grads_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 925 "grads_to_device" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Outputs: `grads`: The arrays `grads`, now holding the resident gradients. -/
 def gradsToHost (m : AdamW) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 954 "grads_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("grads", 7)]
+  Runtime.callRich m.model 926 "grads_to_host" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "grads" grads) #[("grads", 7)]
 
 /-- The step of `step` on the resident parameters and the gradients given by `grads_to_device`, without copying either to the host. Returns the norm before clipping with `max_norm`, else None. Raises when the parameters are not resident. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: Host gradients for this step, one float32 array per parameter in the parameters' order and shapes (clipped in place with `max_norm`); left out, the step reads the gradients given by `grads_to_device`. Keywords: `max_norm` (default null): Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepDevice (m : AdamW) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 955 "step_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 927 "step_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : AdamW) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 956 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 928 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (default null): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : AdamW) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 957 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 929 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : AdamW) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 958 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 930 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `exp_avg` property: the first-moment buffer, float32 with one value per parameter element in the parameters' order. Arrays: `value`: The new buffer, float32 with one value per parameter element in the parameters' order. Keywords: `which` (default 1): Which moment is set: 1, the first moment (exp_avg). Outputs: `none`: Nothing (None). -/
 def setExpAvg (m : AdamW) (value : NDArray) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 959 "set_exp_avg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 931 "set_exp_avg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- Set the `exp_avg_sq` property: the second-moment buffer, float32 with one value per parameter element in the parameters' order. Arrays: `value`: The new buffer, float32 with one value per parameter element in the parameters' order. Keywords: `which` (default 2): Which moment is set: 2, the second moment (exp_avg_sq). Outputs: `none`: Nothing (None). -/
 def setExpAvgSq (m : AdamW) (value : NDArray) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 960 "set_exp_avg_sq" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
+  Runtime.callRich m.model 932 "set_exp_avg_sq" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- Parameter `j` (negative counts from the end) of the resident parameters, copied on the device into a new tensor of the ops `session`; nothing passes through the host. Raises when the parameters are not resident (call `params_to_device` first). Keywords: `j` (required): The parameter's position in the optimizer's list; negative counts from the end; `session` (default null): The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Outputs: `tensor`: A new tensor of the session holding a copy of the parameter, in its shape. -/
 def paramDevice (m : AdamW) (j : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 961 "param_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("j", j), ("session", session)] kwargs) (#[]) #[("tensor", 1)]
+  Runtime.callRich m.model 933 "param_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("j", j), ("session", session)] kwargs) (#[]) #[("tensor", 1)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Clip the averaged gradient's total norm to this (as step); `world_size` (default null): The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join(). Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def stepAllReduce (m : AdamW) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 962 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("total_norm", 16)]
+  Runtime.callRich m.model 934 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("total_norm", 16)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds (its logical shards); `world_size` (required): Replicas in the whole run: the Coordinator's logical_shards; `name` (default null): This worker's name (distinct in the group); None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : AdamW) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 963 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 935 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 964 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 936 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : AdamW) : IO Value := Runtime.attr m.model "t"
@@ -2551,45 +2222,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RMSprop := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : RMSprop) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 965 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 937 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.<i>, the options and the optimizer's scalars. -/
 def stateDict (m : RMSprop) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 966 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 938 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : RMSprop) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 967 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 939 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : RMSprop) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 968 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 940 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : RMSprop) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 969 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 941 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : RMSprop) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 970 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 942 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : RMSprop) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 971 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 943 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : RMSprop) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 972 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 944 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : RMSprop) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 973 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 945 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : RMSprop) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 974 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 946 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : RMSprop) : IO Value := Runtime.attr m.model "t"
@@ -2656,45 +2327,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adagrad := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adagrad) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 975 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 947 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.<i>, the options and the optimizer's scalars. -/
 def stateDict (m : Adagrad) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 976 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 948 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : Adagrad) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 977 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 949 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : Adagrad) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 978 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 950 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : Adagrad) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 979 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 951 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : Adagrad) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 980 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 952 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : Adagrad) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 981 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 953 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : Adagrad) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 982 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 954 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : Adagrad) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 983 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 955 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : Adagrad) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 984 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 956 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adagrad) : IO Value := Runtime.attr m.model "t"
@@ -2754,45 +2425,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Lion := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Lion) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 985 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 957 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.<i>, the options and the optimizer's scalars. -/
 def stateDict (m : Lion) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 986 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 958 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : Lion) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 987 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 959 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : Lion) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 988 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 960 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : Lion) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 989 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 961 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : Lion) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 990 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 962 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : Lion) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 991 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 963 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : Lion) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 992 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 964 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : Lion) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 993 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 965 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : Lion) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 994 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 966 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Lion) : IO Value := Runtime.attr m.model "t"
@@ -2858,45 +2529,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adafactor := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes (vectors or matrices); converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adafactor) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 995 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 967 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : Adafactor) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 996 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 968 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : Adafactor) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 997 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 969 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : Adafactor) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 998 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 970 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : Adafactor) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 999 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 971 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, and per parameter i state.<i>.row_var and state.<i>.col_var for a matrix or state.<i>.variance for a vector. -/
 def stateDict (m : Adafactor) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1000 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 972 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : Adafactor) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1001 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 973 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : Adafactor) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1002 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 974 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : Adafactor) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1003 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 975 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : Adafactor) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1004 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 976 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adafactor) : IO Value := Runtime.attr m.model "t"
@@ -2965,49 +2636,49 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LAMB := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : LAMB) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1005 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 977 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.<i>, the options and the optimizer's scalars. -/
 def stateDict (m : LAMB) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1006 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 978 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : LAMB) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1007 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 979 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1008 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 980 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1009 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 981 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1010 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 982 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `flags` property: the optimizer's state flags word, as the `flags` attribute reads it. Keywords: `value` (required): The optimizer's state flags, as the flags attribute reads them. Outputs: `none`: Nothing (None). -/
 def setFlags (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1011 "set_flags" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 983 "set_flags" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : LAMB) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1012 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 984 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused (LAMB clips with its own max_grad_norm); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : LAMB) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1013 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 985 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : LAMB) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1014 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 986 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : LAMB) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1015 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 987 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : LAMB) : IO Value := Runtime.attr m.model "t"
@@ -3069,45 +2740,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adamax := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adamax) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1016 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 988 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.<i>, the options and the optimizer's scalars. -/
 def stateDict (m : Adamax) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1017 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 989 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : Adamax) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1018 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 990 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : Adamax) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1019 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 991 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : Adamax) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1020 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 992 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : Adamax) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1021 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 993 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : Adamax) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1022 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 994 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : Adamax) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1023 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 995 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : Adamax) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1024 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 996 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : Adamax) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1025 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 997 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adamax) : IO Value := Runtime.attr m.model "t"
@@ -3170,45 +2841,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NAdam := do
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : NAdam) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1026 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 998 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.<i>, the options and the optimizer's scalars. -/
 def stateDict (m : NAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1027 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 999 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer. Keywords: `sd` (required): A state dict as state_dict returns it. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def loadStateDict (m : NAdam) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1028 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1000 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : NAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1029 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1001 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`. Keywords: `value` (required): A built-in learning-rate schedule; None: the constant learning rate. Outputs: `none`: Nothing (None). -/
 def setLrSchedule (m : NAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1030 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1002 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : NAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1031 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1003 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : NAdam) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1032 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1004 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : NAdam) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1033 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 1005 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : NAdam) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1034 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 1006 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : NAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1035 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 1007 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : NAdam) : IO Value := Runtime.attr m.model "t"
@@ -3264,60 +2935,60 @@ mojolearn_new GradScaler "GradScaler"
 
 /-- Multiply each of `outputs` (typically the loss) by the current scale and return the scaled arrays in their shapes; with the scaler disabled they are returned unchanged. Arrays: `outputs`: The float32 arrays to scale, typically the loss; one or several. Outputs: `scaled`: Each given array multiplied by the current scale, float32 in its shape; one array, or a list for several. -/
 def scale (m : GradScaler) (outputs : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1036 "scale" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "outputs" outputs) #[("scaled", 0)]
+  Runtime.callRich m.model 1008 "scale" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "outputs" outputs) #[("scaled", 0)]
 
 /-- Divide the gradients `grads` of `optimizer`'s parameters by the current scale, in place, and record whether any of them holds inf or NaN, so that the next `step` can be skipped. Call it before clipping or reading the gradients; `step` calls it when it was not called. Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Keywords: `optimizer` (required): The optimizer of this family whose parameters the gradients belong to. Outputs: `none`: Nothing (None). -/
 def unscale_ (m : GradScaler) (grads : Array NDArray := #[]) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1037 "unscale_" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 1009 "unscale_" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- Unscale the gradients when `unscale_` was not called, then take `optimizer.step(grads, max_norm)` unless a gradient holds inf or NaN, in which case the step is skipped and the parameters are unchanged. Returns the optimizer step's answer: the norm before clipping with `max_norm`, else None. Arrays: `params`: The parameter arrays registered with `optimizer`, float32, in their order; the step writes them in place; `grads`: One float32 gradient per parameter, in the parameters' order and shapes; unscaled in place, and clipped in place with `max_norm`. Keywords: `max_norm` (default null): Passed to the optimizer's step: clip the unscaled gradients to this total L2 norm; None: no clipping; `optimizer` (required): The optimizer of this family whose parameters the gradients belong to. Outputs: `total_norm`: The total L2 norm of the gradients before clipping, a float, when `max_norm` is given; else None. -/
 def step (m : GradScaler) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let heldByOptimizer_ ← Runtime.heldOf optimizer
-  Runtime.callRich m.model 1038 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("optimizer", optimizer)] kwargs) (Runtime.blockMany "params" heldByOptimizer_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 1010 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("optimizer", optimizer)] kwargs) (Runtime.blockMany "params" heldByOptimizer_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- Update the scale after a step: when the last step found an inf or NaN gradient the scale is multiplied by backoff_factor and the growth tracker restarts; after growth_interval consecutive finite steps it is multiplied by growth_factor. `new_scale` sets the scale directly instead. Returns None. Keywords: `new_scale` (default null): The scale to use from now on; None: update it by the growth and backoff rule. Outputs: `none`: Nothing (None). -/
 def update (m : GradScaler) (newScale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1039 "update" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_scale", newScale)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1011 "update" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_scale", newScale)] kwargs) (#[]) #[("none", 7)]
 
 /-- The current scale, a float (1.0 when the scaler is disabled). Outputs: `value`: The value asked for, a float. -/
 def getScale (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1040 "get_scale" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1012 "get_scale" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The factor the scale grows by after growth_interval finite steps, a float. Outputs: `value`: The value asked for, a float. -/
 def getGrowthFactor (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1041 "get_growth_factor" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1013 "get_growth_factor" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The factor the scale is multiplied by after a step with an inf or NaN gradient, a float. Outputs: `value`: The value asked for, a float. -/
 def getBackoffFactor (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1042 "get_backoff_factor" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1014 "get_backoff_factor" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The number of consecutive finite steps after which the scale grows, an int. Outputs: `value`: The growth interval in steps, an int. -/
 def getGrowthInterval (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1043 "get_growth_interval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1015 "get_growth_interval" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- Whether the scaler is enabled, a bool. Outputs: `value`: True when the scaler is enabled, else False. -/
 def isEnabled (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1044 "is_enabled" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1016 "is_enabled" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- Set the growth factor to `new_factor`. Keywords: `new_factor` (required): The new growth factor. Outputs: `none`: Nothing (None). -/
 def setGrowthFactor (m : GradScaler) (newFactor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1045 "set_growth_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1017 "set_growth_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the backoff factor to `new_factor`. Keywords: `new_factor` (required): The new backoff factor. Outputs: `none`: Nothing (None). -/
 def setBackoffFactor (m : GradScaler) (newFactor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1046 "set_backoff_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1018 "set_backoff_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the growth interval to `new_interval` steps. Keywords: `new_interval` (required): The new number of consecutive finite steps before the scale grows. Outputs: `none`: Nothing (None). -/
 def setGrowthInterval (m : GradScaler) (newInterval : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1047 "set_growth_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_interval", newInterval)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1019 "set_growth_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_interval", newInterval)] kwargs) (#[]) #[("none", 7)]
 
 /-- The scaler's state as a dict: scale, growth_factor, backoff_factor, growth_interval and _growth_tracker; empty when the scaler is disabled. Outputs: `state`: A dict of scale, growth_factor, backoff_factor, growth_interval and _growth_tracker; empty when the scaler is disabled. -/
 def stateDict (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1048 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 1020 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the scale, the growth and backoff factors, the growth interval and the growth tracker. Returns None. Keywords: `state` (required): A state as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : GradScaler) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1049 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1021 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- The current scale (get_scale()). (Python's `_scale`, shape scalar.) -/
 def _scale (m : GradScaler) : IO Value := Runtime.attr m.model "_scale"
@@ -3417,19 +3088,19 @@ mojolearn_new StepLR "StepLR"
 
 /-- The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Keywords: `t` (required): One-based step. Outputs: `lr`: The float32 rate as Python's float. -/
 def lrAt (m : StepLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1050 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1022 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `values`: lr_at(1) .. lr_at(n), float32. -/
 def lrValues (m : StepLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1051 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1023 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Keywords: `t` (required): One-based step. Outputs: `bits`: lr_at(t)'s float32 bit pattern. -/
 def bitsAt (m : StepLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1052 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1024 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats. -/
 def lrs (m : StepLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1053 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1025 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The rate of steps 1 .. step_size, as stored (float32-rounded). (Python's `base_lr`, shape scalar.) -/
 def baseLr (m : StepLR) : IO Value := Runtime.attr m.model "base_lr"
@@ -3471,19 +3142,19 @@ mojolearn_new ExponentialLR "ExponentialLR"
 
 /-- The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Keywords: `t` (required): One-based step. Outputs: `lr`: The float32 rate as Python's float. -/
 def lrAt (m : ExponentialLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1054 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1026 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `values`: lr_at(1) .. lr_at(n), float32. -/
 def lrValues (m : ExponentialLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1055 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1027 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Keywords: `t` (required): One-based step. Outputs: `bits`: lr_at(t)'s float32 bit pattern. -/
 def bitsAt (m : ExponentialLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1056 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1028 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats. -/
 def lrs (m : ExponentialLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1057 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1029 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The rate of step 1, as stored (float32-rounded). (Python's `base_lr`, shape scalar.) -/
 def baseLr (m : ExponentialLR) : IO Value := Runtime.attr m.model "base_lr"
@@ -3497,5 +3168,273 @@ def device (m : ExponentialLR) : IO Value := Runtime.attr m.model "device"
 mojolearn_common ExponentialLR "ExponentialLR"
 
 end ExponentialLR
+
+/-- The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.
+
+Make it with `OneCycleLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `maxLr`, `totalSteps`, `pctStart`, `annealStrategy`, `divFactor`, `finalDivFactor`, `threePhase`, `device`. -/
+mojolearn_model OneCycleLR
+
+namespace OneCycleLR
+
+/-- The parameters of `OneCycleLR` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Peak rate. Required. -/
+  maxLr : Arg := .unset
+  /-- Steps of the cycle; >= 1. Required. -/
+  totalSteps : Arg := .unset
+  /-- Fraction of the cycle spent rising; in [0, 1]. Default: `0.3`. -/
+  pctStart : Arg := .unset
+  /-- 'cos' or 'linear'. One of: "cos", "linear". Default: `"cos"`. -/
+  annealStrategy : Arg := .unset
+  /-- Initial rate = max_lr / div_factor; nonzero. Default: `25.0`. -/
+  divFactor : Arg := .unset
+  /-- Final rate = initial / final_div_factor; nonzero. Default: `10000.0`. -/
+  finalDivFactor : Arg := .unset
+  /-- Kept as given (the rates are the two-phase cycle's, as Python's). Default: `false`. -/
+  threePhase : Arg := .unset
+  /-- Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("max_lr", p.maxLr), ("total_steps", p.totalSteps), ("pct_start", p.pctStart), ("anneal_strategy", p.annealStrategy), ("div_factor", p.divFactor), ("final_div_factor", p.finalDivFactor), ("three_phase", p.threePhase), ("device", p.device)]
+
+mojolearn_new OneCycleLR "OneCycleLR"
+
+/-- The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Keywords: `t` (required): One-based step. Outputs: `lr`: The float32 rate as Python's float. -/
+def lrAt (m : OneCycleLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1030 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `values`: lr_at(1) .. lr_at(n), float32. -/
+def lrValues (m : OneCycleLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1031 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Keywords: `t` (required): One-based step. Outputs: `bits`: lr_at(t)'s float32 bit pattern. -/
+def bitsAt (m : OneCycleLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1032 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats. -/
+def lrs (m : OneCycleLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1033 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- Peak rate, as stored. (Python's `max_lr`, shape scalar.) -/
+def maxLr (m : OneCycleLR) : IO Value := Runtime.attr m.model "max_lr"
+
+/-- Steps of the cycle. (Python's `total_steps`, shape scalar.) -/
+def totalSteps (m : OneCycleLR) : IO Value := Runtime.attr m.model "total_steps"
+
+/-- Fraction of the cycle spent rising. (Python's `pct_start`, shape scalar.) -/
+def pctStart (m : OneCycleLR) : IO Value := Runtime.attr m.model "pct_start"
+
+/-- 'cos' or 'linear'. (Python's `anneal_strategy`, shape scalar.) -/
+def annealStrategy (m : OneCycleLR) : IO Value := Runtime.attr m.model "anneal_strategy"
+
+/-- Initial rate = max_lr / div_factor. (Python's `div_factor`, shape scalar.) -/
+def divFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "div_factor"
+
+/-- Final rate = initial / final_div_factor. (Python's `final_div_factor`, shape scalar.) -/
+def finalDivFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "final_div_factor"
+
+/-- As given. (Python's `three_phase`, shape scalar.) -/
+def threePhase (m : OneCycleLR) : IO Value := Runtime.attr m.model "three_phase"
+
+/-- As constructed. (Python's `device`, shape scalar.) -/
+def device (m : OneCycleLR) : IO Value := Runtime.attr m.model "device"
+
+mojolearn_common OneCycleLR "OneCycleLR"
+
+end OneCycleLR
+
+/-- peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).
+
+Make it with `ConstantLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `config`. Fitted attributes: `peakLr`, `warmupSteps`, `totalSteps`, `minLr`, `kind`, `device`. -/
+mojolearn_model ConstantLR
+
+namespace ConstantLR
+
+/-- The parameters of `ConstantLR` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The rate after warmup; finite and >= 0. Required. -/
+  peakLr : Arg := .unset
+  /-- Warmup steps; >= 0. Default: `0`. -/
+  warmupSteps : Arg := .unset
+  /-- Accepted and not used (as Python's ConstantLR). Default: `none`. -/
+  totalSteps : Arg := .unset
+  /-- Accepted and not used (as Python's ConstantLR). Default: `0.0`. -/
+  minLr : Arg := .unset
+  /-- Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("peak_lr", p.peakLr), ("warmup_steps", p.warmupSteps), ("total_steps", p.totalSteps), ("min_lr", p.minLr), ("device", p.device)]
+
+mojolearn_new ConstantLR "ConstantLR"
+
+/-- The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Keywords: `t` (required): One-based step. Outputs: `lr`: The float32 rate as Python's float. -/
+def lrAt (m : ConstantLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1034 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `values`: lr_at(1) .. lr_at(n), float32. -/
+def lrValues (m : ConstantLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1035 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Keywords: `t` (required): One-based step. Outputs: `bits`: lr_at(t)'s float32 bit pattern. -/
+def bitsAt (m : ConstantLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1036 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'. Outputs: `kind`: 'constant', the schedule's kind; `peak_lr`: peak_lr as stored (float32-rounded); `warmup_steps`: warmup_steps; `total_steps`: total_steps, or None when it was not given; `min_lr`: min_lr as stored; `device`: The device as constructed (None when not given). -/
+def config (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1037 "config" Option.none Option.none Option.none kwargs
+
+/-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
+def peakLr (m : ConstantLR) : IO Value := Runtime.attr m.model "peak_lr"
+
+/-- Warmup steps. (Python's `warmup_steps`, shape scalar.) -/
+def warmupSteps (m : ConstantLR) : IO Value := Runtime.attr m.model "warmup_steps"
+
+/-- None (ConstantLR does not use it). (Python's `total_steps`, shape scalar.) -/
+def totalSteps (m : ConstantLR) : IO Value := Runtime.attr m.model "total_steps"
+
+/-- 0.0 (ConstantLR does not use it). (Python's `min_lr`, shape scalar.) -/
+def minLr (m : ConstantLR) : IO Value := Runtime.attr m.model "min_lr"
+
+/-- 'constant' (the config's kind). (Python's `kind`, shape scalar.) -/
+def kind (m : ConstantLR) : IO Value := Runtime.attr m.model "kind"
+
+/-- As constructed. (Python's `device`, shape scalar.) -/
+def device (m : ConstantLR) : IO Value := Runtime.attr m.model "device"
+
+mojolearn_common ConstantLR "ConstantLR"
+
+end ConstantLR
+
+/-- A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
+
+Make it with `WarmupLinearLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `config`. Fitted attributes: `peakLr`, `warmupSteps`, `totalSteps`, `minLr`, `kind`, `device`. -/
+mojolearn_model WarmupLinearLR
+
+namespace WarmupLinearLR
+
+/-- The parameters of `WarmupLinearLR` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The peak rate; finite and >= 0. Required. -/
+  peakLr : Arg := .unset
+  /-- Warmup steps; >= 0. Default: `0`. -/
+  warmupSteps : Arg := .unset
+  /-- Last step of the decay (>= max(1, warmup_steps)), or None. Default: `none`. -/
+  totalSteps : Arg := .unset
+  /-- The rate the decay ends at; finite and >= 0. Default: `0.0`. -/
+  minLr : Arg := .unset
+  /-- Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("peak_lr", p.peakLr), ("warmup_steps", p.warmupSteps), ("total_steps", p.totalSteps), ("min_lr", p.minLr), ("device", p.device)]
+
+mojolearn_new WarmupLinearLR "WarmupLinearLR"
+
+/-- The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Keywords: `t` (required): One-based step. Outputs: `lr`: The float32 rate as Python's float. -/
+def lrAt (m : WarmupLinearLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1038 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `values`: lr_at(1) .. lr_at(n), float32. -/
+def lrValues (m : WarmupLinearLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1039 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Keywords: `t` (required): One-based step. Outputs: `bits`: lr_at(t)'s float32 bit pattern. -/
+def bitsAt (m : WarmupLinearLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1040 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'. Outputs: `kind`: 'linear', the schedule's kind; `peak_lr`: peak_lr as stored (float32-rounded); `warmup_steps`: warmup_steps; `total_steps`: total_steps, or None when it was not given; `min_lr`: min_lr as stored (float32-rounded); `device`: The device as constructed (None when not given). -/
+def config (m : WarmupLinearLR) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1041 "config" Option.none Option.none Option.none kwargs
+
+/-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
+def peakLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "peak_lr"
+
+/-- Warmup steps. (Python's `warmup_steps`, shape scalar.) -/
+def warmupSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "warmup_steps"
+
+/-- Last step of the decay, or None. (Python's `total_steps`, shape scalar.) -/
+def totalSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "total_steps"
+
+/-- As stored (float32-rounded). (Python's `min_lr`, shape scalar.) -/
+def minLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "min_lr"
+
+/-- 'linear' (the config's kind). (Python's `kind`, shape scalar.) -/
+def kind (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "kind"
+
+/-- As constructed. (Python's `device`, shape scalar.) -/
+def device (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "device"
+
+mojolearn_common WarmupLinearLR "WarmupLinearLR"
+
+end WarmupLinearLR
+
+/-- A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
+
+Make it with `WarmupCosineLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `config`. Fitted attributes: `peakLr`, `warmupSteps`, `totalSteps`, `minLr`, `kind`, `device`. -/
+mojolearn_model WarmupCosineLR
+
+namespace WarmupCosineLR
+
+/-- The parameters of `WarmupCosineLR` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The peak rate; finite and >= 0. Required. -/
+  peakLr : Arg := .unset
+  /-- Warmup steps; >= 0. Default: `0`. -/
+  warmupSteps : Arg := .unset
+  /-- Last step of the decay (>= max(1, warmup_steps)), or None. Default: `none`. -/
+  totalSteps : Arg := .unset
+  /-- The rate the decay ends at; finite and >= 0. Default: `0.0`. -/
+  minLr : Arg := .unset
+  /-- Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("peak_lr", p.peakLr), ("warmup_steps", p.warmupSteps), ("total_steps", p.totalSteps), ("min_lr", p.minLr), ("device", p.device)]
+
+mojolearn_new WarmupCosineLR "WarmupCosineLR"
+
+/-- The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step. Keywords: `t` (required): One-based step. Outputs: `lr`: The float32 rate as Python's float. -/
+def lrAt (m : WarmupCosineLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1042 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n). Keywords: `n` (required): Number of steps from 1. Outputs: `values`: lr_at(1) .. lr_at(n), float32. -/
+def lrValues (m : WarmupCosineLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1043 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices. Keywords: `t` (required): One-based step. Outputs: `bits`: lr_at(t)'s float32 bit pattern. -/
+def bitsAt (m : WarmupCosineLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1044 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+
+/-- The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'. Outputs: `kind`: 'cosine', the schedule's kind; `peak_lr`: peak_lr as stored (float32-rounded); `warmup_steps`: warmup_steps; `total_steps`: total_steps, or None when it was not given; `min_lr`: min_lr as stored (float32-rounded); `device`: The device as constructed (None when not given). -/
+def config (m : WarmupCosineLR) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1045 "config" Option.none Option.none Option.none kwargs
+
+/-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
+def peakLr (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "peak_lr"
+
+/-- Warmup steps. (Python's `warmup_steps`, shape scalar.) -/
+def warmupSteps (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "warmup_steps"
+
+/-- Last step of the decay, or None. (Python's `total_steps`, shape scalar.) -/
+def totalSteps (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "total_steps"
+
+/-- As stored (float32-rounded). (Python's `min_lr`, shape scalar.) -/
+def minLr (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "min_lr"
+
+/-- 'cosine' (the config's kind). (Python's `kind`, shape scalar.) -/
+def kind (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "kind"
+
+/-- As constructed. (Python's `device`, shape scalar.) -/
+def device (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "device"
+
+mojolearn_common WarmupCosineLR "WarmupCosineLR"
+
+end WarmupCosineLR
 
 end Mojolearn

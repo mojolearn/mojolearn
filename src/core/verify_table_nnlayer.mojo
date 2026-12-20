@@ -16,25 +16,25 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 #: REACH LINES (read by tools/ops/capi_split.py TABLE_NAME_RE; tools/ops/gen_verify_table.py `reach_lines`):
 #: the names this table's lanes hold as String literals in their statement form.
 # reach: String("AFNO2D") String("AdaptiveAvgPool2d") String("AdaptiveMaxPool2d") String("AvgPool1d")
-# reach: String("AvgPool2d") String("BasicBlock") String("BatchNorm1d") String("BatchNorm2d")
-# reach: String("ByteLanguageModelConfig") String("Conv1d") String("Conv2d") String("Conv3d")
-# reach: String("ConvTranspose2d") String("ConvTranspose3d") String("Dropout2d") String("Embedding")
-# reach: String("Embedding.forward") String("Embedding.from_pretrained") String("GCNConv") String("LanguageModel")
-# reach: String("LayerNorm") String("MaxPool1d") String("MaxPool2d") String("MoEBlock") String("ParamGroup")
-# reach: String("SAGEConv") String("Sequential") String("Sequential.float16") String("Sequential.float16.gru")
-# reach: String("Sequential.float64") String("Sequential.float64.conv1d") String("Sequential.from_checkpoint")
-# reach: String("Sequential.grad_scaler") String("Sequential.load") String("T_0") String("T_max") String("T_mult")
-# reach: String("UNet") String("Upsample") String("X") String("X.0") String("X.1") String("accumulation_steps")
-# reach: String("activation") String("adadelta") String("adafactor") String("adagrad") String("adam")
-# reach: String("adamax") String("adamw") String("adaptive_avg_pool1d") String("adaptive_avg_pool2d")
-# reach: String("adaptive_avg_pool3d") String("adaptive_max_pool1d") String("adaptive_max_pool2d") String("add")
-# reach: String("add_self_loops") String("affine") String("afno2d") String("aggr") String("align_corners")
-# reach: String("alpha") String("apply_gradients") String("arrays") String("attention") String("avg_pool1d")
-# reach: String("avg_pool2d") String("avg_pool3d") String("axes") String("axis") String("backward")
-# reach: String("base_channels") String("base_lr") String("batch") String("batch_norm1d") String("batch_norm2d")
-# reach: String("batch_norm3d") String("batch_size") String("batchmean") String("bce") String("bce_with_logits")
-# reach: String("best_epoch_") String("beta") String("beta1") String("beta2") String("bias") String("bidirectional")
-# reach: String("bilinear") String("blank") String("body") String("branch") String("branches")
+# reach: String("AvgPool2d") String("BasicBlock") String("BatchNorm1d") String("BatchNorm2d") String("Conv1d")
+# reach: String("Conv2d") String("Conv3d") String("ConvTranspose2d") String("ConvTranspose3d") String("Dropout2d")
+# reach: String("Embedding") String("Embedding.forward") String("Embedding.from_pretrained") String("GCNConv")
+# reach: String("LanguageModel") String("LanguageModelConfig") String("LayerNorm") String("MaxPool1d")
+# reach: String("MaxPool2d") String("MoEBlock") String("ParamGroup") String("SAGEConv") String("Sequential")
+# reach: String("Sequential.float16") String("Sequential.float16.gru") String("Sequential.float64")
+# reach: String("Sequential.float64.conv1d") String("Sequential.from_checkpoint") String("Sequential.grad_scaler")
+# reach: String("Sequential.load") String("T_0") String("T_max") String("T_mult") String("UNet") String("Upsample")
+# reach: String("X") String("X.0") String("X.1") String("accumulation_steps") String("activation")
+# reach: String("adadelta") String("adafactor") String("adagrad") String("adam") String("adamax") String("adamw")
+# reach: String("adaptive_avg_pool1d") String("adaptive_avg_pool2d") String("adaptive_avg_pool3d")
+# reach: String("adaptive_max_pool1d") String("adaptive_max_pool2d") String("add") String("add_self_loops")
+# reach: String("affine") String("afno2d") String("aggr") String("align_corners") String("alpha")
+# reach: String("apply_gradients") String("arrays") String("attention") String("avg_pool1d") String("avg_pool2d")
+# reach: String("avg_pool3d") String("axes") String("axis") String("backward") String("base_channels")
+# reach: String("base_lr") String("batch") String("batch_norm1d") String("batch_norm2d") String("batch_norm3d")
+# reach: String("batch_size") String("batchmean") String("bce") String("bce_with_logits") String("best_epoch_")
+# reach: String("beta") String("beta1") String("beta2") String("bias") String("bidirectional") String("bilinear")
+# reach: String("blank") String("body") String("branch") String("branches")
 # reach: String("cdcc4c3e3333333f0000003f6666663fcdcccc3dcdcccc3e9a99193f9a99993e")
 # reach: String("cdcc4c3e9a99993e0000003f0000003f0000803e0000803ecdcccc3d9a99193f9a99993ecdcccc3ecdcccc3ecdcc4c3e0000803e0000003f0000803e3333333fcdcc4c3ecdcccc3d9a99993e9a99993ecdcccc3ecdcc4c3d6666e63e0000003f")
 # reach: String("ceil_mode") String("celu") String("centered") String("checkpoint_every") String("checkpoint_path")
@@ -241,8 +241,8 @@ comptime _R56: StaticString = "i1959888824;s47:identity.sequence-resident-weight
 comptime _R57: StaticString = "i1959888824;s30:property.maxpool2d-set-indicesi0;s0:i0;i0;i0;i12;t3072;i13;s0:i7;t31;i8;i0;i2;i22;s7:forwardi7;s1:xi-7;i4;i1;i1;i4;i4;i1;i0;h0:.i22;s11:set_indicesi7;s5:valuei2;i2;i1;i4;i1;i1;t3084;.i22;s8:backwardi7;t3120;i0;i4;i1;i1;i2;i2;i1;i1;t3131;i8;i1;i10;i1;.i23;i2;i44;s1:yi45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s1:yi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dxi45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s2:dxi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i0;i52;i2;i52;i2;."
 comptime _R58: StaticString = "i1959888824;s30:property.maxpool1d-set-indicesi0;s0:i0;i0;i0;i12;t3167;i13;s0:i7;t31;i8;i0;i2;i22;s7:forwardi7;s1:xi-7;i3;i1;i1;i6;i1;i0;h0:.i22;s11:set_indicesi7;s5:valuei2;i2;i1;i3;i1;i1;t3179;.i22;s8:backwardi7;t3120;i0;i3;i1;i1;i3;i1;i1;t3207;i8;i1;i10;i1;.i23;i2;i44;s1:yi45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s1:yi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dxi45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s2:dxi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i0;i52;i2;i52;i2;."
 comptime _R59: StaticString = "i1959888824;s26:property.unet-dice-ce-stepi0;s0:i0;i0;i0;i12;s4:UNeti13;s0:i7;t0;i8;i0;i1;i7;t15;i8;i0;i2;i7;s4:sizei8;i0;i2;i7;s5:depthi8;i0;i1;i7;t919;i8;i0;i2;i22;s7:compilei2;s4:lossi3;i3;t3235;i2;t730;i3;i3;s3:sgdi2;s2:lri3;i1;x3fc0000000000000.i22;s3:fiti2;s6:epochsi3;i0;i1;i2;t716;i3;i0;i2;i2;t2298;i3;i2;i0;i2;s4:seedi3;i0;i7;i7;s1:Xi0;i4;i2;i1;i2;i2;i1;i1;t3245;i7;s1:yi0;i2;i2;i8;i1;i1;t3313;i10;i1;.i22;s7:predicti7;s1:Xi0;i4;i2;i1;i2;i2;i1;i1;t3245;i8;i1;.i23;i2;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i2;."
-comptime _R60: StaticString = "i1959888824;s34:property.language-model-train-stepi0;s0:i0;i0;i0;i14;s23:ByteLanguageModelConfigi1;s5:batchi2;i0;i2;i1;s6:lengthi2;i0;i4;i1;t3445;i2;i0;i8;i1;t3455;i2;i0;i2;i1;s4:n_kvi2;i0;i1;i1;t3465;i2;i0;i4;i1;t3476;i2;i0;i8;i1;t3492;i2;i0;i1;i1;t3503;i2;i0;i8;.i12;t3517;i13;s0:i7;s2:lri8;i1;x3fc0000000000000i15;s6:configi0;i1;i0;i0;i22;s10:train_stepi7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i7;s1:yi2;i2;i2;i4;i1;i1;t3602;i10;i1;.i22;s7:predicti7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i8;i1;.i23;i1;i44;s4:lossi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i1;."
-comptime _R61: StaticString = "i1959888824;s36:property.language-model-ignore-indexi0;s0:i0;i0;i0;i14;s23:ByteLanguageModelConfigi1;s5:batchi2;i0;i2;i1;s6:lengthi2;i0;i4;i1;t3445;i2;i0;i8;i1;t3455;i2;i0;i2;i1;s4:n_kvi2;i0;i1;i1;t3465;i2;i0;i4;i1;t3476;i2;i0;i8;i1;t3492;i2;i0;i1;i1;t3503;i2;i0;i8;.i12;t3517;i13;s0:i7;s2:lri8;i1;x3fc0000000000000i7;t3670;i8;i0;i5;i15;s6:configi0;i1;i0;i0;i22;s10:train_stepi7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i7;s1:yi2;i2;i2;i4;i1;i1;t3602;i10;i1;.i22;s11:next_tokensi7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i8;i1;.i23;i1;i44;s4:lossi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:tokensi45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;i52;i0;i52;i1;."
+comptime _R60: StaticString = "i1959888824;s34:property.language-model-train-stepi0;s0:i0;i0;i0;i14;s19:LanguageModelConfigi1;s5:batchi2;i0;i2;i1;s6:lengthi2;i0;i4;i1;t3445;i2;i0;i8;i1;t3455;i2;i0;i2;i1;s4:n_kvi2;i0;i1;i1;t3465;i2;i0;i4;i1;t3476;i2;i0;i8;i1;t3492;i2;i0;i1;i1;t3503;i2;i0;i8;.i12;t3517;i13;s0:i7;s2:lri8;i1;x3fc0000000000000i15;s6:configi0;i1;i0;i0;i22;s10:train_stepi7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i7;s1:yi2;i2;i2;i4;i1;i1;t3602;i10;i1;.i22;s7:predicti7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i8;i1;.i23;i1;i44;s4:lossi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i1;."
+comptime _R61: StaticString = "i1959888824;s36:property.language-model-ignore-indexi0;s0:i0;i0;i0;i14;s19:LanguageModelConfigi1;s5:batchi2;i0;i2;i1;s6:lengthi2;i0;i4;i1;t3445;i2;i0;i8;i1;t3455;i2;i0;i2;i1;s4:n_kvi2;i0;i1;i1;t3465;i2;i0;i4;i1;t3476;i2;i0;i8;i1;t3492;i2;i0;i1;i1;t3503;i2;i0;i8;.i12;t3517;i13;s0:i7;s2:lri8;i1;x3fc0000000000000i7;t3670;i8;i0;i5;i15;s6:configi0;i1;i0;i0;i22;s10:train_stepi7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i7;s1:yi2;i2;i2;i4;i1;i1;t3602;i10;i1;.i22;s11:next_tokensi7;s1:Xi2;i2;i2;i4;i1;i1;t3534;i8;i1;.i23;i1;i44;s4:lossi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:tokensi45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;i52;i0;i52;i1;."
 comptime _R62: StaticString = "i1959888824;s35:identity.sequence-moe-backward.top2i0;s0:i0;i0;i0;i12;t2832;i13;s0:i7;t392;i8;i0;i3;i7;t407;i8;i0;i4;i7;t428;i8;i0;i4;i7;s5:top_ki8;i0;i2;i7;t72;i8;i0;i1;i22;s8:backwardi7;s1:xi0;i2;i4;i3;i1;i1;t114;i7;s2:dyi0;i2;i4;i3;i1;i1;t3686;i8;i1;.i23;i0;i44;s2:dxi45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s2:dxi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i0;."
 comptime _R63: StaticString = "i1959888824;s35:identity.sequence-moe-backward.top3i0;s0:i0;i0;i0;i12;t2832;i13;s0:i7;t392;i8;i0;i3;i7;t407;i8;i0;i4;i7;t428;i8;i0;i5;i7;s5:top_ki8;i0;i3;i7;t3786;i8;i2;i0;i7;t72;i8;i0;i2;i22;s8:backwardi7;s1:xi0;i2;i4;i3;i1;i1;t114;i7;s2:dyi0;i2;i4;i3;i1;i1;t3686;i8;i1;.i23;i0;i44;s2:dxi45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s2:dxi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i0;."
 comptime _R64: StaticString = "i1959888824;s29:identity.public-cnn-layer-fiti0;s0:i0;i0;i0;i12;t2971;i13;s0:i7;t56;i8;i0;i3;i7;t2568;i8;i1;x3fd0000000000000i22;s4:eval.i22;s3:fiti7;s1:Xi-7;i2;i6;i3;i1;i0;h0:.i22;s9:transformi7;s1:Xi-7;i2;i6;i3;i1;i0;h0:i8;i1;.i23;i2;i44;s6:resulti45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i2;i51;i-1;i51;i-1;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i2;i52;i2;."

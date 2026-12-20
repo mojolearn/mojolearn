@@ -146,27 +146,6 @@ comptime FN_CAUSAL_PERFECT_QINI_CURVE = "causal.perfect_qini_curve"
 comptime FN_CAUSAL_UPLIFT_AUC_SCORE = "causal.uplift_auc_score"
 #: The area under the Qini curve, normalized by the perfect Qini curve's.
 comptime FN_CAUSAL_QINI_AUC_SCORE = "causal.qini_auc_score"
-#: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-comptime FN_COMPUTE_PROPENSITY_SCORE = "compute_propensity_score"
-#: compute_propensity_score's p_model is a state handle: FunctionOutputs.take_handle("p_model", FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY), unless FunctionOutputs.handle("p_model") is the estimator you gave as FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM.
-comptime FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY = 54
-comptime FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM = "p_model"
-#: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-comptime FN_TRIM_PROPENSITY = "trim_propensity"
-#: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
-comptime FN_OVERLAP_DIAGNOSTICS = "overlap_diagnostics"
-#: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
-comptime FN_UPLIFT_CURVE = "uplift_curve"
-#: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
-comptime FN_QINI_CURVE = "qini_curve"
-#: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
-comptime FN_PERFECT_UPLIFT_CURVE = "perfect_uplift_curve"
-#: The Qini curve of the perfect ranking.
-comptime FN_PERFECT_QINI_CURVE = "perfect_qini_curve"
-#: The area under the uplift curve, normalized by the perfect curve's.
-comptime FN_UPLIFT_AUC_SCORE = "uplift_auc_score"
-#: The area under the Qini curve, normalized by the perfect Qini curve's.
-comptime FN_QINI_AUC_SCORE = "qini_auc_score"
 #: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 comptime FN_CHECK = "check"
 #: Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
@@ -230,12 +209,8 @@ comptime FN_COVARIANCE_OAS = "covariance.oas"
 comptime FN_COVARIANCE_LOG_LIKELIHOOD = "covariance.log_likelihood"
 #: Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
 comptime FN_CROSS_VENDOR_ORDERED_FOLD = "cross_vendor.ordered_fold"
-#: Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
-comptime FN_CROSS_VENDOR_FOLD_PAIR = "cross_vendor.fold_pair"
-#: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
+#: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 comptime FN_CROSS_VENDOR_STATE_HASH = "cross_vendor.state_hash"
-#: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
-comptime FN_CROSS_VENDOR_TRAINER_STATE_HASH = "cross_vendor.trainer_state_hash"
 #: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 comptime FN_LU_FACTOR = "lu_factor"
 #: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
@@ -342,8 +317,6 @@ comptime FN_IMAGE_SPLINE_FILTER1D = "image.spline_filter1d"
 comptime FN_IMAGE_RESAMPLE_TO_SPACING = "image.resample_to_spacing"
 #: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 comptime FN_LINALG_MATMUL = "linalg.matmul"
-#: The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
-comptime FN_LINALG_NUMERIC_MODE = "linalg.numeric_mode"
 #: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
 comptime FN_LINALG_PROFILE = "linalg.profile"
 #: Refuse (RuntimeError) unless this library is the identical build.
@@ -391,11 +364,7 @@ comptime FN_LINALG_FAST_TO_BF16 = "linalg_fast.to_bf16"
 comptime FN_LINALG_FAST_FROM_BF16 = "linalg_fast.from_bf16"
 #: Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
 comptime FN_LINALG_FAST_MATMUL_BF16 = "linalg_fast.matmul_bf16"
-#: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
-comptime FN_MATMUL = "matmul"
 #: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
-comptime FN_SMALLBYTELANGUAGEMODELTRAINER_PARAMETER_REGISTRY = "SmallByteLanguageModelTrainer.parameter_registry"
-#: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
 comptime FN_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY = "LanguageModelTrainer.parameter_registry"
 #: Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
 comptime FN_LM_CORPUS_PREPARE = "lm_corpus.prepare"
@@ -428,9 +397,6 @@ comptime FN_LOWBIT_PACK = "lowbit.pack"
 #: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
 comptime FN_LOWBIT_UNPACK = "lowbit.unpack"
 #: lowbit.unpack's weights is Python's list of arrays: FunctionOutputs.list("weights").
-#: lowbit.unpack under its other name (the same function).
-comptime FN_LOWBIT_MATERIALIZE = "lowbit.materialize"
-#: lowbit.materialize's weights is Python's list of arrays: FunctionOutputs.list("weights").
 #: The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
 comptime FN_LOWBIT_FORMAT_OF = "lowbit.format_of"
 #: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
@@ -811,10 +777,6 @@ comptime FN_TRAINING_MLP_INFERENCE_SESSIONS = "training.mlp_inference_sessions"
 comptime FN_TRAINING_RESIDUAL_DROPOUT = "training.residual_dropout"
 #: (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
 comptime FN_TRAINING_RESIDUAL_DROPOUT_BACKWARD = "training.residual_dropout_backward"
-#: The numeric mode the training functions of this library run in ('identical' or 'fast').
-comptime FN_TRAINING_NUMERIC_MODE_USED = "training.numeric_mode_used"
-#: The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
-comptime FN_TRAINING_VENDOR_USED = "training.vendor_used"
 #: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
 comptime FN_CLIP_GRAD_NORM_ = "clip_grad_norm_"
 #: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
@@ -941,10 +903,6 @@ comptime FN_PHARMACOMETRICS_SIMULATE = "pharmacometrics.simulate"
 comptime FN_PHARMACOMETRICS_VPC = "pharmacometrics.vpc"
 #: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
 comptime FN_PHARMACOMETRICS_NPDE = "pharmacometrics.npde"
-#: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
-comptime FN_PHARMACOMETRICS_EXPM = "pharmacometrics.expm"
-#: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-comptime FN_PHARMACOMETRICS_EXPM_MULTIPLY = "pharmacometrics.expm_multiply"
 #: Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
 comptime FN_PHARMACOMETRICS_READ_NMTRAN = "pharmacometrics.read_nmtran"
 #: Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
@@ -1279,4 +1237,4 @@ comptime CROSS_VENDOR_PROTOCOL: StaticString = "mojolearn.cross-vendor.v1"
 #: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 comptime CROSS_VENDOR_PROTOCOL_V2: StaticString = "mojolearn.cross-vendor.v2"
 #: Every function output that is a state handle (the manifest's "handle_family"), one "<path> <output>" per line: a new object each call, so two equal calls answer two different handles.
-comptime FN_STATE_HANDLE_OUTPUTS: StaticString = "causal.compute_propensity_score p_model\ncompute_propensity_score p_model\nlm_corpus.prepare corpus\nlm_corpus.require_vocabulary tokenizer\nlm_corpus.tokenizer_for tokenizer\nmodel_selection.check_cv cv\nmodel_selection.get_scorer scorer"
+comptime FN_STATE_HANDLE_OUTPUTS: StaticString = "causal.compute_propensity_score p_model\nlm_corpus.prepare corpus\nlm_corpus.require_vocabulary tokenizer\nlm_corpus.tokenizer_for tokenizer\nmodel_selection.check_cv cv\nmodel_selection.get_scorer scorer"

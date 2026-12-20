@@ -290,10 +290,9 @@ typed_check(last_record(), {{'function cross_vendor.ordered_fold', {}}, {'array 
 end
 
 function t_typed_function_41()
-% cross_vendor.trainer_state_hash
-state = mojolearn.KMeans();
-mojolearn.cross_vendor.trainer_state_hash(state);
-typed_check(last_record(), {{'function cross_vendor.trainer_state_hash', {}}, {'value trainer', {'kind=ESTIMATOR'}}});
+% cross_vendor.state_hash
+mojolearn.cross_vendor.state_hash();
+typed_check(last_record(), {{'function cross_vendor.state_hash', {}}});
 end
 
 function t_typed_function_42()
@@ -399,39 +398,39 @@ typed_check(last_record(), {{'function image.spline_filter', {}}, {'array input'
 end
 
 function t_typed_function_59()
-% linalg.numeric_mode
-mojolearn.linalg.numeric_mode();
-typed_check(last_record(), {{'function linalg.numeric_mode', {}}});
-end
-
-function t_typed_function_60()
 % linalg.profile
 mojolearn.linalg.profile();
 typed_check(last_record(), {{'function linalg.profile', {}}});
 end
 
-function t_typed_function_61()
+function t_typed_function_60()
 % linalg.dequantize_int15
 mojolearn.linalg.dequantize_int15(typed_array(2, 0), typed_array(2, 10), typed_array(1, 20));
 typed_check(last_record(), {{'function linalg.dequantize_int15', {}}, {'array hi', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array lo', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array exponents', {'sum=66'}}});
 end
 
-function t_typed_function_62()
+function t_typed_function_61()
 % linalg.svd
 mojolearn.linalg.svd(typed_array(2, 0), false);
 typed_check(last_record(), {{'function linalg.svd', {}}, {'array a', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value full_matrices', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_63()
+function t_typed_function_62()
 % linalg.expm_multiply
 mojolearn.linalg.expm_multiply(typed_array(1, 0), typed_array(1, 10), 0.5, 'u', typed_array(1, 20), 'num', int64(2), 'endpoint', true);
 typed_check(last_record(), {{'function linalg.expm_multiply', {}}, {'array A', {'sum=6'}}, {'array B', {'sum=36'}}, {'array u', {'sum=66'}}, {'value start', {'kind=FLOAT', 'number=0.5'}}, {'value num', {'kind=INT', 'integer=2'}}, {'value endpoint', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_64()
+function t_typed_function_63()
 % models.tokenizer.pretokenize
 mojolearn.models.tokenizer.pretokenize(typed_array(1, 0), 'pattern', 'gpt2');
 typed_check(last_record(), {{'function models.tokenizer.pretokenize', {}}, {'array data', {'sum=6'}}, {'value pattern', {'kind=TEXT', 'text=gpt2'}}});
+end
+
+function t_typed_function_64()
+% lowbit.pack_one
+mojolearn.lowbit.pack_one(typed_array(1, 0), 'fmt', 'float32', 'name', 'a');
+typed_check(last_record(), {{'function lowbit.pack_one', {}}, {'array value', {'sum=6'}}, {'value fmt', {'kind=TEXT', 'text=float32'}}, {'value name', {'kind=TEXT', 'text=a'}}});
 end
 
 function t_typed_construction_1()

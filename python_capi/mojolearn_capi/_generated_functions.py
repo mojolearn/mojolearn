@@ -5,8 +5,6 @@
 # placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
-# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-#   LanguageModelTrainer.parameter_registry: Python: LanguageModelTrainer is the class SmallByteLanguageModelTrainer itself; this is its parameter_registry
 """The public functions of mojolearn (generated from the Mojolearn core's function schema)."""
 
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401
@@ -1410,7 +1408,7 @@ _F_causal_compute_propensity_score = _Function('causal.compute_propensity_score'
 _FD_F_causal_compute_propensity_score = (None, False, (0.001, 0.999), None)
 
 
-def causal__compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_causal_compute_propensity_score[1], clip_bounds=_FD_F_causal_compute_propensity_score[2], device=_FD_F_causal_compute_propensity_score[3]):
+def compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_causal_compute_propensity_score[1], clip_bounds=_FD_F_causal_compute_propensity_score[2], device=_FD_F_causal_compute_propensity_score[3]):
     """Propensity scores from a logistic regression of the treatment on the covariates (causalml's
     compute_propensity_score).
 
@@ -1436,14 +1434,11 @@ def causal__compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_
     """
     return _function_call(_F_causal_compute_propensity_score, (('X', X), ('treatment', treatment), ('X_pred', X_pred), ('treatment_pred', treatment_pred)), (('p_model', p_model, _FD_F_causal_compute_propensity_score[0]), ('calibrate_p', calibrate_p, _FD_F_causal_compute_propensity_score[1]), ('clip_bounds', clip_bounds, _FD_F_causal_compute_propensity_score[2]), ('device', device, _FD_F_causal_compute_propensity_score[3])))
 
-
-causal__compute_propensity_score.__name__ = causal__compute_propensity_score.__qualname__ = 'compute_propensity_score'
-
 _F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, nested_outputs=('band',))
 _FD_F_causal_trim_propensity = ('crump', [0.1, 0.9], None)
 
 
-def causal__trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0], bounds=_FD_F_causal_trim_propensity[1], device=_FD_F_causal_trim_propensity[2]):
+def trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0], bounds=_FD_F_causal_trim_propensity[1], device=_FD_F_causal_trim_propensity[2]):
     """Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed
     bounds).
 
@@ -1464,14 +1459,11 @@ def causal__trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0
     """
     return _function_call(_F_causal_trim_propensity, (('propensity', propensity),), (('method', method, _FD_F_causal_trim_propensity[0]), ('bounds', bounds, _FD_F_causal_trim_propensity[1]), ('device', device, _FD_F_causal_trim_propensity[2])))
 
-
-causal__trim_propensity.__name__ = causal__trim_propensity.__qualname__ = 'trim_propensity'
-
 _F_causal_overlap_diagnostics = _Function('causal.overlap_diagnostics', {}, result_object=True, result_class=('OverlapResult', None, ()))
 _FD_F_causal_overlap_diagnostics = (None,)
 
 
-def causal__overlap_diagnostics(X, treatment, propensity, *, device=_FD_F_causal_overlap_diagnostics[0]):
+def overlap_diagnostics(X, treatment, propensity, *, device=_FD_F_causal_overlap_diagnostics[0]):
     """Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 
     Parameters
@@ -1488,14 +1480,11 @@ def causal__overlap_diagnostics(X, treatment, propensity, *, device=_FD_F_causal
     """
     return _function_call(_F_causal_overlap_diagnostics, (('X', X), ('treatment', treatment), ('propensity', propensity)), (('device', device, _FD_F_causal_overlap_diagnostics[0]),))
 
-
-causal__overlap_diagnostics.__name__ = causal__overlap_diagnostics.__qualname__ = 'overlap_diagnostics'
-
 _F_causal_uplift_curve = _Function('causal.uplift_curve', {})
 _FD_F_causal_uplift_curve = (None,)
 
 
-def causal__uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_curve[0]):
+def uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_curve[0]):
     """The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
 
     Parameters
@@ -1512,14 +1501,11 @@ def causal__uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplif
     """
     return _function_call(_F_causal_uplift_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_uplift_curve[0]),))
 
-
-causal__uplift_curve.__name__ = causal__uplift_curve.__qualname__ = 'uplift_curve'
-
 _F_causal_qini_curve = _Function('causal.qini_curve', {})
 _FD_F_causal_qini_curve = (None,)
 
 
-def causal__qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_curve[0]):
+def qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_curve[0]):
     """The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
 
     Parameters
@@ -1536,14 +1522,11 @@ def causal__qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_cu
     """
     return _function_call(_F_causal_qini_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_qini_curve[0]),))
 
-
-causal__qini_curve.__name__ = causal__qini_curve.__qualname__ = 'qini_curve'
-
 _F_causal_perfect_uplift_curve = _Function('causal.perfect_uplift_curve', {})
 _FD_F_causal_perfect_uplift_curve = (None,)
 
 
-def causal__perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfect_uplift_curve[0]):
+def perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfect_uplift_curve[0]):
     """The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
 
     Parameters
@@ -1559,14 +1542,11 @@ def causal__perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfe
     """
     return _function_call(_F_causal_perfect_uplift_curve, (('y_true', y_true), ('treatment', treatment)), (('device', device, _FD_F_causal_perfect_uplift_curve[0]),))
 
-
-causal__perfect_uplift_curve.__name__ = causal__perfect_uplift_curve.__qualname__ = 'perfect_uplift_curve'
-
 _F_causal_perfect_qini_curve = _Function('causal.perfect_qini_curve', {})
 _FD_F_causal_perfect_qini_curve = (True, None)
 
 
-def causal__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_perfect_qini_curve[0], *, device=_FD_F_causal_perfect_qini_curve[1]):
+def perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_perfect_qini_curve[0], *, device=_FD_F_causal_perfect_qini_curve[1]):
     """The Qini curve of the perfect ranking.
 
     Parameters
@@ -1584,14 +1564,11 @@ def causal__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_p
     """
     return _function_call(_F_causal_perfect_qini_curve, (('y_true', y_true), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_causal_perfect_qini_curve[0]), ('device', device, _FD_F_causal_perfect_qini_curve[1])))
 
-
-causal__perfect_qini_curve.__name__ = causal__perfect_qini_curve.__qualname__ = 'perfect_qini_curve'
-
 _F_causal_uplift_auc_score = _Function('causal.uplift_auc_score', {})
 _FD_F_causal_uplift_auc_score = (None,)
 
 
-def causal__uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_auc_score[0]):
+def uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_auc_score[0]):
     """The area under the uplift curve, normalized by the perfect curve's.
 
     Parameters
@@ -1608,14 +1585,11 @@ def causal__uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_u
     """
     return _function_call(_F_causal_uplift_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_uplift_auc_score[0]),))
 
-
-causal__uplift_auc_score.__name__ = causal__uplift_auc_score.__qualname__ = 'uplift_auc_score'
-
 _F_causal_qini_auc_score = _Function('causal.qini_auc_score', {})
 _FD_F_causal_qini_auc_score = (True, None)
 
 
-def causal__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_causal_qini_auc_score[0], *, device=_FD_F_causal_qini_auc_score[1]):
+def qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_causal_qini_auc_score[0], *, device=_FD_F_causal_qini_auc_score[1]):
     """The area under the Qini curve, normalized by the perfect Qini curve's.
 
     Parameters
@@ -1633,240 +1607,6 @@ def causal__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_caus
     its output
     """
     return _function_call(_F_causal_qini_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_causal_qini_auc_score[0]), ('device', device, _FD_F_causal_qini_auc_score[1])))
-
-
-causal__qini_auc_score.__name__ = causal__qini_auc_score.__qualname__ = 'qini_auc_score'
-
-_F_compute_propensity_score = _Function('compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True, forms={'p_model': {'given_param': 'p_model', 'handle_family': 54}})
-_FD_F_compute_propensity_score = (None, False, (0.001, 0.999), None)
-
-
-def _top__compute_propensity_score(X, treatment, p_model=_FD_F_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_compute_propensity_score[1], clip_bounds=_FD_F_compute_propensity_score[2], device=_FD_F_compute_propensity_score[3]):
-    """Propensity scores from a logistic regression of the treatment on the covariates (causalml's
-    compute_propensity_score).
-
-    Parameters
-    ----------
-    X : array (F32)
-    treatment : array (F64)
-    X_pred : array (F32), optional
-    treatment_pred : array (F32/F64/I32/I64), optional
-    p_model : estimator or None, default=None
-        The model to fit (a LogisticRegressionPropensityModel); None uses
-        LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
-    calibrate_p : bool, default=False
-        Must be False: True (an isotonic calibration) is refused.
-    clip_bounds : tuple or list or array, default=[0.001, 0.999]
-        Bounds of the default model's scores, 0 < lower <= upper < 1.
-    device : str or None, default=None
-        Where the model is fitted and scored: None uses this library's column.
-
-    Returns
-    -------
-    one result object with the attributes p, coef_, intercept_, n_iter_, n_features_in_, p_model
-    """
-    return _function_call(_F_compute_propensity_score, (('X', X), ('treatment', treatment), ('X_pred', X_pred), ('treatment_pred', treatment_pred)), (('p_model', p_model, _FD_F_compute_propensity_score[0]), ('calibrate_p', calibrate_p, _FD_F_compute_propensity_score[1]), ('clip_bounds', clip_bounds, _FD_F_compute_propensity_score[2]), ('device', device, _FD_F_compute_propensity_score[3])))
-
-
-_top__compute_propensity_score.__name__ = _top__compute_propensity_score.__qualname__ = 'compute_propensity_score'
-
-_F_trim_propensity = _Function('trim_propensity', {'bounds': 'tuple|list|array|str|None'}, nested_outputs=('band',))
-_FD_F_trim_propensity = ('crump', [0.1, 0.9], None)
-
-
-def _top__trim_propensity(propensity, *, method=_FD_F_trim_propensity[0], bounds=_FD_F_trim_propensity[1], device=_FD_F_trim_propensity[2]):
-    """Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed
-    bounds).
-
-    Parameters
-    ----------
-    propensity : array (F64)
-    method : str, default='crump'
-        'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
-    bounds : tuple or list or array or str or None, default=[0.1, 0.9]
-        method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read
-        only with method='bounds').
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (keep, band); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_trim_propensity, (('propensity', propensity),), (('method', method, _FD_F_trim_propensity[0]), ('bounds', bounds, _FD_F_trim_propensity[1]), ('device', device, _FD_F_trim_propensity[2])))
-
-
-_top__trim_propensity.__name__ = _top__trim_propensity.__qualname__ = 'trim_propensity'
-
-_F_overlap_diagnostics = _Function('overlap_diagnostics', {}, result_object=True, result_class=('OverlapResult', None, ()))
-_FD_F_overlap_diagnostics = (None,)
-
-
-def _top__overlap_diagnostics(X, treatment, propensity, *, device=_FD_F_overlap_diagnostics[0]):
-    """Overlap and balance diagnostics of a propensity score, as an OverlapResult.
-
-    Parameters
-    ----------
-    X : array (F32), optional
-    treatment : array (F64)
-    propensity : array (F64)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    one result object with the attributes propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted
-    """
-    return _function_call(_F_overlap_diagnostics, (('X', X), ('treatment', treatment), ('propensity', propensity)), (('device', device, _FD_F_overlap_diagnostics[0]),))
-
-
-_top__overlap_diagnostics.__name__ = _top__overlap_diagnostics.__qualname__ = 'overlap_diagnostics'
-
-_F_uplift_curve = _Function('uplift_curve', {})
-_FD_F_uplift_curve = (None,)
-
-
-def _top__uplift_curve(y_true, uplift, treatment, *, device=_FD_F_uplift_curve[0]):
-    """The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
-
-    Parameters
-    ----------
-    y_true : array (F64)
-    uplift : array (F64)
-    treatment : array (F64)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_uplift_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_uplift_curve[0]),))
-
-
-_top__uplift_curve.__name__ = _top__uplift_curve.__qualname__ = 'uplift_curve'
-
-_F_qini_curve = _Function('qini_curve', {})
-_FD_F_qini_curve = (None,)
-
-
-def _top__qini_curve(y_true, uplift, treatment, *, device=_FD_F_qini_curve[0]):
-    """The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
-
-    Parameters
-    ----------
-    y_true : array (F64)
-    uplift : array (F64)
-    treatment : array (F64)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_qini_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_qini_curve[0]),))
-
-
-_top__qini_curve.__name__ = _top__qini_curve.__qualname__ = 'qini_curve'
-
-_F_perfect_uplift_curve = _Function('perfect_uplift_curve', {})
-_FD_F_perfect_uplift_curve = (None,)
-
-
-def _top__perfect_uplift_curve(y_true, treatment, *, device=_FD_F_perfect_uplift_curve[0]):
-    """The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
-
-    Parameters
-    ----------
-    y_true : array (F64)
-    treatment : array (F64)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_perfect_uplift_curve, (('y_true', y_true), ('treatment', treatment)), (('device', device, _FD_F_perfect_uplift_curve[0]),))
-
-
-_top__perfect_uplift_curve.__name__ = _top__perfect_uplift_curve.__qualname__ = 'perfect_uplift_curve'
-
-_F_perfect_qini_curve = _Function('perfect_qini_curve', {})
-_FD_F_perfect_qini_curve = (True, None)
-
-
-def _top__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_perfect_qini_curve[0], *, device=_FD_F_perfect_qini_curve[1]):
-    """The Qini curve of the perfect ranking.
-
-    Parameters
-    ----------
-    y_true : array (F64)
-    treatment : array (F64)
-    negative_effect : bool, default=True
-        Whether the perfect ranking allows negative effects (any truthy value counts as True).
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_perfect_qini_curve, (('y_true', y_true), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_perfect_qini_curve[0]), ('device', device, _FD_F_perfect_qini_curve[1])))
-
-
-_top__perfect_qini_curve.__name__ = _top__perfect_qini_curve.__qualname__ = 'perfect_qini_curve'
-
-_F_uplift_auc_score = _Function('uplift_auc_score', {})
-_FD_F_uplift_auc_score = (None,)
-
-
-def _top__uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_uplift_auc_score[0]):
-    """The area under the uplift curve, normalized by the perfect curve's.
-
-    Parameters
-    ----------
-    y_true : array (F64)
-    uplift : array (F64)
-    treatment : array (F64)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_uplift_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_uplift_auc_score[0]),))
-
-
-_top__uplift_auc_score.__name__ = _top__uplift_auc_score.__qualname__ = 'uplift_auc_score'
-
-_F_qini_auc_score = _Function('qini_auc_score', {})
-_FD_F_qini_auc_score = (True, None)
-
-
-def _top__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_qini_auc_score[0], *, device=_FD_F_qini_auc_score[1]):
-    """The area under the Qini curve, normalized by the perfect Qini curve's.
-
-    Parameters
-    ----------
-    y_true : array (F64)
-    uplift : array (F64)
-    treatment : array (F64)
-    negative_effect : bool, default=True
-        Whether the perfect Qini ranking allows negative effects (Python's truthiness).
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_qini_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_qini_auc_score[0]), ('device', device, _FD_F_qini_auc_score[1])))
-
-
-_top__qini_auc_score.__name__ = _top__qini_auc_score.__qualname__ = 'qini_auc_score'
 
 _F_check = _Function('check', {}, json_outputs=('value',), lists={'fit': 'list'})
 _FD_F_check = (None, False, None, None, None)
@@ -2598,61 +2338,27 @@ def ordered_fold(gradients=None, *, prefix=None, device=_FD_F_cross_vendor_order
     """
     return _function_call(_F_cross_vendor_ordered_fold, (('gradients', gradients), ('prefix', prefix)), (('device', device, _FD_F_cross_vendor_ordered_fold[0]),))
 
-_F_cross_vendor_fold_pair = _Function('cross_vendor.fold_pair', {})
-_FD_F_cross_vendor_fold_pair = (None,)
-
-
-def fold_pair(total, shard, *, device=_FD_F_cross_vendor_fold_pair[0]):
-    """Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
-
-    Parameters
-    ----------
-    total : array (F32)
-    shard : array (F32)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column; every column returns the same bits.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_cross_vendor_fold_pair, (('total', total), ('shard', shard)), (('device', device, _FD_F_cross_vendor_fold_pair[0]),))
-
 _F_cross_vendor_state_hash = _Function('cross_vendor.state_hash', {}, lists={'state': 'named'})
+_FD_F_cross_vendor_state_hash = (None,)
 
 
-def state_hash(state):
+def state_hash(state=None, *, trainer=_FD_F_cross_vendor_state_hash[0]):
     """SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the
-    cross-vendor workers compare.
+    cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a
+    ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 
     Parameters
     ----------
-    state : dict of arrays (F32/F64/I32/I64/U8)
+    state : dict of arrays (F32/F64/I32/I64/U8), optional
+    trainer : estimator or None, default=None
+        The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet);
+        give state or trainer, not both.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_cross_vendor_state_hash, (('state', state),), ())
-
-_F_cross_vendor_trainer_state_hash = _Function('cross_vendor.trainer_state_hash', {})
-
-
-def trainer_state_hash(trainer):
-    """SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters,
-    m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that
-    state.
-
-    Parameters
-    ----------
-    trainer : estimator
-        The trainer whose state is hashed (its session opens if it has not yet).
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_cross_vendor_trainer_state_hash, (), (('trainer', trainer, _REQUIRED),))
+    return _function_call(_F_cross_vendor_state_hash, (('state', state),), (('trainer', trainer, _FD_F_cross_vendor_state_hash[0]),))
 
 _F_lu_factor = _Function('lu_factor', {}, omits=('a',), fn_forms={'python_kept': {'name': 'LUPair', 'tuple': ['lu', 'piv']}})
 _FD_F_lu_factor = (None, None)
@@ -4198,7 +3904,7 @@ _F_linalg_matmul = _Function('linalg.matmul', {'out': 'array|None'})
 _FD_F_linalg_matmul = (False, False, None, True, None)
 
 
-def linalg__matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg_matmul[1], out=_FD_F_linalg_matmul[2], identical=_FD_F_linalg_matmul[3], device=_FD_F_linalg_matmul[4]):
+def matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg_matmul[1], out=_FD_F_linalg_matmul[2], identical=_FD_F_linalg_matmul[3], device=_FD_F_linalg_matmul[4]):
     """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
     the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a
     float64 product.
@@ -4223,27 +3929,6 @@ def linalg__matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_
     its output
     """
     return _function_call(_F_linalg_matmul, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_matmul[0]), ('transpose_b', transpose_b, _FD_F_linalg_matmul[1]), ('identical', identical, _FD_F_linalg_matmul[3]), ('device', device, _FD_F_linalg_matmul[4])), (('product', out),))
-
-
-linalg__matmul.__name__ = linalg__matmul.__qualname__ = 'matmul'
-
-_F_linalg_numeric_mode = _Function('linalg.numeric_mode', {})
-
-
-def linalg__numeric_mode():
-    """The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
-
-    Parameters
-    ----------
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_linalg_numeric_mode, (), ())
-
-
-linalg__numeric_mode.__name__ = linalg__numeric_mode.__qualname__ = 'numeric_mode'
 
 _F_linalg_profile = _Function('linalg.profile', {}, result_object=True, omits=('certification_source', 'identity_required', 'qualification', 'experiment_source'))
 
@@ -4570,7 +4255,7 @@ _F_linalg_expm = _Function('linalg.expm', {})
 _FD_F_linalg_expm = (None, None)
 
 
-def linalg__expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_expm[1]):
+def expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_expm[1]):
     """Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of
     matrices up to 17 x 17.
 
@@ -4588,14 +4273,11 @@ def linalg__expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_ex
     """
     return _function_call(_F_linalg_expm, (('A', A),), (('numeric_mode', numeric_mode, _FD_F_linalg_expm[0]), ('device', device, _FD_F_linalg_expm[1])))
 
-
-linalg__expm.__name__ = linalg__expm.__qualname__ = 'expm'
-
 _F_linalg_expm_multiply = _Function('linalg.expm_multiply', {'t': 'float|array|None'})
 _FD_F_linalg_expm_multiply = (None, None, None, None, None, None, None, None)
 
 
-def linalg__expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_expm_multiply[1], num=_FD_F_linalg_expm_multiply[2], endpoint=_FD_F_linalg_expm_multiply[3], traceA=_FD_F_linalg_expm_multiply[4], *, t=_FD_F_linalg_expm_multiply[5], u=None, numeric_mode=_FD_F_linalg_expm_multiply[6], device=_FD_F_linalg_expm_multiply[7]):
+def expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_expm_multiply[1], num=_FD_F_linalg_expm_multiply[2], endpoint=_FD_F_linalg_expm_multiply[3], traceA=_FD_F_linalg_expm_multiply[4], *, t=_FD_F_linalg_expm_multiply[5], u=None, numeric_mode=_FD_F_linalg_expm_multiply[6], device=_FD_F_linalg_expm_multiply[7]):
     """The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one
     time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 
@@ -4626,9 +4308,6 @@ def linalg__expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_
     its output
     """
     return _function_call(_F_linalg_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_linalg_expm_multiply[0]), ('stop', stop, _FD_F_linalg_expm_multiply[1]), ('num', num, _FD_F_linalg_expm_multiply[2]), ('endpoint', endpoint, _FD_F_linalg_expm_multiply[3]), ('traceA', traceA, _FD_F_linalg_expm_multiply[4]), ('t', t, _FD_F_linalg_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_linalg_expm_multiply[6]), ('device', device, _FD_F_linalg_expm_multiply[7])))
-
-
-linalg__expm_multiply.__name__ = linalg__expm_multiply.__qualname__ = 'expm_multiply'
 
 _F_linalg_fast_has_bf16 = _Function('linalg_fast.has_bf16', {})
 
@@ -4711,59 +4390,27 @@ def linalg_fast__matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_fast_matmul_bf16[
 
 linalg_fast__matmul_bf16.__name__ = linalg_fast__matmul_bf16.__qualname__ = 'matmul_bf16'
 
-_F_matmul = _Function('matmul', {'out': 'array|None'})
-_FD_F_matmul = (False, False, None, True, None)
+_F_LanguageModelTrainer_parameter_registry = _Function('LanguageModelTrainer.parameter_registry', {}, json_outputs=('registry',))
+_FD_F_LanguageModelTrainer_parameter_registry = (None,)
 
 
-def _top__matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[1], out=_FD_F_matmul[2], identical=_FD_F_matmul[3], device=_FD_F_matmul[4]):
-    """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
-    the identical build is required.
-
-    Parameters
-    ----------
-    a : array (F32/I32/I64/BF16/I8)
-    b : array (F32/I32/I64/BF16/I8)
-    transpose_a : bool, default=False
-        The stored a is the transpose of the left operand (OP_TN).
-    transpose_b : bool, default=False
-        The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
-    out : array or None, default=None
-        The destination buffer the product is written into.
-    identical : bool, default=True
-        Require the identical build (refused in another); False uses this library's build with no identity claim.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_matmul, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_matmul[0]), ('transpose_b', transpose_b, _FD_F_matmul[1]), ('identical', identical, _FD_F_matmul[3]), ('device', device, _FD_F_matmul[4])), (('product', out),))
-
-
-_top__matmul.__name__ = _top__matmul.__qualname__ = 'matmul'
-
-_F_SmallByteLanguageModelTrainer_parameter_registry = _Function('SmallByteLanguageModelTrainer.parameter_registry', {}, json_outputs=('registry',))
-_FD_F_SmallByteLanguageModelTrainer_parameter_registry = (None,)
-
-
-def SmallByteLanguageModelTrainer__parameter_registry(shape=_FD_F_SmallByteLanguageModelTrainer_parameter_registry[0]):
+def LanguageModelTrainer__parameter_registry(shape=_FD_F_LanguageModelTrainer_parameter_registry[0]):
     """Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter
     vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
 
     Parameters
     ----------
     shape : estimator or None, default=None
-        Model dimensions (a ByteLanguageModelConfig); None uses the defaults.
+        Model dimensions (a LanguageModelConfig); None uses the defaults.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_SmallByteLanguageModelTrainer_parameter_registry, (), (('shape', shape, _FD_F_SmallByteLanguageModelTrainer_parameter_registry[0]),))
+    return _function_call(_F_LanguageModelTrainer_parameter_registry, (), (('shape', shape, _FD_F_LanguageModelTrainer_parameter_registry[0]),))
 
 
-SmallByteLanguageModelTrainer__parameter_registry.__name__ = SmallByteLanguageModelTrainer__parameter_registry.__qualname__ = 'SmallByteLanguageModelTrainer.parameter_registry'
+LanguageModelTrainer__parameter_registry.__name__ = LanguageModelTrainer__parameter_registry.__qualname__ = 'LanguageModelTrainer.parameter_registry'
 
 _F_lm_corpus_prepare = _Function('lm_corpus.prepare', {}, result_object=True, forms={'corpus': {'handle_family': 70}})
 _FD_F_lm_corpus_prepare = (None, None, 50256, 2, 10000000, (1 << 20), 16, None, None)
@@ -4989,27 +4636,6 @@ def unpack(weights=None, what=_FD_F_lowbit_unpack[0], *, device=_FD_F_lowbit_unp
     one result object with the attributes weights, format
     """
     return _function_call(_F_lowbit_unpack, (('weights', weights),), (('what', what, _FD_F_lowbit_unpack[0]), ('device', device, _FD_F_lowbit_unpack[1])))
-
-_F_lowbit_materialize = _Function('lowbit.materialize', {}, result_object=True, lists={'weights': 'named'}, list_outputs={'weights': 'weights.'})
-_FD_F_lowbit_materialize = ('weights', None)
-
-
-def materialize(weights=None, what=_FD_F_lowbit_materialize[0], *, device=_FD_F_lowbit_materialize[1]):
-    """lowbit.unpack under its other name (the same function).
-
-    Parameters
-    ----------
-    weights : dict of arrays (F32/F64/I32/I64/U8/BF16/I8), optional
-    what : str, default='weights'
-        A name for error messages (Python reads none here).
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    one result object with the attributes weights, format
-    """
-    return _function_call(_F_lowbit_materialize, (('weights', weights),), (('what', what, _FD_F_lowbit_materialize[0]), ('device', device, _FD_F_lowbit_materialize[1])))
 
 _F_lowbit_format_of = _Function('lowbit.format_of', {}, lists={'weights': 'named'})
 
@@ -9779,43 +9405,6 @@ def residual_dropout_backward(gradient, *, p=_FD_F_training_residual_dropout_bac
     """
     return _function_call(_F_training_residual_dropout_backward, (('gradient', gradient),), (('p', p, _FD_F_training_residual_dropout_backward[0]), ('seed', seed, _FD_F_training_residual_dropout_backward[1]), ('stream', stream, _FD_F_training_residual_dropout_backward[2]), ('offset', offset, _FD_F_training_residual_dropout_backward[3]), ('device', device, _FD_F_training_residual_dropout_backward[4])))
 
-_F_training_numeric_mode_used = _Function('training.numeric_mode_used', {})
-_FD_F_training_numeric_mode_used = (None,)
-
-
-def numeric_mode_used(numeric_mode=_FD_F_training_numeric_mode_used[0]):
-    """The numeric mode the training functions of this library run in ('identical' or 'fast').
-
-    Parameters
-    ----------
-    numeric_mode : str or None, default=None
-        Numeric mode asked: None or this library's own.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_training_numeric_mode_used, (), (('numeric_mode', numeric_mode, _FD_F_training_numeric_mode_used[0]),))
-
-_F_training_vendor_used = _Function('training.vendor_used', {})
-_FD_F_training_vendor_used = (None,)
-
-
-def vendor_used(numeric_mode=_FD_F_training_vendor_used[0]):
-    """The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU
-    column.
-
-    Parameters
-    ----------
-    numeric_mode : str or None, default=None
-        Numeric mode asked: None or this library's own.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_training_vendor_used, (), (('numeric_mode', numeric_mode, _FD_F_training_vendor_used[0]),))
-
 _F_clip_grad_norm_ = _Function('clip_grad_norm_', {}, lists={'grads': 'list'})
 _FD_F_clip_grad_norm_ = (2.0, True, None, None, None)
 
@@ -11485,70 +11074,6 @@ def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0
     """
     return _function_call(_F_pharmacometrics_npde, (('observed', observed), ('simulated', simulated), ('ids', ids)), (('decorr_method', decorr_method, _FD_F_pharmacometrics_npde[0]), ('lloq', lloq, _FD_F_pharmacometrics_npde[1]), ('cens_method', cens_method, _FD_F_pharmacometrics_npde[2]), ('ties', ties, _FD_F_pharmacometrics_npde[3]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_npde[4]), ('device', device, _FD_F_pharmacometrics_npde[5])))
 
-_F_pharmacometrics_expm = _Function('pharmacometrics.expm', {})
-_FD_F_pharmacometrics_expm = (None, None)
-
-
-def pharmacometrics__expm(A, *, numeric_mode=_FD_F_pharmacometrics_expm[0], device=_FD_F_pharmacometrics_expm[1]):
-    """Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of
-    matrices up to 17 x 17.
-
-    Parameters
-    ----------
-    A : array (F32)
-    numeric_mode : str or None, default=None
-        Numeric mode of this call: None or this library's own.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_pharmacometrics_expm, (('A', A),), (('numeric_mode', numeric_mode, _FD_F_pharmacometrics_expm[0]), ('device', device, _FD_F_pharmacometrics_expm[1])))
-
-
-pharmacometrics__expm.__name__ = pharmacometrics__expm.__qualname__ = 'expm'
-
-_F_pharmacometrics_expm_multiply = _Function('pharmacometrics.expm_multiply', {'t': 'float|array|None'})
-_FD_F_pharmacometrics_expm_multiply = (None, None, None, None, None, None, None, None)
-
-
-def pharmacometrics__expm_multiply(A, B, start=_FD_F_pharmacometrics_expm_multiply[0], stop=_FD_F_pharmacometrics_expm_multiply[1], num=_FD_F_pharmacometrics_expm_multiply[2], endpoint=_FD_F_pharmacometrics_expm_multiply[3], traceA=_FD_F_pharmacometrics_expm_multiply[4], *, t=_FD_F_pharmacometrics_expm_multiply[5], u=None, numeric_mode=_FD_F_pharmacometrics_expm_multiply[6], device=_FD_F_pharmacometrics_expm_multiply[7]):
-    """The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one
-    time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-
-    Parameters
-    ----------
-    A : array (F32)
-    B : array (F32)
-    u : array (F32), optional
-    start : float or None, default=None
-        The first time of an evenly spaced grid.
-    stop : float or None, default=None
-        The last time of the grid.
-    num : int or None, default=None
-        The number of grid times.
-    endpoint : bool or None, default=None
-        Whether stop is a grid time (None: True).
-    traceA : float or None, default=None
-        Accepted for SciPy's signature; the result does not depend on it.
-    t : float or array or None, default=None
-        The time, or a 1-D array of times, when no grid is given (None: 1).
-    numeric_mode : str or None, default=None
-        Numeric mode of this call: None or this library's own.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_pharmacometrics_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_pharmacometrics_expm_multiply[0]), ('stop', stop, _FD_F_pharmacometrics_expm_multiply[1]), ('num', num, _FD_F_pharmacometrics_expm_multiply[2]), ('endpoint', endpoint, _FD_F_pharmacometrics_expm_multiply[3]), ('traceA', traceA, _FD_F_pharmacometrics_expm_multiply[4]), ('t', t, _FD_F_pharmacometrics_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_expm_multiply[6]), ('device', device, _FD_F_pharmacometrics_expm_multiply[7])))
-
-
-pharmacometrics__expm_multiply.__name__ = pharmacometrics__expm_multiply.__qualname__ = 'expm_multiply'
-
 _F_pharmacometrics_read_nmtran = _Function('pharmacometrics.read_nmtran', {}, json_outputs=('value',))
 
 
@@ -12460,7 +11985,7 @@ def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resamp
 _F_numeric_mode = _Function('numeric_mode', {}, json_outputs=('value',))
 
 
-def _top__numeric_mode():
+def numeric_mode():
     """The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one
     mode, so this is also the mode every estimator of it runs in.
 
@@ -12472,9 +11997,6 @@ def _top__numeric_mode():
     its output
     """
     return _function_call(_F_numeric_mode, (), ())
-
-
-_top__numeric_mode.__name__ = _top__numeric_mode.__qualname__ = 'numeric_mode'
 
 _F_vendor = _Function('vendor', {}, json_outputs=('value',))
 
@@ -15569,28 +15091,28 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult'), 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'cross_val_score': _top__cross_val_score, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
     'survival': {'to_long_format': to_long_format, 'add_covariate_to_timeline': add_covariate_to_timeline, 'schoenfeld_residuals': schoenfeld_residuals, 'proportional_hazard_test': proportional_hazard_test, 'survival_along_path': survival_along_path, 'concordance_index_time_varying': concordance_index_time_varying, 'cox_elastic_net_path': cox_elastic_net_path},
-    'causal': {'compute_propensity_score': causal__compute_propensity_score, 'trim_propensity': causal__trim_propensity, 'overlap_diagnostics': causal__overlap_diagnostics, 'uplift_curve': causal__uplift_curve, 'qini_curve': causal__qini_curve, 'perfect_uplift_curve': causal__perfect_uplift_curve, 'perfect_qini_curve': causal__perfect_qini_curve, 'uplift_auc_score': causal__uplift_auc_score, 'qini_auc_score': causal__qini_auc_score, 'OverlapResult': _record_class('OverlapResult')},
+    'causal': {'compute_propensity_score': compute_propensity_score, 'trim_propensity': trim_propensity, 'overlap_diagnostics': overlap_diagnostics, 'uplift_curve': uplift_curve, 'qini_curve': qini_curve, 'perfect_uplift_curve': perfect_uplift_curve, 'perfect_qini_curve': perfect_qini_curve, 'uplift_auc_score': uplift_auc_score, 'qini_auc_score': qini_auc_score, 'OverlapResult': _record_class('OverlapResult')},
     'verification': {'check_model': check_model, 'model': model, 'recipe': verification__recipe, 'lanes': lanes, 'tamper_test': tamper_test, 'cross_check': cross_check, 'compare': compare, 'commitment': commitment, 'challenge': challenge, 'report': report, 'env': env, 'check_fixture': check_fixture, 'install_reference': install_reference, 'identity': identity, 'generation': generation, 'causal_lm': causal_lm, 'graph': graph, 'distributed_program': distributed_program, 'partitioned_program': partitioned_program, 'show_paths': show_paths},
     'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
     'conformal': {'split_conformal_interval': split_conformal_interval, 'split_conformal_set': split_conformal_set, 'regression_coverage_score': regression_coverage_score, 'regression_mean_width_score': regression_mean_width_score, 'classification_coverage_score': classification_coverage_score, 'classification_mean_width_score': classification_mean_width_score, 'conformal_folds': conformal_folds, 'cross_conformal_interval': cross_conformal_interval, 'conformalized_quantile_interval': conformalized_quantile_interval, 'adaptive_conformal_interval': adaptive_conformal_interval},
     'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood},
-    'cross_vendor': {'ordered_fold': ordered_fold, 'fold_pair': fold_pair, 'state_hash': state_hash, 'trainer_state_hash': trainer_state_hash},
+    'cross_vendor': {'ordered_fold': ordered_fold, 'state_hash': state_hash},
     'diagnostics': {'activity_begin': activity_begin, 'activity_end': activity_end, 'mode_policy_mask': mode_policy_mask},
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
     'fft': {'fft': fft, 'ifft': ifft, 'rfft': rfft, 'irfft': irfft, 'hfft': hfft, 'ihfft': ihfft, 'fftn': fftn, 'ifftn': ifftn, 'rfftn': rfftn, 'irfftn': irfftn, 'fft2': fft2, 'ifft2': ifft2, 'rfft2': rfft2, 'irfft2': irfft2, 'fftfreq': fftfreq, 'rfftfreq': rfftfreq, 'fftshift': fftshift, 'ifftshift': ifftshift},
     'adapters.h5ad': {'read_h5ad': read_h5ad},
     'image': {'resize': resize, 'rescale': rescale, 'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'resample_to_spacing': resample_to_spacing},
-    'linalg': {'matmul': linalg__matmul, 'numeric_mode': linalg__numeric_mode, 'profile': profile, 'require_identical': require_identical, 'to_bf16': linalg__to_bf16, 'from_bf16': linalg__from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': linalg__matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': linalg__expm, 'expm_multiply': linalg__expm_multiply},
+    'linalg': {'matmul': matmul, 'profile': profile, 'require_identical': require_identical, 'to_bf16': linalg__to_bf16, 'from_bf16': linalg__from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': linalg__matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': expm, 'expm_multiply': expm_multiply},
     'linalg_fast': {'has_bf16': has_bf16, 'to_bf16': linalg_fast__to_bf16, 'from_bf16': linalg_fast__from_bf16, 'matmul_bf16': linalg_fast__matmul_bf16},
     'lm_corpus': {'prepare': prepare, 'require_vocabulary': require_vocabulary, 'tokenizer_for': tokenizer_for},
     'models': {'plan_for': plan_for, 'catalog': catalog, 'verify_catalog_entry': verify_catalog_entry},
     'models.tokenizer': {'pattern_name': pattern_name, 'pretokenize': pretokenize},
-    'lowbit': {'pack': pack, 'unpack': unpack, 'materialize': materialize, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
+    'lowbit': {'pack': pack, 'unpack': unpack, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
     'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime},
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
@@ -15602,7 +15124,7 @@ FUNCTIONS = {
     'importers': {'supported_ops': supported_ops, 'import_model': import_model},
     'importers.onnx': {'read': read},
     'ops': {'gradcheck': gradcheck},
-    'training': {'linear_forward': linear_forward, 'linear_backward': linear_backward, 'rms_norm_forward': rms_norm_forward, 'rms_norm_backward': rms_norm_backward, 'embedding_forward': embedding_forward, 'embedding_backward': embedding_backward, 'accumulation_is_aligned': accumulation_is_aligned, 'accumulate_grads': accumulate_grads, 'chunked_lm_head_loss': chunked_lm_head_loss, 'mlp_inference_sessions': mlp_inference_sessions, 'residual_dropout': residual_dropout, 'residual_dropout_backward': residual_dropout_backward, 'numeric_mode_used': numeric_mode_used, 'vendor_used': vendor_used, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy},
+    'training': {'linear_forward': linear_forward, 'linear_backward': linear_backward, 'rms_norm_forward': rms_norm_forward, 'rms_norm_backward': rms_norm_backward, 'embedding_forward': embedding_forward, 'embedding_backward': embedding_backward, 'accumulation_is_aligned': accumulation_is_aligned, 'accumulate_grads': accumulate_grads, 'chunked_lm_head_loss': chunked_lm_head_loss, 'mlp_inference_sessions': mlp_inference_sessions, 'residual_dropout': residual_dropout, 'residual_dropout_backward': residual_dropout_backward, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy},
     'optimize': {'solve_qp': solve_qp, 'linprog': linprog, 'minimize': minimize, 'QPResult': _record_class('QPResult'), 'QPInfo': _record_class('QPInfo'), 'OptimizeResult': _record_class('OptimizeResult')},
     'parallel_classical': {'fit_logistic': fit_logistic, 'fit_exponential_smoothing': fit_exponential_smoothing, 'fit_gram_estimator': fit_gram_estimator, 'fit_arima': fit_arima, 'fit_kmeans': fit_kmeans, 'fit_coordinate_descent': fit_coordinate_descent, 'fit_svm': fit_svm, 'predict_svm': predict_svm, 'fit_gaussian_process': fit_gaussian_process, 'predict_gaussian_process': predict_gaussian_process, 'fit_dbscan': fit_dbscan, 'fit_gaussian_mixture': fit_gaussian_mixture, 'predict_gaussian_mixture': predict_gaussian_mixture, 'bootstrap': parallel_classical__bootstrap, 'permutation_test': parallel_classical__permutation_test, 'monte_carlo_integrate': parallel_classical__monte_carlo_integrate, 'fit_hdbscan': fit_hdbscan, 'fit_cholesky': fit_cholesky, 'solve_cholesky': solve_cholesky, 'fit_kernel_method': fit_kernel_method, 'apply_kernel_method': apply_kernel_method, 'transform_rbf_sampler': transform_rbf_sampler, 'device_plan_log': device_plan_log, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
     'parallel_ensemble': {'fit_boosting': fit_boosting, 'fit_forest': fit_forest, 'fit_isolation_forest': fit_isolation_forest, 'score_isolation_forest': score_isolation_forest, 'fit_ordered_rmse': fit_ordered_rmse, 'fit_feature_freq': fit_feature_freq},
@@ -15613,7 +15135,7 @@ FUNCTIONS = {
     'parallel_preprocessing': {'fit_scaler': fit_scaler, 'transform_scaler': transform_scaler},
     'parallel_training': {'ordered_sum_gradients': ordered_sum_gradients},
     'pde': {'heat': heat, 'advection': advection, 'wave': wave, 'shallow_water': shallow_water, 'spectral_poisson': spectral_poisson, 'spectral_heat': spectral_heat, 'spectral_burgers': spectral_burgers},
-    'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'expm': pharmacometrics__expm, 'expm_multiply': pharmacometrics__expm_multiply, 'read_nmtran': read_nmtran},
+    'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'read_nmtran': read_nmtran},
     'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
     'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier, 'PortfolioResult': _record_class('PortfolioResult')},
     'resample': {'bootstrap': resample__bootstrap, 'permutation_test': resample__permutation_test, 'monte_carlo_integrate': resample__monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
@@ -15625,6 +15147,6 @@ FUNCTIONS = {
     'feature_selection': {'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression},
 }
 #: the class-level methods: (class, name, function)
-CLASS_METHODS = (('SmallByteLanguageModelTrainer', 'parameter_registry', SmallByteLanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
+CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)

@@ -230,9 +230,9 @@ test_that("cross_vendor.ordered_fold", {
   check(last_record(), list(list("function cross_vendor.ordered_fold", character(0)), list("array prefix", c("rank=1", "shape=3", "sum=6"))))
 })
 
-test_that("cross_vendor.trainer_state_hash", {
-  mojolearn:::cross_vendor$trainer_state_hash(trainer = state)
-  check(last_record(), list(list("function cross_vendor.trainer_state_hash", character(0)), list("value trainer", c("kind=ESTIMATOR"))))
+test_that("cross_vendor.state_hash", {
+  mojolearn:::cross_vendor$state_hash()
+  check(last_record(), list(list("function cross_vendor.state_hash", character(0))))
 })
 
 test_that("lstsq", {
@@ -320,11 +320,6 @@ test_that("image.spline_filter", {
   check(last_record(), list(list("function image.spline_filter", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("value order", c("kind=INT", "integer=2"))))
 })
 
-test_that("linalg.numeric_mode", {
-  mojolearn:::linalg$numeric_mode()
-  check(last_record(), list(list("function linalg.numeric_mode", character(0))))
-})
-
 test_that("linalg.profile", {
   mojolearn:::linalg$profile()
   check(last_record(), list(list("function linalg.profile", character(0))))
@@ -348,6 +343,11 @@ test_that("linalg.expm_multiply", {
 test_that("models.tokenizer.pretokenize", {
   mojolearn:::models_tokenizer$pretokenize(data = typed_array(1, 0), pattern = "gpt2")
   check(last_record(), list(list("function models.tokenizer.pretokenize", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value pattern", c("kind=TEXT", "text=gpt2"))))
+})
+
+test_that("lowbit.pack_one", {
+  mojolearn:::lowbit$pack_one(value = typed_array(1, 0), fmt = "float32", name = "a")
+  check(last_record(), list(list("function lowbit.pack_one", character(0)), list("array value", c("rank=1", "shape=3", "sum=6")), list("value fmt", c("kind=TEXT", "text=float32")), list("value name", c("kind=TEXT", "text=a"))))
 })
 
 test_that("IVFPQIndex", {

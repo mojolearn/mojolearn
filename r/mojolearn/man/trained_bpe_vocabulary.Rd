@@ -14,7 +14,7 @@ trained_bpe_vocabulary(tokens, merges, stats)
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{render_ranks()}}{The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer.from_ranks_file reads this format. Returns a str. Returns: \code{text}: The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line.}
+\item{\code{render_ranks()}}{The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str. Returns: \code{text}: The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line.}
 \item{\code{render_tokenizer_json()}}{The vocabulary as the text of a Hugging Face tokenizer.json file (a byte-level BPE model with its vocabulary and merges, and <|endoftext|> as an added token). Returns a str. Returns: \code{text}: The vocabulary as Hugging Face tokenizer.json text.}
 \item{\code{write_ranks()}}{Write render_ranks() to the file `path` and return path as given. Arguments: \code{path}: Where to write (required). Returns: \code{path}: path, as given.}
 \item{\code{write_tokenizer_json()}}{Write render_tokenizer_json() to the file `path` and return path as given. Arguments: \code{path}: Where to write (required). Returns: \code{path}: path, as given.}

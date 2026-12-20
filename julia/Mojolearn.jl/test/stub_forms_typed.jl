@@ -200,9 +200,9 @@ end
         ML.CrossVendor.ordered_fold(; prefix = typed_array(1, 0))
         check(last_call(), [("function cross_vendor.ordered_fold", String[]), ("array prefix", String["rank=1", "shape=3", "sum=6"])])
     end
-    @testset "cross_vendor.trainer_state_hash" begin
-        ML.CrossVendor.trainer_state_hash(; trainer = state)
-        check(last_call(), [("function cross_vendor.trainer_state_hash", String[]), ("value trainer", String["kind=ESTIMATOR"])])
+    @testset "cross_vendor.state_hash" begin
+        ML.CrossVendor.state_hash()
+        check(last_call(), [("function cross_vendor.state_hash", String[])])
     end
     @testset "lstsq" begin
         ML.lstsq(typed_array(2, 0), typed_array(1, 10); rcond = 0.5)
@@ -272,10 +272,6 @@ end
         ML.Image.spline_filter(typed_array(1, 0); order = 2)
         check(last_call(), [("function image.spline_filter", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("value order", String["kind=INT", "integer=2"])])
     end
-    @testset "linalg.numeric_mode" begin
-        ML.Linalg.numeric_mode()
-        check(last_call(), [("function linalg.numeric_mode", String[])])
-    end
     @testset "linalg.profile" begin
         ML.Linalg.profile()
         check(last_call(), [("function linalg.profile", String[])])
@@ -295,6 +291,10 @@ end
     @testset "models.tokenizer.pretokenize" begin
         ML.ModelsTokenizer.pretokenize(typed_array(1, 0); pattern = "gpt2")
         check(last_call(), [("function models.tokenizer.pretokenize", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value pattern", String["kind=TEXT", "text=gpt2"])])
+    end
+    @testset "lowbit.pack_one" begin
+        ML.Lowbit.pack_one(typed_array(1, 0); fmt = "float32", name = "a")
+        check(last_call(), [("function lowbit.pack_one", String[]), ("array value", String["rank=1", "shape=3", "sum=6"]), ("value fmt", String["kind=TEXT", "text=float32"]), ("value name", String["kind=TEXT", "text=a"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

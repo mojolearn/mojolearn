@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1066316515275757985;
+pub const SCHEMA_HASH: i64 = 1137722342685553102;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -5329,7 +5329,7 @@ impl ETSBuilder {
     crate::runtime::setters! {
         #[doc = " Number of observations per season; must be greater than 1 for a seasonal model and at most 58. Python default: `1`."] season_length(i64) c"season_length" => |value| Value::Int(value);
         #[doc = " Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``). Python default: `'AAN'`."] model(&str) c"model" => |value| Value::Text(value.to_owned());
-        #[doc = " Damp the trend. Requires a trend (``model[1] == \"A\"``). Python default: `True`."] damped(bool) c"damped" => |value| Value::Bool(value);
+        #[doc = " Damp the trend. Requires a trend (``model[1] == \"A\"``). With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N). Python default: `True`."] damped(bool) c"damped" => |value| Value::Bool(value);
         #[doc = " Fix the level smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the trend smoothing parameter; None estimates it. Python default: `None`."] beta(Option<f64>) c"beta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the damping parameter; None estimates it. Python default: `None`."] phi(Option<f64>) c"phi" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
@@ -5358,48 +5358,6 @@ impl ETS {
     }
 
     crate::runtime::estimator_members!("ETS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// Holt's damped additive trend model, ETS(A,Ad,N).
-    DampedETS,
-    /// The builder of [`DampedETS`]: one setter per parameter of the Python class `DampedETS`.
-    DampedETSBuilder, c"DampedETS", plain
-}
-
-impl DampedETSBuilder {
-    crate::runtime::setters! {
-        #[doc = " Number of observations per season (no season is fitted). Python default: `1`."] season_length(i64) c"season_length" => |value| Value::Int(value);
-        #[doc = " Additive or multiplicative errors. Python default: `'A'`."] error(&str) c"error" => |value| Value::Text(value.to_owned());
-        #[doc = " Fix the level smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Fix the trend smoothing parameter; None estimates it. Python default: `None`."] beta(Option<f64>) c"beta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Fix the damping parameter; None estimates it. Python default: `None`."] phi(Option<f64>) c"phi" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-}
-
-static M_DAMPEDETS__FIT: MethodCell = MethodCell::new(c"DampedETS", c"fit");
-static M_DAMPEDETS__PREDICT: MethodCell = MethodCell::new(c"DampedETS", c"predict");
-static M_DAMPEDETS__FORECAST: MethodCell = MethodCell::new(c"DampedETS", c"forecast");
-
-impl DampedETS {
-    crate::runtime::members! {
-        #[doc = " Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator.\n `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`]."] rw fit['a](y: impl Into<Target<'a>>) -> () = fit_spec(M_DAMPEDETS__FIT.get()?, View::none(), Some(y.into()), None);
-        #[doc = " [`Self::fit`] with [`Options`]: `y` by name, `X` by name."] rw fit_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_DAMPEDETS__FIT.get()?, View::none(), Some(y.into()), Some(options));
-        #[doc = " Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level must be None (prediction intervals are not offered). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.\n `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`]."] ro predict() -> Outputs = call_result(M_DAMPEDETS__PREDICT.get()?, View::none(), None, None);
-        #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `h` by name, `X` by name, `level` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast).\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError."] ro predict_with['a](options: &Options<'a>) -> Outputs = call_result(M_DAMPEDETS__PREDICT.get()?, View::none(), None, Some(options));
-        #[doc = " Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level must be None and fitted False (prediction intervals and in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at least 0.\n `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), None);
-        #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast).\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
-        #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary. Set by `predict` (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " Final seasonal states, for seasonal models only (`[s,m]`, F32)."] ro seasonal_states_() -> Matrix<f32> = attribute_matrix(c"seasonal_states_");
-    }
-
-    crate::runtime::estimator_members!("DampedETS", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -8069,51 +8027,6 @@ impl LinearSVR {
 
 crate::runtime::estimator_type! {
     /// Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
-    ByteLanguageModelConfig,
-    /// The builder of [`ByteLanguageModelConfig`]: one setter per parameter of the Python class `ByteLanguageModelConfig`.
-    ByteLanguageModelConfigBuilder, c"ByteLanguageModelConfig", plain
-}
-
-impl ByteLanguageModelConfigBuilder {
-    crate::runtime::setters! {
-        #[doc = " Sequences per training step. Python default: `2`."] batch(i64) c"batch" => |value| Value::Int(value);
-        #[doc = " Tokens per sequence, at most 8192. Python default: `32`."] length(i64) c"length" => |value| Value::Int(value);
-        #[doc = " Model width; must equal n_heads * head_dim. Python default: `32`."] d_model(i64) c"d_model" => |value| Value::Int(value);
-        #[doc = " Attention heads; must be divisible by n_kv. Python default: `4`."] n_heads(i64) c"n_heads" => |value| Value::Int(value);
-        #[doc = " Key/value heads. Python default: `2`."] n_kv(i64) c"n_kv" => |value| Value::Int(value);
-        #[doc = " Width of each head; must be even. Python default: `8`."] head_dim(i64) c"head_dim" => |value| Value::Int(value);
-        #[doc = " MLP hidden width. Python default: `64`."] intermediate(i64) c"intermediate" => |value| Value::Int(value);
-        #[doc = " Number of decoder layers. Python default: `2`."] n_layers(i64) c"n_layers" => |value| Value::Int(value);
-        #[doc = " Token vocabulary size (256 for bytes). Python default: `256`."] vocab_size(i64) c"vocab_size" => |value| Value::Int(value);
-        #[doc = " Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies). Python default: `False`."] chunked_lm_head_v2(bool) c"chunked_lm_head_v2" => |value| Value::Bool(value);
-    }
-
-}
-
-static M_BYTELANGUAGEMODELCONFIG__TO_DICT: MethodCell = MethodCell::new(c"ByteLanguageModelConfig", c"to_dict");
-static M_BYTELANGUAGEMODELCONFIG__PARAMETER_REGISTRY: MethodCell = MethodCell::new(c"ByteLanguageModelConfig", c"parameter_registry");
-
-impl ByteLanguageModelConfig {
-    crate::runtime::members! {
-        #[doc = " The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.\n\n Its outputs:\n - `batch`: Sequences per training step.\n - `length`: Tokens per sequence.\n - `d_model`: Model width.\n - `n_heads`: Attention heads.\n - `n_kv`: Key/value heads.\n - `head_dim`: Width of each head.\n - `intermediate`: MLP hidden width.\n - `n_layers`: Decoder layers.\n - `vocab_size`: Vocabulary size.\n - `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool).\n\n `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`)."] ro to_dict() -> Outputs = call_result(M_BYTELANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None);
-        #[doc = " The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.\n\n Its outputs:\n - `names`: Every tensor's name, in packing order (NUL-ended values).\n - `offsets`: Each tensor's start in the flat parameter vector.\n - `sizes`: Each tensor's element count.\n - `shapes`: Every tensor's dimensions, end to end.\n - `shape_ends`: Where each tensor's dimensions end in shapes.\n\n `parameter_registry` of the Python class: no input -> its named outputs ([`Outputs`]: `names`, `offsets`, `sizes`, `shapes`, `shape_ends`)."] ro parameter_registry() -> Outputs = call_result(M_BYTELANGUAGEMODELCONFIG__PARAMETER_REGISTRY.get()?, View::none(), None, None);
-        #[doc = " Number of parameter tensors: 2 + 9 * n_layers (`scalar`, I64)."] ro n_tensors() -> i64 = attribute_i64(c"n_tensors");
-        #[doc = " Total number of parameters (`scalar`, I64)."] ro n_total() -> i64 = attribute_i64(c"n_total");
-        #[doc = " The dimensions as a tuple of ints, in field order (and 1 with the chunked head) (`[k]`, I64)."] ro native_shape() -> Matrix<i64> = attribute_matrix(c"native_shape");
-        #[doc = " The name of the training profile this shape selects (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
-        #[doc = " The name of every parameter tensor, in packing order (`[t]`, text)."] ro parameter_names() -> Vec<String> = attribute_text(c"parameter_names");
-        #[doc = " Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (`[t]`, I64)."] ro offsets() -> Matrix<i64> = attribute_matrix(c"offsets");
-        #[doc = " The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (`[s]`, I64).\n\n Python's ragged as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro parameter_shapes() -> FunctionOutput = attribute_nested(c"parameter_shapes");
-        #[doc = " Where each tensor's dimensions end in parameter_shapes (`[p]`, I64)."] ro _parameter_shape_ends() -> Matrix<i64> = attribute_matrix(c"_parameter_shape_ends");
-    }
-
-    crate::runtime::estimator_members!("ByteLanguageModelConfig", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
     LanguageModelConfig,
     /// The builder of [`LanguageModelConfig`]: one setter per parameter of the Python class `LanguageModelConfig`.
     LanguageModelConfigBuilder, c"LanguageModelConfig", plain
@@ -8140,7 +8053,7 @@ static M_LANGUAGEMODELCONFIG__PARAMETER_REGISTRY: MethodCell = MethodCell::new(c
 
 impl LanguageModelConfig {
     crate::runtime::members! {
-        #[doc = " The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.\n\n Its outputs:\n - `batch`: Sequences per training step.\n - `length`: Tokens per sequence.\n - `d_model`: Model width.\n - `n_heads`: Attention heads.\n - `n_kv`: Key/value heads.\n - `head_dim`: Width of each head.\n - `intermediate`: MLP hidden width.\n - `n_layers`: Decoder layers.\n - `vocab_size`: Vocabulary size.\n - `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool).\n\n `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`)."] ro to_dict() -> Outputs = call_result(M_LANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None);
+        #[doc = " The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input.\n\n Its outputs:\n - `batch`: Sequences per training step.\n - `length`: Tokens per sequence.\n - `d_model`: Model width.\n - `n_heads`: Attention heads.\n - `n_kv`: Key/value heads.\n - `head_dim`: Width of each head.\n - `intermediate`: MLP hidden width.\n - `n_layers`: Decoder layers.\n - `vocab_size`: Vocabulary size.\n - `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool).\n\n `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`)."] ro to_dict() -> Outputs = call_result(M_LANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None);
         #[doc = " The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.\n\n Its outputs:\n - `names`: Every tensor's name, in packing order (NUL-ended values).\n - `offsets`: Each tensor's start in the flat parameter vector.\n - `sizes`: Each tensor's element count.\n - `shapes`: Every tensor's dimensions, end to end.\n - `shape_ends`: Where each tensor's dimensions end in shapes.\n\n `parameter_registry` of the Python class: no input -> its named outputs ([`Outputs`]: `names`, `offsets`, `sizes`, `shapes`, `shape_ends`)."] ro parameter_registry() -> Outputs = call_result(M_LANGUAGEMODELCONFIG__PARAMETER_REGISTRY.get()?, View::none(), None, None);
         #[doc = " Number of parameter tensors: 2 + 9 * n_layers (`scalar`, I64)."] ro n_tensors() -> i64 = attribute_i64(c"n_tensors");
         #[doc = " Total number of parameters (`scalar`, I64)."] ro n_total() -> i64 = attribute_i64(c"n_total");
@@ -8161,166 +8074,6 @@ crate::runtime::estimator_type! {
     /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
     ///
     /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    SmallByteLanguageModelTrainer,
-    /// The builder of [`SmallByteLanguageModelTrainer`]: one setter per parameter of the Python class `SmallByteLanguageModelTrainer`.
-    SmallByteLanguageModelTrainerBuilder, c"SmallByteLanguageModelTrainer", plain
-}
-
-impl SmallByteLanguageModelTrainerBuilder {
-    crate::runtime::setters! {
-        #[doc = " Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required."] parameters(impl Into<Value>) c"parameters" => |value| value.into();
-        #[doc = " The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Python default: `None`; required."] data_schedule(&str) c"data_schedule" => |value| Value::Text(value.to_owned());
-        #[doc = " AdamW learning rate. Python default: `0.001`."] lr(f64) c"lr" => |value| Value::Float(value);
-        #[doc = " AdamW moment decay rates, each in [0, 1) in float32. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
-        #[doc = " AdamW epsilon (> 0). Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
-        #[doc = " AdamW decoupled weight decay (>= 0). Python default: `0.01`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
-        #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
-        #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
-    /// the same construction call; the core checks both, in Python's words.
-    pub fn build_named(self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<SmallByteLanguageModelTrainer> {
-        let inner = Estimator::make_block_static(c"SmallByteLanguageModelTrainer", self.params, parameters, None)?;
-        Ok(SmallByteLanguageModelTrainer { inner })
-    }
-
-}
-
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOSS_BITS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"loss_bits");
-static M_SMALLBYTELANGUAGEMODELTRAINER__PARAMETERS_SHA256: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"parameters_sha256");
-static M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"train_step");
-static M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"train_steps");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"evaluate");
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"logits");
-static M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"next_bytes");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_gradients");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_STATE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_state");
-static M_SMALLBYTELANGUAGEMODELTRAINER__STATE_DICT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"state_dict");
-static M_SMALLBYTELANGUAGEMODELTRAINER__CLOSE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"close");
-static M_SMALLBYTELANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"attention_stage_report");
-static M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"run_metadata");
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"load_parameters");
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"load_state_dict");
-static M_SMALLBYTELANGUAGEMODELTRAINER__SAVE_CHECKPOINT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"save_checkpoint");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_checkpoint");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_checkpoint_binary");
-
-impl SmallByteLanguageModelTrainer {
-    crate::runtime::members! {
-        #[doc = " The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.\n\n Its outputs:\n - `bits`: The float32 loss's IEEE-754 bits.\n\n `loss_bits` of the Python class: `X` -> its named outputs ([`Outputs`]: `bits`)."] ro loss_bits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOSS_BITS.get()?, x.into(), None, None);
-        #[doc = " The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.\n\n Its outputs:\n - `sha256`: SHA-256 of the parameters' little-endian float32 bytes.\n\n `parameters_sha256` of the Python class: no input -> its named outputs ([`Outputs`]: `sha256`)."] ro parameters_sha256() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__PARAMETERS_SHA256.get()?, View::none(), None, None);
-        #[doc = " Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary.\n\n Its outputs:\n - `loss`: The step's mean cross-entropy (float32, as a float).\n - `step`: Completed steps after this one.\n - `completed_steps`: The same count.\n - `next_batch_index`: The index of the next batch (= completed_steps).\n - `flags`: Per-tensor flags (lean); empty with step_result='full'.\n - `flat_gradients`: The pre-update gradient, flat (full); empty with 'lean'.\n\n `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`)."] ro train_step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None);
-        #[doc = " Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary.\n\n Its outputs:\n - `losses`: One loss per step.\n - `loss`: The last step's loss.\n - `step`: Completed steps.\n - `completed_steps`: The same count.\n - `next_batch_index`: The next batch's index.\n - `flags`: The last step's flags (lean).\n - `flat_gradients`: The last step's gradient (full).\n\n `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro train_steps['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None);
-        #[doc = " The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were.\n `evaluate` of the Python class: `X` -> one number."] ro evaluate['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None);
-        #[doc = " The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with batch from 1 to 1024 and length from 1 to the configured length: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions \\[0, lengths\\[i\\]) and its padding positions get +0.0. No state changes. Raises ValueError for another shape or a length outside \\[1, length\\].\n\n Its outputs:\n - `logits`: Float32 logits (batch, length, vocab_size).\n\n `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`)."] ro logits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, None);
-        #[doc = " [`Self::logits`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (list|None: `Value::Numbers` (a whole-number list takes each whole double as that integer), default `None`): Ragged row lengths: row i is real at positions \\[0, lengths\\[i\\]); padding positions get +0.0."] ro logits_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, Some(options));
-        #[doc = " The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths\\[i\\] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. No state changes.\n\n Its outputs:\n - `next`: One token id per row (the greedy pick, ties to the lowest id).\n\n `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`)."] ro next_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, None);
-        #[doc = " [`Self::next_bytes`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (list|None: `Value::Numbers` (a whole-number list takes each whole double as that integer), default `None`): Ragged row lengths, as for logits."] ro next_bytes_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, Some(options));
-        #[doc = " The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input.\n\n Its outputs:\n - `flat_gradients`: The pre-update gradient of the last completed step.\n\n `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`). `named` by name in [`Options`]."] ro export_gradients() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, None);
-        #[doc = " [`Self::export_gradients`] with [`Options`]: the method's keywords, `named` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `named` (bool, default `True`): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."] ro export_gradients_with['a](options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, Some(options));
-        #[doc = " The whole training state, enough to resume exactly: its metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape) and four arrays, the flat float32 parameters, AdamW's first and second moments, and the int32 per-tensor flags. load_state_dict takes the same. Takes no input.\n\n Its outputs:\n - `state`: The state's metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape).\n - `parameters`: The flat parameters.\n - `m`: AdamW's first moments.\n - `v`: AdamW's second moments.\n - `flags`: Per-tensor flags.\n\n `export_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro export_state() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_STATE.get()?, View::none(), None, None);
-        #[doc = " The same as export_state: the training state's metadata as canonical JSON and its parameters, AdamW moments and per-tensor flags, which load_state_dict takes back.\n\n Its outputs:\n - `state`: The state's metadata as canonical JSON.\n - `parameters`: The flat parameters.\n - `m`: AdamW's first moments.\n - `v`: AdamW's second moments.\n - `flags`: Per-tensor flags.\n\n `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro state_dict() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__STATE_DICT.get()?, View::none(), None, None);
-        #[doc = " Copy the device state (parameters, moments, counters) to the host and release the device session; the next training call opens a new session from that state. Returns the trainer.\n `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_SMALLBYTELANGUAGEMODELTRAINER__CLOSE.get()?, View::none(), None, None);
-        #[doc = " The memory the open session's attention stages hold, as canonical JSON; empty (None) when no session is open. Takes no input and changes nothing.\n\n Its outputs:\n - `report`: The open session's attention stage memory as canonical JSON; empty when no session is open (Python's None).\n\n `attention_stage_report` of the Python class: no input -> its named outputs ([`Outputs`]: `report`)."] ro attention_stage_report() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT.get()?, View::none(), None, None);
-        #[doc = " A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located.\n\n Its outputs:\n - `metadata`: Profile, configuration, schedule and the library's build arms as canonical JSON, with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256.\n\n `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`)."] ro run_metadata() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None);
-    }
-
-    /// Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
-    ///
-    /// Its outputs:
-    /// - `self`: The object itself, changed in place (Python's return self).
-    ///
-    /// `load_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn load_parameters(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, None, &["self"], Some(options))?;
-        Ok(())
-    }
-
-    /// Replace the training state with one export_state returned: its metadata text and its parameters, first and second moments and flags. The whole state is checked before anything changes, and any open device session is released without being exported. Raises ValueError for missing or unknown fields, another shape or a value that is not finite. Returns the trainer.
-    ///
-    /// Its arrays (through [`Options::array`]):
-    /// - `parameters`: Every model parameter, float32, flattened in the state's tensor order (export_state's parameters).
-    /// - `m`: AdamW's first moment of every parameter, float32, in the order of parameters.
-    /// - `v`: AdamW's second moment of every parameter, float32, in the order of parameters.
-    /// - `flags`: One int32 flag per tensor of the state, as export_state gives them.
-    ///
-    /// Its outputs:
-    /// - `self`: The object itself, changed in place (Python's return self).
-    ///
-    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn load_state_dict(&self, parameters: ArrayRef<'_>, m: ArrayRef<'_>, v: ArrayRef<'_>, flags: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 4] = [Some(parameters), Some(m), Some(v), Some(flags)];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None.
-    ///
-    /// Its outputs:
-    /// - `result`: Nothing (Python's None).
-    ///
-    /// `save_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn save_checkpoint(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__SAVE_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
-    ///
-    /// Its outputs:
-    /// - `result`: Nothing (Python's None).
-    ///
-    /// `export_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn export_checkpoint(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
-    ///
-    /// Its outputs:
-    /// - `sha256`: The file's SHA-256.
-    ///
-    /// `export_checkpoint_binary` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn export_checkpoint_binary(&self, options: &Options<'_>) -> Result<Outputs> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        Ok(self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
-    }
-
-    crate::runtime::members! {
-        #[doc = " The name of the arithmetic profile this library's binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
-        #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
-        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
-        #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
-        #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
-        #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
-    }
-
-    crate::runtime::estimator_members!("SmallByteLanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
-    ///
-    /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     LanguageModelTrainer,
     /// The builder of [`LanguageModelTrainer`]: one setter per parameter of the Python class `LanguageModelTrainer`.
     LanguageModelTrainerBuilder, c"LanguageModelTrainer", plain
@@ -8334,7 +8087,7 @@ impl LanguageModelTrainerBuilder {
         #[doc = " AdamW moment decay rates, each in [0, 1) in float32. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " AdamW epsilon (> 0). Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " AdamW decoupled weight decay (>= 0). Python default: `0.01`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
+        #[doc = " Model dimensions (a LanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
         #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -8436,7 +8189,7 @@ impl LanguageModelTrainer {
         Ok(())
     }
 
-    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
+    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
     ///
     /// Its outputs:
     /// - `result`: Nothing (Python's None).
@@ -8450,7 +8203,7 @@ impl LanguageModelTrainer {
         Ok(())
     }
 
-    /// Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
+    /// Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
     ///
     /// Its outputs:
     /// - `sha256`: The file's SHA-256.
@@ -8466,7 +8219,7 @@ impl LanguageModelTrainer {
     crate::runtime::members! {
         #[doc = " The name of the arithmetic profile this library's binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
         #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
-        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
+        #[doc = " The model dimensions, a LanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
         #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
@@ -9835,7 +9588,7 @@ crate::runtime::estimator_type! {
 
 impl BpeTokenizerBuilder {
     crate::runtime::setters! {
-        #[doc = " A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " A rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -9871,55 +9624,6 @@ impl BpeTokenizer {
     }
 
     crate::runtime::estimator_members!("BpeTokenizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
-    GPT2Tokenizer,
-    /// The builder of [`GPT2Tokenizer`]: one setter per parameter of the Python class `GPT2Tokenizer`.
-    GPT2TokenizerBuilder, c"GPT2Tokenizer", plain
-}
-
-impl GPT2TokenizerBuilder {
-    crate::runtime::setters! {
-        #[doc = " A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-}
-
-static M_GPT2TOKENIZER__ENCODE_BYTES: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode_bytes");
-static M_GPT2TOKENIZER__ENCODE: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode");
-static M_GPT2TOKENIZER__ENCODE_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode_batch");
-static M_GPT2TOKENIZER__DECODE_BYTES: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_bytes");
-static M_GPT2TOKENIZER__DECODE: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode");
-static M_GPT2TOKENIZER__DECODE_BYTES_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_bytes_batch");
-static M_GPT2TOKENIZER__DECODE_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_batch");
-
-impl GPT2Tokenizer {
-    crate::runtime::members! {
-        #[doc = " The token ids of raw bytes, as a list of int: the bytes are split by the byte-level pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the text \\<|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as ordinary bytes. A str is refused: use encode.\n\n Its outputs:\n - `ids`: The token ids.\n\n `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`]."] ro encode_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE_BYTES.get()?, x.into(), None, None);
-        #[doc = " [`Self::encode_bytes`] with [`Options`]: the method's keywords, `allow_endoftext` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `allow_endoftext` (bool, default `False`): Recognize \\<|endoftext|> as the special token."] ro encode_bytes_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE_BYTES.get()?, x.into(), None, Some(options));
-        #[doc = " The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes does. With allow_endoftext=True the text \\<|endoftext|> becomes its one id (eot_token); otherwise it is encoded as ordinary text.\n\n Its outputs:\n - `ids`: The token ids.\n\n `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`]."] ro encode['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE.get()?, x.into(), None, None);
-        #[doc = " [`Self::encode`] with [`Options`]: the method's keywords, `allow_endoftext` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `allow_endoftext` (bool, default `False`): Recognize \\<|endoftext|> as the special token."] ro encode_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE.get()?, x.into(), None, Some(options));
-        #[doc = " Encode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per document, in order, the same as encode on each document. allow_endoftext applies to every document.\n\n Its outputs:\n - `ids`: Every document's ids, back to back.\n - `counts`: Each document's id count.\n\n `encode_batch` of the Python class: X the byte strings (`&[&str]`, `&[Vec<u8>]`, ...), one item each -> its named outputs ([`Outputs`]: `ids`, `counts`)."] ro encode_batch[B: AsRef<[u8]>](items: &[B]) -> Outputs = call_ragged_bytes(M_GPT2TOKENIZER__ENCODE_BATCH.get()?, items, None);
-        #[doc = " `encode_batch` of the Python class: X the byte strings (`&[&str]`, `&[Vec<u8>]`, ...), one item each -> its named outputs ([`Outputs`]: `ids`, `counts`).\n\n With [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `allow_endoftext` (bool, default `False`): Recognize \\<|endoftext|> as the special token."] ro encode_batch_with['a, B: AsRef<[u8]>](items: &[B], options: &Options<'a>) -> Outputs = call_ragged_bytes(M_GPT2TOKENIZER__ENCODE_BATCH.get()?, items, Some(options));
-        #[doc = " The bytes of `ids` (a sequence of int), each id's bytes joined in order; eot_token gives the bytes of \\<|endoftext|>. Raises ValueError, naming the value and its position, for an id outside \\[0, n_vocab), before anything is decoded. Returns bytes.\n\n Its outputs:\n - `bytes`: The decoded bytes.\n\n `decode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `bytes`)."] ro decode_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__DECODE_BYTES.get()?, x.into(), None, None);
-        #[doc = " The text of `ids`: decode_bytes(ids) read as UTF-8 with the `errors` handler ('replace' by default; 'strict' raises on invalid UTF-8; 'surrogateescape' and 'surrogatepass' are refused where they would produce lone surrogates). Returns a str.\n\n Its outputs:\n - `text`: The decoded text, as UTF-8.\n\n `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`). `errors` by name in [`Options`]."] ro decode['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__DECODE.get()?, x.into(), None, None);
-        #[doc = " [`Self::decode`] with [`Options`]: the method's keywords, `errors` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it."] ro decode_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GPT2TOKENIZER__DECODE.get()?, x.into(), None, Some(options));
-        #[doc = " decode_bytes for each sequence of ids in a list, in one call: returns one bytes object per sequence, in order. Any id outside \\[0, n_vocab) raises ValueError before anything is decoded.\n\n Its outputs:\n - `bytes`: Every sequence's bytes, back to back.\n - `lengths`: Each sequence's byte count.\n\n `decode_bytes_batch` of the Python class: X the token-id sequences (`&[Vec<i64>]`, ...), one item each -> its named outputs ([`Outputs`]: `bytes`, `lengths`)."] ro decode_bytes_batch[B: AsRef<[i64]>](items: &[B]) -> Outputs = call_ragged_ids(M_GPT2TOKENIZER__DECODE_BYTES_BATCH.get()?, items, None);
-        #[doc = " decode for each sequence of ids in a list, in one call, with one `errors` handler for all: returns one str per sequence, in order.\n\n Its outputs:\n - `text`: Every sequence's text, as UTF-8, back to back.\n - `lengths`: Each sequence's byte count.\n\n `decode_batch` of the Python class: X the token-id sequences (`&[Vec<i64>]`, ...), one item each -> its named outputs ([`Outputs`]: `text`, `lengths`)."] ro decode_batch[B: AsRef<[i64]>](items: &[B]) -> Outputs = call_ragged_ids(M_GPT2TOKENIZER__DECODE_BATCH.get()?, items, None);
-        #[doc = " `decode_batch` of the Python class: X the token-id sequences (`&[Vec<i64>]`, ...), one item each -> its named outputs ([`Outputs`]: `text`, `lengths`).\n\n With [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it."] ro decode_batch_with['a, B: AsRef<[i64]>](items: &[B], options: &Options<'a>) -> Outputs = call_ragged_ids(M_GPT2TOKENIZER__DECODE_BATCH.get()?, items, Some(options));
-        #[doc = " Number of ids: the ranks plus <|endoftext|> (`scalar`, I64)."] ro n_vocab() -> i64 = attribute_i64(c"n_vocab");
-        #[doc = " The id of <|endoftext|>, n_vocab - 1 (`scalar`, I64)."] ro eot_token() -> i64 = attribute_i64(c"eot_token");
-        #[doc = " Where the vocabulary was loaded from (`scalar`, text)."] ro vocabulary_source() -> Vec<String> = attribute_text(c"vocabulary_source");
-        #[doc = " The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro identity() -> String = present_text(c"identity");
-        #[doc = " The special token's text (`scalar`, text)."] ro endoftext() -> Vec<String> = attribute_text(c"ENDOFTEXT");
-    }
-
-    crate::runtime::estimator_members!("GPT2Tokenizer", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -9979,7 +9683,7 @@ static M_TRAINEDBPEVOCABULARY__TOKENIZER: MethodCell = MethodCell::new(c"Trained
 
 impl TrainedBpeVocabulary {
     crate::runtime::members! {
-        #[doc = " The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer.from_ranks_file reads this format. Returns a str.\n\n Its outputs:\n - `text`: The vocabulary as rank-file text: rank\\<TAB>hex_of_token_bytes per line.\n\n `render_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `text`)."] ro render_ranks() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__RENDER_RANKS.get()?, View::none(), None, None);
+        #[doc = " The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str.\n\n Its outputs:\n - `text`: The vocabulary as rank-file text: rank\\<TAB>hex_of_token_bytes per line.\n\n `render_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `text`)."] ro render_ranks() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__RENDER_RANKS.get()?, View::none(), None, None);
         #[doc = " The vocabulary as the text of a Hugging Face tokenizer.json file (a byte-level BPE model with its vocabulary and merges, and \\<|endoftext|> as an added token). Returns a str.\n\n Its outputs:\n - `text`: The vocabulary as Hugging Face tokenizer.json text.\n\n `render_tokenizer_json` of the Python class: no input -> its named outputs ([`Outputs`]: `text`)."] ro render_tokenizer_json() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__RENDER_TOKENIZER_JSON.get()?, View::none(), None, None);
         #[doc = " Write render_ranks() to the file `path` and return path as given.\n\n Its outputs:\n - `path`: path, as given.\n\n `write_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `path`). `path` by name in [`Options`]."] ro write_ranks() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__WRITE_RANKS.get()?, View::none(), None, None);
         #[doc = " [`Self::write_ranks`] with [`Options`]: the method's keywords, `path` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `path` (str, default `None`): Where to write."] ro write_ranks_with['a](options: &Options<'a>) -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__WRITE_RANKS.get()?, View::none(), None, Some(options));
@@ -20552,7 +20256,7 @@ static M_SESSION__GROUP_NORM: MethodCell = MethodCell::new(c"Session", c"group_n
 static M_SESSION__INSTANCE_NORM: MethodCell = MethodCell::new(c"Session", c"instance_norm");
 static M_SESSION__PRELU: MethodCell = MethodCell::new(c"Session", c"prelu");
 static M_SESSION__MISH: MethodCell = MethodCell::new(c"Session", c"mish");
-static M_SESSION__MULTI_HEAD_ATTENTION: MethodCell = MethodCell::new(c"Session", c"multi_head_attention");
+static M_SESSION__MULTIHEAD_ATTENTION: MethodCell = MethodCell::new(c"Session", c"multihead_attention");
 static M_SESSION__POSITIONAL_ENCODING: MethodCell = MethodCell::new(c"Session", c"positional_encoding");
 static M_SESSION__SMOOTH_L1_LOSS: MethodCell = MethodCell::new(c"Session", c"smooth_l1_loss");
 static M_SESSION__NLL_LOSS: MethodCell = MethodCell::new(c"Session", c"nll_loss");
@@ -23626,12 +23330,12 @@ impl Session {
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `multi_head_attention` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `multihead_attention` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn multi_head_attention(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn multihead_attention(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__MULTI_HEAD_ATTENTION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__MULTIHEAD_ATTENTION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// x plus the fixed sinusoidal positional encoding over its sequence axis, followed by dropout `dropout_p` while training. Returns a new tensor.
@@ -33258,30 +32962,30 @@ impl GradientBoosting {
 
 }
 
-impl SmallByteLanguageModelTrainer {
-    /// Python's `SmallByteLanguageModelTrainer.from_checkpoint(...)`: Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
-    pub fn from_checkpoint(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint", params)? })
+impl LanguageModelTrainer {
+    /// Python's `LanguageModelTrainer.from_checkpoint(...)`: Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
+    pub fn from_checkpoint(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.from_checkpoint_binary(...)`: Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
-    pub fn from_checkpoint_binary(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint_binary", params)? })
+    /// Python's `LanguageModelTrainer.from_checkpoint_binary(...)`: Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
+    pub fn from_checkpoint_binary(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint_binary", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.from_checkpoint_bytes(...)`: Restore a trainer from the bytes of a JSON checkpoint. Its parameters (by their Python names, the core checks them): `encoded`, `resident`, `device`.
-    pub fn from_checkpoint_bytes(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint_bytes", params)? })
+    /// Python's `LanguageModelTrainer.from_checkpoint_bytes(...)`: Restore a trainer from the bytes of a JSON checkpoint. Its parameters (by their Python names, the core checks them): `encoded`, `resident`, `device`.
+    pub fn from_checkpoint_bytes(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint_bytes", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.for_inference(...)`: Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters (by their Python names, the core checks them): `parameters`, `shape`, `threaded`, `threads`, `device`.
-    pub fn for_inference(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.for_inference", params)? })
+    /// Python's `LanguageModelTrainer.for_inference(...)`: Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters (by their Python names, the core checks them): `parameters`, `shape`, `threaded`, `threads`, `device`.
+    pub fn for_inference(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.for_inference", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
-    pub fn for_inference_from_checkpoint(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.for_inference_from_checkpoint", params)? })
+    /// Python's `LanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
+    pub fn for_inference_from_checkpoint(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.for_inference_from_checkpoint", params)? })
     }
 
 }
@@ -33327,11 +33031,6 @@ impl HFConfig {
 }
 
 impl BpeTokenizer {
-    /// Python's `BpeTokenizer.from_ranks_file(...)`: Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Its parameters (by their Python names, the core checks them): `path`, `device`.
-    pub fn from_ranks_file(params: Params) -> Result<BpeTokenizer> {
-        Ok(BpeTokenizer { inner: Estimator::make_static(c"BpeTokenizer.from_ranks_file", params)? })
-    }
-
     /// Python's `BpeTokenizer.from_files(...)`: Load the two files of a byte-level BPE vocabulary: encoder.json (token spelling to id) and vocab.bpe (the merge list). Its parameters (by their Python names, the core checks them): `encoder_json`, `vocab_bpe`, `device`.
     pub fn from_files(params: Params) -> Result<BpeTokenizer> {
         Ok(BpeTokenizer { inner: Estimator::make_static(c"BpeTokenizer.from_files", params)? })

@@ -297,11 +297,10 @@ int main() {
         mojolearn::cross_vendor::ordered_fold_params p;
         (void)mojolearn::cross_vendor::ordered_fold({}, array_of(1, 0), p);
     }, {{"function cross_vendor.ordered_fold", {}}, {"array prefix", {"rank=1", "shape=3", "sum=6"}}});
-    run("cross_vendor.trainer_state_hash", [&]() {
-        mojolearn::cross_vendor::trainer_state_hash_params p;
-        p.trainer = Value(state);
-        (void)mojolearn::cross_vendor::trainer_state_hash(p);
-    }, {{"function cross_vendor.trainer_state_hash", {}}, {"value trainer", {"kind=ESTIMATOR"}}});
+    run("cross_vendor.state_hash", [&]() {
+        mojolearn::cross_vendor::state_hash_params p;
+        (void)mojolearn::cross_vendor::state_hash({}, p);
+    }, {{"function cross_vendor.state_hash", {}}});
     run("lstsq", [&]() {
         mojolearn::lstsq_params p;
         p.rcond = Value(0.5);
@@ -414,9 +413,6 @@ int main() {
         p.order = Value(std::int64_t{2});
         (void)mojolearn::image::spline_filter(array_of(1, 0), p);
     }, {{"function image.spline_filter", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"value order", {"kind=INT", "integer=2"}}});
-    run("linalg.numeric_mode", [&]() {
-        (void)mojolearn::linalg::numeric_mode();
-    }, {{"function linalg.numeric_mode", {}}});
     run("linalg.profile", [&]() {
         (void)mojolearn::linalg::profile();
     }, {{"function linalg.profile", {}}});
@@ -441,6 +437,12 @@ int main() {
         p.pattern = Value(std::string("gpt2"));
         (void)mojolearn::models::tokenizer::pretokenize(array_of(1, 0), p);
     }, {{"function models.tokenizer.pretokenize", {}}, {"array data", {"rank=1", "shape=3", "sum=6"}}, {"value pattern", {"kind=TEXT", "text=gpt2"}}});
+    run("lowbit.pack_one", [&]() {
+        mojolearn::lowbit::pack_one_params p;
+        p.fmt = Value(std::string("float32"));
+        p.name = Value(std::string("a"));
+        (void)mojolearn::lowbit::pack_one(array_of(1, 0), p);
+    }, {{"function lowbit.pack_one", {}}, {"array value", {"rank=1", "shape=3", "sum=6"}}, {"value fmt", {"kind=TEXT", "text=float32"}}, {"value name", {"kind=TEXT", "text=a"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

@@ -257,9 +257,9 @@ def fromText (p : FromTextParams := {}) (kwargs : Kwargs := #[]) : IO GradientBo
 
 end GradientBoosting
 
-namespace SmallByteLanguageModelTrainer
+namespace LanguageModelTrainer
 
-/-- The parameters of `SmallByteLanguageModelTrainer.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `LanguageModelTrainer.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure FromCheckpointParams where
   /-- The checkpoint file. Required. -/
   path : Arg := .unset
@@ -272,15 +272,15 @@ structure FromCheckpointParams where
 def FromCheckpointParams.toArgs (p : FromCheckpointParams) : Array (String × Arg) :=
   #[("path", p.path), ("resident", p.resident), ("device", p.device)]
 
-/-- Restore a trainer from a JSON checkpoint written by export_checkpoint. (Python's `SmallByteLanguageModelTrainer.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
-  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Restore a trainer from a JSON checkpoint written by export_checkpoint. (Python's `LanguageModelTrainer.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
+def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
+  return ⟨← Runtime.construct "LanguageModelTrainer.from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end SmallByteLanguageModelTrainer
+end LanguageModelTrainer
 
-namespace SmallByteLanguageModelTrainer
+namespace LanguageModelTrainer
 
-/-- The parameters of `SmallByteLanguageModelTrainer.from_checkpoint_binary` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `LanguageModelTrainer.from_checkpoint_binary` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure FromCheckpointBinaryParams where
   /-- The checkpoint file. Required. -/
   path : Arg := .unset
@@ -293,15 +293,15 @@ structure FromCheckpointBinaryParams where
 def FromCheckpointBinaryParams.toArgs (p : FromCheckpointBinaryParams) : Array (String × Arg) :=
   #[("path", p.path), ("resident", p.resident), ("device", p.device)]
 
-/-- Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). (Python's `SmallByteLanguageModelTrainer.from_checkpoint_binary`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpointBinary (p : FromCheckpointBinaryParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
-  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.from_checkpoint_binary" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). (Python's `LanguageModelTrainer.from_checkpoint_binary`; its parameters and `kwargs` by Python name.) -/
+def fromCheckpointBinary (p : FromCheckpointBinaryParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
+  return ⟨← Runtime.construct "LanguageModelTrainer.from_checkpoint_binary" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end SmallByteLanguageModelTrainer
+end LanguageModelTrainer
 
-namespace SmallByteLanguageModelTrainer
+namespace LanguageModelTrainer
 
-/-- The parameters of `SmallByteLanguageModelTrainer.from_checkpoint_bytes` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `LanguageModelTrainer.from_checkpoint_bytes` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure FromCheckpointBytesParams where
   /-- The checkpoint contents (its bytes, 0 .. 255 each). Required. -/
   encoded : Arg := .unset
@@ -314,15 +314,15 @@ structure FromCheckpointBytesParams where
 def FromCheckpointBytesParams.toArgs (p : FromCheckpointBytesParams) : Array (String × Arg) :=
   #[("encoded", p.encoded), ("resident", p.resident), ("device", p.device)]
 
-/-- Restore a trainer from the bytes of a JSON checkpoint. (Python's `SmallByteLanguageModelTrainer.from_checkpoint_bytes`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpointBytes (p : FromCheckpointBytesParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
-  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.from_checkpoint_bytes" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Restore a trainer from the bytes of a JSON checkpoint. (Python's `LanguageModelTrainer.from_checkpoint_bytes`; its parameters and `kwargs` by Python name.) -/
+def fromCheckpointBytes (p : FromCheckpointBytesParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
+  return ⟨← Runtime.construct "LanguageModelTrainer.from_checkpoint_bytes" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end SmallByteLanguageModelTrainer
+end LanguageModelTrainer
 
-namespace SmallByteLanguageModelTrainer
+namespace LanguageModelTrainer
 
-/-- The parameters of `SmallByteLanguageModelTrainer.for_inference` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `LanguageModelTrainer.for_inference` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure ForInferenceParams where
   /-- Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Required. -/
   parameters : Arg := .unset
@@ -339,15 +339,15 @@ structure ForInferenceParams where
 def ForInferenceParams.toArgs (p : ForInferenceParams) : Array (String × Arg) :=
   #[("parameters", p.parameters), ("shape", p.shape), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
 
-/-- Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. (Python's `SmallByteLanguageModelTrainer.for_inference`; its parameters and `kwargs` by Python name.) -/
-def forInference (p : ForInferenceParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
-  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.for_inference" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. (Python's `LanguageModelTrainer.for_inference`; its parameters and `kwargs` by Python name.) -/
+def forInference (p : ForInferenceParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
+  return ⟨← Runtime.construct "LanguageModelTrainer.for_inference" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end SmallByteLanguageModelTrainer
+end LanguageModelTrainer
 
-namespace SmallByteLanguageModelTrainer
+namespace LanguageModelTrainer
 
-/-- The parameters of `SmallByteLanguageModelTrainer.for_inference_from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `LanguageModelTrainer.for_inference_from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure ForInferenceFromCheckpointParams where
   /-- The checkpoint file. Required. -/
   path : Arg := .unset
@@ -362,11 +362,11 @@ structure ForInferenceFromCheckpointParams where
 def ForInferenceFromCheckpointParams.toArgs (p : ForInferenceFromCheckpointParams) : Array (String × Arg) :=
   #[("path", p.path), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
 
-/-- Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). (Python's `SmallByteLanguageModelTrainer.for_inference_from_checkpoint`; its parameters and `kwargs` by Python name.) -/
-def forInferenceFromCheckpoint (p : ForInferenceFromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
-  return ⟨← Runtime.construct "SmallByteLanguageModelTrainer.for_inference_from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). (Python's `LanguageModelTrainer.for_inference_from_checkpoint`; its parameters and `kwargs` by Python name.) -/
+def forInferenceFromCheckpoint (p : ForInferenceFromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
+  return ⟨← Runtime.construct "LanguageModelTrainer.for_inference_from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-end SmallByteLanguageModelTrainer
+end LanguageModelTrainer
 
 namespace CausalLM
 
@@ -470,25 +470,6 @@ def fromJson (p : FromJsonParams := {}) (kwargs : Kwargs := #[]) : IO HFConfig :
   return ⟨← Runtime.construct "HFConfig.from_json" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end HFConfig
-
-namespace BpeTokenizer
-
-/-- The parameters of `BpeTokenizer.from_ranks_file` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromRanksFileParams where
-  /-- The rank file. Required. -/
-  path : Arg := .unset
-  /-- As for the constructor. One of: "gpu", "cpu". Default: `none`. -/
-  device : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromRanksFileParams.toArgs (p : FromRanksFileParams) : Array (String × Arg) :=
-  #[("path", p.path), ("device", p.device)]
-
-/-- Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. (Python's `BpeTokenizer.from_ranks_file`; its parameters and `kwargs` by Python name.) -/
-def fromRanksFile (p : FromRanksFileParams := {}) (kwargs : Kwargs := #[]) : IO BpeTokenizer := do
-  return ⟨← Runtime.construct "BpeTokenizer.from_ranks_file" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end BpeTokenizer
 
 namespace BpeTokenizer
 

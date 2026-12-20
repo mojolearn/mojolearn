@@ -1349,7 +1349,9 @@ def function_text(f, slot):
         if what == "array":
             dt = "/".join(spec.get("dtypes") or [])
             if kind == "named":
-                args.append("(%s : Array (String × NDArray))" % c)
+                # an optional named list (cross_vendor.state_hash's `state`, 2026-12-21: given, or the trainer is)
+                # defaults to no items, so the call without it is offered as in every other language
+                args.append("(%s : Array (String × NDArray)%s)" % (c, " := #[]" if spec.get("optional") else ""))
                 arrays.append(("named", pname, c))
                 shown.append("`%s` (named arrays, %s)" % (camel(pname), dt))
             elif kind == "list":
@@ -1746,8 +1748,10 @@ def forms_typed_lean(plans, estimators, functions):
         given = {n for n, _form, _r in c["arrays"]}
         # (a list argument the case does not send is given as the empty list #[], which sends no array: the call the
         # expected calls describe, e.g. cross_vendor.ordered_fold without `gradients`)
-        return all(pname in given for what, pname, kind, _spec in f["lean_signature"]
-                   if what == "array" and kind in ("named", "required"))
+        # (an OPTIONAL named block has the default #[] since 2026-12-21, cross_vendor.state_hash's `state`: not required)
+        return all(pname in given for what, pname, kind, spec in f["lean_signature"]
+                   if what == "array" and kind in ("named", "required")
+                   and not (kind == "named" and isinstance(spec, dict) and spec.get("optional")))
 
     cases = plan.forms_cases(plans, callable_here, lambda c: c["name"] in plain, language=LANG)
     out = ["/-", "SPDX-License-Identifier: Apache-2.0", "",

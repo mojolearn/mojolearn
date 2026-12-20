@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1066316515275757985
+const schemaHash int64 = 1137722342685553102
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -9664,7 +9664,7 @@ type ETS struct {
 type ETSParams struct {
 	SeasonLength Opt[int]     `ml:"season_length"` // Number of observations per season; must be greater than 1 for a seasonal model and at most 58. Default: 1.
 	Model        Opt[string]  `ml:"model"`         // Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``). Default: 'AAN'.
-	Damped       Opt[bool]    `ml:"damped"`        // Damp the trend. Requires a trend (``model[1] == "A"``). Default: True.
+	Damped       Opt[bool]    `ml:"damped"`        // Damp the trend. Requires a trend (``model[1] == "A"``). With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N). Default: True.
 	Alpha        Opt[float64] `ml:"alpha"`         // Fix the level smoothing parameter; None estimates it. Default: None.
 	Beta         Opt[float64] `ml:"beta"`          // Fix the trend smoothing parameter; None estimates it. Default: None.
 	Phi          Opt[float64] `ml:"phi"`           // Fix the damping parameter; None estimates it. Default: None.
@@ -9753,106 +9753,6 @@ func (e *ETS) SeasonalStates() (*Matrix[float32], error) {
 }
 
 var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wrapAs[ETS], fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
-
-// DampedETS is Holt's damped additive trend model, ETS(A,Ad,N).
-//
-// Make it with NewDampedETS; its parameters are the fields of DampedETSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDampedETS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDampedETS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DampedETS (no LoadDampedETS): its MarshalBinary and WriteFile are refused in the core's words.
-type DampedETS struct {
-	*Model
-	cloner[DampedETS]
-}
-type DampedETSParams struct {
-	SeasonLength Opt[int]     `ml:"season_length"` // Number of observations per season (no season is fitted). Default: 1.
-	Error        Opt[string]  `ml:"error"`         // Additive or multiplicative errors. Default: 'A'.
-	Alpha        Opt[float64] `ml:"alpha"`         // Fix the level smoothing parameter; None estimates it. Default: None.
-	Beta         Opt[float64] `ml:"beta"`          // Fix the trend smoothing parameter; None estimates it. Default: None.
-	Phi          Opt[float64] `ml:"phi"`           // Fix the damping parameter; None estimates it. Default: None.
-	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and forecasts. One of 'gpu', 'cpu'. Default: None.
-}
-type DampedETSPredictArgs struct {
-	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-}
-type DampedETSForecastArgs struct {
-	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
-}
-
-func (e *DampedETS) bind(m *Model) {
-	*e = DampedETS{m, cloner[DampedETS]{m}}
-}
-
-var NewDampedETS = newOf[DampedETS, DampedETSParams](dampedETSInfo)
-var RestoreDampedETS = restoreOf[DampedETS](dampedETSInfo)
-
-var dampedETSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
-// Fit: Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose
-// series are fitted each on its own. X is accepted for statsforecast's signature; exogenous
-// regressors are not taken. Returns the estimator.
-//
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *DampedETS) Fit(y Array, opts ...CallOption) error {
-	_, err := modelOf(e).fit(dampedETSFitMethod, nil, y, opts)
-	return err
-}
-
-var dampedETSPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[DampedETSPredictArgs]}
-
-// Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
-// returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
-//
-// Keyword options (Keyword(name, value)):
-//   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
-//     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//
-// Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(DampedETSPredictArgs{...}), or Arg(name, v) by name.
-func (e *DampedETS) Predict(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(dampedETSPredictMethod, nil, nil, opts)
-}
-
-var dampedETSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[DampedETSForecastArgs]}
-
-// Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
-// X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
-// forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
-//
-// Keyword options (Keyword(name, value)):
-//   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
-//     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
-//
-// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(DampedETSForecastArgs{...}), or Arg(name, v) by name.
-func (e *DampedETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(dampedETSForecastMethod, nil, y, opts)
-}
-
-// Y returns the fitted attribute y_: The fitted series, one row per series.
-func (e *DampedETS) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
-
-// Info returns the fitted attribute info_: Per-series fit summary. Set by `predict`.
-func (e *DampedETS) Info() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "info_")
-}
-
-// SeasonalStates returns the fitted attribute seasonal_states_: Final seasonal states, for seasonal models only.
-func (e *DampedETS) SeasonalStates() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "seasonal_states_")
-}
-
-var dampedETSInfo = &estimatorInfo{name: "DampedETS", params: paramsOf[DampedETSParams], wrap: wrapAs[DampedETS], fit: dampedETSFitMethod, methods: []*methodInfo{dampedETSFitMethod, dampedETSPredictMethod, dampedETSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
 
 // CrostonClassic is Croston's method for intermittent demand.
 //
@@ -14827,118 +14727,7 @@ var linearSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0,
 
 var linearSVRInfo = &estimatorInfo{name: "LinearSVR", params: paramsOf[LinearSVRParams], wrap: wrapAs[LinearSVR], fit: linearSVRFitMethod, methods: []*methodInfo{linearSVRFitMethod, linearSVRPredictMethod, linearSVRScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_", "input_copied_"}}
 
-// ByteLanguageModelConfig is Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
-//
-// Make it with NewByteLanguageModelConfig; its parameters are the fields of ByteLanguageModelConfigParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewByteLanguageModelConfig checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreByteLanguageModelConfig makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ByteLanguageModelConfig (no LoadByteLanguageModelConfig): its MarshalBinary and WriteFile are refused in the core's words.
-type ByteLanguageModelConfig struct {
-	*Model
-	cloner[ByteLanguageModelConfig]
-}
-type ByteLanguageModelConfigParams struct {
-	Batch           Opt[int]  `ml:"batch"`              // Sequences per training step. Default: 2.
-	Length          Opt[int]  `ml:"length"`             // Tokens per sequence, at most 8192. Default: 32.
-	DModel          Opt[int]  `ml:"d_model"`            // Model width; must equal n_heads * head_dim. Default: 32.
-	NHeads          Opt[int]  `ml:"n_heads"`            // Attention heads; must be divisible by n_kv. Default: 4.
-	NKv             Opt[int]  `ml:"n_kv"`               // Key/value heads. Default: 2.
-	HeadDim         Opt[int]  `ml:"head_dim"`           // Width of each head; must be even. Default: 8.
-	Intermediate    Opt[int]  `ml:"intermediate"`       // MLP hidden width. Default: 64.
-	NLayers         Opt[int]  `ml:"n_layers"`           // Number of decoder layers. Default: 2.
-	VocabSize       Opt[int]  `ml:"vocab_size"`         // Token vocabulary size (256 for bytes). Default: 256.
-	ChunkedLmHeadV2 Opt[bool] `ml:"chunked_lm_head_v2"` // Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies). Default: False.
-}
-
-func (e *ByteLanguageModelConfig) bind(m *Model) {
-	*e = ByteLanguageModelConfig{m, cloner[ByteLanguageModelConfig]{m}}
-}
-
-var NewByteLanguageModelConfig = newOf[ByteLanguageModelConfig, ByteLanguageModelConfigParams](byteLanguageModelConfigInfo)
-var RestoreByteLanguageModelConfig = restoreOf[ByteLanguageModelConfig](byteLanguageModelConfigInfo)
-
-var byteLanguageModelConfigToDictMethod = &methodInfo{name: "to_dict", op: opTransform, fitOutput: 0, query: 30, takesY: false, noX: true, result: true}
-
-// ToDict: The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim,
-// intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a
-// bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.
-//
-// Outputs:
-//   - batch: Sequences per training step.
-//   - length: Tokens per sequence.
-//   - d_model: Model width.
-//   - n_heads: Attention heads.
-//   - n_kv: Key/value heads.
-//   - head_dim: Width of each head.
-//   - intermediate: MLP hidden width.
-//   - n_layers: Decoder layers.
-//   - vocab_size: Vocabulary size.
-//   - chunked_lm_head_v2: 1 with the chunked head, else 0 (Python's bool).
-//
-// ToDict returns the Python method to_dict: its outputs by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each read once from the core's RESULT.
-func (e *ByteLanguageModelConfig) ToDict(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(byteLanguageModelConfigToDictMethod, nil, nil, opts)
-}
-
-var byteLanguageModelConfigParameterRegistryMethod = &methodInfo{name: "parameter_registry", op: opTransform, fitOutput: 0, query: 31, takesY: false, noX: true, result: true}
-
-// ParameterRegistry: The layout of the flat parameter vector of a model of this configuration: one
-// record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its
-// start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut
-// by shape_ends). Takes no input.
-//
-// Outputs:
-//   - names: Every tensor's name, in packing order (NUL-ended values).
-//   - offsets: Each tensor's start in the flat parameter vector.
-//   - sizes: Each tensor's element count.
-//   - shapes: Every tensor's dimensions, end to end.
-//   - shape_ends: Where each tensor's dimensions end in shapes.
-//
-// ParameterRegistry returns the Python method parameter_registry: its outputs by name (names, offsets, sizes, shapes, shape_ends), each read once from the core's RESULT.
-func (e *ByteLanguageModelConfig) ParameterRegistry(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(byteLanguageModelConfigParameterRegistryMethod, nil, nil, opts)
-}
-
-// NTensors returns the fitted attribute n_tensors: Number of parameter tensors: 2 + 9 * n_layers.
-func (e *ByteLanguageModelConfig) NTensors() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_tensors")
-}
-
-// NTotal returns the fitted attribute n_total: Total number of parameters.
-func (e *ByteLanguageModelConfig) NTotal() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_total")
-}
-
-// NativeShape returns the fitted attribute native_shape: The dimensions as a tuple of ints, in field order (and 1 with the chunked head).
-func (e *ByteLanguageModelConfig) NativeShape() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "native_shape")
-}
-
-// Profile returns the fitted attribute profile: The name of the training profile this shape selects.
-func (e *ByteLanguageModelConfig) Profile() (string, error) {
-	return attributeText(modelOf(e), "profile")
-}
-
-// ParameterNames returns the fitted attribute parameter_names: The name of every parameter tensor, in packing order.
-func (e *ByteLanguageModelConfig) ParameterNames() ([]string, error) {
-	return attributeTexts(modelOf(e), "parameter_names")
-}
-
-// Offsets returns the fitted attribute offsets: Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
-func (e *ByteLanguageModelConfig) Offsets() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "offsets")
-}
-
-// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). Python's ragged as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
-func (e *ByteLanguageModelConfig) ParameterShapes() (Output, error) {
-	return attributeNested(modelOf(e), "parameter_shapes")
-}
-
-// ParameterShapeEnds returns the fitted attribute _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
-func (e *ByteLanguageModelConfig) ParameterShapeEnds() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "_parameter_shape_ends")
-}
-
-var byteLanguageModelConfigInfo = &estimatorInfo{name: "ByteLanguageModelConfig", params: paramsOf[ByteLanguageModelConfigParams], wrap: wrapAs[ByteLanguageModelConfig], fit: nil, methods: []*methodInfo{byteLanguageModelConfigToDictMethod, byteLanguageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends"}}
-
-// LanguageModelConfig is Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
+// LanguageModelConfig is Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
 //
 // Make it with NewLanguageModelConfig; its parameters are the fields of LanguageModelConfigParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLanguageModelConfig checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLanguageModelConfig makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LanguageModelConfig (no LoadLanguageModelConfig): its MarshalBinary and WriteFile are refused in the core's words.
 type LanguageModelConfig struct {
@@ -14969,7 +14758,7 @@ var languageModelConfigToDictMethod = &methodInfo{name: "to_dict", op: opTransfo
 
 // ToDict: The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim,
 // intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a
-// bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.
+// bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input.
 //
 // Outputs:
 //   - batch: Sequences per training step.
@@ -15049,432 +14838,7 @@ func (e *LanguageModelConfig) ParameterShapeEnds() ([]int64, error) {
 
 var languageModelConfigInfo = &estimatorInfo{name: "LanguageModelConfig", params: paramsOf[LanguageModelConfigParams], wrap: wrapAs[LanguageModelConfig], fit: nil, methods: []*methodInfo{languageModelConfigToDictMethod, languageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends"}}
 
-// SmallByteLanguageModelTrainer is FP32 decoder language model trainer (AdamW, mean cross-entropy).
-//
-// Make it with NewSmallByteLanguageModelTrainer; its parameters are the fields of SmallByteLanguageModelTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSmallByteLanguageModelTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SmallByteLanguageModelTrainer (no LoadSmallByteLanguageModelTrainer): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of LossBits, TrainStep, TrainSteps, Evaluate, Logits, NextBytes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type SmallByteLanguageModelTrainer struct {
-	*Model
-	cloner[SmallByteLanguageModelTrainer]
-}
-type SmallByteLanguageModelTrainerParams struct {
-	Lr          Opt[float64]   `ml:"lr"`           // AdamW learning rate. Default: 0.001.
-	Betas       Opt[[]float64] `ml:"betas"`        // AdamW moment decay rates, each in [0, 1) in float32. Default: (0.9, 0.999).
-	Eps         Opt[float64]   `ml:"eps"`          // AdamW epsilon (> 0). Default: 1e-08.
-	WeightDecay Opt[float64]   `ml:"weight_decay"` // AdamW decoupled weight decay (>= 0). Default: 0.01.
-	Shape       Opt[Estimator] `ml:"shape"`        // Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Default: None.
-	Resident    Opt[bool]      `ml:"resident"`     // Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Default: None.
-	StepResult  Opt[string]    `ml:"step_result"`  // What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of 'full', 'lean'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
-}
-type SmallByteLanguageModelTrainerLogitsArgs struct {
-	Lengths Opt[[]float64] `ml:"lengths"` // Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0. Default: None.
-}
-type SmallByteLanguageModelTrainerNextBytesArgs struct {
-	Lengths Opt[[]float64] `ml:"lengths"` // Ragged row lengths, as for logits. Default: None.
-}
-type SmallByteLanguageModelTrainerExportGradientsArgs struct {
-	Named Opt[bool] `ml:"named"` // Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets). Default: True.
-}
-
-func (e *SmallByteLanguageModelTrainer) bind(m *Model) {
-	*e = SmallByteLanguageModelTrainer{m, cloner[SmallByteLanguageModelTrainer]{m}}
-}
-
-// NewSmallByteLanguageModelTrainer makes a SmallByteLanguageModelTrainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewSmallByteLanguageModelTrainer(parameters Value, dataSchedule string, p SmallByteLanguageModelTrainerParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
-	return newFrom[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, []Option{With("parameters", parameters), With("data_schedule", Str(dataSchedule))}, p, more)
-}
-
-// NewSmallByteLanguageModelTrainerNamedParameters makes a SmallByteLanguageModelTrainer with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
-func NewSmallByteLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule string, p SmallByteLanguageModelTrainerParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	arrs_, keys_ := namedArrays(named)
-	m_, err_ := newModelBlock("SmallByteLanguageModelTrainer", append([]Option{With("data_schedule", Str(dataSchedule))}, o_...), keys_, arrs_, nil)
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
-}
-
-var RestoreSmallByteLanguageModelTrainer = restoreOf[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo)
-
-var smallByteLanguageModelTrainerLossBitsMethod = &methodInfo{name: "loss_bits", op: opTransform, fitOutput: 0, query: 21, takesY: false, noX: false, result: true}
-
-// LossBits: The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of
-// shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the
-// next ones, the last column is only a target, and a target of -100 is left out of the mean. When
-// every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing
-// losses exactly. Nothing is updated.
-//
-// Outputs:
-//   - bits: The float32 loss's IEEE-754 bits.
-//
-// LossBits returns the Python method loss_bits on X: its outputs by name (bits), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *SmallByteLanguageModelTrainer) LossBits(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerLossBitsMethod, x, nil, opts)
-}
-
-var smallByteLanguageModelTrainerParametersSha256Method = &methodInfo{name: "parameters_sha256", op: opTransform, fitOutput: 0, query: 24, takesY: false, noX: true, result: true}
-
-// ParametersSha256: The SHA-256 of the model's parameters as a hex string: the digest of the flat
-// float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded).
-// Takes no input.
-//
-// Outputs:
-//   - sha256: SHA-256 of the parameters' little-endian float32 bytes.
-//
-// ParametersSha256 returns the Python method parameters_sha256: its outputs by name (sha256), each read once from the core's RESULT.
-func (e *SmallByteLanguageModelTrainer) ParametersSha256(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerParametersSha256Method, nil, nil, opts)
-}
-
-var smallByteLanguageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
-
-// TrainStep: Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token
-// ids below vocab_size: each row's first length tokens predict its next ones, the mean
-// cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the
-// completed step count (step, completed_steps and next_batch_index hold the same count), and, as
-// step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32
-// vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or
-// a token id outside the vocabulary.
-//
-// Outputs:
-//   - loss: The step's mean cross-entropy (float32, as a float).
-//   - step: Completed steps after this one.
-//   - completed_steps: The same count.
-//   - next_batch_index: The index of the next batch (= completed_steps).
-//   - flags: Per-tensor flags (lean); empty with step_result='full'.
-//   - flat_gradients: The pre-update gradient, flat (full); empty with 'lean'.
-//
-// TrainStep returns the Python method train_step on X: its outputs by name (loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *SmallByteLanguageModelTrainer) TrainStep(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerTrainStepMethod, x, nil, opts)
-}
-
-var smallByteLanguageModelTrainerTrainStepsMethod = &methodInfo{name: "train_steps", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
-
-// TrainSteps: Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps,
-// batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in
-// order), the last step's loss and the completed step count, with the last step's flags or gradient
-// as step_result says. Raises TypeError for ids that are not int32 and ValueError for another
-// shape, no step, or a token id outside the vocabulary.
-//
-// Outputs:
-//   - losses: One loss per step.
-//   - loss: The last step's loss.
-//   - step: Completed steps.
-//   - completed_steps: The same count.
-//   - next_batch_index: The next batch's index.
-//   - flags: The last step's flags (lean).
-//   - flat_gradients: The last step's gradient (full).
-//
-// TrainSteps returns the Python method train_steps on X: its outputs by name (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *SmallByteLanguageModelTrainer) TrainSteps(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerTrainStepsMethod, x, nil, opts)
-}
-
-var smallByteLanguageModelTrainerEvaluateMethod = &methodInfo{name: "evaluate", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false}
-
-// Evaluate: The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length +
-// 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step
-// count stay as they were.
-//
-// Evaluate returns the Python method evaluate on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *SmallByteLanguageModelTrainer) Evaluate(x Array, opts ...CallOption) (float64, error) {
-	return modelOf(e).score(smallByteLanguageModelTrainerEvaluateMethod, x, nil, opts)
-}
-
-var smallByteLanguageModelTrainerLogitsMethod = &methodInfo{name: "logits", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[SmallByteLanguageModelTrainerLogitsArgs]}
-
-// Logits: The model's next-token logits at every position of `ids`, an integer array of shape
-// (batch, length) with batch from 1 to 1024 and length from 1 to the configured length: float32 of
-// shape (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and
-// its padding positions get +0.0. No state changes. Raises ValueError for another shape or a length
-// outside [1, length].
-//
-// Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions
-//     get +0.0 (default None; a list of numbers, Numbers(v...): a whole-number list takes each
-//     whole double as that integer).
-//
-// Outputs:
-//   - logits: Float32 logits (batch, length, vocab_size).
-//
-// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: Args(SmallByteLanguageModelTrainerLogitsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *SmallByteLanguageModelTrainer) Logits(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerLogitsMethod, x, nil, opts)
-}
-
-var smallByteLanguageModelTrainerNextBytesMethod = &methodInfo{name: "next_bytes", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, args: argsOf[SmallByteLanguageModelTrainerNextBytesArgs]}
-
-// NextBytes: The greedy next token of each row of `ids` (an integer array of shape (batch, length),
-// as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1
-// with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. No state
-// changes.
-//
-// Keyword options (Keyword(name, value)):
-//   - lengths: Ragged row lengths, as for logits (default None; a list of numbers, Numbers(v...): a
-//     whole-number list takes each whole double as that integer).
-//
-// Outputs:
-//   - next: One token id per row (the greedy pick, ties to the lowest id).
-//
-// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: Args(SmallByteLanguageModelTrainerNextBytesArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *SmallByteLanguageModelTrainer) NextBytes(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerNextBytesMethod, x, nil, opts)
-}
-
-var smallByteLanguageModelTrainerExportGradientsMethod = &methodInfo{name: "export_gradients", op: opTransform, fitOutput: 0, query: 6, takesY: false, noX: true, result: true, args: argsOf[SmallByteLanguageModelTrainerExportGradientsArgs]}
-
-// ExportGradients: The pre-update gradient of the last completed step as one flat float32 vector in
-// parameter_registry order; with named=True it is also split into one tensor per parameter name.
-// Takes no input.
-//
-// Keyword options (Keyword(name, value)):
-//   - named: Also return the gradient split into named tensors (the C form: the flat vector and the
-//     registry's offsets) (default True).
-//
-// Outputs:
-//   - flat_gradients: The pre-update gradient of the last completed step.
-//
-// ExportGradients returns the Python method export_gradients: its outputs by name (flat_gradients), each read once from the core's RESULT. Its keyword options: Args(SmallByteLanguageModelTrainerExportGradientsArgs{...}), or Arg(name, v) by name.
-func (e *SmallByteLanguageModelTrainer) ExportGradients(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerExportGradientsMethod, nil, nil, opts)
-}
-
-var smallByteLanguageModelTrainerExportStateMethod = &methodInfo{name: "export_state", op: opTransform, fitOutput: 0, query: 7, takesY: false, noX: true, result: true}
-
-// ExportState: The whole training state, enough to resume exactly: its metadata as canonical JSON
-// (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config,
-// data_schedule, model_shape) and four arrays, the flat float32 parameters, AdamW's first and
-// second moments, and the int32 per-tensor flags. load_state_dict takes the same. Takes no input.
-//
-// Outputs:
-//   - state: The state's metadata as canonical JSON (schema, profile, numeric_mode, registry,
-//     completed_steps, next_batch_index, config, data_schedule, model_shape).
-//   - parameters: The flat parameters.
-//   - m: AdamW's first moments.
-//   - v: AdamW's second moments.
-//   - flags: Per-tensor flags.
-//
-// ExportState returns the Python method export_state: its outputs by name (state, parameters, m, v, flags), each read once from the core's RESULT.
-func (e *SmallByteLanguageModelTrainer) ExportState(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerExportStateMethod, nil, nil, opts)
-}
-
-var smallByteLanguageModelTrainerStateDictMethod = &methodInfo{name: "state_dict", op: opTransform, fitOutput: 0, query: 7, takesY: false, noX: true, result: true}
-
-// StateDict: The same as export_state: the training state's metadata as canonical JSON and its
-// parameters, AdamW moments and per-tensor flags, which load_state_dict takes back.
-//
-// Outputs:
-//   - state: The state's metadata as canonical JSON.
-//   - parameters: The flat parameters.
-//   - m: AdamW's first moments.
-//   - v: AdamW's second moments.
-//   - flags: Per-tensor flags.
-//
-// StateDict returns the Python method state_dict: its outputs by name (state, parameters, m, v, flags), each read once from the core's RESULT.
-func (e *SmallByteLanguageModelTrainer) StateDict(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerStateDictMethod, nil, nil, opts)
-}
-
-// Close: Copy the device state (parameters, moments, counters) to the host and release the device
-// session; the next training call opens a new session from that state. Returns the trainer.
-//
-// Close runs the Python method close; it returns the model itself (Python's `return self`).
-func (e *SmallByteLanguageModelTrainer) Close(opts ...CallOption) (*SmallByteLanguageModelTrainer, error) {
-	return selfOr(e, modelOf(e).callSelf(smallByteLanguageModelTrainerCloseMethod, nil, nil, opts))
-}
-
-var smallByteLanguageModelTrainerAttentionStageReportMethod = &methodInfo{name: "attention_stage_report", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
-
-// AttentionStageReport: The memory the open session's attention stages hold, as canonical JSON;
-// empty (None) when no session is open. Takes no input and changes nothing.
-//
-// Outputs:
-//   - report: The open session's attention stage memory as canonical JSON; empty when no session is
-//     open (Python's None).
-//
-// AttentionStageReport returns the Python method attention_stage_report: its outputs by name (report), each read once from the core's RESULT.
-func (e *SmallByteLanguageModelTrainer) AttentionStageReport(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerAttentionStageReportMethod, nil, nil, opts)
-}
-
-var smallByteLanguageModelTrainerRunMetadataMethod = &methodInfo{name: "run_metadata", op: opTransform, fitOutput: 0, query: 10, takesY: false, noX: true, result: true}
-
-// RunMetadata: A record of the run as canonical JSON: the training profile, the configuration, the
-// data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and
-// source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the
-// library's own file cannot be located.
-//
-// Outputs:
-//   - metadata: Profile, configuration, schedule and the library's build arms as canonical JSON,
-//     with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library
-//     file and its SHA-256.
-//
-// RunMetadata returns the Python method run_metadata: its outputs by name (metadata), each read once from the core's RESULT.
-func (e *SmallByteLanguageModelTrainer) RunMetadata(opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(smallByteLanguageModelTrainerRunMetadataMethod, nil, nil, opts)
-}
-
-var smallByteLanguageModelTrainerLoadParametersMethod = &methodInfo{name: "load_parameters", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false}
-
-// LoadParameters: Give a trainer made with named parameters its tensors, once, before any other
-// call: one float32 array per tensor of parameter_registry, under its name and in its shape. A
-// model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8
-// tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of
-// one model share one format. Raises ValueError when a name is missing or unknown, a shape differs
-// or a value is not finite, and an error when the parameters were already given. Returns the
-// trainer.
-//
-// Outputs:
-//   - self: The object itself, changed in place (Python's return self).
-//
-// LoadParameters runs the Python method load_parameters (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *SmallByteLanguageModelTrainer) LoadParameters(opts ...CallOption) (*SmallByteLanguageModelTrainer, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	if _, err := modelOf(e).callAdmit(smallByteLanguageModelTrainerLoadParametersMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
-		return nil, err
-	}
-	return e, nil
-}
-
-var smallByteLanguageModelTrainerLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: true, result: false}
-
-// LoadStateDict: Replace the training state with one export_state returned: its metadata text and
-// its parameters, first and second moments and flags. The whole state is checked before anything
-// changes, and any open device session is released without being exported. Raises ValueError for
-// missing or unknown fields, another shape or a value that is not finite. Returns the trainer.
-//
-// Arrays:
-//   - parameters: Every model parameter, float32, flattened in the state's tensor order
-//     (export_state's parameters).
-//   - m: AdamW's first moment of every parameter, float32, in the order of parameters.
-//   - v: AdamW's second moment of every parameter, float32, in the order of parameters.
-//   - flags: One int32 flag per tensor of the state, as export_state gives them.
-//
-// Keyword options (Keyword(name, value)):
-//   - state: The state's metadata (export_state's `state` text: every field but the four arrays)
-//     (required).
-//
-// Outputs:
-//   - self: The object itself, changed in place (Python's return self).
-//
-// LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *SmallByteLanguageModelTrainer) LoadStateDict(parameters Array, m Array, v Array, flags Array, state string, opts ...CallOption) (*SmallByteLanguageModelTrainer, error) {
-	arrs_, keys_ := []Array{parameters, m, v, flags}, []string(nil)
-	if _, err := modelOf(e).callAdmit(smallByteLanguageModelTrainerLoadStateDictMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{Keyword("state", Str(state))}, opts...)); err != nil {
-		return nil, err
-	}
-	return e, nil
-}
-
-var smallByteLanguageModelTrainerSaveCheckpointMethod = &methodInfo{name: "save_checkpoint", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: false}
-
-// SaveCheckpoint: Write the training state to `path` as a JSON checkpoint, the same file
-// export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The
-// file is replaced atomically. Returns None.
-//
-// Keyword options (Keyword(name, value)):
-//   - path: Destination file (required).
-//
-// Outputs:
-//   - result: Nothing (Python's None).
-//
-// SaveCheckpoint runs the Python method save_checkpoint (a typed core admission: the values in Python's order, checked by the core).
-func (e *SmallByteLanguageModelTrainer) SaveCheckpoint(path string, opts ...CallOption) error {
-	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := modelOf(e).callAdmit(smallByteLanguageModelTrainerSaveCheckpointMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("path", Str(path))}, opts...))
-	return err
-}
-
-var smallByteLanguageModelTrainerExportCheckpointMethod = &methodInfo{name: "export_checkpoint", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: false}
-
-// ExportCheckpoint: Write the training state (parameters, AdamW moments, counters, configuration
-// and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically;
-// SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs
-// export_checkpoint_binary. Returns None.
-//
-// Keyword options (Keyword(name, value)):
-//   - path: Destination file (required).
-//
-// Outputs:
-//   - result: Nothing (Python's None).
-//
-// ExportCheckpoint runs the Python method export_checkpoint (a typed core admission: the values in Python's order, checked by the core).
-func (e *SmallByteLanguageModelTrainer) ExportCheckpoint(path string, opts ...CallOption) error {
-	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := modelOf(e).callAdmit(smallByteLanguageModelTrainerExportCheckpointMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("path", Str(path))}, opts...))
-	return err
-}
-
-var smallByteLanguageModelTrainerExportCheckpointBinaryMethod = &methodInfo{name: "export_checkpoint_binary", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false}
-
-// ExportCheckpointBinary: Write the training state to `path` as a streamed binary checkpoint, for
-// models of any size, replacing the file atomically;
-// SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as
-// a hex string.
-//
-// Keyword options (Keyword(name, value)):
-//   - path: Destination file (required).
-//
-// Outputs:
-//   - sha256: The file's SHA-256.
-//
-// ExportCheckpointBinary runs the Python method export_checkpoint_binary (a typed core admission: the values in Python's order, checked by the core); it returns sha256 (data).
-func (e *SmallByteLanguageModelTrainer) ExportCheckpointBinary(path string, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(smallByteLanguageModelTrainerExportCheckpointBinaryMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("path", Str(path))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("sha256"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-// Profile returns the fitted attribute profile: The name of the arithmetic profile this library's binding computes.
-func (e *SmallByteLanguageModelTrainer) Profile() (string, error) {
-	return attributeText(modelOf(e), "profile")
-}
-
-// WeightFormat returns the fitted attribute weight_format: "float32", or the packed format of the parameters given ("bfloat16" or "int8").
-func (e *SmallByteLanguageModelTrainer) WeightFormat() (string, error) {
-	return attributeText(modelOf(e), "weight_format")
-}
-
-// Shape returns the fitted attribute shape: The model dimensions, a ByteLanguageModelConfig (a new state the caller owns). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
-func (e *SmallByteLanguageModelTrainer) Shape() ([]Estimator, error) {
-	return modelOf(e).TypedEstimators("shape")
-}
-
-// Step returns the fitted attribute step_: Number of completed training steps.
-func (e *SmallByteLanguageModelTrainer) Step() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "step_")
-}
-
-// Parameters returns the fitted attribute parameters_: A copy of the current flat float32 parameters (an open session downloads them).
-func (e *SmallByteLanguageModelTrainer) Parameters() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "parameters_")
-}
-
-// DataSchedule returns the fitted attribute data_schedule: A copy of the data_schedule descriptor (a dict), as checkpoints keep it. A JSON document.
-func (e *SmallByteLanguageModelTrainer) DataSchedule() (JSON, error) {
-	return attributeJSON(modelOf(e), "data_schedule")
-}
-
-var smallByteLanguageModelTrainerCloseMethod = &methodInfo{name: "close", op: opTransform, fitOutput: 0, query: 8, takesY: false, noX: true, result: false, self: true}
-
-var smallByteLanguageModelTrainerInfo = &estimatorInfo{name: "SmallByteLanguageModelTrainer", params: paramsOf[SmallByteLanguageModelTrainerParams], wrap: wrapAs[SmallByteLanguageModelTrainer], fit: nil, methods: []*methodInfo{smallByteLanguageModelTrainerLossBitsMethod, smallByteLanguageModelTrainerParametersSha256Method, smallByteLanguageModelTrainerTrainStepMethod, smallByteLanguageModelTrainerTrainStepsMethod, smallByteLanguageModelTrainerEvaluateMethod, smallByteLanguageModelTrainerLogitsMethod, smallByteLanguageModelTrainerNextBytesMethod, smallByteLanguageModelTrainerExportGradientsMethod, smallByteLanguageModelTrainerExportStateMethod, smallByteLanguageModelTrainerStateDictMethod, smallByteLanguageModelTrainerCloseMethod, smallByteLanguageModelTrainerAttentionStageReportMethod, smallByteLanguageModelTrainerRunMetadataMethod, smallByteLanguageModelTrainerLoadParametersMethod, smallByteLanguageModelTrainerLoadStateDictMethod, smallByteLanguageModelTrainerSaveCheckpointMethod, smallByteLanguageModelTrainerExportCheckpointMethod, smallByteLanguageModelTrainerExportCheckpointBinaryMethod}, attributes: []string{"profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"}}
-
-// LanguageModelTrainer is FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
+// LanguageModelTrainer is FP32 decoder language model trainer (AdamW, mean cross-entropy).
 //
 // Make it with NewLanguageModelTrainer; its parameters are the fields of LanguageModelTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLanguageModelTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LanguageModelTrainer (no LoadLanguageModelTrainer): its MarshalBinary and WriteFile are refused in the core's words.
 //
@@ -15488,7 +14852,7 @@ type LanguageModelTrainerParams struct {
 	Betas       Opt[[]float64] `ml:"betas"`        // AdamW moment decay rates, each in [0, 1) in float32. Default: (0.9, 0.999).
 	Eps         Opt[float64]   `ml:"eps"`          // AdamW epsilon (> 0). Default: 1e-08.
 	WeightDecay Opt[float64]   `ml:"weight_decay"` // AdamW decoupled weight decay (>= 0). Default: 0.01.
-	Shape       Opt[Estimator] `ml:"shape"`        // Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Default: None.
+	Shape       Opt[Estimator] `ml:"shape"`        // Model dimensions (a LanguageModelConfig); None uses the defaults. Default: None.
 	Resident    Opt[bool]      `ml:"resident"`     // Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Default: None.
 	StepResult  Opt[string]    `ml:"step_result"`  // What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of 'full', 'lean'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -15823,7 +15187,7 @@ var languageModelTrainerExportCheckpointMethod = &methodInfo{name: "export_check
 
 // ExportCheckpoint: Write the training state (parameters, AdamW moments, counters, configuration
 // and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically;
-// SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs
+// LanguageModelTrainer.from_checkpoint reads it back. A larger model needs
 // export_checkpoint_binary. Returns None.
 //
 // Keyword options (Keyword(name, value)):
@@ -15842,9 +15206,8 @@ func (e *LanguageModelTrainer) ExportCheckpoint(path string, opts ...CallOption)
 var languageModelTrainerExportCheckpointBinaryMethod = &methodInfo{name: "export_checkpoint_binary", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false}
 
 // ExportCheckpointBinary: Write the training state to `path` as a streamed binary checkpoint, for
-// models of any size, replacing the file atomically;
-// SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as
-// a hex string.
+// models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary
+// reads it back. Returns the file's SHA-256 as a hex string.
 //
 // Keyword options (Keyword(name, value)):
 //   - path: Destination file (required).
@@ -15875,7 +15238,7 @@ func (e *LanguageModelTrainer) WeightFormat() (string, error) {
 	return attributeText(modelOf(e), "weight_format")
 }
 
-// Shape returns the fitted attribute shape: The model dimensions, a ByteLanguageModelConfig (a new state the caller owns). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+// Shape returns the fitted attribute shape: The model dimensions, a LanguageModelConfig (a new state the caller owns). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *LanguageModelTrainer) Shape() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("shape")
 }
@@ -18285,7 +17648,7 @@ type BpeTokenizer struct {
 	cloner[BpeTokenizer]
 }
 type BpeTokenizerParams struct {
-	RanksFile Opt[string] `ml:"ranks_file"` // A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Default: None.
+	RanksFile Opt[string] `ml:"ranks_file"` // A rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Required: there is no built-in vocabulary, so omitting it raises ValueError. Default: None.
 	Device    Opt[string] `ml:"device"`     // Where encoding and decoding run: None on this library's device; every device returns the same ids. One of 'gpu', 'cpu'. Default: None.
 }
 type BpeTokenizerEncodeBytesArgs struct {
@@ -18450,181 +17813,6 @@ func (e *BpeTokenizer) ENDOFTEXT() (string, error) { return attributeText(modelO
 
 var bpeTokenizerInfo = &estimatorInfo{name: "BpeTokenizer", params: paramsOf[BpeTokenizerParams], wrap: wrapAs[BpeTokenizer], fit: nil, methods: []*methodInfo{bpeTokenizerEncodeBytesMethod, bpeTokenizerEncodeMethod, bpeTokenizerEncodeBatchMethod, bpeTokenizerDecodeBytesMethod, bpeTokenizerDecodeMethod, bpeTokenizerDecodeBytesBatchMethod, bpeTokenizerDecodeBatchMethod}, attributes: []string{"n_vocab", "eot_token", "vocabulary_source", "identity", "ENDOFTEXT"}}
 
-// GPT2Tokenizer is The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
-//
-// Make it with NewGPT2Tokenizer; its parameters are the fields of GPT2TokenizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGPT2Tokenizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGPT2Tokenizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GPT2Tokenizer (no LoadGPT2Tokenizer): its MarshalBinary and WriteFile are refused in the core's words.
-type GPT2Tokenizer struct {
-	*Model
-	cloner[GPT2Tokenizer]
-}
-type GPT2TokenizerParams struct {
-	RanksFile Opt[string] `ml:"ranks_file"` // A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Default: None.
-	Device    Opt[string] `ml:"device"`     // Where encoding and decoding run: None on this library's device; every device returns the same ids. One of 'gpu', 'cpu'. Default: None.
-}
-type GPT2TokenizerEncodeBytesArgs struct {
-	AllowEndoftext Opt[bool] `ml:"allow_endoftext"` // Recognize <|endoftext|> as the special token. Default: False.
-}
-type GPT2TokenizerEncodeArgs struct {
-	AllowEndoftext Opt[bool] `ml:"allow_endoftext"` // Recognize <|endoftext|> as the special token. Default: False.
-}
-type GPT2TokenizerEncodeBatchArgs struct {
-	AllowEndoftext Opt[bool] `ml:"allow_endoftext"` // Recognize <|endoftext|> as the special token. Default: False.
-}
-type GPT2TokenizerDecodeArgs struct {
-	Errors Opt[string] `ml:"errors"` // The UTF-8 error handler, as bytes.decode takes it. Default: 'replace'.
-}
-type GPT2TokenizerDecodeBatchArgs struct {
-	Errors Opt[string] `ml:"errors"` // The UTF-8 error handler, as bytes.decode takes it. Default: 'replace'.
-}
-
-func (e *GPT2Tokenizer) bind(m *Model) {
-	*e = GPT2Tokenizer{m, cloner[GPT2Tokenizer]{m}}
-}
-
-var NewGPT2Tokenizer = newOf[GPT2Tokenizer, GPT2TokenizerParams](gPT2TokenizerInfo)
-var RestoreGPT2Tokenizer = restoreOf[GPT2Tokenizer](gPT2TokenizerInfo)
-
-var gPT2TokenizerEncodeBytesMethod = &methodInfo{name: "encode_bytes", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, args: argsOf[GPT2TokenizerEncodeBytesArgs]}
-
-// EncodeBytes: The token ids of raw bytes, as a list of int: the bytes are split by the byte-level
-// pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the
-// text <|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as
-// ordinary bytes. A str is refused: use encode.
-//
-// Keyword options (Keyword(name, value)):
-//   - allow_endoftext: Recognize <|endoftext|> as the special token (default False).
-//
-// Outputs:
-//   - ids: The token ids.
-//
-// EncodeBytes returns the Python method encode_bytes on X: its outputs by name (ids), each read once from the core's RESULT. Its keyword options: Args(GPT2TokenizerEncodeBytesArgs{...}), or Arg(name, v) by name.
-func (e *GPT2Tokenizer) EncodeBytes(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(gPT2TokenizerEncodeBytesMethod, x, nil, opts)
-}
-
-var gPT2TokenizerEncodeMethod = &methodInfo{name: "encode", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[GPT2TokenizerEncodeArgs]}
-
-// Encode: The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes
-// does. With allow_endoftext=True the text <|endoftext|> becomes its one id (eot_token); otherwise
-// it is encoded as ordinary text.
-//
-// Keyword options (Keyword(name, value)):
-//   - allow_endoftext: Recognize <|endoftext|> as the special token (default False).
-//
-// Outputs:
-//   - ids: The token ids.
-//
-// Encode returns the Python method encode on X: its outputs by name (ids), each read once from the core's RESULT. Its keyword options: Args(GPT2TokenizerEncodeArgs{...}), or Arg(name, v) by name.
-func (e *GPT2Tokenizer) Encode(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(gPT2TokenizerEncodeMethod, x, nil, opts)
-}
-
-var gPT2TokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true, args: argsOf[GPT2TokenizerEncodeBatchArgs]}
-
-// EncodeBatch: Encode a list of documents (str or bytes), each on its own, in one call: returns one
-// list of ids per document, in order, the same as encode on each document. allow_endoftext applies
-// to every document.
-//
-// Keyword options (Keyword(name, value)):
-//   - allow_endoftext: Recognize <|endoftext|> as the special token (default False).
-//
-// Outputs:
-//   - ids: Every document's ids, back to back.
-//   - counts: Each document's id count.
-//
-// EncodeBatch returns the Python method encode_batch on its items (byte strings, one per item): its outputs by name (ids, counts), each read once from the core's RESULT. Its keyword options: Args(GPT2TokenizerEncodeBatchArgs{...}), or Arg(name, v) by name.
-func (e *GPT2Tokenizer) EncodeBatch(items [][]byte, opts ...CallOption) (Outputs, error) {
-	return callRagged(modelOf(e), gPT2TokenizerEncodeBatchMethod, items, opts)
-}
-
-var gPT2TokenizerDecodeBytesMethod = &methodInfo{name: "decode_bytes", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
-
-// DecodeBytes: The bytes of `ids` (a sequence of int), each id's bytes joined in order; eot_token
-// gives the bytes of <|endoftext|>. Raises ValueError, naming the value and its position, for an id
-// outside [0, n_vocab), before anything is decoded. Returns bytes.
-//
-// Outputs:
-//   - bytes: The decoded bytes.
-//
-// DecodeBytes returns the Python method decode_bytes on X: its outputs by name (bytes), each read once from the core's RESULT.
-func (e *GPT2Tokenizer) DecodeBytes(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(gPT2TokenizerDecodeBytesMethod, x, nil, opts)
-}
-
-var gPT2TokenizerDecodeMethod = &methodInfo{name: "decode", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[GPT2TokenizerDecodeArgs]}
-
-// Decode: The text of `ids`: decode_bytes(ids) read as UTF-8 with the `errors` handler ('replace'
-// by default; 'strict' raises on invalid UTF-8; 'surrogateescape' and 'surrogatepass' are refused
-// where they would produce lone surrogates). Returns a str.
-//
-// Keyword options (Keyword(name, value)):
-//   - errors: The UTF-8 error handler, as bytes.decode takes it (default 'replace').
-//
-// Outputs:
-//   - text: The decoded text, as UTF-8.
-//
-// Decode returns the Python method decode on X: its outputs by name (text), each read once from the core's RESULT. Its keyword options: Args(GPT2TokenizerDecodeArgs{...}), or Arg(name, v) by name.
-func (e *GPT2Tokenizer) Decode(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(gPT2TokenizerDecodeMethod, x, nil, opts)
-}
-
-var gPT2TokenizerDecodeBytesBatchMethod = &methodInfo{name: "decode_bytes_batch", op: opTransform, fitOutput: 0, query: 5, takesY: true, noX: false, result: true}
-
-// DecodeBytesBatch: decode_bytes for each sequence of ids in a list, in one call: returns one bytes
-// object per sequence, in order. Any id outside [0, n_vocab) raises ValueError before anything is
-// decoded.
-//
-// Outputs:
-//   - bytes: Every sequence's bytes, back to back.
-//   - lengths: Each sequence's byte count.
-//
-// DecodeBytesBatch returns the Python method decode_bytes_batch on its items (token-id sequences, one per item): its outputs by name (bytes, lengths), each read once from the core's RESULT.
-func (e *GPT2Tokenizer) DecodeBytesBatch(items [][]int64, opts ...CallOption) (Outputs, error) {
-	return callRagged(modelOf(e), gPT2TokenizerDecodeBytesBatchMethod, items, opts)
-}
-
-var gPT2TokenizerDecodeBatchMethod = &methodInfo{name: "decode_batch", op: opTransform, fitOutput: 0, query: 6, takesY: true, noX: false, result: true, args: argsOf[GPT2TokenizerDecodeBatchArgs]}
-
-// DecodeBatch: decode for each sequence of ids in a list, in one call, with one `errors` handler
-// for all: returns one str per sequence, in order.
-//
-// Keyword options (Keyword(name, value)):
-//   - errors: The UTF-8 error handler, as bytes.decode takes it (default 'replace').
-//
-// Outputs:
-//   - text: Every sequence's text, as UTF-8, back to back.
-//   - lengths: Each sequence's byte count.
-//
-// DecodeBatch returns the Python method decode_batch on its items (token-id sequences, one per item): its outputs by name (text, lengths), each read once from the core's RESULT. Its keyword options: Args(GPT2TokenizerDecodeBatchArgs{...}), or Arg(name, v) by name.
-func (e *GPT2Tokenizer) DecodeBatch(items [][]int64, opts ...CallOption) (Outputs, error) {
-	return callRagged(modelOf(e), gPT2TokenizerDecodeBatchMethod, items, opts)
-}
-
-// NVocab returns the fitted attribute n_vocab: Number of ids: the ranks plus <|endoftext|>.
-func (e *GPT2Tokenizer) NVocab() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_vocab")
-}
-
-// EotToken returns the fitted attribute eot_token: The id of <|endoftext|>, n_vocab - 1.
-func (e *GPT2Tokenizer) EotToken() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "eot_token")
-}
-
-// VocabularySource returns the fitted attribute vocabulary_source: Where the vocabulary was loaded from.
-func (e *GPT2Tokenizer) VocabularySource() (string, error) {
-	return attributeText(modelOf(e), "vocabulary_source")
-}
-
-// Identity returns the fitted attribute identity: The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id. A JSON document.
-func (e *GPT2Tokenizer) Identity() (JSON, error) { return attributeJSON(modelOf(e), "identity") }
-
-// ENDOFTEXT returns the fitted attribute ENDOFTEXT: The special token's text.
-func (e *GPT2Tokenizer) ENDOFTEXT() (string, error) {
-	return attributeText(modelOf(e), "ENDOFTEXT")
-}
-
-var gPT2TokenizerInfo = &estimatorInfo{name: "GPT2Tokenizer", params: paramsOf[GPT2TokenizerParams], wrap: wrapAs[GPT2Tokenizer], fit: nil, methods: []*methodInfo{gPT2TokenizerEncodeBytesMethod, gPT2TokenizerEncodeMethod, gPT2TokenizerEncodeBatchMethod, gPT2TokenizerDecodeBytesMethod, gPT2TokenizerDecodeMethod, gPT2TokenizerDecodeBytesBatchMethod, gPT2TokenizerDecodeBatchMethod}, attributes: []string{"n_vocab", "eot_token", "vocabulary_source", "identity", "ENDOFTEXT"}}
-
 // BpeVocabularyTrainer is Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine.
 //
 // Make it with NewBpeVocabularyTrainer; its parameters are the fields of BpeVocabularyTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBpeVocabularyTrainer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBpeVocabularyTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BpeVocabularyTrainer (no LoadBpeVocabularyTrainer): its MarshalBinary and WriteFile are refused in the core's words.
@@ -18705,7 +17893,7 @@ var RestoreTrainedBpeVocabulary = restoreOf[TrainedBpeVocabulary](trainedBpeVoca
 var trainedBpeVocabularyRenderRanksMethod = &methodInfo{name: "render_ranks", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
 
 // RenderRanks: The vocabulary as rank-file text, one line per token in rank order: the rank, a tab,
-// and the token's bytes in hex. BpeTokenizer.from_ranks_file reads this format. Returns a str.
+// and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str.
 //
 // Outputs:
 //   - text: The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line.
@@ -38159,7 +37347,7 @@ type SessionInstanceNormArgs struct {
 	Momentum      Opt[float64] `ml:"momentum"`        // The running statistics' update weight in [0, 1]: running = (1 - momentum) * running + momentum * statistic; None (a cumulative average) raises. Default: 0.1.
 	Eps           Opt[float64] `ml:"eps"`             // A small positive number added to the variance before its square root, for numerical stability. Default: 1e-05.
 }
-type SessionMultiHeadAttentionArgs struct {
+type SessionMultiheadAttentionArgs struct {
 	KeyLengths Opt[int64]   `ml:"key_lengths"` // One float length per batch row: keys at or after a row's length are masked out (torch's key_padding_mask True on the padded tail); None masks no key. Default: None.
 	AttnMask   Opt[int64]   `ml:"attn_mask"`   // Torch's attn_mask, (L, S) or (batch * num_heads, L, S): an ids tensor is a boolean mask whose nonzero (True) words are left out, as torch.nn.MultiheadAttention; a float tensor is added to the scaled scores. It applies together with is_causal and key_lengths; None masks nothing. A query whose every key is left out gives a row of zeros, not NaN. Default: None.
 	IsCausal   Opt[bool]    `ml:"is_causal"`   // Let each query attend only to keys at or before its position. Default: False.
@@ -44177,9 +43365,9 @@ func (e *Session) Mish(input int64, opts ...CallOption) (int64, error) {
 	return r.Words[0], nil
 }
 
-var sessionMultiHeadAttentionMethod = &methodInfo{name: "multi_head_attention", op: opPredict, fitOutput: 0, query: 1165, takesY: false, noX: true, result: false, args: argsOf[SessionMultiHeadAttentionArgs]}
+var sessionMultiheadAttentionMethod = &methodInfo{name: "multihead_attention", op: opPredict, fitOutput: 0, query: 1165, takesY: false, noX: true, result: false, args: argsOf[SessionMultiheadAttentionArgs]}
 
-// MultiHeadAttention: Multi-head attention as torch.nn.MultiheadAttention with batch_first=True:
+// MultiheadAttention: Multi-head attention as torch.nn.MultiheadAttention with batch_first=True:
 // `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (the (in, out) layout
 // of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal
 // mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p`
@@ -44224,10 +43412,10 @@ var sessionMultiHeadAttentionMethod = &methodInfo{name: "multi_head_attention", 
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
-// MultiHeadAttention runs the Python method multi_head_attention (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMultiHeadAttentionArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) MultiHeadAttention(query int64, key int64, value int64, numHeads int, inProjWeight Value, inProjBias Value, outProjWeight int64, outProjBias int64, opts ...CallOption) (int64, error) {
+// MultiheadAttention runs the Python method multihead_attention (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionMultiheadAttentionArgs{...}), or Arg(name, v) by name; it returns result (tensor).
+func (e *Session) MultiheadAttention(query int64, key int64, value int64, numHeads int, inProjWeight Value, inProjBias Value, outProjWeight int64, outProjBias int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionMultiHeadAttentionMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("query", Int(query)), Keyword("key", Int(key)), Keyword("value", Int(value)), Keyword("num_heads", Int(int64(numHeads))), Keyword("in_proj_weight", inProjWeight), Keyword("in_proj_bias", inProjBias), Keyword("out_proj_weight", Int(outProjWeight)), Keyword("out_proj_bias", Int(outProjBias))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionMultiheadAttentionMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("query", Int(query)), Keyword("key", Int(key)), Keyword("value", Int(value)), Keyword("num_heads", Int(int64(numHeads))), Keyword("in_proj_weight", inProjWeight), Keyword("in_proj_bias", inProjBias), Keyword("out_proj_weight", Int(outProjWeight)), Keyword("out_proj_bias", Int(outProjBias))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -44677,7 +43865,7 @@ func (e *Session) MeshBlock(gridNodes int64, meshNodes int64, grid2mesh []float6
 	return r.Words[0], nil
 }
 
-var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionConcatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardSigmoidMethod, sessionHardSwishMethod, sessionClipMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionPowScalarMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionPermutationMethod, sessionGatherRowsMethod, sessionEmbeddingMethod, sessionMseMethod, sessionMaeMethod, sessionHuberMethod, sessionBceWithLogitsMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiHeadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
+var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionConcatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardSigmoidMethod, sessionHardSwishMethod, sessionClipMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionPowScalarMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionPermutationMethod, sessionGatherRowsMethod, sessionEmbeddingMethod, sessionMseMethod, sessionMaeMethod, sessionHuberMethod, sessionBceWithLogitsMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
 
 // Program is A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
 //
@@ -61458,94 +60646,94 @@ type GradientBoostingFromTextParams struct {
 	Device      Opt[string]  `ml:"device"`       // Where the model predicts: the CPU or a GPU (None: this library's own device). One of 'gpu', 'cpu'. Default: None.
 }
 
-// NewSmallByteLanguageModelTrainerFromCheckpoint is Python's SmallByteLanguageModelTrainer.from_checkpoint(...): Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters are the fields of SmallByteLanguageModelTrainerFromCheckpointParams.
-func NewSmallByteLanguageModelTrainerFromCheckpoint(path string, p SmallByteLanguageModelTrainerFromCheckpointParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
+// NewLanguageModelTrainerFromCheckpoint is Python's LanguageModelTrainer.from_checkpoint(...): Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters are the fields of LanguageModelTrainerFromCheckpointParams.
+func NewLanguageModelTrainerFromCheckpoint(path string, p LanguageModelTrainerFromCheckpointParams, more ...Option) (*LanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("SmallByteLanguageModelTrainer.from_checkpoint", append([]Option{With("path", Str(path))}, o_...))
+	m_, err_ := newModel("LanguageModelTrainer.from_checkpoint", append([]Option{With("path", Str(path))}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
+	return wrapped[LanguageModelTrainer](languageModelTrainerInfo, m_, nil)
 }
 
-type SmallByteLanguageModelTrainerFromCheckpointParams struct {
+type LanguageModelTrainerFromCheckpointParams struct {
 	Resident Opt[bool]   `ml:"resident"` // As for the constructor. Default: None.
 	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
 }
 
-// NewSmallByteLanguageModelTrainerFromCheckpointBinary is Python's SmallByteLanguageModelTrainer.from_checkpoint_binary(...): Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters are the fields of SmallByteLanguageModelTrainerFromCheckpointBinaryParams.
-func NewSmallByteLanguageModelTrainerFromCheckpointBinary(path string, p SmallByteLanguageModelTrainerFromCheckpointBinaryParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
+// NewLanguageModelTrainerFromCheckpointBinary is Python's LanguageModelTrainer.from_checkpoint_binary(...): Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters are the fields of LanguageModelTrainerFromCheckpointBinaryParams.
+func NewLanguageModelTrainerFromCheckpointBinary(path string, p LanguageModelTrainerFromCheckpointBinaryParams, more ...Option) (*LanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("SmallByteLanguageModelTrainer.from_checkpoint_binary", append([]Option{With("path", Str(path))}, o_...))
+	m_, err_ := newModel("LanguageModelTrainer.from_checkpoint_binary", append([]Option{With("path", Str(path))}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
+	return wrapped[LanguageModelTrainer](languageModelTrainerInfo, m_, nil)
 }
 
-type SmallByteLanguageModelTrainerFromCheckpointBinaryParams struct {
+type LanguageModelTrainerFromCheckpointBinaryParams struct {
 	Resident Opt[bool]   `ml:"resident"` // As for the constructor. Default: None.
 	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
 }
 
-// NewSmallByteLanguageModelTrainerFromCheckpointBytes is Python's SmallByteLanguageModelTrainer.from_checkpoint_bytes(...): Restore a trainer from the bytes of a JSON checkpoint. Its parameters are the fields of SmallByteLanguageModelTrainerFromCheckpointBytesParams.
-func NewSmallByteLanguageModelTrainerFromCheckpointBytes(encoded [][]byte, p SmallByteLanguageModelTrainerFromCheckpointBytesParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
+// NewLanguageModelTrainerFromCheckpointBytes is Python's LanguageModelTrainer.from_checkpoint_bytes(...): Restore a trainer from the bytes of a JSON checkpoint. Its parameters are the fields of LanguageModelTrainerFromCheckpointBytesParams.
+func NewLanguageModelTrainerFromCheckpointBytes(encoded [][]byte, p LanguageModelTrainerFromCheckpointBytesParams, more ...Option) (*LanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("SmallByteLanguageModelTrainer.from_checkpoint_bytes", append([]Option{With("encoded", ByteStrings(encoded...))}, o_...))
+	m_, err_ := newModel("LanguageModelTrainer.from_checkpoint_bytes", append([]Option{With("encoded", ByteStrings(encoded...))}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
+	return wrapped[LanguageModelTrainer](languageModelTrainerInfo, m_, nil)
 }
 
-type SmallByteLanguageModelTrainerFromCheckpointBytesParams struct {
+type LanguageModelTrainerFromCheckpointBytesParams struct {
 	Resident Opt[bool]   `ml:"resident"` // As for the constructor. Default: None.
 	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
 }
 
-// NewSmallByteLanguageModelTrainerForInference is Python's SmallByteLanguageModelTrainer.for_inference(...): Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters are the fields of SmallByteLanguageModelTrainerForInferenceParams.
-func NewSmallByteLanguageModelTrainerForInference(parameters Value, p SmallByteLanguageModelTrainerForInferenceParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
+// NewLanguageModelTrainerForInference is Python's LanguageModelTrainer.for_inference(...): Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters are the fields of LanguageModelTrainerForInferenceParams.
+func NewLanguageModelTrainerForInference(parameters Value, p LanguageModelTrainerForInferenceParams, more ...Option) (*LanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("SmallByteLanguageModelTrainer.for_inference", append([]Option{With("parameters", parameters)}, o_...))
+	m_, err_ := newModel("LanguageModelTrainer.for_inference", append([]Option{With("parameters", parameters)}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
+	return wrapped[LanguageModelTrainer](languageModelTrainerInfo, m_, nil)
 }
 
-type SmallByteLanguageModelTrainerForInferenceParams struct {
+type LanguageModelTrainerForInferenceParams struct {
 	Shape    Opt[Estimator] `ml:"shape"`    // Model dimensions; None uses the defaults. Default: None.
 	Threaded Opt[bool]      `ml:"threaded"` // Use the multithreaded path (the same bits as the reference path). Default: True.
 	Threads  Opt[int]       `ml:"threads"`  // Thread count; None means one per physical core. Default: None.
 	Device   Opt[string]    `ml:"device"`   // Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of 'gpu', 'cpu'. Default: None.
 }
 
-// NewSmallByteLanguageModelTrainerForInferenceFromCheckpoint is Python's SmallByteLanguageModelTrainer.for_inference_from_checkpoint(...): Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters are the fields of SmallByteLanguageModelTrainerForInferenceFromCheckpointParams.
-func NewSmallByteLanguageModelTrainerForInferenceFromCheckpoint(path string, p SmallByteLanguageModelTrainerForInferenceFromCheckpointParams, more ...Option) (*SmallByteLanguageModelTrainer, error) {
+// NewLanguageModelTrainerForInferenceFromCheckpoint is Python's LanguageModelTrainer.for_inference_from_checkpoint(...): Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters are the fields of LanguageModelTrainerForInferenceFromCheckpointParams.
+func NewLanguageModelTrainerForInferenceFromCheckpoint(path string, p LanguageModelTrainerForInferenceFromCheckpointParams, more ...Option) (*LanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
 	if err_ != nil {
 		return nil, err_
 	}
-	m_, err_ := newModel("SmallByteLanguageModelTrainer.for_inference_from_checkpoint", append([]Option{With("path", Str(path))}, o_...))
+	m_, err_ := newModel("LanguageModelTrainer.for_inference_from_checkpoint", append([]Option{With("path", Str(path))}, o_...))
 	if err_ != nil {
 		return nil, err_
 	}
-	return wrapped[SmallByteLanguageModelTrainer](smallByteLanguageModelTrainerInfo, m_, nil)
+	return wrapped[LanguageModelTrainer](languageModelTrainerInfo, m_, nil)
 }
 
-type SmallByteLanguageModelTrainerForInferenceFromCheckpointParams struct {
+type LanguageModelTrainerForInferenceFromCheckpointParams struct {
 	Threaded Opt[bool]   `ml:"threaded"` // As for the constructor. Default: True.
 	Threads  Opt[int]    `ml:"threads"`  // As for the constructor. Default: None.
 	Device   Opt[string] `ml:"device"`   // Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of 'gpu', 'cpu'. Default: None.
@@ -61631,23 +60819,6 @@ func NewHFConfigFromJson(path string, more ...Option) (*HFConfig, error) {
 		return nil, err_
 	}
 	return wrapped[HFConfig](hFConfigInfo, m_, nil)
-}
-
-// NewBpeTokenizerFromRanksFile is Python's BpeTokenizer.from_ranks_file(...): Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Its parameters are the fields of BpeTokenizerFromRanksFileParams.
-func NewBpeTokenizerFromRanksFile(path string, p BpeTokenizerFromRanksFileParams, more ...Option) (*BpeTokenizer, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	m_, err_ := newModel("BpeTokenizer.from_ranks_file", append([]Option{With("path", Str(path))}, o_...))
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[BpeTokenizer](bpeTokenizerInfo, m_, nil)
-}
-
-type BpeTokenizerFromRanksFileParams struct {
-	Device Opt[string] `ml:"device"` // As for the constructor. One of 'gpu', 'cpu'. Default: None.
 }
 
 // NewBpeTokenizerFromFiles is Python's BpeTokenizer.from_files(...): Load the two files of a byte-level BPE vocabulary: encoder.json (token spelling to id) and vocab.bpe (the merge list). Its parameters are the fields of BpeTokenizerFromFilesParams.
@@ -62057,7 +61228,6 @@ var estimatorInfos = []*estimatorInfo{
 	dynamicThetaInfo,
 	dynamicOptimizedThetaInfo,
 	eTSInfo,
-	dampedETSInfo,
 	crostonClassicInfo,
 	crostonOptimizedInfo,
 	crostonSBAInfo,
@@ -62107,9 +61277,7 @@ var estimatorInfos = []*estimatorInfo{
 	ridgeInfo,
 	linearSVCInfo,
 	linearSVRInfo,
-	byteLanguageModelConfigInfo,
 	languageModelConfigInfo,
-	smallByteLanguageModelTrainerInfo,
 	languageModelTrainerInfo,
 	causalLMInfo,
 	parallelCausalLMInfo,
@@ -62122,7 +61290,6 @@ var estimatorInfos = []*estimatorInfo{
 	modelPlanInfo,
 	tensorInfoInfo,
 	bpeTokenizerInfo,
-	gPT2TokenizerInfo,
 	bpeVocabularyTrainerInfo,
 	trainedBpeVocabularyInfo,
 	tokenizedCorpusInfo,

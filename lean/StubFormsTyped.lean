@@ -167,9 +167,9 @@ def main : IO UInt32 := do
   case "cross_vendor.ordered_fold" do
     let _ ← Mojolearn.CrossVendor.orderedFold («prefix» := (Option.some (typedArray 1 0))) (gradients := #[])
     return checkRecord (← lastRecord) [("function cross_vendor.ordered_fold", []), ("array prefix", ["rank=1", "shape=3", "sum=6"])]
-  case "cross_vendor.trainer_state_hash" do
-    let _ ← Mojolearn.CrossVendor.trainerStateHash (trainer := Arg.given (.estimator state.model))
-    return checkRecord (← lastRecord) [("function cross_vendor.trainer_state_hash", []), ("value trainer", ["kind=ESTIMATOR"])]
+  case "cross_vendor.state_hash" do
+    let _ ← Mojolearn.CrossVendor.stateHash 
+    return checkRecord (← lastRecord) [("function cross_vendor.state_hash", [])]
   case "lstsq" do
     let _ ← Mojolearn.lstsq (a := (typedArray 2 0)) (b := (typedArray 1 10)) (rcond := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function lstsq", []), ("array a", ["rank=2", "shape=2x2", "sum=10"]), ("array b", ["rank=1", "shape=3", "sum=36"]), ("value rcond", ["kind=FLOAT", "number=0.5"])]
@@ -221,9 +221,6 @@ def main : IO UInt32 := do
   case "image.spline_filter" do
     let _ ← Mojolearn.Image.splineFilter (input := (typedArray 1 0)) (order := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function image.spline_filter", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"])]
-  case "linalg.numeric_mode" do
-    let _ ← Mojolearn.Linalg.numericMode 
-    return checkRecord (← lastRecord) [("function linalg.numeric_mode", [])]
   case "linalg.profile" do
     let _ ← Mojolearn.Linalg.profile 
     return checkRecord (← lastRecord) [("function linalg.profile", [])]
@@ -239,6 +236,9 @@ def main : IO UInt32 := do
   case "models.tokenizer.pretokenize" do
     let _ ← Mojolearn.Models.Tokenizer.pretokenize (data := (typedArray 1 0)) (pattern := Arg.given (.text "gpt2"))
     return checkRecord (← lastRecord) [("function models.tokenizer.pretokenize", []), ("array data", ["rank=1", "shape=3", "sum=6"]), ("value pattern", ["kind=TEXT", "text=gpt2"])]
+  case "lowbit.pack_one" do
+    let _ ← Mojolearn.Lowbit.packOne (value := (typedArray 1 0)) (fmt := Arg.given (.text "float32")) (name := Arg.given (.text "a"))
+    return checkRecord (← lastRecord) [("function lowbit.pack_one", []), ("array value", ["rank=1", "shape=3", "sum=6"]), ("value fmt", ["kind=TEXT", "text=float32"]), ("value name", ["kind=TEXT", "text=a"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

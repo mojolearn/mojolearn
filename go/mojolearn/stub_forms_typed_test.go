@@ -222,15 +222,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CrossVendorOrderedFold(nil, typedArray(1, 0))
 			return err
 		}, []typedLine{{"function cross_vendor.ordered_fold", nil}, {"array prefix", []string{"rank=1", "shape=3", "sum=6"}}}},
-		{"cross_vendor.trainer_state_hash", func() error {
-			state_, err := NewKMeans(KMeansParams{})
-			if err != nil {
-				return err
-			}
-			defer state_.Release()
-			_, err = CrossVendorTrainerStateHash(CrossVendorTrainerStateHashTrainer(state_))
+		{"cross_vendor.state_hash", func() error {
+			_, err := CrossVendorStateHash(nil)
 			return err
-		}, []typedLine{{"function cross_vendor.trainer_state_hash", nil}, {"value trainer", []string{"kind=ESTIMATOR"}}}},
+		}, []typedLine{{"function cross_vendor.state_hash", nil}}},
 		{"lstsq", func() error {
 			_, err := Lstsq(typedArray(2, 0), typedArray(1, 10), LstsqRcond(0.5))
 			return err
@@ -299,10 +294,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ImageSplineFilter(typedArray(1, 0), ImageSplineFilterOrder(2))
 			return err
 		}, []typedLine{{"function image.spline_filter", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
-		{"linalg.numeric_mode", func() error {
-			_, err := LinalgNumericMode()
-			return err
-		}, []typedLine{{"function linalg.numeric_mode", nil}}},
 		{"linalg.profile", func() error {
 			_, err := LinalgProfile()
 			return err
@@ -323,6 +314,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ModelsTokenizerPretokenize(typedArray(1, 0), ModelsTokenizerPretokenizePattern("gpt2"))
 			return err
 		}, []typedLine{{"function models.tokenizer.pretokenize", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value pattern", []string{"kind=TEXT", "text=gpt2"}}}},
+		{"lowbit.pack_one", func() error {
+			_, err := LowbitPackOne(typedArray(1, 0), LowbitPackOneFmt("float32"), LowbitPackOneName("a"))
+			return err
+		}, []typedLine{{"function lowbit.pack_one", nil}, {"array value", []string{"rank=1", "shape=3", "sum=6"}}, {"value fmt", []string{"kind=TEXT", "text=float32"}}, {"value name", []string{"kind=TEXT", "text=a"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

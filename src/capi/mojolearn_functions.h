@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 559
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1066316515275757985LL
+#define MOJOLEARN_FUNCTION_COUNT 540
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1137722342685553102LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -857,117 +857,6 @@
  *   output score                scalar F64 
  */
 
-#define MOJOLEARN_FN_COMPUTE_PROPENSITY_SCORE "compute_propensity_score"
-/* compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
- *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
- *   array  X                    x          F32 [a,b]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   array  X_pred               x          F32 [q,qc] (optional)
- *   array  treatment_pred       treatment  F32/F64/I32/I64 [r] or [r,rc] (optional)
- *   value  p_model              estimator              construct default null
- *   value  calibrate_p          truthy                 construct default false
- *   value  clip_bounds          numbers                fit_data  default [0.001, 0.999]
- *   value  device               device                 construct default null
- *   output p                    array  F64 [q]
- *   output coef_                array  F32 [b]
- *   output intercept_           scalar F64 
- *   output n_iter_              scalar I64 
- *   output n_features_in_       scalar I64 
- *   output p_model              scalar I64 
- */
-
-#define MOJOLEARN_FN_TRIM_PROPENSITY "trim_propensity"
-/* trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
- *   devices cpu, gpu, modes identical, fast
- *   array  propensity           scores     F64 [p] or [p,pc]
- *   value  method               enum                   fit_data  default "crump"
- *   value  bounds               union                  fit_data  default [0.1, 0.9]
- *   value  device               device                 construct default null
- *   output keep                 array  U8 [p]
- *   output band                 array  F64 [two]
- */
-
-#define MOJOLEARN_FN_OVERLAP_DIAGNOSTICS "overlap_diagnostics"
-/* overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  X                    x          F32 [a,b] (optional)
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   array  propensity           scores     F64 [p] or [p,pc]
- *   value  device               device                 construct default null
- *   output propensity_min       array  F64 [two]
- *   output propensity_max       array  F64 [two]
- *   output propensity_mean      array  F64 [two]
- *   output common_support       array  F64 [two]
- *   output n_outside_support    scalar I64 
- *   output effective_sample_size array  F64 [two]
- *   output smd_unweighted       data   F64 
- *   output smd_weighted         data   F64 
- */
-
-#define MOJOLEARN_FN_UPLIFT_CURVE "uplift_curve"
-/* uplift_curve: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
- *   devices cpu, gpu, modes identical, fast
- *   array  y_true               y_true     F64 [yn] or [yn,yc]
- *   array  uplift               scores     F64 [u] or [u,uc]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   value  device               device                 construct default null
- *   output x                    data   F64 
- *   output y                    data   F64 
- */
-
-#define MOJOLEARN_FN_QINI_CURVE "qini_curve"
-/* qini_curve: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
- *   devices cpu, gpu, modes identical, fast
- *   array  y_true               y_true     F64 [yn] or [yn,yc]
- *   array  uplift               scores     F64 [u] or [u,uc]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   value  device               device                 construct default null
- *   output x                    data   F64 
- *   output y                    data   F64 
- */
-
-#define MOJOLEARN_FN_PERFECT_UPLIFT_CURVE "perfect_uplift_curve"
-/* perfect_uplift_curve: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
- *   devices cpu, gpu, modes identical, fast
- *   array  y_true               y_true     F64 [yn] or [yn,yc]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   value  device               device                 construct default null
- *   output x                    data   F64 
- *   output y                    data   F64 
- */
-
-#define MOJOLEARN_FN_PERFECT_QINI_CURVE "perfect_qini_curve"
-/* perfect_qini_curve: The Qini curve of the perfect ranking.
- *   devices cpu, gpu, modes identical, fast
- *   array  y_true               y_true     F64 [yn] or [yn,yc]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   value  negative_effect      truthy                 fit_data  default true
- *   value  device               device                 construct default null
- *   output x                    data   F64 
- *   output y                    data   F64 
- */
-
-#define MOJOLEARN_FN_UPLIFT_AUC_SCORE "uplift_auc_score"
-/* uplift_auc_score: The area under the uplift curve, normalized by the perfect curve's.
- *   devices cpu, gpu, modes identical, fast
- *   array  y_true               y_true     F64 [yn] or [yn,yc]
- *   array  uplift               scores     F64 [u] or [u,uc]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   value  device               device                 construct default null
- *   output score                scalar F64 
- */
-
-#define MOJOLEARN_FN_QINI_AUC_SCORE "qini_auc_score"
-/* qini_auc_score: The area under the Qini curve, normalized by the perfect Qini curve's.
- *   devices cpu, gpu, modes identical, fast
- *   array  y_true               y_true     F64 [yn] or [yn,yc]
- *   array  uplift               scores     F64 [u] or [u,uc]
- *   array  treatment            treatment  F64 [t] or [t,tc]
- *   value  negative_effect      truthy                 fit_data  default true
- *   value  device               device                 construct default null
- *   output score                scalar F64 
- */
-
 #define MOJOLEARN_FN_CHECK "check"
 /* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
@@ -1326,25 +1215,10 @@
  *   output total                data   F32 [...]
  */
 
-#define MOJOLEARN_FN_CROSS_VENDOR_FOLD_PAIR "cross_vendor.fold_pair"
-/* cross_vendor.fold_pair: Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
- *   devices cpu, gpu, modes identical, fast
- *   array  total                data       F32 [...]
- *   array  shard                data       F32 [...]
- *   value  device               device                 construct default null
- *   output total                data   F32 [...]
- */
-
 #define MOJOLEARN_FN_CROSS_VENDOR_STATE_HASH "cross_vendor.state_hash"
-/* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
- *   devices cpu, gpu, modes identical, fast
- *   array  state                parameter  F32/F64/I32/I64/U8 [...]
- *   output sha256               data   TEXT [...]
- */
-
-#define MOJOLEARN_FN_CROSS_VENDOR_TRAINER_STATE_HASH "cross_vendor.trainer_state_hash"
-/* cross_vendor.trainer_state_hash: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
+/* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  state                parameter  F32/F64/I32/I64/U8 [...] (optional)
  *   value  trainer              estimator              construct default null
  *   output sha256               data   TEXT [...]
  */
@@ -2079,12 +1953,6 @@
  *   output product              array  F32 [m,n]
  */
 
-#define MOJOLEARN_FN_LINALG_NUMERIC_MODE "linalg.numeric_mode"
-/* linalg.numeric_mode: The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
- *   devices cpu, gpu, modes identical, fast
- *   output numeric_mode         data   TEXT 
- */
-
 #define MOJOLEARN_FN_LINALG_PROFILE "linalg.profile"
 /* linalg.profile: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
@@ -2303,28 +2171,8 @@
  *   output product              array  F32 [m,n]
  */
 
-#define MOJOLEARN_FN_MATMUL "matmul"
-/* matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    x          F32/I32/I64/BF16/I8 [rb,cb]
- *   value  transpose_a          truthy                 construct default false
- *   value  transpose_b          truthy                 construct default false
- *   value  out                  refuse_unless_default  fit_data  default null
- *   value  identical            truthy                 construct default true
- *   value  device               device                 construct default null
- *   output product              array  F32 [m,n]
- */
-
-#define MOJOLEARN_FN_SMALLBYTELANGUAGEMODELTRAINER_PARAMETER_REGISTRY "SmallByteLanguageModelTrainer.parameter_registry"
-/* SmallByteLanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   value  shape                estimator              construct default null
- *   output registry             data   U8 [m]
- */
-
 #define MOJOLEARN_FN_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY "LanguageModelTrainer.parameter_registry"
-/* LanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+/* LanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  shape                estimator              construct default null
  *   output registry             data   U8 [m]
@@ -2414,16 +2262,6 @@
 
 #define MOJOLEARN_FN_LOWBIT_UNPACK "lowbit.unpack"
 /* lowbit.unpack: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  weights              tensors    F32/F64/I32/I64/U8/BF16/I8 [n] (optional)
- *   value  what                 ignored                construct default "weights"
- *   value  device               device                 construct default null
- *   output weights              data   as_item 
- *   output format               data   TEXT 
- */
-
-#define MOJOLEARN_FN_LOWBIT_MATERIALIZE "lowbit.materialize"
-/* lowbit.materialize: lowbit.unpack under its other name (the same function).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  weights              tensors    F32/F64/I32/I64/U8/BF16/I8 [n] (optional)
  *   value  what                 ignored                construct default "weights"
@@ -4754,20 +4592,6 @@
  *   output d_residual           data   F32 [...]
  */
 
-#define MOJOLEARN_FN_TRAINING_NUMERIC_MODE_USED "training.numeric_mode_used"
-/* training.numeric_mode_used: The numeric mode the training functions of this library run in ('identical' or 'fast').
- *   devices cpu, gpu, modes identical, fast
- *   value  numeric_mode         mode                   fit_data  default null
- *   output value                data   TEXT [...]
- */
-
-#define MOJOLEARN_FN_TRAINING_VENDOR_USED "training.vendor_used"
-/* training.vendor_used: The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
- *   devices cpu, gpu, modes identical, fast
- *   value  numeric_mode         mode                   fit_data  default null
- *   output value                data   TEXT [...]
- */
-
 #define MOJOLEARN_FN_CLIP_GRAD_NORM_ "clip_grad_norm_"
 /* clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
  *   devices cpu, gpu, modes identical, fast
@@ -5564,32 +5388,6 @@
  *   output pd                   array  F32 [n]
  *   output npde_tests           array  F32 [11]
  *   output npd_tests            array  F32 [11]
- */
-
-#define MOJOLEARN_FN_PHARMACOMETRICS_EXPM "pharmacometrics.expm"
-/* pharmacometrics.expm: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
- *   devices cpu, gpu, modes identical, fast
- *   array  A                    x          F32 [n]
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output expm                 data   F32 
- */
-
-#define MOJOLEARN_FN_PHARMACOMETRICS_EXPM_MULTIPLY "pharmacometrics.expm_multiply"
-/* pharmacometrics.expm_multiply: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
- *   devices cpu, gpu, modes identical, fast
- *   array  A                    x          F32 [n]
- *   array  B                    x          F32 [nb]
- *   array  u                    x          F32 [nu] (optional)
- *   value  start                union                  fit_data  default null
- *   value  stop                 union                  fit_data  default null
- *   value  num                  union                  fit_data  default null
- *   value  endpoint             union                  fit_data  default null
- *   value  traceA               ignored                fit_data  default null
- *   value  t                    union                  fit_data  default null
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output values               data   F32 
  */
 
 #define MOJOLEARN_FN_PHARMACOMETRICS_READ_NMTRAN "pharmacometrics.read_nmtran"

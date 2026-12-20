@@ -10,15 +10,15 @@ from core.packed_rows import PackedText, packed_text
 
 comptime _P0: StaticString = "s68:TypeError: verification.{@E}: {@P} is the {@P} of a saved {@E} (str)s74:TypeError: {estimator}: {@P} takes str, not a tuple of numbers; got {repr}s52:TypeError: {estimator}: {@P} takes str, not an arrays50:TypeError: {estimator}: {@P} takes str, not a dicti247;t0;t0;t0;t0;t72;t150;t206;s76:TypeError: verification.{@E}: {@P} is the path of an .npz file (str) or Nones82:TypeError: {estimator}: {@P} takes str or None, not a tuple of numbers; got {repr}s60:TypeError: {estimator}: {@P} takes str or None, not an arrays58:TypeError: {estimator}: {@P} takes str or None, not a dicti231;t291;t291;t291;t371;t457;t521;s72:TypeError: verification.{@E}: {@P} is the path of a report (str) or Nonei231;t618;t618;t618;t371;t457;t521;s48:ValueError: {@P} must be fast, identical or Nonei231;t729;t729;t729;t371;t457;t521;s56:ValueError: numeric_mode must be fast, identical or Nones57:ValueError: {@P} must be 'gpu', 'cpu' or None, got {repr}i231;t876;t876;t876;t371;t457;t521;s59:ValueError: device must be 'gpu', 'cpu' or None, got {repr}s75:TypeError: {estimator}: {@P} takes bool, not a tuple of numbers; got {repr}s53:TypeError: {estimator}: {@P} takes bool, not an arrays51:TypeError: {estimator}: {@P} takes bool, not a dicti224;t1035;t1114;t1171;"
 # verification.model
-comptime _E327: StaticString = "i3878061636;s5:modeli-1;i0;i6;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:pathi0;i0;i0;i2;i0;i4;d0;s0:i172;t260;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s6:inputsi0;i0;i0;i2;i0;i4;d0;s0:i172;t583;i166;i64;i153;i1;.i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t694;i166;i64;i153;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t781;i166;i64;i23;t816;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t937;i166;i64;i23;t972;.i12;s10:no_sidecari1;i0;i0;i2;i0;i2;d0;s0:i172;t1226;i4;i2;i5;i4;i165;i0;.."
-comptime _L327: StaticString = "i1516015617;s5:models18:verification.models25:mojolearn.model_verify.v1i0;i0;i4;i6;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s4:pathi1;i1;.i21;s6:inputsi2;i2;.i21;s6:expecti3;i3;.i38;i1;."
+comptime _E312: StaticString = "i3878061636;s5:modeli-1;i0;i6;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:pathi0;i0;i0;i2;i0;i4;d0;s0:i172;t260;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s6:inputsi0;i0;i0;i2;i0;i4;d0;s0:i172;t583;i166;i64;i153;i1;.i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t694;i166;i64;i153;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t781;i166;i64;i23;t816;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t937;i166;i64;i23;t972;.i12;s10:no_sidecari1;i0;i0;i2;i0;i2;d0;s0:i172;t1226;i4;i2;i5;i4;i165;i0;.."
+comptime _L312: StaticString = "i1516015617;s5:models18:verification.models25:mojolearn.model_verify.v1i0;i0;i4;i6;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s4:pathi1;i1;.i21;s6:inputsi2;i2;.i21;s6:expecti3;i3;.i38;i1;."
 
 
 def function_schema_rows_evidence(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool; a function of another rows
     module is refused in words. Called twice per function per process per library (its plan's build)."""
-    if index == 327:
+    if index == 312:
         if params:
-            return packed_text(_E327, _P0)
-        return packed_text(_L327, _P0)
+            return packed_text(_E312, _P0)
+        return packed_text(_L312, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the evidence rows (an internal error: the tables of this build disagree; please report it)")
