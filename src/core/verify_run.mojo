@@ -2331,6 +2331,8 @@ struct VerifyRiders(Movable, Defaultable):
         """Every rider's results cleared to "the owner's run did not reach its call" (once per owner run)."""
         self.reached = False
         var n = len(self.lanes)
+        if n == 0:
+            return  # (audit w520-v1a: a lane without riders builds no words and allocates nothing here)
         self.digests = List[String](length=n, fill=String(""))
         self.refusals = List[String](length=n, fill=String(
             "RuntimeError: " + _WORDS + "its owner's run did not reach this rider's call"))
@@ -2341,8 +2343,9 @@ struct VerifyRiders(Movable, Defaultable):
     def twin(self) -> VerifyRiders:
         """The same riders with no results (a tamper run's untampered baseline)."""
         var other = VerifyRiders()
-        other.lanes = self.lanes.copy()
-        other.reset()
+        if len(self.lanes) > 0:
+            other.lanes = self.lanes.copy()
+            other.reset()
         return other^
 
     def owed(self) -> Bool:
