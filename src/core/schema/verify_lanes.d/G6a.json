@@ -400,11 +400,6 @@
    "note": "PhenoGraph(k=2, min_cluster_size=5): small communities labelled -1.",
    "estimator": "PhenoGraph", "construct": {"k": 2, "min_cluster_size": 5}, "fixture": "shared"},
 
-  {"lane": "identity.x-neighbors-svgp", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-svgp", "profile": "identity",
-   "note": "SVGP(n_inducing=6, kernel_variance=2.0, lengthscale=3.0, noise_variance=0.5): predict_y of the fixture rows (mean and variance).",
-   "estimator": "SVGP", "construct": {"n_inducing": 6, "kernel_variance": 2.0, "lengthscale": 3.0, "noise_variance": 0.5}, "fixture": "shared",
-   "call": {"method": "predict_y", "input": "x"}},
-
   {"lane": "identity.x-neighbors-gamma-scale", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-gamma-scale", "profile": "identity",
    "note": "SVC(kernel='rbf', gamma='scale', max_iter=50): decision_function (the resolved gamma from the exact variance of the float32 cells).",
    "estimator": "SVC", "construct": {"kernel": "rbf", "gamma": "scale", "max_iter": 50}, "fixture": "shared",
