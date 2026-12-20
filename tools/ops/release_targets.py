@@ -44,6 +44,7 @@ A target of another vendor family, or one the pinned Mojo toolchain cannot build
     release_targets.py modes TARGET                             the modes TARGET is built in, comma-separated
     release_targets.py code TARGET                              the form of TARGET's device code
     release_targets.py verify VENDOR                            the library the release verifies for VENDOR
+    release_targets.py verify-target VENDOR                     that library's target
     release_targets.py fast-gate                                the target of each rented vendor's one fast library
     release_targets.py table                                    every row, for a person
 
@@ -267,13 +268,15 @@ def main(argv=None):
             print(row_of(rest[0])["code"])
         elif command == "verify" and len(rest) == 1:
             print(verify_library(rest[0]))
+        elif command == "verify-target" and len(rest) == 1:
+            print(verify_target(rest[0]))
         elif command == "fast-gate" and not rest:
             print(",".join(fast_gate_targets("linux")))
         elif command == "table" and not rest:
             print(table())
         else:
             print("usage: release_targets.py list [--platform P] [--host] | modes TARGET | code TARGET | "
-                  "verify VENDOR | fast-gate | table", file=sys.stderr)
+                  "verify VENDOR | verify-target VENDOR | fast-gate | table", file=sys.stderr)
             return 2
     except KeyError as e:
         print("release_targets: %s" % (e.args[0] if e.args else e), file=sys.stderr)

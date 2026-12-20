@@ -31,7 +31,7 @@ same inputs have the same key):
                      least one recorded reference, else among those with a lane) with the verify command's refusals and
                      the tamper check, keyed by that unit's verify row key (its unit key, the C runner's files, its
                      reach) and the unit's name
-  verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda, ptx,
+  verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
 w53-core-reach), so a change to any library's bytes moves every linked check and adapter; a unit-front check holds the
@@ -131,7 +131,7 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
     add-columns --sha S --column-report C=FILE ... [--repo R]   the release's admitted device columns join the table
-    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS
+    gate --sha S [--columns cpu,metal,cuda,hip] [--install --install-artifacts SHA256SUMS
                  --brew-artifacts MACOS_SHA256SUMS --install-native NATIVE-SHA256SUMS] [--devices] [--repo R]
         (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists, the brew row of the
         macOS wheels MACOS_SHA256SUMS lists, the toolbox's of the archives NATIVE-SHA256SUMS lists; --devices: the
@@ -218,6 +218,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 import check_tiers as CT  # noqa: E402  (the adapters' file sets, the unit keys)
+import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: the release's device columns, one per vendor)
 
 FORMAT = "mojolearn.verdict-table.v2"
 KEYS_FORMAT = "mojolearn.verdict-keys.v1"
@@ -227,7 +228,8 @@ TABLE = "verdicts.tsv"
 #: THE ONE FIXED PLACE in the repository (AGENTS.md "Test results in the repository")
 LATEST = Path("docs") / "tests" / "latest"
 #: the release's device columns (tools/release_capi.py COLUMNS)
-DEVICE_COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
+#: (lane w521, 2026-12-20: `cpu` and ONE column per vendor, from tools/ops/release_targets.py VERIFY)
+DEVICE_COLUMNS = tuple(release_targets.verify_columns())
 #: the files of the C runner, whose verify lanes the `verify cpu/<unit>` rows are
 C_RUNNER = CT.ADAPTER_PATHS["c"]
 #: the toolchain pin the adapters' test environments come from
@@ -2459,12 +2461,12 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
 
 #: the device tables (DEVICE_COLUMN) that stand for each GPU column word of the release (DEVICE_COLUMNS): the NVIDIA
 #: words share the NVIDIA machine's sm_ table, AMD's is gfx, Apple's metal
-_DEVICE_TABLE_OF = {"cuda": "sm_", "ptx": "sm_", "hip": "gfx", "metal": "metal"}
+_DEVICE_TABLE_OF = {"cuda": "sm_", "hip": "gfx", "metal": "metal"}
 
 
 #: THE PUBLISH GATE'S DEVICE PART (Andrew, 2026-12-19: "ship on verify"; first on lane/src-move 451ca7575c for 0.9.1,
 #: here as the standing rule). A release is gated on the GPUs by the one cross-vendor verification (admit: every
-#: identical lane the same on cpu, cuda, ptx, hip, metal) and by the release checks of AGENTS.md "The release checks"
+#: identical lane the same on cpu, cuda, hip, metal) and by the release checks of AGENTS.md "The release checks"
 #: on the rented GPU columns, NVIDIA and AMD, from a job run for exactly those checks (a filter of release_ globs:
 #: tools/ops/capi_gpu_gate_job.sh CAPI_DEVICE_CHECKS). Apple's column is gated by verify (no metal here). The other
 #: native checks of a GPU column are development checks: the CPU tiers and the device jobs of a change run them.

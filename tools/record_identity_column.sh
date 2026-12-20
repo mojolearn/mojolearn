@@ -9,7 +9,8 @@
 # that path is gone: nothing here imports the old package.
 #
 # The label names the column (TARGET overrides): cpu* -> host (libmojolearn_core), apple* / metal* -> metal,
-# *ptx* -> sm_80, nvidia* -> sm_89, amd* -> gfx942 (the GPU libraries libmojolearn_core_<target>_identical). The
+# nvidia* and amd* -> the vendor's ONE verified target (tools/ops/release_targets.py VERIFY: sm_80, gfx942; the GPU
+# libraries libmojolearn_core_<target>_identical). The
 # library is LIB_DIR/lib<name>.<so|dylib> (default build/capi, tools/ops/capi_build.sh's output), built from the
 # frozen source of this checkout.
 #
@@ -61,10 +62,13 @@ else
     case "$LABEL" in
         cpu*) target=host ;;
         apple*|metal*) target=metal ;;
-        *ptx*) target=sm_80 ;;
-        nvidia*) target=sm_89 ;;
-        amd*) target=gfx942 ;;
-        *) die "label $LABEL names no column (cpu*, apple*, metal*, *ptx*, nvidia*, amd*); or set TARGET" ;;
+        # ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20): a vendor's label names the ONE target
+        # tools/ops/release_targets.py VERIFY gives it (NVIDIA: sm_80's PTX library; AMD: gfx942)
+        nvidia*) target=$("${PYTHON:-python3}" "$ROOT/tools/ops/release_targets.py" verify-target cuda) \
+            || die "tools/ops/release_targets.py verify-target cuda failed" ;;
+        amd*) target=$("${PYTHON:-python3}" "$ROOT/tools/ops/release_targets.py" verify-target hip) \
+            || die "tools/ops/release_targets.py verify-target hip failed" ;;
+        *) die "label $LABEL names no column (cpu*, apple*, metal*, nvidia*, amd*); or set TARGET" ;;
     esac
 fi
 col="$OUT/$LABEL"
@@ -72,7 +76,8 @@ mkdir -p "$col" || die "cannot make $col"
 args=(--target "$target" --mode identical --lib-dir "${LIB_DIR:-$ROOT/build/capi}" --slow "${SLOW_MS:-2000}")
 [ "$target" = host ] && args+=(--allow-owed)
 # the column word of tools/release_core_columns.py COLUMNS (the record store and the tree's records are by it)
-case "$target" in host) column=cpu ;; metal) column=metal ;; sm_89) column=cuda ;; sm_80) column=ptx ;; gfx942) column=hip ;; *) column=$target ;; esac
+# (one word per vendor: every NVIDIA target is `cuda`, every AMD target `hip`)
+case "$target" in host) column=cpu ;; metal) column=metal ;; sm_*) column=cuda ;; gfx*) column=hip ;; *) column=$target ;; esac
 if [ "$RECORD_ALL" != 1 ]; then
     while IFS= read -r p; do [ -n "$p" ] && args+=(--reuse-unchanged "$p"); done \
         < <("${PYTHON:-python3}" "$ROOT/tools/release_changed.py" priors --column "$column" 2> /dev/null)
