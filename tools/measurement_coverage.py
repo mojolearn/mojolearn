@@ -264,7 +264,6 @@ API_NOT_MEASURED = (
     ("mojolearn.*ShuffleSplit", "a splitter: returns fold row indices, no model compute"),
     ("mojolearn.TimeSeriesSplit", "a splitter: returns fold row indices, no model compute"),
     ("mojolearn.PredefinedSplit", "a splitter: returns fold row indices, no model compute"),
-    ("mojolearn._IterableCV", "a splitter wrapper; no compute"),
     ("mojolearn.ParameterGrid", "enumerates parameter combinations; no compute"),
     ("mojolearn.conformal.conformal_folds", "returns the fold of every row (a counter-based shuffle); no model "
                                             "compute (the cross-conformal lanes time the fits that use it)"),
