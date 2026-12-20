@@ -83,7 +83,7 @@ from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_rele
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
-from core.member_devices import member_devices_fit  # lane w520-d2a: a fit of a state with devices, every fit form
+from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
@@ -1898,7 +1898,20 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
 
 def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises -> Bool:
-    """`_state_fit_result`, with the seeds of a state given a RandomStream drawn before it, as `member_state_fit`."""
+    """`member_state_fit_result_here`, or, for a state whose `devices` were resolved, the multi-device drivers' entry
+    with this call (lane w520-d2a: a fit whose output is a RESULT, a sparse X's fit output, ran on one device and
+    ignored `devices`). Two compares for any other state, as `member_state_fit`."""
+    if len(entry[].record.devices) > 0 or entry[].record.pending != 0:
+        if _devices_after_pending(entry, call, MEMBER_OP_FIT):
+            return member_devices_fit_result(entry, call, query, sparse, keys, values, Int(MutPointer(to=kept)))
+    return member_state_fit_result_here(entry, call, query, sparse, keys, values, kept)
+
+
+def member_state_fit_result_here(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
+                                 keys: List[String], values: List[SchemaValue],
+                                 mut kept: List[ResultArray]) raises -> Bool:
+    """`_state_fit_result`, with the seeds of a state given a RandomStream drawn before it, as `member_state_fit_here`
+    (the drivers call this form)."""
     var run = SeedRun()
     _seed_fit(entry, call, MEMBER_OP_FIT, run)
     var noticed = False

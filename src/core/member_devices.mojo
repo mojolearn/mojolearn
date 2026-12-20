@@ -48,7 +48,7 @@ CARE: per call of a state WITHOUT devices: one length compare (`len(record.devic
 state with devices: one late-slot read (a lock and a scan of a few entries), one entry call, the drivers' own costs.
 Resolution: once per mint and per set_params (a scan of the class's params and of its named values, and of its nested
 estimators' for a meta-estimator). No state of its own: a CPU and a GPU library may both compile this file."""
-from core.member_abi import MemberCall, MemberMatrix
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_OP_FIT
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INT_LIST,
@@ -68,6 +68,7 @@ comptime MEMBER_DEVICES_LATE_KEY = -1004
 #: the request's forms (int 0 of the descriptor)
 comptime MEMBER_DEVICES_FIT = 0      # a fit or partial step: `call` holds X, y, weights and the fit's keyword arrays
 comptime MEMBER_DEVICES_CALL = 1     # a method: `call` holds X (and y) and the sized dst; `second` its second output
+comptime MEMBER_DEVICES_FIT_RESULT = 2  # a fit whose output is a RESULT (`query`, `sparse`; the fields into `kept`)
 #: the descriptor's counts: one address (the request), one int (the form), no float
 comptime MEMBER_DEVICES_ADDRESSES = 1
 comptime MEMBER_DEVICES_INTS = 1
@@ -89,7 +90,10 @@ struct MemberDevicesRequest(Movable):
       kept        the address of the call's kept outputs (List[ResultArray]), as `member_host_call` takes it
       rows, cols  a fit's X shape as given (the META admission reads them; `member_state_fit`)
       x_inout     a method's X marked writable (MOJOLEARN_ARRAY_INOUT), as `member_host_call` takes it
-      decided     the outputs' "when" was decided by the caller (`member_host_call`'s `outputs_decided`)"""
+      decided     the outputs' "when" was decided by the caller (`member_host_call`'s `outputs_decided`)
+      query, sparse, noticed
+                  a RESULT fit's fit output and sparse form (core/member_state_ops.mojo `member_state_fit_result`), and
+                  its answer (a column-vector y's notice), written by the entry"""
     var state: Int
     var operation: Int
     var call: Int
@@ -101,8 +105,14 @@ struct MemberDevicesRequest(Movable):
     var cols: Int
     var x_inout: Bool
     var decided: Bool
+    var query: Int
+    var sparse: Bool
+    var noticed: Bool
 
     def __init__(out self, state: Int, operation: Int, call: Int, keys: Int, values: Int):
+        self.query = 0
+        self.sparse = False
+        self.noticed = False
         self.state = state
         self.operation = operation
         self.call = call
@@ -303,6 +313,22 @@ def member_devices_fit(entry: MemberStatePtr, mut call: MemberCall, operation: I
     _ = request.state  # read through its address by the entry (AGENTS.md part 6)
     _ = len(keys)  # read through their addresses by the entry
     _ = len(values)
+
+
+def member_devices_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
+                              keys: List[String], values: List[SchemaValue], kept: Int) raises -> Bool:
+    """A fit whose output is a RESULT, of a state whose `devices` were resolved (core/member_state_ops.mojo
+    `member_state_fit_result`): the drivers' entry runs it, its fields appended to the list at `kept`; answers the
+    column-vector y notice as the one-device form does. Once per such fit with devices."""
+    var request = MemberDevicesRequest(Int(entry), MEMBER_OP_FIT, Int(MutPointer(to=call)),
+                                       Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)))
+    request.query = query
+    request.sparse = sparse
+    request.kept = kept
+    member_devices_invoke(Int(MutPointer(to=request)), MEMBER_DEVICES_FIT_RESULT)
+    _ = len(keys)  # read through their addresses by the entry
+    _ = len(values)
+    return request.noticed
 
 
 def member_devices_call(entry: MemberStatePtr, operation: Int, mut call: MemberCall, keys: List[String],

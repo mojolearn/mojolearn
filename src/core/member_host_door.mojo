@@ -109,6 +109,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 """
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_devices import member_devices_call  # lane w520-d2: the estimator's devices (a sized RESULT call)
+from core.member_state_entry import MemberStatePtr  # lane w520-d2a: the sized call's state entry (its devices)
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
@@ -3873,8 +3874,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         if devices_run != 0:
             # lane w520-d2 (NO_DUPLICATES P1): the state's `devices` given: the sized call goes to the multi-device
             # drivers' entry (core/member_devices.mojo), which runs this same call with the plan bound or splits it
-            # over the devices into these buffers. One compare for every other call
-            member_devices_call(devices_run, operation, call, second, Int(MutPointer(to=unused)), False, True)
+            # over the devices into these buffers. `devices_run` is the state's table entry (lane w520-d2a: its
+            # resolved `devices`; the caller tests their length once). One compare for every other call
+            member_devices_call(MemberStatePtr(unsafe_from_address=devices_run), operation, call, keys, values, second,
+                                Int(MutPointer(to=unused)), False, True)
         else:
             member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
     finally:
