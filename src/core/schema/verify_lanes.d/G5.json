@@ -60,7 +60,9 @@
 
     {"lane": "identity.x-prep-bernoulli-nb", "old_case": "prep.py:x-prep-bernoulli-nb", "profile": "identity",
      "note": "BernoulliNB(binarize=0.25): the binarized feature counts and log probabilities digested.",
-     "estimator": "BernoulliNB", "construct": {"binarize": 0.25}, "fixture": "shared"},
+     "estimator": "BernoulliNB", "construct": {"binarize": 0.25}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-prep-bernoulli-nb-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-bernoulli-nb-methods", "note": "BernoulliNB(binarize=0.25) (base x-prep-bernoulli-nb) score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-bernoulli-nb-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-bernoulli-nb-methods", "note": "BernoulliNB(binarize=0.25).predict_joint_log_proba(X).", "call": {"input":"x","method":"predict_joint_log_proba"}}]},
 
     {"lane": "identity.x-prep-qda", "old_case": "prep.py:x-prep-qda", "profile": "identity",
      "note": "QuadraticDiscriminantAnalysis(reg_param=0.01): the regularized class covariances' rotations and scalings digested.",
