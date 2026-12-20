@@ -146,12 +146,14 @@ def _alias_row(name: String, mut canonical: String, mut libraries: String, mut n
 
 
 def gbdt_schema_names(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> GbdtNames:
-    """S4: another library's spelling of a parameter of GradientBoosting, GradientBoostingClassifier or
-    GradientBoostingRegressor onto the parameter (module note). A name the class holds is never looked up (the
-    common call: one index scan per key, nothing copied); a name the table lacks is left for the reader, which
-    refuses it in Python's words. Once per construction or set_params."""
+    """S4: another library's spelling of a parameter of GradientBoosting onto the parameter (module note). A name the
+    class holds is never looked up (the common call: one index scan per key, nothing copied); a name the table lacks
+    is left for the reader, which refuses it in Python's words. Once per construction or set_params.
+    GradientBoostingClassifier / GradientBoostingRegressor take scikit-learn's parameters, which have no other
+    spellings (lane w520-s4: the CatBoost / XGBoost / LightGBM names reached them through this table before; their
+    schema entries no longer name it), so only the booster's names are mapped."""
     var out = GbdtNames()
-    if e.kind != GBDT_KIND_CLASSIFIER and e.kind != GBDT_KIND_BOOSTER and e.kind != GBDT_KIND_REGRESSOR:
+    if e.kind != GBDT_KIND_BOOSTER:
         return out^
     var extra = False
     for k in range(len(keys)):  # small-loop(the caller's named parameters)
