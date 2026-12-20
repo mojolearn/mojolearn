@@ -1337,7 +1337,7 @@ _verify_api_estimators.py	mojolearn.Louvain	fit_predict on the four-cycle adjace
 _verify_api_estimators.py	mojolearn.MaxAbsScaler	fit_transform	MaxAbsScaler	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.MeanShift	fit_predict	MeanShift	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.MinCovDet	fit_transform (CONDITIONAL)	MinCovDet	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.MinCovDet.get_precision	precision matrix	identity.api.MinCovDet.get_precision	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.MinCovDet.get_precision	precision matrix	identity.m-robust-cov-methods.mcd_precision	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.MiniBatchDictionaryLearning	inverse_transform (protocol row)	MiniBatchDictionaryLearning	EXISTING	fitted dictionary
 _verify_api_estimators.py	mojolearn.MiniBatchKMeans	fit_predict, fit_transform, score	MiniBatchKMeans	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.MiniBatchSparsePCA	fit_transform, inverse_transform (protocol row)	MiniBatchSparsePCA	EXISTING	fitted state
