@@ -1056,6 +1056,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var groups: List[List[Int]]
     var inf_words: List[Float32]
     var infrequent: List[List[Int]]
+    # lane w520-s5a: infrequent_categories_ (scikit-learn's), per column the category values at `infrequent[j]` (empty:
+    # the column has none, scikit-learn's None), built ONCE per fitted state (`_inf_values_build`: the fit, the import)
+    var inf_values: List[List[Float32]]
     var drop_idx: List[Float32]
     var notices: List[Float64]
     # Lane lack-b2: PolynomialFeatures' powers_ (n_output_features_ x n_features_in_) or KBinsDiscretizer's n_bins_
@@ -1112,6 +1115,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.groups = List[List[Int]]()
         self.inf_words = List[Float32]()
         self.infrequent = List[List[Int]]()
+        self.inf_values = List[List[Float32]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.derived = List[Int64]()
@@ -1149,6 +1153,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.groups = List[List[Int]]()
         self.inf_words = List[Float32]()
         self.infrequent = List[List[Int]]()
+        self.inf_values = List[List[Float32]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.derived = List[Int64]()
@@ -3640,6 +3645,24 @@ def _cat_keep(slot: _Slot, state: CatAuto):
     slot[].fitted = True
 
 
+def _inf_values_build(slot: _Slot):
+    """infrequent_categories_ (lane w520-s5a; scikit-learn's `category[indices]` per column): column j's category
+    words at its infrequent indices (`slot[].infrequent[j]`, indices into row j of the category block, kmax words a
+    row), empty where the column has none or the encoder groups nothing (scikit-learn's None). Once per fitted state
+    (the fit, the import), feature metadata only: a few words a column, never a loop over rows."""
+    slot[].inf_values = List[List[Float32]]()
+    var d = len(slot[].scale)
+    var kmax = Int(slot[].scalars[1]) if len(slot[].scalars) > 1 else 0
+    for j in range(d):  # driver-loop: over the fitted columns (their infrequent category words)
+        var values = List[Float32]()
+        if j < len(slot[].infrequent):
+            for t in range(len(slot[].infrequent[j])):  # small-loop(one column's infrequent categories)
+                var at = j * kmax + slot[].infrequent[j][t]
+                if at >= 0 and at < len(slot[].center):
+                    values.append(slot[].center[at])
+        slot[].inf_values.append(values^)
+
+
 def _cat_block(slot: _Slot, sizes: Bool) -> CatBlock:
     # The fitted block as owner 1 (and the sizes as owner 2 with `sizes`).
     return CatBlock(1, len(slot[].center), Int(slot[].scalars[1]), 2 if sizes else -1, len(slot[].scale) if sizes else 0)
@@ -3730,6 +3753,7 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
         slot[].infrequent = lists.infrequent.copy()
         slot[].groups_words = _lists_words(lists.groups)
         slot[].inf_words = _lists_words(lists.infrequent)
+    _inf_values_build(slot)  # lane w520-s5a: infrequent_categories_ (empty lists without a grouping)
     var drops = OneHotDrops()
     try:
         if kind == PREP_KIND_ORDINAL:
@@ -7357,10 +7381,15 @@ def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     `_target_list_view`), each a view of the state's words (no copy), the old PACK's per-column arrays: item 2 j of
     OrdinalEncoder's / OneHotEncoder's categories_ (row j's first sizes[j] words of the category block, the Python
     PACK's `CatAuto.column(j)`), of KBinsDiscretizer's bin_edges_ (row j's n_bins_[j] + 1 edges, `_pack_kbins`), of
-    SplineTransformer's bsplines_ (row j of the knot block, `_pack_spline`). Odd items: none."""
+    SplineTransformer's bsplines_ (row j of the knot block, `_pack_spline`). Odd items: an encoder's item 2 j + 1 is
+    infrequent_categories_[j] (lane w520-s5a, `_inf_values_build`); no other kind has one."""
     var kind = slot[].kind()
     var j = item // 2
     var d = Int(slot[].scalars[0]) if len(slot[].scalars) > 0 else 0
+    if _encoder(kind) and item >= 0 and item % 2 == 1 and j < d and j < len(slot[].inf_values):
+        # lane w520-s5a: item 2 j + 1 of an encoder is infrequent_categories_[j] (`_inf_values_build`; 0 words: None)
+        var held = len(slot[].inf_values[j])
+        return MemberMatrix(Int(slot[].inf_values[j].unsafe_ptr()), 1, held)
     if item < 0 or item % 2 != 0 or j >= d:
         raise Error("member ABI: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
     if _encoder(kind) and j < len(slot[].scale):
@@ -7567,6 +7596,8 @@ def _import(slot: _Slot, call: _Call) raises:
                 slot[].infrequent = infrequent^
         else:
             complete = complete and len(slot[].inf_words) == 0
+        if complete:
+            _inf_values_build(slot)  # lane w520-s5a: infrequent_categories_ of the imported grouping (or none)
         if kind == PREP_KIND_ONEHOT and complete:
             var sizes = _code_sizes(slot)
             for j in range(min(len(slot[].anchor), len(sizes))):  # driver-loop: over the fitted drop indices
