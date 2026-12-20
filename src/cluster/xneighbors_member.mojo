@@ -432,6 +432,9 @@ comptime _OC_BLOCKS = 4
 #: 1 x features, dual_coef_ times support_vectors_ (`_oc_coef`), made per read; any other kernel refuses it in
 #: scikit-learn's words. 42: after the highest block id of this member (41).
 comptime OC_BLOCK_COEF = MEMBER_BLOCK_FAMILY + 42
+#: w520-s2 (scikit-learn's shape_fit_; by name only): int64 1 x 2 [n_samples, n_features] of the fit's X (the slot's
+#: rows and features); a state with no fitted rows (an imported query state) refuses it in AttributeError's words.
+comptime OC_BLOCK_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 43
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
 #: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
 #: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
@@ -605,6 +608,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var oc_dual: List[Float32]
     var oc_scalars: List[Float64]
     var oc_coef: List[Float32]  # w520-s2: coef_ of kernel='linear' (OC_BLOCK_COEF), made per read
+    var oc_shape: List[Int64]  # w520-s2: shape_fit_ [rows, features] (OC_BLOCK_SHAPE_FIT), made per read
     # KernelPCA words (kind 3) and its fitted state; the fitted X is the
     # borrowed `rows_addr` (or `fit_rows`), as for LocalOutlierFactor.
     var kp_kernel: Int
@@ -823,6 +827,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_dual = List[Float32]()
         self.oc_scalars = List[Float64](length=4, fill=0.0)
         self.oc_coef = List[Float32]()
+        self.oc_shape = List[Int64](length=2, fill=Int64(0))
         self.kp_kernel = 0
         self.kp_requested = -1
         self.kp_auto = True
@@ -2044,6 +2049,13 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
                 s = s + identical_mul64(Float64(slot[].oc_dual[i]), Float64(slot[].oc_vectors[i * d + j]))
             slot[].oc_coef[j] = Float32(s)
         call[].dst = MemberMatrix(Int(slot[].oc_coef.unsafe_ptr()), 1, d)
+    elif block == OC_BLOCK_SHAPE_FIT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: shape_fit_, the fit's rows and features
+        if slot[].rows <= 0:
+            raise Error("AttributeError: 'OneClassSVM' object has no attribute 'shape_fit_'")
+        slot[].oc_shape[0] = Int64(slot[].rows)
+        slot[].oc_shape[1] = Int64(slot[].features)
+        call[].dst = MemberMatrix(Int(slot[].oc_shape.unsafe_ptr()), 1, 2, MEMBER_I64)
     else:
         raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
     call[].block = block

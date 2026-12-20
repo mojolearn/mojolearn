@@ -324,6 +324,7 @@
         {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "0 when the fit succeeded (a failed fit raises)."},
         {"name": "coef_", "block": "FAMILY+42", "shape": "[1,d]", "dtype": "F32", "note": "w520-s2 (scikit-learn alignment): cluster/xneighbors_member.mojo OC_BLOCK_COEF (by name), dual_coef_ @ support_vectors_ for kernel='linear' (float64 sums of pinned products, rounded once); any other kernel: scikit-learn's AttributeError words", "doc": "Weights of the features in the decision function, only for kernel='linear'."},
         {"name": "n_support_", "block": "FAMILY+1", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): the column count of dual_coef_ (1 x supports)", "doc": "Number of support vectors."},
+        {"name": "shape_fit_", "container": "tuple", "item_types": ["int", "int"], "block": "FAMILY+43", "shape": "[2]", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): cluster/xneighbors_member.mojo OC_BLOCK_SHAPE_FIT (by name), the fit's rows and features", "doc": "The shape (n_samples, n_features) of the training X."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
