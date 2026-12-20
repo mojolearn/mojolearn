@@ -188,9 +188,16 @@ Windows included. The Mojolearn library is installed after it, once:
 
 ```
 install.packages("mojolearn")          # CRAN, or R-universe (docs/release/R.md)
-mojolearn::install_mojolearn()         # the library of the same version, over https, SHA-256 checked,
-                                       # into tools::R_user_dir("mojolearn", "data"); gpu = "nvidia" / "amd" on Linux
+mojolearn::install_mojolearn()         # the newest library release this package works with, over https, every
+                                       # archive's SHA-256 checked against the release's manifest, into
+                                       # tools::R_user_dir("mojolearn", "data"); gpu = "nvidia" / "amd" on Linux
 ```
+
+The package pins no library release. It works with every library whose C API version and estimator schema are
+the ones it was generated from, and `install_mojolearn()` finds those from the manifest each release publishes
+(`NATIVE-ARCHIVES.txt` on the GitHub release). `install_mojolearn(version = "0.9.2")` installs one release by name;
+`install_mojolearn(sha256 = c(...))` installs only archives with the checksums you give. When the newest release has
+another schema, the newest release that matches is installed and a message says so (docs/release/R.md).
 
 At load (`R/library.R`) the package looks for the library in the option `mojolearn.lib_dir`, else
 `MOJOLEARN_LIB_DIR`, else the directory `install_mojolearn()` writes, else a Homebrew keg; opens the two Mojo

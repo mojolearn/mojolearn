@@ -14,12 +14,22 @@ install it.
 The library is obtained after installation by an explicit function the user calls, install_mojolearn(), in the way
 'torch' (install_torch()) and 'tensorflow' obtain theirs. Nothing is downloaded when the package is installed or
 loaded. install_mojolearn() asks for confirmation (in a non-interactive session it refuses unless called with
-ask = FALSE, an explicit yes), downloads the release archive of the
-fixed version equal to the package's version (never "the latest") over https with a long timeout, checks its SHA-256
-against the value recorded in the package before unpacking anything, refuses an archive member with an absolute path
-or a `..` part, and writes only under
-tools::R_user_dir("mojolearn", "data"), keeping one version (it removes the libraries of other versions there);
-uninstall_mojolearn() removes the directory. We understand that "only as a last resort and with the agreement of the
+ask = FALSE, an explicit yes) and writes only under tools::R_user_dir("mojolearn", "data"), keeping one version (it
+removes the libraries of other versions there); uninstall_mojolearn() removes the directory.
+
+Which library it downloads follows the 'torch' pattern: the package does not carry the checksum of one library
+build. It states what it works with, the C interface version and the estimator schema it was generated from, and a
+library is loaded only when it answers the same two numbers. Each 'Mojolearn' release publishes a small manifest
+with those two numbers and the SHA-256 of each of its archives. install_mojolearn() reads the manifest over https and
+installs the newest release that matches the package (never a release the package cannot load; when the newest
+release does not match, it installs the newest that does and says so), or the one fixed release the user names
+(install_mojolearn(version = "0.9.2")). The SHA-256 of every archive is checked against the manifest before anything
+is unpacked, and an archive member with an absolute path or a `..` part is refused. This check trusts the https
+connection to GitHub and the manifest the release published; a user who wants to trust neither passes the checksums
+(install_mojolearn(sha256 = ...)), and the release must match them. The reason for this design: a library release
+that does not change the R interface then needs no new submission of this package.
+
+We understand that "only as a last resort and with the agreement of the
 CRAN team should a package download pre-compiled software": we ask for that agreement for this design, and will change
 it if the team prefers another.
 
@@ -27,7 +37,7 @@ it if the team prefers another.
 
 - Linux x86-64, the R installed on the release build machine: R CMD check --as-cran on the built tarball, without the
   library and without network checks (_R_CHECK_CRAN_INCOMING_REMOTE_=false, --no-manual); then the tarball installed,
-  install_mojolearn() run against the release's archive, one fit and one predict.
+  install_mojolearn() run against the release's manifest and archive, one fit and one predict.
 - Before upload (to be filled in): R-devel with network and LaTeX (win-builder or R-hub; Linux, macOS arm64, Windows).
 
 ## R CMD check results

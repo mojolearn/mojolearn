@@ -238,17 +238,26 @@ development branch -> freeze the product artifacts once -> verify the exact arti
   release, which exists before any channel starts; the tags come after PyPI and crates.io because a tag cannot be
   taken back. A channel that fails is retried alone, from the seal.
 - **The records commit.** Right after the seal the tool makes one commit on top of the checks commit that changes
-  exactly three files, written from the sealed archives of both platforms: `r/mojolearn/R/native_archives.R`
-  (`tools/ops/native_archive.py r`), `julia/Mojolearn.jl/Artifacts.toml` (`tools/ops/julia_artifacts.jl`) and the
-  install lines of the Julia README. The tags `v<version>` and `go/mojolearn/v<version>` go on it; the evidence
-  commit stays a child of the checks commit and is what main moves to, so main never holds one release's archive
-  addresses. The tag is the one ref for R-universe's `branch`, the Julia registration and the CRAN
-  tarball. No shipped byte of the verified artifacts is in it. It needs `julia` on the machine that runs the publish
-  step.
+  exactly two files, written from the sealed archives of both platforms: `julia/Mojolearn.jl/Artifacts.toml`
+  (`tools/ops/julia_artifacts.jl`) and the install lines of the Julia README. Julia's Pkg installs an artifact by the
+  address and hash its package's own commit names, so that file must be in the tagged commit. The tags `v<version>`
+  and `go/mojolearn/v<version>` go on it; the evidence commit stays a child of the checks commit and is what main
+  moves to, so main never holds one release's archive addresses. No shipped byte of the verified artifacts is in
+  it. It needs `julia` on the machine that runs the publish step.
+- **The release manifest, and no R file.** The R package pins no library release (docs/release/R.md). The record
+  step attaches `NATIVE-ARCHIVES.txt` to the GitHub release `v<version>`: the release's C API version and schema
+  hash, the same two numbers of each earlier release, the address of the archives, and the sha256 of each archive,
+  written from the sealed candidate's `NATIVE-SHA256SUMS` (`tools/ops/native_archive.py manifest --sums`). It then
+  reads the manifest back and compares every archive it names with the sha256 GitHub holds for the candidate's
+  file. `install_mojolearn()` reads that manifest; the R package carries no checksum.
 - **R and Julia in the tail** (`--channels julia,r`): Julia is installed from the tag as a user installs it, on Linux
-  and macOS, then the registration comment is posted on the tag's commit; R-universe's `packages.json` gets the tag
-  (secret `R_UNIVERSE_TOKEN`); the CRAN tarball is built from the tag, `R CMD check --as-cran` is run, and the tarball
-  and the check's log are put on the release `cran-<version>` for the CRAN form, which stays Andrew's.
+  and macOS, then the registration comment is posted on the tag's commit. For R the job `r_package` first asks
+  whether `r/mojolearn` changed since the last R publication (`tools/ops/r_package.py`; the newest tag `cran-<x>`;
+  the two lines that repeat the version do not count). Unchanged: nothing is published, and the readiness gate's row
+  reads "R package unchanged since the CRAN version <x>: no submission needed". Changed: R-universe's
+  `packages.json` gets the tag (secret `R_UNIVERSE_TOKEN`), the CRAN tarball is built from the tag,
+  `R CMD check --as-cran` is run, and the tarball and the check's log are put on the release `cran-<version>` for
+  the CRAN form, which stays Andrew's.
 - **TestPyPI is a rehearsal** (`--publish testpypi`), never a step of the path to PyPI. A file over its 100 MiB limit
   is left out there with a plain line; whatever it answers is recorded and holds nothing back.
 - **The limits** are one table, `tools/ops/release_channels.py`: PyPI per project from `packaging/pypi_limits.json`
