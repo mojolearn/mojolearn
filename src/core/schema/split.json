@@ -363,6 +363,7 @@
     },
     {
       "name": "_IterableCV",
+      "internal": "lane w513 (2026-12-20): not a public name. The core makes this splitter itself from explicit (train, test) folds given as a cv (a TREE: capi/mojolearn_core_capi.mojo `_folds_splitter`), and the verify keeps its lane; the manifest, the C estimators header, the language packages and the docs carry it no more (tools/ops/gen_member_schema.py `public_estimators`).",
       "conformance_verify": {"batch": false, "call": {"method": "split"}},
       "kind": 16,
       "role": "splitter",

@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 674415047302512821;
+pub const SCHEMA_HASH: i64 = 1066316515275757985;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -28779,60 +28779,6 @@ impl PredefinedSplit {
     }
 
     crate::runtime::estimator_members!("PredefinedSplit", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
-    ///
-    /// Its core name is `_IterableCV`.
-    ///
-    /// The X of `split`, `get_n_splits` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    IterableCV,
-    /// The builder of [`IterableCV`]: one setter per parameter of the Python class `_IterableCV`.
-    IterableCVBuilder, c"_IterableCV", plain
-}
-
-impl IterableCVBuilder {
-    crate::runtime::setters! {
-        #[doc = " The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note). Python default: `None`; required."] cv(impl Into<Value>) c"cv" => |value| value.into();
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-}
-
-static M_ITERABLECV__SPLIT: MethodCell = MethodCell::new(c"_IterableCV", c"split");
-static M_ITERABLECV__GET_N_SPLITS: MethodCell = MethodCell::new(c"_IterableCV", c"get_n_splits");
-
-impl IterableCV {
-    /// The splitter's (train, test) pairs for the rows of X, one pair per split in order, each side an int64 array of row positions. X is read for its row count; the stratified splitters read `y` as the class label of each row, and the group splitters read `groups`, one group label per row. Python yields the pairs one at a time.
-    ///
-    /// Its outputs:
-    /// - `train`: Every split's train rows, end to end, in split order.
-    /// - `train_ends`: Where each split's train rows end in train.
-    /// - `test`: Every split's test rows, end to end, in split order.
-    /// - `test_ends`: Where each split's test rows end in test.
-    ///
-    /// `split` of the Python class: `X` (optional), `y` (optional) -> its (train, test) splits, each a pair of int64 row-index arrays, in Python's order. `groups` by name in [`Options`].
-    pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Vec<(NdArray, NdArray)>> {
-        split_pairs(self.inner.call_result(M_ITERABLECV__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)?)
-    }
-
-    /// [`Self::split`] with [`Options`]: the method's keywords, `groups` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility.
-    pub fn split_with<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Vec<(NdArray, NdArray)>> {
-        split_pairs(self.inner.call_result(M_ITERABLECV__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))?)
-    }
-
-    crate::runtime::members! {
-        #[doc = " The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups.\n\n Its outputs:\n - `n_splits`: The number of splitting iterations, one exact int64.\n\n `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`]."] ro get_n_splits['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> Outputs = call_result(M_ITERABLECV__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::get_n_splits`] with [`Options`]: the method's keywords, `groups` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility."] ro get_n_splits_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_ITERABLECV__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, Some(options));
-    }
-
-    crate::runtime::estimator_members!("_IterableCV", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }

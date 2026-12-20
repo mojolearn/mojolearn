@@ -11,4 +11,4 @@ comptime MODEL_VERIFY_ADDRESSES = 4
 comptime MODEL_VERIFY_INTS = 6
 comptime MODEL_VERIFY_FLOATS = 0
 #: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime MODEL_VERIFY_OPERATIONS_TEXT = "0 verify_model -"
+comptime MODEL_VERIFY_OPERATIONS_TEXT = "0 verification.model -"

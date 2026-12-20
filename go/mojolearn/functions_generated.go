@@ -1805,47 +1805,47 @@ func RecipePath(v string) Option { return With("path", Str(v)) }
 // RecipePathNone sets path to None.
 func RecipePathNone() Option { return With("path", None()) }
 
-var fnVerifyCheckModel = &function{path: "verify_check_model"}
+var fnVerificationCheckModel = &function{path: "verification.check_model"}
 
-// VerifyCheckModel is verify_check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
-// Its options: VerifyCheckModelPath, VerifyCheckModelInputs, VerifyCheckModelMethod, VerifyCheckModelEstimator, VerifyCheckModelLibrary, VerifyCheckModelSha256.
+// VerificationCheckModel is verification.check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+// Its options: VerificationCheckModelPath, VerificationCheckModelInputs, VerificationCheckModelMethod, VerificationCheckModelEstimator, VerificationCheckModelLibrary, VerificationCheckModelSha256.
 // It returns the function's outputs by name: value (data).
-func VerifyCheckModel(opts ...Option) (Outputs, error) {
-	return fnVerifyCheckModel.call(nil, opts)
+func VerificationCheckModel(opts ...Option) (Outputs, error) {
+	return fnVerificationCheckModel.call(nil, opts)
 }
 
-// VerifyCheckModelPath sets path: The model file an estimator's save wrote. Required.
-func VerifyCheckModelPath(v string) Option { return With("path", Str(v)) }
+// VerificationCheckModelPath sets path: The model file an estimator's save wrote. Required.
+func VerificationCheckModelPath(v string) Option { return With("path", Str(v)) }
 
-// VerifyCheckModelInputs sets inputs: The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first. Default: None.
-func VerifyCheckModelInputs(v string) Option { return With("inputs", Str(v)) }
+// VerificationCheckModelInputs sets inputs: The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first. Default: None.
+func VerificationCheckModelInputs(v string) Option { return With("inputs", Str(v)) }
 
-// VerifyCheckModelInputsNone sets inputs to None.
-func VerifyCheckModelInputsNone() Option { return With("inputs", None()) }
+// VerificationCheckModelInputsNone sets inputs to None.
+func VerificationCheckModelInputsNone() Option { return With("inputs", None()) }
 
-// VerifyCheckModelMethod sets method: The method to check. Default: predict when the model has it, else transform. Default: None.
-func VerifyCheckModelMethod(v string) Option { return With("method", Str(v)) }
+// VerificationCheckModelMethod sets method: The method to check. Default: predict when the model has it, else transform. Default: None.
+func VerificationCheckModelMethod(v string) Option { return With("method", Str(v)) }
 
-// VerifyCheckModelMethodNone sets method to None.
-func VerifyCheckModelMethodNone() Option { return With("method", None()) }
+// VerificationCheckModelMethodNone sets method to None.
+func VerificationCheckModelMethodNone() Option { return With("method", None()) }
 
-// VerifyCheckModelEstimator sets estimator: The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class. Default: None.
-func VerifyCheckModelEstimator(v string) Option { return With("estimator", Str(v)) }
+// VerificationCheckModelEstimator sets estimator: The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class. Default: None.
+func VerificationCheckModelEstimator(v string) Option { return With("estimator", Str(v)) }
 
-// VerifyCheckModelEstimatorNone sets estimator to None.
-func VerifyCheckModelEstimatorNone() Option { return With("estimator", None()) }
+// VerificationCheckModelEstimatorNone sets estimator to None.
+func VerificationCheckModelEstimatorNone() Option { return With("estimator", None()) }
 
-// VerifyCheckModelLibrary sets library: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names. Default: None.
-func VerifyCheckModelLibrary(v string) Option { return With("library", Str(v)) }
+// VerificationCheckModelLibrary sets library: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names. Default: None.
+func VerificationCheckModelLibrary(v string) Option { return With("library", Str(v)) }
 
-// VerifyCheckModelLibraryNone sets library to None.
-func VerifyCheckModelLibraryNone() Option { return With("library", None()) }
+// VerificationCheckModelLibraryNone sets library to None.
+func VerificationCheckModelLibraryNone() Option { return With("library", None()) }
 
-// VerifyCheckModelSha256 sets sha256: The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED. Default: None.
-func VerifyCheckModelSha256(v string) Option { return With("sha256", Str(v)) }
+// VerificationCheckModelSha256 sets sha256: The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED. Default: None.
+func VerificationCheckModelSha256(v string) Option { return With("sha256", Str(v)) }
 
-// VerifyCheckModelSha256None sets sha256 to None.
-func VerifyCheckModelSha256None() Option { return With("sha256", None()) }
+// VerificationCheckModelSha256None sets sha256 to None.
+func VerificationCheckModelSha256None() Option { return With("sha256", None()) }
 
 var fnChemReadSmiles = &function{path: "chem.read_smiles"}
 
@@ -2290,6 +2290,69 @@ func ConformalAdaptiveConformalIntervalDevice(v string) Option { return With("de
 // ConformalAdaptiveConformalIntervalDeviceNone sets device to None.
 func ConformalAdaptiveConformalIntervalDeviceNone() Option { return With("device", None()) }
 
+var fnConformanceExport = &function{path: "conformance_export"}
+
+// ConformanceExport is conformance_export: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+// Its options: ConformanceExportOut, ConformanceExportFromCard, ConformanceExportForce.
+// It returns the function's outputs by name: value (data).
+func ConformanceExport(opts ...Option) (Outputs, error) {
+	return fnConformanceExport.call(nil, opts)
+}
+
+// ConformanceExportOut sets out: The bundle directory to create. Required.
+func ConformanceExportOut(v string) Option { return With("out", Str(v)) }
+
+// ConformanceExportFromCard sets from_card: Assemble from this evidence document instead of running the lanes. Default: None.
+func ConformanceExportFromCard(v string) Option { return With("from_card", Str(v)) }
+
+// ConformanceExportFromCardNone sets from_card to None.
+func ConformanceExportFromCardNone() Option { return With("from_card", None()) }
+
+// ConformanceExportForce sets force: Write into a non-empty directory. Default: False.
+func ConformanceExportForce(v bool) Option { return With("force", Bool(v)) }
+
+var fnConformanceValidate = &function{path: "conformance_validate"}
+
+// ConformanceValidate is conformance_validate: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+// Its options: ConformanceValidateBundle, ConformanceValidateReport.
+// It returns the function's outputs by name: value (data).
+func ConformanceValidate(opts ...Option) (Outputs, error) {
+	return fnConformanceValidate.call(nil, opts)
+}
+
+// ConformanceValidateBundle sets bundle: The bundle directory. Required.
+func ConformanceValidateBundle(v string) Option { return With("bundle", Str(v)) }
+
+// ConformanceValidateReport sets report: An external implementation's report to grade. Default: None.
+func ConformanceValidateReport(v string) Option { return With("report", Str(v)) }
+
+// ConformanceValidateReportNone sets report to None.
+func ConformanceValidateReportNone() Option { return With("report", None()) }
+
+var fnConformanceDiff = &function{path: "conformance_diff"}
+
+// ConformanceDiff is conformance_diff: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+// Its options: ConformanceDiffBundle, ConformanceDiffReport, ConformanceDiffSelfCheck, ConformanceDiffAllLanes.
+// It returns the function's outputs by name: value (data).
+func ConformanceDiff(opts ...Option) (Outputs, error) {
+	return fnConformanceDiff.call(nil, opts)
+}
+
+// ConformanceDiffBundle sets bundle: The bundle directory. Required.
+func ConformanceDiffBundle(v string) Option { return With("bundle", Str(v)) }
+
+// ConformanceDiffReport sets report: The implementation's report. Default: None.
+func ConformanceDiffReport(v string) Option { return With("report", Str(v)) }
+
+// ConformanceDiffReportNone sets report to None.
+func ConformanceDiffReportNone() Option { return With("report", None()) }
+
+// ConformanceDiffSelfCheck sets self_check: Diff the bundle's run digests against its references (the corruption witness). Default: False.
+func ConformanceDiffSelfCheck(v bool) Option { return With("self_check", Bool(v)) }
+
+// ConformanceDiffAllLanes sets all_lanes: List every divergent lane, not only the first. Default: False.
+func ConformanceDiffAllLanes(v bool) Option { return With("all_lanes", Bool(v)) }
+
 var fnCovarianceEmpiricalCovariance = &function{path: "covariance.empirical_covariance"}
 
 // CovarianceEmpiricalCovariance is covariance.empirical_covariance: Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
@@ -2667,6 +2730,30 @@ func JohnsonLindenstraussMinDimNSamples(v Value) Option { return With("n_samples
 
 // JohnsonLindenstraussMinDimEps sets eps (float|int|bool: give a Value, such as Int, Float, Str, Dict or None): Maximum distortion, strictly between 0 and 1. Default: 0.1.
 func JohnsonLindenstraussMinDimEps(v Value) Option { return With("eps", v) }
+
+var fnDiagnosticsActivityBegin = &function{path: "diagnostics.activity_begin"}
+
+// DiagnosticsActivityBegin is diagnostics.activity_begin: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+// It returns the function's outputs by name: value (data).
+func DiagnosticsActivityBegin(opts ...Option) (Outputs, error) {
+	return fnDiagnosticsActivityBegin.call(nil, opts)
+}
+
+var fnDiagnosticsActivityEnd = &function{path: "diagnostics.activity_end"}
+
+// DiagnosticsActivityEnd is diagnostics.activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+// It returns the function's outputs by name: value (data).
+func DiagnosticsActivityEnd(opts ...Option) (Outputs, error) {
+	return fnDiagnosticsActivityEnd.call(nil, opts)
+}
+
+var fnDiagnosticsModePolicyMask = &function{path: "diagnostics.mode_policy_mask"}
+
+// DiagnosticsModePolicyMask is diagnostics.mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+// It returns the function's outputs by name: value (data).
+func DiagnosticsModePolicyMask(opts ...Option) (Outputs, error) {
+	return fnDiagnosticsModePolicyMask.call(nil, opts)
+}
 
 var fnEnsembleCatboostAutoLearningRate = &function{path: "ensemble.catboost_auto_learning_rate"}
 
@@ -8955,44 +9042,44 @@ func CrossValScoreDevice(v string) Option { return With("device", Str(v)) }
 // CrossValScoreDeviceNone sets device to None.
 func CrossValScoreDeviceNone() Option { return With("device", None()) }
 
-var fnVerifyModel = &function{path: "verify_model"}
+var fnVerificationModel = &function{path: "verification.model"}
 
-// VerifyModel is verify_model: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-// Its options: VerifyModelPath, VerifyModelInputs, VerifyModelExpect, VerifyModelNumericMode, VerifyModelDevice, VerifyModelNoSidecar.
+// VerificationModel is verification.model: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+// Its options: VerificationModelPath, VerificationModelInputs, VerificationModelExpect, VerificationModelNumericMode, VerificationModelDevice, VerificationModelNoSidecar.
 // It returns the function's outputs by name: value (data).
-func VerifyModel(opts ...Option) (Outputs, error) {
-	return fnVerifyModel.call(nil, opts)
+func VerificationModel(opts ...Option) (Outputs, error) {
+	return fnVerificationModel.call(nil, opts)
 }
 
-// VerifyModelPath sets path: The saved model file: a Program file, a Sequential checkpoint or a Sequential export. Required.
-func VerifyModelPath(v string) Option { return With("path", Str(v)) }
+// VerificationModelPath sets path: The saved model file: a Program file, a Sequential checkpoint or a Sequential export. Required.
+func VerificationModelPath(v string) Option { return With("path", Str(v)) }
 
-// VerifyModelInputs sets inputs: An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0). Default: None.
-func VerifyModelInputs(v string) Option { return With("inputs", Str(v)) }
+// VerificationModelInputs sets inputs: An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0). Default: None.
+func VerificationModelInputs(v string) Option { return With("inputs", Str(v)) }
 
-// VerifyModelInputsNone sets inputs to None.
-func VerifyModelInputsNone() Option { return With("inputs", None()) }
+// VerificationModelInputsNone sets inputs to None.
+func VerificationModelInputsNone() Option { return With("inputs", None()) }
 
-// VerifyModelExpect sets expect: A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present. Default: None.
-func VerifyModelExpect(v string) Option { return With("expect", Str(v)) }
+// VerificationModelExpect sets expect: A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present. Default: None.
+func VerificationModelExpect(v string) Option { return With("expect", Str(v)) }
 
-// VerifyModelExpectNone sets expect to None.
-func VerifyModelExpectNone() Option { return With("expect", None()) }
+// VerificationModelExpectNone sets expect to None.
+func VerificationModelExpectNone() Option { return With("expect", None()) }
 
-// VerifyModelNumericMode sets numeric_mode: None or this library's own mode. One of 'fast', 'identical'. Default: None.
-func VerifyModelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+// VerificationModelNumericMode sets numeric_mode: None or this library's own mode. One of 'fast', 'identical'. Default: None.
+func VerificationModelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
-// VerifyModelNumericModeNone sets numeric_mode to None.
-func VerifyModelNumericModeNone() Option { return With("numeric_mode", None()) }
+// VerificationModelNumericModeNone sets numeric_mode to None.
+func VerificationModelNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// VerifyModelDevice sets device: Where the model runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
-func VerifyModelDevice(v string) Option { return With("device", Str(v)) }
+// VerificationModelDevice sets device: Where the model runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
+func VerificationModelDevice(v string) Option { return With("device", Str(v)) }
 
-// VerifyModelDeviceNone sets device to None.
-func VerifyModelDeviceNone() Option { return With("device", None()) }
+// VerificationModelDeviceNone sets device to None.
+func VerificationModelDeviceNone() Option { return With("device", None()) }
 
-// VerifyModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
-func VerifyModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
+// VerificationModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
+func VerificationModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
 
 var fnNeuralopsGcnConv = &function{path: "neuralops.gcn_conv"}
 
@@ -12226,47 +12313,47 @@ func RankGenesGroupsEstimator(v Estimator) Option { return With("estimator", Nes
 // RankGenesGroupsEstimatorNone sets estimator to None.
 func RankGenesGroupsEstimatorNone() Option { return With("estimator", None()) }
 
-var fnVerifyRecipe = &function{path: "verify_recipe"}
+var fnVerificationRecipe = &function{path: "verification.recipe"}
 
-// VerifyRecipe is verify_recipe: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-// Its options: VerifyRecipeRecipe, VerifyRecipeAgainst, VerifyRecipeRecordOut, VerifyRecipeTamperTest, VerifyRecipeSave, VerifyRecipeLibrary, VerifyRecipeResultOnly.
+// VerificationRecipe is verification.recipe: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+// Its options: VerificationRecipeRecipe, VerificationRecipeAgainst, VerificationRecipeRecordOut, VerificationRecipeTamperTest, VerificationRecipeSave, VerificationRecipeLibrary, VerificationRecipeResultOnly.
 // It returns the function's outputs by name: value (data).
-func VerifyRecipe(opts ...Option) (Outputs, error) {
-	return fnVerifyRecipe.call(nil, opts)
+func VerificationRecipe(opts ...Option) (Outputs, error) {
+	return fnVerificationRecipe.call(nil, opts)
 }
 
-// VerifyRecipeRecipe sets recipe: The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...). Required.
-func VerifyRecipeRecipe(v string) Option { return With("recipe", Str(v)) }
+// VerificationRecipeRecipe sets recipe: The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...). Required.
+func VerificationRecipeRecipe(v string) Option { return With("recipe", Str(v)) }
 
-// VerifyRecipeAgainst sets against: A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version. Default: None.
-func VerifyRecipeAgainst(v string) Option { return With("against", Str(v)) }
+// VerificationRecipeAgainst sets against: A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version. Default: None.
+func VerificationRecipeAgainst(v string) Option { return With("against", Str(v)) }
 
-// VerifyRecipeAgainstNone sets against to None.
-func VerifyRecipeAgainstNone() Option { return With("against", None()) }
+// VerificationRecipeAgainstNone sets against to None.
+func VerificationRecipeAgainstNone() Option { return With("against", None()) }
 
-// VerifyRecipeRecordOut sets record_out: Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text). Default: None.
-func VerifyRecipeRecordOut(v string) Option { return With("record_out", Str(v)) }
+// VerificationRecipeRecordOut sets record_out: Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text). Default: None.
+func VerificationRecipeRecordOut(v string) Option { return With("record_out", Str(v)) }
 
-// VerifyRecipeRecordOutNone sets record_out to None.
-func VerifyRecipeRecordOutNone() Option { return With("record_out", None()) }
+// VerificationRecipeRecordOutNone sets record_out to None.
+func VerificationRecipeRecordOutNone() Option { return With("record_out", None()) }
 
-// VerifyRecipeTamperTest sets tamper_test: Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused. Default: False.
-func VerifyRecipeTamperTest(v bool) Option { return With("tamper_test", Bool(v)) }
+// VerificationRecipeTamperTest sets tamper_test: Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused. Default: False.
+func VerificationRecipeTamperTest(v bool) Option { return With("tamper_test", Bool(v)) }
 
-// VerifyRecipeSave sets save: Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file. Default: None.
-func VerifyRecipeSave(v string) Option { return With("save", Str(v)) }
+// VerificationRecipeSave sets save: Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file. Default: None.
+func VerificationRecipeSave(v string) Option { return With("save", Str(v)) }
 
-// VerifyRecipeSaveNone sets save to None.
-func VerifyRecipeSaveNone() Option { return With("save", None()) }
+// VerificationRecipeSaveNone sets save to None.
+func VerificationRecipeSaveNone() Option { return With("save", None()) }
 
-// VerifyRecipeLibrary sets library: On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library. Default: None.
-func VerifyRecipeLibrary(v string) Option { return With("library", Str(v)) }
+// VerificationRecipeLibrary sets library: On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library. Default: None.
+func VerificationRecipeLibrary(v string) Option { return With("library", Str(v)) }
 
-// VerifyRecipeLibraryNone sets library to None.
-func VerifyRecipeLibraryNone() Option { return With("library", None()) }
+// VerificationRecipeLibraryNone sets library to None.
+func VerificationRecipeLibraryNone() Option { return With("library", None()) }
 
-// VerifyRecipeResultOnly sets result_only: Answer this column's result record alone (no record written, nothing compared). Default: False.
-func VerifyRecipeResultOnly(v bool) Option { return With("result_only", Bool(v)) }
+// VerificationRecipeResultOnly sets result_only: Answer this column's result record alone (no record written, nothing compared). Default: False.
+func VerificationRecipeResultOnly(v bool) Option { return With("result_only", Bool(v)) }
 
 var fnResampleBootstrap = &function{path: "resample.bootstrap"}
 
@@ -12611,22 +12698,6 @@ func SetNumericModeMode(v string) Option { return With("mode", Str(v)) }
 // SetNumericModeModeNone sets mode to None.
 func SetNumericModeModeNone() Option { return With("mode", None()) }
 
-var fnActivityBegin = &function{path: "activity_begin"}
-
-// ActivityBegin is activity_begin: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-// It returns the function's outputs by name: value (data).
-func ActivityBegin(opts ...Option) (Outputs, error) {
-	return fnActivityBegin.call(nil, opts)
-}
-
-var fnActivityEnd = &function{path: "activity_end"}
-
-// ActivityEnd is activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-// It returns the function's outputs by name: value (data).
-func ActivityEnd(opts ...Option) (Outputs, error) {
-	return fnActivityEnd.call(nil, opts)
-}
-
 var fnCheckVerdict = &function{path: "check_verdict"}
 
 // CheckVerdict is check_verdict: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
@@ -12637,14 +12708,6 @@ func CheckVerdict(gpu []Array, cpu []Array, opts ...Option) (Outputs, error) {
 	arrays_ = appendList(arrays_, "gpu", gpu, rankAsGiven)
 	arrays_ = appendList(arrays_, "cpu", cpu, rankAsGiven)
 	return fnCheckVerdict.call(arrays_, opts)
-}
-
-var fnModePolicyMask = &function{path: "mode_policy_mask"}
-
-// ModePolicyMask is mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-// It returns the function's outputs by name: value (data).
-func ModePolicyMask(opts ...Option) (Outputs, error) {
-	return fnModePolicyMask.call(nil, opts)
 }
 
 var fnCite = &function{path: "cite"}
@@ -15057,496 +15120,437 @@ func SelectDDevice(v string) Option { return With("device", Str(v)) }
 // SelectDDeviceNone sets device to None.
 func SelectDDeviceNone() Option { return With("device", None()) }
 
-var fnVerifyLanes = &function{path: "verify_lanes"}
+var fnVerificationLanes = &function{path: "verification.lanes"}
 
-// VerifyLanes is verify_lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-// Its options: VerifyLanesLanes, VerifyLanesProfile, VerifyLanesQuick, VerifyLanesRepeats, VerifyLanesTamper, VerifyLanesSmoke, VerifyLanesOut, VerifyLanesAsJson, VerifyLanesUnits.
+// VerificationLanes is verification.lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+// Its options: VerificationLanesLanes, VerificationLanesProfile, VerificationLanesQuick, VerificationLanesRepeats, VerificationLanesTamper, VerificationLanesSmoke, VerificationLanesOut, VerificationLanesAsJson, VerificationLanesUnits.
 // It returns the function's outputs by name: value (data).
-func VerifyLanes(opts ...Option) (Outputs, error) {
-	return fnVerifyLanes.call(nil, opts)
+func VerificationLanes(opts ...Option) (Outputs, error) {
+	return fnVerificationLanes.call(nil, opts)
 }
 
-// VerifyLanesLanes sets lanes: The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's). Default: None.
-func VerifyLanesLanes(v string) Option { return With("lanes", Str(v)) }
+// VerificationLanesLanes sets lanes: The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's). Default: None.
+func VerificationLanesLanes(v string) Option { return With("lanes", Str(v)) }
 
-// VerifyLanesLanesNone sets lanes to None.
-func VerifyLanesLanesNone() Option { return With("lanes", None()) }
+// VerificationLanesLanesNone sets lanes to None.
+func VerificationLanesLanesNone() Option { return With("lanes", None()) }
 
-// VerifyLanesProfile sets profile: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.). Default: None.
-func VerifyLanesProfile(v string) Option { return With("profile", Str(v)) }
+// VerificationLanesProfile sets profile: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.). Default: None.
+func VerificationLanesProfile(v string) Option { return With("profile", Str(v)) }
 
-// VerifyLanesProfileNone sets profile to None.
-func VerifyLanesProfileNone() Option { return With("profile", None()) }
+// VerificationLanesProfileNone sets profile to None.
+func VerificationLanesProfileNone() Option { return With("profile", None()) }
 
-// VerifyLanesQuick sets quick: One lane per estimator family and per function module. Default: False.
-func VerifyLanesQuick(v bool) Option { return With("quick", Bool(v)) }
+// VerificationLanesQuick sets quick: One lane per estimator family and per function module. Default: False.
+func VerificationLanesQuick(v bool) Option { return With("quick", Bool(v)) }
 
-// VerifyLanesRepeats sets repeats: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine. Default: 1.
-func VerifyLanesRepeats(v int64) Option { return With("repeats", Int(v)) }
+// VerificationLanesRepeats sets repeats: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine. Default: 1.
+func VerificationLanesRepeats(v int64) Option { return With("repeats", Int(v)) }
 
-// VerifyLanesTamper sets tamper: Move each lane's first input word one unit in its last place: every lane must then differ from its reference. Default: False.
-func VerifyLanesTamper(v bool) Option { return With("tamper", Bool(v)) }
+// VerificationLanesTamper sets tamper: Move each lane's first input word one unit in its last place: every lane must then differ from its reference. Default: False.
+func VerificationLanesTamper(v bool) Option { return With("tamper", Bool(v)) }
 
-// VerifyLanesSmoke sets smoke: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified. Default: False.
-func VerifyLanesSmoke(v bool) Option { return With("smoke", Bool(v)) }
+// VerificationLanesSmoke sets smoke: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified. Default: False.
+func VerificationLanesSmoke(v bool) Option { return With("smoke", Bool(v)) }
 
-// VerifyLanesOut sets out: Write the evidence document there. Default: None.
-func VerifyLanesOut(v string) Option { return With("out", Str(v)) }
+// VerificationLanesOut sets out: Write the evidence document there. Default: None.
+func VerificationLanesOut(v string) Option { return With("out", Str(v)) }
 
-// VerifyLanesOutNone sets out to None.
-func VerifyLanesOutNone() Option { return With("out", None()) }
+// VerificationLanesOutNone sets out to None.
+func VerificationLanesOutNone() Option { return With("out", None()) }
 
-// VerifyLanesAsJson sets as_json: Print the evidence document instead of the human report. Default: False.
-func VerifyLanesAsJson(v bool) Option { return With("as_json", Bool(v)) }
+// VerificationLanesAsJson sets as_json: Print the evidence document instead of the human report. Default: False.
+func VerificationLanesAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-// VerifyLanesUnits sets units: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both. Default: None.
-func VerifyLanesUnits(v string) Option { return With("units", Str(v)) }
+// VerificationLanesUnits sets units: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both. Default: None.
+func VerificationLanesUnits(v string) Option { return With("units", Str(v)) }
 
-// VerifyLanesUnitsNone sets units to None.
-func VerifyLanesUnitsNone() Option { return With("units", None()) }
+// VerificationLanesUnitsNone sets units to None.
+func VerificationLanesUnitsNone() Option { return With("units", None()) }
 
-var fnVerifyTamperTest = &function{path: "verify_tamper_test"}
+var fnVerificationTamperTest = &function{path: "verification.tamper_test"}
 
-// VerifyTamperTest is verify_tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-// Its options: VerifyTamperTestLanes, VerifyTamperTestAsJson.
+// VerificationTamperTest is verification.tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+// Its options: VerificationTamperTestLanes, VerificationTamperTestAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyTamperTest(opts ...Option) (Outputs, error) {
-	return fnVerifyTamperTest.call(nil, opts)
+func VerificationTamperTest(opts ...Option) (Outputs, error) {
+	return fnVerificationTamperTest.call(nil, opts)
 }
 
-// VerifyTamperTestLanes sets lanes: The lanes to test, comma-separated. Default: the first lane. Default: None.
-func VerifyTamperTestLanes(v string) Option { return With("lanes", Str(v)) }
+// VerificationTamperTestLanes sets lanes: The lanes to test, comma-separated. Default: the first lane. Default: None.
+func VerificationTamperTestLanes(v string) Option { return With("lanes", Str(v)) }
 
-// VerifyTamperTestLanesNone sets lanes to None.
-func VerifyTamperTestLanesNone() Option { return With("lanes", None()) }
+// VerificationTamperTestLanesNone sets lanes to None.
+func VerificationTamperTestLanesNone() Option { return With("lanes", None()) }
 
-// VerifyTamperTestAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyTamperTestAsJson(v bool) Option { return With("as_json", Bool(v)) }
+// VerificationTamperTestAsJson sets as_json: Print the report as JSON. Default: False.
+func VerificationTamperTestAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-var fnVerifyCrossCheck = &function{path: "verify_cross_check"}
+var fnVerificationCrossCheck = &function{path: "verification.cross_check"}
 
-// VerifyCrossCheck is verify_cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-// Its options: VerifyCrossCheckScope, VerifyCrossCheckLanes, VerifyCrossCheckLibrary, VerifyCrossCheckAsJson.
+// VerificationCrossCheck is verification.cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+// Its options: VerificationCrossCheckScope, VerificationCrossCheckLanes, VerificationCrossCheckLibrary, VerificationCrossCheckAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyCrossCheck(opts ...Option) (Outputs, error) {
-	return fnVerifyCrossCheck.call(nil, opts)
+func VerificationCrossCheck(opts ...Option) (Outputs, error) {
+	return fnVerificationCrossCheck.call(nil, opts)
 }
 
-// VerifyCrossCheckScope sets scope: quick, default or all. Default: 'default'.
-func VerifyCrossCheckScope(v string) Option { return With("scope", Str(v)) }
+// VerificationCrossCheckScope sets scope: quick, default or all. Default: 'default'.
+func VerificationCrossCheckScope(v string) Option { return With("scope", Str(v)) }
 
-// VerifyCrossCheckLanes sets lanes: The lanes to compare, comma-separated (instead of the scope). Default: None.
-func VerifyCrossCheckLanes(v string) Option { return With("lanes", Str(v)) }
+// VerificationCrossCheckLanes sets lanes: The lanes to compare, comma-separated (instead of the scope). Default: None.
+func VerificationCrossCheckLanes(v string) Option { return With("lanes", Str(v)) }
 
-// VerifyCrossCheckLanesNone sets lanes to None.
-func VerifyCrossCheckLanesNone() Option { return With("lanes", None()) }
+// VerificationCrossCheckLanesNone sets lanes to None.
+func VerificationCrossCheckLanesNone() Option { return With("lanes", None()) }
 
-// VerifyCrossCheckLibrary sets library: The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR). Default: None.
-func VerifyCrossCheckLibrary(v string) Option { return With("library", Str(v)) }
+// VerificationCrossCheckLibrary sets library: The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR). Default: None.
+func VerificationCrossCheckLibrary(v string) Option { return With("library", Str(v)) }
 
-// VerifyCrossCheckLibraryNone sets library to None.
-func VerifyCrossCheckLibraryNone() Option { return With("library", None()) }
+// VerificationCrossCheckLibraryNone sets library to None.
+func VerificationCrossCheckLibraryNone() Option { return With("library", None()) }
 
-// VerifyCrossCheckAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyCrossCheckAsJson(v bool) Option { return With("as_json", Bool(v)) }
+// VerificationCrossCheckAsJson sets as_json: Print the report as JSON. Default: False.
+func VerificationCrossCheckAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-var fnVerifyCompare = &function{path: "verify_compare"}
+var fnVerificationCompare = &function{path: "verification.compare"}
 
-// VerifyCompare is verify_compare: Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-// Its options: VerifyCompareA, VerifyCompareB, VerifyCompareCommitmentA, VerifyCompareCommitmentB, VerifyCompareChallengeCommitmentA, VerifyCompareChallengeCommitmentB, VerifyCompareAsJson.
+// VerificationCompare is verification.compare: Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+// Its options: VerificationCompareA, VerificationCompareB, VerificationCompareCommitmentA, VerificationCompareCommitmentB, VerificationCompareChallengeCommitmentA, VerificationCompareChallengeCommitmentB, VerificationCompareAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyCompare(opts ...Option) (Outputs, error) {
-	return fnVerifyCompare.call(nil, opts)
+func VerificationCompare(opts ...Option) (Outputs, error) {
+	return fnVerificationCompare.call(nil, opts)
 }
 
-// VerifyCompareA sets a: The first evidence document. Required.
-func VerifyCompareA(v string) Option { return With("a", Str(v)) }
+// VerificationCompareA sets a: The first evidence document. Required.
+func VerificationCompareA(v string) Option { return With("a", Str(v)) }
 
-// VerifyCompareB sets b: The second evidence document. Required.
-func VerifyCompareB(v string) Option { return With("b", Str(v)) }
+// VerificationCompareB sets b: The second evidence document. Required.
+func VerificationCompareB(v string) Option { return With("b", Str(v)) }
 
-// VerifyCompareCommitmentA sets commitment_a: The commitment published for the first document before the exchange. Default: None.
-func VerifyCompareCommitmentA(v string) Option { return With("commitment_a", Str(v)) }
+// VerificationCompareCommitmentA sets commitment_a: The commitment published for the first document before the exchange. Default: None.
+func VerificationCompareCommitmentA(v string) Option { return With("commitment_a", Str(v)) }
 
-// VerifyCompareCommitmentANone sets commitment_a to None.
-func VerifyCompareCommitmentANone() Option { return With("commitment_a", None()) }
+// VerificationCompareCommitmentANone sets commitment_a to None.
+func VerificationCompareCommitmentANone() Option { return With("commitment_a", None()) }
 
-// VerifyCompareCommitmentB sets commitment_b: The same, for the second document. Default: None.
-func VerifyCompareCommitmentB(v string) Option { return With("commitment_b", Str(v)) }
+// VerificationCompareCommitmentB sets commitment_b: The same, for the second document. Default: None.
+func VerificationCompareCommitmentB(v string) Option { return With("commitment_b", Str(v)) }
 
-// VerifyCompareCommitmentBNone sets commitment_b to None.
-func VerifyCompareCommitmentBNone() Option { return With("commitment_b", None()) }
+// VerificationCompareCommitmentBNone sets commitment_b to None.
+func VerificationCompareCommitmentBNone() Option { return With("commitment_b", None()) }
 
-// VerifyCompareChallengeCommitmentA sets challenge_commitment_a: The second line the first party published, over its challenge response. Default: None.
-func VerifyCompareChallengeCommitmentA(v string) Option {
+// VerificationCompareChallengeCommitmentA sets challenge_commitment_a: The second line the first party published, over its challenge response. Default: None.
+func VerificationCompareChallengeCommitmentA(v string) Option {
 	return With("challenge_commitment_a", Str(v))
 }
 
-// VerifyCompareChallengeCommitmentANone sets challenge_commitment_a to None.
-func VerifyCompareChallengeCommitmentANone() Option {
+// VerificationCompareChallengeCommitmentANone sets challenge_commitment_a to None.
+func VerificationCompareChallengeCommitmentANone() Option {
 	return With("challenge_commitment_a", None())
 }
 
-// VerifyCompareChallengeCommitmentB sets challenge_commitment_b: The same, for the second party. Default: None.
-func VerifyCompareChallengeCommitmentB(v string) Option {
+// VerificationCompareChallengeCommitmentB sets challenge_commitment_b: The same, for the second party. Default: None.
+func VerificationCompareChallengeCommitmentB(v string) Option {
 	return With("challenge_commitment_b", Str(v))
 }
 
-// VerifyCompareChallengeCommitmentBNone sets challenge_commitment_b to None.
-func VerifyCompareChallengeCommitmentBNone() Option {
+// VerificationCompareChallengeCommitmentBNone sets challenge_commitment_b to None.
+func VerificationCompareChallengeCommitmentBNone() Option {
 	return With("challenge_commitment_b", None())
 }
 
-// VerifyCompareAsJson sets as_json: Print the comparison as JSON. Default: False.
-func VerifyCompareAsJson(v bool) Option { return With("as_json", Bool(v)) }
+// VerificationCompareAsJson sets as_json: Print the comparison as JSON. Default: False.
+func VerificationCompareAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-var fnVerifyCommitment = &function{path: "verify_commitment"}
+var fnVerificationCommitment = &function{path: "verification.commitment"}
 
-// VerifyCommitment is verify_commitment: Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-// Its options: VerifyCommitmentDoc.
+// VerificationCommitment is verification.commitment: Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+// Its options: VerificationCommitmentDoc.
 // It returns the function's outputs by name: value (data).
-func VerifyCommitment(opts ...Option) (Outputs, error) {
-	return fnVerifyCommitment.call(nil, opts)
+func VerificationCommitment(opts ...Option) (Outputs, error) {
+	return fnVerificationCommitment.call(nil, opts)
 }
 
-// VerifyCommitmentDoc sets doc: Your evidence document (verify_lanes' out). Required.
-func VerifyCommitmentDoc(v string) Option { return With("doc", Str(v)) }
+// VerificationCommitmentDoc sets doc: Your evidence document (verification.lanes' out). Required.
+func VerificationCommitmentDoc(v string) Option { return With("doc", Str(v)) }
 
-var fnVerifyChallenge = &function{path: "verify_challenge"}
+var fnVerificationChallenge = &function{path: "verification.challenge"}
 
-// VerifyChallenge is verify_challenge: Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-// Its options: VerifyChallengeDoc, VerifyChallengeChallengeFromA, VerifyChallengeChallengeFromB.
+// VerificationChallenge is verification.challenge: Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+// Its options: VerificationChallengeDoc, VerificationChallengeChallengeFromA, VerificationChallengeChallengeFromB.
 // It returns the function's outputs by name: value (data).
-func VerifyChallenge(opts ...Option) (Outputs, error) {
-	return fnVerifyChallenge.call(nil, opts)
+func VerificationChallenge(opts ...Option) (Outputs, error) {
+	return fnVerificationChallenge.call(nil, opts)
 }
 
-// VerifyChallengeDoc sets doc: Your evidence document, committed. Required.
-func VerifyChallengeDoc(v string) Option { return With("doc", Str(v)) }
+// VerificationChallengeDoc sets doc: Your evidence document, committed. Required.
+func VerificationChallengeDoc(v string) Option { return With("doc", Str(v)) }
 
-// VerifyChallengeChallengeFromA sets challenge_from_a: One of the two published commitments. Required.
-func VerifyChallengeChallengeFromA(v string) Option { return With("challenge_from_a", Str(v)) }
-
-// VerifyChallengeChallengeFromB sets challenge_from_b: The other published commitment. Required.
-func VerifyChallengeChallengeFromB(v string) Option { return With("challenge_from_b", Str(v)) }
-
-var fnVerifyReport = &function{path: "verify_report"}
-
-// VerifyReport is verify_report: The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-// Its options: VerifyReportAsJson.
-// It returns the function's outputs by name: value (data).
-func VerifyReport(opts ...Option) (Outputs, error) {
-	return fnVerifyReport.call(nil, opts)
+// VerificationChallengeChallengeFromA sets challenge_from_a: One of the two published commitments. Required.
+func VerificationChallengeChallengeFromA(v string) Option {
+	return With("challenge_from_a", Str(v))
 }
 
-// VerifyReportAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyReportAsJson(v bool) Option { return With("as_json", Bool(v)) }
-
-var fnVerifyEnv = &function{path: "verify_env"}
-
-// VerifyEnv is verify_env: What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-// Its options: VerifyEnvAsJson.
-// It returns the function's outputs by name: value (data).
-func VerifyEnv(opts ...Option) (Outputs, error) {
-	return fnVerifyEnv.call(nil, opts)
+// VerificationChallengeChallengeFromB sets challenge_from_b: The other published commitment. Required.
+func VerificationChallengeChallengeFromB(v string) Option {
+	return With("challenge_from_b", Str(v))
 }
 
-// VerifyEnvAsJson sets as_json: Print the block as JSON. Default: False.
-func VerifyEnvAsJson(v bool) Option { return With("as_json", Bool(v)) }
+var fnVerificationReport = &function{path: "verification.report"}
 
-var fnVerifyCheckFixture = &function{path: "verify_check_fixture"}
-
-// VerifyCheckFixture is verify_check_fixture: Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-// Its options: VerifyCheckFixtureExpect, VerifyCheckFixtureAsJson.
+// VerificationReport is verification.report: The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+// Its options: VerificationReportAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyCheckFixture(opts ...Option) (Outputs, error) {
-	return fnVerifyCheckFixture.call(nil, opts)
+func VerificationReport(opts ...Option) (Outputs, error) {
+	return fnVerificationReport.call(nil, opts)
 }
 
-// VerifyCheckFixtureExpect sets expect: Another installation's check-fixture answer to compare with. Default: None.
-func VerifyCheckFixtureExpect(v string) Option { return With("expect", Str(v)) }
+// VerificationReportAsJson sets as_json: Print the report as JSON. Default: False.
+func VerificationReportAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-// VerifyCheckFixtureExpectNone sets expect to None.
-func VerifyCheckFixtureExpectNone() Option { return With("expect", None()) }
+var fnVerificationEnv = &function{path: "verification.env"}
 
-// VerifyCheckFixtureAsJson sets as_json: Print the hashes as JSON. Default: False.
-func VerifyCheckFixtureAsJson(v bool) Option { return With("as_json", Bool(v)) }
-
-var fnVerifyInstallReference = &function{path: "verify_install_reference"}
-
-// VerifyInstallReference is verify_install_reference: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-// Its options: VerifyInstallReferenceProduced, VerifyInstallReferenceConfirmed, VerifyInstallReferenceOut.
+// VerificationEnv is verification.env: What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+// Its options: VerificationEnvAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyInstallReference(opts ...Option) (Outputs, error) {
-	return fnVerifyInstallReference.call(nil, opts)
+func VerificationEnv(opts ...Option) (Outputs, error) {
+	return fnVerificationEnv.call(nil, opts)
 }
 
-// VerifyInstallReferenceProduced sets produced: The CPU column's evidence document. Required.
-func VerifyInstallReferenceProduced(v string) Option { return With("produced", Str(v)) }
+// VerificationEnvAsJson sets as_json: Print the block as JSON. Default: False.
+func VerificationEnvAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-// VerifyInstallReferenceConfirmed sets confirmed: The confirming column's evidence document. Required.
-func VerifyInstallReferenceConfirmed(v string) Option { return With("confirmed", Str(v)) }
+var fnVerificationCheckFixture = &function{path: "verification.check_fixture"}
 
-// VerifyInstallReferenceOut sets out: Where the record file is written. Required.
-func VerifyInstallReferenceOut(v string) Option { return With("out", Str(v)) }
-
-var fnVerifyIdentity = &function{path: "verify_identity"}
-
-// VerifyIdentity is verify_identity: Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-// Its options: VerifyIdentityLanes, VerifyIdentityKeep, VerifyIdentityRepeats, VerifyIdentityCheck, VerifyIdentityAsJson.
+// VerificationCheckFixture is verification.check_fixture: Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+// Its options: VerificationCheckFixtureExpect, VerificationCheckFixtureAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyIdentity(opts ...Option) (Outputs, error) {
-	return fnVerifyIdentity.call(nil, opts)
+func VerificationCheckFixture(opts ...Option) (Outputs, error) {
+	return fnVerificationCheckFixture.call(nil, opts)
 }
 
-// VerifyIdentityLanes sets lanes: The lanes to run, comma-separated. Default: every lane. Default: None.
-func VerifyIdentityLanes(v string) Option { return With("lanes", Str(v)) }
+// VerificationCheckFixtureExpect sets expect: Another installation's check-fixture answer to compare with. Default: None.
+func VerificationCheckFixtureExpect(v string) Option { return With("expect", Str(v)) }
 
-// VerifyIdentityLanesNone sets lanes to None.
-func VerifyIdentityLanesNone() Option { return With("lanes", None()) }
+// VerificationCheckFixtureExpectNone sets expect to None.
+func VerificationCheckFixtureExpectNone() Option { return With("expect", None()) }
 
-// VerifyIdentityKeep sets keep: Write the local column (the evidence document) there. Default: None.
-func VerifyIdentityKeep(v string) Option { return With("keep", Str(v)) }
+// VerificationCheckFixtureAsJson sets as_json: Print the hashes as JSON. Default: False.
+func VerificationCheckFixtureAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-// VerifyIdentityKeepNone sets keep to None.
-func VerifyIdentityKeepNone() Option { return With("keep", None()) }
+var fnVerificationInstallReference = &function{path: "verification.install_reference"}
 
-// VerifyIdentityRepeats sets repeats: Runs per lane, 1 to 8. Default: 1.
-func VerifyIdentityRepeats(v int64) Option { return With("repeats", Int(v)) }
-
-// VerifyIdentityCheck sets check: Resolve the verify table and its references and run nothing. Default: False.
-func VerifyIdentityCheck(v bool) Option { return With("check", Bool(v)) }
-
-// VerifyIdentityAsJson sets as_json: Print the verdict as JSON. Default: False.
-func VerifyIdentityAsJson(v bool) Option { return With("as_json", Bool(v)) }
-
-var fnVerifyGeneration = &function{path: "verify_generation"}
-
-// VerifyGeneration is verify_generation: Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-// Its options: VerifyGenerationDevice, VerifyGenerationOut, VerifyGenerationExpect.
+// VerificationInstallReference is verification.install_reference: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+// Its options: VerificationInstallReferenceProduced, VerificationInstallReferenceConfirmed, VerificationInstallReferenceOut.
 // It returns the function's outputs by name: value (data).
-func VerifyGeneration(opts ...Option) (Outputs, error) {
-	return fnVerifyGeneration.call(nil, opts)
+func VerificationInstallReference(opts ...Option) (Outputs, error) {
+	return fnVerificationInstallReference.call(nil, opts)
 }
 
-// VerifyGenerationDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
-func VerifyGenerationDevice(v string) Option { return With("device", Str(v)) }
+// VerificationInstallReferenceProduced sets produced: The CPU column's evidence document. Required.
+func VerificationInstallReferenceProduced(v string) Option { return With("produced", Str(v)) }
 
-// VerifyGenerationDeviceNone sets device to None.
-func VerifyGenerationDeviceNone() Option { return With("device", None()) }
+// VerificationInstallReferenceConfirmed sets confirmed: The confirming column's evidence document. Required.
+func VerificationInstallReferenceConfirmed(v string) Option { return With("confirmed", Str(v)) }
 
-// VerifyGenerationOut sets out: Where the capture is written. Required.
-func VerifyGenerationOut(v string) Option { return With("out", Str(v)) }
+// VerificationInstallReferenceOut sets out: Where the record file is written. Required.
+func VerificationInstallReferenceOut(v string) Option { return With("out", Str(v)) }
 
-// VerifyGenerationExpect sets expect: Another capture to compare byte for byte. Default: None.
-func VerifyGenerationExpect(v string) Option { return With("expect", Str(v)) }
+var fnVerificationIdentity = &function{path: "verification.identity"}
 
-// VerifyGenerationExpectNone sets expect to None.
-func VerifyGenerationExpectNone() Option { return With("expect", None()) }
-
-var fnVerifyCausalLm = &function{path: "verify_causal_lm"}
-
-// VerifyCausalLm is verify_causal_lm: Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-// Its options: VerifyCausalLmDevice, VerifyCausalLmFormats, VerifyCausalLmOutput, VerifyCausalLmCompareLeft, VerifyCausalLmCompareRight.
+// VerificationIdentity is verification.identity: Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+// Its options: VerificationIdentityLanes, VerificationIdentityKeep, VerificationIdentityRepeats, VerificationIdentityCheck, VerificationIdentityAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyCausalLm(opts ...Option) (Outputs, error) {
-	return fnVerifyCausalLm.call(nil, opts)
+func VerificationIdentity(opts ...Option) (Outputs, error) {
+	return fnVerificationIdentity.call(nil, opts)
 }
 
-// VerifyCausalLmDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
-func VerifyCausalLmDevice(v string) Option { return With("device", Str(v)) }
+// VerificationIdentityLanes sets lanes: The lanes to run, comma-separated. Default: every lane. Default: None.
+func VerificationIdentityLanes(v string) Option { return With("lanes", Str(v)) }
 
-// VerifyCausalLmDeviceNone sets device to None.
-func VerifyCausalLmDeviceNone() Option { return With("device", None()) }
+// VerificationIdentityLanesNone sets lanes to None.
+func VerificationIdentityLanesNone() Option { return With("lanes", None()) }
 
-// VerifyCausalLmFormats sets formats: float32, bfloat16 and int8, comma-separated (None: all three). Default: None.
-func VerifyCausalLmFormats(v string) Option { return With("formats", Str(v)) }
+// VerificationIdentityKeep sets keep: Write the local column (the evidence document) there. Default: None.
+func VerificationIdentityKeep(v string) Option { return With("keep", Str(v)) }
 
-// VerifyCausalLmFormatsNone sets formats to None.
-func VerifyCausalLmFormatsNone() Option { return With("formats", None()) }
+// VerificationIdentityKeepNone sets keep to None.
+func VerificationIdentityKeepNone() Option { return With("keep", None()) }
 
-// VerifyCausalLmOutput sets output: Where a fresh capture is written (it must not exist). Default: None.
-func VerifyCausalLmOutput(v string) Option { return With("output", Str(v)) }
+// VerificationIdentityRepeats sets repeats: Runs per lane, 1 to 8. Default: 1.
+func VerificationIdentityRepeats(v int64) Option { return With("repeats", Int(v)) }
 
-// VerifyCausalLmOutputNone sets output to None.
-func VerifyCausalLmOutputNone() Option { return With("output", None()) }
+// VerificationIdentityCheck sets check: Resolve the verify table and its references and run nothing. Default: False.
+func VerificationIdentityCheck(v bool) Option { return With("check", Bool(v)) }
 
-// VerifyCausalLmCompareLeft sets compare_left: With compare_right: compare two captures instead of capturing. Default: None.
-func VerifyCausalLmCompareLeft(v string) Option { return With("compare_left", Str(v)) }
+// VerificationIdentityAsJson sets as_json: Print the verdict as JSON. Default: False.
+func VerificationIdentityAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-// VerifyCausalLmCompareLeftNone sets compare_left to None.
-func VerifyCausalLmCompareLeftNone() Option { return With("compare_left", None()) }
+var fnVerificationGeneration = &function{path: "verification.generation"}
 
-// VerifyCausalLmCompareRight sets compare_right: The second capture. Default: None.
-func VerifyCausalLmCompareRight(v string) Option { return With("compare_right", Str(v)) }
-
-// VerifyCausalLmCompareRightNone sets compare_right to None.
-func VerifyCausalLmCompareRightNone() Option { return With("compare_right", None()) }
-
-var fnVerifyGraph = &function{path: "verify_graph"}
-
-// VerifyGraph is verify_graph: Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-// Its options: VerifyGraphVendor, VerifyGraphExpect, VerifyGraphOut, VerifyGraphAsJson.
+// VerificationGeneration is verification.generation: Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+// Its options: VerificationGenerationDevice, VerificationGenerationOut, VerificationGenerationExpect.
 // It returns the function's outputs by name: value (data).
-func VerifyGraph(opts ...Option) (Outputs, error) {
-	return fnVerifyGraph.call(nil, opts)
+func VerificationGeneration(opts ...Option) (Outputs, error) {
+	return fnVerificationGeneration.call(nil, opts)
 }
 
-// VerifyGraphVendor sets vendor: This library's vendor (checked); None: this library's. Default: None.
-func VerifyGraphVendor(v string) Option { return With("vendor", Str(v)) }
+// VerificationGenerationDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
+func VerificationGenerationDevice(v string) Option { return With("device", Str(v)) }
 
-// VerifyGraphVendorNone sets vendor to None.
-func VerifyGraphVendorNone() Option { return With("vendor", None()) }
+// VerificationGenerationDeviceNone sets device to None.
+func VerificationGenerationDeviceNone() Option { return With("device", None()) }
 
-// VerifyGraphExpect sets expect: Another vendor's report to compare every output with. Default: None.
-func VerifyGraphExpect(v string) Option { return With("expect", Str(v)) }
+// VerificationGenerationOut sets out: Where the capture is written. Required.
+func VerificationGenerationOut(v string) Option { return With("out", Str(v)) }
 
-// VerifyGraphExpectNone sets expect to None.
-func VerifyGraphExpectNone() Option { return With("expect", None()) }
+// VerificationGenerationExpect sets expect: Another capture to compare byte for byte. Default: None.
+func VerificationGenerationExpect(v string) Option { return With("expect", Str(v)) }
 
-// VerifyGraphOut sets out: Write the complete report there. Default: None.
-func VerifyGraphOut(v string) Option { return With("out", Str(v)) }
+// VerificationGenerationExpectNone sets expect to None.
+func VerificationGenerationExpectNone() Option { return With("expect", None()) }
 
-// VerifyGraphOutNone sets out to None.
-func VerifyGraphOutNone() Option { return With("out", None()) }
+var fnVerificationCausalLm = &function{path: "verification.causal_lm"}
 
-// VerifyGraphAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyGraphAsJson(v bool) Option { return With("as_json", Bool(v)) }
-
-var fnVerifyDistributedProgram = &function{path: "verify_distributed_program"}
-
-// VerifyDistributedProgram is verify_distributed_program: Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-// Its options: VerifyDistributedProgramCompare, VerifyDistributedProgramOutput.
+// VerificationCausalLm is verification.causal_lm: Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+// Its options: VerificationCausalLmDevice, VerificationCausalLmFormats, VerificationCausalLmOutput, VerificationCausalLmCompareLeft, VerificationCausalLmCompareRight.
 // It returns the function's outputs by name: value (data).
-func VerifyDistributedProgram(opts ...Option) (Outputs, error) {
-	return fnVerifyDistributedProgram.call(nil, opts)
+func VerificationCausalLm(opts ...Option) (Outputs, error) {
+	return fnVerificationCausalLm.call(nil, opts)
 }
 
-// VerifyDistributedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
-func VerifyDistributedProgramCompare(v string) Option { return With("compare", Str(v)) }
+// VerificationCausalLmDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
+func VerificationCausalLmDevice(v string) Option { return With("device", Str(v)) }
 
-// VerifyDistributedProgramCompareNone sets compare to None.
-func VerifyDistributedProgramCompareNone() Option { return With("compare", None()) }
+// VerificationCausalLmDeviceNone sets device to None.
+func VerificationCausalLmDeviceNone() Option { return With("device", None()) }
 
-// VerifyDistributedProgramOutput sets output: Where the complete report is written (required). Default: None.
-func VerifyDistributedProgramOutput(v string) Option { return With("output", Str(v)) }
+// VerificationCausalLmFormats sets formats: float32, bfloat16 and int8, comma-separated (None: all three). Default: None.
+func VerificationCausalLmFormats(v string) Option { return With("formats", Str(v)) }
 
-// VerifyDistributedProgramOutputNone sets output to None.
-func VerifyDistributedProgramOutputNone() Option { return With("output", None()) }
+// VerificationCausalLmFormatsNone sets formats to None.
+func VerificationCausalLmFormatsNone() Option { return With("formats", None()) }
 
-var fnVerifyPartitionedProgram = &function{path: "verify_partitioned_program"}
+// VerificationCausalLmOutput sets output: Where a fresh capture is written (it must not exist). Default: None.
+func VerificationCausalLmOutput(v string) Option { return With("output", Str(v)) }
 
-// VerifyPartitionedProgram is verify_partitioned_program: Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-// Its options: VerifyPartitionedProgramCompare, VerifyPartitionedProgramOutput.
+// VerificationCausalLmOutputNone sets output to None.
+func VerificationCausalLmOutputNone() Option { return With("output", None()) }
+
+// VerificationCausalLmCompareLeft sets compare_left: With compare_right: compare two captures instead of capturing. Default: None.
+func VerificationCausalLmCompareLeft(v string) Option { return With("compare_left", Str(v)) }
+
+// VerificationCausalLmCompareLeftNone sets compare_left to None.
+func VerificationCausalLmCompareLeftNone() Option { return With("compare_left", None()) }
+
+// VerificationCausalLmCompareRight sets compare_right: The second capture. Default: None.
+func VerificationCausalLmCompareRight(v string) Option { return With("compare_right", Str(v)) }
+
+// VerificationCausalLmCompareRightNone sets compare_right to None.
+func VerificationCausalLmCompareRightNone() Option { return With("compare_right", None()) }
+
+var fnVerificationGraph = &function{path: "verification.graph"}
+
+// VerificationGraph is verification.graph: Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+// Its options: VerificationGraphVendor, VerificationGraphExpect, VerificationGraphOut, VerificationGraphAsJson.
 // It returns the function's outputs by name: value (data).
-func VerifyPartitionedProgram(opts ...Option) (Outputs, error) {
-	return fnVerifyPartitionedProgram.call(nil, opts)
+func VerificationGraph(opts ...Option) (Outputs, error) {
+	return fnVerificationGraph.call(nil, opts)
 }
 
-// VerifyPartitionedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
-func VerifyPartitionedProgramCompare(v string) Option { return With("compare", Str(v)) }
+// VerificationGraphVendor sets vendor: This library's vendor (checked); None: this library's. Default: None.
+func VerificationGraphVendor(v string) Option { return With("vendor", Str(v)) }
 
-// VerifyPartitionedProgramCompareNone sets compare to None.
-func VerifyPartitionedProgramCompareNone() Option { return With("compare", None()) }
+// VerificationGraphVendorNone sets vendor to None.
+func VerificationGraphVendorNone() Option { return With("vendor", None()) }
 
-// VerifyPartitionedProgramOutput sets output: Where the complete report is written (required). Default: None.
-func VerifyPartitionedProgramOutput(v string) Option { return With("output", Str(v)) }
+// VerificationGraphExpect sets expect: Another vendor's report to compare every output with. Default: None.
+func VerificationGraphExpect(v string) Option { return With("expect", Str(v)) }
 
-// VerifyPartitionedProgramOutputNone sets output to None.
-func VerifyPartitionedProgramOutputNone() Option { return With("output", None()) }
+// VerificationGraphExpectNone sets expect to None.
+func VerificationGraphExpectNone() Option { return With("expect", None()) }
 
-var fnConformanceExport = &function{path: "conformance_export"}
+// VerificationGraphOut sets out: Write the complete report there. Default: None.
+func VerificationGraphOut(v string) Option { return With("out", Str(v)) }
 
-// ConformanceExport is conformance_export: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-// Its options: ConformanceExportOut, ConformanceExportFromCard, ConformanceExportForce.
+// VerificationGraphOutNone sets out to None.
+func VerificationGraphOutNone() Option { return With("out", None()) }
+
+// VerificationGraphAsJson sets as_json: Print the report as JSON. Default: False.
+func VerificationGraphAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+var fnVerificationDistributedProgram = &function{path: "verification.distributed_program"}
+
+// VerificationDistributedProgram is verification.distributed_program: Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+// Its options: VerificationDistributedProgramCompare, VerificationDistributedProgramOutput.
 // It returns the function's outputs by name: value (data).
-func ConformanceExport(opts ...Option) (Outputs, error) {
-	return fnConformanceExport.call(nil, opts)
+func VerificationDistributedProgram(opts ...Option) (Outputs, error) {
+	return fnVerificationDistributedProgram.call(nil, opts)
 }
 
-// ConformanceExportOut sets out: The bundle directory to create. Required.
-func ConformanceExportOut(v string) Option { return With("out", Str(v)) }
+// VerificationDistributedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
+func VerificationDistributedProgramCompare(v string) Option { return With("compare", Str(v)) }
 
-// ConformanceExportFromCard sets from_card: Assemble from this evidence document instead of running the lanes. Default: None.
-func ConformanceExportFromCard(v string) Option { return With("from_card", Str(v)) }
+// VerificationDistributedProgramCompareNone sets compare to None.
+func VerificationDistributedProgramCompareNone() Option { return With("compare", None()) }
 
-// ConformanceExportFromCardNone sets from_card to None.
-func ConformanceExportFromCardNone() Option { return With("from_card", None()) }
+// VerificationDistributedProgramOutput sets output: Where the complete report is written (required). Default: None.
+func VerificationDistributedProgramOutput(v string) Option { return With("output", Str(v)) }
 
-// ConformanceExportForce sets force: Write into a non-empty directory. Default: False.
-func ConformanceExportForce(v bool) Option { return With("force", Bool(v)) }
+// VerificationDistributedProgramOutputNone sets output to None.
+func VerificationDistributedProgramOutputNone() Option { return With("output", None()) }
 
-var fnConformanceValidate = &function{path: "conformance_validate"}
+var fnVerificationPartitionedProgram = &function{path: "verification.partitioned_program"}
 
-// ConformanceValidate is conformance_validate: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-// Its options: ConformanceValidateBundle, ConformanceValidateReport.
+// VerificationPartitionedProgram is verification.partitioned_program: Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+// Its options: VerificationPartitionedProgramCompare, VerificationPartitionedProgramOutput.
 // It returns the function's outputs by name: value (data).
-func ConformanceValidate(opts ...Option) (Outputs, error) {
-	return fnConformanceValidate.call(nil, opts)
+func VerificationPartitionedProgram(opts ...Option) (Outputs, error) {
+	return fnVerificationPartitionedProgram.call(nil, opts)
 }
 
-// ConformanceValidateBundle sets bundle: The bundle directory. Required.
-func ConformanceValidateBundle(v string) Option { return With("bundle", Str(v)) }
+// VerificationPartitionedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
+func VerificationPartitionedProgramCompare(v string) Option { return With("compare", Str(v)) }
 
-// ConformanceValidateReport sets report: An external implementation's report to grade. Default: None.
-func ConformanceValidateReport(v string) Option { return With("report", Str(v)) }
+// VerificationPartitionedProgramCompareNone sets compare to None.
+func VerificationPartitionedProgramCompareNone() Option { return With("compare", None()) }
 
-// ConformanceValidateReportNone sets report to None.
-func ConformanceValidateReportNone() Option { return With("report", None()) }
+// VerificationPartitionedProgramOutput sets output: Where the complete report is written (required). Default: None.
+func VerificationPartitionedProgramOutput(v string) Option { return With("output", Str(v)) }
 
-var fnConformanceDiff = &function{path: "conformance_diff"}
+// VerificationPartitionedProgramOutputNone sets output to None.
+func VerificationPartitionedProgramOutputNone() Option { return With("output", None()) }
 
-// ConformanceDiff is conformance_diff: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-// Its options: ConformanceDiffBundle, ConformanceDiffReport, ConformanceDiffSelfCheck, ConformanceDiffAllLanes.
+var fnVerificationShowPaths = &function{path: "verification.show_paths"}
+
+// VerificationShowPaths is verification.show_paths: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+// Its options: VerificationShowPathsLanes, VerificationShowPathsOut, VerificationShowPathsFromDoc, VerificationShowPathsAsJson.
 // It returns the function's outputs by name: value (data).
-func ConformanceDiff(opts ...Option) (Outputs, error) {
-	return fnConformanceDiff.call(nil, opts)
+func VerificationShowPaths(opts ...Option) (Outputs, error) {
+	return fnVerificationShowPaths.call(nil, opts)
 }
 
-// ConformanceDiffBundle sets bundle: The bundle directory. Required.
-func ConformanceDiffBundle(v string) Option { return With("bundle", Str(v)) }
+// VerificationShowPathsLanes sets lanes: The lanes, comma-separated; None runs every lane. Default: None.
+func VerificationShowPathsLanes(v string) Option { return With("lanes", Str(v)) }
 
-// ConformanceDiffReport sets report: The implementation's report. Default: None.
-func ConformanceDiffReport(v string) Option { return With("report", Str(v)) }
+// VerificationShowPathsLanesNone sets lanes to None.
+func VerificationShowPathsLanesNone() Option { return With("lanes", None()) }
 
-// ConformanceDiffReportNone sets report to None.
-func ConformanceDiffReportNone() Option { return With("report", None()) }
+// VerificationShowPathsOut sets out: Where to write the evidence document with each lane's record. Default: None.
+func VerificationShowPathsOut(v string) Option { return With("out", Str(v)) }
 
-// ConformanceDiffSelfCheck sets self_check: Diff the bundle's run digests against its references (the corruption witness). Default: False.
-func ConformanceDiffSelfCheck(v bool) Option { return With("self_check", Bool(v)) }
+// VerificationShowPathsOutNone sets out to None.
+func VerificationShowPathsOutNone() Option { return With("out", None()) }
 
-// ConformanceDiffAllLanes sets all_lanes: List every divergent lane, not only the first. Default: False.
-func ConformanceDiffAllLanes(v bool) Option { return With("all_lanes", Bool(v)) }
+// VerificationShowPathsFromDoc sets from_doc: A saved evidence document whose records are printed instead of running the lanes. Default: None.
+func VerificationShowPathsFromDoc(v string) Option { return With("from_doc", Str(v)) }
 
-var fnVerifyShowPaths = &function{path: "verify_show_paths"}
+// VerificationShowPathsFromDocNone sets from_doc to None.
+func VerificationShowPathsFromDocNone() Option { return With("from_doc", None()) }
 
-// VerifyShowPaths is verify_show_paths: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-// Its options: VerifyShowPathsLanes, VerifyShowPathsOut, VerifyShowPathsFromDoc, VerifyShowPathsAsJson.
-// It returns the function's outputs by name: value (data).
-func VerifyShowPaths(opts ...Option) (Outputs, error) {
-	return fnVerifyShowPaths.call(nil, opts)
-}
-
-// VerifyShowPathsLanes sets lanes: The lanes, comma-separated; None runs every lane. Default: None.
-func VerifyShowPathsLanes(v string) Option { return With("lanes", Str(v)) }
-
-// VerifyShowPathsLanesNone sets lanes to None.
-func VerifyShowPathsLanesNone() Option { return With("lanes", None()) }
-
-// VerifyShowPathsOut sets out: Where to write the evidence document with each lane's record. Default: None.
-func VerifyShowPathsOut(v string) Option { return With("out", Str(v)) }
-
-// VerifyShowPathsOutNone sets out to None.
-func VerifyShowPathsOutNone() Option { return With("out", None()) }
-
-// VerifyShowPathsFromDoc sets from_doc: A saved evidence document whose records are printed instead of running the lanes. Default: None.
-func VerifyShowPathsFromDoc(v string) Option { return With("from_doc", Str(v)) }
-
-// VerifyShowPathsFromDocNone sets from_doc to None.
-func VerifyShowPathsFromDocNone() Option { return With("from_doc", None()) }
-
-// VerifyShowPathsAsJson sets as_json: Print the evidence document as JSON. Default: False.
-func VerifyShowPathsAsJson(v bool) Option { return With("as_json", Bool(v)) }
+// VerificationShowPathsAsJson sets as_json: Print the evidence document as JSON. Default: False.
+func VerificationShowPathsAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)
 

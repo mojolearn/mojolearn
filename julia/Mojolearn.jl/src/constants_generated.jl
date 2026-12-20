@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 674415047302512821
+const SCHEMA_HASH = 1066316515275757985
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -74,6 +74,13 @@ import ..Mojolearn
 end # module Causal
 export Causal
 
+"""The public module `Verification` of the Mojolearn core (Python's `mojolearn.verification`): its functions and constants."""
+module Verification
+import ..Mojolearn
+
+end # module Verification
+export Verification
+
 """The public module `Chem` of the Mojolearn core (Python's `mojolearn.chem`): its functions and constants."""
 module Chem
 import ..Mojolearn
@@ -110,6 +117,13 @@ const PROTOCOL_V2 = "mojolearn.cross-vendor.v2"
 
 end # module CrossVendor
 export CrossVendor
+
+"""The public module `Diagnostics` of the Mojolearn core (Python's `mojolearn.diagnostics`): its functions and constants."""
+module Diagnostics
+import ..Mojolearn
+
+end # module Diagnostics
+export Diagnostics
 
 """The public module `Ensemble` of the Mojolearn core (Python's `mojolearn.ensemble`): its functions and constants."""
 module Ensemble
