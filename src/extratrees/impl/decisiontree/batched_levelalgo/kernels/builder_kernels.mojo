@@ -100,6 +100,7 @@ from extratrees.checks.pcg_rng import (
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
+    identical_div,
     identical_exp,
     identical_mul64,
     identical_log,
@@ -110,7 +111,7 @@ from checks.numerics import (
 )
 # lane w524 (2026-12-20): the algo-L reservoir's double W on binary64 words, one body for the host twin and the kernel
 # (`algo_l_jump`, `algo_l_w_next`): the double unit on the host, NVIDIA and AMD, the integer binary64 on the Apple GPU
-from core.d64_words import D64, D64_ONE, dsub, ddiv, dmul, dlog, dlt, dfrom_int, dto_int, dfrom_f32
+from core.d64_words import D64, D64_ONE, D64_ZERO, dsub, ddiv, dmul, dlog, dlt, dge, dfrom_int, dto_int, dfrom_f32
 
 
 # ------------------------------------------- DEVIATION 2264 (2026-09-08) --
@@ -120,8 +121,8 @@ from core.d64_words import D64, D64_ONE, dsub, ddiv, dmul, dlog, dlt, dfrom_int,
 # carries ~5e-8 absolute error (`objectives.mojo` DEVIATION 113,
 # `binarization.mojo`) and cuML's types are
 # `double`/`float` through `std::` exactly. That made the HOST algo-L
-# sampler -- which IS the identical path on a device without float64
-# (`builder.mojo`'s `sample_features_*` dispatch) -- depend on which C
+# sampler -- then the identical path on a device without float64 (since
+# lane w524 the host twin of the kernel every GPU runs) -- depend on which C
 # library the host links: macOS and glibc differ in the last bit, and
 # `Int(log(u) / log(1 - W)) + 1` truncates. Now: `portable_log64` /
 # `portable_logf` / `portable_expf` from `checks/numerics.mojo` (Cephes
@@ -473,11 +474,13 @@ def algo_l_jump(lu: Float32, W: D64, n: Int) -> Int:
     integer binary64 on the Apple GPU, which has no float64): ONE body for `algo_l_sample_host` and
     `algo_l_sample_kernel` (lane w524, which removed the Apple refusal of this arm). The widening is exact, the
     subtraction and division IEEE, the log `dlog` (the portable log64 every column runs in identical), so every column
-    computes the same quotient. A quotient at or past n (or not a number: 1 - W rounded to 1, u = 0) jumps past the
-    end on every column: such a skip writes no column either way, and a hardware Int() of an infinite or NaN double
-    has no defined value (it was the one case where the columns could disagree)."""
+    computes the same quotient. Only 0 <= q < n is a column; every other quotient jumps past the end on every
+    column: q at or past n (+inf at u = 0), NaN, and -inf, which is what the rounding gives when W is so small that
+    1 - W rounds to 1 (log(1) = +0 and log(u) < 0: the exact skip is +inf, its sign lost to the zero). Such a skip
+    writes no column either way, and a hardware Int() of an infinite or NaN double has no defined value (it was the
+    one case where the columns could disagree; audit w524a: the -inf case reached dto_int before)."""
     var q = ddiv(dfrom_f32(lu), dlog(dsub(D64_ONE, W)))
-    if not dlt(q, dfrom_int(n)):
+    if not (dlt(q, dfrom_int(n)) and dge(q, D64_ZERO)):
         return n + 1
     return dto_int(q) + 1
 
@@ -507,7 +510,7 @@ def algo_l_sample_host(
         )  # `:280-281`
 
         var fp_uniform_val = gen.next_float()
-        var W = dfrom_f32(_expf32(_logf32(fp_uniform_val) / Float32(k)))
+        var W = dfrom_f32(_expf32(identical_div(_logf32(fp_uniform_val), Float32(k))))
 
         var col = 0
         while True:
@@ -526,7 +529,7 @@ def algo_l_sample_host(
                 )
                 colids[tid * k + int_uniform_val] = Int32(col)
                 fp_uniform_val = gen.next_float()
-                W = algo_l_w_next(W, _expf32(_logf32(fp_uniform_val) / Float32(k)))
+                W = algo_l_w_next(W, _expf32(identical_div(_logf32(fp_uniform_val), Float32(k))))
 
 
 
@@ -967,7 +970,7 @@ def algo_l_sample_kernel[
     )  # `:280-281`
 
     var fp_uniform_val = gen.next_float()
-    var W = dfrom_f32(_dev_expf32(_dev_logf32(fp_uniform_val) / Float32(k)))
+    var W = dfrom_f32(_dev_expf32(identical_div(_dev_logf32(fp_uniform_val), Float32(k))))
 
     var col = 0
     while True:
@@ -985,7 +988,7 @@ def algo_l_sample_kernel[
             colids[unsafe_offset = tid * k + int_uniform_val] = Int32(col)
             fp_uniform_val = gen.next_float()
             # pinned (dmul): `1 - W` follows across the loop (lane/pinned-mul-contract-free)
-            W = algo_l_w_next(W, _dev_expf32(_dev_logf32(fp_uniform_val) / Float32(k)))
+            W = algo_l_w_next(W, _dev_expf32(identical_div(_dev_logf32(fp_uniform_val), Float32(k))))
 
     report[unsafe_offset = 3 * tid + 0] = Int32(SAMPLE_ALGO_L)
     report[unsafe_offset = 3 * tid + 1] = Int32(0)
