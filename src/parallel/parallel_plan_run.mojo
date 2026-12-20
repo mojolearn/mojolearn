@@ -35,8 +35,8 @@ def plan_one_gpu_admits(devices: List[Int]) -> Bool:
     once per rank: each rank then opens its own context on that one GPU (core/driver_device_ctx.mojo) and the driver
     splits, moves and folds as on two GPUs. One rule for the three Metal doors (`plan_vendor_admit` here,
     parallel/parallel_classical_fn_entry.mojo, cross-validation in parallel/parallel_fn_entry.mojo). Before
-    2026-12-20 each tested `len != 1 or devices[0] != 0` alone, so the check's two-rank request was refused on Metal
-    at 52 lanes."""
+    2026-12-20 each took exactly (0,) and nothing else, so the check's two-rank request was refused on Metal at 52
+    lanes."""
     if len(devices) == 1:
         return devices[0] == 0
     if len(devices) < 1 or len(devices) != device_plan_logical():

@@ -17,7 +17,8 @@
 #      touched) is moved to the commit (checkout --force of the tool's own tree, untracked non-ignored files removed;
 #      ignored ones, the pixi environment and caches, kept) and refused unless HEAD is the commit with no tracked change;
 #      then `pixi install`.
-#   2. THE LIBRARIES, one target and mode at a time: metal identical, host identical, metal fast, each by
+#   2. THE LIBRARIES, one target and mode at a time: host identical, metal identical, metal fast (the host library
+#      first: a metal library loads it from its own directory for every device='cpu' request, the check's included), each by
 #      tools/ops/unit_store.py build into <out>/libs with ONE STORE ACROSS COMMITS ($APPLE_UNIT_STORE, default
 #      ~/mojolearn-evidence/unit-store-apple: the unit store's directory form, as the Linux box keeps its own): every
 #      front and unit whose store key the store holds is copied, only the rest compiled, and what compiled is put. Per
@@ -189,9 +190,15 @@ PY
 }
 
 # ---- 2. and 3. the libraries, and the Mac GPU check after metal identical
+# THE HOST LIBRARY FIRST (2026-12-20). A metal identical library serves every device='cpu' request by loading the CPU
+# library from its own directory (libmojolearn_core.dylib), and the verify has lanes that ask for it. Built second,
+# the host library was not there yet when the Mac GPU check ran: 19 lanes were refused with "device='cpu' runs in the
+# CPU library ..., which this metal identical library loads from its own directory". The order is BUILD_ORDER, one
+# heavy job at a time as before; the check still runs right after metal identical.
+BUILD_ORDER=("host identical" "metal identical" "metal fast")
 check_rc=0
 mkdir -p "$STORE"
-for tm in "metal identical" "host identical" "metal fast"; do
+for tm in "${BUILD_ORDER[@]}"; do
     t=${tm% *}; m=${tm#* }; lib=$(library_of "$t" "$m"); log="$out/build-$t-$m.log"
     step="the $t $m build"
     tree_at_commit
@@ -214,6 +221,8 @@ for tm in "metal identical" "host identical" "metal fast"; do
         echo "verify metal: not run here (APPLE_RELEASE_CHECK=0: the release's smoke-macos verifies the shipped bytes)" >> "$out/builds.txt"
         say "verify metal: not run here (APPLE_RELEASE_CHECK=0)"
     elif [ "$t $m" = "metal identical" ]; then
+        # the CPU library the metal library loads must be beside it before a lane asks for device='cpu'
+        [ -f "$LIBS/libmojolearn_core.dylib" ] || fail "the Mac GPU check needs libmojolearn_core.dylib beside the metal library in $LIBS (the host build comes first: BUILD_ORDER)" 1
         O=$out/pre-gate/metal
         step="the Mac GPU check"
         tree_at_commit

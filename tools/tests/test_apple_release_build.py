@@ -3,7 +3,7 @@
 no GPU and no pixi: the tool runs against a small git repository holding a copy of it and stub tools (unit_store.py
 prints its summary line, core_verify_column.sh writes a reuse plan that takes every unit when it is given a prior,
 release_changed.py lists and stores records, mac_slot.py runs its command), with a stub pixi. What is checked is the
-tool's own work: the clean worktree of the commit, the order (metal identical, the Mac GPU check, host identical, metal
+tool's own work: the clean worktree of the commit, the order (host identical, metal identical, the Mac GPU check, metal
 fast), one compiler worker, the store across commits, the counts it prints, and its refusals (each by its message)."""
 import os
 import shutil
@@ -155,12 +155,14 @@ def test_a_first_build_compiles_everything_checks_every_unit_and_a_second_commit
     assert "mojolearn_core_metal_fast: units: 0 reused, 27 compiled" in r.stdout
     assert "verify metal: 0 taken, 2 run (lanes 0 taken, 5 run)" in r.stdout
     log = calls(world)
-    # the order: metal identical, the check, host identical, metal fast; one compiler worker; the one store
-    assert [ln.split()[0:3] for ln in log] == [["build", "metal", "identical"], ["column", "--target", "metal"],
-                                               ["build", "host", "identical"], ["build", "metal", "fast"]]
+    # the order: host identical FIRST (2026-12-20: a metal library loads the CPU library from its own directory for
+    # every device='cpu' lane of the check, so it must be there before the check), metal identical, the check, metal
+    # fast; one heavy job at a time; one compiler worker; the one store
+    assert [ln.split()[0:3] for ln in log] == [["build", "host", "identical"], ["build", "metal", "identical"],
+                                               ["column", "--target", "metal"], ["build", "metal", "fast"]]
     assert all("split-args=--slot --workers 1 store=%s integ=1" % world["env"]["APPLE_UNIT_STORE"] in ln
                for ln in log if ln.startswith("build"))
-    assert "--allow-owed" in log[1] and "--reuse-unchanged" not in log[1]
+    assert "--allow-owed" in log[2] and "--reuse-unchanged" not in log[2]
     tree = Path(world["env"]["APPLE_RELEASE_TREE"])
     assert git(tree, "rev-parse", "HEAD") == world["first"] and (tree / ".apple-release-build-tree").is_file()
     assert (out1 / "status").read_text().startswith("done ")

@@ -218,7 +218,13 @@ TIMEOUT=""
 for t in timeout gtimeout; do
     if command -v "$t" > /dev/null 2>&1; then TIMEOUT="$t -k 30 $unit_timeout"; break; fi
 done
-[ -n "$TIMEOUT" ] || echo "parts plan: no timeout command (GNU timeout or gtimeout): --unit-timeout $unit_timeout is NOT enforced" >> "$out/SUMMARY.txt"
+# (2026-12-20) with neither (a Mac without coreutils), the deadline is still enforced: tools/ops/run_with_timeout.py,
+# the same TERM, then KILL 30 s later, and the same exit code 124. Before, SUMMARY said "NOT enforced" and a unit
+# that hung on the Mac GPU would have hung the release's Apple check.
+if [ -z "$TIMEOUT" ]; then
+    TIMEOUT="$PY $ROOT/tools/ops/run_with_timeout.py $unit_timeout 30 --"
+    echo "parts plan: no GNU timeout or gtimeout here: --unit-timeout $unit_timeout is enforced by tools/ops/run_with_timeout.py" >> "$out/SUMMARY.txt"
+fi
 TIMEWRAP=""; /usr/bin/time -v true > /dev/null 2>&1 && TIMEWRAP=gnu
 # THE REUSE DECISION (lane changed-only, 2026-12-10; was the keys check, the harness digest, the library-form line and a
 # per-unit key compare written here, moved whole into tools/release_changed.py so that one function decides it for
