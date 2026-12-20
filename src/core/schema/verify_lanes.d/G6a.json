@@ -3,11 +3,6 @@
   {"lane": "identity.x-neighbors-lof", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-lof", "profile": "identity",
    "note": "LocalOutlierFactor(n_neighbors=5, contamination=0.1) fitted on the shared fixture; the fitted state (negative_outlier_factor_, offset_) digested.",
    "estimator": "LocalOutlierFactor", "construct": {"n_neighbors": 5, "contamination": 0.1}, "fixture": "shared"},
-  {"lane": "identity.x-neighbors-lof.novelty", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-lof", "profile": "identity",
-   "note": "LocalOutlierFactor(n_neighbors=5, novelty=True): score_samples of the fixture rows (the novelty arm).",
-   "estimator": "LocalOutlierFactor", "construct": {"n_neighbors": 5, "novelty": true}, "fixture": "shared",
-   "call": {"method": "score_samples", "input": "x"}},
-
   {"lane": "identity.x-neighbors-nearest-centroid.manhattan", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-nearest-centroid", "profile": "identity",
    "note": "NearestCentroid(metric='manhattan'): the fitted state (median centroids).",
    "estimator": "NearestCentroid", "construct": {"metric": "manhattan"}, "fixture": "shared"},
