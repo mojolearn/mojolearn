@@ -331,7 +331,8 @@
 
     {"lane": "identity.x-lasso-lars", "old_case": "linear.py:x-lasso-lars", "profile": "identity",
      "note": "LassoLars(alpha=0.02): the LARS lasso path stopped at alpha; coef_, intercept_ and active_ digested.",
-     "estimator": "LassoLars", "construct": {"alpha": 0.02}, "fixture": "shared"},
+     "estimator": "LassoLars", "construct": {"alpha": 0.02}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-lasso-lars-score", "old_case": "tools/identity_lanes/m_score.py:x-lasso-lars-score", "note": "LassoLars(alpha=0.02) (base x-lasso-lars) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-quantile", "old_case": "linear.py:x-quantile", "profile": "identity",
      "note": "QuantileRegressor(quantile=0.7, alpha=0.01) with max_iter capped at 64 (the old 300 is above the light budget): the pinball-loss linear program; coef_ and intercept_ digested.",
