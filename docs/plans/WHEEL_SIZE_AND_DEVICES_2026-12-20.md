@@ -357,7 +357,7 @@ of the build keys (`capi_split.py` `KEY_BUILD`) and were edited.
   of a new file name and format for every other language's installer (section 4). Not changed.
 - **Which NVIDIA library is the one verified**: sm_80's PTX (chosen: what most cards run) or sm_89's cubins (what
   the verification machine itself would load). One word in `release_targets.py` `VERIFY`.
-- **AMD rows** (gfx90a now; gfx950 after LLVM 20; the Radeon family after a run on one): each is a row and about
+- **AMD rows** (gfx90a now; gfx950 once the box's LLVM reads it; the Radeon family after an execution on one): each is a row and about
   25 MB, and each is an architecture nobody has run `identical` on.
 - **A T4 for one smoke of sm_75**, and an aarch64 Linux release (section 5).
 
