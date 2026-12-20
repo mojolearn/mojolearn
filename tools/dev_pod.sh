@@ -212,7 +212,7 @@ arm_mac_deadman() {  # seconds from now; replaces any earlier dead-man for this 
     [ -z "${POD_ID:-}" ] || printf '%s\n' "$POD_ID" > "$D/deadman/pod_id.txt"
     deadman_arm "$KEY" runpod "$D" "$D/deadman/deadman.sh" $(( $(now) + $1 )) \
         "the watchdog tools/runpod_guard.sh put on the pod deletes it at its lease end" \
-        "MOJOLEARN_DEVPOD_STATE='$STATE_ROOT' bash tools/dev_pod.sh extend $KEY %MIN%" \
+        "${MOJOLEARN_DEVPOD_STATE:+MOJOLEARN_DEVPOD_STATE='$STATE_ROOT' }bash tools/dev_pod.sh extend $KEY %MIN%" \
         || die "the Mac dead-man did not start"
 }
 

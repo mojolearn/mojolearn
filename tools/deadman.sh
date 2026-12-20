@@ -57,6 +57,8 @@ status() {
         any=1
         if deadman_alive "$STATE_DIR"; then timer="Mac timer running"; else timer="MAC TIMER NOT RUNNING"; bad=1; fi
         d=$(cat "$STATE_DIR/mac_deadline" 2>/dev/null || true)
+        # a box whose lease is not a deadline (a shared pod: its job queue) says so in this marker
+        [ ! -f "$STATE_DIR/deadman/NO_DEADLINE" ] || d=""
         case "$d" in
             ''|*[!0-9]*) line="no deadline file: its lease is ${BOX_SIDE:-not recorded}" ;;
             *) left=$(( (d - $(now)) / 60 ))

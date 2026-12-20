@@ -146,6 +146,7 @@ sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/nvc.XXXXXX")"; trap 'rm -rf "$TMPD"' EXIT
 CURLRC="$TMPD/curlrc"
 . "$ROOT/tools/runpod_pod_lib.sh"
+. "$ROOT/tools/deadman_lib.sh"   # the list of live rentals tools/deadman.sh shows (a shared pod's lease is its queue)
 . "$ROOT/tools/box_persist_lib.sh"
 mkdir -p "$NVC_HOME/lanes"
 
@@ -210,6 +211,7 @@ retire() {  # <key> <why>
     local d="$STATE_ROOT/$1" p
     p=$(cat "$d/deadman.pid" 2>/dev/null || true)
     [ -z "$p" ] || { pkill -P "$p" 2>/dev/null || true; kill "$p" 2>/dev/null || true; }
+    deadman_clear "$1"   # out of the list tools/deadman.sh shows
     echo "$(date -u +%FT%TZ) $2 (found by reconcile on the Mac)" > "$d/GONE"   # read by cpu_central.sh status / summary
     mv "$d" "$d.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "shared pod $1 retired ($2)"
@@ -333,6 +335,11 @@ WATCH
     old=$(cat "$d/deadman.pid" 2>/dev/null || true)
     echo $pid > "$d/deadman.pid"
     if [ -n "$old" ] && [ "$old" != "$pid" ]; then pkill -P "$old" 2>/dev/null || true; kill "$old" 2>/dev/null || true; fi
+    # in the list tools/deadman.sh shows (tools/deadman_lib.sh): this pod has no deadline, its lease is its job
+    # queue, and nothing moves it from the Mac (the marker says so in place of the deadline dev_pod armed it with)
+    mkdir -p "$d/deadman"
+    echo "its lease is its job queue: the pod deletes itself after $NVC_IDLE_MIN idle minutes, and this Mac's watcher deletes it when it stops answering" > "$d/deadman/NO_DEADLINE"
+    deadman_register "$k" runpod "$d" "the job queue's idle lease on the pod deletes it ($NVC_IDLE_MIN idle minutes)" "" || true
     say "$k: Mac watcher pid $pid ($w/watch.log) replaces dead-man ${old:-none}"
 }
 

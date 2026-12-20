@@ -122,7 +122,7 @@ DM
     # moves both deadlines is this tool's `extend`, with the state, name and tag this run uses
     deadman_arm "$NAME" digitalocean "$S" "$S/deadman/deadman.sh" "$(cat "$S/mac_deadline")" \
         "its own systemd unit deletes the droplet at $G/deadline" \
-        "MOJOLEARN_STEWARD_DO_STATE='$S' MOJOLEARN_STEWARD_DO_NAME='$NAME' MOJOLEARN_STEWARD_DO_TAG='$DO_TAG' bash tools/do_amd_steward.sh extend %MIN%" \
+        "${MOJOLEARN_STEWARD_DO_STATE:+MOJOLEARN_STEWARD_DO_STATE='$S' }${MOJOLEARN_STEWARD_DO_NAME:+MOJOLEARN_STEWARD_DO_NAME='$NAME' }${MOJOLEARN_STEWARD_DO_TAG:+MOJOLEARN_STEWARD_DO_TAG='$DO_TAG' }bash tools/do_amd_steward.sh extend %MIN%" \
         || die "the Mac dead-man did not start"
 }
 set_mac_deadline() { deadman_set "$S" "$1"; }

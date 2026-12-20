@@ -298,6 +298,8 @@ cancel_deadman() {
   pkill -P "$DEADMAN_PID" 2>/dev/null
   kill "$DEADMAN_PID" 2>/dev/null && log "local dead-man cancelled (pid $DEADMAN_PID)"
   [ -n "$DEADMAN_DIR" ] && rm -rf "$DEADMAN_DIR"
+  # out of the list tools/deadman.sh shows (tools/deadman_lib.sh, sourced where the dead-man is armed)
+  if type deadman_clear > /dev/null 2>&1; then deadman_clear "$NAME"; fi
   echo "local_deadman=cancelled $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$OUT/deadman.txt"
   DEADMAN_PID=""; DEADMAN_DIR=""
 }
@@ -1022,15 +1024,19 @@ DEADMAN_SECONDS=$((MINUTES * 60))
 DEADLINE_EPOCH=$((LEG_START + DEADMAN_SECONDS))
 DEADMAN_DIR="${TMPDIR:-/tmp}/mojolearn-do-extra-deadman-$$"
 DEADMAN_DIR="${DEADMAN_DIR//\/\//\/}"
-write_local_deadman "$DEADMAN_DIR" "$DEADMAN_SECONDS" || die "THE LOCAL DEAD-MAN DID NOT BUILD. Nothing was created." 1
+# THE ONE DEAD-MAN (tools/deadman_lib.sh): the droplet's kill script (write_local_deadman, composed with no wait of
+# its own) is run by the shared timer when the deadline passes, and the droplet is in the list tools/deadman.sh
+# shows. This leg's deadline is fixed at launch (--minutes): the registry names no command that moves it.
+write_local_deadman "$DEADMAN_DIR" 0 || die "THE LOCAL DEAD-MAN DID NOT BUILD. Nothing was created." 1
 ( umask 077; cp "$CURLRC" "$DEADMAN_DIR/curlrc" )
-nohup sh -c 'trap "" HUP INT; exec sh "$0"' "$DEADMAN_DIR/deadman.sh" > /dev/null 2>&1 < /dev/null &
-DEADMAN_PID=$!
-sleep 1
-if ! kill -0 "$DEADMAN_PID" 2>/dev/null; then
+# shellcheck disable=SC1091
+. "$REPO/tools/deadman_lib.sh"
+if ! deadman_arm "$NAME" digitalocean "$DEADMAN_DIR" "$DEADMAN_DIR/deadman.sh" "$DEADLINE_EPOCH" \
+    "a detached timer on the droplet deletes it by id (fixed at launch: --minutes)" ""; then
   rm -rf "$DEADMAN_DIR"; DEADMAN_PID=""; DEADMAN_DIR=""
   die "THE LOCAL DEAD-MAN DID NOT START. Nothing was created." 1
 fi
+DEADMAN_PID=$(cat "$DEADMAN_DIR/deadman.pid")
 {
   echo "local_deadman_pid=$DEADMAN_PID"
   echo "local_deadman_dir=$DEADMAN_DIR"

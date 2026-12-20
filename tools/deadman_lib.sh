@@ -23,7 +23,7 @@
 # ARMED BY DEFAULT: every tool arms the Mac timer BEFORE its create call and the box's own deadline before any work,
 # and refuses to go on when either does not start. There is no flag that rents without them.
 #
-# THE REGISTRY: $DEADMAN_HOME/<box>.env (default ~/mojolearn-evidence/deadman), written by deadman_arm and
+# THE REGISTRY: $DEADMAN_HOME/<box>.env (~/mojolearn-evidence/deadman; "WHERE THE LIST IS" below), written by deadman_arm and
 # deadman_register, removed by deadman_clear: the box, its provider, the tool that owns it, its state directory, what
 # ends it on the box, and the command that moves both deadlines. tools/deadman.sh reads nothing else.
 #
@@ -37,7 +37,14 @@
 # Serial by nature: one small process per rented box.
 
 DEADMAN_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-DEADMAN_HOME="${MOJOLEARN_DEADMAN_HOME:-$HOME/mojolearn-evidence/deadman}"
+# WHERE THE LIST IS. ~/mojolearn-evidence/deadman, or MOJOLEARN_DEADMAN_HOME. A tool run with its state directory
+# moved by its own variable (a test, a second account: MOJOLEARN_DEVPOD_STATE, MOJOLEARN_STEWARD_DO_STATE,
+# MOJOLEARN_HOTAISLE_STATE) keeps its list beside that state, in <its parent>/deadman, so a test never writes into
+# the real list; `MOJOLEARN_DEADMAN_HOME=<that directory> tools/deadman.sh status` shows such a list.
+_dm_state="${MOJOLEARN_DEVPOD_STATE:-${MOJOLEARN_STEWARD_DO_STATE:-${MOJOLEARN_HOTAISLE_STATE:-}}}"
+if [ -n "${MOJOLEARN_DEADMAN_HOME:-}" ]; then DEADMAN_HOME="$MOJOLEARN_DEADMAN_HOME"
+elif [ -n "$_dm_state" ]; then DEADMAN_HOME="$(dirname "$_dm_state")/deadman"
+else DEADMAN_HOME="$HOME/mojolearn-evidence/deadman"; fi
 #: how often the Mac timer reads its deadline file, seconds (tests shorten it)
 DEADMAN_POLL="${MOJOLEARN_DEADMAN_POLL:-30}"
 

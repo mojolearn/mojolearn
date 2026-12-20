@@ -108,6 +108,7 @@ T_POST=""; T_SSH=""; T_ARMED=""; T_STAGED=""; T_DONE=""; T_FETCHED=""; T_DEL0=""
 # Shared bounded API calls, verified deletion and retrying local dead-man.
 # Keep the CPU runner on the same cleanup contract as GPU runners.
 . "$ROOT/tools/runpod_pod_lib.sh"
+. "$ROOT/tools/deadman_lib.sh"   # the one dead-man of every rented box: the Mac timer and the list of live rentals
 
 bssh() {  # shellcheck disable=SC2086
     ssh $SSH_OPTS $SSH_TARGET "$@"
@@ -635,11 +636,14 @@ _all_live=$(rp_py names | awk -F'\t' '$2 ~ /^mojolearn-cpu-/' | wc -l | tr -d ' 
 
 DEADMAN_DIR="${TMPDIR:-/tmp}/mojolearn-cpu-deadman-$$"
 _dm_secs=$(( READY_TIMEOUT + LEASE * 60 + 600 ))
-write_deadman "$DEADMAN_DIR" "$_dm_secs" || die "the dead-man did not compose; nothing created"
-nohup sh -c 'trap "" HUP INT; exec sh "$0"' "$DEADMAN_DIR/deadman.sh" > /dev/null 2>&1 < /dev/null &
-DEADMAN_PID=$!
-sleep 1
-kill -0 "$DEADMAN_PID" 2>/dev/null || { DEADMAN_PID=""; die "the dead-man did not start; nothing created"; }
+# THE ONE DEAD-MAN (tools/deadman_lib.sh): the pod's kill script (write_deadman, composed with no wait of its own) is
+# run by the shared timer at the deadline, and the pod is in the list tools/deadman.sh shows. This leg's deadline is
+# fixed at launch (--lease): the registry names no command that moves it.
+write_deadman "$DEADMAN_DIR" 0 || die "the dead-man did not compose; nothing created"
+deadman_arm "$POD_NAME" runpod "$DEADMAN_DIR" "$DEADMAN_DIR/deadman.sh" $(( $(now) + _dm_secs )) \
+    "the watchdog tools/runpod_guard.sh puts on the pod deletes it at its lease end (fixed at launch: --lease)" "" \
+    || die "the dead-man did not start; nothing created"
+DEADMAN_PID=$(cat "$DEADMAN_DIR/deadman.pid")
 say "dead-man ARMED before the create: pid $DEADMAN_PID, fires in ${_dm_secs}s, keyed by $POD_NAME"
 
 say "creating $POD_NAME. THE BILL STARTS HERE."

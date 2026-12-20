@@ -169,7 +169,7 @@ ha_arm_deadman() {  # <state dir>: the Mac dead-man armed at <state>/mac_deadlin
     ha_write_deadman "$1" || return 1
     deadman_arm "$(basename "$1")" hotaisle "$1" "$1/deadman/deadman.sh" "$(cat "$1/mac_deadline")" \
         "its own systemd unit deletes the VM at its deadline file" \
-        "MOJOLEARN_HOTAISLE_STATE='$1' bash tools/hotaisle_amd.sh extend %MIN%"
+        "${MOJOLEARN_HOTAISLE_STATE:+MOJOLEARN_HOTAISLE_STATE='$1' }bash tools/hotaisle_amd.sh extend %MIN%"
 }
 ha_set_deadline() { printf '%s\n' "$2" > "$1.tmp" && mv "$1.tmp" "$1"; }   # <file> <epoch>, atomically
 ha_watchdog_installer() {  # <ref> <guard dir on the box>: the on-box watchdog's installer, on stdout
