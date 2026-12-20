@@ -364,7 +364,8 @@
 
     {"lane": "identity.x-ridge-cv", "old_case": "linear.py:x-ridge-cv", "profile": "identity",
      "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)): the efficient leave-one-out choice of alpha; coef_, intercept_, alpha_ and best_score_ digested.",
-     "estimator": "RidgeCV", "construct": {"alphas": [0.01, 0.3, 3.0, 30.0]}, "fixture": "shared"},
+     "estimator": "RidgeCV", "construct": {"alphas": [0.01, 0.3, 3.0, 30.0]}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-ridge-cv-score", "old_case": "tools/identity_lanes/m_score.py:x-ridge-cv-score", "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)) (base x-ridge-cv) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-enet-cv", "old_case": "linear.py:x-enet-cv", "profile": "identity",
      "note": "ElasticNetCV(l1_ratio=[0.2, 0.7], alphas=8, cv=3, max_iter=100): the grid over l1 ratios as well as alphas; mse_path_, alphas_, alpha_, l1_ratio_ digested.",
