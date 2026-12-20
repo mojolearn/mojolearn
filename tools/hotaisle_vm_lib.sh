@@ -134,21 +134,16 @@ ha_new_ids() {  # the VM ids of a 200 listing (last body) absent from <pre-creat
 }
 
 # ---------------------------------------------------------------- the dead-men (deadline files, as tools/do_amd_steward.sh)
-ha_write_deadman() {  # <state dir>: <state>/deadman/deadman.sh, which reads <state>/mac_deadline; composed and checked
+ha_write_deadman() {  # <state dir>: <state>/deadman/deadman.sh, the Mac dead-man's KILL SCRIPT; composed and checked
     ( umask 077; mkdir -p "$1/deadman"; cp "$HA_CURLRC" "$1/deadman/curlrc" )
     cat > "$1/deadman/deadman.sh" <<DM_EOF
 #!/bin/sh
-# tools/hotaisle_vm_lib.sh's Mac dead-man: DELETEs the Hot Aisle VM named in $1/vm_ref once $1/mac_deadline
-# passes, refused when the VM wears another description than $1/desc. The key is in the 0600 curl config here.
+# tools/hotaisle_vm_lib.sh's KILL SCRIPT, run by the Mac dead-man's timer (tools/deadman_lib.sh) once
+# $1/mac_deadline passes: DELETEs the Hot Aisle VM named in $1/vm_ref, refused when the VM wears another
+# description than $1/desc. The key is in the 0600 curl config here.
 set -u
 trap '' HUP INT
 S='$1'
-while :; do
-    d=\$(cat "\$S/mac_deadline" 2>/dev/null); case "\$d" in ''|*[!0-9]*) d=0 ;; esac
-    [ "\$(date +%s)" -ge "\$d" ] && break
-    [ -d "\$S" ] || exit 0
-    sleep 30
-done
 L="\$S/deadman/deadman.log"
 echo "\$(date -u +%FT%TZ) dead-man firing" >> "\$L"
 ref=\$(cat "\$S/vm_ref" 2>/dev/null)
@@ -169,51 +164,18 @@ fi
 DM_EOF
     sh -n "$1/deadman/deadman.sh"
 }
-ha_arm_deadman() {  # <state dir>: starts the dead-man detached; its pid in <state>/deadman.pid
+ha_arm_deadman() {  # <state dir>: the Mac dead-man armed at <state>/mac_deadline (tools/deadman_lib.sh); its pid in
+    # <state>/deadman.pid, the VM in the list tools/deadman.sh shows, this tool's `extend` as what moves both deadlines
     ha_write_deadman "$1" || return 1
-    nohup sh -c 'trap "" HUP INT; exec sh "$0"' "$1/deadman/deadman.sh" > /dev/null 2>&1 < /dev/null &
-    echo $! > "$1/deadman.pid"; sleep 1
-    kill -0 "$(cat "$1/deadman.pid")" 2>/dev/null
+    deadman_arm "$(basename "$1")" hotaisle "$1" "$1/deadman/deadman.sh" "$(cat "$1/mac_deadline")" \
+        "its own systemd unit deletes the VM at its deadline file" \
+        "MOJOLEARN_HOTAISLE_STATE='$1' bash tools/hotaisle_amd.sh extend %MIN%"
 }
 ha_set_deadline() { printf '%s\n' "$2" > "$1.tmp" && mv "$1.tmp" "$1"; }   # <file> <epoch>, atomically
 ha_watchdog_installer() {  # <ref> <guard dir on the box>: the on-box watchdog's installer, on stdout
+    # the one on-box self-destruct unit (tools/deadman_lib.sh), then this provider's report lines
+    deadman_box_unit "$2" "$HA_API/teams/$HA_TEAM/$HA_RES/$1/?force=true" 900 "Hot Aisle VM $1"
     cat <<INST
-set -e
-umask 077; mkdir -p $2
-cat > $2/selfkill.sh <<'SK'
-#!/bin/sh
-# tools/hotaisle_vm_lib.sh's ON-BOX watchdog: DELETEs Hot Aisle VM $1 when $2/deadline passes, or when that file is
-# missing or unreadable (fail safe). Every box-persisted job's results go to R2 first.
-set -u
-while :; do
-    d=\$(cat $2/deadline 2>/dev/null); case "\$d" in ''|*[!0-9]*) d=0 ;; esac
-    [ "\$(date +%s)" -ge "\$d" ] && break
-    sleep 20
-done
-[ ! -f /root/box-persist/bin/box_persist_run.sh ] || bash /root/box-persist/bin/box_persist_run.sh --flush-all 120 >> $2/selfkill.out 2>&1 || true
-n=1
-while [ \$n -le 40 ]; do
-    c=\$(curl -K $2/curlrc --max-time 900 -o $2/selfkill.body -w '%{http_code}' -X DELETE '$HA_API/teams/$HA_TEAM/$HA_RES/$1/?force=true')
-    echo "\$(date -u +%FT%TZ) DELETE $1 attempt \$n -> \$c" >> $2/selfkill.out
-    case "\$c" in 2*|404) sleep 3600 ;; esac
-    sleep 15; n=\$((n + 1))
-done
-SK
-chmod 700 $2/selfkill.sh
-cat > /etc/systemd/system/mojolearn-selfkill.service <<'UNIT'
-[Unit]
-Description=mojolearn Hot Aisle self-destruct (DELETE this VM at $2/deadline)
-After=network-online.target
-[Service]
-ExecStart=/bin/sh $2/selfkill.sh
-Restart=always
-RestartSec=10
-[Install]
-WantedBy=multi-user.target
-UNIT
-systemctl daemon-reload
-systemctl enable --now mojolearn-selfkill.service
-sleep 2
 echo ACTIVE=\$(systemctl is-active mojolearn-selfkill.service)
 echo REF_BAKED_IN=\$(grep -c '$HA_RES/$1/?force=true' $2/selfkill.sh)
 echo TOKEN_GET_HTTP=\$(curl -K $2/curlrc --max-time 30 -o $2/self.json -w '%{http_code}' '$HA_API/teams/$HA_TEAM/$HA_RES/$1/')

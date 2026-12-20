@@ -42,6 +42,7 @@ now() { date +%s; }
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/hotaisle-amd.XXXXXX")"
 CLEANUP='rm -rf "$TMPD"'
 trap 'eval "$CLEANUP"' EXIT
+. "$ROOT/tools/deadman_lib.sh"   # the one dead-man of every rented box: the Mac timer, the on-box unit, the registry
 . "$ROOT/tools/hotaisle_vm_lib.sh"
 . "$ROOT/tools/box_persist_lib.sh"
 
@@ -79,7 +80,7 @@ up)
     mkdir "$S" 2>/dev/null || die "$S exists (another up is running, or a failed one left it): read it, then remove it"
     # NOTHING CREATED YET: every refusal below removes the state dir and the dead-man and exits 1
     MADE=0; UP_OK=0; DESC=""; VM_REF=""; VM_NAME=""
-    refuse() { [ -f "$S/deadman.pid" ] && kill "$(cat "$S/deadman.pid")" 2>/dev/null; rm -rf "$S"; die "REFUSED, nothing was created: $*"; }
+    refuse() { deadman_clear "$(basename "$S")" "$S"; rm -rf "$S"; die "REFUSED, nothing was created: $*"; }
     on_exit() {
         if [ "$MADE" = 1 ] && [ "$UP_OK" != 1 ]; then
             say "up failed after the create: deleting the VM unused"
@@ -91,7 +92,7 @@ up)
             fi
             if [ -n "$VM_REF" ] && ha_delete_verify "$VM_REF" "$VM_NAME" "$DESC"; then
                 say "$HA_GONE_LINE"
-                kill "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null || true
+                deadman_clear "$(basename "$S")" "$S"
                 mv "$S" "$S.failed-$(date -u +%Y%m%dT%H%M%SZ)"
             else
                 echo "  ############################################################" >&2
@@ -269,8 +270,8 @@ extend)
     # failure after that write used to die with the VM extended and the Mac dead-man at the OLD deadline, which then
     # deleted the VM under the work. Now the Mac dead-man is never earlier than any deadline the VM may hold.
     ha_set_deadline "$S/mac_deadline" $(( $(now) + minutes * 60 + 600 ))
-    if ! kill -0 "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null; then ha_arm_deadman "$S" && say "Mac dead-man re-armed"; fi
-    out=$(bx 60 "printf '%s\n' $(( $(now) + minutes * 60 )) > $G/deadline.tmp && mv $G/deadline.tmp $G/deadline && systemctl is-active mojolearn-selfkill.service" < /dev/null) \
+    if ! deadman_alive "$S"; then ha_arm_deadman "$S" && say "Mac dead-man re-armed"; fi
+    out=$(bx 60 "$(deadman_box_set "$G" $(( $(now) + minutes * 60 )))" < /dev/null) \
         || die "could not reach the VM or its watchdog is not active (its own deadline may be the old one; the Mac dead-man's has moved): $out"
     grep -qx active <<< "$out" || die "the on-box watchdog is not active (the Mac dead-man's deadline has moved): $out"
     say "extended VM $VM_REF by $minutes min (on-box watchdog and Mac dead-man)"
@@ -322,7 +323,7 @@ down)
     rc=0; ha_delete_verify "$VM_REF" "$VM_NAME" "$DESC" || rc=$?
     say "${HA_GONE_LINE:-}"
     [ "$rc" = 0 ] || die "VM $VM_REF NOT CONFIRMED GONE (rc $rc); the dead-men stay armed and $S stays"
-    p=$(cat "$S/deadman.pid" 2>/dev/null || true); [ -z "$p" ] || kill "$p" 2>/dev/null || true
+    deadman_clear "$(basename "$S")" "$S"
     mv "$S" "$S.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "VM $VM_REF verified gone"
     ;;
