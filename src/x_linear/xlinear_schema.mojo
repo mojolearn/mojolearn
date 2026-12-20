@@ -9,7 +9,7 @@ Per kind, what the door derives (bindings/member_xlinear_boundary_door.mojo) and
   * 9 RidgeClassifier: the raw [3] class_weight code (1 'balanced') becomes the 'balanced' tail from word 3
     (core/member_class_weight.mojo: kind 9's 'balanced' is the tail alone).
   * 11 LassoCV, 12 ElasticNetCV: [7] the path's alpha count: alphas=None / 'warn' / 'deprecated' (packed -1) take
-    the raw [11] (n_alphas: 100, the door's value for every non-int n_alphas, `_xl_enetcv_grid` :439); the raw word
+    100 (scikit-learn 1.9, which removed n_alphas: lane w520-s1; the raw [11] is no longer packed); the raw word
     dropped. [8] explicit 0, [9] one l1_ratio, [10] it; parity-main G19 (origin/main's door took both lists,
     bindings/x_linear_cv_unpack.mojo:489-492, :568-571): ElasticNetCV's l1_ratio list packs its count in [9], -1 in
     [10] and its values in the tail; an explicit alphas grid packs [8] = 1, its count in [7] and its values in the
@@ -181,7 +181,7 @@ def xlinear_schema_finish(kind: Int, mut words: List[Float64]) raises:
         # to be refused by the member, has no tail)
         var listed = kind == _ELASTIC_NET_CV and words[10] == -1.0 and len(words) - 12 - grid == Int(words[9])
         if words[7] == -1.0 and not explicit:
-            words[7] = words[11]
+            words[7] = 100.0  # scikit-learn 1.9: alphas=None (deprecated) is 100 alphas; n_alphas is gone (lane w520-s1)
         if not explicit and not listed:
             while len(words) > 11:  # small-loop(the one raw word)
                 _ = words.pop()
