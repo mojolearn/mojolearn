@@ -255,7 +255,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 55167587563820844LL;
+inline constexpr std::int64_t schema_hash = 848523582401354579LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -12697,7 +12697,7 @@ public:
     }
     Outputs parameters(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "parameters"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The weight arrays in `state_dict` order, in the model's dtype. Outputs: - state: The weight arrays in state_dict order, in the model's dtype (float32, float64 or float16). parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "named_parameters"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The weights as (name, array) pairs in `state_dict` order, in the model's dtype. Outputs: - state: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32, float64 or float16). named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' (not on an Apple GPU) or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
+    /// Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
     /// Outputs:
     /// - self: The model itself, so calls can be chained.
     /// to: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).

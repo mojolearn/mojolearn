@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 55167587563820844
+const schemaHash int64 = 848523582401354579
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -34554,7 +34554,7 @@ type SequentialLoadStateDictArgs struct {
 }
 type SequentialToArgs struct {
 	Device      Opt[string] `ml:"device"`       // The library's own device (or None) keeps the model; another column's is refused naming the library that serves it. Default: None.
-	Dtype       Opt[string] `ml:"dtype"`        // None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype. Default: None.
+	Dtype       Opt[string] `ml:"dtype"`        // None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
 	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the model itself is returned. Default: False.
 }
@@ -36539,18 +36539,17 @@ func (e *Sequential) NamedParameters(opts ...CallOption) (Array, error) {
 var sequentialToMethod = &methodInfo{name: "to", op: opTransform, fitOutput: 0, query: 118, takesY: false, noX: true, result: false, args: argsOf[SequentialToArgs]}
 
 // To: Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the
-// model where it is, another device raises; `dtype` 'float32', 'float64' (not on an Apple GPU) or
-// 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits
-// and predictions run in it; the optimizer state is dropped, so a following fit with resume=True
-// raises. The model itself is returned.
+// model where it is, another device raises; `dtype` 'float32', 'float64' or 'float16' (torch's
+// names and aliases also) converts the fitted parameters once, and later fits and predictions run
+// in it; the optimizer state is dropped, so a following fit with resume=True raises. The model
+// itself is returned.
 //
 // Keyword options (Keyword(name, value)):
 //   - device: The library's own device (or None) keeps the model; another column's is refused
 //     naming the library that serves it (default None).
-//   - dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the
-//     Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the
-//     parameters once, as Module.to(dtype), and later fits and predicts run in that dtype (default
-//     None).
+//   - dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16'
+//     (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and
+//     predicts run in that dtype (default None).
 //   - non_blocking: Accepted as torch takes it; the move is synchronous (default False).
 //   - copy: Accepted as torch takes it; the model itself is returned (default False).
 //

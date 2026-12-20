@@ -12,7 +12,7 @@ from core.member_schema_index import schema_name_at, schema_estimator_at
 
 comptime SCHEMA_ESTIMATOR_COUNT = 438
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 55167587563820844
+comptime SCHEMA_HASH = 848523582401354579
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names (the rows carry their values).
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
