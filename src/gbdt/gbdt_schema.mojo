@@ -21,7 +21,7 @@ False: pack only, never raise; the staged construction also packs with `validate
 again with False, so the packer is total over any values):
 
   gbdt_learner_hook          param `reg_alpha` of GradientBoosting (stage construct: where `GradientBoosting.__init__`
-                             raises) and param `loss` of GradientBoostingClassifier / Regressor (stage fit: scikit-
+                             raises) and param `loss` of the four scikit-learn classes, (Hist)GradientBoostingClassifier / Regressor (stage fit: scikit-
                              learn validates at fit). VALIDATE: R2-R36 in the door's order (R1 is the `loss` enum
                              before it); for the two scikit-learn classes first `_sk_refusals` (their parameters in
                              scikit-learn's words, or refused by name where the kernels cannot honour them). PACK: the
@@ -1615,9 +1615,9 @@ def _put_words(mut words: List[Float64], kind: Int, config: GbdtConfig):
 
 def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                       validate: Bool) raises:
-    """GradientBoosting `reg_alpha` / GradientBoostingClassifier and GradientBoostingRegressor `loss` (module note):
-    the two scikit-learn classes' own checks (`_sk_refusals`), R2-R36, then the NEW words [kind, config, (the two
-    classes' `_sk_words`), cat, hot, C, H]."""
+    """GradientBoosting `reg_alpha` / the four scikit-learn classes' `loss` (GradientBoostingClassifier, -Regressor,
+    HistGradientBoostingClassifier, -Regressor; module note): their own checks (`_sk_refusals`), R2-R36, then the NEW
+    words [kind, config, (the four classes' `_sk_words`), cat, hot, C, H]."""
     var sk = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_REGRESSOR
     if sk and validate:
         _sk_refusals(e, finals)
