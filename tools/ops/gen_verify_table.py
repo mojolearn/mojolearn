@@ -409,8 +409,23 @@ def ref_lines(owner, r):
     makes = "_ints([%s])" % ", ".join(str(int(k)) for k in r["makes"])
     names = "_texts([%s])" % ", ".join("String(%s)" % mojo_string(n) for n in r["names"]) if r["names"] else \
         "List[String]()"
-    return ["    %s.refs.append(VerifyRef(String(%s), %s, %s, %s))" % (
-        owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names)]
+    columns = ""
+    if r.get("columns"):
+        # lane w509: each make's column indices, entry by entry as [count, index, ...] (core VerifyRef.columns): the
+        # value is handed over as ONE TREE of (name, transformer, columns) entries (core/verify_run.mojo `_ref_value`)
+        columns = ", _ints([%s])" % ", ".join(str(int(x)) for x in ref_columns_words(r["columns"]))
+    return ["    %s.refs.append(VerifyRef(String(%s), %s, %s, %s%s))" % (
+        owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names, columns)]
+
+
+def ref_columns_words(columns):
+    """lane w509: a REF's per-make column lists as the flat words core VerifyRef.columns holds: for each entry its
+    count, then its indices."""
+    words = []
+    for entry in columns:
+        words.append(len(entry))
+        words.extend(int(j) for j in entry)
+    return words
 
 
 def verify_lane_lines(v, name):
@@ -2668,13 +2683,16 @@ class LanePacking:
                 ("array", key, dtype, shape, raw))
 
     def ref(self, packer, args):
-        """`VerifyRef(String(param), True | False, makes, names)` (`ref_lines`, `ref_to_lines`) as cells."""
+        """`VerifyRef(String(param), True | False, makes, names[, columns])` (`ref_lines`, `ref_to_lines`) as cells:
+        lane w509, the columns words always written (none: an empty list), as core/verify_decode.mojo
+        `verify_ref_decode` reads them."""
         pr, ex, pool = self.pr, self.ex, packer.pool
-        if len(args) != 4:
+        if len(args) not in (4, 5):
             raise pr.PackedError("a VerifyRef of no packed form: VerifyRef(%s)" % ", ".join(args)[:160])
         param, is_list, makes, names = ex.text(args[0]), ex.flag(args[1]), ex.integers(args[2]), ex.texts(args[3])
-        return (pool.text(param) + pr.cell_flag(is_list) + pr.cells_ints(makes) + pr.cells_texts(names, pool),
-                ("ref", param, is_list, makes, names))
+        columns = ex.integers(args[4]) if len(args) == 5 else []
+        return (pool.text(param) + pr.cell_flag(is_list) + pr.cells_ints(makes) + pr.cells_texts(names, pool)
+                + pr.cells_ints(columns), ("ref", param, is_list, makes, names, columns))
 
     def _fit_weight(self, packer, args):
         """One element of VerifyLane.fit_weights (`LANE_SPECIALS`): `_fit_weight(lane, <float>)`."""
@@ -2797,7 +2815,8 @@ class LanePacking:
         param = r.next_text()
         is_list = r.next_flag()
         makes = r.next_ints()
-        return ("ref", param, is_list, makes, r.next_texts())
+        names = r.next_texts()
+        return ("ref", param, is_list, makes, names, r.next_ints())  # lane w509: then the columns words
 
     def unpacked(self, row, pool_text):
         """The record tree of a packed row (packed_rows.Layout.unpack: (struct, constructor values, [(field, value)]),

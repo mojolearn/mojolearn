@@ -390,7 +390,9 @@ def _typed(node):
             hexed = args[3].args[0].args[0].value  # verify_hex_bytes(String("<hex>"))
             return ("array", _plain(args[0]), _plain(args[1]), _plain(args[2]), bytes.fromhex(hexed))
         if name == "VerifyRef":
-            return ("ref", _plain(args[0]), _plain(args[1]), _plain(args[2]), _plain(args[3]))
+            # lane w509: a fifth argument holds the columns words; the packed row always carries them (none: [])
+            columns = _plain(args[4]) if len(args) > 4 else []
+            return ("ref", _plain(args[0]), _plain(args[1]), _plain(args[2]), _plain(args[3]), columns)
     return _plain(node)
 
 
