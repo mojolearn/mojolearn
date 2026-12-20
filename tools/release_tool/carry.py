@@ -8,7 +8,7 @@ consumed, and a later freeze of the same version takes it when its key is equal,
 freeze's. `--redo <step>` and `--record-all` take nothing.
 
     part                   its key (what it consumed)                              carried when
-    column cuda, ptx, hip  column_key: the column's library set in the Linux       the key equals an earlier green
+    column cuda, hip       column_key: the column's library set in the Linux       the key equals an earlier green
     and metal              wheels by SHIPPED BYTES (its front, its units, every    freeze's, the kept evidence still
                            other file of mojolearn/lib/ of every wheel by wheel:   hashes the same, it ran on the gate's
                            sha256 each), its rows of columns.json and units.json,  GPU model with no owed lane
