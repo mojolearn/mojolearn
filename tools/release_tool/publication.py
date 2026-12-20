@@ -371,7 +371,12 @@ class Publication:
             self.state["tags_pushed"] = receipt
             self.save()
         released = self.version_release()
-        return "%s; %s; %s" % (receipt["summary"], released, self.move_main())
+        moved = self.move_main()
+        # the R package's branch in this repository (channels.publish_r_branch: what R-universe builds), and the
+        # Homebrew tap, pushed by this machine with its own login once the tag exists (channels.machine_channels;
+        # nothing on a runner of the tail, which leaves both to this machine: tail.tail_read)
+        pushed = "; ".join(x for x in (self.publish_r_branch(), self.machine_channels()) if x)
+        return "%s; %s; %s%s" % (receipt["summary"], released, moved, "; " + pushed if pushed else "")
 
     def version_release(self):
         """THE GITHUB RELEASE ON THE VERSION TAG (lane w506, 2026-12-19): the release `v<version>`, the latest, with the

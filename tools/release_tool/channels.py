@@ -57,7 +57,60 @@ INSTALL_OF = {
 ARCHIVE_LANGUAGES = ("c", "cpp", "mojo")
 GREEN, RED, HELD = "green", "RED", "held"
 #: the repository secret a channel's job needs when the tail publishes it (tail.py), by channel
-SECRET_OF = {"crates": "CARGO_REGISTRY_TOKEN", "homebrew": "HOMEBREW_TAP_TOKEN", "r": "R_UNIVERSE_TOKEN"}
+SECRET_OF = {"crates": "CARGO_REGISTRY_TOKEN"}
+#: THE CHANNEL THIS MACHINE PUSHES (2026-12-19). The Homebrew tap is another repository of the organization. A
+#: workflow of this repository could push to it only with a token someone makes and stores as a secret; the
+#: organization allows no deploy keys, and no such token exists. The release machine's own GitHub login (git and gh,
+#: as the operator set them up) has the right to push to it, so the release tool pushes it itself, after the
+#: record: {channel: (the environment variable that names another repository, the repository)}. No token is read,
+#: stored or printed here: git asks gh's credential helper. (The tail has a small job that pushes the tap when a
+#: secret HOMEBREW_TAP_TOKEN exists; without it the job says so and this machine's step does the work.)
+MACHINE_CHANNELS = {"homebrew": ("MOJOLEARN_HOMEBREW_TAP", "mojolearn/homebrew-tap")}
+#: THE R PACKAGE'S BRANCH in this repository: the one ref R-universe's registry names, set once (docs/release/R.md
+#: "R-universe"; publish_r_branch moves it at a release whose R package changed). The registry repository is never
+#: written by a release.
+R_BRANCH = "r-package"
+R_UNIVERSE_API = "https://mojolearn.r-universe.dev/api/packages/mojolearn"
+
+
+def r_universe_serves(opener=None):
+    """One plain sentence: what R-universe serves of mojolearn now (its version and the commit it was built from),
+    read from its public API. Never a failure: R-universe builds on its own schedule, some time after the branch
+    moves, and may not answer."""
+    import urllib.request
+    try:
+        with (opener or urllib.request.urlopen)(R_UNIVERSE_API, timeout=30) as got:
+            doc = json.loads(got.read().decode("utf-8", "replace"))
+        return "R-universe serves mojolearn %s now (built from %s)" % (
+            doc.get("Version", "?"), str(doc.get("RemoteSha") or "?")[:12])
+    except Exception as e:   # noqa: BLE001  (a report line, never a gate)
+        return "R-universe did not say what it serves now (%s)" % type(e).__name__
+#: a push or a clone over an intermittent connection: tries, and the seconds between two
+MACHINE_TRIES, MACHINE_WAIT = 6, 20
+#: git, with the machine's gh login as its credential for github.com (the helper hands it to git; nothing here sees it)
+GIT_AS_GH = ("git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
+
+
+def machine_repository(channel):
+    """The repository the release machine pushes for CHANNEL (MACHINE_CHANNELS; its variable names another one)."""
+    variable, default = MACHINE_CHANNELS[channel]
+    return os.environ.get(variable) or default
+
+
+def universe_problem(root):
+    """"" when packaging/r-universe/packages.json (the copy of the registry's one file) has exactly one entry of
+    mojolearn that builds r/mojolearn from R_BRANCH, else what is wrong with it."""
+    try:
+        doc = json.loads((Path(root) / "packaging" / "r-universe" / "packages.json").read_text())
+    except (OSError, ValueError) as e:
+        return "packaging/r-universe/packages.json cannot be read (%s)" % e
+    mine = [e for e in doc if isinstance(e, dict) and e.get("package") == "mojolearn"]
+    if len(mine) != 1:
+        return "packaging/r-universe/packages.json holds %d entries of mojolearn" % len(mine)
+    if mine[0].get("branch") != R_BRANCH or mine[0].get("subdir") != "r/mojolearn":
+        return "packaging/r-universe/packages.json builds %s of %s, not r/mojolearn of the branch %s" % (
+            mine[0].get("subdir"), mine[0].get("branch"), R_BRANCH)
+    return ""
 READINESS_FILE = "READINESS.md"
 
 
@@ -241,6 +294,145 @@ class Channels:
         """The commit the release's tags go on: the records commit when there is one, else the frozen commit."""
         return (self.state.get("records") or {}).get("commit") or self.commit
 
+    # ---- THE CHANNELS THIS MACHINE PUSHES: the Homebrew tap and the R-universe registry (MACHINE_CHANNELS)
+    def machine_try(self, cmd, log, what, cwd=None):
+        """CMD until it exits 0, at most MACHINE_TRIES times with MACHINE_WAIT seconds between (the connection of the
+        release machine comes and goes); FAILS (infrastructure) naming WHAT and the log after the last one."""
+        for attempt in range(1, MACHINE_TRIES + 1):
+            if run(cmd, log, check=False, cwd=cwd) == 0:
+                return
+            if attempt < MACHINE_TRIES:
+                time.sleep(MACHINE_WAIT)
+        raise Failed("%s did not succeed in %d tries (see %s). Nothing else is undone: rerun the release and only "
+                     "this channel is tried again" % (what, MACHINE_TRIES, log), kind="infrastructure")
+
+    def machine_clone(self, channel):
+        """A fresh clone of CHANNEL's repository under the release's directory, with this machine's login; (the
+        clone, the repository, its branch)."""
+        repo = machine_repository(channel)
+        dest = self.rel / "channels" / channel
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        log = self.rel / "logs" / ("channel-%s.log" % channel)
+        self.machine_try([*GIT_AS_GH, "clone", "--quiet", "https://github.com/%s.git" % repo, str(dest)], log,
+                         "the clone of %s" % repo)
+        branch = git("-C", str(dest), "rev-parse", "--abbrev-ref", "HEAD")
+        return dest, repo, branch
+
+    def machine_commit(self, tree, paths, message):
+        """PATHS committed in TREE when they changed (the release's own author when the machine sets none)."""
+        git("-C", str(tree), "add", "--", *paths)
+        if subprocess.run(["git", "-C", str(tree), "diff", "--cached", "--quiet"]).returncode == 0:
+            return False
+        named = subprocess.run(["git", "-C", str(tree), "config", "user.email"], capture_output=True, text=True)
+        who = [] if named.stdout.strip() else ["-c", "user.name=Mojolearn release", "-c",
+                                               "user.email=release@mojolearn.org"]
+        git("-C", str(tree), *who, "commit", "-q", "-m", message)
+        return True
+
+    def machine_pushed(self, tree, repo, refs, log):
+        """The proof of a push: each of REFS (full names) read back from the repository and equal to the clone's
+        own commit of it; FAILS naming the first that is not."""
+        self.machine_try([*GIT_AS_GH, "-C", str(tree), "ls-remote", "origin", *refs], log,
+                         "reading %s back" % repo)
+        listed = subprocess.run([*GIT_AS_GH, "-C", str(tree), "ls-remote", "origin", *refs], capture_output=True,
+                                text=True)
+        there = dict(reversed(ln.split(None, 1)) for ln in listed.stdout.splitlines() if ln.strip())
+        for ref in refs:
+            mine = git("-C", str(tree), "rev-parse", ref + "^{commit}")
+            # a lightweight tag and a branch list the commit itself
+            if there.get(ref) != mine:
+                raise Failed("%s: %s is %s there, %s here: the push is not confirmed. Rerun the release and only this "
+                             "channel is tried again" % (repo, ref, str(there.get(ref))[:12], mine[:12]),
+                             kind="infrastructure")
+
+    def publish_homebrew(self):
+        """THE HOMEBREW TAP (docs/release/HOMEBREW.md "The release step"): the sealed candidate's formula (the file
+        the seal and the freeze manifest hash, self.rel/homebrew/Formula/mojolearn.rb) committed as
+        Formula/mojolearn.rb in the tap and tagged v<version> there, pushed with this machine's login and read
+        back. Run again, it finds the formula and the tag there and pushes nothing. A tag v<version> that holds
+        another formula FAILS: a tag is never moved."""
+        formula = self.rel / "homebrew" / "Formula" / "mojolearn.rb"
+        if not formula.is_file():
+            raise Failed("the sealed candidate's formula is not here (%s): the candidate step writes it" % formula)
+        tree, repo, branch = self.machine_clone("homebrew")
+        log = self.rel / "logs" / "channel-homebrew.log"
+        tag = "v" + self.version
+        (tree / "Formula").mkdir(exist_ok=True)
+        tagged = subprocess.run(["git", "-C", str(tree), "show", "%s:Formula/mojolearn.rb" % tag],
+                                capture_output=True)
+        has_tag = subprocess.run(["git", "-C", str(tree), "rev-parse", "-q", "--verify", "refs/tags/" + tag],
+                                 capture_output=True).returncode == 0
+        if has_tag:
+            if tagged.returncode != 0 or tagged.stdout != formula.read_bytes():
+                raise Failed("%s already has the tag %s with another formula than the sealed one: a tag is never "
+                             "moved" % (repo, tag))
+            return "the tap %s holds mojolearn %s (tag %s, there already)" % (repo, self.version, tag)
+        shutil.copyfile(formula, tree / "Formula" / "mojolearn.rb")
+        self.machine_commit(tree, ["Formula/mojolearn.rb"], "mojolearn %s" % self.version)
+        git("-C", str(tree), "tag", tag)
+        self.machine_try([*GIT_AS_GH, "-C", str(tree), "push", "--quiet", "--atomic", "origin",
+                          "HEAD:refs/heads/%s" % branch, "refs/tags/%s" % tag], log, "the push to %s" % repo)
+        self.machine_pushed(tree, repo, ["refs/heads/%s" % branch, "refs/tags/%s" % tag], log)
+        return "the tap %s holds mojolearn %s (tag %s, read back)" % (repo, self.version, tag)
+
+    def publish_r_branch(self):
+        """THE R PACKAGE'S BRANCH (docs/release/R.md "R-universe"): R-universe's registry names ONE branch of this
+        repository, R_BRANCH, once and for ever; R-universe rebuilds by itself whenever that branch moves. So a
+        release publishes the R package there by moving the branch, inside this repository (the token of the tail's
+        record job may push it, and so may the release machine): no other repository is written and no secret is
+        needed. The branch is moved, FAST-FORWARD ONLY, to the checks commit (the verified source: r/mojolearn there
+        is the tag's; each release's checks commit descends from the one before, which the tags' records commits do
+        not), and only when r/mojolearn changed since the last R publication (tools/ops/r_package.py). The pushed
+        ref is read back. Run again it finds the branch there. Returns one line; "" when the r channel was not asked
+        for or is held back."""
+        if "r" not in self.asked_channels() or "r" in (self.state.get("held") or {}):
+            return ""
+        have = (self.state.get("r_branch") or {})
+        if have.get("candidate") == self.candidate_tag:
+            return have["line"]
+        changed, _since, why = RP.decide(self.version, self.checks, root=ROOT)
+        ref = "refs/heads/" + R_BRANCH
+        if changed:
+            target = git("rev-parse", self.checks + "^{commit}")
+            log = self.rel / "logs" / "channel-r.log"
+            self.machine_try(["git", "-C", str(ROOT), "push", "--quiet", "origin", "%s:%s" % (target, ref)], log,
+                             "the fast-forward of %s to %s (a push git refuses means the branch holds commits "
+                             "this release does not descend from)" % (R_BRANCH, target[:12]))
+            there = git("ls-remote", "origin", ref, check=False).split()
+            if not there or there[0] != target:
+                raise Failed("%s is %s on origin, not the %s just pushed: rerun the record step" % (
+                    R_BRANCH, (there[0] if there else "absent")[:12], target[:12]), kind="infrastructure")
+            line = "%s: the branch %s is at %s (read back); R-universe rebuilds from it by itself. %s" % (
+                why, R_BRANCH, target[:12], r_universe_serves())
+        else:
+            line = "%s; the branch %s stays where it is. %s" % (why, R_BRANCH, r_universe_serves())
+        self.state["r_branch"] = dict(candidate=self.candidate_tag, line=line, at=now())
+        self.save()
+        return line
+
+    def machine_channels(self):
+        """The Homebrew tap, after the record (the tag exists), when this run asked for the channel and the readiness
+        gate did not hold it back; on the release machine only (a runner of the tail has no login for the tap and
+        runs none of this). Done once per candidate: its line is kept, and a rerun tries only what is not done.
+        Returns one line ("" when nothing was asked)."""
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            return ""
+        held = self.state.get("held") or {}
+        done = self.state.setdefault("machine_channels", {})
+        lines = []
+        for channel, step in (("homebrew", self.publish_homebrew),):
+            if channel not in self.asked_channels() or channel in held:
+                continue
+            have = done.get(channel) or {}
+            if have.get("candidate") != self.candidate_tag:
+                have = dict(candidate=self.candidate_tag, line=step(), at=now())
+                done[channel] = have
+                self.save()
+            lines.append(have["line"])
+        return "; ".join(lines)
+
     # ---- THE CHANNEL REF: the current tooling, on a branch the publishing environments allow
     @property
     def channel_ref(self):
@@ -384,8 +576,11 @@ class Channels:
         # (tools/ops/r_package.py: the one rule, also the tail's R jobs'). Either answer is green: the row says which
         changed, _since, why = RP.decide(self.version, self.commit, root=ROOT)
         rows.append(("r", "is a new R package needed? (R-universe and the CRAN tarball only when r/mojolearn changed)",
-                     GREEN, (why + ": the tail builds and checks the tarball and moves R-universe to the tag; the "
-                             "CRAN form is Andrew's") if changed else why))
+                     GREEN, (why + ": the tail builds and checks the tarball, the record moves the branch %s that "
+                             "R-universe builds; the CRAN form is Andrew's" % R_BRANCH) if changed else why))
+        bad = universe_problem(self.repo)
+        rows.append(("r", "R-universe's registry file names the R package's branch (packaging/r-universe/"
+                     "packages.json)", RED if bad else GREEN, bad or "r/mojolearn of the branch %s" % R_BRANCH))
         # THE MANIFEST the R package reads in place of a checksum of its own: the sealed NATIVE-SHA256SUMS it is
         # written from at the record step (publication.release_manifest), and this tree's schema
         try:
@@ -453,6 +648,17 @@ class Channels:
                 where = cargo_credential_source()
                 rows.append((channel, "the credential", GREEN if where else RED, where or
                              "cargo finds no crates.io credential (CARGO_REGISTRY_TOKEN, a credential provider)"))
+        # THE CHANNELS THIS MACHINE PUSHES (MACHINE_CHANNELS): its own GitHub login must have the right to push to
+        # the repository. GitHub answers that for the login gh holds; no token is read here and no secret is needed
+        for channel in sorted(asked & set(MACHINE_CHANNELS)):
+            repo = machine_repository(channel)
+            may = subprocess.run(["gh", "api", "repos/%s" % repo, "--jq", ".permissions.push"], capture_output=True,
+                                 text=True)
+            ok = may.returncode == 0 and may.stdout.strip() == "true"
+            rows.append((channel, "this machine's GitHub login may push to %s" % repo, GREEN if ok else RED,
+                         "GitHub says it may; the release tool pushes it after the record" if ok else
+                         "GitHub does not say this login may push to %s (%s)" % (
+                             repo, (may.stderr or may.stdout).strip()[-160:] or "no answer")))
         return [(c, what, HELD if c in held and state == RED else state,
                  ("%s; %s" % (held[c], ev)) if c in held and state == RED else ev) for c, what, state, ev in rows]
 

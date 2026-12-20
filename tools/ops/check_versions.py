@@ -11,8 +11,7 @@ states the package version must say the same:
   HAND (each language's own package manifest, which no generator writes; `--write` sets them):
     rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version (`=`;
     both in Cargo's semver form, cargo_version: 0.9.2rc1 is 0.9.2-rc.1 there),
-    julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION,
-    packaging/r-universe/packages.json "branch" (the release tag v<version>)
+    julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
 
     check_versions.py            every place against capi/VERSION.txt; one `VERSION <path> says X, capi/VERSION.txt Y` line
                                  per difference (or a missing place); exit 1 on any
@@ -53,8 +52,8 @@ PLACES = (
     ("julia/Mojolearn.jl/Project.toml", r'^version\s*=\s*"' + V + '"', "hand"),
     ("r/mojolearn/DESCRIPTION", r"^Version:\s*" + V + r"\s*$", "hand"),
     ("cpp/CMakeLists.txt", r"^project\([^)]*?\bVERSION\s+" + V + r"\b", "hand"),
-    # the release tag R-universe builds the R package from (docs/release/R.md)
-    ("packaging/r-universe/packages.json", r'"branch":\s*"v' + V + '"', "hand"),
+    # (2026-12-19) packaging/r-universe/packages.json is no place of the version any more: it names the R package's
+    # one branch, set once (docs/release/R.md "R-universe"; tools/release_tool/channels.py R_BRANCH)
 )
 
 

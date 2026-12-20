@@ -17,16 +17,21 @@
 #               releases whose tag is a version) and the release's manifest NATIVE-ARCHIVES.txt (what the R package's
 #               install_mojolearn() reads; checked against the published archives' digests), main fast-forwarded to
 #               the evidence commit
-#   homebrew    (channels: homebrew) the formula to mojolearn/homebrew-tap, tagged  secret HOMEBREW_TAP_TOKEN
 #   julia_install, julia   (channels: julia) Pkg.add from the tag and Pkg.test on Linux and macOS, then the
 #               Registrator comment on the tag's commit
-#   r_package   (channels: r) has r/mojolearn changed since the last R publication (tools/ops/r_package.py)? The two
-#               jobs below run only when it has: the R package pins no library release, so an unchanged package
+#   r_package   (channels: r) has r/mojolearn changed since the last R publication (tools/ops/r_package.py)? The
+#               job below runs only when it has: the R package pins no library release, so an unchanged package
 #               needs no new build and no CRAN submission
-#   r_universe  (channels: r, the package changed) packages.json's `branch` set to the tag in
-#               mojolearn/mojolearn.r-universe.dev                                  secret R_UNIVERSE_TOKEN
 #   cran        (channels: r, the package changed) R CMD build and R CMD check --as-cran from the tag; the tarball
 #               and the check's log on the release cran-<version> for the CRAN form, which stays Andrew's
+#
+#   homebrew    (channels: homebrew) the formula to mojolearn/homebrew-tap, ONLY when the secret HOMEBREW_TAP_TOKEN
+#               exists; without it the job says so and ends green
+#
+# DONE BY THE RELEASE MACHINE once this run is green (tools/release_tool/channels.py): the Homebrew tap, with the
+# machine's own GitHub login (clone, commit, tag, push with retries, read back; nothing to push when the job above
+# did it), and the R package's branch `r-package` of this repository, which R-universe builds from (moved only when
+# the R package changed). R-universe's registry repository is never written by a release.
 #
 # NOTHING RUNS ON OTHER BYTES. Every job that publishes the sealed files starts with tools/ops/release_tail_restore.sh: the candidate release must be
 # immutable and its SHA256SUMS must have the sha256 the dispatch names; the state archive must have the sha256 the
@@ -37,8 +42,9 @@
 # When a job fails: fix the cause, then `gh run rerun <run> --failed`; the green jobs are not run again and the tool's
 # steps take up where they stopped (a crate crates.io already has is read as published, tags that exist at the frozen
 # commit are taken, the evidence commit is not made twice).
-# SECRETS are repository secrets, passed to one step each as an environment value, never an input and never printed.
-# A job whose secret is not set stops with one line that names it.
+# SECRETS: the repository secret CARGO_REGISTRY_TOKEN (the crates job stops with one line that names it when it is
+# not set) and, optional, HOMEBREW_TAP_TOKEN. Each is passed to one step as an environment value, never an input
+# and never printed.
 # TRIGGERING. workflow_dispatch only, by the release tool. No push and no pull_request: a pull request must never
 # reach a job that can publish, tag or write main.
 name: Release tail
@@ -266,33 +272,47 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
 
+  # THE HOMEBREW TAP is another repository: a job here can push it only with a token kept as the secret
+  # HOMEBREW_TAP_TOKEN, and none is needed. Without the secret this job says so and ends green, and the release
+  # machine pushes the tap with its own GitHub login once this run is green (tools/release_tool/channels.py
+  # publish_homebrew, which finds the tag there and pushes nothing when this job did the work).
   homebrew:
-    name: The Homebrew tap (mojolearn/homebrew-tap)
+    name: The Homebrew tap (only with the secret HOMEBREW_TAP_TOKEN; else the release machine pushes it)
     needs: record
     if: always() && needs.record.result == 'success' && contains(format(',{0},', inputs.channels), ',homebrew,')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Is there a secret HOMEBREW_TAP_TOKEN?
+        id: secret
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TAP_TOKEN:-}" ]; then
+            echo "no secret HOMEBREW_TAP_TOKEN: nothing is pushed here; the release machine pushes the tap with its own login" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: The release's state and the frozen files
+        if: steps.secret.outputs.have == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           EVIDENCE: ${{ runner.temp }}/evidence
         run: bash tools/ops/release_tail_restore.sh
       - name: The formula to the tap (docs/release/HOMEBREW.md "The release step")
+        if: steps.secret.outputs.have == 'true'
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAP_REPOSITORY: ${{ vars.HOMEBREW_TAP_REPOSITORY || 'mojolearn/homebrew-tap' }}
         run: |
           set -euo pipefail
-          if [ -z "${TAP_TOKEN:-}" ]; then
-            echo "::error::the repository secret HOMEBREW_TAP_TOKEN is not set: add a token that may push to $TAP_REPOSITORY, then rerun this job"
-            exit 1
-          fi
           # the formula the restore step hashed against the freeze manifest (its place under the release's directory)
           formula=$(find "$RELEASE_DIR" -name mojolearn.rb -print -quit)
           test -n "$formula" || { echo "::error::the frozen files hold no mojolearn.rb"; exit 1; }
@@ -304,11 +324,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/mojolearn.rb
-          if git diff --cached --quiet; then
-            echo "the tap already holds this formula"
-          else
-            git commit -q -m "mojolearn $VERSION"
-          fi
+          git diff --cached --quiet || git commit -q -m "mojolearn $VERSION"
           if [ -z "$(git tag --list "v$VERSION")" ]; then git tag "v$VERSION"; fi
           test "$(git rev-parse "v$VERSION^{commit}")" = "$(git rev-parse HEAD)" || {
             echo "::error::the tap's tag v$VERSION is at another commit than this formula: a tag is never moved"; exit 1; }
@@ -318,9 +334,12 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin HEAD "v$VERSION"
           echo "the tap $TAP_REPOSITORY holds mojolearn $VERSION (tag v$VERSION)"
 
-  # THE RECORDS COMMIT (tools/release_tool/channels.py records_commit) holds julia/Mojolearn.jl/Artifacts.toml and the
-  # R package's record of the archives, written from the sealed archives right after the seal; the record job put the
-  # tag v<version> on it. The Julia and R jobs below read that one ref and write nothing into this repository.
+  # R-UNIVERSE has no job: its registry names one branch of this repository once, and the release moves that branch
+  # (tools/release_tool/channels.py publish_r_branch).
+  #
+  # THE RECORDS COMMIT (tools/release_tool/channels.py records_commit) holds julia/Mojolearn.jl/Artifacts.toml, written
+  # from the sealed archives right after the seal; the record job put the tag v<version> on it. The Julia and R jobs
+  # below read that one ref and write nothing into this repository.
   julia_install:
     name: Julia, installed as a user installs it (${{ matrix.os }})
     needs: record
@@ -392,60 +411,10 @@ jobs:
           set -euo pipefail
           python3 tools/ops/r_package.py changed --version "$VERSION" --to HEAD | tee -a "$GITHUB_STEP_SUMMARY"
 
-  r_universe:
-    name: R-universe (packages.json names the release's tag)
-    needs: [record, r_package]
-    if: always() && needs.record.result == 'success' && needs.r_package.result == 'success' && needs.r_package.outputs.changed == 'true' && contains(format(',{0},', inputs.channels), ',r,')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: v${{ inputs.version }}
-          persist-credentials: false
-      - name: packaging/r-universe/packages.json with `branch` the tag, to the registry repository (docs/release/R.md)
-        env:
-          UNIVERSE_TOKEN: ${{ secrets.R_UNIVERSE_TOKEN }}
-          UNIVERSE_REPOSITORY: ${{ vars.R_UNIVERSE_REPOSITORY || 'mojolearn/mojolearn.r-universe.dev' }}
-        run: |
-          set -euo pipefail
-          if [ -z "${UNIVERSE_TOKEN:-}" ]; then
-            echo "::error::the repository secret R_UNIVERSE_TOKEN is not set: add a token that may push to $UNIVERSE_REPOSITORY, then rerun this job"
-            exit 1
-          fi
-          python3 - packaging/r-universe/packages.json "v$VERSION" "$RUNNER_TEMP/packages.json" << 'PY'
-          import json, sys
-          src, tag, out = sys.argv[1:4]
-          doc = json.load(open(src))
-          mine = [e for e in doc if e.get("package") == "mojolearn"]
-          if len(mine) != 1:
-              sys.exit("packages.json holds %d entries of mojolearn" % len(mine))
-          mine[0]["branch"] = tag
-          open(out, "w").write(json.dumps(doc, indent=2) + "\n")
-          PY
-          dest="$RUNNER_TEMP/universe"
-          GH_TOKEN="$UNIVERSE_TOKEN" gh repo clone "$UNIVERSE_REPOSITORY" "$dest" -- --quiet
-          cp "$RUNNER_TEMP/packages.json" "$dest/packages.json"
-          cd "$dest"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packages.json
-          if git diff --cached --quiet; then
-            echo "R-universe already builds mojolearn from v$VERSION"
-          else
-            git commit -q -m "mojolearn $VERSION"
-            auth=$(printf 'x-access-token:%s' "$UNIVERSE_TOKEN" | base64 -w0)
-            echo "::add-mask::$auth"
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin HEAD
-            echo "R-universe builds mojolearn from v$VERSION"
-          fi
-
   cran:
     name: The CRAN tarball, checked, kept for the CRAN form
     needs: [record, r_package]
-    if: always() && needs.record.result == 'success' && needs.r_package.result == 'success' && needs.r_package.outputs.changed == 'true' && contains(format(',{0},', inputs.channels), ',r,')
+    if: always() && needs.record.result == 'success' && needs.r_package.result == 'success' && needs.r_package.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

@@ -17,8 +17,11 @@ is an asset of a DRAFT release (release-state-<version>-<commit12>, readable onl
 pinned by its sha256 in the dispatch. The wheels and archives are not in it: the runner takes them from the
 candidate release and checks each against the freeze manifest (tools/ops/release_tail_restore.sh).
 
-Secrets (repository secrets, never printed, never an input): CARGO_REGISTRY_TOKEN for the crates, HOMEBREW_TAP_TOKEN
-for the tap. A stage whose secret is not set stops with one line naming it.
+The one secret (a repository secret, never printed, never an input): CARGO_REGISTRY_TOKEN for the crates. The stage
+stops with one line naming it when it is not set. The Homebrew tap is another repository and needs no secret: when
+the run is green this Mac pushes it with its own GitHub login (channels.machine_channels), and moves the R package's
+branch in this repository (channels.publish_r_branch: R-universe builds from it); both are the end of `tail_read`.
+The tail's own homebrew job pushes the tap only when a secret HOMEBREW_TAP_TOKEN exists, and says so when not.
 """
 
 from .base import *  # noqa: F401,F403
@@ -146,8 +149,14 @@ class Tail:
         if missing:
             raise Failed("the tail's run %s is green but its state does not hold %s done (%s)" % (
                 view["id"], ", ".join(missing), dest / "capi-state.json"))
-        return "published to pypi by %s run %s (%s); %s" % (TAIL_WORKFLOW, view["id"], view.get("url"),
-                                                           self.state["steps"]["record"].get("line", ""))
+        # the tail is green, so the tag exists: what this machine pushes (the R package's branch in this repository,
+        # channels.publish_r_branch; the Homebrew tap with its own login, channels.machine_channels). A failure here
+        # fails the publish step with the tail's work kept; the rerun reads the green run again and tries only the
+        # channel left
+        pushed = "; ".join(x for x in (self.publish_r_branch(), self.machine_channels()) if x)
+        return "published to pypi by %s run %s (%s); %s%s" % (
+            TAIL_WORKFLOW, view["id"], view.get("url"), self.state["steps"]["record"].get("line", ""),
+            "; " + pushed if pushed else "")
 
     def tail_stage(self, stage):
         """One stage, ON A RUNNER (release-tail.yml; `release_capi.py tail <stage> --version V`): the state restored

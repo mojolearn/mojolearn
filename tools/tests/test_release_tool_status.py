@@ -261,8 +261,18 @@ def test_a_tail_stage_is_the_tools_own_step_and_an_owed_stage_is_not_green(tmp_p
     order = [text.index("\n  %s:\n" % job) for job in ("pypi", "published", "crates", "record", "homebrew", "julia")]
     # (the Julia and R jobs read the release's tag, which carries the records commit: they restore nothing)
     assert order == sorted(order) and text.count("bash tools/ops/release_tail_restore.sh") == 5
-    for job in ("julia_install", "r_universe", "cran"):
+    for job in ("julia_install", "r_package", "cran"):
         assert "\n  %s:\n" % job in text, job
+    # (2026-12-19) no channel needs a secret someone must make: the tap's job pushes only when HOMEBREW_TAP_TOKEN
+    # exists and ends green without it (the release machine pushes the tap with its own login); R-universe has no
+    # job and no secret (its registry names one branch of this repository, which the release moves)
+    tap = text[text.index("\n  homebrew:\n"):text.index("\n  julia_install:\n")]
+    assert tap.index('if [ -z "${TAP_TOKEN:-}" ]') < tap.index('echo "have=false"') < tap.index("release_tail_restore.sh")
+    assert tap.count("if: steps.secret.outputs.have == 'true'") == 2 and "exit 1" not in tap.split("- name: The release")[0]
+    assert "\n  r_universe:\n" not in text and "R_UNIVERSE_TOKEN" not in text + RC.source()
+    assert "HOMEBREW_TAP_TOKEN" not in RC.SECRET_OF.values() and sorted(RC.MACHINE_CHANNELS) == ["homebrew"]
+    assert {ln.split("secrets.")[1].split(" ")[0] for ln in text.splitlines() if "${{ secrets." in ln} == {
+        "CARGO_REGISTRY_TOKEN", "HOMEBREW_TAP_TOKEN"}
     # the website is not part of a release (Andrew, 2026-12-19), and the tail runs from the channel ref, by the seal
     assert "\n  site:\n" not in text and "publish_sites" not in text
     assert 'test "$GITHUB_REF"' not in text and "SEAL_SHA256: ${{ inputs.seal_sha256 }}" in text

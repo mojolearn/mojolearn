@@ -274,7 +274,8 @@ def test_the_records_commit_is_julias_and_the_tags_go_on_it(tmp_path, monkeypatc
     tail = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
     assert 'rev = "v" * ENV["VERSION"]' in tail and "os: [ubuntu-latest, macos-15]" in tail
     assert 'gh release create "cran-$VERSION"' in tail and "R CMD check --as-cran" in tail
-    assert "mojolearn/mojolearn.r-universe.dev" in tail and 'mine[0]["branch"] = tag' in tail
+    # R-universe's registry is never written by a release: it names the R package's one branch (the next tests)
+    assert "mojolearn.r-universe.dev" not in tail.split("\njobs:\n")[1]
 
 
 def test_the_r_package_pins_no_release_and_is_published_only_when_it_changed(tmp_path, monkeypatch):
@@ -328,7 +329,7 @@ def test_the_r_package_pins_no_release_and_is_published_only_when_it_changed(tmp
     assert RP.decide("0.9.3", "HEAD")[:2] == (True, "0.9.2")
     # the tail runs the R jobs only when the package changed; the readiness gate says which it is
     tail = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
-    assert tail.count("needs.r_package.outputs.changed == 'true'") == 2
+    assert tail.count("needs.r_package.outputs.changed == 'true'") == 1          # the CRAN tarball's job
     assert 'python3 tools/ops/r_package.py changed --version "$VERSION" --to HEAD' in tail
     assert "RP.decide(self.version, self.commit" in RC.source()
     # the package: no record of a release, the manifest's name, the two arguments, no version-named directory
@@ -336,6 +337,143 @@ def test_the_r_package_pins_no_release_and_is_published_only_when_it_changed(tmp
     assert not (ROOT / "r" / "mojolearn" / "R" / "native_archives.R").exists()
     assert "version = NULL, sha256 = NULL, from = NULL" in library and '"NATIVE-ARCHIVES.txt"' in library
     assert "/latest/download" in library and "file.path(.ml_user_lib_root(), .ml_package_version)" not in library
+
+
+def _calls(monkeypatch, answer=None):
+    """RC.run and channels' subprocess.run recorded (every command as a list of words), nothing executed. ANSWER
+    (cmd words) -> (rc, stdout) for a command that must answer something else than success with no output."""
+    seen = []
+
+    class Got:
+        def __init__(self, rc, out):
+            self.returncode, self.stdout, self.stderr = rc, out, ""
+
+    def reply(cmd):
+        words = [str(c) for c in cmd]
+        seen.append(words)
+        return (answer(words) if answer else None) or (0, "")
+
+    monkeypatch.setattr(RC, "run", lambda cmd, *a, **k: reply(cmd)[0])
+    monkeypatch.setattr(CH.subprocess, "run", lambda cmd, *a, **k: Got(*(
+        reply(cmd) if not k.get("capture_output") or k.get("text") else
+        (lambda rc, out: (rc, out.encode() if isinstance(out, str) else out))(*reply(cmd)))))
+    monkeypatch.setattr(CH.time, "sleep", lambda s: seen.append(["sleep", str(s)]))
+    return seen
+
+
+def test_the_release_machine_pushes_the_tap_with_its_own_login_and_reads_it_back(tmp_path, monkeypatch):
+    """Andrew, 2026-12-19: no channel may need a token he has to make. The Homebrew tap is another repository, so the
+    release machine pushes it with its own GitHub login (git through gh's credential helper: no token is read or
+    printed): clone, the sealed formula, commit, tag, one atomic push, tried again over a poor connection, and the
+    pushed refs read back. Done once per candidate; never on a runner of the tail."""
+    r = _release(tmp_path, monkeypatch)
+    r.args.channels = "homebrew"
+    formula = r.rel / "homebrew" / "Formula" / "mojolearn.rb"
+    formula.parent.mkdir(parents=True)
+    formula.write_text("class Mojolearn < Formula\nend\n")
+    head = "c" * 40
+    failures = {"push": 2}
+
+    def answer(words):
+        if "clone" in words:
+            (Path(words[-1]) / "Formula").mkdir(parents=True)
+            return 0, ""
+        if "push" in words and failures["push"]:
+            failures["push"] -= 1
+            return 1, ""                                       # the connection dropped twice
+        if "ls-remote" in words:
+            return 0, "%s\trefs/heads/main\n%s\trefs/tags/v%s\n" % (head, head, r.version)
+        if words[:1] == ["git"] and "show" in words:
+            return 128, ""                                     # the tap has no tag of this version yet
+        if "--verify" in words:
+            return 1, ""
+        if "diff" in words:
+            return 1, ""                                       # the formula changed: commit it
+        if "config" in words:
+            return 0, "someone@example.invalid\n"
+        return None
+    seen = _calls(monkeypatch, answer)
+    monkeypatch.setattr(RC, "git", lambda *a, **k: "main" if "--abbrev-ref" in a else head)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    line = r.machine_channels()
+    assert line == "the tap mojolearn/homebrew-tap holds mojolearn %s (tag v%s, read back)" % (r.version, r.version)
+    pushes = [w for w in seen if "push" in w]
+    assert len(pushes) == 3 and seen.count(["sleep", str(CH.MACHINE_WAIT)]) == 2
+    assert pushes[0][:5] == list(CH.GIT_AS_GH) and "--atomic" in pushes[0]
+    assert pushes[0][-2:] == ["HEAD:refs/heads/main", "refs/tags/v" + r.version]
+    assert (r.rel / "channels" / "homebrew" / "Formula" / "mojolearn.rb").read_text() == formula.read_text()
+    # nothing reads a token: no `gh auth token`, no secret, no header with a credential
+    assert not [w for w in seen if "token" in " ".join(w).lower() or "AUTHORIZATION" in " ".join(w)]
+    # done once per candidate; a runner of the tail runs none of it
+    before = len(seen)
+    assert r.machine_channels() == line and len(seen) == before
+    r.state["machine_channels"] = {}
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert r.machine_channels() == "" and len(seen) == before
+    # a channel that was not asked for, or is held back, is not pushed
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    r.state["held"] = {"homebrew": "held back by --hold"}
+    assert r.machine_channels() == "" and len(seen) == before
+    # a tag of this version with another formula is never moved
+    r.state["held"] = {}
+
+    def tagged(words):
+        if "clone" in words:
+            (Path(words[-1]) / "Formula").mkdir(parents=True)
+        if words[:1] == ["git"] and "show" in words:
+            return 0, "another formula\n"
+        return None
+    _calls(monkeypatch, tagged)
+    with pytest.raises(RC.Failed, match="a tag is never moved"):
+        r.machine_channels()
+
+
+def test_r_universe_builds_one_branch_that_a_release_moves_only_when_the_r_package_changed(tmp_path, monkeypatch):
+    """Andrew, 2026-12-19: R-universe's registry names ONE branch of this repository, once; a release whose R package
+    changed fast-forwards that branch to the verified source and reads it back; no other repository is written, no
+    secret is needed, and an unchanged R package moves nothing."""
+    assert CH.universe_problem(ROOT) == ""                           # packaging/r-universe/packages.json as it stands
+    registry = json.loads((ROOT / "packaging" / "r-universe" / "packages.json").read_text())
+    assert registry == [{"package": "mojolearn", "url": "https://github.com/mojolearn/mojolearn",
+                         "subdir": "r/mojolearn", "branch": CH.R_BRANCH}]
+    r = _release(tmp_path, monkeypatch)
+    target = "e" * 40
+    seen = _calls(monkeypatch)
+    monkeypatch.setattr(RC, "git", lambda *a, **k: target + ("\trefs/heads/" + CH.R_BRANCH if "ls-remote" in a else ""))
+    monkeypatch.setattr(RC, "r_universe_serves", lambda opener=None: "R-universe serves mojolearn 0.9.1 now")
+    assert r.publish_r_branch() == "" and not seen                    # the r channel was not asked for
+    r.args.channels = "r"
+    monkeypatch.setattr(CH.RP, "decide", lambda version, to, root=None, remote="origin": (
+        True, "0.9.1", "changed since the CRAN version 0.9.1: r/mojolearn/R/library.R"))
+    line = r.publish_r_branch()
+    assert "the branch %s is at %s (read back)" % (CH.R_BRANCH, target[:12]) in line and "serves mojolearn 0.9.1" in line
+    pushes = [w for w in seen if "push" in w]
+    assert len(pushes) == 1 and pushes[0][-1] == "%s:refs/heads/%s" % (target, CH.R_BRANCH)
+    assert "--force" not in pushes[0] and not [w for w in pushes[0] if w.startswith("+")]      # fast-forward only
+    assert r.publish_r_branch() == line and len([w for w in seen if "push" in w]) == 1         # once per candidate
+    r.state.pop("r_branch")
+    monkeypatch.setattr(CH.RP, "decide", lambda version, to, root=None, remote="origin": (
+        False, "0.9.1", "R package unchanged since the CRAN version 0.9.1: no submission needed"))
+    line = r.publish_r_branch()
+    assert line.startswith("R package unchanged since the CRAN version 0.9.1") and "stays where it is" in line
+    assert len([w for w in seen if "push" in w]) == 1
+    # what R-universe serves is a report line, never a failure
+
+    class Page:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps({"Version": "0.9.2", "RemoteSha": "f" * 40}).encode()
+    assert CH.r_universe_serves(lambda url, timeout=0: Page()) == \
+        "R-universe serves mojolearn 0.9.2 now (built from %s)" % ("f" * 12)
+
+    def offline(url, timeout=0):
+        raise OSError("no network")
+    assert CH.r_universe_serves(offline) == "R-universe did not say what it serves now (OSError)"
 
 
 def test_the_published_manifest_is_checked_against_the_published_archives(tmp_path, monkeypatch):

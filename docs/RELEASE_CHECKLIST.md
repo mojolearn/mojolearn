@@ -254,10 +254,10 @@ development branch -> freeze the product artifacts once -> verify the exact arti
   and macOS, then the registration comment is posted on the tag's commit. For R the job `r_package` first asks
   whether `r/mojolearn` changed since the last R publication (`tools/ops/r_package.py`; the newest tag `cran-<x>`;
   the two lines that repeat the version do not count). Unchanged: nothing is published, and the readiness gate's row
-  reads "R package unchanged since the CRAN version <x>: no submission needed". Changed: R-universe's
-  `packages.json` gets the tag (secret `R_UNIVERSE_TOKEN`), the CRAN tarball is built from the tag,
-  `R CMD check --as-cran` is run, and the tarball and the check's log are put on the release `cran-<version>` for
-  the CRAN form, which stays Andrew's.
+  reads "R package unchanged since the CRAN version <x>: no submission needed". Changed: the CRAN tarball is built
+  from the tag, `R CMD check --as-cran` is run, and the tarball and the check's log are put on the release
+  `cran-<version>` for the CRAN form, which stays Andrew's; and the release machine sets R-universe's
+  `packages.json` to the tag (below).
 - **TestPyPI is a rehearsal** (`--publish testpypi`), never a step of the path to PyPI. A file over its 100 MiB limit
   is left out there with a plain line; whatever it answers is recorded and holds nothing back.
 - **The limits** are one table, `tools/ops/release_channels.py`: PyPI per project from `packaging/pypi_limits.json`
@@ -304,5 +304,15 @@ the crates, the record (the evidence commit, the tags, the release made the late
 for. Each job first hashes every shipped file against the freeze manifest (`tools/ops/release_tail_restore.sh`). A
 rerun of the command reads the run; when a job fails, fix the cause and `gh run rerun <run> --failed`.
 
-Repository secrets, set once: `CARGO_REGISTRY_TOKEN` (the crates), `HOMEBREW_TAP_TOKEN` (push to the tap). A job whose secret is missing stops
-with one line naming it. Without `--tail` the same steps run from the Mac as before.
+One repository secret, set: `CARGO_REGISTRY_TOKEN` (the crates). The crates job stops with one line naming it when
+it is missing. Without `--tail` the same steps run from the Mac as before.
+
+The Homebrew tap (`mojolearn/homebrew-tap`) and the R-universe registry (`mojolearn/mojolearn.r-universe.dev`) are
+other repositories, and no token for them is kept anywhere. The release machine pushes both itself, with its own
+GitHub login (git through `gh`'s credential helper; no token is read or printed), once the tag exists: after the
+tail's run is green, or at the end of the record step without `--tail`. For the tap: clone, the sealed formula to
+`Formula/mojolearn.rb`, commit, tag `v<version>`, push, and the pushed branch and tag read back. For R-universe,
+only when the R package changed: `packages.json` with `branch` the tag, commit, push, read back. Each clone and
+push is tried up to six times, twenty seconds apart. A rerun finds what is there and pushes nothing; a channel
+that failed is the only thing a rerun tries. The readiness gate has a row per channel: GitHub says this machine's
+login may push to the repository.

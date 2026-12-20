@@ -47,12 +47,16 @@ URL, tapped from a local git directory, `brew install`, `brew test`) and writes 
 "not on this machine" (the box runs as root and has no Homebrew). The formula's Linux block is therefore not
 install-checked by the release.
 
-## The release step (orchestrator, once, after `--publish pypi` passed)
+## The release step (the release tool, on the release machine, with `--channels homebrew`)
 
-1. Once ever: create the public repository `github.com/mojolearn/homebrew-tap` with `packaging/homebrew/README.md` as
-   its README.
-2. Each release: copy the release directory's `homebrew/Formula/mojolearn.rb` (also on the candidate as
-   `mojolearn.rb`) to the tap's `Formula/mojolearn.rb`, commit "mojolearn <v>", tag `v<v>`, push.
+1. The tap is the public repository `github.com/mojolearn/homebrew-tap` (its README is `packaging/homebrew/README.md`).
+2. Each release, once the tag `v<v>` exists, the release tool (`tools/release_tool/channels.py publish_homebrew`)
+   clones the tap, copies the release directory's `homebrew/Formula/mojolearn.rb` (the sealed file, also on the
+   candidate as `mojolearn.rb`) to the tap's `Formula/mojolearn.rb`, commits "mojolearn <v>", tags `v<v>`, pushes
+   the branch and the tag together, and reads both back. It uses the machine's own GitHub login (git through
+   `gh`'s credential helper): no token is stored as a secret, read or printed. A clone or a push is tried up to six
+   times. Run again it finds the tag and pushes nothing; a tag `v<v>` with another formula stops it, because a tag
+   is never moved. The readiness gate checks beforehand that the login may push to the tap.
 3. Nothing else lives in the tap. Its URLs point at the candidate prerelease of `mojolearn/mojolearn`, which stays
    public with its assets.
 
