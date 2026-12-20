@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "GridSearchCV",
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict_log_proba"}, "note": "lane w520-s5: predict_log_proba (best_estimator_'s predict_proba and its log) as the call of this lane; predict is the make_scorer lane's call"},
       "kind": 10,
       "role": "regressor",
       "doc": "Exhaustive search over a parameter grid by cross-validation.",
