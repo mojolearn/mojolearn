@@ -85,7 +85,8 @@ COMMIT_MEMBER = "commit"
 
 
 def fast_targets() -> tuple[str, ...]:
-    """The fast GPU targets a release ships (tools/ops/check_tiers.py FAST_TARGETS; read there, never listed twice)."""
+    """The fast GPU targets the fast checks run for, each rented vendor's one (tools/ops/check_tiers.py FAST_TARGETS;
+    read there, never listed twice)."""
     import check_tiers
     return tuple(check_tiers.FAST_TARGETS)
 

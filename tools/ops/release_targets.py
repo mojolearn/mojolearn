@@ -44,12 +44,14 @@ A target of another vendor family, or one the pinned Mojo toolchain cannot build
     release_targets.py modes TARGET                             the modes TARGET is built in, comma-separated
     release_targets.py code TARGET                              the form of TARGET's device code
     release_targets.py verify VENDOR                            the library the release verifies for VENDOR
+    release_targets.py fast-gate                                the target of each rented vendor's one fast library
     release_targets.py table                                    every row, for a person
 
 WHY A FILE OF ITS OWN, AND NOT IN ANY BUILD KEY: the list decides WHICH libraries exist, never a byte of one. Adding a
 row must rebuild and re-verify nothing that already exists, so no key hashes this file. The one fact here that decides
 a library's bytes, the form of a target's device code, is keyed by its VALUE for that target (tools/ops/capi_split.py
-`unit_keys`: "code"), so changing sm_89 from cubin to ptx moves sm_89's keys and no other target's.
+`verify_keys` and tools/ops/core_reach.py `build_common`: "code"), so changing sm_89 from cubin to ptx moves sm_89's
+keys and no other target's.
 
 Pure data and pure functions, standard library only; serial by nature (a table of a few rows).
 """
@@ -147,12 +149,13 @@ def modes_of(target):
 def device_code(target):
     """The form of TARGET's device code (DEVICE CODE, the module note). A target that is not in the list (a build by
     hand of another architecture) reads as the build always treated it: an NVIDIA one as a native set (cubin), an AMD
-    one as hip, anything else as metallib."""
+    one as hip, `metal` as metallib; the CPU column (`host`) and anything else has none ("none")."""
     row = _BY_TARGET.get(target)
     if row is not None:
         return row["code"]
     text = str(target)
-    return "cubin" if text.startswith("sm_") else "hip" if text.startswith("gfx") else "metallib"
+    return ("cubin" if text.startswith("sm_") else "hip" if text.startswith("gfx")
+            else "metallib" if text == "metal" else "none")
 
 
 def vendors(platform=None):
@@ -264,11 +267,13 @@ def main(argv=None):
             print(row_of(rest[0])["code"])
         elif command == "verify" and len(rest) == 1:
             print(verify_library(rest[0]))
+        elif command == "fast-gate" and not rest:
+            print(",".join(fast_gate_targets("linux")))
         elif command == "table" and not rest:
             print(table())
         else:
             print("usage: release_targets.py list [--platform P] [--host] | modes TARGET | code TARGET | "
-                  "verify VENDOR | table", file=sys.stderr)
+                  "verify VENDOR | fast-gate | table", file=sys.stderr)
             return 2
     except KeyError as e:
         print("release_targets: %s" % (e.args[0] if e.args else e), file=sys.stderr)
