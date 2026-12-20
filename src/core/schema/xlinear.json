@@ -497,7 +497,9 @@
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "scores_", "block": "FAMILY+6", "shape": "[f,m]", "dtype": "F32", "container": "labels_dict", "keys_from": "classes_", "doc": "The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes)."},
-        {"name": "Cs_", "container": "list", "item_types": ["float"], "new_words": {"from": 7, "count_at": 6}, "shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."}
+        {"name": "Cs_", "container": "list", "item_types": ["float"], "new_words": {"from": 7, "count_at": 6}, "shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."},
+        {"name": "l1_ratio_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there)."},
+        {"name": "l1_ratios_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: no elastic-net ratios were searched (only the l2 penalty is implemented; scikit-learn holds an array of None there)."}
       ]
     },
     {
