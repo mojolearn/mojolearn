@@ -29,14 +29,13 @@ MEMBER_OP_NEW parameters (Float64 words):
   [6] 1: a DecisionTreeRegressor left at n_bins=None (the image's bin count)
   [7] ET max_samples as a fraction of the fit's rows (0.0: the slot holds it)
   [8] 1: the fast tier; [9] 1: the parallel_groves predict engine
-  [10] 1: every fit also computes the feature importances (the estimator's
-      `fit(..., feature_importances=True)`), exported as
-      `MEMBER_BLOCK_FEATURE_IMPORTANCES`. The admission writes 0; a caller
-      that reads importances (recursive elimination, selection from a
-      model) sets it to 1 in `plan.params` before `member_new`. RF layout
-      only: the ExtraTrees fit computes none (a 1 there is refused). One fit
-      asks it with MEMBER_FIT_OPTIONS and option word FM_OPTION_IMPORTANCES
-      (the schema's fit keyword `feature_importances`; lane CORE-ADMIT).
+  [10] 1: every fit also computes the feature importances, exported as
+      `MEMBER_BLOCK_FEATURE_IMPORTANCES`. The random forest and the
+      best-splitter tree schemas write 1 (scikit-learn computes them at every
+      fit; lane w520-s4); a caller that reads importances (recursive
+      elimination, selection from a model) sets it to 1 in `plan.params`
+      before `member_new`. RF layout only: the ExtraTrees fit computes none
+      (a 1 there is refused).
   [11] 1: every fit also computes the out-of-bag outputs (the estimator's
       `oob_score=True`: `oob_decision_function_` or `oob_prediction_`, and
       `oob_score_`), in the same fit body the estimator's own fit runs
@@ -153,7 +152,7 @@ host workers. Serial by nature: the
 store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
-from std.math import log
+from std.math import log, sqrt, log2
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
@@ -217,8 +216,8 @@ comptime _INDEX_SPAN = 16777216
 #: MEMBER_OP_NEW word positions (module docstring), shared by every caller
 comptime FM_WORD_IMPORTANCES = 10
 #: THE FIT OPTION WORDS (lane CORE-ADMIT): a FIT with MEMBER_FIT_OPTIONS reads `call.params` as these words for
-#: that one fit (`_fit`); a caller without the flag hands none (every caller before it).
-comptime FM_OPTION_IMPORTANCES = 0
+#: that one fit (`_fit`); a caller without the flag hands none (every caller before it). Word 0 (the importances
+#: request of the deleted fit keyword `feature_importances`, lane w520-s4) is read by nothing.
 #: THE CLASS-WEIGHT OPTION WORD (lane M-TREES, pass 3): option word 1 of a FIT with MEMBER_FIT_OPTIONS is the
 #: constructor's `class_weight` as the schemas pack it (core/schema/tree.json, forest.json, extra_trees.json:
 #: `"pack": {"fit_option": 1}`, spec C21): FOREST_CW_NONE 0, FOREST_CW_BALANCED 1 (the fit makes the row weights
@@ -358,6 +357,19 @@ comptime FM_BLOCK_PATH_INDPTR = MEMBER_BLOCK_FAMILY + 29
 comptime FM_BLOCK_PATH_INDICES = MEMBER_BLOCK_FAMILY + 30
 comptime FM_BLOCK_PATH_NODES = MEMBER_BLOCK_FAMILY + 31
 comptime FM_BLOCK_N_OUTPUTS = MEMBER_BLOCK_FAMILY + 32
+#: `max_features_` of a decision tree (lane w520-s4): float64 1 x 1, NEW words 3 to 5 resolved against the fitted width as
+#: scikit-learn resolves them (all, int(sqrt(n)), int(log2(n)), the count, int(fraction * n), each at least 1), by name
+#: only; refused for the ExtraTrees layout (a splitter='random' tree keeps its inner estimator's setting).
+comptime FM_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 33
+#: `estimators_` of the forests and RandomTreesEmbedding (lane w520-s4; the schemas' state-list attribute, core/member_host_door.mojo
+#: `member_host_attribute_state`): tree u's blocks at FM_BLOCK_ESTIMATORS + u * FM_ESTIMATOR_STEP + j, by name only:
+#: j 0 its spec words [the decision tree's member kind (0 classifier, 1 regressor), then `fm_saved_words` of this
+#: layout], j 1 the forest's scalars for one tree (trees 1, nodes the tree's, the metadata's tree count 1), j 2 its
+#: offsets [0, nodes], j 3 .. 6 its slices of colid, quesval, left_child (tree-local) and leaves: the TREE family's
+#: import takes them as a fitted tree's own (the slicing ensemble/meta_admit_result.mojo `_batched_trees` does for a
+#: Bagging's batched forest).
+comptime FM_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 100
+comptime FM_ESTIMATOR_STEP = 10
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -441,6 +453,12 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var path_nodes: List[Int64]
     #: FM_BLOCK_N_OUTPUTS's word, built at the ask
     var n_outputs_word: List[Float64]
+    #: `estimators_`' last exported tree (FM_BLOCK_ESTIMATORS): its spec words, scalars and offsets, built at the ask;
+    #: `max_features_`'s word (FM_BLOCK_MAX_FEATURES)
+    var est_words: List[Float64]
+    var est_scalars: List[Float64]
+    var est_offsets: List[Int32]
+    var max_features_word: List[Float64]
     #: (lane lack-a2) FM_BLOCK_RTE_FOREST: forest_'s spec words (an ExtraTreesRegressor of the saved form), per ask
     var rte_forest: List[Float64]
     #: (lane parity-classic2) FM_BLOCK_MODEL_SHA: the model digest's 64 hex digits and a NUL, per ask
@@ -523,6 +541,10 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.path_indices = List[Int64]()
         self.path_nodes = List[Int64]()
         self.n_outputs_word = List[Float64]()
+        self.est_words = List[Float64]()
+        self.est_scalars = List[Float64]()
+        self.est_offsets = List[Int32]()
+        self.max_features_word = List[Float64]()
         self.rte_rows = 0
         self.rte_forest = List[Float64]()
         self.model_sha = List[UInt64]()
@@ -560,7 +582,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # V14 / 14: the slot lost `lent` / `lent_addrs` / `lent_counts` (the borrowed-block import no caller used); the four
 # names and the version argument moved together; the slot layout is re-recorded with --record-slots.
 # V15 / 15 (lane w520-s4, 2026-12-20): the slot gained `path_indptr` / `path_indices` / `path_nodes` (decision_path) and
-# `n_outputs_word`; the four names and the version argument moved together (RUN OWED: --record-slots).
+# `n_outputs_word`, `est_words` / `est_scalars` / `est_offsets` (estimators_) and `max_features_word`; the four names
+# and the version argument moved together (RUN OWED: --record-slots).
 
 
 struct _ForestStore[name: StaticString]:
@@ -1412,16 +1435,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("TypeError: a " + estimator + " member reads every column (no column index)")
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    # THE FIT OPTIONS (lane CORE-ADMIT; MEMBER_FIT_OPTIONS with the caller's option words): word FM_OPTION_IMPORTANCES
-    # 1 = this fit also computes the feature importances (the estimator's `fit(..., feature_importances=True)`,
-    # given by name through the schema's fit keywords: core/member_host_door.mojo `member_host_fit_named`). The NEW
-    # word FM_WORD_IMPORTANCES still asks it for every fit of the state (its other callers); either one asks.
+    # THE IMPORTANCES: the NEW word FM_WORD_IMPORTANCES asks them for every fit of the state. (Lane w520-s4: option
+    # word FM_OPTION_IMPORTANCES, the fit keyword `feature_importances=True`, is gone with that keyword: the random
+    # forest and the best-splitter tree compute them at every fit, as scikit-learn's do (core/schema/forest.json /
+    # tree.json fixed word 10), so the keyword had nothing left to ask; option word 0 is packed by no schema now.)
     var importances = slot[].importances
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > FM_OPTION_IMPORTANCES:
-        if _F64P(unsafe_from_address=call[].params)[FM_OPTION_IMPORTANCES] != 0.0:
-            if slot[].et:
-                raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
-            importances = True
     # FM_FLAG_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector too, after the forest's in the one buffer
     var tree_importance = (call[].flags & FM_FLAG_TREE_IMPORTANCE) != 0
     if tree_importance:
@@ -2266,6 +2284,66 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             n = slot[].mo.n_outputs if slot[].mo.multi() else 1
         slot[].n_outputs_word = [Float64(n)]
         call[].dst = MemberMatrix(Int(slot[].n_outputs_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == FM_BLOCK_MAX_FEATURES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `max_features_` (lane w520-s4), by name only: NEW words 3 .. 5 (ensemble/forest_config_run.mojo
+        # FOREST_FEATURES_*: 0 all, 1 sqrt, 2 log2, 3 a count, 4 a fraction) resolved as scikit-learn resolves them
+        if slot[].et:
+            raise Error("AttributeError: '" + _public_name(slot, estimator) + "' object has no attribute "
+                + "'max_features_' (a splitter='random' tree keeps its inner estimator's setting)")
+        var n = slot[].features
+        var k = n
+        if slot[].form == 1:
+            k = max(1, Int(sqrt(Float64(n))))
+        elif slot[].form == 2:
+            k = max(1, Int(log2(Float64(n))))
+        elif slot[].form == 3:
+            k = slot[].count
+        elif slot[].form == 4:
+            k = max(1, Int(slot[].fraction * Float64(n)))
+        slot[].max_features_word = [Float64(k)]
+        call[].dst = MemberMatrix(Int(slot[].max_features_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block >= FM_BLOCK_ESTIMATORS and block < FM_BLOCK_ESTIMATORS + FM_ESTIMATOR_STEP * slot[].trees and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `estimators_` (lane w520-s4), by name only: tree u's spec words, scalars and model slices (FM_BLOCK_ESTIMATORS
+        # note); the slices are views of the slot's own arrays, valid until its next fit, import or free
+        var u = (block - FM_BLOCK_ESTIMATORS) // FM_ESTIMATOR_STEP
+        var part = (block - FM_BLOCK_ESTIMATORS) % FM_ESTIMATOR_STEP
+        var model = _model_addresses(slot)
+        var starts = _I32P(unsafe_from_address=model[0])
+        var lo = Int(starts[u])
+        var nodes = Int(starts[u + 1]) - lo
+        if lo < 0 or nodes < 1 or lo + nodes > _model_count(slot, 1):
+            raise Error("ValueError: mojolearn: tree " + String(u) + "'s offsets exceed the forest's node storage")
+        if part == 0:
+            var saved = fm_saved_words(0.0 if slot[].classifier else 1.0, slot[].et, False)
+            var words = List[Float64](capacity=1 + len(saved))
+            words.append(0.0 if slot[].classifier else 1.0)  # the decision tree's member kind (core/schema/tree.json)
+            for k in range(len(saved)):  # small-loop(the saved form's NEW words, once per tree read)
+                words.append(saved[k])
+            slot[].est_words = words^
+            call[].dst = MemberMatrix(Int(slot[].est_words.unsafe_ptr()), 1, len(slot[].est_words), MEMBER_F64)
+        elif part == 1:
+            slot[].est_scalars = slot[].scalars.copy()
+            if len(slot[].est_scalars) < 6:
+                raise Error("member ABI: a fitted forest state needs its scalars")
+            slot[].est_scalars[1] = 1.0
+            slot[].est_scalars[2] = Float64(nodes)
+            if Int(slot[].est_scalars[5]) >= 1 and len(slot[].est_scalars) > 6:
+                slot[].est_scalars[6] = 1.0  # the RF metadata's tree count (`_scalars`)
+            call[].dst = MemberMatrix(Int(slot[].est_scalars.unsafe_ptr()), 1, len(slot[].est_scalars), MEMBER_F64)
+        elif part == 2:
+            slot[].est_offsets = [Int32(0), Int32(nodes)]
+            call[].dst = MemberMatrix(Int(slot[].est_offsets.unsafe_ptr()), 1, 2, MEMBER_I32)
+        elif part == 3:
+            call[].dst = MemberMatrix(model[1] + 4 * lo, 1, nodes, MEMBER_I32)
+        elif part == 4:
+            call[].dst = MemberMatrix(model[2] + 4 * lo, 1, nodes, MEMBER_F32)
+        elif part == 5:
+            call[].dst = MemberMatrix(model[3] + 4 * lo, 1, nodes, MEMBER_I32)
+        elif part == 6:
+            call[].dst = MemberMatrix(model[4] + 4 * lo * slot[].outputs, nodes, slot[].outputs, MEMBER_F32)
+        else:
+            raise Error("member ABI: a forest member has no fitted block " + String(block))
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block
