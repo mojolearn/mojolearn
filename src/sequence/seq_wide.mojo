@@ -4900,7 +4900,7 @@ def _read_word[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], off: Int) ra
     comptime EA = size_of[Scalar[A]]()
     rt.get(Int(word.unsafe_ptr()), off, EA)
     var v: Float64
-    comptime if A == DType.float64:
+    comptime if A == DType.float64 or A == W64:
         v = word[0]
     else:
         v = Float64(bitcast[DType.float32](UInt32(Int(bitcast[DType.uint64](word[0])) & 0xFFFFFFFF)))
@@ -5123,7 +5123,7 @@ def _fit[S: DType, A: DType](
     # the monitored loss's finite range is the accumulator's (lane wide-left): a float64 model's loss above float32's
     # largest value is finite and monitored; float16 accumulates in float32 and keeps float32's range
     var monitor = EpochMonitor(cfg.tol, cfg.patience)
-    comptime if A == DType.float64:
+    comptime if A == DType.float64 or A == W64:
         monitor = EpochMonitor.float64(cfg.tol, cfg.patience)
     var step = cfg.start_step
     var best = Float64(0)
@@ -5385,8 +5385,9 @@ def seq_wide_fit(dtype: Int, plan: WidePlan, cfg: WideConfig, data: WideData, mu
     """A wide model's fit on the library's column; returns the class count (0: dense targets). `st` carries the
     starting buffers in (resume, load_state_dict) and the fitted ones out."""
     if dtype == WIDE_F64:
+        # lane w524: the Apple GPU's float64 is the W64 words (module note), every other column the hardware double
         comptime if TARGET_COLUMN == COLUMN_APPLE:
-            raise Error(WIDE_MPS_F64)
+            return _fit[W64, W64](plan, cfg, data, st)
         else:
             return _fit[DType.float64, DType.float64](plan, cfg, data, st)
     return _fit[DType.float16, DType.float32](plan, cfg, data, st)
@@ -5609,7 +5610,7 @@ def _step[S: DType, A: DType](
         rt.get(Int(words.unsafe_ptr()), o_acc, 4 * EA * count)
         var wp = Int(words.unsafe_ptr())
         for s in range(count):  # driver-loop: over the call's batches (one loss word each, host words)
-            comptime if A == DType.float64:
+            comptime if A == DType.float64 or A == W64:
                 losses.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1])
             else:
                 losses.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1]))
@@ -5648,11 +5649,12 @@ def seq_wide_step(
     lane audit-wide, the module note of the session store)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
-            raise Error(WIDE_MPS_F64)
+            _step[W64, W64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses, out_addr,
+                            sess)
         else:
             _step[DType.float64, DType.float64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out,
                                                 losses, out_addr, sess)
-            return
+        return
     _step[DType.float16, DType.float32](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses,
                                         out_addr, sess)
 
@@ -5750,11 +5752,11 @@ def seq_wide_predict(
     `lens` the rows' sequence lengths (empty: none); `sess` the model's session arena (0: none; lane audit-wide)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
-            raise Error(WIDE_MPS_F64)
+            _predict[W64, W64](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
         else:
             _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens,
                                                    sess)
-            return
+        return
     _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
 
 

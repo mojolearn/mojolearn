@@ -164,14 +164,14 @@ from training.checkpoint import Checkpoint, checkpoint_body, save_checkpoint_sha
 from autograd.model_descriptor import FIT_PLAN_MARK, FIT_PLAN_MAX_DEVICES
 from autograd.model_fit_plan import FitCheckpointHook
 from autograd.fit_checkpoint_write import fit_checkpoint_write
-from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from checks.vendor import COMPILED_VENDOR
 # lane seq-dtypes (2026-12-07): the float64 and float16 models (sequence/seq_wide.mojo), reached only when the slot's
 # dtype is not float32 (`_wide_of`)
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, seq_wide_convert, wide_item, wide_dtype_name,
     WIDE_F64, WIDE_F16, WIDE_LOSS_MSE, WIDE_LOSS_CE, WIDE_LOSS_L1, WIDE_OPT_SGD, WIDE_OPT_ADAM, WIDE_OPT_ADAMW,
-    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_LABELS, WIDE_MPS_F64,
+    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_LABELS,
 )
 # lane seq-dtypes2: the wide fit's arrays and buffers, the wide steps (sequence/seq_wide_step.mojo)
 from sequence.seq_wide import (
@@ -3149,9 +3149,6 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     slot[].w_third = List[UInt8]()
     if info.wide_at > 0:
         var wide = model_checkpoint_wide_read(ck, info.wide_at, name)
-        comptime if TARGET_COLUMN == COLUMN_APPLE:
-            if wide.dtype == WIDE_F64:
-                raise Error(WIDE_MPS_F64)
         slot[].wide = wide.dtype
         # an owned field leaves its aggregate by swap (the record is dropped whole after)
         swap(slot[].w_params, wide.params)
@@ -3412,14 +3409,11 @@ def _to(slot: _SlotP, call: _CallP) raises:
     """to(device=None, dtype=None) (bindings/torch_to_unpack.mojo `torch_to_device` and the door's device rule): the
     library's own device (or None) is the model as it is, another column's is refused naming the library that serves
     it (a state belongs to the library that made it: C_LIBRARY_NN_SURFACE.md 9). dtype (lane seq-dtypes): PyTorch's
-    Module.to(dtype): float32, float64 (model.double(); refused on the Apple column in PyTorch's MPS words) or float16
+    Module.to(dtype): float32, float64 (model.double(); on the Apple GPU in software binary64, sequence/seq_wide.mojo W64) or float16
     (model.half()); the fitted parameters are converted once (`_wide_convert`), later fits and predicts run in it."""
     var target = -1
     if not seq_value_none(call, 1):
         target = _dtype_code(seq_value_text(call, 1, "dtype"))
-        comptime if TARGET_COLUMN == COLUMN_APPLE:
-            if target == WIDE_F64:
-                raise Error(WIDE_MPS_F64)
     if not seq_value_none(call, 0):
         var device = seq_value_text(call, 0, "device")
         var code = -1
@@ -5228,9 +5222,6 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         elif text != "float32":
             raise Error("ValueError: Refused: the recipe's Sequential dtype '" + text + "' is not float32, float64 "
                 + "or float16")
-    comptime if TARGET_COLUMN == COLUMN_APPLE:
-        if wide == WIDE_F64:
-            raise Error(WIDE_MPS_F64)
     if wide != slot[].wide:
         _wide_settle(slot)  # lane audit-wide: a held wide session's words first (one compare when none)
         _wide_convert(slot, wide)
