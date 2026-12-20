@@ -16,6 +16,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **The multi-device drivers are part of verify.** Every driver that trains or predicts across devices is run with
   two ranks on one GPU and must give the one-device bits, on each vendor.
+- **Three pretrained networks in verify.** `python -m mojolearn verify` imports and runs MNIST-12, MobileNet V3 Small
+  (torchvision's `IMAGENET1K_V1` weights) and BERT-Tiny (`google/bert_uncased_L-2_H-128_A-2`) from ONNX files that
+  ship with the package, each with its licence notice, on fixed inputs and offline: the outputs must give the recorded
+  digest on every vendor, the leading outputs of MobileNet V3 Small and BERT-Tiny must match ONNX Runtime's, and each
+  file's SHA-256 is checked against the model catalog before it is imported. `verify --quick` runs MNIST-12. The
+  files sit in the `models` directory beside the library (`MOJOLEARN_MODELS_DIR` names another); MNIST-12 is read
+  from there too instead of from a copy inside the library. The Python package grows by about 28 MB, as does the
+  core native archive the other language packages install; the language packages themselves do not grow.
+- **ONNX import:** `CastLike`, and `Cast` of integer values to bool (the cast an attention mask takes).
 - **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
   byte language model.
 - **The verify functions are one module.** `verify_lanes`, `verify_compare`, `verify_model`, `verify_recipe` and the

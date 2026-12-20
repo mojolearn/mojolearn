@@ -84,6 +84,9 @@ python -m mojolearn verify --quick    # one representative lane per family, agai
 the verifier catch it. Every fitted model has a `digest_`: print it on two
 machines and compare. The verifier is part of the core library too, so every
 language package runs it (its module `verification`: `verification.lanes`, `verification.model`, `verification.recipe`).
+`python -m mojolearn verify` also imports and runs three real pretrained networks that ship with the package
+(MNIST-12, MobileNet V3 Small and BERT-Tiny, as ONNX files with their licences), on fixed inputs, offline, after
+checking each file's SHA-256 against the model catalog; `--quick` runs MNIST-12.
 The full protocol, every profile and how to check the
 claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
 [docs/VERIFY_EXTERNALLY.md](docs/VERIFY_EXTERNALLY.md).
