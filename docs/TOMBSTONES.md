@@ -27200,3 +27200,15 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move. The verify lanes are renamed with the paths (function:feature_selection.f_classif, ...): RECORD
   OWED for those names at the next record.
 - Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
+
+## PUBLIC PARAMETERS scikit-learn 1.9.1 no longer has (2026-12-20, lanes w520-s5 and w520-s5a)
+
+- What they were: `force_int_remainder_cols` of `ColumnTransformer` and `make_column_transformer` (accepted and
+  ignored), `sparse` of `metrics.fowlkes_mallows_score` (refused unless its default), `fit_params` of
+  `model_selection.permutation_test_score` (accepted and ignored). scikit-learn 1.9.1 has none of them
+  (sklearn/compose/_column_transformer.py, sklearn/metrics/cluster/_supervised.py `fowlkes_mallows_score(labels_true,
+  labels_pred)`, sklearn/model_selection/_validation.py `permutation_test_score(..., scoring=None, params=None)`), so a
+  caller passing one now gets the unknown-keyword refusal, as scikit-learn's caller does.
+- Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
+- Bits: none move (each was ignored or refused).
+- Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.
