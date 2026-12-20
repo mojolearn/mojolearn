@@ -322,6 +322,8 @@
         {"name": "_gamma", "block": "FAMILY+3", "at": 0, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): cluster/xneighbors_member.mojo oc_gamma (OC_BLOCK_SCALARS word 0), the gamma the fit resolved ('scale' from X's variance) that every query reads (:2057); hashed by digest_", "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations of the solve."},
         {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "0 when the fit succeeded (a failed fit raises)."},
+        {"name": "coef_", "block": "FAMILY+42", "shape": "[1,d]", "dtype": "F32", "note": "w520-s2 (scikit-learn alignment): cluster/xneighbors_member.mojo OC_BLOCK_COEF (by name), dual_coef_ @ support_vectors_ for kernel='linear' (float64 sums of pinned products, rounded once); any other kernel: scikit-learn's AttributeError words", "doc": "Weights of the features in the decision function, only for kernel='linear'."},
+        {"name": "n_support_", "block": "FAMILY+1", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): the column count of dual_coef_ (1 x supports)", "doc": "Number of support vectors."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },

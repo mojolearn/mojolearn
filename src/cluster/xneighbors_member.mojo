@@ -318,6 +318,7 @@ from neighbors.lof_run import (
 )
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
+from checks.numerics import identical_mul64  # w520-s2: OneClassSVM coef_'s pinned products
 from svm.ocsvm_resident_api import OcResidentDriver
 from svm.ocsvm_plan import oc_take_rows_into
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
@@ -427,6 +428,10 @@ comptime OC_BLOCK_DUAL = MEMBER_BLOCK_FAMILY + 1
 comptime OC_BLOCK_SUPPORT = MEMBER_BLOCK_FAMILY + 2
 comptime OC_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 3
 comptime _OC_BLOCKS = 4
+#: w520-s2 (scikit-learn's OneClassSVM.coef_, kernel='linear' only; by name only, never by index nor imported): float32
+#: 1 x features, dual_coef_ times support_vectors_ (`_oc_coef`), made per read; any other kernel refuses it in
+#: scikit-learn's words. 42: after the highest block id of this member (41).
+comptime OC_BLOCK_COEF = MEMBER_BLOCK_FAMILY + 42
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
 #: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
 #: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
@@ -599,6 +604,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var oc_vectors: List[Float32]
     var oc_dual: List[Float32]
     var oc_scalars: List[Float64]
+    var oc_coef: List[Float32]  # w520-s2: coef_ of kernel='linear' (OC_BLOCK_COEF), made per read
     # KernelPCA words (kind 3) and its fitted state; the fitted X is the
     # borrowed `rows_addr` (or `fit_rows`), as for LocalOutlierFactor.
     var kp_kernel: Int
@@ -816,6 +822,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_vectors = List[Float32]()
         self.oc_dual = List[Float32]()
         self.oc_scalars = List[Float64](length=4, fill=0.0)
+        self.oc_coef = List[Float32]()
         self.kp_kernel = 0
         self.kp_requested = -1
         self.kp_auto = True
@@ -962,7 +969,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): XNeighborsMemberSlot gained the graph kinds' fields (`ld_*`, `lp_*`, `lv_*`, ...) this
 # wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV6", 6, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V7 (w520-s2): `oc_coef` (OneClassSVM's coef_ of the linear kernel).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV7", 7, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -2022,6 +2030,20 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].oc_scalars[2] = Float64(slot[].oc_iterations)
         slot[].oc_scalars[3] = Float64(slot[].features)
         call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()), 1, 4, MEMBER_F64)
+    elif block == OC_BLOCK_COEF and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: coef_ of kernel='linear' (code 0), dual_coef_ @ support_vectors_: per feature a float64 sum of pinned
+        # products over the supports in index order, rounded once to float32, so every column writes the same words.
+        # Into the slot's scalar-free scratch `oc_coef` (one allocation per read); the read is no fit's or row's path
+        if slot[].oc_kernel != 0 or slot[].oc_precomputed:
+            raise Error("AttributeError: coef_ is only available when using a linear kernel")
+        var d = slot[].features
+        slot[].oc_coef = List[Float32](length=max(d, 1), fill=Float32(0.0))
+        for j in range(d):  # small-loop(the features of one weight vector, once per read)
+            var s = Float64(0.0)
+            for i in range(supports):  # small-loop(the support vectors, in index order)
+                s = s + identical_mul64(Float64(slot[].oc_dual[i]), Float64(slot[].oc_vectors[i * d + j]))
+            slot[].oc_coef[j] = Float32(s)
+        call[].dst = MemberMatrix(Int(slot[].oc_coef.unsafe_ptr()), 1, d)
     else:
         raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
     call[].block = block
