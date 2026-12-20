@@ -38,12 +38,13 @@ tools/release_tool/, one module a subject, each with its own note:
     driver.py        the Release object, the order of the steps, the preflight, the command line
 A change to one module moves no other step's carry key: the keys hash the files a step's job reads on its machine
 (base.py COLUMN_RUNNER, SMOKE_RUNNER, FAST_RUNNER, MAC_SMOKE_RUNNER), never this tool. `import release_capi` gives every
-name of the package (tools/release.py, tools/release_rehearsal.py and the tests read it so).
+name of the package (tools/release_rehearsal.py and the tests read it so).
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
-`mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
-Metal on macOS, each in `identical` and `fast` but sm_89, which is `identical` only: NVIDIA's `fast` library is the
-sm_80 one on every card, tools/ops/capi_wheel.py MODES_OF). The Linux projects are the old split ones, so their Trusted
+`mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column and the GPU targets of THE ONE LIST,
+tools/ops/release_targets.py: sm_75 / sm_80 / sm_89 / gfx942 on Linux, Metal on macOS, each in `identical` and `fast`
+but sm_89, which is `identical` only: NVIDIA's `fast` libraries are the PTX ones). ONE VERIFICATION PER VENDOR,
+however many targets it has (that list's VERIFY: NVIDIA's column `cuda` runs sm_80's PTX library). The Linux projects are the old split ones, so their Trusted
 Publishers stay: mojolearn-core (the adapter and the CPU library), mojolearn-nvidia, mojolearn-amd, and the file-free
 Linux mojolearn; macOS is one mojolearn wheel. NOTHING of the old package (bindings/mojolearn, its Python doors,
 bindings/merged_build.sh, the per-binding legs, the identity tables) is built, packed, installed, audited or smoked:
@@ -181,7 +182,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
                     to the frozen source), on stage-linux's gate-linux tag: only the PARTS THAT ARE NOT CARRIED (THE
                     CARRY below): tools/release_core_columns.py job: the staged Linux wheels unpacked
-                    (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
+                    (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on NVIDIA's one column (cuda: sm_80), then
                     tools/ops/capi_gpu_gate_job.sh smokes the installed wheels (quick verify, the library choice, the
                     fast libraries imported) and runs the install checks of the languages that link the core when a
                     program is built (tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO: go, rust, cpp and mojo
@@ -208,7 +209,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     ran (stage-linux) is the candidate's, by sha256, and each gate's record names those staged inputs;
                     a gated wheel whose sha256 is not the candidate's REFUSES the admission. Then the core verify
                     evidence of every column (cpu from build-linux's
-                    box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) admitted by
+                    box, metal from smoke-macos, cuda from gate-nvidia, hip from gate-amd) admitted by
                     tools/ops/core_verify_admit.py (format mojolearn.core-verify-admit.v1), then THE LEDGER over those
                     records (tools/release_core_columns.py: a row per column and one for the admission, ledger.json);
                     a column carried from an earlier freeze of this version (THE CARRY) is admitted like one run now:
@@ -216,7 +217,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
                     add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
-                    ptx, hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
+                    hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
                     run on the gate-inputs tag, its result written by `verdict_table.py install --unit mltbx`:
                     docs/release/MATLAB.md). Seal release-candidate-<version>-<commit12> with the same assets, the
                     verdicts and the toolbox (the files copied from the gate-inputs release by release-assets.yml).
@@ -234,8 +235,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     A crates.io version is PERMANENT (it cannot be overwritten or deleted, only yanked), so it comes
                     after the PyPI publication and its check; the first publish reserves the names mojolearn and
                     mojolearn-sys (first come). Never for a measurement build
-  record            --publish pypi: THE RELEASE EVIDENCE SET (tools/release_evidence_set.py) at
-                    bench/results/release_evidence/: every column's core verify evidence document, the admission, the
+  record            --publish pypi: THE RELEASE RECORD (tools/ops/verdict_table.py) at
+                    docs/tests/latest/release/: every column's core verify evidence document, the admission, the
                     ledger (which must still pass over those very files), the references' summary, the audit, the
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
                     docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
@@ -248,8 +249,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
-and ptx on the NVIDIA pod, hip on the AMD droplet) is tools/ops/core_verify_column.sh with priors: the machine's own
-records of that column and the last recorded release's (bench/results/release_evidence/core-verify/<column>.record.json.gz,
+on the NVIDIA pod, hip on the AMD droplet) is tools/ops/core_verify_column.sh with priors: the machine's own
+records of that column and the last recorded release's (docs/tests/latest/release/core-verify/<column>.record.json.gz,
 committed by the record step). tools/release_changed.py decides each verify unit: it is taken from a prior only when
 the keys the build wrote beside the library are bound to the bytes under test, its library bytes are the prior's (a
 single library: the whole library's) and its key is the prior's or, the key moved, the front's bytes are the prior's
@@ -293,7 +294,7 @@ will run and why (carry_plan).
                                                                                    from its store and verifies the CPU
                                                                                    column with priors (CHANGED ONLY)
     stage-linux            build-linux's Linux files                              never (seconds; the sha256 kept)
-    column cuda, ptx, hip  column_key: the column's library set in the Linux      the key equals an earlier green
+    column cuda, hip       column_key: the column's library set in the Linux      the key equals an earlier green
                            wheels (its front, its units, every other file of      freeze's, the kept evidence is still
                            mojolearn/lib/ of every wheel by wheel: the runtime,   its bytes, it ran on the vendor's
                            the owned math, the selector; sha256 each), its rows   GATE_GPU model with no owed lane:

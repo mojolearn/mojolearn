@@ -1,6 +1,6 @@
 # Byte LM inference on the CPU
 
-`mojolearn.SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path, device="cpu")` runs the byte-level
+`mojolearn.LanguageModelTrainer.for_inference_from_checkpoint(path, device="cpu")` runs the byte-level
 decoder language model's forward pass on a CPU with no GPU (with `device="gpu"` the same calls run on a GPU, with
 the same bits; it was `LanguageModelInference`, CPU only, until 2026-12-17). It loads the parameters of a checkpoint
 written by `LanguageModelTrainer.export_checkpoint` and returns logits, the
@@ -8,7 +8,7 @@ mean next-byte loss, or greedy next bytes.
 
 ```python
 import mojolearn
-model = mojolearn.SmallByteLanguageModelTrainer.for_inference_from_checkpoint("final.checkpoint.json", device="cpu")
+model = mojolearn.LanguageModelTrainer.for_inference_from_checkpoint("final.checkpoint.json", device="cpu")
 logits = model.logits(ids)          # int32 [batch, length] -> float32 [batch, length, 256]
 bits = model.loss_bits(batch_ids)   # int32 [2, 33] -> IEEE-754 bits of the mean loss
 logits = model.logits(ids, lengths=[32, 5, 17])  # ragged, right-padded rows; padding reads +0.0

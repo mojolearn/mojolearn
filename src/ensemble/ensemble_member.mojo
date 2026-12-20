@@ -374,6 +374,7 @@ from ensemble.meta_ttr_run import (
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
     union_fit_check, UNION_SEL_ALL,
+    union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
 )
 from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
@@ -381,6 +382,7 @@ from core.member_abi import (
 from ensemble.meta_pipeline_run import (
     PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
     pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
+    meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
@@ -397,6 +399,9 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA
 #: python_property_setter "estimators_"; core/member_host_door.mojo `member_host_admit_call` hands it under
 #: MEMBER_FAMILY_QUERY with the estimator list in call.values). No other META query uses this number.
 comptime META_QUERY_SET_ESTIMATORS = 40
+#: lane w520-s5: the PREDICT_PROBA query of the search kinds' predict_log_proba (schema "query": 1; `_forward_best`),
+#: the same number as the Pipeline kind's PIPE_QUERY_LOG_PROBA (each kind reads only its own)
+comptime SEARCH_QUERY_LOG_PROBA = 1
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -520,6 +525,9 @@ comptime META_ADA_WORDS = 12
 #: deviations, m ranks, and with the train flag m x folds train scores and
 #: m train means. The best index and score are the refit scorer's.
 comptime META_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 7
+#: Lane w520-s5a: a refitted search's refit_time_ (scikit-learn's: the seconds of the refit of the best on every row),
+#: float64 1 x 1 (0 x 0 with refit=False); export and import (the restore walk keeps it after META_BLOCK_SEARCH).
+comptime META_BLOCK_REFIT_TIME = MEMBER_BLOCK_FAMILY + 25
 #: Lane w28-compose: a ColumnTransformer's entry words as its fit left them (its columns by name resolved from the fit's
 #: feature names, ensemble/meta_union_run.mojo UNION_SEL_NAMES), float64 1 x words; export and import (the restore
 #: walk), so a loaded state takes the columns its fit resolved. Its IMPORT replaces words of the same length only.
@@ -2008,6 +2016,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # candidate). THE MULTI-OUTPUT KIND: each output's class count.
     var metric: MetricRoute
     var search_words: List[Float64]
+    # lane w520-s5a: scikit-learn's refit_time_, the refit's seconds (one word; empty with refit=False), exported as
+    # META_BLOCK_REFIT_TIME and kept by a save (`_walk_blocks`)
+    var search_refit: List[Float64]
     # LANE w3f3-b: the search's failed fits' and failed scores' words under a
     # numeric error_score (`MselSearchResult.fit_failed` / `score_failed`),
     # handed to its PACK once (`meta_state_search_failures`).
@@ -2184,6 +2195,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ada_xcm = List[Float32]()
         self.metric = MetricRoute(entry_ref_unresolved().call, False, False)
         self.search_words = List[Float64]()
+        self.search_refit = List[Float64]()
         self.search_fit_failed = List[String]()
         self.search_score_failed = List[String]()
         self.target_fits = List[Int]()
@@ -2257,7 +2269,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV20", 20, "meta", _CHUNK, _INDEX_SPAN]  # V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV21", 21, "meta", _CHUNK, _INDEX_SPAN]  # V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2391,6 +2403,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].ada_errors = List[Float64]()
     slot[].ada_words = List[Float64]()
     slot[].search_words = List[Float64]()
+    slot[].search_refit = List[Float64]()
     slot[].out_classes = List[Int]()
     slot[].rfe_support = List[Float32]()
     slot[].rfe_ranking = List[Float32]()
@@ -2480,6 +2493,12 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             mask |= MEMBER_CAN_DECISION
         if len(masks) > 0 and _all(masks, MEMBER_CAN_SCORE):
             mask |= MEMBER_CAN_SCORE
+        # lane w520-s5a: score_samples and inverse_transform, delegated to best_estimator_ (`_forward_best`), when
+        # every candidate answers them (a Pipeline over the search reads these bits for its own inverse_transform)
+        if len(masks) > 0 and _all(masks, MEMBER_CAN_SCORE_SAMPLES):
+            mask |= MEMBER_CAN_SCORE_SAMPLES
+        if len(masks) > 0 and _all(masks, MEMBER_CAN_INVERSE_TRANSFORM):
+            mask |= MEMBER_CAN_INVERSE_TRANSFORM
         if (len(masks) > 0 and _all(masks, MEMBER_CAN_MULTI_OUTPUT)) or _transformer_search(masks):
             # LANE w3-fix-6: a pure-transformer search takes a 2-D y too (its
             # scorers', `_fit` two_d), so the search fit's UNPACK
@@ -2610,10 +2629,13 @@ def _all_either(masks: List[Int]) -> Bool:
     return True
 
 
+#: lane w520-s5a: inverse_transform and score_samples are in the family's union (Pipeline's pipe_mask, the searches'
+#: delegations to best_estimator_, RFE's SelectorMixin inverse_transform)
 comptime _UNION = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
     | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_BORROWS_FIT
     | MEMBER_GIL_FREE | MEMBER_GIL_DOOR | MEMBER_CAN_SCORE | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_SCOPE
-    | MEMBER_CAN_TRANSFORM | MEMBER_READS_Y_GIVEN | MEMBER_CAN_STEPS | MEMBER_CAN_ROW_INDEX)
+    | MEMBER_CAN_TRANSFORM | MEMBER_READS_Y_GIVEN | MEMBER_CAN_STEPS | MEMBER_CAN_ROW_INDEX
+    | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE_SAMPLES)
 
 
 def _set_word(mask: Int) -> UInt8:
@@ -5826,6 +5848,10 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             w.append(Float64(rows_cand[r]))
             w.append(Float64(rows_iter[r]))
     slot[].search_words = w^
+    # lane w520-s5a: refit_time_ (the RUN timed the refit's one fit wave; nothing with refit=False)
+    slot[].search_refit = List[Float64]()
+    if plan.refit:
+        slot[].search_refit.append(res.refit_seconds)
     # THE TARGETS (lane typed-core-L8 wave 5): permutation_test_score's permuted targets, each searched by the
     # same candidates after this search (its tables above are the base target's), one entry each for the PACK.
     # A call without the descriptor (every other search and cv tool) reads one word here.
@@ -5862,7 +5888,8 @@ def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
 
 
 def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
-    """THE SEARCH KIND's predict / predict_proba / decision_function / score:
+    """THE SEARCH KIND's predict / predict_proba / decision_function / score (and, lane w520-s5, predict_log_proba,
+    score_samples, inverse_transform: scikit-learn's delegations to best_estimator_):
     the refitted best's own call (the door's `best_estimator_` delegation),
     on the caller's views."""
     if len(slot[].states) != 1 or slot[].states[0] == 0:
@@ -5878,11 +5905,18 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.dst = call[].dst
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
-    inner.flags = call[].flags
+    # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
+    # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
+    # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column)
+    var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                     and call[].block == SEARCH_QUERY_LOG_PROBA)
+    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
     member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    if log_proba:
+        meta_log_in_place(call[].dst)
 
 
 def _search_scored(slot: _SlotPtr) -> Bool:
@@ -6674,7 +6708,9 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
     not traced for parallel workers). MEMBER_CAN_SCOPE when the image keeps a pinned X resident in a
     caller's scope. No MEMBER_BORROWS_FIT: the rounds read X during the fit only and the final estimator
     owns its rows (`rfe_fit_run`)."""
-    var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    # lane w520-s5a: inverse_transform is SelectorMixin's, so every fitted RFE answers it (`_call_rfe`)
+    var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
+                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
     if slot[].kind == META_RFE_CLASSIFIER:
         mask |= MEMBER_CAN_CLASSIFIER
     var base = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
@@ -6956,6 +6992,43 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(name, operation)
     if operation == MEMBER_OP_DECISION and (mask & MEMBER_CAN_DECISION) == 0:
         member_unsupported(name, operation)
+    if operation == MEMBER_OP_INVERSE_TRANSFORM:
+        # lane w520-s5 (scikit-learn's SelectorMixin.inverse_transform): X (n x k, the kept columns) back to the fitted
+        # width, each kept column in its place and every removed column zero; host copies, as transform's gather
+        # (`_rfe_block`). Once per call: one pass over the n x k words.
+        var kk = len(slot[].rfe_columns)
+        var dd = slot[].features
+        var rows = call[].x.rows
+        if call[].x.cols != kk or not call[].x.dense_host(MEMBER_F32):
+            raise Error("ValueError: X has a different shape than during fitting.")
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != rows or call[].dst.cols != dd:
+            raise Error("TypeError: an RFE member writes inverse_transform as dense host float32 rows of its "
+                        + String(dd) + " fitted features")
+        var src_at = call[].x.data
+        var dst_at = call[].dst.data
+        var cols_at = Int(slot[].rfe_columns.unsafe_ptr())
+        var tasks = max(1, min(rows, native_unit_cores()))
+        var per = (rows + tasks - 1) // tasks
+
+        def _part(t: Int) {imm src_at, imm dst_at, imm cols_at, imm rows, imm kk, imm dd, imm per}:
+            # row tasks across the host cores (rows are independent; copies only, the same words in any split)
+            var src = _F32P(unsafe_from_address=src_at)
+            var dst = _F32P(unsafe_from_address=dst_at)
+            var cols = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_at)
+            for r in range(t * per, min(rows, t * per + per)):  # small-loop(one task's rows)
+                for c in range(dd):  # small-loop(one row's fitted features: zeros first)
+                    dst[r * dd + c] = Float32(0)
+                for j in range(kk):  # small-loop(one row's kept columns)
+                    dst[r * dd + Int(cols[j])] = src[r * kk + j]
+
+        host_parallelize(_part, tasks)
+        _ = len(slot[].rfe_columns)  # read by the tasks above
+        call[].out_cols = dd
+        return
+    # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA (the search kinds'
+    # number): the final estimator's probabilities on the kept columns, then their natural log in place
+    var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                     and call[].block == SEARCH_QUERY_LOG_PROBA)
     var block = _rfe_block(slot, call, name)
     var n = call[].x.rows
     var k = len(slot[].rfe_columns)
@@ -6981,12 +7054,14 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
-    inner.flags = call[].flags
+    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
     member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    if log_proba:
+        meta_log_in_place(call[].dst)
 
 
 def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
@@ -6995,6 +7070,9 @@ def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
         call[].out_cols = len(slot[].rfe_columns)
+        call[].out_dtype = MEMBER_F32
+    elif asked == MEMBER_OP_INVERSE_TRANSFORM:
+        call[].out_cols = slot[].features  # lane w520-s5: the fitted width (`_call_rfe`)
         call[].out_dtype = MEMBER_F32
     else:
         var plan = slot[].plans[0].copy()
@@ -8712,6 +8790,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].feature_iota.unsafe_ptr()), 1, slot[].features, MEMBER_I32)
     elif block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].search_words.unsafe_ptr()), 1, len(slot[].search_words), MEMBER_F64)
+    elif block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
+        # lane w520-s5a: refit_time_ (0 x 0 with refit=False: scikit-learn's search then has no such attribute)
+        var held = len(slot[].search_refit)
+        call[].dst = MemberMatrix(Int(slot[].search_refit.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
     elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the entry words with the fit's resolved columns by name
         call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
@@ -8766,6 +8848,8 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
     var names: List[Int] = [META_BLOCK_NESTED]
     if _search_kind(kind):
         names.append(META_BLOCK_SEARCH)
+        if len(slot[].search_refit) > 0:
+            names.append(META_BLOCK_REFIT_TIME)  # lane w520-s5a: refit_time_ of a refitted search
     elif _rfe_kind(kind):
         names.append(META_BLOCK_RFE)
     elif not _unit_kind(kind):
@@ -9001,6 +9085,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
         _import_search(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
+    elif call[].block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
+        # lane w520-s5a: the saved refit_time_ (one float64 word)
+        if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or call[].x.rows * call[].x.cols != 1:
+            raise Error("member ABI: a search member imports its refit_time_ as one float64 word")
+        slot[].search_refit = List[Float64]()
+        slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[0])
     elif call[].block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
         var count = call[].x.rows * call[].x.cols
@@ -9234,6 +9324,15 @@ def meta_state_view(state: Int) raises -> MetaStateView:
     view.pair_first = slot[].pair_first.copy()
     view.pair_count = slot[].pair_count.copy()
     return view^
+
+
+def meta_columns_output_bounds(state: Int) raises -> List[Int]:
+    """ColumnTransformer.output_indices_ of the fitted META state `state` (lane w520-s5;
+    ensemble/meta_union_run.mojo `union_output_bounds`): each entry's [start, stop) in transform's output, start then
+    stop, in entry order (the remainder last). Refused before fit in the member's words. Once per attribute read."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    _fitted(slot)
+    return union_output_bounds(slot[].plans, slot[].states, slot[].words, slot[].features)
 
 
 def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises:
@@ -9866,7 +9965,13 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             _score_search(slot, call)  # lane parity-large-c (G17): the refit scorer over best_estimator_
         else:
             _forward_best(slot, call, operation)
-    elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM) and _rfe_kind(slot[].kind):
+    elif (operation == MEMBER_OP_SCORE_SAMPLES or operation == MEMBER_OP_INVERSE_TRANSFORM) and _search_kind(slot[].kind):
+        # lane w520-s5: scikit-learn's search delegations to best_estimator_ (`_forward_best`; the best refuses an
+        # operation its class does not have, in its own words)
+        _fitted(slot)
+        _forward_best(slot, call, operation)
+    elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM) and _rfe_kind(
+            slot[].kind):  # lane w520-s5: inverse_transform
         _call_rfe(slot, call, operation)
     elif operation == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
         _transform_meta(slot, call)  # audit-p3-e1a SHARED NEED 3b (applied by lane p3-e0b)
@@ -9879,7 +9984,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV20) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
+# (MojolearnEnsembleMemberStoreV21) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
 # table (MojolearnMemberStateTableV23), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

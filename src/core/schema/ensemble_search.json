@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "GridSearchCV",
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "calls": [{"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}, {"method": "predict_log_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s5a: predict (this test's call) then predict_log_proba (best_estimator_'s predict_proba and its log), both digested in call order"},
       "kind": 10,
       "role": "regressor",
       "doc": "Exhaustive search over a parameter grid by cross-validation.",
@@ -195,6 +195,15 @@
           "member_dtype": true,
           "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."
         },
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): query 1 is the search kinds' SEARCH_QUERY_LOG_PROBA (ensemble/ensemble_member.mojo `_forward_best`): best_estimator_'s predict_proba, then its natural log in place",
+         "doc": "The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s score_samples (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s inverse_transform (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."},
         {
           "name": "decision_function",
           "op": "DECISION",
@@ -223,6 +232,7 @@
         }
       ],
       "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): scikit-learn's attribute, the fitted X's width"},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The per-candidate scores, ranks and parameters.", "result": true, "note": "cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (model_selection/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true, "note": "best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (model_selection/meta_admit_search.mojo `meta_search_attribute`)"},
@@ -230,6 +240,7 @@
         {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "result": true, "note": "best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"},
         {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true, "note": "n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"},
         {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true, "note": "multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"},
+        {"name": "refit_time_", "shape": "scalar", "dtype": "F64", "doc": "Seconds used to refit the best candidate on the whole data (absent with refit=False).", "result": true, "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): a RESULT read with mojolearn_estimator_result(state, 'refit_time_') (model_selection/meta_admit_search.mojo `meta_search_attribute`, the member's META_BLOCK_REFIT_TIME word timed around the refit's fit by model_selection/msel_search_run.mojo); a timing, never digested"},
         {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (model_selection/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: its whole fitted state, core/member_meta_archive.mojo `meta_fitted_meta_clone`, lane parity-large-c)"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "result": true, "note": "lane lack-a3 (was c_pending): a RESULT read with mojolearn_estimator_result(state, 'scorer_'): its field scorer_ holds one NEW make_scorer state handle per scorer (rank 0 for one, rank 1 in get_param('scoring')'s name order for a multi-metric scoring: Python's dict), yours to free with mojolearn_member_free(family, handle); handle 0 with family -1 is Python's None (scoring=None); refit=False has no such attribute (model_selection/meta_admit_search.mojo `_scorer_states`)"}
       ]
@@ -423,6 +434,15 @@
          "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
          "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): query 1 is the search kinds' SEARCH_QUERY_LOG_PROBA (ensemble/ensemble_member.mojo `_forward_best`): best_estimator_'s predict_proba, then its natural log in place",
+         "doc": "The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s score_samples (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s inverse_transform (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
          "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
@@ -438,6 +458,7 @@
         }
       ],
       "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): scikit-learn's attribute, the fitted X's width"},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The per-candidate scores, ranks and parameters.", "result": true, "note": "cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (model_selection/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true, "note": "best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (model_selection/meta_admit_search.mojo `meta_search_attribute`)"},
@@ -445,6 +466,7 @@
         {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "result": true, "note": "best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"},
         {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true, "note": "n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"},
         {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true, "note": "multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"},
+        {"name": "refit_time_", "shape": "scalar", "dtype": "F64", "doc": "Seconds used to refit the best candidate on the whole data (absent with refit=False).", "result": true, "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): a RESULT read with mojolearn_estimator_result(state, 'refit_time_') (model_selection/meta_admit_search.mojo `meta_search_attribute`, the member's META_BLOCK_REFIT_TIME word timed around the refit's fit by model_selection/msel_search_run.mojo); a timing, never digested"},
         {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (model_selection/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: its whole fitted state, core/member_meta_archive.mojo `meta_fitted_meta_clone`, lane parity-large-c)"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "result": true, "note": "lane lack-a3 (was c_pending): a RESULT read with mojolearn_estimator_result(state, 'scorer_'): its field scorer_ holds one NEW make_scorer state handle per scorer (rank 0 for one, rank 1 in get_param('scoring')'s name order for a multi-metric scoring: Python's dict), yours to free with mojolearn_member_free(family, handle); handle 0 with family -1 is Python's None (scoring=None); refit=False has no such attribute (model_selection/meta_admit_search.mojo `_scorer_states`)"}
       ]
@@ -664,6 +686,15 @@
          "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
          "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): query 1 is the search kinds' SEARCH_QUERY_LOG_PROBA (ensemble/ensemble_member.mojo `_forward_best`): best_estimator_'s predict_proba, then its natural log in place",
+         "doc": "The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s score_samples (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s inverse_transform (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
          "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
@@ -672,6 +703,7 @@
          "doc": "The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."}
       ],
       "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): scikit-learn's attribute, the fitted X's width"},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`).", "result": true},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true},
@@ -680,6 +712,7 @@
         {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true},
         {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true},
         {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true},
+        {"name": "refit_time_", "shape": "scalar", "dtype": "F64", "doc": "Seconds used to refit the best candidate on the whole data (absent with refit=False).", "result": true, "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): a RESULT read with mojolearn_estimator_result(state, 'refit_time_') (model_selection/meta_admit_search.mojo `meta_search_attribute`, the member's META_BLOCK_REFIT_TIME word timed around the refit's fit by model_selection/msel_search_run.mojo); a timing, never digested"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer used.", "result": true},
         {"name": "n_resources_", "shape": "scalar", "dtype": "I64", "doc": "The resource of each iteration.", "result": true},
         {"name": "n_candidates_", "shape": "scalar", "dtype": "I64", "doc": "The number of candidates of each iteration.", "result": true},
@@ -914,6 +947,15 @@
          "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
          "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md item 9): query 1 is the search kinds' SEARCH_QUERY_LOG_PROBA (ensemble/ensemble_member.mojo `_forward_best`): best_estimator_'s predict_proba, then its natural log in place",
+         "doc": "The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s score_samples (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "member_dtype": true,
+         "note": "lane w520-s5: best_estimator_'s inverse_transform (ensemble/ensemble_member.mojo `_operate` forwards it for a search)",
+         "doc": "best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
          "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
@@ -922,6 +964,7 @@
          "doc": "The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."}
       ],
       "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): scikit-learn's attribute, the fitted X's width"},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`).", "result": true},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true},
@@ -930,6 +973,7 @@
         {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true},
         {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true},
         {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true},
+        {"name": "refit_time_", "shape": "scalar", "dtype": "F64", "doc": "Seconds used to refit the best candidate on the whole data (absent with refit=False).", "result": true, "note": "lane w520-s5a (SKLEARN_ALIGNMENT_2026-12-20.md B GridSearchCV): a RESULT read with mojolearn_estimator_result(state, 'refit_time_') (model_selection/meta_admit_search.mojo `meta_search_attribute`, the member's META_BLOCK_REFIT_TIME word timed around the refit's fit by model_selection/msel_search_run.mojo); a timing, never digested"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer used.", "result": true},
         {"name": "n_resources_", "shape": "scalar", "dtype": "I64", "doc": "The resource of each iteration.", "result": true},
         {"name": "n_candidates_", "shape": "scalar", "dtype": "I64", "doc": "The number of candidates of each iteration.", "result": true},

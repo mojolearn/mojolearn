@@ -1,141 +1,8 @@
 {
   "module": "",
-  "source": "lane P3-F2a FN-STATS (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F2a of 7.1: the 8 public preprocessing functions of bindings/mojolearn/_prep_encode.py (top-level names) through the generic C function call, on the typed entry x_prep/prep_fn_entry.mojo (mojolearn.preprocessing.functions.v1): the score functions and mutual_info on this library's Select member (the doors' prep_encode_scores_call / prep_mutual_info_call), rankdata's and rank_genes_groups' programs (bindings/prep_rankdata_native_door.mojo, bindings/prep_markers_native_door.mojo), the doors' label encoder (core/labels_prepare.mojo). rankdata's and false_discovery_control's array ranks come through rank_pack (SHARED NEED S6); rank_genes_groups answers a RESULT the entry mints (S10). Needs: ~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md SHARED NEEDS.",
+  "source": "lane P3-F2a FN-STATS (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F2a of 7.1: the 8 public preprocessing functions of bindings/mojolearn/_prep_encode.py (top-level names) through the generic C function call, on the typed entry x_prep/prep_fn_entry.mojo (mojolearn.preprocessing.functions.v1): the score functions and mutual_info on this library's Select member (the doors' prep_encode_scores_call / prep_mutual_info_call), rankdata's and rank_genes_groups' programs (bindings/prep_rankdata_native_door.mojo, bindings/prep_markers_native_door.mojo), the doors' label encoder (core/labels_prepare.mojo). rankdata's and false_discovery_control's array ranks come through rank_pack (SHARED NEED S6); rank_genes_groups answers a RESULT the entry mints (S10). Needs: ~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md SHARED NEEDS. Lane w520-s5 (2026-12-20): the six score functions (operations 0 to 5) moved to core/schema/functions/feature_selection.json, the module scikit-learn users import them from.",
   "note": "Labels (y of f_classif, chi2, mutual_info_classif; rank_genes_groups' groupby) are numbers of any of the four dtypes or TEXT (F6b's S-TEXT array form: m NUL-ended UTF-8 values in t bytes), taken as given and encoded by the core (sorted classes; code-point order for TEXT). rank_genes_groups' X is dense float32 or a CSR descriptor (\"sparse\": its dtype word, with MOJOLEARN_LAYOUT_SPARSE, packed for the entry). Shared needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md (audit-p3-f2a).",
   "functions": [
-    {
-      "name": "f_classif",
-      "doc": "ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.",
-      "signature": ["X", "y", "*", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 0, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix (n_samples, n_features)."},
-        {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row (numbers of any dtype)."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [
-        {"name": "f_statistic", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "F-value of each feature."},
-        {"name": "p_values", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 3}, "doc": "p-value of each F-value."}
-      ],
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
-    },
-    {
-      "name": "chi2",
-      "doc": "Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.",
-      "signature": ["X", "y", "*", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 1, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Nonnegative feature matrix (counts or frequencies)."},
-        {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [
-        {"name": "chi2", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "Chi-squared statistic of each feature."},
-        {"name": "p_values", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 3}, "doc": "p-value of each statistic."}
-      ],
-      "conformance": {"refusal": {"param": "device", "kind": "int", "value": 1, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 1"}}
-    },
-    {
-      "name": "f_regression",
-      "doc": "F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.",
-      "signature": ["X", "y", "*", "center", "force_finite", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 2, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
-        {"name": "center", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Center X and y before computing the correlation (any value, by its truth)."},
-        {"name": "force_finite", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0."}
-      ],
-      "outputs": [
-        {"name": "f_statistic", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "F-statistic of each feature; with force_finite=False a constant feature or target gives NaN and a perfectly correlated one inf, as scikit-learn's."},
-        {"name": "p_values", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 3}, "doc": "p-value of each F-statistic; with force_finite=False NaN for a constant feature or target, as scikit-learn's."}
-      ],
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
-    },
-    {
-      "name": "r_regression",
-      "doc": "Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.",
-      "signature": ["X", "y", "*", "center", "force_finite", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 3, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
-        {"name": "center", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Center X and y before computing the correlation."},
-        {"name": "force_finite", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "A constant feature or target gives a correlation of 0; with False it gives NaN."}
-      ],
-      "outputs": [
-        {"name": "correlation", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "Pearson correlation of each feature with y."}
-      ],
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
-    },
-    {
-      "name": "mutual_info_classif",
-      "doc": "Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.",
-      "signature": ["X", "y", "*", "discrete_features", "n_neighbors", "copy", "random_state", "n_jobs", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 4, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
-      "aux_counts": [{"address": 4, "count": {"int": 9}}],
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
-        {"name": "n_neighbors", "type": "number", "default": 3, "pack": {"int": 7}, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"}, "max": {"value": 32, "inclusive": true, "text": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"}, "stage": "fit", "value": "int|float|bool", "doc": "Number of neighbors of the continuous estimator, 1 to 32 (int() of the value)."},
-        {"name": "discrete_features", "type": "union", "default": "auto", "positions": true, "pack": {"address": 4}, "forms": [{"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "ValueError: mojolearn: Invalid string value for discrete_features."}, {"accept": "bool", "words": {"20": "value"}}, {"accept": "array"}], "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable"], "stage": "fit_x", "value": "str|bool|array|list", "doc": "'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries)."},
-        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility (X is never modified)."},
-        {"name": "random_state", "type": "number", "default": null, "pack": {"int": 8}, "none": 0, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's."},
-        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility (every core of the device is used)."}
-      ],
-      "outputs": [
-        {"name": "mi", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "Estimated mutual information of each feature, in nats."}
-      ],
-      "conformance": {"refusal": {"param": "n_neighbors", "kind": "int", "value": 0, "text": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one continuous feature against two classes of six samples each, three neighbors, seed 0", "values": [{"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F64", "rows": 12, "cols": 1, "data": [0.1, 0.5, 0.9, 0.3, 0.7, 0.2, 1.4, 1.1, 1.9, 1.6, 1.2, 1.8]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}}
-    },
-    {
-      "name": "mutual_info_regression",
-      "doc": "Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.",
-      "signature": ["X", "y", "*", "discrete_features", "n_neighbors", "copy", "random_state", "n_jobs", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 5, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
-      "aux_counts": [{"address": 4, "count": {"int": 9}}],
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
-        {"name": "n_neighbors", "type": "number", "default": 3, "pack": {"int": 7}, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"}, "max": {"value": 32, "inclusive": true, "text": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"}, "stage": "fit", "value": "int|float|bool", "doc": "Number of neighbors, 1 to 32 (int() of the value)."},
-        {"name": "discrete_features", "type": "union", "default": "auto", "positions": true, "pack": {"address": 4}, "forms": [{"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "ValueError: mojolearn: Invalid string value for discrete_features."}, {"accept": "bool", "words": {"20": "value"}}, {"accept": "array"}], "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable"], "stage": "fit_x", "value": "str|bool|array|list", "doc": "'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries)."},
-        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility (X is never modified)."},
-        {"name": "random_state", "type": "number", "default": null, "pack": {"int": 8}, "none": 0, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "Seed of the tie-breaking noise; None is seed 0."},
-        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility."}
-      ],
-      "outputs": [
-        {"name": "mi", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "Estimated mutual information of each feature, in nats."}
-      ],
-      "conformance": {"refusal": {"param": "discrete_features", "kind": "str", "value": "some", "text": "ValueError: mojolearn: Invalid string value for discrete_features."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one continuous feature and a noisy linear target of twelve samples, three neighbors, seed 0", "values": [{"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F64", "rows": 12, "cols": 1, "data": [0.1, 0.5, 0.9, 0.3, 0.7, 0.2, 1.4, 1.1, 1.9, 1.6, 1.2, 1.8]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.3, 1.1, 1.7, 0.5, 1.5, 0.2, 2.9, 2.4, 3.7, 3.3, 2.2, 3.8]}]}}
-    },
     {
       "name": "rankdata",
       "doc": "Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.",
@@ -159,7 +26,7 @@
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "mean", "text": "ValueError: rankdata: unknown method 'mean'; use 'average', 'min', 'max', 'dense' or 'ordinal'"}}
     },
     {
-      "name": "rank_genes_groups",
+      "name": "rank_genes_groups", "runs": ["LogisticRegression"],
       "doc": "Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.",
       "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups", "estimator"],
       "python_kwargs_to": {"param": "estimator", "class": "LogisticRegression"},

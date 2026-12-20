@@ -190,7 +190,10 @@ def _run_names() -> String:
         # audit post091a (2026-12-17): GradientBoosting's n_classes_ (moved from HostGBDT, SCALARS word 2) is the loss
         # and the model text's (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll, two for a binary
         # loss), both already hashed: by class, since n_classes_ is a fitted answer of other classes (trees, GP, ...)
-        + "|GradientBoosting.n_classes_|")
+        + "|GradientBoosting.n_classes_|"
+        # lane w520-s5a: the searches' refit_time_ (scikit-learn's: the seconds the refit took) is a clock reading, which
+        # differs on every run; neither digest hashes it
+        + "|refit_time_|")
 
 
 def _query_names() -> String:
@@ -203,8 +206,8 @@ def _query_names() -> String:
     (`_name_order`)."""
     return (String("|AutoTheta.info_|AutoTheta.model_|Theta.info_|Theta.model_|OptimizedTheta.info_")
         + "|OptimizedTheta.model_|DynamicTheta.info_|DynamicTheta.model_|DynamicOptimizedTheta.info_"
-        + "|DynamicOptimizedTheta.model_|ETS.info_|DampedETS.info_|ProphetForecaster.trend_"
-        # by name (one schema each): ETS / DampedETS's seasonal states of the last predict's fit, MoEBlock's last
+        + "|DynamicOptimizedTheta.model_|ETS.info_|ProphetForecaster.trend_"
+        # by name (one schema each): ETS's seasonal states of the last predict's fit, MoEBlock's last
         # forward (router logits, chosen experts, their weights) and last backward (three gradients)
         + "|seasonal_states_|router_logits_|selected_experts_|routing_weights_|router_grad_|gate_up_proj_grad_"
         + "|down_proj_grad_|")

@@ -7,8 +7,6 @@
 -- NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 --   Cholesky.profile_jitter: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 --   ProphetForecaster.add_seasonality: returns the model from an operation that is not a fit: the runtime has no such call
---   SmallByteLanguageModelTrainer.close: returns the model from an operation that is not a fit: the runtime has no such call
---   SmallByteLanguageModelTrainer.load_state_dict: Lean: its argument m meets another argument or a name the wrapper uses
 --   LanguageModelTrainer.close: returns the model from an operation that is not a fit: the runtime has no such call
 --   LanguageModelTrainer.load_state_dict: Lean: its argument m meets another argument or a name the wrapper uses
 --   CausalLM.vendor_used: Lean: the name vendorUsed is taken in CausalLM's namespace

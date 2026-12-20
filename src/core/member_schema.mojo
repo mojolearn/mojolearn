@@ -1355,7 +1355,7 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             # nn2b2 W3 (lane integ2): an "ignored" param whose ESTIMATOR_LIST kind text is "" takes a list of states
             # as it is (Sequential.compile's param_groups: ParamGroup handles the member reads from the finals)
             # lane rt-seq: the same for ONE state (an ESTIMATOR) given to an "ignored" param whose ESTIMATOR kind text is
-            # "": SmallByteLanguageModelTrainer / its inference's shape=ByteLanguageModelConfig(...), read by the
+            # "": LanguageModelTrainer / its inference's shape=LanguageModelConfig(...), read by the
             # data_schedule hook through the handle's spec words (core/schema/lm_byte.json shape note); it was refused
             # "shape=... is an estimator, which shape does not take" (smoke cfcc7709c5 p3lm2)
             and not (p.reads == SCHEMA_IGNORED and value.kind < len(p.kind_texts)

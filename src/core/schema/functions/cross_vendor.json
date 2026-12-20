@@ -1,6 +1,6 @@
 {
   "module": "cross_vendor",
-  "source": "lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row P1c, section 4): bindings/mojolearn/cross_vendor.py fold_pair :31, ordered_fold :43, state_hash :55; their door bindings/cross_vendor_native_door.mojo `cross_vendor_fold` :158-231, `pair` :449-454, `cross_vendor_state_hash` :234-251, `cv_device` :384-394. ONE typed entry: training/cross_vendor_fn_entry.mojo (mojolearn.cross_vendor.functions.v1; its module note gives every request word), routed by training/function_rows_p1c.mojo. The fold's body is the base image's: core/hotpath_impl_rows.mojo ordered_fold_f32 (CPU column), core/hotpath_device_run.mojo ordered_fold_f32_device_run (GPU column). `cross_vendor.PROTOCOL` is a manifest constant already (R2); CrossVendorMismatch is the error class word of the members' refusals (core/schema/cross_vendor.json).",
+  "source": "lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row P1c, section 4): bindings/mojolearn/cross_vendor.py fold_pair :31, ordered_fold :43, state_hash :55; their door bindings/cross_vendor_native_door.mojo `cross_vendor_fold` :158-231, `pair` :449-454, `cross_vendor_state_hash` :234-251, `cv_device` :384-394. ONE typed entry: training/cross_vendor_fn_entry.mojo (mojolearn.cross_vendor.functions.v1; its module note gives every request word), routed by training/function_rows_p1c.mojo. The fold's body is the base image's: core/hotpath_impl_rows.mojo ordered_fold_f32 (CPU column), core/hotpath_device_run.mojo ordered_fold_f32_device_run (GPU column). `cross_vendor.PROTOCOL` is a manifest constant already (R2); CrossVendorMismatch is the error class word of the members' refusals (core/schema/cross_vendor.json). Lane w520-d1 (2026-12-20, plan NO_DUPLICATES T8, T9): fold_pair(total, shard), which was ordered_fold([total, shard]), and trainer_state_hash(trainer), which is state_hash(trainer=...), were deleted with operations 1 and 3 of the entry.",
   "note": "C FORMS (training/cross_vendor_fn_entry.mojo DEVIATIONS): Python reads any buffer's bytes as float32; C takes float32 arrays (the same bytes, typed), so another dtype is refused in words naming that form. Python returns the fold as bytes; C returns the float32 words as the RESULT field `total`. `gradients` is an ARRAY LIST (the key repeated once per item, in logical order); `state` a NAMED ARRAY LIST (keys state.parameters, state.m, state.v, state.flags; other names ignored, as Python's other dict values do not enter the digest).",
   "functions": [
     {
@@ -24,61 +24,26 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "fold_pair",
-      "doc": "Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).",
-      "signature": ["total", "shard", "*", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 1, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
-      "dims": {}, "entry_result": true,
-      "arrays": [
-        {"name": "total", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn core C API: fold_pair(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The running total."},
-        {"name": "shard", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn core C API: fold_pair(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The shard added to it, of the same element count."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."}
-      ],
-      "outputs": [
-        {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "total + shard, element by element, float32 (Python's bytes of the same words)."}
-      ],
-      "note": "The door's `pair` (old door cross_vendor_native_door): the fold of [total, shard] with no prefix; a length that differs is 'ordered_fold: gradients differ in length'.",
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
-    },
-    {
       "name": "state_hash",
-      "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.",
-      "signature": ["state"],
+      "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.",
+      "signature": ["state", "*", "trainer"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 2, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
-      "arrays": [
-        {"name": "state", "role": "parameter", "list": true, "named": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 3}, "min_text": "TypeError: state_hash() missing 1 required positional argument: 'state'", "doc": "The state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast)."}
-      ],
-      "params": [],
-      "outputs": [
-        {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The 64 lower-case hex digits (one TEXT value)."}
-      ],
-      "note": "A missing buffer is Python's KeyError of `state[key]` ('KeyError: 'm''), in the digest's order (old door cross_vendor_native_door).",
-      "conformance": {"note": "state_hash has no keyword to refuse; its refusal case is a missing state.m (Python's KeyError), in capi/tests/function_conformance_p1c.json."}
-    },
-    {
-      "name": "trainer_state_hash",
-      "doc": "SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.",
-      "signature": ["trainer"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 3, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
-      "dims": {}, "entry_result": true,
       "takes_estimator": true,
-      "arrays": [],
+      "arrays": [
+        {"name": "state", "role": "parameter", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 3}, "doc": "The state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast). None when trainer is given."}
+      ],
       "params": [
-        {"name": "trainer", "type": "estimator", "family": "CROSS_VENDOR", "kinds": ["ParallelByteLanguageModelTrainer"], "fitted": "borrow", "required": true, "default": null, "pack": {"int": 0},
-         "kind_texts": ["ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", ""],
-         "stage": "construct", "value": "estimator", "doc": "The trainer whose state is hashed (its session opens if it has not yet)."}
+        {"name": "trainer", "type": "estimator", "family": "CROSS_VENDOR", "kinds": ["ParallelByteLanguageModelTrainer"], "fitted": "borrow", "default": null, "pack": {"int": 0},
+         "kind_texts": ["ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", ""],
+         "stage": "construct", "value": "estimator|None", "doc": "The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet); give state or trainer, not both."}
       ],
       "outputs": [
         {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The 64 lower-case hex digits (one TEXT value)."}
       ],
-      "note": "lane old-python-core r2 F2: the old package's cross_vendor.trainer_state_hash (old mojolearn.cross_vendor), the door's `trainer_hash` (old door cross_vendor_native_door: `_cross_vendor_trainer` :868-879, export_raw(rank=0, into=None), then `cross_vendor_state_hash` :234-251), as operation 3 of the cross_vendor entry (training/cross_vendor_fn_entry.mojo `_trainer_state_hash`): the trainer's handle in int 0, its kept export buffers, the one digest body `cross_vendor_state_digest`. A handle of another family or class is refused in the door's words by the entry (the reader's C53 refusal first for a state of another class). On the CPU library the session refuses in the trainer's by-design words ('no CPU implementation of the cooperative multi-GPU driver ...', training/cross_vendor_trainer_member.mojo `cross_trainer_open`), as the old CPU install did.",
-      "conformance": {"verify_none": "Its one argument is a ParallelByteLanguageModelTrainer, whose construction borrows a second state (a LanguageModelTrainer) that a function's verify make cannot reference (makes take no refs) and whose session exists on a GPU column only; the same export and digest are covered by the trainer's own lane (core/schema/cross_vendor.json ParallelByteLanguageModelTrainer conformance_verify, its fault arm core/sabotage/p1c2_trainer_lr_double.patch) and by state_hash's cases and fault arm (core/sabotage/p1c_state_hash_order.patch), the digest body this function calls."}
+      "note": "A missing buffer is Python's KeyError of `state[key]` ('KeyError: 'm''), in the digest's order (old door cross_vendor_native_door). Lane w520-d1 (2026-12-20, plan NO_DUPLICATES T9): trainer_state_hash(trainer), a second function for the same digest, was deleted; its body is this row's trainer form (training/cross_vendor_fn_entry.mojo `_trainer_state_hash`, the trainer's handle in int 0; the door's `trainer_hash`: `_cross_vendor_trainer` :868-879, export_raw(rank=0, into=None), then `cross_vendor_state_hash` :234-251). Neither given is Python's missing-argument TypeError; both given is refused. A handle of another family or class is refused in the door's words by the entry (the reader's C53 refusal first for a state of another class). On the CPU library the session refuses in the trainer's by-design words (training/cross_vendor_trainer_member.mojo `cross_trainer_open`).",
+      "conformance": {"note": "state_hash's refusal case is a missing state.m (Python's KeyError), in capi/tests/function_conformance_p1c.json. Its trainer form needs a ParallelByteLanguageModelTrainer, whose construction borrows a second state that a function's verify make cannot reference and whose session exists on a GPU column only; that export and digest are covered by the trainer's own lane (core/schema/cross_vendor.json ParallelByteLanguageModelTrainer conformance_verify, its fault arm core/sabotage/p1c2_trainer_lr_double.patch) and by this row's state cases and fault arm (core/sabotage/p1c_state_hash_order.patch), the digest body both forms call."}
     }
   ]
 }

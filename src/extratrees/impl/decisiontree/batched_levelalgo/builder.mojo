@@ -40,7 +40,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
     NodeWorkItem,
     SAMPLE_ALGO_L,
     WorkloadInfo,
-    device_has_float64,
     plan_feature_sampling,
     sample_features,
     sample_features_device,
@@ -5875,8 +5874,8 @@ def search_batch_enqueue(
         # --- feature sampling, WHERE cuML DOES IT (deviation 201) --------
         # cpu4-forest: the device sampler only. The batch's items are
         # staged on the device (by `stage_batch` or the device level loop),
-        # so no host list exists to sample from; a target without float64
-        # refuses the algo-L arm by name inside `sample_features_device`.
+        # so no host list exists to sample from; every target runs every arm
+        # there (lane w524: the algo-L arm too, its double W as binary64 words).
         _ = sample_features_device(
             ctx,
             d_colids.unsafe_ptr(),
@@ -8512,8 +8511,8 @@ def search_batch_regression_enqueue(
         # --- feature sampling, WHERE cuML DOES IT (deviation 201) --------
         # cpu4-forest: the device sampler only. The batch's items are
         # staged on the device (by `stage_batch` or the device level loop),
-        # so no host list exists to sample from; a target without float64
-        # refuses the algo-L arm by name inside `sample_features_device`.
+        # so no host list exists to sample from; every target runs every arm
+        # there (lane w524: the algo-L arm too, its double W as binary64 words).
         _ = sample_features_device(
             ctx,
             d_colids.unsafe_ptr(),

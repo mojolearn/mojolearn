@@ -685,7 +685,7 @@ fast-pass)
     rc=0; bash "$ROOT/tools/ops/fast_pass.sh" submit nvidia "$@" || rc=$?
     exit "$rc" ;;
 stock)
-    # READ-ONLY (lane release-family-1, 2026-11-28; tools/release.py step box-stock): whether RunPod has one of
+    # READ-ONLY (lane release-family-1, 2026-11-28; the old graph's tools/release.py step box-stock, a by-hand check now): whether RunPod has one of
     # NVC_GPUS (the L40S by default) in stock for NVC_GPU_COUNTS' first count RIGHT NOW. One GraphQL GET of the GPU
     # types' stockStatus (tools/pick_box.sh's query); creates nothing, takes no lock, needs no orchestrator. Prints
     # `STOCK nvidia <gpu> <status>` and exits 0, or `NO-STOCK nvidia: ...` and exits 3. A snapshot: `up` still walks.

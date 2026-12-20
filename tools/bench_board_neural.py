@@ -298,7 +298,7 @@ LANES = ("lm-train-step", "lm-forward", "gemm",
          # call for all L tokens since 2026-11-30, the per-token lanes deleted)
          "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n", "mamba3-decode-n",
          # 2026-09-29: the byte LM's CPU inference and CPU training step, and the
-         # bf16 and int8 GEMM profiles (SmallByteLanguageModelTrainer IS
+         # bf16 and int8 GEMM profiles (LanguageModelTrainer IS
          # LanguageModelTrainer, raced by lm-train-step and lm-forward)
          "lm-infer", "lm-host-train-step", "gemm-bf16", "gemm-int8")
 #: 2026-10-19 (lane ag-bench): whole fits of the tape-trained models on HIGGS (see the docstring)
@@ -526,7 +526,7 @@ NOT_COVERED = [
     "prefill followed by decode are public and not raced; the zero-state forward (*-forward) "
     "and the zero-state decode in one decode(x) call (*-decode-n) are.",
     "The byte LM has no incremental decode on any route: LanguageModelTrainer (GPU) and "
-    "SmallByteLanguageModelTrainer.for_inference (CPU) expose full-sequence logits only (lm-forward on the GPU), "
+    "LanguageModelTrainer.for_inference (CPU) expose full-sequence logits only (lm-forward on the GPU), "
     "no KV-cache state or step, so there is no lm-decode row.",
     "The *-infer and lm-host-train-step rows are the CPU host binding and are never raced; "
     "their GPU twins are the *-forward and *-decode-n rows.",
@@ -913,7 +913,7 @@ LANE_TEXT = {
                   "a_bf16.to(dev) @ b_bf16.to(dev) under the setting, .float().cpu()"),
     "gemm-int8": ("mojolearn.linalg.matmul_int8((a_codes, 0), (b_codes, 0)) = a @ b.T exactly",
                   "torch._int_mm(a.to(dev), b.to(dev).t()), .float().cpu()"),
-    "lm-infer": ("mojolearn.SmallByteLanguageModelTrainer.for_inference(parameters, shape=cfg, device='cpu').logits(ids) (CPU)",
+    "lm-infer": ("mojolearn.LanguageModelTrainer.for_inference(parameters, shape=cfg, device='cpu').logits(ids) (CPU)",
                  "no_grad forward of the same transformers LlamaForCausalLM on the CPU"),
     "lm-host-train-step": ("mojolearn.LanguageModelTrainer(parameters, shape=cfg, device='cpu').train_step(ids) (CPU)",
                            "the same transformers LlamaForCausalLM on the CPU; zero_grad; forward + "
@@ -2004,8 +2004,8 @@ def arch_readback(model, values):
 
 
 def ours_lm_arch(config, profile):
-    """Ours' LM architecture from the ByteLanguageModelConfig fields the trainer holds (`config`, a
-    ByteLanguageModelConfig.to_dict()) and its native profile name. Ours' parameter registry holds a separate
+    """Ours' LM architecture from the LanguageModelConfig fields the trainer holds (`config`, a
+    LanguageModelConfig.to_dict()) and its native profile name. Ours' parameter registry holds a separate
     lm_head (untied; bindings/mojolearn/_byte_lm_config.py parameter_names) and the profile names its parameter
     precision."""
     # smoke-fixes (2026-10-14; neural/lm-forward, lm-train-step: "config_readback is '{"d_model": null, ...}'"):
@@ -2024,7 +2024,7 @@ def ours_lm_arch(config, profile):
 def ours_lm_held_shape(trainer):
     """The model dimensions a LanguageModelTrainer actually holds, decoded by the library's own
     `state_shape` (bindings/mojolearn/_byte_lm_config.py state_shape: the state's 'model_shape', or the
-    default ByteLanguageModelConfig when the state carries none; the same decoder its state validation
+    default LanguageModelConfig when the state carries none; the same decoder its state validation
     uses, _byte_lm_impl.py _validate_state). Reads host metadata only: no device download."""
     import importlib
     mod = importlib.import_module(type(trainer).__module__.rsplit(".", 1)[0] + "._byte_lm_config")
@@ -2205,7 +2205,7 @@ class OursLM(Ours):
         if lane in ("lm-infer", "lm-host-train-step"):
             flat = np.ascontiguousarray(data["init"])
             if lane == "lm-infer":
-                self.model = ml.SmallByteLanguageModelTrainer.for_inference(flat, shape=cfg, device="cpu")
+                self.model = ml.LanguageModelTrainer.for_inference(flat, shape=cfg, device="cpu")
             elif hasattr(ml, "LanguageModelHostTrainer"):
                 # a prior wheel (0.8.66 and earlier): its CPU trainer class
                 self.model = ml.LanguageModelHostTrainer(flat, shape=cfg, lr=ADAMW["lr"],
@@ -2281,11 +2281,11 @@ class OursLM(Ours):
 
 def fast_bf16_capability():
     """Read the loaded core library's capability without submitting GPU work (2026-12-08, lane old-python-tools:
-    asked of the library through the adapter, `linalg.numeric_mode()` and `linalg_fast.has_bf16()`; the old
+    asked of the library through the adapter, `numeric_mode()` and `linalg_fast.has_bf16()`; the old
     package's binding readback and its private _linalg_impl loader are gone with its doors)."""
     ml = _ours_module()
     linalg, fast = ml.linalg, getattr(ml, "linalg_fast", None)
-    mode = linalg.numeric_mode()
+    mode = ml.numeric_mode()  # the library's one mode (linalg.numeric_mode was deleted: NO_DUPLICATES T7)
     enabled = bool(fast.has_bf16()) if fast is not None and hasattr(fast, "has_bf16") else False
     # the public entry points a FAST bf16 race calls must all be served
     aliases = {name: callable(getattr(linalg, name, None)) for name in ("matmul_bf16", "to_bf16", "from_bf16")}
@@ -2307,7 +2307,7 @@ class OursGEMM(Ours):
         linalg = ml.linalg
         self.linalg = linalg
         self.lane = lane
-        mode = linalg.numeric_mode()
+        mode = ml.numeric_mode()
         capability = None
         if lane == "gemm-bf16" and mode == "fast":
             capability = fast_bf16_capability()

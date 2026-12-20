@@ -593,7 +593,7 @@ def _f32_3(a: Float64, b: Float64, c: Float64) -> List[Float32]:
 
 def check_rest() raises:
     """test_session_ops_rest_boundary test_shapes and test_refusals_in_words (the rows its listing shows; the
-    multi_head_attention pair-of-weights row is the Python tuple form)."""
+    multihead_attention pair-of-weights row is the Python tuple form)."""
     var s = s_new()
     try:
         var x = s_ramp(s, ints3(2, 4, 3))
@@ -676,13 +676,13 @@ def check_rest() raises:
         mh.put_int("value", qq)
         mh.put_int("num_heads", 2)
         mh.put_int("in_proj_weight", w_in)
-        # in_proj_bias / out_proj_bias are required positionals that take None (torch's multi_head_attention_forward
-        # signature, core/schema/nn_session.json multi_head_attention): the old call left them out
+        # in_proj_bias / out_proj_bias are required positionals that take None (torch's multihead_attention_forward
+        # signature, core/schema/nn_session.json multihead_attention): the old call left them out
         mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
         mh.put_none("out_proj_bias")
         # key is not the query: cross-attention, whose in-projection is a pair
-        refused_with(s_refusal(s, "multi_head_attention", mh), "cross-attention (key is not query) takes "
+        refused_with(s_refusal(s, "multihead_attention", mh), "cross-attention (key is not query) takes "
                      + "in_proj_weight as a pair", "cross-attention with one in_proj_weight")
         # a value that is not the key (torch's): the key's shape, projected by the value columns
         mh = kw_int("query", qq)
@@ -693,7 +693,7 @@ def check_rest() raises:
         mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
         mh.put_none("out_proj_bias")
-        _shape_is(s, s_op(s, "multi_head_attention", mh), ints3(1, 3, 4), "multi_head_attention value not the key")
+        _shape_is(s, s_op(s, "multihead_attention", mh), ints3(1, 3, 4), "multihead_attention value not the key")
         mh = kw_int("query", qq)
         mh.put_int("key", qq)
         mh.put_int("value", kk)
@@ -702,7 +702,7 @@ def check_rest() raises:
         mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
         mh.put_none("out_proj_bias")
-        refused_with(s_refusal(s, "multi_head_attention", mh), "value must have the key's shape (1, 3, 4)",
+        refused_with(s_refusal(s, "multihead_attention", mh), "value must have the key's shape (1, 3, 4)",
                      "value of another length")
         mh = kw_int("query", qq)
         mh.put_int("key", qq)
@@ -712,7 +712,7 @@ def check_rest() raises:
         mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
         mh.put_none("out_proj_bias")
-        refused_with(s_refusal(s, "multi_head_attention", mh), "num_heads", "num_heads 3 of 4")
+        refused_with(s_refusal(s, "multihead_attention", mh), "num_heads", "num_heads 3 of 4")
         refused_with(s_refusal(s, "positional_encoding", kw_int("x", s_fill(s, ints3(1, 2, 3), Float32(1)))),
                      "d_model must be even", "positional_encoding of 3")
         var sr = kw_int("input", p)

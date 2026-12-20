@@ -28,3 +28,6 @@ glm/checks/qn_losses_check.mojo	glm/checks/sabotage/seam_714_l2_dlz_theirs.patch
 solver/checks/cd_check.mojo	solver/checks/sabotage/seam_610_quotient_reciprocal.patch
 solver/checks/cd_check.mojo	solver/checks/sabotage/seam_612_nan_payload.patch
 x_linear/checks/seams_check.mojo	x_linear/checks/sabotage/seam_5001b_branchless_flush.patch
+# check-glm-multinomial-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the by-hand
+# command): the device softmax's log-sum-exp fold walked descending must fail the multinomial gates.
+glm/checks/multinomial_check.mojo	-D MOJOLEARN_SOFTMAX_SABOTAGE=1	# column: gpu

@@ -52,13 +52,14 @@ different column sets. The `(n, k)` pairs below are the ones
 deliberately: a pair whose routing is asserted in two files cannot drift in
 one of them.
 
-WHAT THIS CHECK CANNOT DO, STATED HERE RATHER THAN OMITTED
------------------------------------------------------------
-`algo_l_sample_kernel` NEVER RUNS ON THIS BOX. Metal has no `double` and
-cuML's algorithm L is a `double` algorithm. The check asserts the REFUSAL
-instead -- by name, from `sample_features_device` -- and that is an assertion
-about the shipping path, not a skip. DEVIATION 199 has the measured backend
-error and the reason a float32 substitute was not shipped.
+ALGO-L ON EVERY TARGET (lane w524, 2026-12-20)
+---------------------------------------------
+`algo_l_sample_kernel` carries cuML's `double` W as binary64 words
+(core/d64_words.mojo: the hardware double on NVIDIA and AMD, the integer
+binary64 on the Apple GPU, whose Metal backend has no `double`), through the
+host twin's own float64 bodies (`algo_l_jump`, `algo_l_w_next`). It runs on
+every target and its slots are compared with the host transcription like
+every other arm's; the refusal it had on Apple (DEVIATION 199) is gone.
 """
 
 from std.sys import has_accelerator
@@ -88,7 +89,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
     SAMP_SAB_NO_DEDUPE,
     SAMP_SAB_SMALLEST_K,
     SAMP_SAB_SORT_DESCENDING,
-    device_has_float64,
     excess_scratch_stride,
     plan_feature_sampling,
     sample_features,
@@ -537,16 +537,10 @@ def run_checks() raises:
         )
 
     # =====================================================================
-    # 4. ARM: algo-L. IT DOES NOT RUN HERE, AND THE REFUSAL IS THE ASSERTION
+    # 4. ARM: algo-L, ON EVERY TARGET (lane w524: the double W as binary64 words)
     # =====================================================================
     print("")
-    print("[algo-L] builder_kernels.cuh:268-316, one THREAD per work item")
-    print(
-        "    device_has_float64() =",
-        device_has_float64(),
-        " on",
-        _vendor(),
-    )
+    print("[algo-L] builder_kernels.cuh:268-316, one THREAD per work item, on", _vendor())
     for pair in [(20000, ALGO_L_FRONTIER_K), (2000, 1990)]:
         var n = pair[0]
         var k = pair[1]
@@ -557,38 +551,11 @@ def run_checks() raises:
             String("(", n, ", ", k, ") must route to algo-L"),
         )
         cells += 1
-        var refused = False
-        try:
-            _ = run_device(ctx, nodes16, 4, seed, n, k, SAMP_SAB_NONE)
-        except e:
-            refused = True
-            assert_true(
-                String(e).find("DEVIATION 199") >= 0,
-                String(
-                    "the algo-L refusal must name DEVIATION 199; got: ", e
-                ),
-            )
-            print("    n=", n, " k=", k, " -> REFUSED by name (correct here)")
-        if device_has_float64():
-            assert_true(
-                not refused,
-                "a target with double must RUN algo-L, not refuse it --"
-                " see DEVIATION 199, this arm has never been exercised",
-            )
-        else:
-            assert_true(
-                refused,
-                String(
-                    "a target without double must refuse the algo-L arm by"
-                    " name rather than substitute float32 for cuML's"
-                    " double W; (n, k) = (",
-                    n,
-                    ", ",
-                    k,
-                    ")",
-                ),
-            )
-        cells += 2
+        # the device's slots against the host transcription (`algo_l_sample_host`), slot for slot: one float64 body
+        # (`algo_l_jump`, `algo_l_w_next`) on both, so the same columns on every vendor, Apple included
+        cells += run_case(
+            ctx, n, k, nodes16, 4, seed, SAMPLE_ALGO_L, 0, String("algo-L n=", n, " k=", k)
+        )
 
     # =====================================================================
     # 5. THE TWO FIXED cuML BUGS STAY FIXED ON THE DEVICE PATH

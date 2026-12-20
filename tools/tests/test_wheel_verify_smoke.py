@@ -445,17 +445,27 @@ class AdaptersStep(unittest.TestCase):
         self.assertTrue(body.rstrip().endswith('exit "$rc"'))
 
     def test_the_public_verify_command_runs_from_the_installed_package(self):
-        # audit reuse-probe (2026-12-11): the verify step runs `python -m mojolearn verify` of the INSTALLED package
-        # (the venv's python -I, no library directory from the environment) and its tamper test, and holds it to
-        # every lane of the core-verify step's document
+        # audit reuse-probe (2026-12-11): the public command `python -m mojolearn verify` of the INSTALLED package
+        # (the venv's python -I, no library directory from the environment) and its tamper test run in every smoke.
+        # lane w520-c1 (C1): ONCE, in parts: the core-verify step runs it per unit (core_verify_column.sh --installed);
+        # the verify step keeps only the lane-list comparison against the installed library's own lane list
         text = SMOKE_SH.read_text()
+        core = text[text.index("if want core-verify; then"):text.index("if want verify; then")]
+        self.assertIn("--installed", core)
         block = text[text.index("if want verify; then"):text.index("if want units-load; then")]
-        self.assertIn('"$VPY" -I -m mojolearn verify --json-out "$DIR/verify.json"', block)
-        self.assertIn('"$VPY" -I -m mojolearn verify --tamper-test', block)
+        self.assertIn('"$VPY" -I -m mojolearn verify --report --json', block)
+        self.assertNotIn("--tamper-test", block)
+        self.assertNotIn("--json-out", block)
         for var in ("MOJOLEARN_LIB_DIR", "MOJOLEARN_LIB_NAME", "MOJOLEARN_RUNTIME_LIB_DIR", "PYTHONPATH"):
             self.assertIn("-u " + var, block)
-        self.assertIn('comm -23 "$DIR/lanes.column" "$DIR/lanes.public"', block)
-        self.assertIn("case \"$vrc\" in 0|5) ;; *)", block)
+        self.assertIn('comm -23 "$DIR/lanes.public" "$DIR/lanes.column"', block)
+        self.assertIn('comm -13 "$DIR/lanes.public" "$DIR/lanes.column"', block)
+        column = (ROOT / "tools" / "ops" / "core_verify_column.sh").read_text()
+        self.assertIn('VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR)',
+                      column)
+        self.assertIn('VERIFY_CMD=("$PY" -I -m mojolearn verify)', column)
+        self.assertIn('run_verify tamper tamper.log --tamper-test', column)
+        self.assertIn('"${VERIFY_CMD[@]}" --units "$u"', column)
 
     def test_units_load_finds_a_front_without_a_unit_and_units_without_their_list(self):
         # audit reuse-probe (2026-12-11): tools/ops/wheel_units_load.py's plan, on file names only
@@ -486,6 +496,34 @@ class AdaptersStep(unittest.TestCase):
             jobs, problems = ul.plan(str(lib), {"mojolearn_core"})
             self.assertEqual((len(jobs), problems), (2, []))
             self.assertTrue(ul.plan(str(lib), {"mojolearn_core_gfx942_identical"})[1])
+
+
+class FrameworkEnv(unittest.TestCase):
+    """The adapters step's torch environment (moved with framework_env from tools/adapter_gate.py, lane w520-c1)."""
+
+    def test_framework_env_puts_torch_lib_first_on_amd_only_and_never_changes_its_base(self):
+        with tempfile.TemporaryDirectory() as td:
+            venv = Path(td) / "venv"
+            lib = venv / "lib" / "python3.12" / "site-packages" / "torch" / "lib"
+            lib.mkdir(parents=True)
+            base = {"LD_LIBRARY_PATH": "/job/lib", "KEEP": "1"}
+            amd = smoke.framework_env("amd", venv, base)
+            parts = amd["LD_LIBRARY_PATH"].split(":")
+            self.assertEqual(parts[0], str(lib))
+            self.assertTrue(parts[-1].startswith("/opt/rocm"))
+            self.assertEqual(len(parts), 2)
+            self.assertEqual(amd["KEEP"], "1")
+            self.assertEqual(base, {"LD_LIBRARY_PATH": "/job/lib", "KEEP": "1"})
+            self.assertEqual(smoke.framework_env("nvidia", venv, base), base)
+
+    def test_the_torch_index_and_device_per_vendor_and_no_second_runner(self):
+        self.assertEqual(smoke.adapter_index_args("torch", "cpu"), ["--extra-index-url", smoke.ADAPTER_TORCH_CPU_INDEX])
+        self.assertEqual(smoke.adapter_index_args("torch", "amd")[:2], ["--index-url", smoke.TORCH_INDEX["amd"]])
+        self.assertEqual(smoke.adapter_index_args("torch", "nvidia"), [])
+        self.assertEqual(smoke.adapter_index_args("anndata", "amd"), [])
+        self.assertEqual(smoke.TORCH_DEVICE["amd"], "cuda:0")
+        for gone in ("adapter_gate.py", "adapter_wheel_smoke.py", "check_medimage_adapter.py"):
+            self.assertFalse((ROOT / "tools" / gone).exists(), gone)
 
 
 if __name__ == "__main__":

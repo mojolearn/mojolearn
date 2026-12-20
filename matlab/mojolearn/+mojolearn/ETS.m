@@ -7,7 +7,7 @@ classdef ETS < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     season_length: Number of observations per season; must be greater than 1 for a seasonal model and at most 58 (int, default 1).
 %     model: Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``) (str, default "AAN").
-%     damped: Damp the trend. Requires a trend (``model[1] == "A"``) (bool, default true).
+%     damped: Damp the trend. Requires a trend (``model[1] == "A"``). With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N) (bool, default true).
 %     alpha: Fix the level smoothing parameter; None estimates it (float|None, default null).
 %     beta: Fix the trend smoothing parameter; None estimates it (float|None, default null).
 %     phi: Fix the damping parameter; None estimates it (float|None, default null).

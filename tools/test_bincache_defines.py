@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """bincache.scope_build_defines: a candidate B set's MOJOLEARN_BUILD_DEFINES reaches only the builds whose closure
-names the define (tools/release.py candidate --defines)."""
+names the define (the old graph's tools/release.py candidate --defines)."""
 import sys
 import tempfile
 import unittest

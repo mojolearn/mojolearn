@@ -1,0 +1,269 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Lane w520-v1 (2026-12-20; audit w520-v1a): THE RIDERS and THE CPU ROUTE RERUN of the verify lanes, as the
+generators write them (B2 and B3 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md).
+
+- tools/ops/gen_member_schema.py `_rider_lanes`: an owner's "digests" items become whole lanes of their own (the
+  owner's source with the item's words in place of its call, name and description), in item order, each named as the
+  owner's rider; a malformed item is a problem and is left out.
+- tools/ops/gen_member_schema.py `_cpu_rerun`: "cpu_rerun" (true, or {"threaded": false, "call": a MAKE call's
+  index}) becomes the generator's form, device='cpu' first; anything else is a problem.
+- tools/ops/gen_verify_table.py `check_riders`: one fit for owner and rider (the source equal but for the rider's own
+  words), and every refusal (no such owner, an owner that rides, another kind, an owner with a multi-call form, a fit
+  output, a resident scope, a refusal or a get_params read, a rider with same_as or a rerun, an estimator rider with no
+  call, a function rider that digests no make or states an expectation).
+- tools/ops/gen_verify_table.py `cpu_rerun_lines`: the rerun's statements, packed into the lane's row and read back
+  by the Python mirror of the decoder; a row of another layout (the stamp before the rerun's fields) is refused.
+- core/verify_types.mojo: VerifyLane holds the rerun's three fields and no second copy of a rider's owner (the
+  index's VERIFY_LANE_OWNERS is the one place), so the layout's stamp moved.
+
+Pure functions of their inputs; no build, no core.
+
+    python3 -m pytest -q tools/tests/test_verify_riders.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import importlib.util
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+OPS = ROOT / "tools" / "ops"
+sys.path.insert(0, str(OPS))
+
+
+def _load(name, file_name):
+    spec = importlib.util.spec_from_file_location(name, OPS / file_name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+T = _load("gen_verify_table_riders", "gen_verify_table.py")
+M = _load("gen_member_schema_riders", "gen_member_schema.py")
+
+
+class _File:
+    """A verify_lanes.d fragment's path, as `_rider_lanes` reads it (its name only)."""
+    name = "G.json"
+
+
+def _problems():
+    return list(M._PROBLEMS)
+
+
+# ---- gen_member_schema `_rider_lanes`
+
+
+def _owner(**more):
+    x = {"lane": "identity.o", "estimator": "Ridge", "construct": {"alpha": 1.0}, "fixture": "shared",
+         "call": {"method": "predict", "input": "x"}, "note": "the owner", "profile": "identity",
+         "digests": [{"lane": "identity.o.score", "call": {"method": "score", "input": "xy"}, "note": "its score"},
+                     {"lane": "identity.o.decision", "call": {"method": "decision_function", "input": "x"},
+                      "batch": False}]}
+    x.update(more)
+    return x
+
+
+def test_an_owners_items_become_whole_lanes_in_their_order():
+    del M._PROBLEMS[:]
+    out, owner_of = M._rider_lanes([(_File, 0, _owner())])
+    assert _problems() == []
+    assert [x["lane"] for _p, _k, x in out] == ["identity.o", "identity.o.score", "identity.o.decision"]
+    assert owner_of == {"identity.o.score": "identity.o", "identity.o.decision": "identity.o"}
+    assert "digests" not in out[0][2]
+    score, decision = out[1][2], out[2][2]
+    # the owner's construction, fixture and profile; the item's call, name and description
+    assert score["construct"] == {"alpha": 1.0} and score["fixture"] == "shared" and score["profile"] == "identity"
+    assert score["call"] == {"method": "score", "input": "xy"} and score["note"] == "its score"
+    # the owner's description, call and riders are never inherited
+    assert "note" not in decision and decision["batch"] is False and "digests" not in decision
+    # a lane without "digests" passes through untouched
+    plain = {"lane": "identity.p", "estimator": "Ridge"}
+    out, owner_of = M._rider_lanes([(_File, 1, plain)])
+    assert out == [(_File, 1, plain)] and owner_of == {}
+
+
+def test_a_malformed_item_is_a_problem_and_is_left_out():
+    cases = [
+        (_owner(digests=[]), "nonempty list"),
+        (_owner(digests=[{"lane": "identity.o.again", "call": {"method": "predict", "input": "x"}}]), "duplicate"),
+        (_owner(digests=[{"lane": "identity.o.nocall"}]), "gives its one call"),
+        (_owner(calls=[{"method": "fit"}]), "plain fit"),
+        (_owner(fit_output={"method": "fit_transform"}), "plain fit"),
+        (_owner(expect_refusal="ValueError: no"), "plain fit"),
+    ]
+    for x, words in cases:
+        del M._PROBLEMS[:]
+        out, owner_of = M._rider_lanes([(_File, 0, x)])
+        assert any(words in p for p in _problems()), (words, _problems())
+        assert owner_of == {} and len(out) == 1, words
+
+
+def test_a_function_owners_item_digests_one_make():
+    fn = {"lane": "distributed.f", "function": "parallel_ensemble.score_isolation_forest",
+          "verify": {"makes": [{"estimator": "IsolationForest", "construct": {}}], "values": [], "arrays": []},
+          "digests": [{"lane": "distributed.f.forest", "digest": "make:0", "note": "the forest"}]}
+    del M._PROBLEMS[:]
+    out, owner_of = M._rider_lanes([(_File, 0, fn)])
+    assert _problems() == [] and owner_of == {"distributed.f.forest": "distributed.f"}
+    rider = out[1][2]
+    assert rider["verify"]["digest"] == "make:0" and rider["verify"]["makes"] == fn["verify"]["makes"]
+    assert rider["function"] == fn["function"] and rider["note"] == "the forest"
+    for item in ({"lane": "distributed.f.x", "digest": "state"}, {"lane": "distributed.f.x"}):
+        del M._PROBLEMS[:]
+        out, owner_of = M._rider_lanes([(_File, 0, dict(fn, digests=[item]))])
+        assert any("make:<k>" in p for p in _problems()) and owner_of == {}
+    del M._PROBLEMS[:]
+    no_makes = dict(fn, verify={"values": [], "arrays": []})
+    out, owner_of = M._rider_lanes([(_File, 0, no_makes)])
+    assert any("make:<k>" in p for p in _problems()) and owner_of == {}
+
+
+# ---- gen_member_schema `_cpu_rerun`
+
+
+def test_the_cpu_route_rerun_form():
+    del M._PROBLEMS[:]
+    assert M._cpu_rerun({"cpu_rerun": True}, "w") == {"values": [{"key": "device", "kind": "str", "text": "cpu"}],
+                                                       "call": -1}
+    calls = [{"method": "train_step"}, {"make": "SmallByteLanguageModelTrainer.for_inference_from_checkpoint",
+                                         "values": []}]
+    got = M._cpu_rerun({"cpu_rerun": {"threaded": False, "call": 1}, "calls": calls}, "w")
+    assert got == {"values": [{"key": "device", "kind": "str", "text": "cpu"},
+                              {"key": "threaded", "kind": "bool", "integer": 0}], "call": 1}
+    assert _problems() == []
+    for bad in ({"threaded": True}, {"call": 0}, {"call": 2}, {"call": True}, {"device": "cpu"}, "yes"):
+        del M._PROBLEMS[:]
+        assert M._cpu_rerun({"cpu_rerun": bad, "calls": calls}, "w") is None, bad
+        assert len(_problems()) == 1, bad
+
+
+# ---- gen_verify_table `check_riders`
+
+
+def _est(name, call=None, fit_of="", **src):
+    s = {"estimator": "Ridge", "fixture": "shared", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
+         "makes": [], "refs": [], "fit_method": "fit", "call": call}
+    s.update(src)
+    lane = {"name": name, "kind": 0, "src": s}
+    if fit_of:
+        lane["fit_of"] = fit_of
+        s["fit_of"] = fit_of
+    return lane
+
+
+def _fn(name, digest, fit_of="", **src):
+    s = {"function": "parallel_ensemble.score_isolation_forest", "values": [], "arrays": [],
+         "verify": {"makes": [{"estimator": "IsolationForest"}], "calls": [], "digest": digest}}
+    s.update(src)
+    lane = {"name": name, "kind": 1, "src": s}
+    if fit_of:
+        lane["fit_of"] = fit_of
+        s["fit_of"] = fit_of
+    return lane
+
+
+PREDICT = {"method": "predict", "input": "x"}
+SCORE = {"method": "score", "input": "xy"}
+
+
+def _refused(lanes, words):
+    with pytest.raises(T.TableError) as e:
+        T.check_riders(lanes)
+    assert words in str(e.value), str(e.value)
+
+
+def test_one_fit_for_owner_and_rider_passes():
+    T.check_riders([_est("o", PREDICT), _est("r", SCORE, fit_of="o", note="its own", batch=False)])
+    # the owner's own same_as and CPU route rerun are its own (a rider never inherits them)
+    T.check_riders([_est("o", PREDICT, same_as="p", cpu_rerun={"values": [], "call": -1}), _est("p", PREDICT),
+                    _est("r", SCORE, fit_of="o")])
+    T.check_riders([_fn("f", None), _fn("f.forest", "make:0", fit_of="f")])
+
+
+def test_every_rider_refusal():
+    _refused([_est("r", SCORE, fit_of="o")], "names no other lane")
+    _refused([_est("r", SCORE, fit_of="r")], "names no other lane")
+    _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o"), _est("s", SCORE, fit_of="r")], "names a rider")
+    _refused([_fn("o", None), _est("r", SCORE, fit_of="o")], "other kind")
+    for word, value in (("calls", [{"method": "fit"}]), ("fit_output", {"method": "fit_transform"}),
+                        ("resident", True), ("expect_refusal", "ValueError: no"), ("params", ["alpha"])):
+        _refused([_est("o", PREDICT, **{word: value}), _est("r", SCORE, fit_of="o", **{word: value})], word)
+    _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o", same_as="o")], "same_as")
+    _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o", cpu_rerun={"values": [], "call": -1})], "cpu_rerun")
+    _refused([_est("o", PREDICT), _est("r", None, fit_of="o")], "digests one call")
+    other = _est("r", SCORE, fit_of="o")
+    other["src"]["construct"] = [{"param": "alpha", "kind": "float", "value": 2.0}]
+    _refused([_est("o", PREDICT), other], "differ from its owner's")
+    _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o", fixture="square")], "differ from its owner's")
+    _refused([_fn("f", None), _fn("f.x", None, fit_of="f")], "digests one make")
+    no_makes = _fn("f", None)
+    no_makes["src"]["verify"] = {"calls": [], "digest": None}
+    _refused([no_makes, _fn("f.x", "make:0", fit_of="f")], "digests one make")
+    _refused([_fn("f", None), _fn("f.x", "make:0", fit_of="f", expect=[{"name": "s"}])], "states no expectation")
+    _refused([_fn("f", None), _fn("f.x", "make:0", fit_of="f", values=[{"key": "n", "kind": "int"}])],
+             "differ from its owner's")
+
+
+# ---- gen_verify_table `cpu_rerun_lines`, packed and read back
+
+
+def _lane(lines):
+    return {"name": "identity.from-arrays.rfc", "kind": 0, "gpu_only": False, "fixture": 0, "fit_form": 0,
+            "before_fit": False, "lines": lines, "src": {}}
+
+
+RERUN = {"values": [{"key": "device", "kind": "str", "text": "cpu"}, {"key": "threaded", "kind": "bool",
+                                                                         "integer": 0}], "call": 3}
+
+
+def test_the_rerun_statements():
+    assert T.cpu_rerun_lines(None, "x") == [] and T.cpu_rerun_lines({}, "x") == []
+    lines = T.cpu_rerun_lines(RERUN, "x")
+    assert len(lines) == 3
+    assert lines[0].startswith("    _kt(lane.cpu_rerun_keys, lane.cpu_rerun_values, String(") and '"device"' in lines[0]
+    assert '"cpu"' in lines[0]
+    assert lines[1].startswith("    _kb(lane.cpu_rerun_keys, lane.cpu_rerun_values, String(") and "False" in lines[1]
+    assert lines[2] == "    lane.cpu_rerun_call = 3"
+    # the lane's own construction (call -1, the default) writes no call line
+    assert not any("cpu_rerun_call" in line for line in T.cpu_rerun_lines(dict(RERUN, call=-1), "x"))
+
+
+def test_the_rerun_packs_and_reads_back_and_another_layout_is_refused():
+    packing = T.LanePacking()
+    pool = packing.pr.Pool()
+    row = packing.row(_lane(T.cpu_rerun_lines(RERUN, "x")), pool)
+    _struct, _head, ops = packing.unpacked(row, pool.packed())
+    keys = [(key, value) for key, value in ops if key == "cpu_rerun_keys"]
+    assert keys == [("cpu_rerun_keys", "device"), ("cpu_rerun_keys", "threaded")]
+    assert len([key for key, _value in ops if key == "cpu_rerun_values"]) == 2
+    assert ("cpu_rerun_call", 3) in ops
+    # a row stamped with another layout is refused in words, never misread
+    head = packing.pr.cell_int(packing.stamp)
+    assert row[:len(head)] == head
+    stale = packing.pr.cell_int(packing.stamp ^ 1) + row[len(head):]
+    with pytest.raises(T.TableError) as e:
+        packing.unpacked(stale, pool.packed())
+    assert "stamp" in str(e.value)
+
+
+def test_the_lane_record_holds_the_rerun_and_no_second_owner_and_its_stamp_moved():
+    pr, _ps = T.packed_tools()
+    text = T.VERIFY_TYPES.read_text()
+    fields = dict(pr.parse_structs(text)["VerifyLane"])
+    assert fields["cpu_rerun_keys"] == "List[String]" and fields["cpu_rerun_values"] == "List[SchemaValue]"
+    assert fields["cpu_rerun_call"] == "Int"
+    # the index's VERIFY_LANE_OWNERS is the one place a rider's owner is named (audit w520-v1a)
+    assert "fit_of" not in fields
+    before = "\n".join(line for line in text.split("\n")
+                       if not re.match(r"\s+var cpu_rerun_(keys|values|call): ", line))
+
+    def stamp(source):
+        return pr.Layout(pr.parse_structs(source), T.LANE_CTORS, custom=T.LANE_CUSTOM,
+                         specials=T.LANE_SPECIALS).stamp()
+
+    assert stamp(text) == T.LanePacking().stamp
+    assert stamp(before) != stamp(text)

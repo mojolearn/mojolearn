@@ -18,7 +18,7 @@ test_session_ops_rest_layers, 17 cases, each run twice on the same inputs:
   arguments, so a new option's words follow without a count written here. Case 10's tape side is torch's class
   loss as the Session composes it (the fold of -W logp over sum(W)), not Sequential's NLL layer. Cases: 0 batch_norm training with
   running statistics; 1 batch_norm eval; 2 group_norm (2 groups of 2); 3 instance_norm training with running
-  statistics; 4 prelu per channel; 5 mish; 6 multi_head_attention self, causal, biases; 7 cross-attention with
+  statistics; 4 prelu per channel; 5 mish; 6 multihead_attention self, causal, biases; 7 cross-attention with
   key_lengths (kdim 6, one row's last two keys masked); 8 positional_encoding; 9 smooth_l1_loss (beta 0.5); 10
   nll_loss (ids, a repeated class); 11 kl_div (batchmean, a zero probability); 12 binary_cross_entropy_with_logits
   (pos_weight 2.5); 13 ctc_loss ((T, N, C) against Sequential's (N, T, C); a repeated label); 14 selective_scan;
@@ -225,7 +225,7 @@ def _case(which: Int) raises -> _Case:
         return c^
     if which == 6:
         # self-attention, E 4, 2 heads, causal, biases: [x, x, in_proj (4, 12), out_proj (4, 4), b_in 12, b_out 4]
-        var c = _Case("multi_head_attention self causal", SOR_MHA, False)
+        var c = _Case("multihead_attention self causal", SOR_MHA, False)
         var xd: List[Int] = [2, 3, 4]
         c.add(normal(24, 106), xd^, _K_TRAIN)
         c.add(List[Float32](), List[Int](), _K_SAME0)
@@ -241,7 +241,7 @@ def _case(which: Int) raises -> _Case:
         return c^
     if which == 7:
         # cross-attention, kdim 6, key_lengths [5, 3]: [x, m, Wq, [Wk | Wv], out_proj, bq, [bk | bv], b_out, lengths]
-        var c = _Case("multi_head_attention cross key_lengths", SOR_MHA, False)
+        var c = _Case("multihead_attention cross key_lengths", SOR_MHA, False)
         var xd: List[Int] = [2, 3, 4]
         var md: List[Int] = [2, 5, 6]
         c.add(normal(24, 107), xd^, _K_TRAIN)

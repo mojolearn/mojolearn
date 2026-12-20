@@ -190,7 +190,13 @@ def schema_defaults(path):
     for x in doc.get("lanes") or []:
         if isinstance(x, dict) and isinstance(x.get("lane"), str) and _allow(x, None):
             # lane verify-in-core: a function lane of verify_lanes.json / verify_lanes.d is "function:<lane>"
-            allow[("function:" if "function" in x else "estimator:") + x["lane"]] = _allow(x, None)
+            prefix = "function:" if "function" in x else "estimator:"
+            allow[prefix + x["lane"]] = _allow(x, None)
+            # audit w520-v1a: an owner's riders ("digests", tools/ops/gen_member_schema.py `_rider_lanes`) are lanes
+            # of its fit, so its reason is theirs (a rider selected alone runs that fit whole)
+            for item in x.get("digests") or []:
+                if isinstance(item, dict) and isinstance(item.get("lane"), str):
+                    allow[prefix + item["lane"]] = _allow(x, None)
     functions = {}
     module = doc.get("module") or ""
     if not isinstance(module, str):

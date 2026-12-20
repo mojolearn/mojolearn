@@ -21,3 +21,45 @@ gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_INT8_PIECES_SABOTAGE=1	# co
 gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_INT15_EPILOGUE_SABOTAGE=1	# column: gpu
 gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_HOST_SABOTAGE=1	# column: gpu
 gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1	# column: gpu
+# The low-bit gates' other define arms (lane w520-c1, 2026-12-20: C5 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md,
+# one arm table). Each was a pixi task `check-<name>-sabotage` (`mojo run -D MOJOLEARN_<X>=1 <driver>`) that only
+# tools/ops/gpu_fault_gate.py read (four of them) and nothing else ran as an arm; the tasks stay as the by-hand
+# commands the gate jobs call, and tools/sabotage_patches_apply_check.py requires each one's row here. Device column:
+# the gates run on the integer matrix unit; a HOST define flips the host oracle the device result is compared with.
+#   pixi task                                   define                         must fail
+#   check-gemm-lowbit-sabotage                  LOWBIT_SABOTAGE                check_int8_mma_matches_flat
+#   check-gemm-lowbit-host-sabotage             HOST_SABOTAGE                  the host oracle gates
+#   check-gemm-int15-sabotage                   LOWBIT_SABOTAGE                the device oracle gates
+#   check-gemm-int15-host-sabotage              HOST_SABOTAGE                  the host and the device oracle gates
+#   check-gemm-int15-piece-sabotage             INT15_PIECE_SABOTAGE           the split gate, the planted worst cases
+#   check-gemm-int15-quant-sabotage             INT15_QUANT_SABOTAGE           the conversions gate
+#   check-gemm-int15-exponent-sabotage          INT15_EXPONENT_SABOTAGE        the row scales gate
+#   check-gemm-int15-sim-host-sabotage          HOST_SABOTAGE                  the host product gate
+#   check-gemm-int15-sim-convert-sabotage       LOWBIT_CONVERT_SABOTAGE        the host codes gate
+#   check-gemm-int15-sim-device-sabotage        LOWBIT_SABOTAGE                the device product gate
+#   check-quantize-int8-par-sabotage            QUANT_PAR_SABOTAGE             the parallel quantizer's gates
+#   check-quantize-int8-par-value-sabotage      LOWBIT_SABOTAGE                every quantized code's lowest bit
+#   check-gemm-int8-mma-tuned-sabotage          INT8_TUNED_SABOTAGE            the tuned unit plans' gates
+#   check-gemm-int8-mma-tuned-value-sabotage    LOWBIT_SABOTAGE                every stored value flipped
+#   check-gemm-int8-mma-tuned-quant-sabotage    QUANT_PAR_SABOTAGE             the fused quantizer's gates
+#   check-gemm-int8-pieces-tuned-sabotage       INT8_PIECES_SABOTAGE           the pieces plan's gates
+#   check-gemm-int8-pieces-tuned-staging-sabotage  INT8_TUNED_SABOTAGE         the staging gates
+#   check-gemm-int8-pieces-tuned-value-sabotage LOWBIT_SABOTAGE                every stored value flipped
+gemm/checks/gemm_lowbit_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_lowbit_check.mojo	-D MOJOLEARN_HOST_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_HOST_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_INT15_PIECE_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_INT15_QUANT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_sim_check.mojo	-D MOJOLEARN_HOST_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_sim_check.mojo	-D MOJOLEARN_LOWBIT_CONVERT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_sim_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+gemm/checks/quantize_int8_par_check.mojo	-D MOJOLEARN_QUANT_PAR_SABOTAGE=1	# column: gpu
+gemm/checks/quantize_int8_par_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int8_mma_tuned_check.mojo	-D MOJOLEARN_INT8_TUNED_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int8_mma_tuned_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int8_mma_tuned_check.mojo	-D MOJOLEARN_QUANT_PAR_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int8_pieces_tuned_check.mojo	-D MOJOLEARN_INT8_PIECES_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int8_pieces_tuned_check.mojo	-D MOJOLEARN_INT8_TUNED_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int8_pieces_tuned_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu

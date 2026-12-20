@@ -10,7 +10,7 @@ ets(season_length = 1, model = "AAN", damped = TRUE, alpha = NULL, beta = NULL,
 \arguments{
 \item{season_length}{Number of observations per season; must be greater than 1 for a seasonal model and at most 58 (default 1).}
 \item{model}{Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``) (default "AAN").}
-\item{damped}{Damp the trend. Requires a trend (``model[1] == "A"``) (default TRUE).}
+\item{damped}{Damp the trend. Requires a trend (``model[1] == "A"``). With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N) (default TRUE).}
 \item{alpha}{Fix the level smoothing parameter; None estimates it (default NULL).}
 \item{beta}{Fix the trend smoothing parameter; None estimates it (default NULL).}
 \item{phi}{Fix the damping parameter; None estimates it (default NULL).}

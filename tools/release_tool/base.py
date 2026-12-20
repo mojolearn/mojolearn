@@ -52,19 +52,22 @@ from . import status as STATUS  # noqa: E402  (lane w506: --status, the cost lin
 COLUMN_JOB = "tools/release_core_columns.py"
 #: (lane w501) the gate job alone: submitted when every column of the vendor is carried and some other part runs
 GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
+# ONE VERIFICATION PER VENDOR, HOWEVER MANY DEVICES IT SUPPORTS (AGENTS.md, Andrew 2026-12-20: "WE ONLY VERIFY NVIDIA
+# ONCE NO MATTER HOW MANY DEVICES WE SUPPORT and same for AMD"). The columns and the gates' libraries are read from THE
+# ONE LIST (tools/ops/release_targets.py, lane w521): `cpu` and one column per vendor, each running the ONE library
+# VERIFY names for it. A target added to that list adds no column, no gate library and no box. (Until this change
+# NVIDIA had two columns, `cuda` on sm_89 and `ptx` on sm_80; its one column, `cuda`, now runs the PTX library, the one
+# most NVIDIA cards run.)
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
-COLUMNS = {
-    "cpu": ("build-linux", "mojolearn_core"),
-    "metal": ("smoke-macos", "mojolearn_core_metal_identical"),
-    "cuda": ("gate-nvidia", "mojolearn_core_sm_89_identical"),
-    "ptx": ("gate-nvidia", "mojolearn_core_sm_80_identical"),
-    "hip": ("gate-amd", "mojolearn_core_gfx942_identical"),
-}
+COLUMN_STEP = {"cpu": "build-linux", "metal": "smoke-macos", "cuda": "gate-nvidia", "hip": "gate-amd"}
+COLUMNS = {word: (COLUMN_STEP[word], library) for word, (_target, library) in CW.RT.verify_columns().items()}
+# the libraries a vendor's gate machine loads (release_targets.gate_libraries): FIRST the `identical` library of its own
+# GPU (the one the installed package must choose there with no MOJOLEARN_LIB_NAME: the L40S is sm_89), then the vendor's
+# verified library when it is another, and LAST the vendor's one `fast` library (NVIDIA's is sm_80's, on the L40S too;
+# the gate runs the fast checks beside it, tools/ops/capi_gpu_gate_job.sh). Its length does not grow with the targets.
 GATE_COLUMNS = {
-    # (NVIDIA's one fast library is sm_80's, on the L40S too: tools/ops/capi_wheel.py MODES_OF; the gate runs the fast
-    # checks beside the one *_fast name here, tools/ops/capi_gpu_gate_job.sh)
-    "nvidia": ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical", "mojolearn_core_sm_80_fast"),
-    "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
+    "nvidia": CW.RT.gate_libraries("cuda"),
+    "amd": CW.RT.gate_libraries("hip"),
 }
 #: the linked languages' install checks on a GPU gate (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): the
 #: directory of their results under the job's, and the languages whose rows (<language>-<vendor>) the gate step wants
@@ -112,7 +115,7 @@ PER_FREEZE = ("commit", "gate_assets", "linux_assets", "linux_sums_sha256", "man
 #: capi_split.KEY_BUILD (a build key's own inputs) is ever allowed, whatever this list says (retool_refusals).
 RETOOL_MAY_CHANGE = (
     "tests/", "docs/", ".github/", "tools/tests/", "tools/test_", "tools/conftest.py", "tools/release_tool/",
-    "tools/release_capi.py", "tools/release.py", "tools/release_rehearsal.py", "tools/release_evidence_set.py",
+    "tools/release_capi.py", "tools/release_rehearsal.py",
     "tools/release_core_columns.py", "tools/release_changed.py", "tools/column_records.py", "tools/box_persist.py",
     "tools/cpu_central.sh", "tools/nvidia_central.sh", "tools/do_amd_steward.sh", "tools/dataset_store.sh",
     "tools/mac_slot.py", "tools/ops/verdict_table.py", "tools/ops/merge_checks.sh",
@@ -120,7 +123,7 @@ RETOOL_MAY_CHANGE = (
     "tools/ops/native_testsuite.sh", "tools/ops/cpu_box_checks_job.sh", "tools/ops/core_verify_column.sh",
     "tools/ops/core_verify_merge.py", "tools/ops/core_verify_admit.py", "tools/ops/install_checks.sh",
     "tools/ops/release_assets_upload.sh", "tools/ops/verify_smoke_dispatch.py", "tools/ops/fast_pass.sh",
-    "tools/ops/check_pypi_in_adapter.py", "AGENTS.md", "CLAUDE.md", "bench/results/release_evidence/")
+    "tools/ops/check_python_only_in_adapter.py", "AGENTS.md", "CLAUDE.md")
 #: (audit w501a) THE GPU MODEL a gate part is carried for: a part that ran on another model is never carried (the
 #: held NVIDIA pod is an L40S, the AMD droplet an MI300X: AGENTS.md "Boxes"). The model and the driver a carried part
 #: ran on (the gate job's box.txt) are kept with it; a job of a later freeze on another model or driver refuses it

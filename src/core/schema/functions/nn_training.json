@@ -236,34 +236,6 @@
         {"name": "d_values", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of values (the same keep-and-scale on gradient)."},
         {"name": "d_residual", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of residual (the upstream gradient's words)."}
       ]
-    },
-    {
-      "name": "numeric_mode_used",
-      "doc": "The numeric mode the training functions of this library run in ('identical' or 'fast').",
-      "signature": ["numeric_mode"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.training.functions.v1", "operation": 14, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
-      "dims": {}, "entry_result": true,
-      "arrays": [],
-      "params": [
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode asked: None or this library's own."}
-      ],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "A string (one value)."}],
-      "conformance": {"verify_none": "The answer names this library's own numeric mode, which differs by design between an identical and a fast library."}
-    },
-    {
-      "name": "vendor_used",
-      "doc": "The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.",
-      "signature": ["numeric_mode"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.training.functions.v1", "operation": 15, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
-      "dims": {}, "entry_result": true,
-      "arrays": [],
-      "params": [
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode asked: None or this library's own."}
-      ],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "A string (one value)."}],
-      "conformance": {"verify_none": "The answer names this library's own vendor, which differs by design from column to column."}
     }
   ]
 }

@@ -79,6 +79,11 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
     # core/verify_run.mojo `_outcome_of` for every outcome it answers). Never digested.
     var answer: Int
     var answer_text: String
+    # audit w520-v1a (B3, THE RIDERS): the lane index of the owner whose run gave this RIDER's outcome in this verify
+    # run (core/core_verify.mojo `_outcomes_of`: its call ran on the owner's one fit); -1 when the lane ran whole (every
+    # other lane, and a rider run alone or in an activity-record run). The evidence document's cell names it
+    # ("fit_of"). Never digested, never compared.
+    var fit_of: Int
 
     def __init__(out self):
         self.outcome = VERIFY_OUTCOME_REFUSED
@@ -89,6 +94,7 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
         self.activity = String("")
         self.answer = VERIFY_ANSWER_UNJUDGED
         self.answer_text = String("")
+        self.fit_of = -1
 
     def __init__(out self, outcome: Int, var digest: String, var expected: String, var text: String):
         self.outcome = outcome
@@ -99,6 +105,7 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
         self.activity = String("")
         self.answer = VERIFY_ANSWER_UNJUDGED
         self.answer_text = String("")
+        self.fit_of = -1
 
 
 # struct VerifyAsk: core/verify_ask.mojo (lane w55-fn-verify-tables: moved there unchanged; imported above)
@@ -112,12 +119,16 @@ struct VerifyAnswer(Movable, Defaultable):
     var same_as: String
     var deferred: Bool
     var kept: Int
+    # lane w520-v1 (B3): THE RIDERS' OUTCOMES of an owner's run (core/verify_run.mojo THE RIDERS), one per rider the
+    # front handed over, in its order; empty (no allocation) for every other run
+    var more: List[VerifyOutcome]
 
     def __init__(out self):
         self.outcome = VerifyOutcome()
         self.same_as = String("")
         self.deferred = True
         self.kept = 0
+        self.more = List[VerifyOutcome]()
 
 
 def verify_answer_at(aa: Int, na: Int) raises -> MutPointer[VerifyAnswer, MutUntrackedOrigin]:

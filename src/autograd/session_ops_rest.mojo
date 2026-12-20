@@ -12,7 +12,7 @@ tape, so it records the same nodes and tags and gives Sequential's bits by const
   162   instance_norm                       graph_instance_norm (autograd/nn_norms.mojo)       rank-N / import
   163   prelu                               imp_binary IMP_PRELU (autograd/nn_activations.mojo) import
   164   mish                                imp_unary IMP_MISH (autograd/nn_activations.mojo)  import
-  165   multi_head_attention                nn_mha_core (autograd/nn_attention.mojo)           NNAttentionRules
+  165   multihead_attention                nn_mha_core (autograd/nn_attention.mojo)           NNAttentionRules
   166   positional_encoding                 nn_pos_enc_forward (autograd/nn_attention.mojo)    NNAttentionRules
   167   smooth_l1_loss                      losses.smooth_l1 (LS_SMOOTH_L1)                    loss_reduced
   168   nll_loss                            losses.nll (LS_NLL) on the one-hot of class ids    loss_reduced
@@ -103,7 +103,7 @@ def sor_name(code: Int) -> String:
     if code == SOR_MISH:
         return "mish"
     if code == SOR_MHA:
-        return "multi_head_attention"
+        return "multihead_attention"
     if code == SOR_POS_ENC:
         return "positional_encoding"
     if code == SOR_SMOOTH_L1:
@@ -303,7 +303,7 @@ def sor_mish[E: Exec](mut tape: Tape, mut ex: E, x: Tensor) raises -> Tensor:
 
 
 # ---------------------------------------------------------------- attention
-def sor_multi_head_attention[E: Exec](
+def sor_multihead_attention[E: Exec](
     mut tape: Tape, mut ex: E, query: Tensor, memory: Tensor, self_attention: Bool, num_heads: Int,
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], key_lengths: Optional[Tensor], is_causal: Bool, dropout_p: Float32, training: Bool,
@@ -313,7 +313,7 @@ def sor_multi_head_attention[E: Exec](
     """Sequential's multihead_attention layer (nn_mha_core) on query (B, T, E) and keys/values `memory`
     (B, S, kdim; the query itself for self-attention), the weights as session tensors in the (in, out)
     layout of Session.linear."""
-    var name = String("multi_head_attention")
+    var name = String("multihead_attention")
     var qs = tape.shape_of(query)
     if qs.ndim != 3:
         _refuse(name, "query must be (batch, length, embed_dim)")

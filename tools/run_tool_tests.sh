@@ -2,9 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 #
-# tools/run_tool_tests.sh -- every tool test (tools/test_*.py, tools/tests/test_*.py) in one command, on every core.
+# tools/run_tool_tests.sh -- THE ONE TEST RUNNER: every test file of a suite in one command, on every core.
 #
-#   bash tools/run_tool_tests.sh [file-or-glob ...]
+#   bash tools/run_tool_tests.sh [--suite tools|python] [file-or-glob ...]
+#
+# SUITES (lane w520-c1, 2026-12-20: C9 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md; tools/run_python_tests.py,
+# a second per-file runner with its own inventory, worker count and logs, is folded in and deleted):
+#   tools   (default) the tool tests, tools/test_*.py and tools/tests/test_*.py, each from a scrubbed environment (below)
+#   python  the shipped Python adapter's tests, python_capi/tests/test_*.py (`pixi run -e test test-python`), run from
+#           python_capi/ (its pyproject.toml holds the pytest settings) over the library in MOJOLEARN_LIB_DIR (default
+#           build/capi of this checkout, tools/ops/capi_build.sh) with its runtime in MOJOLEARN_RUNTIME_LIB_DIR (default
+#           the pixi environment's lib); the caller's MOJOLEARN_* settings are kept (MOJOLEARN_LIB_NAME names a column),
+#           nothing is scrubbed. The installed-wheel form of this suite is the verify smoke's `tests` step
+#           (tools/ops/wheel_verify_smoke.py cmd_tests, python_test_inventory.INSTALLED_BOOTSTRAP).
+# A file that marks tests `pytest.mark.serial` runs after the parallel pass, alone (its tests must not share the machine).
 #
 # Parallel by file: one interpreter per test file, MOJOLEARN_TEST_WORKERS of them at a time (default: the cores this
 # machine has, nproc / hw.ncpu). A file with test functions or TestCase classes (tools/python_test_inventory.py) runs
@@ -17,9 +28,10 @@
 #   MOJOLEARN_TEST_PY       the interpreter (default: .pixi/envs/test/bin/python of this checkout or of the main
 #                           checkout this worktree belongs to, else python3)
 #   MOJOLEARN_TEST_WORKERS  parallel files (default: the core count)
-#   MOJOLEARN_TOOL_TESTS_OUT  log dir (default ~/mojolearn-evidence/tool-tests/<UTC time>; never /private/tmp)
+#   MOJOLEARN_TOOL_TESTS_OUT  log dir (default ~/mojolearn-evidence/<tool-tests|python-tests>/<UTC time>; never
+#                           /private/tmp)
 #
-# Every test starts from a scrubbed environment (lane fx-box-tooltests, 2026-11-20): once the three settings above are
+# Every tool test (suite tools) starts from a scrubbed environment (lane fx-box-tooltests, 2026-11-20): once the three settings above are
 # read, every exported MOJOLEARN_*, CPU_CHECK_*, CPU_CHECKS_*, CPC_* and NVC_* variable is unset, because a run
 # started inside a box job inherited that job's MOJOLEARN_RESULTS_DIR, MOJOLEARN_PERSIST_TAG, MOJOLEARN_BOX_PERSIST,
 # MOJOLEARN_PERSIST_RUNNER (tools/box_persist_run.sh) and CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh
@@ -33,6 +45,13 @@ set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT" || exit 2
+SUITE=tools
+if [ "${1:-}" = --suite ]; then SUITE=${2:-}; shift 2 2> /dev/null || shift; fi
+case "$SUITE" in
+    tools) RUNS=tool-tests; LABEL=TOOL-TESTS ;;
+    python) RUNS=python-tests; LABEL=PYTHON-TESTS ;;
+    *) echo "run_tool_tests: --suite tools|python, not '$SUITE'" >&2; exit 2 ;;
+esac
 
 has_pytest() { [ -x "$1" ] && "$1" -c 'import pytest' > /dev/null 2>&1; }
 PY=${MOJOLEARN_TEST_PY:-}
@@ -48,15 +67,21 @@ if [ -z "$PY" ] || ! has_pytest "$PY"; then
 fi
 CORES=$(nproc 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || echo 1)
 WORKERS=${MOJOLEARN_TEST_WORKERS:-$CORES}
-OUT=${MOJOLEARN_TOOL_TESTS_OUT:-$HOME/mojolearn-evidence/tool-tests/$(date -u +%Y%m%dT%H%M%SZ)}
+OUT=${MOJOLEARN_TOOL_TESTS_OUT:-$HOME/mojolearn-evidence/$RUNS/$(date -u +%Y%m%dT%H%M%SZ)}
 mkdir -p "$OUT/logs" || exit 2
 
 SCRUBBED=()
-while IFS= read -r v; do
-    case "$v" in
-        MOJOLEARN_*|CPU_CHECK_*|CPU_CHECKS_*|CPC_*|NVC_*) SCRUBBED+=("$v"); unset "$v" ;;
-    esac
-done < <(compgen -e)
+if [ "$SUITE" = tools ]; then
+    while IFS= read -r v; do
+        case "$v" in
+            MOJOLEARN_*|CPU_CHECK_*|CPU_CHECKS_*|CPC_*|NVC_*) SCRUBBED+=("$v"); unset "$v" ;;
+        esac
+    done < <(compgen -e)
+else
+    # the python suite tests the adapter over a built library: the caller's library settings are its input
+    export MOJOLEARN_LIB_DIR=${MOJOLEARN_LIB_DIR:-$ROOT/build/capi}
+    export MOJOLEARN_RUNTIME_LIB_DIR=${MOJOLEARN_RUNTIME_LIB_DIR:-$ROOT/.pixi/envs/default/lib}
+fi
 printf 'scrubbed\t%s\n' "${SCRUBBED[*]:-none}" > "$OUT/ENV.txt"
 # A test that runs a board or verify path without naming its own summary directory would write a run summary into
 # docs/measurements/latest/auto/ of THIS tree (tools/retain_run_summary.py falls back to the repository; 2026-11-26: a
@@ -65,7 +90,9 @@ printf 'scrubbed\t%s\n' "${SCRUBBED[*]:-none}" > "$OUT/ENV.txt"
 export MOJOLEARN_SUMMARY_REPO="$OUT/run-summary-repo"
 mkdir -p "$MOJOLEARN_SUMMARY_REPO/.git" "$MOJOLEARN_SUMMARY_REPO/tools" || exit 2  # the shape retain_run_summary.py accepts
 
-if [ $# -gt 0 ]; then FILES=("$@"); else FILES=(tools/test_*.py tools/tests/test_*.py); fi
+if [ $# -gt 0 ]; then FILES=("$@")
+elif [ "$SUITE" = python ]; then FILES=(python_capi/tests/test_*.py)
+else FILES=(tools/test_*.py tools/tests/test_*.py); fi
 # kind<TAB>path per file: pytest (test functions / TestCase classes) or script (a module-style check)
 WORKERS=$WORKERS OUT=$OUT "$PY" - "${FILES[@]}" > "$OUT/files.tsv" << 'EOF'
 import os, sys
@@ -87,7 +114,7 @@ NFILES=$(wc -l < "$OUT/files.tsv" | tr -d ' ')
 echo "run_tool_tests: $NFILES units, $WORKERS workers of $CORES cores, $PY, logs $OUT"
 echo "run_tool_tests: environment scrubbed of ${#SCRUBBED[@]} job variables: ${SCRUBBED[*]:-none}"
 
-export PY OUT
+export PY OUT SUITE ROOT
 dfl() {   # run "$@" with SIGINT and SIGQUIT at their defaults (an ignored disposition survives exec; bash cannot undo it)
     "$PY" -c 'import os, signal, sys
 for s in (signal.SIGINT, signal.SIGQUIT):
@@ -95,25 +122,40 @@ for s in (signal.SIGINT, signal.SIGQUIT):
 os.execvp(sys.argv[1], sys.argv[1:])' "$@"
 }
 one() {   # kind path: one file, its log, and one "rc kind path seconds" line in rc.txt
-    local kind=$1 path=$2 log rc t0
+    local kind=$1 path=$2 log rc t0 run=$2 dir=$ROOT
     log="$OUT/logs/$(echo "$path" | tr '/' '.').log"
     t0=$(date +%s)
+    if [ "$SUITE" = python ]; then   # from python_capi/ (its pyproject.toml holds the pytest settings)
+        dir=$ROOT/python_capi
+        case $path in /*) ;; *) run=$ROOT/$path ;; esac
+    fi
     if [ "$kind" = pytest ]; then
-        dfl "$PY" -m pytest -q -p no:cacheprovider -p no:xdist -rfEs "$path" > "$log" 2>&1 < /dev/null; rc=$?
+        (cd "$dir" && dfl "$PY" -m pytest -q -p no:cacheprovider -p no:xdist -rfEs "$run") > "$log" 2>&1 < /dev/null; rc=$?
     else
-        dfl "$PY" "$path" > "$log" 2>&1 < /dev/null; rc=$?
+        (cd "$dir" && dfl "$PY" "$run") > "$log" 2>&1 < /dev/null; rc=$?
     fi
     printf '%s\t%s\t%s\t%s\n' "$rc" "$kind" "$path" "$(( $(date +%s) - t0 ))" >> "$OUT/rc.txt"
 }
 export -f dfl one
 : > "$OUT/rc.txt"
+# the files that mark tests serial run after the parallel pass, one at a time (found by text, never imported)
+: > "$OUT/parallel.tsv"
+: > "$OUT/serial.tsv"
+while IFS=$'\t' read -r kind path; do
+    if grep -q 'pytest.mark.serial' "$path" 2> /dev/null; then
+        printf '%s\t%s\n' "$kind" "$path" >> "$OUT/serial.tsv"
+    else
+        printf '%s\t%s\n' "$kind" "$path" >> "$OUT/parallel.tsv"
+    fi
+done < "$OUT/files.tsv"
 start=$(date +%s)
-tr '\t' '\n' < "$OUT/files.tsv" | xargs -n 2 -P "$WORKERS" bash -c 'one "$0" "$1"'
+[ ! -s "$OUT/parallel.tsv" ] || tr '\t' '\n' < "$OUT/parallel.tsv" | xargs -n 2 -P "$WORKERS" bash -c 'one "$0" "$1"'
+[ ! -s "$OUT/serial.tsv" ] || tr '\t' '\n' < "$OUT/serial.tsv" | xargs -n 2 -P 1 bash -c 'one "$0" "$1"'
 secs=$(( $(date +%s) - start ))
 
-"$PY" - "$OUT" "$secs" << 'EOF'
+"$PY" - "$OUT" "$secs" "$LABEL" << 'EOF'
 import os, re, sys
-out, secs = sys.argv[1], sys.argv[2]
+out, secs, label = sys.argv[1], sys.argv[2], sys.argv[3]
 counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}
 bad_files, names, times, skips = [], [], [], []
 for line in open(os.path.join(out, "rc.txt")):
@@ -137,7 +179,7 @@ for line in open(os.path.join(out, "rc.txt")):
         if rc != "0":
             bad_files.append(path)
             names.append("%s (script rc %s, see %s)" % (path, rc, log))
-print("TOOL-TESTS passed=%(passed)d failed=%(failed)d errors=%(errors)d skipped=%(skipped)d" % counts
+print(label + " passed=%(passed)d failed=%(failed)d errors=%(errors)d skipped=%(skipped)d" % counts
       + " files_failing=%d seconds=%s logs=%s" % (len(bad_files), secs, out))
 for n in sorted(set(names)):
     print("  FAILED " + n)

@@ -167,9 +167,9 @@ def main : IO UInt32 := do
   case "cross_vendor.ordered_fold" do
     let _ ← Mojolearn.CrossVendor.orderedFold («prefix» := (Option.some (typedArray 1 0))) (gradients := #[])
     return checkRecord (← lastRecord) [("function cross_vendor.ordered_fold", []), ("array prefix", ["rank=1", "shape=3", "sum=6"])]
-  case "cross_vendor.trainer_state_hash" do
-    let _ ← Mojolearn.CrossVendor.trainerStateHash (trainer := Arg.given (.estimator state.model))
-    return checkRecord (← lastRecord) [("function cross_vendor.trainer_state_hash", []), ("value trainer", ["kind=ESTIMATOR"])]
+  case "cross_vendor.state_hash" do
+    let _ ← Mojolearn.CrossVendor.stateHash 
+    return checkRecord (← lastRecord) [("function cross_vendor.state_hash", [])]
   case "lstsq" do
     let _ ← Mojolearn.lstsq (a := (typedArray 2 0)) (b := (typedArray 1 10)) (rcond := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function lstsq", []), ("array a", ["rank=2", "shape=2x2", "sum=10"]), ("array b", ["rank=1", "shape=3", "sum=36"]), ("value rcond", ["kind=FLOAT", "number=0.5"])]
@@ -182,6 +182,9 @@ def main : IO UInt32 := do
   case "ensemble.catboost_auto_learning_rate" do
     let _ ← Mojolearn.Ensemble.catboostAutoLearningRate (loss := Arg.given (.text "a")) (nRows := Arg.given (.float 0.5)) (iterations := Arg.given (.float 0.5)) (useBestModel := Arg.given (.bool true)) (boostFromAverage := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function ensemble.catboost_auto_learning_rate", []), ("value loss", ["kind=TEXT", "text=a"]), ("value n_rows", ["kind=FLOAT", "number=0.5"]), ("value iterations", ["kind=FLOAT", "number=0.5"]), ("value use_best_model", ["kind=BOOL", "number=1"]), ("value boost_from_average", ["kind=BOOL", "number=1"])]
+  case "feature_selection.mutual_info_classif" do
+    let _ ← Mojolearn.FeatureSelection.mutualInfoClassif (X := (typedArray 2 0)) (y := (typedArray 1 10)) (copy := Arg.given (.bool false)) (nJobs := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function feature_selection.mutual_info_classif", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array y", ["rank=1", "shape=3", "sum=36"]), ("value copy", ["kind=BOOL", "number=0"]), ("value n_jobs", ["kind=INT", "integer=2"])]
   case "fft.fft" do
     let _ ← Mojolearn.Fft.fft (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (n := Arg.given (.int 2)) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function fft.fft", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value n", ["kind=INT", "integer=2"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
@@ -221,9 +224,6 @@ def main : IO UInt32 := do
   case "image.spline_filter" do
     let _ ← Mojolearn.Image.splineFilter (input := (typedArray 1 0)) (order := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function image.spline_filter", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"])]
-  case "linalg.numeric_mode" do
-    let _ ← Mojolearn.Linalg.numericMode 
-    return checkRecord (← lastRecord) [("function linalg.numeric_mode", [])]
   case "linalg.profile" do
     let _ ← Mojolearn.Linalg.profile 
     return checkRecord (← lastRecord) [("function linalg.profile", [])]

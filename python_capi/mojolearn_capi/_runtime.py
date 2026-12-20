@@ -71,7 +71,7 @@ from ctypes import POINTER, byref, c_char_p, c_double, c_int64, c_void_p
 from pathlib import PurePath as _PurePath  # (lane thin6-core, item 3: the one path-like type whose __fspath__ is read)
 
 from . import _generated_constants as _K
-from . import _packed  # THE PACKED SETS: a `fast` set unpacked at its first use (_load)
+from . import _packed  # THE PACKED SETS: a GPU library's set unpacked at its first use (_load)
 
 try:  # optional: zero-copy outputs as numpy arrays and one-copy conversions of foreign inputs
     import numpy as _np
@@ -330,9 +330,9 @@ def _load():
         elif rtdir_given:
             raise _load_error("no %s%s in MOJOLEARN_RUNTIME_LIB_DIR (%s)" % (rt, _ext(), rtdir))
         # else: not beside the core library either; the core library's own rpath must find it
-    # THE PACKED SETS (_packed.py): a `fast` set that travels as one archive is unpacked at its first use, where the
-    # library finds its units and neighbours beside itself; any other library is opened from libdir (one check: no
-    # archive beside it)
+    # THE PACKED SETS (_packed.py): a GPU library travels in its vendor's archive and its set is unpacked at its first
+    # use, where the library finds its units and neighbours beside itself; the CPU library, and any library of a
+    # directory with no archive, is opened from libdir. Resolved here, once per process; no call looks it up again
     try:
         where = _packed.place_of(libdir, name)
     except _packed.PackedLibraryError as e:

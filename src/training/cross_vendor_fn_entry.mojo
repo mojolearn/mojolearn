@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CROSS-VENDOR FUNCTIONS THROUGH C (lane P1c, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row P1c, section
-4): `cross_vendor.ordered_fold`, `cross_vendor.fold_pair` and `cross_vendor.state_hash` of
+4): `cross_vendor.ordered_fold` and `cross_vendor.state_hash` of
 bindings/mojolearn/cross_vendor.py as ONE typed function entry (`mojolearn.cross_vendor.functions.v1`), Python-free.
 
 ONE BODY. The fold is the door's (bindings/cross_vendor_native_door.mojo `cross_vendor_fold` :158-231): dst = a copy
@@ -11,11 +11,12 @@ independently, with the per-element recurrence `ordered_fold_step` (ftz(ftz(acc)
 a NaN stored as the canonical word). On the CPU column that is core/hotpath_impl_rows.mojo `ordered_fold_f32` (the
 elements in tasks over the host's cores); on a GPU column core/hotpath_device_run.mojo `ordered_fold_f32_device_run`,
 the body of the GPU base image's `PB_ORDERED_FOLD_F32` the door reaches for device None / 'gpu' (element-parallel, the
-shard order fixed per element, dst resident). Same bits on every column. `fold_pair(total, shard)` is the door's
-`pair`: the fold of [total, shard] with no prefix. `state_hash(state)` is the door's `cross_vendor_state_hash`
-:234-251: SHA-256 over the raw bytes of state['parameters'], ['m'], ['v'] and ['flags'], in that order.
+shard order fixed per element, dst resident). Same bits on every column. (fold_pair, the door's
+`pair`, was this fold of [total, shard]: deleted by lane w520-d1.) `state_hash(state)` is the door's
+`cross_vendor_state_hash` :234-251: SHA-256 over the raw bytes of state['parameters'], ['m'], ['v'] and ['flags'], in
+that order.
 
-`trainer_state_hash(trainer)` (lane old-python-core r2 F2; bindings/mojolearn/cross_vendor.py:60) is the door's
+`state_hash(trainer=...)` (was trainer_state_hash, lane old-python-core r2 F2, folded in by lane w520-d1) is the door's
 `trainer_hash` (bindings/cross_vendor_native_door.mojo :423-424 over `_cross_vendor_trainer` :868-879): replica 0's
 raw state export (export_raw(rank=0): the session opened, no admission pass) hashed by the same `state_hash` body.
 
@@ -28,21 +29,21 @@ the device (`ordered_fold_f32_device_run`, the GPU body the folds above use; the
 pair fold is the same recurrence, so the same bits on every column). It lives in this table because it is the same
 fold body as ordered_fold (one entry, no second row).
 
-THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_FOLD_PAIR 1, CV_FN_STATE_HASH 2,
-CV_FN_TRAINER_STATE_HASH 3 (int 0: the trainer's C state handle), CV_FN_ORDERED_SUM 4 (address 0: `parts`, an ARRAY
+THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_STATE_HASH 2 (int 0:
+the trainer's C state handle, 0 for a state), CV_FN_ORDERED_SUM 4 (address 0: `parts`, an ARRAY
 LIST of every shard's tensors, shard after shard; address 1: `shard_tensors`' float64 elements (0: one tensor per
 shard), int 0 their count).
 THE REQUEST (all words borrowed until return; core/function_call.mojo lends them):
   addresses (CV_FN_ADDRESSES 4):
     0 ordered_fold's `gradients`: an ARRAY LIST table (core/function_call.mojo, unnamed any_rank items: per item
       [address, cols, MEMBER dtype, the address of its 9-word shape block]; word 0 the item count; 0: not given)
-    1 ordered_fold's `prefix` / fold_pair's `total` (0: not given)
-    2 fold_pair's `shard`
+    1 ordered_fold's `prefix` (0: not given)
+    2 unused (was fold_pair's `shard`)
     3 state_hash's `state`: a NAMED ARRAY LIST table (per item [address, cols, MEMBER dtype, name address, name bytes,
       shape block address]; the names are the rest of the key "state.<name>")
-  ints (CV_FN_INTS 20): 0 the rank of address 1, 1..8 its extents (rank_pack 0, extents_pack 1); 9 the rank of
-    address 2, 10..17 its extents; 18 the MEMBER dtype of address 1, 19 of address 2
-  floats (CV_FN_FLOATS 0)
+  ints (CV_FN_INTS 20): 0 the rank of address 1 (ordered_fold) or state_hash's trainer handle, 1..8 the extents of
+    address 1 (rank_pack 0, extents_pack 1); 9..17 and 19 unused (were fold_pair's shard); 18 the MEMBER dtype of
+    address 1
 THE RESULT (the result word): the RESULT this entry mints (core/fn_entry_kit.mojo `fields_mint`; the schema's
 `"entry": true` outputs): `total` (float32, n: Python's bytes of n float32 words) for the folds; `sha256` (TEXT, the
 64 hex digits) for state_hash.
@@ -80,16 +81,18 @@ from parallel.parallel_mlp_native_run import mlp_registry_extent, mlp_shards_adm
 
 comptime CV_FN_ABI = "mojolearn.cross_vendor.functions.v1"
 comptime CV_FN_ORDERED_FOLD = 0
-comptime CV_FN_FOLD_PAIR = 1
+# (1 fold_pair and 3 trainer_state_hash were deleted by lane w520-d1, plan NO_DUPLICATES T8 / T9)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: cross_vendor.fold_pair, op 1, and cross_vendor.trainer_state_hash, op 3.
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 comptime CV_FN_STATE_HASH = 2
-comptime CV_FN_TRAINER_STATE_HASH = 3
 comptime CV_FN_ORDERED_SUM = 4
 comptime CV_FN_OPERATION_COUNT = 5
 comptime CV_FN_ADDRESSES = 4
 comptime CV_FN_INTS = 20
 comptime CV_FN_FLOATS = 0
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
-comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 1 cross_vendor.fold_pair -; 2 cross_vendor.state_hash -; 3 cross_vendor.trainer_state_hash -; 4 parallel_training.ordered_sum_gradients -"
+comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 2 cross_vendor.state_hash -; 4 parallel_training.ordered_sum_gradients -"
 #: the door's refusal of anything but a ParallelByteLanguageModelTrainer (bindings/cross_vendor_native_door.mojo:873;
 #: its unprefixed door error is a ValueError)
 comptime _TRAINER_TEXT = "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"
@@ -97,13 +100,11 @@ comptime _TRAINER_TEXT = "ValueError: cross_vendor: trainer must be an exact Par
 # address slots
 comptime _A_LIST = 0
 comptime _A_FIRST = 1
-comptime _A_SECOND = 2
 comptime _A_STATE = 3
 # int slots
 comptime _Q_FIRST_RANK = 0
-comptime _Q_SECOND_RANK = 9
+comptime _Q_TRAINER = 0       # state_hash's trainer handle (its int 0; 0: not given)
 comptime _Q_FIRST_DTYPE = 18
-comptime _Q_SECOND_DTYPE = 19
 # an ARRAY LIST item's words (core/function_call.mojo THE ARRAY LISTs' tables)
 comptime _ITEM_WORDS = 4         # unnamed any_rank: address, cols, dtype, shape block
 comptime _NAMED_ITEM_WORDS = 6   # named any_rank: address, cols, dtype, name address, name bytes, shape block
@@ -155,42 +156,32 @@ def cross_vendor_fold_run(total: Int, table: Int, shards: Int, n: Int) raises:
         _ = ordered_fold_f32_device_run(total, table, shards, n)
 
 
-def _fold(a: _IntP, q: _IntP, pair: Bool) raises -> Int:
-    """ordered_fold / fold_pair (the door's `cross_vendor_fold`, its order and words)."""
+def _fold(a: _IntP, q: _IntP) raises -> Int:
+    """ordered_fold (the door's `cross_vendor_fold`, its order and words). (fold_pair, the door's `pair`, was this fold
+    of [total, shard]; lane w520-d1 deleted it, plan NO_DUPLICATES T8.)"""
     var first_address = a[_A_FIRST]
     var first_count = 0
-    var shards = List[Int64]()
     var first = 0  # the list item the fold starts after
-    if pair:
-        if first_address == 0 or a[_A_SECOND] == 0:
-            raise Error("RuntimeError: cross_vendor function entry: fold_pair lends no total or shard")
-        _require_f32(q[_Q_FIRST_DTYPE])
-        _require_f32(q[_Q_SECOND_DTYPE])
-        first_count = _words_count(q, _Q_FIRST_RANK)
-        if _words_count(q, _Q_SECOND_RANK) != first_count:
-            raise Error("ValueError: ordered_fold: gradients differ in length")
-        shards.append(Int64(a[_A_SECOND]))
+    var table = a[_A_LIST]
+    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var w = _I64P(unsafe_from_address=table)
+    if first_address == 0:
+        if items == 0:
+            raise Error("ValueError: ordered_fold needs at least one gradient")
+        first_address = Int(w[1])
+        _require_f32(Int(w[1 + 2]))
+        first_count = _block_count(Int(w[1 + 3]))
+        first = 1
     else:
-        var table = a[_A_LIST]
-        var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
-        var w = _I64P(unsafe_from_address=table)
-        if first_address == 0:
-            if items == 0:
-                raise Error("ValueError: ordered_fold needs at least one gradient")
-            first_address = Int(w[1])
-            _require_f32(Int(w[1 + 2]))
-            first_count = _block_count(Int(w[1 + 3]))
-            first = 1
-        else:
-            _require_f32(q[_Q_FIRST_DTYPE])
-            first_count = _words_count(q, _Q_FIRST_RANK)
-        shards = List[Int64](capacity=max(items - first, 1))
-        for k in range(first, items):  # driver-loop: over logical shard gradient buffers in immutable order
-            var at = 1 + k * _ITEM_WORDS
-            _require_f32(Int(w[at + 2]))
-            if _block_count(Int(w[at + 3])) != first_count:
-                raise Error("ValueError: ordered_fold: gradients differ in length")
-            shards.append(w[at])
+        _require_f32(q[_Q_FIRST_DTYPE])
+        first_count = _words_count(q, _Q_FIRST_RANK)
+    var shards = List[Int64](capacity=max(items - first, 1))
+    for k in range(first, items):  # driver-loop: over logical shard gradient buffers in immutable order
+        var at = 1 + k * _ITEM_WORDS
+        _require_f32(Int(w[at + 2]))
+        if _block_count(Int(w[at + 3])) != first_count:
+            raise Error("ValueError: ordered_fold: gradients differ in length")
+        shards.append(w[at])
     # dst: a copy of the prefix (or of the first gradient), the door's `array('f').frombytes`
     var data = field_bytes(first_count, FN_F32)
     var total = Int(data.unsafe_ptr())
@@ -243,7 +234,7 @@ def _state_hash(a: _IntP) raises -> Int:
 
 
 def _trainer_state_hash(q: _IntP) raises -> Int:
-    """trainer_state_hash(trainer): the door's `trainer_hash` (module note). The trainer's C handle is resolved once
+    """state_hash(trainer=...): the door's `trainer_hash` (module note). The trainer's C handle is resolved once
     (the C state table, then the family's store); replica 0 is exported into the cell's kept export buffers (the ones
     export_raw without `into` writes; sized once per trainer) after the session is opened, then the four buffers'
     raw bytes go through `cross_vendor_state_digest` in the digest's order. Once per call; nothing per element."""
@@ -277,6 +268,23 @@ def _trainer_state_hash(q: _IntP) raises -> Int:
     var values: List[String] = [digest]
     fields.append(field_text("sha256", values))
     return fields_mint(fields^)
+
+
+def _state_hash_call(a: _IntP, q: _IntP) raises -> Int:
+    """state_hash(state=None, *, trainer=None) (lane w520-d1, plan NO_DUPLICATES T9: trainer_state_hash's trainer
+    form folded in): a state dict (address 3) or a trainer handle (int 0), exactly one. Once per call: two word
+    reads, then the one body of that form (both hash through `cross_vendor_state_digest`)."""
+    var table = a[_A_STATE]
+    var state_given = False
+    if table != 0:
+        state_given = Int(_I64P(unsafe_from_address=table)[0]) > 0
+    if q[_Q_TRAINER] != 0:
+        if state_given:
+            raise Error("TypeError: state_hash() takes a state or a trainer, not both")
+        return _trainer_state_hash(q)
+    if not state_given:
+        raise Error("TypeError: state_hash() missing 1 required positional argument: 'state'")
+    return _state_hash(a)
 
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -435,13 +443,9 @@ def cross_vendor_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var q = _IntP(unsafe_from_address=pp)
         var minted = 0
         if operation == CV_FN_ORDERED_FOLD:
-            minted = _fold(a, q, False)
-        elif operation == CV_FN_FOLD_PAIR:
-            minted = _fold(a, q, True)
+            minted = _fold(a, q)
         elif operation == CV_FN_STATE_HASH:
-            minted = _state_hash(a)
-        elif operation == CV_FN_TRAINER_STATE_HASH:
-            minted = _trainer_state_hash(q)
+            minted = _state_hash_call(a, q)
         elif operation == CV_FN_ORDERED_SUM:
             try:
                 minted = _ordered_sum(a, q)

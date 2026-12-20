@@ -17,8 +17,10 @@ def write(root, rel, text):
     path.write_text(text, encoding="utf-8")
 
 
-def mojo_list(items):
-    return "\\n".join(items)
+def coverage_tsv(rows):
+    """core/verify_coverage.tsv of ROWS (name, kind, own, covered, lanes, why): the generator's header, no refusals."""
+    return ("# GENERATED (a fixture)\nname\tkind\town\tcovered\tlanes\trefused_by\twhy\n"
+            + "".join("%s\t%s\t%d\t%d\t%s\t\t%s\n" % r for r in rows))
 
 
 def tree(tmp_path, with_bad=True, declared=""):
@@ -38,15 +40,12 @@ def tree(tmp_path, with_bad=True, declared=""):
         "functions": functions,
     }
     write(t, A.MANIFEST, json.dumps(manifest))
-    names = ["Foo", "Bar", "Bar.from_file", "m.good_fn"] + (["m.bad_fn"] if with_bad else [])
-    flags = "01111" "01111" "00000" "11111" + ("10000" if with_bad else "")
-    why = ["-", "-", "A named constructor from a file the light fixtures do not hold.", "-"] + (
-        ["every conformance case is a refusal"] if with_bad else [])
-    write(t, A.VERIFY_TABLE, "\n".join([
-        'comptime VERIFY_LANE_NAMES: StaticString = "%s"' % mojo_list(["Foo", "Bar", "m.good_fn"]),
-        'comptime VERIFY_COVERAGE_NAMES: StaticString = "%s"' % mojo_list(names),
-        'comptime VERIFY_COVERAGE_FLAGS: StaticString = "%s"' % flags,
-        'comptime VERIFY_COVERAGE_WHY: StaticString = "%s"' % mojo_list(why), ""]))
+    # THE ONE COVERAGE TABLE (lane w520-c1): core/verify_coverage.tsv as tools/ops/gen_verify_table.py writes it
+    rows = [("Foo", "estimator", 1, 1, "Foo[fit]", "-"), ("Bar", "estimator", 1, 1, "Bar[fit]", "-"),
+            ("Bar.from_file", "estimator", 0, 0, "", "A named constructor from a file the light fixtures do not hold."),
+            ("m.good_fn", "function", 1, 1, "m.good_fn[call]", "-")] + (
+        [("m.bad_fn", "function", 0, 0, "", "every conformance case is a refusal")] if with_bad else [])
+    write(t, A.COVERAGE_TSV, coverage_tsv(rows))
     write(t, A.VERIFY_LANES, json.dumps({"lanes": [{"lane": "foo.extra", "estimator": "Foo"}]}))
     write(t, A.FAMILIES, "comptime MEMBER_FAMILY_ALPHA = 0\ncomptime MEMBER_FAMILY_BETA = 1\n"
                          "comptime MEMBER_FAMILY_COUNT = 2\n")
@@ -152,11 +151,9 @@ def test_unguarded_rows_take_a_declared_guard_or_reason(tmp_path):
         manifest["estimators"].append({"name": name, "family": fam, "devices": ["cpu", "gpu"], "routed": True,
                                        "c_pending": None, "methods": [{"name": "fit", "op": "FIT"}]})
     write(t, A.MANIFEST, json.dumps(manifest))
-    text = (t / "src" / A.VERIFY_TABLE).read_text()
-    text = text.replace('m.good_fn"\ncomptime VERIFY_COVERAGE_FLAGS', 'm.good_fn\\nBaz\\nQux"\ncomptime VERIFY_COVERAGE_FLAGS')
-    text = text.replace('11111"\ncomptime VERIFY_COVERAGE_WHY', '111110000000000"\ncomptime VERIFY_COVERAGE_WHY')
-    text = text.replace('\\n-"\n', '\\n-\\nA spec with nothing to digest.\\nA spec with nothing to digest."\n', 1)
-    write(t, A.VERIFY_TABLE, text)
+    text = (t / "src" / A.COVERAGE_TSV).read_text()
+    text += "".join("%s\testimator\t0\t0\t\t\tA spec with nothing to digest.\n" % n for n in ("Baz", "Qux"))
+    write(t, A.COVERAGE_TSV, text)
     write(t, A.FAMILIES, (t / "src" / A.FAMILIES).read_text() + "comptime MEMBER_FAMILY_GAMMA = 2\ncomptime MEMBER_FAMILY_DELTA = 3\n")
     write(t, A.MEMBER_RESOLVER, (t / "src" / A.MEMBER_RESOLVER).read_text() + "from core.member_route_rows_z import z_route_serves\n")
     write(t, "core/member_route_rows_z.mojo", "\n".join([
@@ -195,3 +192,16 @@ def test_two_workers_give_the_same_rows(tmp_path):
     one, _p1, _s1 = A.audit(t, jobs=1)
     two, _p2, s2 = A.audit(t, jobs=2)
     assert one == two and s2["workers"] == 2
+
+
+def test_the_one_exemption_list_gives_the_reason_and_a_declared_verify_row_is_reported(tmp_path):
+    # lane w520-c1 (C6): a name with no lane takes its reason from tools/ops/verify_coverage_exempt.tsv, the list the
+    # merge check (tools/ops/check_verify_coverage.py) reads; the declared file's verify property is gone
+    t = tree(tmp_path, declared="m.good_fn\tverify\ta reason in the wrong list\n")
+    write(t, A.EXEMPT, "# name\tclass\treason\nm.bad_fn\thelper\tIt computes nothing a device could change.\n")
+    rows, problems, s = A.audit(t, jobs=1)
+    r = by_entry(rows)
+    assert r["m.bad_fn"]["verify"] == "-"
+    assert r["m.bad_fn"]["reason"] == "helper: It computes nothing a device could change."
+    assert s["gaps"]["verify"] == 0
+    assert any(p.startswith("m.good_fn: declared verify row") for p in problems), problems

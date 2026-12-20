@@ -4,11 +4,11 @@
 \title{Shuffle-split cross-validator over groups}
 \description{Shuffle-split cross-validator over groups. The estimator GroupShuffleSplit of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
-group_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL,
+group_shuffle_split(n_splits = 5, ..., test_size = NULL, train_size = NULL,
     random_state = NULL, device = NULL)
 }
 \arguments{
-\item{n_splits}{Number of splits (default 10).}
+\item{n_splits}{Number of splits (default 5).}
 \item{test_size}{Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None (default NULL).}
 \item{train_size}{Fraction or number of groups in the training set. None means the complement of test_size (default NULL).}
 \item{random_state}{Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device (default NULL).}

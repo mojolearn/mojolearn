@@ -297,11 +297,10 @@ int main() {
         mojolearn::cross_vendor::ordered_fold_params p;
         (void)mojolearn::cross_vendor::ordered_fold({}, array_of(1, 0), p);
     }, {{"function cross_vendor.ordered_fold", {}}, {"array prefix", {"rank=1", "shape=3", "sum=6"}}});
-    run("cross_vendor.trainer_state_hash", [&]() {
-        mojolearn::cross_vendor::trainer_state_hash_params p;
-        p.trainer = Value(state);
-        (void)mojolearn::cross_vendor::trainer_state_hash(p);
-    }, {{"function cross_vendor.trainer_state_hash", {}}, {"value trainer", {"kind=ESTIMATOR"}}});
+    run("cross_vendor.state_hash", [&]() {
+        mojolearn::cross_vendor::state_hash_params p;
+        (void)mojolearn::cross_vendor::state_hash({}, p);
+    }, {{"function cross_vendor.state_hash", {}}});
     run("lstsq", [&]() {
         mojolearn::lstsq_params p;
         p.rcond = Value(0.5);
@@ -332,6 +331,12 @@ int main() {
         p.boost_from_average = Value(true);
         (void)mojolearn::ensemble::catboost_auto_learning_rate(p);
     }, {{"function ensemble.catboost_auto_learning_rate", {}}, {"value loss", {"kind=TEXT", "text=a"}}, {"value n_rows", {"kind=FLOAT", "number=0.5"}}, {"value iterations", {"kind=FLOAT", "number=0.5"}}, {"value use_best_model", {"kind=BOOL", "number=1"}}, {"value boost_from_average", {"kind=BOOL", "number=1"}}});
+    run("feature_selection.mutual_info_classif", [&]() {
+        mojolearn::feature_selection::mutual_info_classif_params p;
+        p.copy = Value(false);
+        p.n_jobs = Value(std::int64_t{2});
+        (void)mojolearn::feature_selection::mutual_info_classif(array_of(2, 0), array_of(1, 1), p);
+    }, {{"function feature_selection.mutual_info_classif", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array y", {"rank=1", "shape=3", "sum=36"}}, {"value copy", {"kind=BOOL", "number=0"}}, {"value n_jobs", {"kind=INT", "integer=2"}}});
     run("fft.fft", [&]() {
         mojolearn::fft::fft_params p;
         p.n = Value(std::int64_t{2});
@@ -414,9 +419,6 @@ int main() {
         p.order = Value(std::int64_t{2});
         (void)mojolearn::image::spline_filter(array_of(1, 0), p);
     }, {{"function image.spline_filter", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"value order", {"kind=INT", "integer=2"}}});
-    run("linalg.numeric_mode", [&]() {
-        (void)mojolearn::linalg::numeric_mode();
-    }, {{"function linalg.numeric_mode", {}}});
     run("linalg.profile", [&]() {
         (void)mojolearn::linalg::profile();
     }, {{"function linalg.profile", {}}});

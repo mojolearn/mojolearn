@@ -98,7 +98,7 @@ comptime SEAM_BYTE_LM_FROM_CHECKPOINT = 14
 comptime SEAM_BYTE_LM_DIGEST = 15
 comptime SEAM_VERIFY_GENERATION = 16
 comptime SEAM_VERIFY_CAUSAL_LM = 17
-#: ByteLanguageModelConfig's schema finish (core/seam_language.mojo; once per construction; lane split-build round 3)
+#: LanguageModelConfig's schema finish (core/seam_language.mojo; once per construction; lane split-build round 3)
 comptime SEAM_BYTE_LM_CONFIG_FINISH = 18
 
 #: Room for the units of one column (tools/ops/capi_split.py refuses a map with more).

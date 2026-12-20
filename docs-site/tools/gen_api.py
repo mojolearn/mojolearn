@@ -94,14 +94,13 @@ FAMILIES = [
       "DistributedIVFIndex", "device_plan_log"}),
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
-     {"metrics", "model_selection", "resample", "cross_val_score"}),
+     {"metrics", "model_selection", "resample"}),
     ("statistics", "Statistical tests",
      "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
      "multiple-testing corrections and the resampling methods of the tests.",
      (), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
               "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
-              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d",
-              "f_classif", "chi2", "f_regression", "r_regression", "mutual_info_classif", "mutual_info_regression"}),
+              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d"}),
     ("survival", "Survival analysis",
      "Kaplan-Meier estimates, log-rank tests, Cox proportional hazards regression, accelerated failure time models, "
      "competing risks, random survival forests and survival metrics.",

@@ -26,7 +26,6 @@
 #   bench/results/dataset_store/manifest.tsv dataset manifest  [dataset store tools]
 #   bench/results/dataset_store/groups/*.txt  group member pins [tools/opponent_wheels.sh]
 #   bench/results/dataset_store/repo-data/*.tsv per-file pins of a repo-data bucket [tools/repo_data.py pack]
-#   bench/results/release_evidence/**       release tools
 #   bench/results/ARCHIVE_INDEX.md          record of removed evidence
 #   bench/results/r2-index.tsv              [tools/box_evidence_r2.sh]
 # (bench/results/board-archive/ and bench/results/reference_admissions/ left the allowlist 2026-12-13, lane
@@ -39,7 +38,6 @@
 #   verification/records/<test>/latest/**   an evidence record (none since 2026-12-15: the evidence tools became the
 #                                            release checks, tests/native/release_*_check.mojo, whose rows are in
 #                                            docs/tests/latest/)
-#   verification/latest/**                   staged verification evidence [tools/verification_evidence.py]
 # never a dated or sha-named directory beside them, and never a NEW *.log (.gitignore says the same). A record
 # moved in with `git mv` (an exact rename, its log included) is not an addition.
 set -u
@@ -54,7 +52,6 @@ allowed() {
     esac
     case "$1" in
         bench/results/bench_board/*|bench/results/opponent-archive/*) return 0 ;;
-        bench/results/release_evidence/*) return 0 ;;
         bench/results/board_best_ever/*/*|bench/results/paper_compare/*/*) return 1 ;;
         bench/results/board_best_ever/*.json|bench/results/paper_compare/*) return 0 ;;
         bench/results/dataset_store/manifest.tsv|bench/results/ARCHIVE_INDEX.md|bench/results/r2-index.tsv) return 0 ;;
@@ -67,7 +64,7 @@ allowed() {
         experiments/six_lane_integration/measurements/*) return 1 ;;
         verification/*)
             # one path segment per <test>: a dated directory with a latest/ or a README inside it is still refused
-            [[ "$1" =~ ^verification/(README\.md|EVIDENCE\.md|records/[^/]+/README\.md|records/[^/]+/latest/.+|latest/.+)$ ]]
+            [[ "$1" =~ ^verification/(README\.md|EVIDENCE\.md|records/[^/]+/README\.md|records/[^/]+/latest/.+)$ ]]
             return ;;
     esac
     return 0

@@ -70,7 +70,7 @@ comptime OP_STEP = 3
 
 
 def shape(batch: Int = 2) -> ByteConfig:
-    """`ByteLanguageModelConfig(batch=batch)`: the Python default shape (test_routes: its fixtures hold its
+    """`LanguageModelConfig(batch=batch)`: the Python default shape (test_routes: its fixtures hold its
     parameters)."""
     return ByteConfig(batch=batch, chunked_lm_head_v2=False)
 

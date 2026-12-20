@@ -72,7 +72,7 @@ def test_metrics_cluster_geometry() raises:
 
 
 def test_model_selection_scorer_names() raises:
-    _matched(String("model_selection.get_scorer_names"))
+    _matched(String("metrics.get_scorer_names"))
 
 
 def test_devices_fits() raises:
@@ -149,7 +149,7 @@ def test_runtime_fixes() raises:
         "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "NearestNeighborMatch",
         "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
         "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
-        "SmallByteLanguageModelTrainer", "identity.byte-lm-infer.sha256", "Embedding.forward",  # (was the lane
+        "LanguageModelTrainer", "identity.byte-lm-infer.sha256", "Embedding.forward",  # (was the lane
         # LanguageModelInference: its class was deleted 2026-12-17; the for_inference lane holds shape the same way)
         # parity-large-a's restored behaviours with a lane (G02, G05)
         "ParallelQueries.radius_self", "chem.morgan_fingerprint",

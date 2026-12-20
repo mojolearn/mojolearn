@@ -1594,7 +1594,9 @@ tqdm = ">=4.70.0,<5"
 python = "3.14.*"
 numpy = "*"
 pytest = ">=8"
-# 2026-11-06 (Andrew): the suite runs on every core; tools/run_python_tests.py passes -n <cores> by default.
+# 2026-11-06 (Andrew): the suite runs on every core: tools/run_tool_tests.sh --suite python runs one process per file
+# (lane w520-c1 folded tools/run_python_tests.py into it); pytest-xdist stays for the by-hand `-n auto` runs of
+# tests/proving/README.md.
 pytest-xdist = ">=3.6"
 # pip: the old bindings/linux/test_ptx_dependency.py (deleted 2026-12-08) ran `python -m pip download`; kept until
 # the next pixi.lock update (a lane cannot regenerate the lock).
@@ -1646,7 +1648,7 @@ core-verify-column = "bash tools/ops/core_verify_column.sh"
 # `pixi run -e test test-python`: the shipped Python package's tests, python_capi/tests (the adapter over the C
 # library; lane old-python-release 2026-12-08: never the old package's bindings/mojolearn/tests), on every core, over
 # the library in build/capi (tools/ops/capi_build.sh) unless MOJOLEARN_LIB_DIR names another.
-test-python = "python3 tools/run_python_tests.py"
+test-python = "bash tools/run_tool_tests.sh --suite python"
 
 [environments]
 bench = ["bench"]

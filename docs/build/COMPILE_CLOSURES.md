@@ -2,6 +2,10 @@
 
 What every Mojolearn compile reads, why the 0.8.65 compiles missed the binary cache, the key rule
 that fixes it, a regrouping proposal, and what each common change compiles before and after.
+
+(A dated study of the 0.8.65 build. Tools it names are gone: the old release graph `tools/release.py` (the release
+is `pixi run release`, `tools/release_capi.py`), `tools/record_identity_column.sh` (a column by hand is
+`tools/release_core_columns.py record`) and the `bindings/` build.)
 Everything here is static: `git archive` trees, the retained release records and the import walk
 that keys the cache. Nothing was compiled to write it.
 

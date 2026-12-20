@@ -25,7 +25,19 @@ float32 path's are, and the transcendentals are the portable seams (float64: ide
 cephes tanh below; float32: identical_exp / log / sqrt / tanh / sigmoid). Every reduction is one thread's ascending
 fold, so the order never depends on the launch shape or the vendor. float64 sqrt and division are IEEE (correctly
 rounded on the host, NVIDIA's sqrt.rn / div.rn, AMD's lowered sequences: a doubt to confirm on the MI300X, RESULT).
-Apple GPUs have no float64: a float64 model is refused on the Apple column in PyTorch's MPS words, before any work.
+
+THE APPLE GPU'S FLOAT64 (lane w524, 2026-12-20). Metal has no float64 type, so the Apple column instantiates the same
+bodies over `W64` (DType.uint64): S = A = the binary64 bit patterns as UInt64 words, every operation through
+core/soft_f64.mojo's correctly rounded integer arithmetic (Berkeley SoftFloat's construction). The host, NVIDIA and
+AMD keep S = A = float64 and their hardware operations, unchanged. The seams below are the one place the two word
+types differ: each takes the hardware operation on Float64 and its soft_f64 twin on W64 (sf64_add / sub / mul / div /
+fma / sqrt / exp / log; the transcendental twins sf64_tanh, sf64_log1p, sf64_expm1, sf64_erfc of tails64's and erfc64's
+`identical` forms). IEEE-754 fixes the result of add, sub, mul, div, fma and sqrt in round-to-nearest-even, every
+product is pinned on the hardware columns and every fused step is an explicit fma on both, so each operation gives
+the same word on every column; the bodies never use a raw arithmetic operator, comparison, negation or literal on a
+compute word (each is a seam: `_add`, `_lt_w`, `_neg_w`, `_one_w`, `_k`, `_fi` ...), which is what makes the W64
+instantiation compute binary64 and not integers. Speed on Apple: one soft operation is some tens of integer
+instructions (a multiply about 40, an fma about 80, a division about 200 with its loop): slow is not broken.
 
 SCOPE (the layers PyTorch's dense stack is made of; every other layer kind is refused by name in `seq_wide_plan`,
 with the alternative): linear, relu, sigmoid, tanh, softmax (last axis), layer_norm (last axis), dropout, residual,
@@ -58,7 +70,11 @@ from checks.numerics import (
     identical_sigmoid, identical_pow64, identical_mul_add, identical_log1p,
 )
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
-from core.soft_f64 import sf64_to_f32
+from core.soft_f64 import (
+    sf64_to_f32, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_fma, sf64_sqrt, sf64_exp, sf64_log, sf64_lt,
+    sf64_is_nan, sf64_from_f32, sf64_from_i64, sf64_from_u64, sf64_to_int, sf64_tanh, sf64_log1p, sf64_expm1,
+    sf64_erfc, SF64_ONE, SF64_SIGN, SF64_ZERO,
+)
 from core.philox import philox4x32_10
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -139,10 +155,9 @@ comptime WIDE_OPT_SGD = 0
 comptime WIDE_OPT_ADAM = 1
 comptime WIDE_OPT_ADAMW = 2
 
-#: PyTorch's refusal of a float64 MPS tensor (torch/mps: `Tensor.to(torch.float64)` on an MPS device), the Apple
-#: column's refusal of a float64 model
-comptime WIDE_MPS_F64 = ("TypeError: Cannot convert a MPS Tensor to float64 dtype as the MPS framework doesn't "
-                         + "support float64. Please use float32 instead.")
+#: the Apple GPU's float64 word type (module note "THE APPLE GPU'S FLOAT64"): a float64 model's S = A there; the host,
+#: NVIDIA and AMD instantiate DType.float64 (the public entries' one compile-time choice of the column)
+comptime W64 = DType.uint64
 
 # ---------------------------------------------------------------- the operations (one element body each)
 comptime W_FILL = 1          # p0[t] (S) = f0
@@ -296,8 +311,9 @@ def _bp(addr: Int) -> BP:
 
 def wide_word[A: DType](v: Float64) -> Int64:
     """The float word of host scalar v in the compute type A (host side only: a float16 model's scalars become
-    float32, PyTorch's opmath conversion of a Python float)."""
-    comptime if A == DType.float64:
+    float32, PyTorch's opmath conversion of a Python float; a float64 model's, on either word type, its binary64
+    bits)."""
+    comptime if A == DType.float64 or A == W64:
         return bitcast[DType.int64](v)
     else:
         return Int64(Int(bitcast[DType.uint32](Float32(v))))
@@ -306,9 +322,11 @@ def wide_word[A: DType](v: Float64) -> Int64:
 @always_inline
 def _fw[A: DType](w: Int64) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](bitcast[DType.uint64](w))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](bitcast[DType.float64](w))
     else:
         return rebind[Scalar[A]](bitcast[DType.float32](UInt32(w & 0xFFFFFFFF)))
@@ -316,10 +334,149 @@ def _fw[A: DType](w: Int64) -> Scalar[A]:
 
 # ---------------------------------------------------------------- the compute type's arithmetic (identical seams)
 
-# Fit, step and predict specialize Metal on float16 storage and float32 arithmetic.
-# Keep the same compile-time restriction at the raw-word and arithmetic boundaries. Each seam below asserts it
-# (lane cxb-core): without the assert an Apple instantiation with A = float64 would take the float32 arm and rebind a
-# Float32 to a Scalar[float64]; with it a float64 Metal build stops with the message instead.
+# Fit, step and predict specialize Metal on float16 storage and float32 arithmetic, and (lane w524) on W64 words for
+# a float64 model. Each seam below asserts that no hardware float64 reaches a Metal kernel (lane cxb-core): without the
+# assert an Apple instantiation with A = float64 would take the float32 arm and rebind a Float32 to a Scalar[float64].
+# Every seam's W64 arm is the soft_f64 twin of its hardware Float64 arm (the module note); its float32 arm (a half
+# model's opmath) is unchanged. A W64 word is read as its UInt64 by `rebind` (the same register).
+
+
+@always_inline
+def _one_w[A: DType]() -> Scalar[A]:
+    """1 in the compute type (on W64 the word of 1.0, never the integer 1)."""
+    comptime if A == W64:
+        return rebind[Scalar[A]](SF64_ONE)
+    else:
+        return Scalar[A](1)
+
+
+@always_inline
+def _k[A: DType](w: UInt64, f: Float32) -> Scalar[A]:
+    """A constant of the bodies: `w` its binary64 word (a comptime word: `_K_*` below), `f` the same literal as a
+    float32 (rounded once from the literal, as `Scalar[float32](literal)` was): the word on W64 and float64 (a
+    bitcast of a constant: free), `f` in a half model's float32 opmath."""
+    comptime if A == W64:
+        return rebind[Scalar[A]](w)
+    elif not is_apple_gpu() and A == DType.float64:
+        return rebind[Scalar[A]](bitcast[DType.float64](w))
+    else:
+        return rebind[Scalar[A]](f)
+
+
+#: the bodies' constants as binary64 words (comptime bitcasts of the literals the float64 arms used)
+comptime _K_HALF = UInt64(0x3FE0000000000000)
+comptime _K_NEG_HALF = UInt64(0xBFE0000000000000)
+comptime _K_NEG_ONE = UInt64(0xBFF0000000000000)
+comptime _K_TWENTY = UInt64(0x4034000000000000)
+comptime _K_NEG_100 = UInt64(0xC059000000000000)
+comptime _K_2P31 = UInt64(0x41E0000000000000)       # 2147483648.0
+comptime _K_NEG_2P31 = UInt64(0xC1E0000000000000)   # -2147483648.0
+comptime _K_1EM6 = bitcast[DType.uint64](Float64(1.0e-6))
+comptime _K_1EM8 = bitcast[DType.uint64](Float64(1.0e-8))
+comptime _K_1EM12 = bitcast[DType.uint64](Float64(1.0e-12))
+comptime _K_TAU = bitcast[DType.uint64](Float64(6.283185307179586))
+
+
+@always_inline
+def _fi[A: DType](n: Int) -> Scalar[A]:
+    """An integer count as the compute type (the nearest, as `Scalar[A](n)` converts)."""
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_from_i64(n))
+    else:
+        return Scalar[A](n)
+
+
+@always_inline
+def _toi[A: DType](x: Scalar[A]) -> Int:
+    """A finite compute word below 2^31 in magnitude truncated toward zero (`Int(x)`)."""
+    comptime if A == W64:
+        return sf64_to_int(rebind[UInt64](x))
+    else:
+        return Int(x)
+
+
+@always_inline
+def _neg_w[A: DType](x: Scalar[A]) -> Scalar[A]:
+    """-x (the sign flipped: exact, a NaN's sign too)."""
+    comptime if A == W64:
+        return rebind[Scalar[A]](rebind[UInt64](x) ^ SF64_SIGN)
+    else:
+        return -x
+
+
+@always_inline
+def _isnan_w[A: DType](x: Scalar[A]) -> Bool:
+    comptime if A == W64:
+        return sf64_is_nan(rebind[UInt64](x))
+    else:
+        return x != x
+
+
+@always_inline
+def _lt_w[A: DType](a: Scalar[A], b: Scalar[A]) -> Bool:
+    """`a < b`: False when either is NaN; +0 == -0."""
+    comptime if A == W64:
+        if sf64_is_nan(rebind[UInt64](a)) or sf64_is_nan(rebind[UInt64](b)):
+            return False
+        return sf64_lt(rebind[UInt64](a), rebind[UInt64](b))
+    else:
+        return a < b
+
+
+@always_inline
+def _le_w[A: DType](a: Scalar[A], b: Scalar[A]) -> Bool:
+    """`a <= b`: False when either is NaN."""
+    comptime if A == W64:
+        if sf64_is_nan(rebind[UInt64](a)) or sf64_is_nan(rebind[UInt64](b)):
+            return False
+        return not sf64_lt(rebind[UInt64](b), rebind[UInt64](a))
+    else:
+        return a <= b
+
+
+@always_inline
+def _gt_w[A: DType](a: Scalar[A], b: Scalar[A]) -> Bool:
+    comptime if A == W64:
+        return _lt_w[A](b, a)
+    else:
+        return a > b
+
+
+@always_inline
+def _ge_w[A: DType](a: Scalar[A], b: Scalar[A]) -> Bool:
+    comptime if A == W64:
+        return _le_w[A](b, a)
+    else:
+        return a >= b
+
+
+@always_inline
+def _eq_w[A: DType](a: Scalar[A], b: Scalar[A]) -> Bool:
+    """`a == b`: the same value (+0 == -0), False for a NaN."""
+    comptime if A == W64:
+        if sf64_is_nan(rebind[UInt64](a)) or sf64_is_nan(rebind[UInt64](b)):
+            return False
+        return rebind[UInt64](a) == rebind[UInt64](b) or ((rebind[UInt64](a) | rebind[UInt64](b)) & ~SF64_SIGN) == 0
+    else:
+        return a == b
+
+
+@always_inline
+def _ne_w[A: DType](a: Scalar[A], b: Scalar[A]) -> Bool:
+    """`a != b`: True for a NaN (IEEE's unordered)."""
+    comptime if A == W64:
+        return not _eq_w[A](a, b)
+    else:
+        return a != b
+
+
+@always_inline
+def _widen32[S: DType](f: Float32) -> Scalar[S]:
+    """A float32 word in the storage type (exact for float64; one rounding for float16)."""
+    comptime if S == W64:
+        return rebind[Scalar[S]](sf64_from_f32(f))
+    else:
+        return f.cast[S]()
 
 
 @always_inline
@@ -333,21 +490,29 @@ def _fz[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _add[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
-    return _fz[A](a + b)
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_add(rebind[UInt64](a), rebind[UInt64](b)))
+    else:
+        return _fz[A](a + b)
 
 
 @always_inline
 def _sub[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
-    return _fz[A](a - b)
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_sub(rebind[UInt64](a), rebind[UInt64](b)))
+    else:
+        return _fz[A](a - b)
 
 
 @always_inline
 def _mul[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
     """The pinned product (never fused into a neighbour)."""
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_mul(rebind[UInt64](a), rebind[UInt64](b)))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](identical_mul64(rebind[Float64](a), rebind[Float64](b)))
     else:
         return rebind[Scalar[A]](ftz(identical_mul(rebind[Float32](a), rebind[Float32](b))))
@@ -357,9 +522,11 @@ def _mul[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
 def _fma[A: DType](a: Scalar[A], b: Scalar[A], c: Scalar[A]) -> Scalar[A]:
     """a b + c, one rounding (an explicit fma: correctly rounded on every target)."""
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_fma(rebind[UInt64](a), rebind[UInt64](b), rebind[UInt64](c)))
+    elif not is_apple_gpu() and A == DType.float64:
         return fma(a, b, c)
     else:
         return rebind[Scalar[A]](ftz(identical_mul_add(rebind[Float32](a), rebind[Float32](b), rebind[Float32](c))))
@@ -368,9 +535,11 @@ def _fma[A: DType](a: Scalar[A], b: Scalar[A], c: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _div[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_div(rebind[UInt64](a), rebind[UInt64](b)))
+    elif not is_apple_gpu() and A == DType.float64:
         return a / b
     else:
         return rebind[Scalar[A]](ftz(identical_div(rebind[Float32](a), rebind[Float32](b))))
@@ -379,9 +548,11 @@ def _div[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _exp[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_exp(rebind[UInt64](x)))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](_d64_v(_d64_exp(_d64_w(rebind[Float64](x)))))
     else:
         return rebind[Scalar[A]](ftz(identical_exp(rebind[Float32](x))))
@@ -390,9 +561,11 @@ def _exp[A: DType](x: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_log(rebind[UInt64](x)))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](_d64_v(_d64_log(_d64_w(rebind[Float64](x)))))
     else:
         return rebind[Scalar[A]](ftz(identical_log(rebind[Float32](x))))
@@ -401,15 +574,18 @@ def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        # the Apple column: sf64_sqrt, correctly rounded (the word AMD's dsqrt64 below and the host / NVIDIA give)
+        return rebind[Scalar[A]](sf64_sqrt(rebind[UInt64](x)))
+    elif not is_apple_gpu() and A == DType.float64:
         # mathlint audit (2026-12-09): binary64 sqrt per target, chosen at compile time. The host and NVIDIA
         # (sqrt.rn.f64) are IEEE correctly rounded: the hardware word. AMD lowers a float64 sqrt to a v_rsq_f64 seed
         # and refinement, which tools/ops/hip_contract.py refuses in an identical library (APPROX_OPS; only the f64
         # DIVISION expansion is admitted) and which is the MI300X doubt of the module note: AMD takes dsqrt64, the
         # integer sf64_sqrt (correctly rounded: the same word as the host and NVIDIA; a fast build's
-        # CF_D64_DEVICE_NATIVE gives it the hardware back). Apple never runs this arm (a float64 model is refused).
+        # CF_D64_DEVICE_NATIVE gives it the hardware back). Apple takes the W64 arm above.
         comptime if is_amd_gpu():
             return rebind[Scalar[A]](dsqrt64(rebind[Float64](x)))
         else:
@@ -419,15 +595,18 @@ def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 
 # tanh64 (cephes tanh in binary64) moved word for word to core/tails64.mojo (lane mathlint, 2026-12-09), imported
-# above, so the recipe's data generator reads the same owned tanh; the bodies below call it unchanged.
+# above, so the recipe's data generator reads the same owned tanh; the bodies below call it unchanged (lane w524: its
+# statement-for-statement W64 twin is core/soft_f64.mojo sf64_tanh).
 
 
 @always_inline
 def _tanh[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_tanh(rebind[UInt64](x)))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](tanh64(rebind[Float64](x)))
     else:
         return rebind[Scalar[A]](ftz(identical_tanh(rebind[Float32](x))))
@@ -435,14 +614,37 @@ def _tanh[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _sigmoid[A: DType](x: Scalar[A]) -> Scalar[A]:
-    """1 / (1 + exp(-x)) (PyTorch's sigmoid on a double; the float32 seam on a half model's opmath words)."""
-    comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
-    )
-    comptime if not is_apple_gpu() and A == DType.float64:
-        return Scalar[A](1) / (Scalar[A](1) + _exp[A](-x))
+    """1 / (1 + exp(-x)) (PyTorch's sigmoid on a double, one body over the seams for both float64 word types; the
+    float32 seam on a half model's opmath words)."""
+    comptime if A == DType.float64 or A == W64:
+        return _div[A](_one_w[A](), _add[A](_one_w[A](), _exp[A](_neg_w[A](x))))
     else:
         return rebind[Scalar[A]](ftz(identical_sigmoid(rebind[Float32](x))))
+
+
+@always_inline
+def _erfc[A: DType](x: Scalar[A]) -> Scalar[A]:
+    """erfc in binary64 (a float64 model only: gelu's exact form): core/normal_dist_helpers_run.mojo erfc64, its W64
+    twin sf64_erfc."""
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
+    )
+    comptime if not is_apple_gpu() and A == DType.float64:
+        return rebind[Scalar[A]](erfc64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](sf64_erfc(rebind[UInt64](x)))  # W64 (the Apple column)
+
+
+@always_inline
+def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
+    """exp(x) - 1 in binary64 (a float64 model only: elu): core/tails64.mojo expm1_64, its W64 twin sf64_expm1."""
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
+    )
+    comptime if not is_apple_gpu() and A == DType.float64:
+        return rebind[Scalar[A]](expm1_64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](sf64_expm1(rebind[UInt64](x)))  # W64 (the Apple column)
 
 
 # ---------------------------------------------------------------- loads and stores
@@ -464,6 +666,8 @@ def _quiet_nan[S: DType]() -> Scalar[S]:
     float64 0x7FF8000000000000, float16 0x7E00, bfloat16 0x7FC0 (core/nan_canon.mojo), a constant."""
     comptime if S == DType.float64:
         return rebind[Scalar[S]](bitcast[DType.float64](UInt64(0x7FF8000000000000)))
+    elif S == W64:
+        return rebind[Scalar[S]](UInt64(0x7FF8000000000000))
     elif S == DType.float16:
         return rebind[Scalar[S]](bitcast[DType.float16](UInt16(0x7E00)))
     elif S == DType.bfloat16:
@@ -499,28 +703,47 @@ def _acc_into[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
 def _raw[A: DType](bits: UInt64, kind: Int, size: Int) -> Scalar[A]:
     """The caller's element of (kind, size) as the compute type (the admission cast): floats by value (a float64
     input of a float16 model narrowed through the soft binary64 rounding, no float64 instruction on any GPU),
-    integers by value, bool 0 / 1."""
+    integers by value, bool 0 / 1. On W64 (the Apple column's float64) every conversion is the integer twin of the
+    hardware one: a float64 word as it is, float32 / float16 / bfloat16 widened exactly (through float32), integers
+    rounded to nearest (sf64_from_i64 / sf64_from_u64: cvt.rn's word), bool the word of 0 or 1."""
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    if kind == CAST_KIND_FLOAT:
-        if size == 8:
-            comptime if not is_apple_gpu() and A == DType.float64:
-                return rebind[Scalar[A]](bitcast[DType.float64](bits))
-            else:
-                return rebind[Scalar[A]](sf64_to_f32(bits))
-        if size == 4:
-            return bitcast[DType.float32](UInt32(bits & 0xFFFFFFFF)).cast[A]()
-        return bitcast[DType.float16](UInt16(bits & 0xFFFF)).cast[A]()
-    if kind == CAST_KIND_BFLOAT:
-        return bitcast[DType.float32](UInt32(bits & 0xFFFF) << 16).cast[A]()
-    if kind == CAST_KIND_BOOL:
-        return Scalar[A](1) if bits != 0 else Scalar[A](0)
-    if kind == CAST_KIND_SIGNED:
-        var sh = UInt64(64 - 8 * size)
-        var v = bitcast[DType.int64](bits << sh) >> Int64(Int(sh))
-        return v.cast[A]()
-    return bits.cast[A]()
+    comptime if A == W64:
+        if kind == CAST_KIND_FLOAT:
+            if size == 8:
+                return rebind[Scalar[A]](bits)
+            if size == 4:
+                return rebind[Scalar[A]](sf64_from_f32(bitcast[DType.float32](UInt32(bits & 0xFFFFFFFF))))
+            var h = bitcast[DType.float16](UInt16(bits & 0xFFFF))
+            return rebind[Scalar[A]](sf64_from_f32(h.cast[DType.float32]()))
+        if kind == CAST_KIND_BFLOAT:
+            return rebind[Scalar[A]](sf64_from_f32(bitcast[DType.float32](UInt32(bits & 0xFFFF) << 16)))
+        if kind == CAST_KIND_BOOL:
+            return _one_w[A]() if bits != 0 else Scalar[A](0)
+        if kind == CAST_KIND_SIGNED:
+            var shw = UInt64(64 - 8 * size)
+            return rebind[Scalar[A]](sf64_from_i64(Int(bitcast[DType.int64](bits << shw) >> Int64(Int(shw)))))
+        return rebind[Scalar[A]](sf64_from_u64(bits))
+    else:
+        if kind == CAST_KIND_FLOAT:
+            if size == 8:
+                comptime if not is_apple_gpu() and A == DType.float64:
+                    return rebind[Scalar[A]](bitcast[DType.float64](bits))
+                else:
+                    return rebind[Scalar[A]](sf64_to_f32(bits))
+            if size == 4:
+                return bitcast[DType.float32](UInt32(bits & 0xFFFFFFFF)).cast[A]()
+            return bitcast[DType.float16](UInt16(bits & 0xFFFF)).cast[A]()
+        if kind == CAST_KIND_BFLOAT:
+            return bitcast[DType.float32](UInt32(bits & 0xFFFF) << 16).cast[A]()
+        if kind == CAST_KIND_BOOL:
+            return Scalar[A](1) if bits != 0 else Scalar[A](0)
+        if kind == CAST_KIND_SIGNED:
+            var sh = UInt64(64 - 8 * size)
+            var v = bitcast[DType.int64](bits << sh) >> Int64(Int(sh))
+            return v.cast[A]()
+        return bits.cast[A]()
 
 
 # ---------------------------------------------------------------- the element bodies
@@ -565,9 +788,9 @@ def _keep(t: Int, a: WArgs) -> Bool:
 def _act[A: DType](code: Int, x: Scalar[A]) -> Scalar[A]:
     if code == LAYER_RELU:
         # torch.relu (clamp_min(0)): a NaN stays NaN
-        if x != x:
+        if _isnan_w[A](x):
             return x
-        return x if x > Scalar[A](0) else Scalar[A](0)
+        return x if _gt_w[A](x, Scalar[A](0)) else Scalar[A](0)
     if code == LAYER_SIGMOID:
         return _sigmoid[A](x)
     return _tanh[A](x)
@@ -578,20 +801,20 @@ def _act_vjp[A: DType](code: Int, y: Scalar[A], g: Scalar[A]) -> Scalar[A]:
     """ATen's backward formulas at the output y: threshold_backward (y <= 0 ? 0 : g, so a NaN output passes g:
     lane audit-wide, it read y > 0 before), sigmoid_backward g (1 - y) y, tanh_backward g (1 - y y)."""
     if code == LAYER_RELU:
-        return Scalar[A](0) if y <= Scalar[A](0) else g
+        return Scalar[A](0) if _le_w[A](y, Scalar[A](0)) else g
     if code == LAYER_SIGMOID:
-        return _mul[A](_mul[A](g, _sub[A](Scalar[A](1), y)), y)
-    return _mul[A](g, _sub[A](Scalar[A](1), _mul[A](y, y)))
+        return _mul[A](_mul[A](g, _sub[A](_one_w[A](), y)), y)
+    return _mul[A](g, _sub[A](_one_w[A](), _mul[A](y, y)))
 
 
 @always_inline
 def _lerp[A: DType](s: Scalar[A], e: Scalar[A], w: Scalar[A]) -> Scalar[A]:
     """torch.lerp: |w| < 0.5 ? s + w (e - s) : e - (e - s) (1 - w)."""
     var d = _sub[A](e, s)
-    var aw = w if w >= Scalar[A](0) else -w
-    if aw < Scalar[A](0.5):
+    var aw = w if _ge_w[A](w, Scalar[A](0)) else _neg_w[A](w)
+    if _lt_w[A](aw, _k[A](_K_HALF, 0.5)):
         return _fma[A](w, d, s)
-    return _sub[A](e, _mul[A](d, _sub[A](Scalar[A](1), w)))
+    return _sub[A](e, _mul[A](d, _sub[A](_one_w[A](), w)))
 
 
 @always_inline
@@ -606,7 +829,7 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
     var g = _lds[S, A](a.p1, t)
     var wd = _fw[A](a.f4)
     if kind <= 1:
-        if wd != Scalar[A](0):
+        if _ne_w[A](wd, Scalar[A](0)):
             g = _rnd[S, A](_fma[A](p, wd, g))  # d_p = d_p.add(param, alpha=wd)
         if kind == 1:
             var mom = _fw[A](a.f1)
@@ -624,22 +847,23 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
                 g = _rnd[S, A](_fma[A](buf, mom, g))  # d_p.add(buf, alpha=momentum)
             else:
                 g = buf
-        _sts[S, A](a.p0, t, _fma[A](g, -_fw[A](a.f0), p))  # param.add_(d_p, alpha=-lr)
+        _sts[S, A](a.p0, t, _fma[A](g, _neg_w[A](_fw[A](a.f0)), p))  # param.add_(d_p, alpha=-lr)
         return
     if kind == 3:
         p = _rnd[S, A](_mul[A](p, _fw[A](a.f7)))  # param.mul_(1 - lr * weight_decay)
-    elif wd != Scalar[A](0):
+    elif _ne_w[A](wd, Scalar[A](0)):
         g = _rnd[S, A](_fma[A](p, wd, g))  # grad = grad.add(param, alpha=weight_decay)
     var b1 = _fw[A](a.f1)
     var b2 = _fw[A](a.f2)
-    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](Scalar[A](1), b1)))  # exp_avg.lerp_(grad, 1 - beta1)
+    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](_one_w[A](), b1)))  # exp_avg.lerp_(grad, 1 - beta1)
     var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))  # exp_avg_sq.mul_(beta2)
-    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](Scalar[A](1), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
+    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](_one_w[A](), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
     _sts[S, A](a.p2, t, m)
     _sts[S, A](a.p3, t, v)
     var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt
     denom = _rnd[S, A](_add[A](denom, _fw[A](a.f3)))  # .add_(eps)
-    _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, denom))))  # addcdiv_(m, denom, -step_size)
+    # addcdiv_(m, denom, -step_size)
+    _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](m, denom))))
 
 
 # ---------------------------------------------------------------- lane seq-dtypes2: the next layers' bodies
@@ -714,68 +938,95 @@ def _imp_kind(code: Int, approx: Int) -> Int:
     return IMP_ELU
 
 
-def _act2_64(code: Int, approx: Int, x: Float64, f: Float64) -> Float64:
-    """PyTorch's double forms: gelu x Phi(x) (erf: 0.5 x erfc(-x / sqrt 2), the cancellation-free spelling of
-    0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x),
-    softplus (beta 1, threshold 20) x past 20 else log1p(e^x), leaky_relu x or slope x, elu x or alpha expm1(x)."""
+#: the activations' constants as binary64 words (the float64 model's: the literals above, rounded once)
+comptime _W_SQRT1_2 = bitcast[DType.uint64](Float64(_SQRT1_2))
+comptime _W_INV_SQRT_2PI = bitcast[DType.uint64](Float64(_INV_SQRT_2PI))
+comptime _W_GELU_K = bitcast[DType.uint64](Float64(_GELU_K))
+comptime _W_GELU_C = bitcast[DType.uint64](Float64(_GELU_C))
+comptime _W_GELU_C3 = bitcast[DType.uint64](Float64(_GELU_C3))
+
+
+@always_inline
+def _k64_w[A: DType](w: UInt64) -> Scalar[A]:
+    """A binary64 constant word in a float64 model's compute type (float64 or W64 only: a bitcast of a constant)."""
+    comptime if not is_apple_gpu() and A == DType.float64:
+        return rebind[Scalar[A]](bitcast[DType.float64](w))
+    else:
+        return rebind[Scalar[A]](w)  # W64 (the Apple column)
+
+
+@always_inline
+def _act2_w[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    """PyTorch's double forms (a float64 model, on either word type: one body): gelu x Phi(x) (erf: 0.5 x
+    erfc(-x / sqrt 2), the cancellation-free spelling of 0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 /
+    pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x), softplus (beta 1, threshold 20) x past 20 else log1p(e^x),
+    leaky_relu x or slope x, elu x or alpha expm1(x). lane w524: the former Float64 `_act2_64` operation for operation
+    over the seams (on Float64 each seam is the operation it wrote: identical_mul64, fma, +, /, tanh64, erfc64,
+    log1p64, expm1_64), so the hardware columns compute what they did and the W64 instantiation is its twin."""
+    var one = _one_w[A]()
+    var half = _k64_w[A](_K_HALF)
     if code == LAYER_GELU:
         if approx == 1:
-            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, identical_mul64(x, x)), x, x))
-            return identical_mul64(identical_mul64(0.5, x), 1.0 + tanh64(u))
-        return identical_mul64(identical_mul64(0.5, x), erfc64(-identical_mul64(x, _SQRT1_2)))
+            var u = _mul[A](_k64_w[A](_W_GELU_K), _fma[A](_mul[A](_k64_w[A](_W_GELU_C), _mul[A](x, x)), x, x))
+            return _mul[A](_mul[A](half, x), _add[A](one, _tanh[A](u)))
+        return _mul[A](_mul[A](half, x), _erfc[A](_neg_w[A](_mul[A](x, _k64_w[A](_W_SQRT1_2)))))
     if code == LAYER_SILU:
-        return x / (1.0 + _exp[DType.float64](-x))
+        return _div[A](x, _add[A](one, _exp[A](_neg_w[A](x))))
     if code == LAYER_SOFTPLUS:
-        if x > 20.0:
+        if _gt_w[A](x, _k64_w[A](_K_TWENTY)):
             return x
-        return log1p64(_exp[DType.float64](x))
+        return _log1p[A](_exp[A](x))
     if code == LAYER_LEAKY_RELU:
-        if x > 0.0:
+        if _gt_w[A](x, Scalar[A](0)):
             return x
-        return identical_mul64(x, f)
-    if x > 0.0:
+        return _mul[A](x, f)
+    if _gt_w[A](x, Scalar[A](0)):
         return x
-    return identical_mul64(f, expm1_64(x))
+    return _mul[A](f, _expm1[A](x))
 
 
-def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> Float64:
-    """ATen's backward formulas of the forms above at the input x."""
+@always_inline
+def _act2_vjp_w[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    """ATen's backward formulas of the forms above at the input x (lane w524: the former `_act2_vjp64` over the
+    seams, one body for both float64 word types)."""
+    var one = _one_w[A]()
+    var half = _k64_w[A](_K_HALF)
     if code == LAYER_GELU:
         if approx == 1:
-            var x2 = identical_mul64(x, x)
-            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, x2), x, x))
-            var th = tanh64(u)
-            var left = identical_mul64(0.5, 1.0 + th)
-            var du = identical_mul64(_GELU_K, fma(_GELU_C3, x2, 1.0))
-            var right = identical_mul64(identical_mul64(identical_mul64(0.5, x), 1.0 - identical_mul64(th, th)), du)
-            return identical_mul64(g, left + right)
-        var cdf = identical_mul64(0.5, erfc64(-identical_mul64(x, _SQRT1_2)))
-        var pdf = identical_mul64(_INV_SQRT_2PI, _exp[DType.float64](identical_mul64(-0.5, identical_mul64(x, x))))
-        return identical_mul64(g, fma(x, pdf, cdf))
+            var x2 = _mul[A](x, x)
+            var u = _mul[A](_k64_w[A](_W_GELU_K), _fma[A](_mul[A](_k64_w[A](_W_GELU_C), x2), x, x))
+            var th = _tanh[A](u)
+            var left = _mul[A](half, _add[A](one, th))
+            var du = _mul[A](_k64_w[A](_W_GELU_K), _fma[A](_k64_w[A](_W_GELU_C3), x2, one))
+            var right = _mul[A](_mul[A](_mul[A](half, x), _sub[A](one, _mul[A](th, th))), du)
+            return _mul[A](g, _add[A](left, right))
+        var cdf = _mul[A](half, _erfc[A](_neg_w[A](_mul[A](x, _k64_w[A](_W_SQRT1_2)))))
+        var pdf = _mul[A](_k64_w[A](_W_INV_SQRT_2PI), _exp[A](_mul[A](_k64_w[A](_K_NEG_HALF), _mul[A](x, x))))
+        return _mul[A](g, _fma[A](x, pdf, cdf))
     if code == LAYER_SILU:
-        var s = 1.0 / (1.0 + _exp[DType.float64](-x))
-        return identical_mul64(g, identical_mul64(s, fma(x, 1.0 - s, 1.0)))
+        var s = _div[A](one, _add[A](one, _exp[A](_neg_w[A](x))))
+        return _mul[A](g, _mul[A](s, _fma[A](x, _sub[A](one, s), one)))
     if code == LAYER_SOFTPLUS:
-        if x > 20.0:
+        if _gt_w[A](x, _k64_w[A](_K_TWENTY)):
             return g
-        var z = _exp[DType.float64](x)
-        return identical_mul64(g, z / (z + 1.0))
+        var z = _exp[A](x)
+        return _mul[A](g, _div[A](z, _add[A](z, one)))
     if code == LAYER_LEAKY_RELU:
-        if x > 0.0:
+        if _gt_w[A](x, Scalar[A](0)):
             return g
-        return identical_mul64(g, f)
-    if x > 0.0:
+        return _mul[A](g, f)
+    if _gt_w[A](x, Scalar[A](0)):
         return g
-    return identical_mul64(g, identical_mul64(f, _exp[DType.float64](x)))
+    return _mul[A](g, _mul[A](f, _exp[A](x)))
 
 
 @always_inline
 def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
-        return rebind[Scalar[A]](_act2_64(code, approx, rebind[Float64](x), rebind[Float64](f)))
+    comptime if A == W64 or (not is_apple_gpu() and A == DType.float64):
+        return _act2_w[A](code, approx, x, f)
     else:
         return rebind[Scalar[A]](imp_unary_value(_imp_kind(code, approx), rebind[Float32](x), rebind[Float32](f),
                                                  Float32(0)))
@@ -784,11 +1035,10 @@ def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scala
 @always_inline
 def _act2_vjp[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
-        return rebind[Scalar[A]](_act2_vjp64(code, approx, rebind[Float64](x), rebind[Float64](g),
-                                             rebind[Float64](f)))
+    comptime if A == W64 or (not is_apple_gpu() and A == DType.float64):
+        return _act2_vjp_w[A](code, approx, x, g, f)
     else:
         return rebind[Scalar[A]](imp_unary_vjp_value(_imp_kind(code, approx), rebind[Float32](g), rebind[Float32](x),
                                                      rebind[Float32](x), rebind[Float32](f), Float32(0)))
@@ -805,7 +1055,7 @@ def _smax_ax_fwd[S: DType, A: DType](t: Int, a: WArgs):
     var m = _lds[S, A](a.p0, base)
     for j in range(1, W):
         var v = _lds[S, A](a.p0, base + j * inner)
-        if v > m or v != v:
+        if _gt_w[A](v, m) or _isnan_w[A](v):
             m = v
     var s = Scalar[A](0)
     for j in range(W):
@@ -1004,7 +1254,7 @@ def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: I
     for y in range(max(y0, 0), min(y1, H)):
         for x in range(max(x0, 0), min(x1, W)):
             var v = _lds[S, A](a.p0, (plane + y) * W + x)
-            if at < 0 or v > best or v != v:
+            if at < 0 or _gt_w[A](v, best) or _isnan_w[A](v):
                 best = v
                 at = y * W + x
     return (at, best)
@@ -1038,7 +1288,7 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
         for x in range(max(wx[0], 0), min(wx[1], W)):
             s = _add[A](s, _lds[S, A](a.p0, (plane + y) * W + x))
     var cnt = (wy[1] - wy[0]) * (wx[1] - wx[0])
-    _sts[S, A](a.p1, t, _div[A](s, Scalar[A](cnt)))
+    _sts[S, A](a.p1, t, _div[A](s, _fi[A](cnt)))
 
 
 @always_inline
@@ -1086,7 +1336,7 @@ def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
                 if _i32(a.p3, (oplane + oy) * OW + ox) == iy * W + ix:
                     acc = _add[A](acc, g)
             else:
-                acc = _add[A](acc, _div[A](g, Scalar[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
+                acc = _add[A](acc, _div[A](g, _fi[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
     _acc_into[S, A](a.p2, t, acc)
 
 
@@ -1102,25 +1352,25 @@ def _bn_stats_body[S: DType, A: DType](t: Int, a: WArgs):
     var eps = _fw[A](a.f0)
     if a.i3 == 0:
         _sta[A](a.p1, t, _lds[S, A](a.p3, t))
-        _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
+        _sta[A](a.p2, t, _div[A](_one_w[A](), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
         return
     var N = Bn * R
     var s = Scalar[A](0)
     for n in range(Bn):
         for r in range(R):
             s = _add[A](s, _lds[S, A](a.p0, (n * C + t) * R + r))
-    var mean = _div[A](s, Scalar[A](N))
+    var mean = _div[A](s, _fi[A](N))
     var q = Scalar[A](0)
     for n in range(Bn):
         for r in range(R):
             var d = _sub[A](_lds[S, A](a.p0, (n * C + t) * R + r), mean)
             q = _fma[A](d, d, q)
-    var var_b = _div[A](q, Scalar[A](N))
+    var var_b = _div[A](q, _fi[A](N))
     _sta[A](a.p1, t, mean)
-    _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](var_b, eps))))
+    _sta[A](a.p2, t, _div[A](_one_w[A](), _sqrt[A](_add[A](var_b, eps))))
     var m = _fw[A](a.f1)
-    var keep = _sub[A](Scalar[A](1), m)
-    var unbiased = _div[A](q, Scalar[A](N - 1))
+    var keep = _sub[A](_one_w[A](), m)
+    var unbiased = _div[A](q, _fi[A](N - 1))
     _sts[S, A](a.p3, t, _fma[A](m, mean, _mul[A](keep, _lds[S, A](a.p3, t))))
     _sts[S, A](a.p4, t, _fma[A](m, unbiased, _mul[A](keep, _lds[S, A](a.p4, t))))
 
@@ -1155,7 +1405,7 @@ def _bn_dx_body[S: DType, A: DType](t: Int, a: WArgs):
     var c = (t // a.i1) % C
     var mean = _lda[A](a.p3, c)
     var rstd = _lda[A](a.p4, c)
-    var nn = Scalar[A](a.i2)
+    var nn = _fi[A](a.i2)
     var xh = _mul[A](_sub[A](_lds[S, A](a.p0, t), mean), rstd)
     var mdy = _div[A](_lda[A](a.p6, c), nn)
     var mdx = _div[A](_lda[A](a.p6, C + c), nn)
@@ -1315,7 +1565,7 @@ def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
             _sts[S, A](a.p5, row * GH + g * H + j, Scalar[A](0))
             _sts[S, A](a.p6, row * GH + g * H + j, Scalar[A](0))
         return
-    var one = Scalar[A](1)
+    var one = _one_w[A]()
     if cell == BLOCK_CELL_LSTM:
         var ig = _lds[S, A](a.p2, row * GT + j)
         var fg = _lds[S, A](a.p2, row * GT + H + j)
@@ -1412,7 +1662,7 @@ def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
             acc = _fma[A](_rnd[S, A](_mul[A](_lds[S, A](a.p0, qrow + d), scale)), _lds[S, A](a.p1, krow + d), acc)
         var sc = _rnd[S, A](acc)
         _sts[S, A](a.p2, base + j, sc)
-        if j == 0 or sc > m or sc != sc:
+        if j == 0 or _gt_w[A](sc, m) or _isnan_w[A](sc):
             m = sc
     var s = Scalar[A](0)
     for j in range(jmax):
@@ -1603,9 +1853,11 @@ comptime WIDE_LOSS_HINGE = 16
 @always_inline
 def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
-        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+        "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_log1p(rebind[UInt64](x)))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](log1p64(rebind[Float64](x)))
     else:
         return rebind[Scalar[A]](ftz(identical_log1p(rebind[Float32](x))))
@@ -1613,15 +1865,15 @@ def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _abs[A: DType](x: Scalar[A]) -> Scalar[A]:
-    return x if x >= Scalar[A](0) else -x
+    return x if _ge_w[A](x, Scalar[A](0)) else _neg_w[A](x)
 
 
 @always_inline
 def _sgn[A: DType](x: Scalar[A]) -> Scalar[A]:
-    if x > Scalar[A](0):
-        return Scalar[A](1)
-    if x < Scalar[A](0):
-        return Scalar[A](-1)
+    if _gt_w[A](x, Scalar[A](0)):
+        return _one_w[A]()
+    if _lt_w[A](x, Scalar[A](0)):
+        return _k[A](_K_NEG_ONE, -1.0)
     return Scalar[A](0)
 
 
@@ -1631,46 +1883,46 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
     bce_with_logits (pos_weight k; multilabel_soft_margin is its k = 1 body), kl_div (log_target False), bce on
     probabilities (logs clamped at -100, the derivative's denominator at 1e-12), poisson_nll (variant 0 log_input,
     1 not, 2 log_input and full, 3 full; eps 1e-8), soft_margin, hinge_embedding (margin k)."""
-    var one = Scalar[A](1)
+    var one = _one_w[A]()
     var zero = Scalar[A](0)
-    var half = Scalar[A](0.5)
+    var half = _k[A](_K_HALF, 0.5)
     if kind == WIDE_LOSS_HUBER or kind == WIDE_LOSS_SMOOTH_L1:
         var d = _sub[A](p, y)
         var ad = _abs[A](d)
         if kind == WIDE_LOSS_HUBER:
             # ATen's huber_loss: |d| < delta takes the square (lane audit-wide: `<=` before; the two forms meet at
             # |d| = delta in exact arithmetic, not always in its rounding); its backward is d up to |d| = delta
-            if ad < k:
+            if _lt_w[A](ad, k):
                 return (_mul[A](half, _mul[A](d, d)), d)
             return (_mul[A](k, _sub[A](ad, _mul[A](half, k))), _mul[A](k, _sgn[A](d)))
-        if k == zero:
+        if _eq_w[A](k, zero):
             return (ad, _sgn[A](d))
-        if ad < k:
+        if _lt_w[A](ad, k):
             return (_div[A](_mul[A](half, _mul[A](d, d)), k), _div[A](d, k))
         return (_sub[A](ad, _mul[A](half, k)), _sgn[A](d))
     if kind == WIDE_LOSS_BCE_LOGITS or kind == WIDE_LOSS_MULTILABEL:
         var w = _fma[A](_sub[A](k, one), y, one)  # 1 + (pos_weight - 1) y
-        var mx = -p if p < zero else zero
-        var sp = _add[A](_log1p[A](_exp[A](-_abs[A](p))), mx)
+        var mx = _neg_w[A](p) if _lt_w[A](p, zero) else zero
+        var sp = _add[A](_log1p[A](_exp[A](_neg_w[A](_abs[A](p)))), mx)
         var term = _fma[A](_sub[A](one, y), p, _mul[A](w, sp))
         return (term, _sub[A](_mul[A](_sigmoid[A](p), w), _mul[A](k, y)))
     if kind == WIDE_LOSS_KL_DIV:
         var term = zero
-        if y > zero:
+        if _gt_w[A](y, zero):
             term = _mul[A](y, _sub[A](_log[A](y), p))
-        return (term, -y)
+        return (term, _neg_w[A](y))
     if kind == WIDE_LOSS_BCE:
         var lp = _log[A](p)
         var lq = _log[A](_sub[A](one, p))
-        var log_cap = Scalar[A](-100)
-        if lp < log_cap:
+        var log_cap = _k[A](_K_NEG_100, -100.0)
+        if _lt_w[A](lp, log_cap):
             lp = log_cap
-        if lq < log_cap:
+        if _lt_w[A](lq, log_cap):
             lq = log_cap
-        var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
+        var term = _neg_w[A](_fma[A](y, lp, _mul[A](_sub[A](one, y), lq)))
         var den = _mul[A](_sub[A](one, p), p)
-        var lo = Scalar[A](1.0e-12)
-        if den < lo:
+        var lo = _k[A](_K_1EM12, 1.0e-12)
+        if _lt_w[A](den, lo):
             den = lo
         return (term, _div[A](_sub[A](p, y), den))
     if kind == WIDE_LOSS_POISSON:
@@ -1681,26 +1933,26 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
             term = _sub[A](e, _mul[A](y, p))
             dp = _sub[A](e, y)
         else:
-            var pe = _add[A](p, Scalar[A](1.0e-8))
+            var pe = _add[A](p, _k[A](_K_1EM8, 1.0e-8))
             term = _sub[A](p, _mul[A](y, _log[A](pe)))
             dp = _sub[A](one, _div[A](y, pe))
-        if (variant == 2 or variant == 3) and y > one:
-            var tau = Scalar[A](6.283185307179586)
+        if (variant == 2 or variant == 3) and _gt_w[A](y, one):
+            var tau = _k[A](_K_TAU, 6.283185307179586)
             var st = _sub[A](_mul[A](y, _log[A](y)), y)
             term = _add[A](term, _add[A](st, _mul[A](half, _log[A](_mul[A](tau, y)))))
         return (term, dp)
     if kind == WIDE_LOSS_SOFT_MARGIN:
-        var z = -_mul[A](y, p)
-        return (_log1p[A](_exp[A](z)), -_mul[A](y, _sigmoid[A](z)))
+        var z = _neg_w[A](_mul[A](y, p))
+        return (_log1p[A](_exp[A](z)), _neg_w[A](_mul[A](y, _sigmoid[A](z))))
     # hinge_embedding: x where y != -1, plus max(0, margin - x) where y != 1
     var term = zero
     var dp = zero
-    if y != -one:
+    if _ne_w[A](y, _neg_w[A](one)):
         term = p
         dp = one
-    if y != one:
+    if _ne_w[A](y, one):
         var mm = _sub[A](k, p)
-        if mm > zero:
+        if _gt_w[A](mm, zero):
             term = _add[A](term, mm)
             dp = _sub[A](dp, one)
     return (term, dp)
@@ -1720,15 +1972,15 @@ def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
         for j in range(O):
             var g = Scalar[A](0)
             if j == c:
-                acc = -_lds[S, A](a.p0, t * O + j)
-                g = -norm
+                acc = _neg_w[A](_lds[S, A](a.p0, t * O + j))
+                g = _neg_w[A](norm)
             _sts[S, A](a.p3, t * O + j, g)
         _sta[A](a.p2, t, acc)
         return
     for j in range(O):
         var i = t * O + j
         # i3: the targets are the class codes of a bce_with_logits classifier (one logit, the code 0 / 1 its target)
-        var y = Scalar[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
+        var y = _fi[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
         var r = _loss2_term[A](a.i1, a.i2, _lds[S, A](a.p0, i), y, k)
         acc = _add[A](acc, r[0])
         _sts[S, A](a.p3, i, _mul[A](r[1], norm))
@@ -1750,7 +2002,7 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
       adadelta p2 acc_delta, p3 square_avg
       lion     p2 exp_avg; f1 beta1, f2 beta2"""
     var kind = a.i0
-    var one = Scalar[A](1)
+    var one = _one_w[A]()
     var p = _lds[S, A](a.p0, t)
     var g = _lds[S, A](a.p1, t)
     var wd = _fw[A](a.f4)
@@ -1758,7 +2010,7 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
     var decoupled = (a.i1 & 1) != 0 and (kind == 9 or kind == 12)
     if kind == 7:
         var lr = _fw[A](a.f0)
-        if wd != Scalar[A](0):
+        if _ne_w[A](wd, Scalar[A](0)):
             p = _rnd[S, A](_mul[A](p, _sub[A](one, _mul[A](lr, wd))))
         var m = _lds[S, A](a.p2, t)
         var u = _sgn[A](_rnd[S, A](_lerp[A](m, g, _sub[A](one, _fw[A](a.f1)))))
@@ -1766,9 +2018,9 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         _sts[S, A](a.p2, t, _lerp[A](m, g, _sub[A](one, _fw[A](a.f2))))
         return
     if decoupled:
-        if wd != Scalar[A](0):
+        if _ne_w[A](wd, Scalar[A](0)):
             p = _rnd[S, A](_mul[A](p, _fw[A](a.f0)))
-    elif wd != Scalar[A](0):
+    elif _ne_w[A](wd, Scalar[A](0)):
         g = _rnd[S, A](_fma[A](p, wd, g))
     if kind == 3:
         var alpha = _fw[A](a.f2)
@@ -1786,19 +2038,19 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         avg = _rnd[S, A](_add[A](avg, eps))
         var mom = _fw[A](a.f1)
         var lr = _fw[A](a.f0)
-        if mom > Scalar[A](0):
+        if _gt_w[A](mom, Scalar[A](0)):
             var mb = a.p4 if centered else a.p2
             var buf = _rnd[S, A](_add[A](_rnd[S, A](_mul[A](_lds[S, A](mb, t), mom)), _div[A](g, avg)))
             _sts[S, A](mb, t, buf)
-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, buf)))
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), buf)))
         else:
-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, _div[A](g, avg))))
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), _div[A](g, avg))))
         return
     if kind == 4:
         var v = _rnd[S, A](_add[A](_lds[S, A](a.p3, t), _mul[A](g, g)))
         _sts[S, A](a.p3, t, v)
         var std = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](g, std))))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](g, std))))
         return
     var b1 = _fw[A](a.f1)
     var b2 = _fw[A](a.f2)
@@ -1814,17 +2066,17 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         acc = _rnd[S, A](_mul[A](acc, b2))
         acc = _rnd[S, A](_add[A](acc, _mul[A](_mul[A](_sub[A](one, b2), delta), delta)))
         _sts[S, A](a.p2, t, acc)
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f0), delta)))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f0)), delta)))
         return
     var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, b1)))
     _sts[S, A](a.p2, t, m)
     if kind == 8:
         var ei = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
         var ag = _rnd[S, A](_add[A](_abs[A](g), eps))
-        if ag > ei or ag != ag:
+        if _gt_w[A](ag, ei) or _isnan_w[A](ag):
             ei = ag
         _sts[S, A](a.p3, t, ei)
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, ei))))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg_w[A](_fw[A](a.f5)), _div[A](m, ei))))
         return
     var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
     v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
@@ -1842,10 +2094,46 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
 
 
+# ---------------------------------------------------------------- one formula per kernel on the Apple column
+# Audit w524a (AGENTS.md part 6: "a kernel does not choose among many float formulas by a run-time code", after Apple's
+# shader compiler looped for ever on the elementwise losses). Four operations pick their formula from a run-time code:
+# W_ACT2_FWD / W_ACT2_BWD (the activation, a.i0), W_LOSS2 (the loss, a.i1) and W_OPT2 (the optimizer, a.i0). On the
+# Apple column's W64 words every formula is tens to hundreds of soft_f64 integer instructions, so there each is
+# launched with its code fixed at compile time: OP + _W_CODED (code + 1), one formula per kernel (`_launch_coded`
+# picks it once per launch on the host; `_wide_coded` puts the constant code where the body reads it, and the
+# bodies, all inlined, fold to that one formula). The bodies are the same functions: one body, the same words. Every
+# other instantiation (the host, NVIDIA and AMD float64, every float16 model) launches the plain OP and reads the
+# code at run time, as before: their kernels and bits do not change.
+comptime _W_CODED = 1 << 12  # above every W_* code
+
+
+@always_inline
+def _wide_coded[S: DType, A: DType, BASE: Int, CODE: Int](t: Int, a: WArgs):
+    """`wide_apply`'s arm of BASE with its run-time code replaced by the compile-time CODE (the note above)."""
+    comptime assert BASE == W_ACT2_FWD or BASE == W_ACT2_BWD or BASE == W_LOSS2 or BASE == W_OPT2, (
+        "seq_wide: a compile-time code is only given to the activation, loss and optimizer operations"
+    )
+    var b = a
+    comptime if BASE == W_LOSS2:
+        b.i1 = CODE
+    else:
+        b.i0 = CODE
+    comptime if BASE == W_ACT2_FWD:
+        _sts[S, A](b.p1, t, _act2[A](b.i0, b.i1, _lds[S, A](b.p0, t), _fw[A](b.f0)))
+    elif BASE == W_ACT2_BWD:
+        _acc_into[S, A](b.p2, t, _act2_vjp[A](b.i0, b.i1, _lds[S, A](b.p0, t), _lds[S, A](b.p1, t), _fw[A](b.f0)))
+    elif BASE == W_LOSS2:
+        _loss2_body[S, A](t, b)
+    else:
+        _opt2_body[S, A](t, b)
+
+
 @always_inline
 def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     """Element t of operation OP (the W_* notes above), the one body of both columns."""
-    comptime if OP == W_FILL:
+    comptime if OP >= _W_CODED:
+        _wide_coded[S, A, OP % _W_CODED, OP // _W_CODED - 1](t, a)
+    elif OP == W_FILL:
         _sts[S, A](a.p0, t, _fw[A](a.f0))
     elif OP == W_FILL_A:
         _sta[A](a.p0, t, _fw[A](a.f0))
@@ -1870,7 +2158,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         g.f0 = bitcast[DType.float32](UInt32(a.i5 & 0xFFFFFFFF))
         op_agm_init_uniform(t, g)
     elif OP == W_WIDEN32:
-        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Float32]().unsafe_load(t).cast[S]())
+        a.p1.bitcast[Scalar[S]]().unsafe_store(t, _widen32[S](a.p0.bitcast[Float32]().unsafe_load(t)))
     elif OP == W_PERM:
         _perm_body(t, a)
     elif OP == W_IOTA:
@@ -1933,7 +2221,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var m = _lds[S, A](a.p0, base)
         for j in range(1, W):
             var v = _lds[S, A](a.p0, base + j)
-            if v > m:
+            if _gt_w[A](v, m):
                 m = v
         var s = Scalar[A](0)
         for j in range(W):
@@ -1952,7 +2240,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     elif OP == W_LN_FWD:
         var W = a.i0
         var base = t * W
-        var inv_w = _div[A](Scalar[A](1), Scalar[A](W))
+        var inv_w = _div[A](_one_w[A](), _fi[A](W))
         var s = Scalar[A](0)
         for j in range(W):
             s = _add[A](s, _lds[S, A](a.p0, base + j))
@@ -1961,7 +2249,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         for j in range(W):
             var d = _sub[A](_lds[S, A](a.p0, base + j), mean)
             q = _fma[A](d, d, q)
-        var rstd = _div[A](Scalar[A](1), _sqrt[A](_add[A](_mul[A](q, inv_w), _fw[A](a.f0))))
+        var rstd = _div[A](_one_w[A](), _sqrt[A](_add[A](_mul[A](q, inv_w), _fw[A](a.f0))))
         _sta[A](a.p4, t, mean)
         _sta[A](a.p5, t, rstd)
         for j in range(W):
@@ -1979,11 +2267,11 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
             var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
             s1 = _add[A](s1, g)
             s2 = _fma[A](g, xh, s2)
-        var scale = _div[A](rstd, Scalar[A](W))
+        var scale = _div[A](rstd, _fi[A](W))
         for j in range(W):
             var g = _mul[A](_lds[S, A](a.p2, base + j), _lds[S, A](a.p1, j))
             var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
-            var inner = _sub[A](_sub[A](_mul[A](Scalar[A](W), g), s1), _mul[A](xh, s2))
+            var inner = _sub[A](_sub[A](_mul[A](_fi[A](W), g), s1), _mul[A](xh, s2))
             _acc_into[S, A](a.p5, base + j, _mul[A](scale, inner))
     elif OP == W_LN_DPARAM:
         var R = a.i0
@@ -2022,8 +2310,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
                 acc = _fma[A](d, d, acc)
                 _sts[S, A](a.p3, i, _mul[A](d, norm))  # mse_backward: norm (input - target), norm 2 / n or 2
             else:
-                var sg = Scalar[A](1) if d > Scalar[A](0) else (Scalar[A](-1) if d < Scalar[A](0) else Scalar[A](0))
-                acc = _add[A](acc, d if d >= Scalar[A](0) else -d)
+                var sg = _one_w[A]() if _gt_w[A](d, Scalar[A](0)) else (
+                    _k[A](_K_NEG_ONE, -1.0) if _lt_w[A](d, Scalar[A](0)) else Scalar[A](0))
+                acc = _add[A](acc, d if _ge_w[A](d, Scalar[A](0)) else _neg_w[A](d))
                 _sts[S, A](a.p3, i, _mul[A](sg, norm))  # abs backward sgn(d), mean backward 1 / n
         _sta[A](a.p2, t, acc)
     elif OP == W_CE:
@@ -2035,19 +2324,19 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var m = _lds[S, A](a.p0, base)
         for j in range(1, O):
             var v = _lds[S, A](a.p0, base + j)
-            if v > m:
+            if _gt_w[A](v, m):
                 m = v
         var s = Scalar[A](0)
         for j in range(O):
             s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j), m)))
         var ls = _log[A](s)
-        var sd = _rnd[S, A](-_fw[A](a.f0))
+        var sd = _rnd[S, A](_neg_w[A](_fw[A](a.f0)))
         var loss = Scalar[A](0)
         for j in range(O):
             var lp = _rnd[S, A](_sub[A](_sub[A](_lds[S, A](a.p0, base + j), m), ls))
             var dlp = Scalar[A](0)
             if j == c:
-                loss = -lp
+                loss = _neg_w[A](lp)
                 dlp = sd
             _sts[S, A](a.p3, base + j, _sub[A](dlp, _mul[A](_exp[A](lp), sd)))
         _sta[A](a.p2, t, loss)
@@ -2074,12 +2363,12 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var at = 0
         for j in range(1, O):
             var v = _lds[S, A](a.p0, base + j)
-            if v > best:
+            if _gt_w[A](v, best):
                 best = v
                 at = j
         if O == 1:
             # lane seq-dtypes2: a bce_with_logits classifier's one logit: class 1 when it is positive
-            at = 1 if best > Scalar[A](0) else 0
+            at = 1 if _gt_w[A](best, Scalar[A](0)) else 0
         a.p1.bitcast[Int32]().unsafe_store(t, Int32(at))
     elif OP == W_LABELS:
         var item = a.i0
@@ -2129,9 +2418,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var v = _raw[A](bits, a.i0, a.i1)
         var num = a.i6
         var id = -1
-        if v == v and v > Scalar[A](-2147483648.0) and v < Scalar[A](2147483648.0):
-            var iv = Int(v)
-            if Scalar[A](iv) == v:
+        if (not _isnan_w[A](v) and _gt_w[A](v, _k[A](_K_NEG_2P31, -2147483648.0))
+                and _lt_w[A](v, _k[A](_K_2P31, 2147483648.0))):
+            var iv = _toi[A](v)
+            if _eq_w[A](_fi[A](iv), v):
                 if iv < 0:
                     iv += num
                 if iv >= 0 and iv < num:
@@ -2245,10 +2535,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var v = _lds[S, A](a.p0, t)
         if a.i0 != 0:
             var c = _fw[A](a.f1)
-            if v > c:
+            if _gt_w[A](v, c):
                 v = c
-            elif v < -c:
-                v = -c
+            elif _lt_w[A](v, _neg_w[A](c)):
+                v = _neg_w[A](c)
             _sts[S, A](a.p0, t, v)
         elif a.i1 != 0:
             _sts[S, A](a.p0, t, _mul[A](v, _lda[A](a.p1, 0)))
@@ -2258,9 +2548,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var tot = Scalar[A](0)
         for b in range(a.i0):
             tot = _add[A](tot, _lda[A](a.p0, b))
-        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), Scalar[A](1.0e-6)))
-        if coef > Scalar[A](1):
-            coef = Scalar[A](1)
+        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), _k[A](_K_1EM6, 1.0e-6)))
+        if _gt_w[A](coef, _one_w[A]()):
+            coef = _one_w[A]()
         _sta[A](a.p1, 0, coef)
     elif OP == W_LABEL_CODE:
         var off = a.i3 + t * a.i4
@@ -2311,6 +2601,91 @@ def wide_host[S: DType, A: DType, OP: Int](a: WArgs, n: Int, work: Int):
         for t in range(worker * chunk, min((worker + 1) * chunk, n)):
             wide_apply[S, A, OP](t, a)
     host_parallelize(task, tasks)
+
+
+def _launch_coded[S: DType, A: DType, OP: Int, DEV: Bool](mut rt: WideRun[DEV], a: WArgs, code: Int, n: Int,
+                                                          work: Int = 0) raises:
+    """Operation OP (W_ACT2_FWD / W_ACT2_BWD, W_LOSS2, W_OPT2) whose run-time code is `code`: on W64 (the Apple
+    column) the kernel of that one formula (the note above `_wide_coded`), chosen here once per launch (one compare
+    per code on the host, outside every element loop); on every other word type the plain OP, which reads the code
+    from its arguments, as before."""
+    comptime if A == W64:
+        comptime if OP == W_ACT2_FWD or OP == W_ACT2_BWD:
+            if code == LAYER_GELU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_GELU + 1)](a, n, work)
+                return
+            if code == LAYER_SILU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_SILU + 1)](a, n, work)
+                return
+            if code == LAYER_SOFTPLUS:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_SOFTPLUS + 1)](a, n, work)
+                return
+            if code == LAYER_LEAKY_RELU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_LEAKY_RELU + 1)](a, n, work)
+                return
+            if code == LAYER_ELU:
+                rt.launch[S, A, OP + _W_CODED * (LAYER_ELU + 1)](a, n, work)
+                return
+        elif OP == W_LOSS2:
+            if code == WIDE_LOSS_BCE_LOGITS:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_BCE_LOGITS + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_HUBER:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_HUBER + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_SMOOTH_L1:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_SMOOTH_L1 + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_NLL:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_NLL + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_KL_DIV:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_KL_DIV + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_BCE:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_BCE + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_POISSON:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_POISSON + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_SOFT_MARGIN:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_SOFT_MARGIN + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_MULTILABEL:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_MULTILABEL + 1)](a, n, work)
+                return
+            if code == WIDE_LOSS_HINGE:
+                rt.launch[S, A, OP + _W_CODED * (WIDE_LOSS_HINGE + 1)](a, n, work)
+                return
+        elif OP == W_OPT2:
+            # _opt2_body's kinds: 3 rmsprop, 4 adagrad, 7 lion, 8 adamax, 9 nadam, 12 radam, 13 adadelta
+            if code == 3:
+                rt.launch[S, A, OP + _W_CODED * 4](a, n, work)
+                return
+            if code == 4:
+                rt.launch[S, A, OP + _W_CODED * 5](a, n, work)
+                return
+            if code == 7:
+                rt.launch[S, A, OP + _W_CODED * 8](a, n, work)
+                return
+            if code == 8:
+                rt.launch[S, A, OP + _W_CODED * 9](a, n, work)
+                return
+            if code == 9:
+                rt.launch[S, A, OP + _W_CODED * 10](a, n, work)
+                return
+            if code == 12:
+                rt.launch[S, A, OP + _W_CODED * 13](a, n, work)
+                return
+            if code == 13:
+                rt.launch[S, A, OP + _W_CODED * 14](a, n, work)
+                return
+        # the lists hold every code the member admits (sequential_member.mojo, the wide config: the five activations
+        # of `_forward2`, the ten losses past mse / l1 / cross_entropy, the seven optimizers past sgd / adam / adamw),
+        # so the many-formula W64 kernel is never instantiated
+        raise Error("seq_wide: no compile-time formula for code " + String(code) + " of operation " + String(OP))
+    else:
+        rt.launch[S, A, OP](a, n, work)
 
 
 # ---------------------------------------------------------------- the run: one arena, launches, copies
@@ -3602,7 +3977,7 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         a.i0 = k
         a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
         a.f0 = wide_word[A](plan.farg[i])
-        rt.launch[S, A, W_ACT2_FWD](a, cnt, 8 * cnt)
+        _launch_coded[S, A, W_ACT2_FWD, DEV](rt, a, k, cnt, 8 * cnt)
     elif k == LAYER_LOG_SOFTMAX:
         var sh = spec.in_shape[i]
         var ax = log_softmax_axis(_xa(spec, i, 0), sh)
@@ -3916,7 +4291,7 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             a.i0 = k
             a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
             a.f0 = wide_word[A](plan.farg[i])
-            rt.launch[S, A, W_ACT2_BWD](a, cnt, 8 * cnt)
+            _launch_coded[S, A, W_ACT2_BWD, DEV](rt, a, k, cnt, 8 * cnt)
     elif k == LAYER_LOG_SOFTMAX:
         if gin >= 0:
             var sh = spec.in_shape[i]
@@ -4588,7 +4963,7 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
         a.f0 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
         a.f5 = wide_word[A](sc[0])
         a.f6 = wide_word[A](sc[1])
-    rt.launch[S, A, W_OPT2](a, r.count)
+    _launch_coded[S, A, W_OPT2, DEV](rt, a, kind, r.count)
 
 
 def _loss_launch[S: DType, A: DType, DEV: Bool](
@@ -4622,7 +4997,7 @@ def _loss_launch[S: DType, A: DType, DEV: Bool](
         la.i1 = cfg.loss
         la.i2 = Int(cfg.loss_k) if cfg.loss == WIDE_LOSS_POISSON else 0
         la.i3 = 1 if cfg.loss == WIDE_LOSS_BCE_LOGITS and cfg.codes else 0
-        rt.launch[S, A, W_LOSS2](la, B, 8 * B * O)
+        _launch_coded[S, A, W_LOSS2, DEV](rt, la, cfg.loss, B, 8 * B * O)
     return (lscale, 1.0 if cfg.reduction_sum else Float64(B))
 
 
@@ -4651,7 +5026,7 @@ def _read_word[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], off: Int) ra
     comptime EA = size_of[Scalar[A]]()
     rt.get(Int(word.unsafe_ptr()), off, EA)
     var v: Float64
-    comptime if A == DType.float64:
+    comptime if A == DType.float64 or A == W64:
         v = word[0]
     else:
         v = Float64(bitcast[DType.float32](UInt32(Int(bitcast[DType.uint64](word[0])) & 0xFFFFFFFF)))
@@ -4874,7 +5249,7 @@ def _fit[S: DType, A: DType](
     # the monitored loss's finite range is the accumulator's (lane wide-left): a float64 model's loss above float32's
     # largest value is finite and monitored; float16 accumulates in float32 and keeps float32's range
     var monitor = EpochMonitor(cfg.tol, cfg.patience)
-    comptime if A == DType.float64:
+    comptime if A == DType.float64 or A == W64:
         monitor = EpochMonitor.float64(cfg.tol, cfg.patience)
     var step = cfg.start_step
     var best = Float64(0)
@@ -5136,8 +5511,9 @@ def seq_wide_fit(dtype: Int, plan: WidePlan, cfg: WideConfig, data: WideData, mu
     """A wide model's fit on the library's column; returns the class count (0: dense targets). `st` carries the
     starting buffers in (resume, load_state_dict) and the fitted ones out."""
     if dtype == WIDE_F64:
+        # lane w524: the Apple GPU's float64 is the W64 words (module note), every other column the hardware double
         comptime if TARGET_COLUMN == COLUMN_APPLE:
-            raise Error(WIDE_MPS_F64)
+            return _fit[W64, W64](plan, cfg, data, st)
         else:
             return _fit[DType.float64, DType.float64](plan, cfg, data, st)
     return _fit[DType.float16, DType.float32](plan, cfg, data, st)
@@ -5360,7 +5736,7 @@ def _step[S: DType, A: DType](
         rt.get(Int(words.unsafe_ptr()), o_acc, 4 * EA * count)
         var wp = Int(words.unsafe_ptr())
         for s in range(count):  # driver-loop: over the call's batches (one loss word each, host words)
-            comptime if A == DType.float64:
+            comptime if A == DType.float64 or A == W64:
                 losses.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1])
             else:
                 losses.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1]))
@@ -5399,11 +5775,12 @@ def seq_wide_step(
     lane audit-wide, the module note of the session store)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
-            raise Error(WIDE_MPS_F64)
+            _step[W64, W64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses, out_addr,
+                            sess)
         else:
             _step[DType.float64, DType.float64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out,
                                                 losses, out_addr, sess)
-            return
+        return
     _step[DType.float16, DType.float32](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses,
                                         out_addr, sess)
 
@@ -5501,11 +5878,11 @@ def seq_wide_predict(
     `lens` the rows' sequence lengths (empty: none); `sess` the model's session arena (0: none; lane audit-wide)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
-            raise Error(WIDE_MPS_F64)
+            _predict[W64, W64](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
         else:
             _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens,
                                                    sess)
-            return
+        return
     _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
 
 
