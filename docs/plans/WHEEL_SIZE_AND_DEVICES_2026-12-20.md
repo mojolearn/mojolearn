@@ -372,9 +372,11 @@ of the build keys (`capi_split.py` `KEY_BUILD`) and were edited.
 3. `tools/test_release.py`: about twelve tests were re-expressed for one NVIDIA column from reading the release
    tool, not from running them. The expected strings of `gates.py` ("runs: smoke; carried: cuda ...") are the
    likeliest to be off.
-4. Removing the `ptx` column leaves rows named `verify ptx` in `docs/tests/latest/` from 0.9.1. The writer replaces
-   the table whole at the next evidence write; whether a reader of the old table trips on the unknown word before
-   then was not traced.
+4. Removing the `ptx` column leaves rows named `verify ptx` in `docs/tests/latest/` and a `ptx` document in
+   `bench/results/release_evidence/core-verify/` from 0.9.1. The writers replace their tables at the next write;
+   whether a reader of the old ones trips on the unknown word before then was not traced. The NVIDIA machine's own
+   store of `cuda` records holds sm_89 records; `tools/column_records.py` refuses a record of another library by
+   name and runs the units, which is what is wanted once.
 5. The first import now decompresses up to 1.9 GB once. If that is too slow on a small machine, the fix is the
    stream order or a second archive, not unpacking everything at install.
 6. Pruning older cache directories (`_prune_older`) removes files a still-running process of the older version may
