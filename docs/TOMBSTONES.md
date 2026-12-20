@@ -27200,4 +27200,4 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move for these names (the same words reach the same members and entries). Verify lanes named by a
   function's path are renamed with it (their references are recorded again at the release).
 - Recoverable at: `064887f131` (the branch base). Patch (the reverse of the schema changes):
-  `~/mojolearn-evidence/experiments-removed/W520_S3_SKLEARN_ALIGNMENT_NAMES.patch`. Not an experiment: no guard row.
+  `~/mojolearn-evidence/w520-s3/W520_S3_SKLEARN_ALIGNMENT_NAMES.patch`. Not an experiment: no guard row.
