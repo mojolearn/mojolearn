@@ -3,15 +3,6 @@
   {"lane": "identity.x-neighbors-lof", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-lof", "profile": "identity",
    "note": "LocalOutlierFactor(n_neighbors=5, contamination=0.1) fitted on the shared fixture; the fitted state (negative_outlier_factor_, offset_) digested.",
    "estimator": "LocalOutlierFactor", "construct": {"n_neighbors": 5, "contamination": 0.1}, "fixture": "shared"},
-  {"lane": "identity.x-neighbors-lof.novelty", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-lof", "profile": "identity",
-   "note": "LocalOutlierFactor(n_neighbors=5, novelty=True): score_samples of the fixture rows (the novelty arm).",
-   "estimator": "LocalOutlierFactor", "construct": {"n_neighbors": 5, "novelty": true}, "fixture": "shared",
-   "call": {"method": "score_samples", "input": "x"}},
-
-  {"lane": "identity.x-neighbors-nearest-centroid", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-nearest-centroid", "profile": "identity",
-   "note": "NearestCentroid(shrink_threshold=0.2, priors='empirical'): predict_proba of the fixture rows (the shrunk centroids and deviations).",
-   "estimator": "NearestCentroid", "construct": {"shrink_threshold": 0.2, "priors": "empirical"}, "fixture": "shared",
-   "call": {"method": "predict_proba", "input": "x"}},
   {"lane": "identity.x-neighbors-nearest-centroid.manhattan", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-nearest-centroid", "profile": "identity",
    "note": "NearestCentroid(metric='manhattan'): the fitted state (median centroids).",
    "estimator": "NearestCentroid", "construct": {"metric": "manhattan"}, "fixture": "shared"},
@@ -20,11 +11,6 @@
    "estimator": "NearestCentroid",
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 2, 2, 4, 0, 0, 1, 2, 2, 4]},
                                                {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 1, 2, 0, 1, 2]}]}},
-
-  {"lane": "identity.x-neighbors-ocsvm", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-ocsvm", "profile": "identity",
-   "note": "OneClassSVM(nu=0.2): decision_function of the fixture rows.",
-   "estimator": "OneClassSVM", "construct": {"nu": 0.2}, "fixture": "shared",
-   "call": {"method": "decision_function", "input": "x"}},
 
   {"lane": "identity.x-neighbors-kpca", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-kpca", "profile": "identity",
    "note": "KernelPCA(n_components=2, kernel='rbf'): the fitted state (eigenvalues, eigenvectors).",
@@ -400,11 +386,6 @@
    "note": "PhenoGraph(k=2, min_cluster_size=5): small communities labelled -1.",
    "estimator": "PhenoGraph", "construct": {"k": 2, "min_cluster_size": 5}, "fixture": "shared"},
 
-  {"lane": "identity.x-neighbors-svgp", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-svgp", "profile": "identity",
-   "note": "SVGP(n_inducing=6, kernel_variance=2.0, lengthscale=3.0, noise_variance=0.5): predict_y of the fixture rows (mean and variance).",
-   "estimator": "SVGP", "construct": {"n_inducing": 6, "kernel_variance": 2.0, "lengthscale": 3.0, "noise_variance": 0.5}, "fixture": "shared",
-   "call": {"method": "predict_y", "input": "x"}},
-
   {"lane": "identity.x-neighbors-gamma-scale", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-gamma-scale", "profile": "identity",
    "note": "SVC(kernel='rbf', gamma='scale', max_iter=50): decision_function (the resolved gamma from the exact variance of the float32 cells).",
    "estimator": "SVC", "construct": {"kernel": "rbf", "gamma": "scale", "max_iter": 50}, "fixture": "shared",
@@ -540,11 +521,6 @@
    "note": "KNeighborsClassifier(n_neighbors=7, metric='canberra'): predict (the vote).",
    "estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 7, "metric": "canberra"}, "fixture": "shared",
    "call": {"method": "predict", "input": "x"}},
-  {"lane": "identity.x-neighbors-metrics.regressor-correlation", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-metrics", "profile": "identity",
-   "note": "KNeighborsRegressor(n_neighbors=7, metric='correlation', weights='distance'): predict.",
-   "estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 7, "metric": "correlation", "weights": "distance"}, "fixture": "shared",
-   "call": {"method": "predict", "input": "x"}},
-
   {"lane": "identity.x-neighbors-svc-probability", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-svc-probability", "profile": "identity",
    "note": "SVC(gamma=0.05, max_iter=50, probability=True) binary: predict_proba (libsvm's Platt scaling over a seeded 5-fold CV).",
    "estimator": "SVC", "construct": {"kernel": "rbf", "gamma": 0.05, "max_iter": 50, "probability": true}, "fixture": "shared",

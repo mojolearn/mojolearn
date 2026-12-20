@@ -10279,7 +10279,10 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
-VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case"}
+VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case",
+                                              # lane w520-v1 (2026-12-20): the CPU route rerun (B2) and the riders
+                                              # (B3): `_rider_lanes`, `_cpu_rerun`
+                                              "cpu_rerun", "digests"}
 #: lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY
 #: CODE"): core/schema/verify_lanes.d/*.json, fragments of this file (same top level {"source", "lanes"}), one per family
 #: of the old Python verify's lanes (tools/identity_lanes/*.py, bindings/mojolearn/_verify_api_*.py) moved into the core
@@ -10310,7 +10313,91 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
                              # a NaN (`_leading_check`: a NaN never passes) nor name an output. "expect_source": where
                              # the values come from (a definition worked by hand, never this library's output), read
                              # by the expectations listing (`expectation_origin`)
-                             "expect", "expect_source"}
+                             "expect", "expect_source",
+                             # lane w520-v1 (B3/B5): the riders of a function lane (`_rider_lanes`)
+                             "digests"}
+
+#: lane w520-v1 (B3, 2026-12-20): THE RIDERS. A lane may carry "digests": a list of OTHER digested calls of its one fit,
+#: each recorded and judged under its own name ("lane") and reference. An estimator lane's item: {"lane", "call" (one
+#: method call on the fitted state, the "call" form), optional "note", "old_case", "expect" (its own oracle), "batch"};
+#: a function lane's item: {"lane", "digest": "make:<k>" (that make's member digest after the owner's run), "note",
+#: "old_case"}. `_rider_lanes` writes each item as a whole lane of its own: the owner's source with the item's words in
+#: place of the owner's call, digest, name and description, marked as the owner's rider ("fit_of": the index's
+#: VERIFY_LANE_OWNERS), so a rider selected alone still runs whole and the coverage reads it as before;
+#: tools/ops/gen_verify_table.py `check_riders` proves one fit, and the core verify runs a rider's call on its owner's
+#: fitted state. The ORDER of an owner's items is the order its riders' calls run on the one fit.
+RIDER_ESTIMATOR_ITEM_KEYS = {"lane", "call", "note", "old_case", "expect", "batch"}
+RIDER_FUNCTION_ITEM_KEYS = {"lane", "digest", "note", "old_case"}
+#: the owner's words a rider never inherits: its riders, its name and description, its own call and digest checks
+RIDER_DROPPED_WORDS = ("digests", "lane", "note", "old_case", "expect", "expect_source", "same_as", "call", "batch",
+                       "cpu_rerun")
+
+
+def _rider_lanes(listed):
+    """`listed` ([(path, k, lane)]) with each owner's "digests" items written as whole lanes right after it (module
+    note THE RIDERS), and {rider name: owner name}. A malformed item is a problem and is left out."""
+    out, owner_of = [], {}
+    for path, k, x in listed:
+        if not isinstance(x, dict) or "digests" not in x:
+            out.append((path, k, x))
+            continue
+        w = "%s %s" % (path.name, x.get("lane"))
+        items = x["digests"]
+        base = {key: value for key, value in x.items() if key != "digests"}
+        out.append((path, k, base))
+        if not isinstance(items, list) or not items:
+            problem(w, "digests is a nonempty list of the lane's other digested calls")
+            continue
+        function = "function" in x
+        allowed = RIDER_FUNCTION_ITEM_KEYS if function else RIDER_ESTIMATOR_ITEM_KEYS
+        for item in items:
+            if not isinstance(item, dict) or not _keys(item, allowed, w + " digests") or not isinstance(
+                    item.get("lane"), str):
+                continue
+            rider = {key: value for key, value in base.items() if key not in RIDER_DROPPED_WORDS}
+            if function:
+                digest = item.get("digest")
+                if not isinstance(digest, str) or not re.fullmatch(r"make:\d+", digest) or not isinstance(
+                        x.get("verify"), dict) or not x["verify"].get("makes"):
+                    problem(w, "a function lane's digests item names one make (\"digest\": \"make:<k>\") of a lane "
+                               "whose verify makes states")
+                    continue
+                rider["verify"] = dict(x["verify"], digest=digest)
+                rider.update({key: value for key, value in item.items() if key != "digest"})
+            else:
+                if not isinstance(item.get("call"), dict):
+                    problem(w, "an estimator lane's digests item gives its one call (\"call\")")
+                    continue
+                if "calls" in x or "fit_output" in x or "expect_refusal" in x:
+                    problem(w, "a lane with riders digests one call of its plain fit (no calls, fit_output or "
+                               "refusal of its own)")
+                    continue
+                if isinstance(x.get("call"), dict) and x["call"].get("method") == item["call"].get("method") and \
+                        x["call"] == item["call"]:
+                    problem(w, "digests item %s repeats the lane's own call (a duplicate)" % item["lane"])
+                    continue
+                rider.update(item)
+            owner_of[item["lane"]] = x.get("lane")
+            out.append((path, k, rider))
+    return out, owner_of
+
+
+def _cpu_rerun(x, w):
+    """Lane w520-v1 (B2): a lane's "cpu_rerun" (true, or {"threaded": false, "call": k}) as the generator's form
+    {"values": [device='cpu' first, then threaded=False when asked], "call": the MAKE call k whose values take them,
+    -1 the lane's own construction} (core VerifyLane.cpu_rerun_keys), or None after a problem."""
+    cr = {} if x["cpu_rerun"] is True else x["cpu_rerun"]
+    calls = x.get("calls") or []
+    if (not isinstance(cr, dict) or set(cr) - {"threaded", "call"} or ("threaded" in cr and cr["threaded"] is not False)
+            or ("call" in cr and not (isinstance(cr["call"], int) and not isinstance(cr["call"], bool)
+                                      and 0 <= cr["call"] < len(calls) and isinstance(calls[cr["call"]], dict)
+                                      and "make" in calls[cr["call"]]))):
+        problem(w, "cpu_rerun is true or {\"threaded\": false, \"call\": the index of a MAKE call of the lane}")
+        return None
+    values = [{"key": "device", "kind": "str", "text": "cpu"}]
+    if "threaded" in cr:
+        values.append({"key": "threaded", "kind": "bool", "integer": 0})
+    return {"values": values, "call": int(cr.get("call", -1))}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -10333,6 +10420,7 @@ def check_verify_lanes(estimators, functions=()):
             problem(path.name, "lanes is a list of lanes")
             continue
         listed += [(path, k, x) for k, x in enumerate(doc["lanes"])]
+    listed, owner_of = _rider_lanes(listed)  # lane w520-v1 (B3): each owner's "digests" items as lanes of their own
     classes = {e.get("name") for e in estimators}
     by_class = {e.get("name"): e for e in estimators if isinstance(e, dict)}  # an expect lane's conformance_construct
     names = [x.get("lane") for _p, _k, x in listed if isinstance(x, dict)]
@@ -10402,6 +10490,10 @@ def check_verify_lanes(estimators, functions=()):
                 function_lanes[-1]["same_as"] = str(x["same_as"])  # doors-device-audit (B)
             if x.get("resident") is True:
                 function_lanes[-1]["resident"] = True  # doors-device-audit (B)
+            if name in owner_of:
+                function_lanes[-1]["fit_of"] = owner_of[name]  # lane w520-v1 (B3/B5): a rider of its owner
+                if function_lanes[-1]["verify"].get("digest") is None:
+                    problem("%s %s" % (path.name, name), "a function rider digests one make")
             continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue
@@ -10415,10 +10507,21 @@ def check_verify_lanes(estimators, functions=()):
             continue
         extra = {}
         if "same_as" in x:
-            if x["same_as"] == name or x["same_as"] not in names:
-                problem(w, "same_as %r names no other lane of %s" % (x["same_as"], path.name))
+            # lane w520-v1 (B1.10, 2026-12-20): or a schema estimator, whose OWN lane (its conformance case) is the one
+            # named: the explicit-specification lane is held to GEE's own lane instead of a twin of it written here
+            # (tools/ops/gen_verify_table.py `table_text` then checks the name is a lane of the whole table)
+            if x["same_as"] == name or (x["same_as"] not in names and x["same_as"] not in classes):
+                problem(w, "same_as %r names no other lane of the files and no schema estimator's own lane" % (
+                    x["same_as"],))
                 continue
             extra["same_as"] = x["same_as"]
+        if name in owner_of:
+            extra["fit_of"] = owner_of[name]  # lane w520-v1 (B3): a rider of its owner (`_rider_lanes`)
+        if "cpu_rerun" in x:
+            rerun = _cpu_rerun(x, w)  # lane w520-v1 (B2): the CPU route rerun, in place of a device='cpu' twin
+            if rerun is None:
+                continue
+            extra["cpu_rerun"] = rerun
         if "expect" in x:
             ex = x["expect"]
             # (2026-12-15) one oracle or a list of them, each its own leading expectation with its own tolerance
