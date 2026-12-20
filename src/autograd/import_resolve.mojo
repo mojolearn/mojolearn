@@ -1308,7 +1308,8 @@ def _prob_chain(mut c: RCtx, g: OnnxGraph, name: Int) -> Int:
                 return -1
             return 0 if v == 0.0 else (1 if v == 1.0 else -1)
         if ((op == "Expand" or op == "Reshape" or op == "Unsqueeze" or op == "Squeeze" or op == "Flatten"
-                or op == "Tile" or op == "Identity" or op == "Cast" or op == "CastLike") and len(g.nodes[p].inputs) > 0):
+                or op == "Tile" or op == "Identity" or op == "Cast" or op == "CastLike")
+                and len(g.nodes[p].inputs) > 0):
             cur = g.nodes[p].inputs[0]
             continue
         return -1

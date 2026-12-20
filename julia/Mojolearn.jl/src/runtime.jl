@@ -432,8 +432,9 @@ function _artifact_lib_dir()
         dir === nothing || isempty(dir) || push!(gpus, dir)
     end
     isempty(gpus) && return core
-    # the packaged models the verify runs sit beside the core artifact's lib/ (<lib>/../models, where the library looks);
-    # a joined directory of links has none beside it, so the library is told where they are, unless you named a directory
+    # the packaged models the verify runs sit beside the core artifact's lib/ (<lib>/../models, where the library
+    # looks); a joined directory of links has none beside it, so the library is told where they are, unless you
+    # named a directory yourself
     models = joinpath(dirname(core), "models")
     isdir(models) && !haskey(ENV, "MOJOLEARN_MODELS_DIR") && (ENV["MOJOLEARN_MODELS_DIR"] = models)
     return _joined_lib_dir(core, gpus)
