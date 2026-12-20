@@ -5138,9 +5138,11 @@ def _multi_driver_check(lane: VerifyLane, digest: String, mut riders: VerifyRide
             var said = String("no digest (") + twin.refusals[r] + ")"
             if twin.digests[r].byte_length() > 0:
                 said = twin.digests[r].copy()
-            riders.refusals[r] = (String("RuntimeError: ") + _WORDS + twin.lanes[r].name + ": the multi-driver run ("
+            # (the words built first, in a local: no read of `riders` lives while its refusal is written)
+            var words = (String("RuntimeError: ") + _WORDS + twin.lanes[r].name + ": the multi-driver run ("
                 + String(_MULTI_DRIVER_RANKS) + " ranks on device " + String(max(device, 0)) + ") of its owner lane '"
                 + lane.name + "' gave " + said + ", the one-device run " + riders.digests[r])
+            riders.refusals[r] = words^
     if got != digest:
         raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)
             + " ranks on device " + String(max(device, 0)) + ") gave " + got + ", the one-device run " + digest)
