@@ -139,13 +139,17 @@ def _release_dist(tmp):
     """A release's Linux dist/: the core wheel (two libraries, a unit, columns.json), a vendor wheel, the file-free
     mojolearn, and their SHA256SUMS, as pack leaves them."""
     tmp.mkdir(parents=True, exist_ok=True)
-    core = W.write_wheel(tmp, "mojolearn-core", "9.9.9", TAG, {
+    # lane w526: the packaged verify models ride the core wheel here (the macOS layout), so the archive takes the
+    # wheel's bytes and the test reads nothing of the checkout's models directory
+    models = {"mojolearn/" + rel: ("model " + rel).encode() for rel in W.PACKAGE_DATA if rel.startswith("models/")}
+    core = W.write_wheel(tmp, "mojolearn-core", "9.9.9", TAG, dict({
         "mojolearn/__init__.py": b"",
         "mojolearn/lib/libmojolearn_core.so": b"\x7fELF core",
         "mojolearn/lib/libmojolearn_unit_linear.so": b"\x7fELF unit",
         "mojolearn/lib/libKGENCompilerRTShared.so": b"\x7fELF runtime",
         "mojolearn/lib/mojolearn_select": b"\x7fELF selector program",
-        "mojolearn/lib/columns.json": b'{"columns": []}\n'}, W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
+        "mojolearn/lib/columns.json": b'{"columns": []}\n'}, **models),
+        W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
     nvidia = W.write_wheel(tmp, "mojolearn-nvidia", "9.9.9", TAG, {
         "mojolearn/lib/libmojolearn_core_sm_89_identical.so": b"\x7fELF nvidia"},
         W.metadata("mojolearn-nvidia", "9.9.9", "nvidia", META, ["mojolearn-core==9.9.9"], {}), "")
@@ -183,6 +187,10 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     assert core[top + "lib/libmojolearn_unit_linear.so"][1] == b"\x7fELF unit"
     assert core[top + "lib/libmojolearn_core.so"][0].mode == 0o755 and core[top + "lib/columns.json"][0].mode == 0o644
     assert core[top + "VERSION"][1] == b"9.9.9\n" and (top + "LICENSE") in core
+    # lane w526: the packaged verify models once, in the core archive under models/ beside lib/ (the core reads them
+    # from <lib>/../models), never in a vendor archive
+    for rel in (r for r in W.PACKAGE_DATA if r.startswith("models/")):
+        assert core[top + rel][1] == ("model " + rel).encode(), rel
     for h in NA.HEADERS:
         assert core[top + "include/" + h.name][1] == h.read_bytes()
     listed = {}
@@ -197,6 +205,7 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     assert nv[top + "lib/libmojolearn_core_sm_89_identical.so"][1] == b"\x7fELF nvidia"
     assert (top + "SHA256SUMS-nvidia") in nv and (top + "SHA256SUMS") not in nv
     assert not any(n.startswith(top + "include") for n in nv)
+    assert not any(n.startswith(top + "models") for n in nv)
     # (2026-12-15) the selector's program, runnable, for the adapters that link when they are built
     assert core[top + "lib/mojolearn_select"][1] == b"\x7fELF selector program"
     assert core[top + "lib/mojolearn_select"][0].mode == 0o755
