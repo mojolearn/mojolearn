@@ -101,6 +101,7 @@ def qn_fit_resident(
     svr_eps: Float64,
     status: Int,
     n_status: Int,
+    warm: Bool = False,
 ) raises -> Int:
     """`qn_fit_host` over an X already on the device (`x`, n_rows x
     n_features, C order: its upload, or a model-selection fold gathered by
@@ -113,7 +114,12 @@ def qn_fit_resident(
     var y = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var w = ctx.enqueue_create_buffer[DType.float32](n_param)
     ctx.enqueue_copy(dst_buf=y, src_ptr=y_ptr)
-    ctx.enqueue_memset(w, Float32(0.0))
+    if warm:
+        # THE WARM START (lane w520-s1, LogisticRegression's warm_start): the previous fit's weight block, its own
+        # layout, from the caller's `coef_ptr` words
+        ctx.enqueue_copy(dst_buf=w, src_ptr=coef_ptr)
+    else:
+        ctx.enqueue_memset(w, Float32(0.0))
     var sw = Optional[DeviceBuffer[DType.float32]]()
     if has_sample_weight:
         var swb = ctx.enqueue_create_buffer[DType.float32](n_rows)
