@@ -108,6 +108,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import MEMBER_SEEDS_LENT
+from core.member_devices import member_devices_call  # lane w520-d2: the estimator's devices (a sized RESULT call)
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
@@ -3583,7 +3584,7 @@ def _scalar_then_rows(plan: MemberPlan, record: MemberSchemaRecord, operation: I
 
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
-                            list_cut: Bool = True) raises:
+                            list_cut: Bool = True, devices_run: Int = 0) raises:
     """A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
     the C library's mojolearn_member_call_named with n_dst 0 and result != NULL): every output of a rows method
     (several outputs: kneighbors' distances and indices, PLS transform with y, GaussianMixture.sample, predict with
@@ -3869,7 +3870,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # the list form into the caller's dsts, a recipe's answers, a scorer) receives published words
     call.dst_minted = True
     try:
-        member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
+        if devices_run != 0:
+            # lane w520-d2 (NO_DUPLICATES P1): the state's `devices` given: the sized call goes to the multi-device
+            # drivers' entry (core/member_devices.mojo), which runs this same call with the plan bound or splits it
+            # over the devices into these buffers. One compare for every other call
+            member_devices_call(devices_run, operation, call, second, Int(MutPointer(to=unused)), False, True)
+        else:
+            member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
     finally:
         call.dst_minted = False
     if first_on:
