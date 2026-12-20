@@ -250,7 +250,7 @@
           "name": "verbose",
           "type": "refuse_unless_default",
           "refuse_if": "truthy",
-          "default": false,
+          "default": 0,
           "refuse_text": "NotImplementedError: mojolearn IsolationForest: verbose is refused; this implementation prints no log lines, so accepting it would be accepting-and-ignoring",
           "kind_texts": [
             "",
@@ -260,8 +260,8 @@
             ""
           ],
           "stage": "fit",
-          "value": "bool",
-          "doc": "Only False is accepted."
+          "value": "int",
+          "doc": "Only 0 is accepted: no progress is printed."
         },
         {
           "name": "output_type",
@@ -319,9 +319,10 @@
         {
           "name": "fit",
           "op": "FIT",
-          "doc": "Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y and no sample weights. Returns the estimator.",
+          "doc": "Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator.",
           "inputs": [
-            "X:F32[n,d]"
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
           ],
           "output": "self"
         },
