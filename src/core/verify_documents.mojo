@@ -731,10 +731,10 @@ def _cpu_column_document(path: String, lanes_text: String) raises -> String:
             + "libmojolearn_core")
     if mode != 1:
         raise Error("ValueError: " + _WORDS + path + " is a fast library, which makes no promise about bits")
-    var name = _c_text(String("verify_lanes"))
+    var name = _c_text(String("verification.lanes"))
     var fid = List[Int](length=1, fill=0)
     if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:
-        raise Error("RuntimeError: " + _WORDS + path + " has no verify_lanes: " + library_last_error(library))
+        raise Error("RuntimeError: " + _WORDS + path + " has no verification.lanes: " + library_last_error(library))
     var k_lanes = _c_text(String("lanes"))
     var t_lanes = _c_text(lanes_text)
     var keys: List[Int] = [Int(k_lanes.unsafe_ptr())]

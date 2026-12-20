@@ -159,26 +159,6 @@
       "note": "Lane misc-b (2026-12-07; brief: everything behind the C interface, RUN group): was AO under spec Q8 (the mode is the library's). The C form keeps Python's contract (validate, answer the previous default) over the one rule a C library has (capi/mojolearn_core.h DEVICE AND NUMERIC MODE): no process default exists in the core to change, so a served mode leaves this library's mode in place and the refusals are the library's. Python's CPU-only install refuses 'fast'; the CPU column's C library answers it with its identical kernels, as every numeric_mode='fast' of that library is (core/member_route_rule.mojo module note)."
     },
     {
-      "name": "activity_begin",
-      "doc": "Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.",
-      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 13, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
-      "dims": {"m": null},
-      "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text true."}],
-      "note": "Lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX; W2-CORE decision (s)): the old package's check() driver, one of its two runtime ops (core/launch_log.mojo activity_begin, the switch python -m mojolearn verify reads). The Python package's _check_both.activity_begin(ml) takes the loaded binding; a C library is its own, so the C form takes nothing."
-    },
-    {
-      "name": "activity_end",
-      "doc": "Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.",
-      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 14, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
-      "dims": {"m": null},
-      "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "32768", "count": "result", "doc": "The JSON text of the record (a JSON object in the keys of the Python binding's dict)."}],
-      "note": "Lane GENFIX3: core/runtime_fn_entry.mojo runtime_activity_json (the record's named rows are at most 64; the bound keeps every record under it)."
-    },
-    {
       "name": "check_verdict",
       "conformance": {"verify_none": "Its inputs are the output lists of one call on two libraries (an ARRAY LIST per column), which a function conformance case cannot state."},
       "doc": "The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.",
@@ -192,16 +172,6 @@
       "params": [],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu."}],
       "note": "Lane GENFIX3 (W2-CORE decision (s)): ONE body for every adapter, core/runtime_fn_entry.mojo runtime_check_verdict over the two ARRAY LIST tables (old mojolearn._check_both compare / describe_output). Python's compare(gpu, cpu, gpu_arrays, cpu_arrays) takes the side records and their arrays; the C form takes the arrays (the digests are computed here). The driver (two libraries, the same call on each) is the adapter template's."
-    },
-    {
-      "name": "mode_policy_mask",
-      "doc": "The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.",
-      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 17, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
-      "dims": {"m": null},
-      "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the mask (a JSON integer)."}],
-      "note": "Lane old-python-tools G1 (2026-12-08): the old binding's export mojolearn_mode_policy_mask (old door _mojolearn mojolearn_mode_policy_mask_binding), served by the core: checks/mode_policy.mojo MODE_POLICY_MASK of this library's build (a comptime value). Read by tools/mode_policy_bounds.py wheel_policy_mask for a fast column."
     },
     {
       "name": "cite",

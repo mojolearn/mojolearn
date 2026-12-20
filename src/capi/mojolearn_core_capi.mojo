@@ -225,7 +225,8 @@ from core.result_store import column_major_nd_copy, result_item_bytes  # lane co
 from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
-    SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name,
+    SCHEMA_HASH, schema_estimator, schema_estimator_name,
+    SCHEMA_PUBLIC_ESTIMATOR_COUNT, schema_public_index,  # lane w513a: the public enumeration
 )
 # audit changed-only (2026-12-10, D1): THE VERSION'S ONE LITERAL, imported here only (the front of a split build): every
 # other reader asks core/package_version_read.mojo `package_version()` at run time, which the handshake publishes
@@ -4880,15 +4881,17 @@ def _estimator_index(name: Int) raises -> Int:
     var index = schema_find(text)
     if index < 0:
         raise Error("ValueError: mojolearn core: no estimator named '" + text + "' (mojolearn_estimator_name lists "
-            + String(SCHEMA_ESTIMATOR_COUNT) + ")")
+            + String(SCHEMA_PUBLIC_ESTIMATOR_COUNT) + ")")
     return index
 
 
-#| /* The number of estimators the library describes. */
+#| /* The number of estimators the library describes (its public classes: MOJOLEARN_ESTIMATOR_COUNT). */
 #| int64_t mojolearn_estimator_count(void);
 @export
 def mojolearn_estimator_count() abi("C") -> Int:
-    return SCHEMA_ESTIMATOR_COUNT
+    # lane w513a: the PUBLIC classes, the manifest's and MOJOLEARN_ESTIMATOR_COUNT's set; a class the schema marks
+    # internal (`_IterableCV`, made by the core from explicit folds) is in the table, never counted or named here
+    return SCHEMA_PUBLIC_ESTIMATOR_COUNT
 
 
 #| /* The name of estimator `index` (0 .. count-1) into buf (NUL-terminated, at most cap-1 bytes); *length its
@@ -4896,10 +4899,10 @@ def mojolearn_estimator_count() abi("C") -> Int:
 #| int64_t mojolearn_estimator_name(int64_t index, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_estimator_name(index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:
+    if index < 0 or index >= SCHEMA_PUBLIC_ESTIMATOR_COUNT:
         return _arguments("mojolearn_estimator_name: index " + String(index) + " is not in 0 .. "
-            + String(SCHEMA_ESTIMATOR_COUNT - 1))
-    var name = schema_estimator_name(index)
+            + String(SCHEMA_PUBLIC_ESTIMATOR_COUNT - 1))
+    var name = schema_estimator_name(schema_public_index(index))  # (lane w513a: public estimator `index`)
     _copy_text(name, buf, cap)
     if length != 0:
         _put(length, name.byte_length())

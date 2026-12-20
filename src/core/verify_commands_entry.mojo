@@ -66,7 +66,7 @@ comptime VERIFY_COMMANDS_FLOATS = 0
 #: uses (`<STEM>_OPERATIONS = "code name param;..."`, one line; hand-numbers 2026-12-08: it was a multi-line
 #: `VERIFY_COMMANDS_OPERATIONS_TEXT` no reader parsed, so the table's codes were read from the word counts beside the
 #: count; no code changed, the count 19 was right).
-comptime VERIFY_COMMANDS_OPERATIONS = "0 verify_lanes -;1 verify_tamper_test -;2 verify_cross_check -;3 verify_compare -;4 verify_commitment -;5 verify_challenge -;6 verify_report -;7 verify_env -;8 verify_check_fixture -;9 verify_install_reference -;10 verify_identity -;11 verify_generation -;12 verify_causal_lm -;13 verify_graph -;14 verify_distributed_program -;15 verify_partitioned_program -;16 conformance_export -;17 conformance_validate -;18 conformance_diff -;19 verify_show_paths -"
+comptime VERIFY_COMMANDS_OPERATIONS = "0 verification.lanes -;1 verification.tamper_test -;2 verification.cross_check -;3 verification.compare -;4 verification.commitment -;5 verification.challenge -;6 verification.report -;7 verification.env -;8 verification.check_fixture -;9 verification.install_reference -;10 verification.identity -;11 verification.generation -;12 verification.causal_lm -;13 verification.graph -;14 verification.distributed_program -;15 verification.partitioned_program -;16 conformance_export -;17 conformance_validate -;18 conformance_diff -;19 verification.show_paths -"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]

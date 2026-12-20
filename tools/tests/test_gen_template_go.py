@@ -670,10 +670,8 @@ def test_python_def_of_the_types_own_name_is_its_new():
     assert "// MakeScorer is Python's make_scorer(...): NewMakeScorer." in text
 
 
-def test_a_private_core_class_is_its_pascal():
-    # lane left-rust: _IterableCV (Python keeps it private) is Go's IterableCV, its doc naming the core name
-    text = render(manifest([estimator("_IterableCV")]))[ESTIMATORS]
-    assert "// LEFT" not in text and "type IterableCV struct" in text and "`_IterableCV`" in text
+# (lane w513: test_a_private_core_class_is_its_pascal is deleted: its one case, the core's `_IterableCV`, is no public
+# name and never in the manifest)
 
 
 def test_y_then_x_and_a_keyword_only_x():
