@@ -1051,7 +1051,7 @@ def _smax_ax_fwd[S: DType, A: DType](t: Int, a: WArgs):
     var m = _lds[S, A](a.p0, base)
     for j in range(1, W):
         var v = _lds[S, A](a.p0, base + j * inner)
-        if v > m or v != v:
+        if _gt[A](v, m) or _isnan[A](v):
             m = v
     var s = Scalar[A](0)
     for j in range(W):
@@ -1250,7 +1250,7 @@ def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: I
     for y in range(max(y0, 0), min(y1, H)):
         for x in range(max(x0, 0), min(x1, W)):
             var v = _lds[S, A](a.p0, (plane + y) * W + x)
-            if at < 0 or v > best or v != v:
+            if at < 0 or _gt[A](v, best) or _isnan[A](v):
                 best = v
                 at = y * W + x
     return (at, best)
@@ -1658,7 +1658,7 @@ def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
             acc = _fma[A](_rnd[S, A](_mul[A](_lds[S, A](a.p0, qrow + d), scale)), _lds[S, A](a.p1, krow + d), acc)
         var sc = _rnd[S, A](acc)
         _sts[S, A](a.p2, base + j, sc)
-        if j == 0 or sc > m or sc != sc:
+        if j == 0 or _gt[A](sc, m) or _isnan[A](sc):
             m = sc
     var s = Scalar[A](0)
     for j in range(jmax):
@@ -1851,7 +1851,9 @@ def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
+    comptime if A == W64:
+        return rebind[Scalar[A]](sf64_log1p(rebind[UInt64](x)))
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](log1p64(rebind[Float64](x)))
     else:
         return rebind[Scalar[A]](ftz(identical_log1p(rebind[Float32](x))))
@@ -1859,14 +1861,14 @@ def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _abs[A: DType](x: Scalar[A]) -> Scalar[A]:
-    return x if x >= Scalar[A](0) else -x
+    return x if _ge[A](x, Scalar[A](0)) else _neg[A](x)
 
 
 @always_inline
 def _sgn[A: DType](x: Scalar[A]) -> Scalar[A]:
-    if x > Scalar[A](0):
+    if _gt[A](x, Scalar[A](0)):
         return _one[A]()
-    if x < Scalar[A](0):
+    if _lt[A](x, Scalar[A](0)):
         return _k[A](_K_NEG_ONE, -1.0)
     return Scalar[A](0)
 
@@ -1886,37 +1888,37 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
         if kind == WIDE_LOSS_HUBER:
             # ATen's huber_loss: |d| < delta takes the square (lane audit-wide: `<=` before; the two forms meet at
             # |d| = delta in exact arithmetic, not always in its rounding); its backward is d up to |d| = delta
-            if ad < k:
+            if _lt[A](ad, k):
                 return (_mul[A](half, _mul[A](d, d)), d)
             return (_mul[A](k, _sub[A](ad, _mul[A](half, k))), _mul[A](k, _sgn[A](d)))
-        if k == zero:
+        if _eq[A](k, zero):
             return (ad, _sgn[A](d))
-        if ad < k:
+        if _lt[A](ad, k):
             return (_div[A](_mul[A](half, _mul[A](d, d)), k), _div[A](d, k))
         return (_sub[A](ad, _mul[A](half, k)), _sgn[A](d))
     if kind == WIDE_LOSS_BCE_LOGITS or kind == WIDE_LOSS_MULTILABEL:
         var w = _fma[A](_sub[A](k, one), y, one)  # 1 + (pos_weight - 1) y
-        var mx = -p if p < zero else zero
-        var sp = _add[A](_log1p[A](_exp[A](-_abs[A](p))), mx)
+        var mx = _neg[A](p) if _lt[A](p, zero) else zero
+        var sp = _add[A](_log1p[A](_exp[A](_neg[A](_abs[A](p)))), mx)
         var term = _fma[A](_sub[A](one, y), p, _mul[A](w, sp))
         return (term, _sub[A](_mul[A](_sigmoid[A](p), w), _mul[A](k, y)))
     if kind == WIDE_LOSS_KL_DIV:
         var term = zero
-        if y > zero:
+        if _gt[A](y, zero):
             term = _mul[A](y, _sub[A](_log[A](y), p))
-        return (term, -y)
+        return (term, _neg[A](y))
     if kind == WIDE_LOSS_BCE:
         var lp = _log[A](p)
         var lq = _log[A](_sub[A](one, p))
         var log_cap = _k[A](_K_NEG_100, -100.0)
-        if lp < log_cap:
+        if _lt[A](lp, log_cap):
             lp = log_cap
-        if lq < log_cap:
+        if _lt[A](lq, log_cap):
             lq = log_cap
-        var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
+        var term = _neg[A](_fma[A](y, lp, _mul[A](_sub[A](one, y), lq)))
         var den = _mul[A](_sub[A](one, p), p)
         var lo = _k[A](_K_1EM12, 1.0e-12)
-        if den < lo:
+        if _lt[A](den, lo):
             den = lo
         return (term, _div[A](_sub[A](p, y), den))
     if kind == WIDE_LOSS_POISSON:
@@ -1930,23 +1932,23 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
             var pe = _add[A](p, _k[A](_K_1EM8, 1.0e-8))
             term = _sub[A](p, _mul[A](y, _log[A](pe)))
             dp = _sub[A](one, _div[A](y, pe))
-        if (variant == 2 or variant == 3) and y > one:
+        if (variant == 2 or variant == 3) and _gt[A](y, one):
             var tau = _k[A](_K_TAU, 6.283185307179586)
             var st = _sub[A](_mul[A](y, _log[A](y)), y)
             term = _add[A](term, _add[A](st, _mul[A](half, _log[A](_mul[A](tau, y)))))
         return (term, dp)
     if kind == WIDE_LOSS_SOFT_MARGIN:
-        var z = -_mul[A](y, p)
-        return (_log1p[A](_exp[A](z)), -_mul[A](y, _sigmoid[A](z)))
+        var z = _neg[A](_mul[A](y, p))
+        return (_log1p[A](_exp[A](z)), _neg[A](_mul[A](y, _sigmoid[A](z))))
     # hinge_embedding: x where y != -1, plus max(0, margin - x) where y != 1
     var term = zero
     var dp = zero
-    if y != -one:
+    if _ne[A](y, _neg[A](one)):
         term = p
         dp = one
-    if y != one:
+    if _ne[A](y, one):
         var mm = _sub[A](k, p)
-        if mm > zero:
+        if _gt[A](mm, zero):
             term = _add[A](term, mm)
             dp = _sub[A](dp, one)
     return (term, dp)
@@ -1966,8 +1968,8 @@ def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
         for j in range(O):
             var g = Scalar[A](0)
             if j == c:
-                acc = -_lds[S, A](a.p0, t * O + j)
-                g = -norm
+                acc = _neg[A](_lds[S, A](a.p0, t * O + j))
+                g = _neg[A](norm)
             _sts[S, A](a.p3, t * O + j, g)
         _sta[A](a.p2, t, acc)
         return
@@ -2004,7 +2006,7 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
     var decoupled = (a.i1 & 1) != 0 and (kind == 9 or kind == 12)
     if kind == 7:
         var lr = _fw[A](a.f0)
-        if wd != Scalar[A](0):
+        if _ne[A](wd, Scalar[A](0)):
             p = _rnd[S, A](_mul[A](p, _sub[A](one, _mul[A](lr, wd))))
         var m = _lds[S, A](a.p2, t)
         var u = _sgn[A](_rnd[S, A](_lerp[A](m, g, _sub[A](one, _fw[A](a.f1)))))
@@ -2012,9 +2014,9 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         _sts[S, A](a.p2, t, _lerp[A](m, g, _sub[A](one, _fw[A](a.f2))))
         return
     if decoupled:
-        if wd != Scalar[A](0):
+        if _ne[A](wd, Scalar[A](0)):
             p = _rnd[S, A](_mul[A](p, _fw[A](a.f0)))
-    elif wd != Scalar[A](0):
+    elif _ne[A](wd, Scalar[A](0)):
         g = _rnd[S, A](_fma[A](p, wd, g))
     if kind == 3:
         var alpha = _fw[A](a.f2)
@@ -2032,19 +2034,19 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         avg = _rnd[S, A](_add[A](avg, eps))
         var mom = _fw[A](a.f1)
         var lr = _fw[A](a.f0)
-        if mom > Scalar[A](0):
+        if _gt[A](mom, Scalar[A](0)):
             var mb = a.p4 if centered else a.p2
             var buf = _rnd[S, A](_add[A](_rnd[S, A](_mul[A](_lds[S, A](mb, t), mom)), _div[A](g, avg)))
             _sts[S, A](mb, t, buf)
-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, buf)))
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg[A](lr), buf)))
         else:
-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, _div[A](g, avg))))
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg[A](lr), _div[A](g, avg))))
         return
     if kind == 4:
         var v = _rnd[S, A](_add[A](_lds[S, A](a.p3, t), _mul[A](g, g)))
         _sts[S, A](a.p3, t, v)
         var std = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](g, std))))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg[A](_fw[A](a.f5)), _div[A](g, std))))
         return
     var b1 = _fw[A](a.f1)
     var b2 = _fw[A](a.f2)
@@ -2060,17 +2062,17 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
         acc = _rnd[S, A](_mul[A](acc, b2))
         acc = _rnd[S, A](_add[A](acc, _mul[A](_mul[A](_sub[A](one, b2), delta), delta)))
         _sts[S, A](a.p2, t, acc)
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f0), delta)))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg[A](_fw[A](a.f0)), delta)))
         return
     var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, b1)))
     _sts[S, A](a.p2, t, m)
     if kind == 8:
         var ei = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
         var ag = _rnd[S, A](_add[A](_abs[A](g), eps))
-        if ag > ei or ag != ag:
+        if _gt[A](ag, ei) or _isnan[A](ag):
             ei = ag
         _sts[S, A](a.p3, t, ei)
-        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, ei))))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg[A](_fw[A](a.f5)), _div[A](m, ei))))
         return
     var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
     v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
@@ -2116,7 +2118,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         g.f0 = bitcast[DType.float32](UInt32(a.i5 & 0xFFFFFFFF))
         op_agm_init_uniform(t, g)
     elif OP == W_WIDEN32:
-        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Float32]().unsafe_load(t).cast[S]())
+        a.p1.bitcast[Scalar[S]]().unsafe_store(t, _widen32[S](a.p0.bitcast[Float32]().unsafe_load(t)))
     elif OP == W_PERM:
         _perm_body(t, a)
     elif OP == W_IOTA:
@@ -2179,7 +2181,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var m = _lds[S, A](a.p0, base)
         for j in range(1, W):
             var v = _lds[S, A](a.p0, base + j)
-            if v > m:
+            if _gt[A](v, m):
                 m = v
         var s = Scalar[A](0)
         for j in range(W):
@@ -2268,8 +2270,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
                 acc = _fma[A](d, d, acc)
                 _sts[S, A](a.p3, i, _mul[A](d, norm))  # mse_backward: norm (input - target), norm 2 / n or 2
             else:
-                var sg = _one[A]() if d > Scalar[A](0) else (_k[A](_K_NEG_ONE, -1.0) if d < Scalar[A](0) else Scalar[A](0))
-                acc = _add[A](acc, d if d >= Scalar[A](0) else -d)
+                var sg = _one[A]() if _gt[A](d, Scalar[A](0)) else (
+                    _k[A](_K_NEG_ONE, -1.0) if _lt[A](d, Scalar[A](0)) else Scalar[A](0))
+                acc = _add[A](acc, d if _ge[A](d, Scalar[A](0)) else _neg[A](d))
                 _sts[S, A](a.p3, i, _mul[A](sg, norm))  # abs backward sgn(d), mean backward 1 / n
         _sta[A](a.p2, t, acc)
     elif OP == W_CE:
@@ -2281,19 +2284,19 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var m = _lds[S, A](a.p0, base)
         for j in range(1, O):
             var v = _lds[S, A](a.p0, base + j)
-            if v > m:
+            if _gt[A](v, m):
                 m = v
         var s = Scalar[A](0)
         for j in range(O):
             s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j), m)))
         var ls = _log[A](s)
-        var sd = _rnd[S, A](-_fw[A](a.f0))
+        var sd = _rnd[S, A](_neg[A](_fw[A](a.f0)))
         var loss = Scalar[A](0)
         for j in range(O):
             var lp = _rnd[S, A](_sub[A](_sub[A](_lds[S, A](a.p0, base + j), m), ls))
             var dlp = Scalar[A](0)
             if j == c:
-                loss = -lp
+                loss = _neg[A](lp)
                 dlp = sd
             _sts[S, A](a.p3, base + j, _sub[A](dlp, _mul[A](_exp[A](lp), sd)))
         _sta[A](a.p2, t, loss)
@@ -2320,12 +2323,12 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var at = 0
         for j in range(1, O):
             var v = _lds[S, A](a.p0, base + j)
-            if v > best:
+            if _gt[A](v, best):
                 best = v
                 at = j
         if O == 1:
             # lane seq-dtypes2: a bce_with_logits classifier's one logit: class 1 when it is positive
-            at = 1 if best > Scalar[A](0) else 0
+            at = 1 if _gt[A](best, Scalar[A](0)) else 0
         a.p1.bitcast[Int32]().unsafe_store(t, Int32(at))
     elif OP == W_LABELS:
         var item = a.i0
@@ -2375,9 +2378,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var v = _raw[A](bits, a.i0, a.i1)
         var num = a.i6
         var id = -1
-        if v == v and v > _k[A](_K_NEG_2P31, -2147483648.0) and v < _k[A](_K_2P31, 2147483648.0):
-            var iv = Int(v)
-            if _fi[A](iv) == v:
+        if not _isnan[A](v) and _gt[A](v, _k[A](_K_NEG_2P31, -2147483648.0)) and _lt[A](v, _k[A](_K_2P31, 2147483648.0)):
+            var iv = _toi[A](v)
+            if _eq[A](_fi[A](iv), v):
                 if iv < 0:
                     iv += num
                 if iv >= 0 and iv < num:
@@ -2491,10 +2494,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var v = _lds[S, A](a.p0, t)
         if a.i0 != 0:
             var c = _fw[A](a.f1)
-            if v > c:
+            if _gt[A](v, c):
                 v = c
-            elif v < -c:
-                v = -c
+            elif _lt[A](v, _neg[A](c)):
+                v = _neg[A](c)
             _sts[S, A](a.p0, t, v)
         elif a.i1 != 0:
             _sts[S, A](a.p0, t, _mul[A](v, _lda[A](a.p1, 0)))
@@ -2505,7 +2508,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         for b in range(a.i0):
             tot = _add[A](tot, _lda[A](a.p0, b))
         var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), _k[A](_K_1EM6, 1.0e-6)))
-        if coef > _one[A]():
+        if _gt[A](coef, _one[A]()):
             coef = _one[A]()
         _sta[A](a.p1, 0, coef)
     elif OP == W_LABEL_CODE:
