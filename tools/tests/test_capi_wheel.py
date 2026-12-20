@@ -358,22 +358,61 @@ def test_every_front_of_a_split_set_holds_every_unit():
 # 262,144,000): no sm_89 `fast` set, every Linux library stripped as it is packed, each wheel's share of its limit
 
 def test_the_release_builds_no_sm_89_fast_library(capsys):
-    assert W.release_libraries("linux") == [("sm_80", "identical"), ("sm_80", "fast"), ("sm_89", "identical"),
+    # THE ONE LIST (tools/ops/release_targets.py TARGETS; lane w521, 2026-12-20: sm_75's PTX libraries join it)
+    assert W.release_libraries("linux") == [("sm_75", "identical"), ("sm_75", "fast"), ("sm_80", "identical"),
+                                            ("sm_80", "fast"), ("sm_89", "identical"),
                                             ("gfx942", "identical"), ("gfx942", "fast")]
-    assert W.release_libraries("linux", ("fast",)) == [("sm_80", "fast"), ("gfx942", "fast")]
+    assert W.release_libraries("linux", ("fast",)) == [("sm_75", "fast"), ("sm_80", "fast"), ("gfx942", "fast")]
     assert W.release_libraries("macos") == [("metal", "identical"), ("metal", "fast")]
+    # the projects carry their vendor's targets, and the lists this file's readers use are the one list's
+    assert dict((p, t) for p, _r, t in W.PROJECTS["linux"]) == {
+        "mojolearn-core": ("host",), "mojolearn-nvidia": ("sm_75", "sm_80", "sm_89"), "mojolearn-amd": ("gfx942",),
+        "mojolearn": ()}
+    assert W.PROJECTS["macos"] == (("mojolearn", "full", ("host", "metal")),)
+    assert W.RT.problems() == []
+    # ONE VERIFICATION PER VENDOR: the verify columns do not grow with the targets
+    assert W.RT.verify_columns() == {"cpu": ("host", "mojolearn_core"), "metal": ("metal", "mojolearn_core_metal_identical"),
+                                     "cuda": ("sm_80", "mojolearn_core_sm_80_identical"),
+                                     "hip": ("gfx942", "mojolearn_core_gfx942_identical")}
+    assert W.RT.gate_libraries("cuda") == ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical",
+                                           "mojolearn_core_sm_80_fast")
+    assert W.RT.gate_libraries("hip") == ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast")
+    assert W.RT.fast_gate_targets("linux") == ("sm_80", "gfx942")
     # what the release build job asks before it queues a library (tools/ops/capi_release_build_job.sh)
-    for target, want in (("sm_89", "identical"), ("sm_80", "identical,fast"), ("gfx942", "identical,fast"),
-                         ("host", "identical")):
+    for target, want in (("sm_89", "identical"), ("sm_80", "identical,fast"), ("sm_75", "identical,fast"),
+                         ("gfx942", "identical,fast"), ("host", "identical")):
         assert W.main(["modes", target]) == 0
         assert capsys.readouterr().out.strip() == want
-    assert W.main(["modes", "sm_75"]) == 2  # PLANTED: an unknown target is refused
+        assert W.RT.main(["modes", target]) == 0
+        assert capsys.readouterr().out.strip() == want
+    assert W.main(["modes", "sm_61"]) == 2  # PLANTED: an unknown target is refused
+    assert W.RT.main(["modes", "sm_61"]) == 2
+    capsys.readouterr()
+    assert W.RT.main(["list", "--platform", "linux", "--host"]) == 0
+    assert capsys.readouterr().out.strip() == "host,sm_75,sm_80,sm_89,gfx942"
+    # the form of each target's device code, and what the native cubin stage and the build keys read of it
+    assert [W.RT.device_code(t) for t in ("sm_75", "sm_80", "sm_89", "gfx942", "metal", "host")] == [
+        "ptx", "ptx", "cubin", "hip", "metallib", "none"]
+    assert W.RT.device_code("sm_90a") == "cubin" and W.RT.device_code("gfx90a") == "hip"   # (a build by hand)
+    # a GPU front's row of columns.json names it (the selector's PTX rule reads it); the Linux tag follows the machine
+    assert W.LIB_RE.match("libmojolearn_core_gfx90a_identical.so") and W.UNIT_RE.match(
+        "libmojolearn_unit_linear_gfx90a_fast.so")
+    import struct
+    assert W.linux_tag(b"\x7fELF" + bytes(14) + struct.pack("<H", 62)) == "manylinux_2_35_x86_64"
+    assert W.linux_tag(b"\x7fELF" + bytes(14) + struct.pack("<H", 183)) == "manylinux_2_35_aarch64"
+    try:
+        W.linux_tag(b"\x7fELF" + bytes(14) + struct.pack("<H", 243))   # PLANTED: RISC-V: no tag
+    except SystemExit as e:
+        assert "no Linux wheel tag" in str(e)
+    else:
+        raise AssertionError("a machine with no wheel tag was packed")
 
 
 def test_pack_takes_no_sm_89_fast_library_and_wants_every_release_one(tmp_path, capsys):
     libs = tmp_path / "libs"
     libs.mkdir()
     for n in ("libmojolearn_core.so", "libmojolearn_core_sm_80_identical.so", "libmojolearn_core_sm_80_fast.so",
+              "libmojolearn_core_sm_75_identical.so", "libmojolearn_core_sm_75_fast.so",
               "libmojolearn_core_sm_89_identical.so", "libmojolearn_core_sm_89_fast.so",
               "libmojolearn_core_gfx942_identical.so", "libmojolearn_core_gfx942_fast.so"):
         (libs / n).write_bytes(b"\x7fELF")
