@@ -249,7 +249,7 @@ class Disk(unittest.TestCase):
 
 class Source(unittest.TestCase):
     def test_source_tree_beside_the_wheel_dir(self):
-        # pixi run release candidate: <work dir>/<commit12>/linux/final and <work dir>/source/<commit12>
+        # the old graph's tools/release.py candidate: <work dir>/<commit12>/linux/final and <work dir>/source/<commit12>
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / "0.8.67.dev0+abc" / "abcdefabcdef" / "linux" / "final"
             w.mkdir(parents=True)

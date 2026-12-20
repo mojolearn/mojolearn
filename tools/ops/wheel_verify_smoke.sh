@@ -9,8 +9,8 @@
 # release's one verification (AGENTS.md "Verify once, before the release"). The verify command is protected
 # (AGENTS.md): this is how a wave learns it broke verify before the release does.
 #
-# WHEEL_DIR holds the packed wheels of one measurement build (<work dir>/<commit12>/linux/final/ of
-# `pixi run release candidate`): the core wheel (mojolearn_core-*.whl) is installed, exactly as built, into a fresh
+# WHEEL_DIR holds the packed wheels of one measurement build (~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/ of
+# `pixi run release candidate --commit SHA`): the core wheel (mojolearn_core-*.whl) is installed, exactly as built, into a fresh
 # venv with NumPy (the `verify` extra; the release columns install it beside the wheel the same way). Every step
 # runs from an empty directory with `python -I`, so no source tree is on sys.path. Steps, each logged under OUT
 # with its exit code on one line of OUT/SUMMARY.txt; a failed step never stops the later ones:
