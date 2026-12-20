@@ -76,7 +76,7 @@ Classes used below:
 | P5 | `linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16` beside `linalg.to_bf16`, `from_bf16`, `matmul_bf16` | every package | `src/core/schema/functions/linalg_fast.json:3-4`: a different entry (`gemm/linalg_fast_fn_entry.mojo`, the Apple `fast` kernel, GPU only) with "their own signatures (no device)". The work is the same conversion and product; the engine differs | the `linalg` names. In a `fast` library on an Apple GPU they run the `fast` kernel (AGENTS.md: `fast` is `identical` with relaxations switched on, never a separate interface). `linalg_fast.has_bf16` moves to `linalg.has_bf16`; the module `linalg_fast` goes |
 | P6 | Five named constructors of `SmallByteLanguageModelTrainer`: `from_checkpoint`, `from_checkpoint_binary`, `from_checkpoint_bytes`, `for_inference`, `for_inference_from_checkpoint`; three writers: `save_checkpoint`, `export_checkpoint`, `export_checkpoint_binary` | every package | the 5 constructor rows and 3 method rows in `src/capi/mojolearn_api.json` (`LM_BYTE`) | `from_checkpoint(source, *, inference=False)` (a path or bytes; the file says its own form); `save_checkpoint(path, *, format="json" or "binary")` |
 | P7 | `Sequential.from_checkpoint` and `Sequential.load` | every package | two constructor rows on one class | `Sequential.load` (PyTorch and Keras users look for `load`) |
-| P8 | `verify_graph`, `verify_distributed_program`, `verify_partitioned_program`: each runs the verify tests of one profile and writes its own report format | every package; commands `verify-graph`, `verify-distributed-program`, `verify-partitioned-program` | `src/core/verify_profiles.mojo:193-195` (`profile_lanes("graph.", ...)` then `verify_outcomes_selected`), `:305-330` (the same for "distributed." and "partitioned."); `verify_lanes` already takes `profile` (`verify_documents.mojo:531`) | `verify_lanes(profile="graph" / "distributed" / "partitioned", expect=...)`. Question 6 |
+| P8 | `verify_graph`, `verify_distributed_program`, `verify_partitioned_program`: each runs the verify tests of one profile and writes its own report format | every package; commands `verify-graph`, `verify-distributed-program`, `verify-partitioned-program` | `src/core/verify_profiles.mojo:191-193` (`profile_lanes("graph.", ...)` then `verify_outcomes_selected`), `:305-330` (the same for "distributed." and "partitioned."); `verify_lanes` already takes `profile` (`verify_documents.mojo:531`) | `verify_lanes(profile="graph" / "distributed" / "partitioned", expect=...)`. Question 6 |
 | P9 | `verify_model` (command `verify-model`), `verify_check_model` (command `verify --check`), `models.verify_catalog_entry`: three checks of a saved model file against recorded digests | every package | their docs in `src/capi/mojolearn_api.json` (rows `verify_model`, `verify_check_model`, `models.verify_catalog_entry`) | one `verify_model(path, inputs=, expect=, sha256=, method=)`. Question 6 |
 | P10 | `RadiusNeighbors(radius).radius_neighbors` beside `NearestNeighbors(radius=).radius_neighbors` | every package | `NearestNeighbors` parameters include `radius`, methods `kneighbors, radius_neighbors, radius_neighbors_graph`; `RadiusNeighbors`: `radius, metric, algorithm, p`, method `radius_neighbors`. scikit-learn has no `RadiusNeighbors` class. The two have separate state kinds (`src/neighbors/archive_member_neighbors.mojo:319-348`), so the merge's first step is to compare the two bodies | `NearestNeighbors`; a saved `RadiusNeighbors` file loads as it |
 | P11 | On 14 layer classes: `forward` and `forward_tensor`, `backward` and `backward_tensor`; on `SGD`, `Adam`, `AdamW`: `step` and `step_device`; `ImportedProgram.run` and `run_torch` | every package | the method lists; `forward_tensor` takes "a tensor id of `session`", `forward` a host array: the same layer, the argument's home differs | one `forward`, `backward`, `step`, `run`: the argument's type (a host array, a session tensor, a device tensor) selects the path once per call |
@@ -108,9 +108,9 @@ Classes used below:
 
 ### 1.4 Not a duplicate, but found on the way: names in the wrong place
 
-126 functions of the schema have no module (the top level). 45 of them are the library's own (20 about the installed
-library: `numeric_mode`, `vendor`, `runtime_report`, `digest`, `resident_open`, ...; 25 verify and conformance
-commands). The other 81 are general-purpose functions whose reference keeps them in a module, and for several we
+126 functions of the schema have no module (the top level). 46 of them are the library's own (20 about the installed
+library: `numeric_mode`, `vendor`, `runtime_report`, `digest`, `resident_open`, ...; 26 verify and conformance
+commands). The other 80 are general-purpose functions whose reference keeps them in a module, and for several we
 already ship that module with their neighbours in it:
 
 | Top-level names now | Where the reference's users look | Our module |
@@ -128,3 +128,290 @@ already ship that module with their neighbours in it:
 
 This is question 2: it is a rename of public names, not the removal of a duplicate, and it belongs to the same change
 as T12 to T14 because all four decide what a module is.
+
+## 2. The target interface
+
+### 2.1 `devices`: one parameter instead of 39 functions and 6 classes (P1 to P4)
+
+The one name is the estimator's own method. The parameter is `devices`, already the name on the six classes that
+take several devices today (`Sequential`, `Session`, `Program`, `ImportedProgram`, and the ones this plan folds in).
+
+```
+est = LogisticRegression(..., device="gpu", devices=(0, 1))   # devices=None: one device, as today
+est.fit(X, y)            # what parallel_classical.fit_logistic(est, X, y, devices=(0, 1)) does today
+est.predict(X)           # spread over the same devices where the estimator has a spread predict
+```
+
+- `devices` is a constructor parameter beside `device`, a tuple of GPU indices or `None` (the default: one device,
+  today's behaviour, today's bits). It is read once per fit or call, at admission, where `device` is read: the
+  estimator's entry binds the device plan (`core/device_plan.mojo` `device_plan_enter`) that the parallel function
+  binds today, and releases it in the same place. Nothing is added inside any loop, and a caller who does not pass
+  `devices` pays one compare.
+- The shard sizes the functions take become keywords of the same constructor, with today's names and defaults:
+  `series_per_shard` (`ARIMA`, `ExponentialSmoothing`), `rows_per_shard` (`RBFSampler`, the neighbors and
+  `KernelDensity` queries), `trees_per_shard` (the forests), `columns_per_shard` (`StandardScaler`, `MinMaxScaler`).
+- On a library that cannot spread that estimator (the CPU library for the 23 GPU-only drivers), `devices` other
+  than `None` is refused at admission with today's words (`parallel/parallel_plan_run.mojo` `plan_vendor_admit`).
+- scikit-learn has no such parameter, so there is no reference name to match; `devices` is ours and is already
+  public. For `CausalLM` the reference has one: Hugging Face's `device_map`.
+
+| Today | Becomes |
+|---|---|
+| `parallel_classical.fit_logistic` | `LogisticRegression(devices=).fit` |
+| `parallel_classical.fit_gram_estimator` | `LinearRegression`, `Ridge`, `PCA`, `TruncatedSVD` `(devices=).fit` |
+| `parallel_classical.fit_coordinate_descent` | `Lasso`, `ElasticNet` `(devices=).fit` |
+| `parallel_classical.fit_kmeans` | `KMeans(devices=).fit` |
+| `parallel_classical.fit_svm`, `predict_svm` | `SVC`, `SVR` `(devices=)`: `fit`, `predict`, `decision_function` |
+| `parallel_classical.fit_gaussian_process`, `predict_gaussian_process` | `GaussianProcessRegressor(devices=)`: `fit`, `predict(return_std=)` |
+| `parallel_gaussian_process.fit_gaussian_process_classifier`, `predict_gaussian_process_classifier` | `GaussianProcessClassifier(devices=)`: `fit`, `predict`, `predict_proba` |
+| `parallel_classical.fit_dbscan`, `fit_hdbscan` | `DBSCAN(devices=).fit`, `HDBSCAN(devices=).fit` |
+| `parallel_classical.fit_gaussian_mixture`, `predict_gaussian_mixture` | `GaussianMixture(devices=)`: `fit`, `predict`, `predict_proba`, `score_samples` |
+| `parallel_classical.fit_cholesky`, `solve_cholesky` | `linalg.Cholesky(devices=)`: `fit`, `solve` |
+| `parallel_classical.fit_kernel_method`, `apply_kernel_method` | `KernelRidge(devices=)`: `fit`, `predict`; `Nystroem(devices=)`: `fit`, `transform` |
+| `parallel_classical.transform_rbf_sampler` | `RBFSampler(devices=, rows_per_shard=).transform` |
+| `parallel_classical.fit_arima`, `parallel_forecasting.predict_arima`, `forecast_arima` | `ARIMA(devices=, series_per_shard=)`: `fit`, `predict`, `forecast` |
+| `parallel_classical.fit_exponential_smoothing`, `parallel_forecasting.predict_exponential_smoothing`, `forecast_exponential_smoothing` | `ExponentialSmoothing(devices=, series_per_shard=)`: `fit`, `predict`, `forecast` |
+| `parallel_ensemble.fit_boosting` | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor` `(devices=).fit` |
+| `parallel_ensemble.fit_ordered_rmse`, `fit_feature_freq` | `OrderedRMSE(devices=).fit`, `ExperimentalTwoLevelFeatureFreq(devices=).fit` |
+| `parallel_ensemble.fit_forest`; class `ParallelForestPredictor` | `RandomForest*`, `ExtraTrees*` `(devices=, trees_per_shard=)`: `fit`, `predict`, `predict_proba` |
+| `parallel_ensemble.fit_isolation_forest`, `score_isolation_forest` | `IsolationForest(devices=)`: `fit`, `score_samples`, `decision_function`, `predict` |
+| `parallel_graph.fit_graph`, `transform_umap` | `AgglomerativeClustering`, `SpectralClustering`, `UMAP` `(devices=)`: `fit`, and `UMAP.transform` |
+| `parallel_preprocessing.fit_scaler`, `transform_scaler` | `StandardScaler`, `MinMaxScaler` `(devices=, columns_per_shard=)`: `fit`, `transform`, `inverse_transform` |
+| `parallel_classical.bootstrap`, `permutation_test`, `monte_carlo_integrate` | `resample.bootstrap(..., devices=None)`, `resample.permutation_test(..., devices=None)`, `resample.monte_carlo_integrate(..., devices=None)` |
+| `parallel_model_selection.cross_val_score` | `model_selection.cross_val_score(..., devices=None)` |
+| `parallel_training.ordered_sum_gradients` | `cross_vendor.ordered_fold` (T8) |
+| classes `ParallelQueries`, `ReferenceShardedNeighbors` | `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `KernelDensity` `(devices=, rows_per_shard=)`: their own `kneighbors`, `predict`, `predict_proba`, `score_samples` |
+| `DistributedIVFIndex.from_index(index, devices)` | `IVFIndex(devices=)`: `fit`, `search` |
+| class `ParallelCausalLM` | `CausalLM(..., device_map=None)`, `CausalLM.load(..., device_map=None)` |
+| class `ParallelByteLanguageModelTrainer` | `SmallByteLanguageModelTrainer(..., devices=None, schedule="replica")` (or the name question 4 keeps) |
+| `parallel_classical.device_plan_log` | stays, as the top-level `device_plan_log` beside `runtime_report`: it reports on the library, not on one estimator |
+
+After this the modules `parallel_classical`, `parallel_ensemble`, `parallel_forecasting`, `parallel_gaussian_process`,
+`parallel_graph`, `parallel_model_selection`, `parallel_preprocessing`, `parallel_training`, `parallel_neighbors`,
+`parallel_neighbors_reference`, `parallel_ivf` and `models.parallel_causal_lm` no longer exist in any package.
+
+### 2.2 The other merged groups
+
+| Group | The one name and its signature | Where its reference's users look |
+|---|---|---|
+| T1 | `causal.compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_pred=None, calibrate_p=True, clip_bounds=..., *, device=None)` and the eight others, unchanged | causalml's modules |
+| T2 | `linalg.matmul(a, b, transpose_a=False, transpose_b=False, out=None, identical=True, *, device=None)` | `numpy.linalg.matmul` |
+| T3 | `lowbit.unpack(weights, what="weights", *, device=None)` | ours |
+| T4, P5 | `linalg.expm`, `linalg.expm_multiply`; `linalg.to_bf16(x, *, device=None)`, `linalg.from_bf16(bits, *, device=None)`, `linalg.matmul_bf16(a, b, ..., *, device=None)`, `linalg.has_bf16()` | `scipy.linalg` |
+| T5, P6 | one config class and one trainer class (question 4); `Trainer.from_checkpoint(source, *, inference=False, device=None)`; `trainer.save_checkpoint(path, *, format="json")` | PyTorch's `torch.load` / `torch.save` pair |
+| T7 | `numeric_mode()`, `vendor()` | ours |
+| T8, T9 | `cross_vendor.ordered_fold(gradients, prefix=None, *, device=None)`; `cross_vendor.state_hash(state)` where `state` is a state or a trainer | ours |
+| T10, T15, P8 | `verify(lanes=None, *, units=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, expect=None, out=None, check=False, as_json=False)`; `python -m mojolearn verify [--profile graph]` | ours |
+| P9 | `verify_model(path, *, inputs=None, expect=None, sha256=None, method=None, estimator=None, numeric_mode=None, device=None)`; `python -m mojolearn verify-model` | ours |
+| T11 | `mcrisk.var_es(pnl, confidence=...)` returning both numbers | ours |
+| T17 | `block.decode_session(state)` | ours |
+| T18, P7 | `BpeTokenizer(ranks_file)`; `Sequential.load(path)` | tiktoken; PyTorch |
+| T19 | `ETS(season_length=1, model="ZZZ", damped=False, ...)` | statsforecast's `AutoETS(damped=)` |
+| T20 | `multihead_attention` | `torch.nn.MultiheadAttention` |
+| P10 | `neighbors.NearestNeighbors(n_neighbors=5, radius=1.0, ...).radius_neighbors(X)` | `sklearn.neighbors.NearestNeighbors` |
+| P11 | `layer.forward(x)`, `layer.backward(grad)`, `optimizer.step(...)`, `program.run(*inputs)`: the argument may be a host array, a session tensor or a device tensor | `torch.nn.Module.forward`, `Optimizer.step` |
+| P12 | `mojolearn <command>` and `python -m mojolearn <command>` answer the same table: `verify`, `verify-model`, `env`, `doctor`, `bug-report`, `unpack-fast`, `check-fixture`, `install-reference`, `conformance ...`, `cross-vendor coordinator`, `--cite` | `pip` / `python -m pip` |
+| T12, T13 | one module per name, the reference's (the "Stays" column of each row) | scikit-learn, statsmodels, umap-learn, GSTools, PyTorch |
+
+## 3. The work, in waves
+
+Each wave is one bundle: every agent task of the wave is merged into the integration branch together, then one
+compile and one CPU check (AGENTS.md "One merge, one gate, per wave"). No wave needs a GPU machine before the release.
+Agents edit the schema sources, the Mojo code and the generator templates; the orchestrator runs the generators
+(`tools/ops/gen_member_schema.py`, `tools/ops/gen_function_schema.py`, `tools/ops/gen_adapters.py --lang <each>`,
+`tools/ops/gen_verify_table.py`) at the merge, since agents run nothing. No agent edits a generated file.
+
+What must hold in every wave:
+- **Bits.** The same bits on every vendor and the CPU column within the version. A merged name must give the bits
+  the deleted name gave on the same inputs (same kernels: no measurement is needed, AGENTS.md "When a removal needs
+  a measurement"); where a merge picks one of two bodies (P5, P10), every column changes together and the report
+  says "bits change".
+- **Verify keeps working and can still fail.** Each wave that removes a public name moves that name's verify test
+  onto the name that stays in the same change, and shows it with `tools/ops/wheel_verify_smoke.sh`. No verify
+  coverage is dropped: a deleted twin's test is deleted only when the kept name's test runs the same body with the
+  same inputs; a parallel function's test becomes a case of the estimator's test with `devices` set.
+- **Care.** `devices`, `profile`, `format` and the other new parameters are read once per call, outside every loop.
+  Each agent's report has one row per changed function.
+- **Removed public names get the tombstone parts**, as `torch.ops.mojolearn.train` did
+  (`python_capi/mojolearn_capi/adapters/torch.py:10-12`): an entry added to `docs/TOMBSTONES.md` naming the commit
+  the code is recoverable at, and a patch under `~/mojolearn-evidence/experiments-removed/`. Nothing in
+  `docs/TOMBSTONES.md` or `docs/apple-fast/EXPERIMENTS.md` is edited or removed.
+- **No old spelling is kept as an alias.** There are no users to carry across, and an alias is the duplicate this
+  plan removes. A removed name is refused by name with the new spelling in the message only where the core already
+  has such a refusal table; no new compatibility layer is written.
+
+### Wave 1: second paths to one body (T1 to T9, T11 to T13, T16, T18 to T20)
+
+No code path changes; rows are deleted or renamed.
+- **Schema sources.** Delete `src/core/schema/functions/causal_top.json` and `linalg_matmul.json`. Delete the rows
+  `materialize` (`lowbit.json:29`), `expm` and `expm_multiply` (`pharmacometrics.json:134`, `:154`),
+  `LanguageModelTrainer.parameter_registry` (`lm_byte.json:26`), `linalg.numeric_mode`, `training.numeric_mode_used`,
+  `training.vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash` (its trainer form becomes an
+  accepted value of `state_hash`), `parallel_training.ordered_sum_gradients` (and its file), `mcrisk.value_at_risk`,
+  `mcrisk.expected_shortfall`. Delete the alias rows of `src/core/schema/lm_byte.json` and `lm_tokenizer.json`
+  (`"alias_of"`), the `BpeTokenizer.from_ranks_file` row, the `DampedETS` row (`forecast_seq.json`). Rename
+  `Session.multi_head_attention`. Reduce every two-name `"modules"` list to one name.
+- **Core.** Remove the route rows, operation codes and refusal texts that only the deleted rows reached (the
+  `fold_pair` and `ordered_sum_gradients` operations of `training/cross_vendor_fn_entry.mojo`, the two mode and
+  vendor answers of the linalg and training entries, the `DampedETS` member if `ETS(damped=True)` reaches the same
+  fit; if it does not, the first step is to make it reach it and the report says "bits change"). Each removal names
+  its proof that nothing else calls it.
+- **Generators.** Remove `also_modules` (`tools/ops/gen_member_schema.py:4247-4260`, `:8220-8236`;
+  `tools/ops/adapter_templates/python_template.py:1212-1214`, `:3400`; `plan.py:668`), `alias_of`, `public_alias` and
+  `deprecated_text` handling, and the Python package's deprecated-name hook
+  (`python_capi/mojolearn_capi/__init__.py:48-50`, `:64-78`, `:114-118`, written by the Python template).
+- **Each language package** follows from regeneration; the hand-written runtime files that name a removed function
+  are edited in the same wave (search each of `cpp/include/mojolearn/mojolearn.hpp`, `go/mojolearn/runtime*.go`,
+  `julia/Mojolearn.jl/src/runtime.jl`, `r/mojolearn/R/model.R`, `rust/mojolearn/src/runtime.rs`,
+  `matlab/mojolearn/+mojolearn/*.m` that are not generated, `lean/Mojolearn/Runtime.lean`, `src/mojo_api/member.mojo`
+  for the removed names; `tools/ops/adapter_templates/matlab_own_names.txt` and `r_attached_names.txt` lose them).
+- **Command line.** Remove `--all`, `--classic`, `--neural` (`__main__.py:27`, `:133-137`, written by the template).
+- **Verify and tests.** The verify tests of the deleted rows (`"conformance": {"verify": ...}` inside each deleted
+  row, and their entries in `src/core/verify_coverage.tsv`) go with the rows; the kept row's test already runs the
+  same operation. The conformance cases of `src/capi/tests/` that name a deleted path are re-pointed at the kept
+  path. The forms tests (`tools/ops/adapter_forms.sh`) regenerate.
+- **Docs.** `docs-site` pages and README examples that use a removed spelling; `docs-site/api_exclude.txt` loses the
+  removed names.
+
+### Wave 2: `devices` (P1 to P4)
+
+- **Schema sources.** Add `devices` (and the shard-size keywords) to the estimator rows of section 2.1 in
+  `src/core/schema/*.json` and to the three `resample` rows and `cross_val_score`. Delete
+  `src/core/schema/functions/parallel_classical.json` (keeping `device_plan_log` as a `runtime.json` row),
+  `parallel_ensemble.json`, `parallel_forecasting.json`, `parallel_gaussian_process.json`, `parallel_graph.json`,
+  `parallel_model_selection.json`, `parallel_preprocessing.json`, and the `PARALLEL` family's four class rows in
+  `src/core/schema/parallel.json`, `ParallelCausalLM` and `ParallelByteLanguageModelTrainer` with their constructor
+  rows.
+- **Core.** The per-driver sequence of `src/parallel/parallel_classical_fn_entry.mojo` and
+  `parallel_fn_entry.mojo` (the class check is no longer needed; the device list's admission, the driver's
+  numeric-mode rule, the per-driver checks, `device_plan_enter` / `device_plan_exit`, the series split and the
+  twin cache of `parallel_drive.mojo`) moves behind the member's own fit and call admission, entered only when
+  `devices` is set. The function entries, their two route files (`function_rows_p1a.mojo`, `function_rows_p1b.mojo`)
+  and the `PARALLEL` member family's wrappers (`parallel_member.mojo`,
+  `member_route_rows_parallel.mojo`) are deleted once nothing routes to them. The kernels and the drivers
+  (`parallel_drive.mojo`, `parallel_plan_run.mojo`, the shard and forecast files) stay: they are the body.
+  `fast` code stays in its marked module (`parallel_classical_fn_entry_fast.mojo` becomes the `fast` side of the new
+  seam, AGENTS.md "Separate `fast` at the first divergence").
+- **Verify.** The five multi-device tests of `src/core/schema/verify_lanes.d/multi_gpu_drivers.json` and the 39
+  functions' own verify entries become cases of the estimators' tests with `devices` set to two ranks on one GPU,
+  each required to give the one-device digest (AGENTS.md: "the verify's multi-driver check runs every multi-device
+  driver with two ranks on one GPU and requires the one-device bits"). `verify_distributed_program` and
+  `verify_partitioned_program` are not touched by this wave.
+- **Tools.** `tools/dev/multi_gpu_checks.py` and `tools/ops/cross_vendor_once.sh` call the estimators with
+  `devices`.
+- **Languages.** Regeneration removes the twelve modules from every package; the hand-written MATLAB classes
+  `matlab/mojolearn/+mojolearn/ParallelCausalLM.m` and its neighbours are deleted with their generated listing.
+- **Bits.** Unchanged by design (the same plan, partition and join order); any estimator where moving the driver
+  behind the member changes an order is reported as "bits change" and changed on every column.
+
+### Wave 3: engines, files and verify commands (P5 to P12, T10, T14 decision, T15, T17)
+
+- `linalg_fast` into `linalg`: the three `linalg` functions dispatch at compile time to the Apple `fast` kernel in
+  a `fast` Apple build (`gemm/linalg_fast_fn_entry.mojo` stays the marked `fast` module); `has_bf16` moves;
+  `src/core/schema/functions/linalg_fast.json` is deleted. An `identical` build is unchanged.
+- Trainer checkpoints: one loader and one writer (P6, P7); the constructor rows and the two extra writer methods go;
+  the reader tells the JSON form from the binary form by the file's first bytes, once per load.
+- `NearestNeighbors` takes over `RadiusNeighbors` (P10) after the two bodies are compared; the model-file reader keeps
+  reading `mojolearn-radius-1` files.
+- Layers, optimizers and programs: one `forward`, `backward`, `step`, `run` (P11). The tensor-id and device-tensor
+  paths stay as they are in the core; the adapters stop offering the second method name.
+- Verify commands (only what Andrew approves in question 6): `verify_identity` folded into `verify_lanes`; the three
+  profile commands become `profile=` of it, their report formats kept as an `expect=` comparison; the three model
+  checks become one; Python's, Rust's, Lean's and Mojo's `verify` and `verify_lanes` become one function. Files:
+  `src/core/schema/functions/verify_commands.json`, `model_verify.json`, `src/core/verify_commands_entry.mojo`,
+  `verify_documents.mojo`, `verify_profiles.mojo` (which also holds second copies of seven helpers of
+  `verify_documents.mojo`: `_bytes_text`, `_quoted`, `_text_list`, `_write_text`, `_read_text`, `_doc_text`,
+  `_answer` at `verify_profiles.mojo:51-109` and `verify_documents.mojo:120-168`; they become one), the Python
+  template's `__main__` writer, `src/mojo_api/verify_generated.mojo`.
+- Command line (P12): one subcommand table, written by the Python template, used by `__main__.py` and by
+  `mojolearn_diagnostics.py`.
+- Decode sessions (T17): the four class rows lose their public constructor.
+
+### Wave 4: one home per name (T14, section 1.4), only as Andrew decides in questions 1 and 2
+
+- Schema sources: a `"modules"` entry for each of the 107 classes and a `"module"` for each of the 80 functions
+  that have none, per the table of section 1.4.
+- Python template: the top level lists the modules, the library's own functions and the exceptions, and no longer
+  every estimator, if question 1 is answered that way.
+- Every other language: module functions are already grouped by module (Rust `pub mod`, C++ namespaces, MATLAB
+  packages, R's module lists, Go's name prefix); the moved names regenerate into their module. Estimator classes are
+  flat in those languages and are not changed by this wave.
+- Docs and README examples follow.
+
+### Public interface changes Andrew must see before they are done
+
+Every row of sections 1.1 and 1.2 removes or renames a public name. The ones that change how a user writes a call,
+in the order they would land:
+1. Wave 1: the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm*`,
+   one of each language-model class pair, `GPT2Tokenizer`, the mode and vendor twins, `fold_pair`,
+   `ordered_sum_gradients`, `trainer_state_hash`, `value_at_risk`, `expected_shortfall`, `DampedETS`,
+   `BpeTokenizer.from_ranks_file`, the second module of 26 classes and 13 functions, three `verify` switches.
+2. Wave 2: all twelve `parallel_*` modules and six classes, replaced by `devices=` (and `device_map=`).
+3. Wave 3: `linalg_fast`, the trainer's constructors and writers, `RadiusNeighbors`, `forward_tensor` /
+   `backward_tensor` / `step_device` / `run_torch`, the verify commands of question 6, the command table.
+4. Wave 4: where every estimator and general-purpose function is imported from.
+
+## 4. Counts
+
+Counted from `src/capi/mojolearn_api.json` at b51c010fa0 with `rg`. Every generated package carries one name per
+schema row, so the schema's counts are each package's counts for estimators and functions; the last column is what
+the package adds of its own.
+
+| | Now | After waves 1 to 3 | Of which |
+|---|---|---|---|
+| Function rows (every package) | 559 | 490 | wave 1: 22 fewer (T1 9, T2 1, T3 1, T4 2, T5 1, T7 3, T8 2, T9 1, T11 2); wave 2: 39 fewer (P1 35, P2 3, P3 1); wave 3: 8 fewer (P5 3, T10 1, P8 3, P9 1). 495 if question 6 is answered "leave verify as it is" |
+| Estimator rows (every package; 28 are named-constructor rows) | 443 | 423 | wave 1: 6 fewer (T5 2, T6 1, T18 1, T19 1, and no class for the mode twins); wave 2: 9 fewer (6 classes and their 3 constructor rows); wave 3: 5 fewer (P6 4, P7 1) and `RadiusNeighbors` 1 fewer: 422 |
+| Function modules | 49 | 40 | the 8 `parallel_*` function modules and `linalg_fast` |
+
+Per package, names a user can write today and after (functions + estimator rows, then the package's own):
+
+| Package | Now | After waves 1 to 3 | The package's own duplicates, now and after |
+|---|---|---|---|
+| C (`mojolearn_functions.h`, `mojolearn_estimators.h`) | 559 + 443 | 490 + 422 | none of its own |
+| Python (`python_capi/`, PyPI `mojolearn`) | 559 + 443 | 490 + 422 | 13 second function paths (T12) to 0; 26 second class modules (T13) to 0; 2 alias bindings and 1 deprecated alias to 0; `verify` beside `verify_lanes` to 1; 3 no-op switches to 0; about 650 top-level names (15 of the runtime, 410 classes, 133 functions, 88 modules, 4 exception names) to about 150 if questions 1 and 2 are answered yes |
+| C++ (`cpp/`) | 570 function definitions, 407 classes counted in the headers | 69 and 20 fewer | none of its own beyond N11 |
+| Go (`go/mojolearn`) | 559 functions with their option helpers (3,728 exported `func` in `functions_generated.go`), 443 rows (170 exported `func`, 1,681 types in `estimators_generated.go`) | 69 functions and 20 rows fewer, with their helpers | none of its own beyond N11 |
+| Julia (`julia/Mojolearn.jl`) | 559 + 443 | 490 + 422 | none of its own beyond N11 |
+| R (`r/mojolearn`) | 1,232 exports and 606 S3 methods in `NAMESPACE` | 69 functions and 20 constructors fewer | none of its own beyond N11 |
+| Rust (`rust/mojolearn`, `rust/mojolearn-sys`) | 565 `pub fn` in 50 modules of `functions.rs` | 69 fewer, 9 modules fewer | `verify` and `verify_test` beside the generated `verify_lanes` (T15) to 1 |
+| MATLAB (`matlab/mojolearn`) | 540 files at the package top, 462 in 44 sub-packages | 69 function files and 20 class files fewer, 9 sub-packages fewer | none of its own beyond N11 |
+| Lean (`lean/`) | 559 + 443 | 490 + 422 | `Mojolearn.verify` forms (T15) to 1 |
+| Mojo (`src/mojo_api/`) | 559 + 411 structs | 490 + about 392 | `verify_generated.mojo` beside the generated `verify_lanes` (T15) to 1 |
+| Adapters (AnnData 23 functions, MuData, MAX 3 functions, Torch: a refusal module) | 23 + 3 | unchanged | none (N13, N14) |
+| Command line | 2 programs, 14 `python -m mojolearn` commands, 9 `verify` selectors, 3 no-op switches, 3 `mojolearn` commands | 1 table, 2 spellings; 4 commands fewer (question 6); 0 no-op switches | P12, T16 |
+
+By class: 20 true-duplicate groups (T1 to T20), 13 parameter groups (P1 to P13), 18 necessary groups (N1 to N18),
+and one group of misplaced names (section 1.4).
+
+## 5. Questions for Andrew
+
+1. **Python: should an estimator be importable only from its module (`from mojolearn.cluster import KMeans`), and
+   no longer also as `mojolearn.KMeans`?** Recommendation: yes. scikit-learn's users import from the module, and
+   the top-level copy is a second name for each of about 300 classes. The cost: every README and docs example that
+   writes `mojolearn.KMeans` changes.
+2. **Should the 80 general-purpose top-level functions and the 107 module-less classes move to their reference's
+   module (section 1.4)?** Recommendation: yes, in the same wave as question 1, so the top level holds only the
+   library's own names and the modules.
+3. **`matmul`: top level or `linalg`?** Recommendation: `linalg.matmul` only (with `linalg.matmul_bf16`,
+   `matmul_int8`, `matmul_int15` beside it). NumPy has both `numpy.matmul` and `numpy.linalg.matmul`, so keeping
+   both would also be defensible; one is enough.
+4. **Which name stays for the language-model pair: `LanguageModelConfig` / `LanguageModelTrainer`, or
+   `ByteLanguageModelConfig` / `SmallByteLanguageModelTrainer`?** Recommendation: the short names; "byte" and
+   "small" describe a configuration, which is a parameter.
+5. **`devices=` on the estimator instead of the `parallel_*` functions (section 2.1): go?** Recommendation: yes; it
+   is the largest merge (39 functions, 6 classes, 12 modules) and the functions' own docs say each equals the
+   estimator's method. `CausalLM` would take Hugging Face's `device_map`.
+6. **Verify (public verify is yours to change, not an agent's):** may `verify_identity` be folded into
+   `verify_lanes`; `verify_graph`, `verify_distributed_program`, `verify_partitioned_program` become
+   `profile=` of it; `verify_model`, `verify_check_model` and `models.verify_catalog_entry` become one
+   `verify_model`; and the adapters' `verify()` and `verify_lanes()` become one `verify()`? Recommendation: yes to
+   all four. Every check that exists today still runs; five command names go.
+7. **`DARTRegressor` / `DARTClassifier`:** keep as classes, or make DART a parameter? Recommendation: keep for now,
+   with the reason written beside them (no class of ours takes LightGBM's parameter names for them to be a
+   parameter of); revisit if a LightGBM-style class is added.
+8. **`forward_tensor`, `backward_tensor`, `step_device`, `run_torch` (P11): one method that accepts either
+   argument?** Recommendation: yes; PyTorch's users call `forward` and `step` whatever the tensor's home.
+9. **One command table for `mojolearn` and `python -m mojolearn` (P12)?** Recommendation: yes.
+10. **`mcrisk.value_at_risk` and `expected_shortfall` beside `var_es` (T11): delete the two?** Recommendation: yes;
+    `var_es` returns both from one pass. If you would rather keep the two plain names, delete `var_es` instead: one
+    of the two forms goes.
