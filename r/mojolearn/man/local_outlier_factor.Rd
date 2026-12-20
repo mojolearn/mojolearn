@@ -2,7 +2,7 @@
 \name{local_outlier_factor}
 \alias{local_outlier_factor}
 \title{Unsupervised outlier detection by local density (LOF)}
-\description{Unsupervised outlier detection by local density (LOF). The estimator LocalOutlierFactor of the mojolearn core.}
+\description{Unsupervised outlier detection by local density (LOF). The estimator LocalOutlierFactor of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30,
     metric = "minkowski", p = 2, metric_params = NULL, contamination = "auto",
@@ -22,6 +22,12 @@ local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{kneighbors()}}{Find the `n_neighbors` nearest training rows of each row of `X` (scikit-learn's KNeighborsMixin.kneighbors on LocalOutlierFactor). Returns `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first: float32 euclidean distances and int64 row indices into the training data; with `return_distance=False` only `indices`. `X` None queries the training rows, each row left out of its own neighbors. Raises before fit and when `n_neighbors` is not between 1 and the number of training rows. Arguments: \code{n_neighbors}: Neighbors per query; None uses n_neighbors_ (default NULL). \code{return_distance}: Return the distances as well as the indices (default TRUE). Returns: \code{distances}: Distance to each neighbor, nearest first; not returned when return_distance is False. \code{indices}: Row indices of the neighbors into the training data, nearest first.}
+\item{\code{kneighbors_graph()}}{The `n_neighbors` nearest training rows of each row of `X` as a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form: `indptr`, `indices` (training-row columns, nearest first) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the training rows, each row left out of its own neighbors. Raises before fit. Arguments: \code{n_neighbors}: Neighbors per query; None uses n_neighbors_ (default NULL). \code{mode}: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (default "connectivity"). Returns: \code{indptr}: Row starts of the CSR graph (n_queries + 1 values). \code{indices}: Column (training row) indices of the stored entries, nearest first. \code{data}: 1.0 for every neighbor ('connectivity') or its distance ('distance').}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- local_outlier_factor()

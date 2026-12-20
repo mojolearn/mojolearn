@@ -34,20 +34,20 @@ comptime _L212: StaticString = "i1516015617;s11:write_dicoms29:adapters.medimage
 comptime _E213: StaticString = "i3878061636;s10:write_maski-1;i0;i21;i1;s0:i18;i3;i19;i3;i21;i0;i12;s11:destinationi0;i0;i0;i2;i0;i4;d0;s0:i172;t456;i166;i64;i100;i1;i101;i1;i153;i2;.i12;s5:dtypei0;i0;i0;i2;i0;i4;d0;s0:i172;t2249;i113;i19;i166;i64;.i12;s18:series_descriptioni0;i0;i0;i2;i0;i4;d0;s0:i172;t2900;i113;i20;i166;i64;.."
 comptime _L213: StaticString = "i1516015617;s10:write_masks28:adapters.medimage.write_masks31:mojolearn.medimage.functions.v1i6;i0;i6;i21;i0;i8;s1:wi9;i12;i10;s6:labelsi31;i-1;i13;i0;i1;s4:datai9;i9;i11;t2941;i19;i0;i23;i1;.i10;s4:likei16;i-1;i1;i5;i1;s4:datai6;i0;i11;t3011;i12;t3011;.i11;s7:writteni2;i5;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s11:destinationi1;i13;.i21;s5:dtypei3;i17;.i21;s18:series_descriptioni4;i18;.i24;i1;i38;i1;."
 # adapters.single_cell.single_cell_plan
-comptime _E509: StaticString = "i3878061636;s16:single_cell_plani-1;i0;i5;i1;s0:i18;i3;i19;i3;i12;s8:functioni0;i0;i0;i2;i0;i4;d0;s0:i172;t2620;i166;i64;i100;i1;i101;i1;.i12;s9:argumentsi0;i0;i0;i2;i0;i4;d0;s0:i172;t3231;i163;i1;i166;i64;i100;i1;i101;i1;.i12;s8:contentsi0;i0;i0;i2;i0;i4;d0;s0:i172;t3231;i163;i1;i166;i64;i100;i1;i101;i1;.i12;s9:containeri0;i0;i0;i2;i0;i4;d0;s0:i172;t2620;i166;i64;i100;i1;.."
-comptime _L509: StaticString = "i1516015617;s16:single_cell_plans37:adapters.single_cell.single_cell_plans29:mojolearn.single_cell.plan.v1i0;i0;i5;i5;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s8:functioni1;i1;.i21;s9:argumentsi2;i2;.i21;s8:contentsi3;i3;.i21;s9:containeri4;i4;.."
+comptime _E511: StaticString = "i3878061636;s16:single_cell_plani-1;i0;i5;i1;s0:i18;i3;i19;i3;i12;s8:functioni0;i0;i0;i2;i0;i4;d0;s0:i172;t2620;i166;i64;i100;i1;i101;i1;.i12;s9:argumentsi0;i0;i0;i2;i0;i4;d0;s0:i172;t3231;i163;i1;i166;i64;i100;i1;i101;i1;.i12;s8:contentsi0;i0;i0;i2;i0;i4;d0;s0:i172;t3231;i163;i1;i166;i64;i100;i1;i101;i1;.i12;s9:containeri0;i0;i0;i2;i0;i4;d0;s0:i172;t2620;i166;i64;i100;i1;.."
+comptime _L511: StaticString = "i1516015617;s16:single_cell_plans37:adapters.single_cell.single_cell_plans29:mojolearn.single_cell.plan.v1i0;i0;i5;i5;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s8:functioni1;i1;.i21;s9:argumentsi2;i2;.i21;s8:contentsi3;i3;.i21;s9:containeri4;i4;.."
 # adapters.single_cell.name_positions
-comptime _E510: StaticString = "i3878061636;s14:name_positionsi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i172;t3444;i166;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3549;i113;i4;i166;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i172;t3641;i113;i6;i166;i64;.."
-comptime _L510: StaticString = "i1516015617;s14:name_positionss35:adapters.single_cell.name_positionss34:mojolearn.single_cell.functions.v1i0;i0;i5;i27;i0;i10;s4:maski16;i-1;i13;i3;i1;s4:datai5;i1;i9;i16;i11;t3682;i19;i7;i23;i8;.i11;s9:positionsi2;i3;i13;i-1;i22;i1;i38;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
+comptime _E512: StaticString = "i3878061636;s14:name_positionsi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i172;t3444;i166;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3549;i113;i4;i166;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i172;t3641;i113;i6;i166;i64;.."
+comptime _L512: StaticString = "i1516015617;s14:name_positionss35:adapters.single_cell.name_positionss34:mojolearn.single_cell.functions.v1i0;i0;i5;i27;i0;i10;s4:maski16;i-1;i13;i3;i1;s4:datai5;i1;i9;i16;i11;t3682;i19;i7;i23;i8;.i11;s9:positionsi2;i3;i13;i-1;i22;i1;i38;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
 # adapters.single_cell.category_codes
-comptime _E511: StaticString = "i3878061636;s14:category_codesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i172;t3444;i166;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3549;i113;i4;i166;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i172;t3641;i113;i6;i166;i64;.."
-comptime _L511: StaticString = "i1516015617;s14:category_codess35:adapters.single_cell.category_codess34:mojolearn.single_cell.functions.v1i3;i0;i5;i27;i0;i11;s5:codesi2;i3;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
+comptime _E513: StaticString = "i3878061636;s14:category_codesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:indexi0;i0;i0;i2;i0;i4;d0;s0:i172;t3444;i166;i2;i100;i1;i101;i1;.i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3549;i113;i4;i166;i2;.i12;s12:missing_texti0;i0;i0;i2;i0;i4;d0;s0:i172;t3641;i113;i6;i166;i64;.."
+comptime _L513: StaticString = "i1516015617;s14:category_codess35:adapters.single_cell.category_codess34:mojolearn.single_cell.functions.v1i3;i0;i5;i27;i0;i11;s5:codesi2;i3;i13;i-1;i22;i1;.i14;i3;i15;i3;i21;s5:indexi0;i0;i3;i1;.i21;s5:namesi1;i2;i3;i3;.i21;s12:missing_texti2;i5;.i24;i1;."
 # adapters.single_cell.intersect_names
-comptime _E512: StaticString = "i3878061636;s15:intersect_namesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3444;i166;i2;i100;i1;i101;i1;.."
-comptime _L512: StaticString = "i1516015617;s15:intersect_namess36:adapters.single_cell.intersect_namess34:mojolearn.single_cell.functions.v1i1;i0;i5;i27;i0;i10;s6:countsi8;i-1;i13;i3;i1;s4:datai9;i16;i11;t3774;i19;i7;i23;i8;.i11;s4:keepi2;i4;i13;i-1;i22;i1;i50;i2;.i11;s6:startsi2;i3;i13;i-1;i22;i1;.i11;s6:subseti2;i4;i13;i-1;i22;i1;i50;i2;.i12;i1;i14;i3;i15;i3;i21;s5:namesi0;i0;i3;i1;.i24;i1;."
+comptime _E514: StaticString = "i3878061636;s15:intersect_namesi-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:namesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3444;i166;i2;i100;i1;i101;i1;.."
+comptime _L514: StaticString = "i1516015617;s15:intersect_namess36:adapters.single_cell.intersect_namess34:mojolearn.single_cell.functions.v1i1;i0;i5;i27;i0;i10;s6:countsi8;i-1;i13;i3;i1;s4:datai9;i16;i11;t3774;i19;i7;i23;i8;.i11;s4:keepi2;i4;i13;i-1;i22;i1;i50;i2;.i11;s6:startsi2;i3;i13;i-1;i22;i1;.i11;s6:subseti2;i4;i13;i-1;i22;i1;i50;i2;.i12;i1;i14;i3;i15;i3;i21;s5:namesi0;i0;i3;i1;.i24;i1;."
 # adapters.single_cell.long_frame
-comptime _E513: StaticString = "i3878061636;s10:long_framei-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;."
-comptime _L513: StaticString = "i1516015617;s10:long_frames31:adapters.single_cell.long_frames34:mojolearn.single_cell.functions.v1i2;i0;i5;i27;i0;i10;s6:valuesi3;i-1;i13;i3;i1;s4:datai9;i16;i11;t3853;i19;i7;i23;i8;.i10;s4:binsi3;i-1;i13;i4;i1;s4:datai9;i26;i11;t3931;i19;i17;i23;i18;.i11;s4:binsi2;i-1;i13;i-1;i22;i1;.i11;s4:rowsi2;i3;i13;i-1;i22;i1;i38;i1;.i11;s6:valuesi2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E515: StaticString = "i3878061636;s10:long_framei-1;i0;i27;i1;s0:i18;i3;i19;i3;i21;i0;."
+comptime _L515: StaticString = "i1516015617;s10:long_frames31:adapters.single_cell.long_frames34:mojolearn.single_cell.functions.v1i2;i0;i5;i27;i0;i10;s6:valuesi3;i-1;i13;i3;i1;s4:datai9;i16;i11;t3853;i19;i7;i23;i8;.i10;s4:binsi3;i-1;i13;i4;i1;s4:datai9;i26;i11;t3931;i19;i17;i23;i18;.i11;s4:binsi2;i-1;i13;i-1;i22;i1;.i11;s4:rowsi2;i3;i13;i-1;i22;i1;i38;i1;.i11;s6:valuesi2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
@@ -85,14 +85,6 @@ def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E213, _P0)
         return packed_text(_L213, _P0)
-    if index == 509:
-        if params:
-            return packed_text(_E509, _P0)
-        return packed_text(_L509, _P0)
-    if index == 510:
-        if params:
-            return packed_text(_E510, _P0)
-        return packed_text(_L510, _P0)
     if index == 511:
         if params:
             return packed_text(_E511, _P0)
@@ -105,4 +97,12 @@ def function_schema_rows_formats(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E513, _P0)
         return packed_text(_L513, _P0)
+    if index == 514:
+        if params:
+            return packed_text(_E514, _P0)
+        return packed_text(_L514, _P0)
+    if index == 515:
+        if params:
+            return packed_text(_E515, _P0)
+        return packed_text(_L515, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the formats rows (an internal error: the tables of this build disagree; please report it)")

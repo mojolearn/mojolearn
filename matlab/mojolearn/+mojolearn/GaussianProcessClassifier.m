@@ -7,7 +7,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     kernel: A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0) (estimator|None, default null).
-%     optimizer: Only None (or 'none') is accepted (None, default null).
+%     optimizer: Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree (None, default null).
 %     n_restarts_optimizer: Only 0 is accepted (int, default 0).
 %     max_iter_predict: Maximum number of Newton iterations per binary fit (int, default 100).
 %     warm_start: Only False is accepted (bool, default false).

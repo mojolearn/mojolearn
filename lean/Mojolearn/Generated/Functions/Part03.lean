@@ -333,10 +333,10 @@ def model (path : Arg) (inputs : Arg := .unset) (expect : Arg := .unset) (numeri
 
 end Mojolearn.Verification
 
-namespace Mojolearn.Neuralops
+namespace Mojolearn.Neighbors
 
-/-- Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `weight` (F32), `bias` (F32, optional), `edgeWeight` (F32, optional). Python's `neuralops.gcn_conv`; returns its output. -/
-def gcnConv (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (bias : Option NDArray := Option.none) (edgeWeight : Option NDArray := Option.none) (improved : Arg := .unset) (addSelfLoops : Arg := .unset) (normalize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 319 "neuralops.gcn_conv" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight))]) "bias" bias) "edge_weight" edgeWeight) (Runtime.given #[("improved", improved), ("add_self_loops", addSelfLoops), ("normalize", normalize), ("device", device)] kwargs)
+/-- The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives. Arrays: `X` (F32). Python's `neighbors.kneighbors_graph`; returns its output. -/
+def kneighborsGraph (X : NDArray) (nNeighbors : Arg) (mode : Arg := .unset) (metric : Arg := .unset) (p : Arg := .unset) (metricParams : Arg := .unset) (includeSelf : Arg := .unset) (nJobs : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 319 "neighbors.kneighbors_graph" (#[("X", (Option.some X))]) (Runtime.given #[("n_neighbors", nNeighbors), ("mode", mode), ("metric", metric), ("p", p), ("metric_params", metricParams), ("include_self", includeSelf), ("n_jobs", nJobs), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-end Mojolearn.Neuralops
+end Mojolearn.Neighbors

@@ -8475,13 +8475,16 @@ def _outputs_unit(call: _CallPtr, kind: Int, classes: Int) raises:
     classifier, float64 for BaggingRegressor), predict_proba `classes`
     float64 columns (classifiers)."""
     var classifier = _classifier_kind(kind)
+    # (a kind code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py reads
+    # every name there as a flag)
+    var one_vs_rest = kind == META_OVR
     if call[].flags == MEMBER_OP_PREDICT:
         call[].out_cols = 1
         call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F64
     elif call[].flags == MEMBER_OP_PREDICT_PROBA and classifier:
         call[].out_cols = classes
         call[].out_dtype = MEMBER_F64
-    elif call[].flags == MEMBER_OP_DECISION and kind == META_OVR:
+    elif call[].flags == MEMBER_OP_DECISION and one_vs_rest:
         # w520-s2: OneVsRestClassifier.decision_function, one column for two classes (the one unit's), else one per
         # class, float64 (`_predict_ovr`)
         call[].out_cols = 1 if classes == 2 else classes
