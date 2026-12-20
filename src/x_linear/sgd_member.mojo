@@ -470,6 +470,13 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         has_sw = 1
     var p = slot[].params.copy()
     var problems = k if k > 2 else 1
+    if partial and _classifier(kind) and ((call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0
+            or ((call[].flags & MEMBER_CW_GIVEN) == 0 and p[18] == 1.0)):
+        # scikit-learn's partial_fit refusal (a batch's class counts are not the data's), before the state is touched
+        raise Error("ValueError: class_weight 'balanced' is not supported for partial_fit. In order to use "
+            + "'balanced' weights, use compute_class_weight('balanced', classes=classes, y=y). In place of y you "
+            + "can use a large enough sample of the full training set target to properly estimate the class "
+            + "frequency distributions. Pass the resulting weights as the class_weight parameter.")
     # THE WARM START (x_linear/sgd.mojo, lane w520-s1): its words, first t and epoch base, read before the state
     # forgets its fit; a full fit restarts t at 1 (scikit-learn's `_fit`: "Clear iteration count")
     var start = List[Float32]()
