@@ -353,7 +353,8 @@
 
     {"lane": "identity.x-sgd-ocsvm", "old_case": "linear.py:x-sgd-ocsvm", "profile": "identity",
      "note": "SGDOneClassSVM(nu=0.2, max_iter=5, tol=None, random_state=5); coef_ and offset_ digested.",
-     "estimator": "SGDOneClassSVM", "construct": {"nu": 0.2, "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "SGDOneClassSVM", "construct": {"nu": 0.2, "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-sgd-ocsvm-score-samples", "old_case": "tools/identity_lanes/m_predict.py:x-sgd-ocsvm-score-samples", "note": "SGDOneClassSVM(nu=0.2, max_iter=5, tol=None, random_state=5) (base x-sgd-ocsvm) score_samples(X).", "call": {"input":"x","method":"score_samples"}}]},
 
     {"lane": "identity.x-ridge-clf", "old_case": "linear.py:x-ridge-clf", "profile": "identity",
      "note": "RidgeClassifier(alpha=3.0); coef_ and intercept_ digested.",
