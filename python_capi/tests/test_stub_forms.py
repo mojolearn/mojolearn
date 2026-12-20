@@ -2844,9 +2844,27 @@ def test_a_property_setter_is_not_shadowed_by_its_attribute(cls, name):
 
 #: (old test_parallel_docstrings.py) text that belongs in an engineering comment, never in a user docstring
 _NOT_USER_VOICE = re.compile(r"lane/|\b20\d\d-\d\d-\d\d\b|\.mojo\b|\.py:\d|\bTODO\b|NOT YET|\bIDENTICAL\b")
-_PARALLEL_MODULES = ("parallel_classical", "parallel_ensemble", "parallel_graph", "parallel_neighbors",
-                     "parallel_neighbors_reference", "parallel_preprocessing", "parallel_forecasting",
-                     "parallel_gaussian_process", "parallel_ivf")
+_PARALLEL_MODULES = ("parallel_ensemble", "parallel_neighbors", "parallel_neighbors_reference", "parallel_ivf")
+#: lane w520-d2 (docs/plans/NO_DUPLICATES_2026-12-20.md P1 to P3): the function modules whose functions became the
+#: estimators' `devices` (and resample's and cross_val_score's); no alias of them is kept
+_GONE_MODULES = ("parallel_classical", "parallel_graph", "parallel_preprocessing", "parallel_forecasting",
+                 "parallel_gaussian_process", "parallel_model_selection")
+
+
+@pytest.mark.parametrize("name", _GONE_MODULES)
+def test_a_deleted_parallel_function_module_is_gone(name):
+    assert not hasattr(ml, name) and name not in ml.__all__, name
+
+
+@pytest.mark.parametrize("cls, width", [("SVC", None), ("LogisticRegression", None), ("KMeans", None),
+                                        ("RandomForestClassifier", "trees_per_shard"),
+                                        ("StandardScaler", "columns_per_shard"), ("RBFSampler", "rows_per_shard"),
+                                        ("ARIMA", "series_per_shard")])
+def test_devices_is_a_parameter_of_the_estimator(cls, width):
+    params = inspect.signature(getattr(ml, cls)).parameters
+    assert "devices" in params and params["devices"].default is None, cls
+    if width:
+        assert width in params and params[width].default is None, (cls, width)
 
 
 def test_the_user_voice_pattern_catches_what_it_exists_for():
