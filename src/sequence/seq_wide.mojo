@@ -357,7 +357,7 @@ def _k[A: DType](w: UInt64, f: Float32) -> Scalar[A]:
     bitcast of a constant: free), `f` in a half model's float32 opmath."""
     comptime if A == W64:
         return rebind[Scalar[A]](w)
-    elif A == DType.float64:
+    elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](bitcast[DType.float64](w))
     else:
         return rebind[Scalar[A]](f)
@@ -629,10 +629,10 @@ def _erfc[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if A == W64:
-        return rebind[Scalar[A]](sf64_erfc(rebind[UInt64](x)))
-    else:
+    comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](erfc64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](sf64_erfc(rebind[UInt64](x)))  # W64 (the Apple column)
 
 
 @always_inline
@@ -641,10 +641,10 @@ def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if A == W64:
-        return rebind[Scalar[A]](sf64_expm1(rebind[UInt64](x)))
-    else:
+    comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](expm1_64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](sf64_expm1(rebind[UInt64](x)))  # W64 (the Apple column)
 
 
 # ---------------------------------------------------------------- loads and stores
@@ -947,10 +947,10 @@ comptime _W_GELU_C3 = bitcast[DType.uint64](Float64(_GELU_C3))
 @always_inline
 def _k64[A: DType](w: UInt64) -> Scalar[A]:
     """A binary64 constant word in a float64 model's compute type (float64 or W64 only: a bitcast of a constant)."""
-    comptime if A == W64:
-        return rebind[Scalar[A]](w)
-    else:
+    comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](bitcast[DType.float64](w))
+    else:
+        return rebind[Scalar[A]](w)  # W64 (the Apple column)
 
 
 def _act2_w[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
