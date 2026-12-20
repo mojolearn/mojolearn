@@ -826,6 +826,19 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 - Order: all code in, one compile, (measure, fix, measure again only when Andrew asked for it), freeze, the one
   cross-vendor verification, publish. Measuring the published wheel happens when Andrew asks.
 
+### One verification per vendor, however many devices it supports (Andrew, 2026-12-20)
+
+Andrew's words: "WE ONLY VERIFY NVIDIA ONCE NO MATTER HOW MANY DEVICES WE SUPPORT and same for AMD." "we only verify
+nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those vendors".
+
+- A release verifies NVIDIA once and AMD once: one machine, one GPU, one run of the lanes per vendor. Supporting more
+  GPU models or architectures of a vendor (more `sm_*` or `gfx*` targets, PTX, a new card) adds no verification run,
+  no box and no column. Where another rule in this file says "every device", it means one device per vendor.
+- No plan, tool, gate or brief adds a per-architecture or per-model verify, identity record or release check for a
+  vendor that already has its one. A tool that would is fixed.
+- A difference between two devices of one vendor, when one is found, is a bug to fix in code ("Identity and bits");
+  it does not create a second verification.
+
 ### Verify once, before the release, at the very end (Andrew, 2026-11-05)
 
 - Verification happens once, before the release: every lane of every changed family is recorded on every device
