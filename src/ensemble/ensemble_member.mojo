@@ -381,6 +381,7 @@ from core.member_abi import (
 from ensemble.meta_pipeline_run import (
     PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
     pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
+    meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
@@ -397,6 +398,9 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA
 #: python_property_setter "estimators_"; core/member_host_door.mojo `member_host_admit_call` hands it under
 #: MEMBER_FAMILY_QUERY with the estimator list in call.values). No other META query uses this number.
 comptime META_QUERY_SET_ESTIMATORS = 40
+#: lane w520-s5: the PREDICT_PROBA query of the search kinds' predict_log_proba (schema "query": 1; `_forward_best`),
+#: the same number as the Pipeline kind's PIPE_QUERY_LOG_PROBA (each kind reads only its own)
+comptime SEARCH_QUERY_LOG_PROBA = 1
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -5862,7 +5866,8 @@ def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
 
 
 def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
-    """THE SEARCH KIND's predict / predict_proba / decision_function / score:
+    """THE SEARCH KIND's predict / predict_proba / decision_function / score (and, lane w520-s5, predict_log_proba,
+    score_samples, inverse_transform: scikit-learn's delegations to best_estimator_):
     the refitted best's own call (the door's `best_estimator_` delegation),
     on the caller's views."""
     if len(slot[].states) != 1 or slot[].states[0] == 0:
@@ -5878,11 +5883,18 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.dst = call[].dst
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
-    inner.flags = call[].flags
+    # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
+    # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
+    # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column)
+    var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                     and call[].block == SEARCH_QUERY_LOG_PROBA)
+    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
     member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    if log_proba:
+        meta_log_in_place(call[].dst)
 
 
 def _search_scored(slot: _SlotPtr) -> Bool:
@@ -9866,6 +9878,11 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             _score_search(slot, call)  # lane parity-large-c (G17): the refit scorer over best_estimator_
         else:
             _forward_best(slot, call, operation)
+    elif (operation == MEMBER_OP_SCORE_SAMPLES or operation == MEMBER_OP_INVERSE_TRANSFORM) and _search_kind(slot[].kind):
+        # lane w520-s5: scikit-learn's search delegations to best_estimator_ (`_forward_best`; the best refuses an
+        # operation its class does not have, in its own words)
+        _fitted(slot)
+        _forward_best(slot, call, operation)
     elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM) and _rfe_kind(slot[].kind):
         _call_rfe(slot, call, operation)
     elif operation == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
