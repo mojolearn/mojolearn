@@ -879,9 +879,10 @@ def check_riders(lanes):
             raise TableError("%s names a lane of the other kind" % where)
         mine, theirs = lane.get("src") or {}, owner.get("src") or {}
         if lane["kind"] == 0:
-            for word in ("calls", "fit_output", "resident", "expect_refusal", "same_as", "roundtrip", "params",
-                         "cpu_rerun"):
-                if mine.get(word) or (word in ("calls", "fit_output", "resident", "expect_refusal") and
+            # (a round trip is the owner's and the rider's alike: compared below; a get_params read joins the
+            # owner's digest, so a lane with one has no riders: a ridden call would not carry it)
+            for word in ("calls", "fit_output", "resident", "expect_refusal", "same_as", "params", "cpu_rerun"):
+                if mine.get(word) or (word in ("calls", "fit_output", "resident", "expect_refusal", "params") and
                                       theirs.get(word)):
                     raise TableError("%s: a rider or its owner carries %r (a rider digests one call on the owner's "
                                      "plain fit)" % (where, word))
