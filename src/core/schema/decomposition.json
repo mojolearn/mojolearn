@@ -62,10 +62,11 @@
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
+          "refuse_when": [{"if": {"param": "@self", "in": ["LU", "none"]}, "text": "NotImplementedError: mojolearn: power_iteration_normalizer={repr} is refused: every power iteration of the randomized solver re-orthonormalizes by QR here; pass 'auto' or 'QR'"}],
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
           "stage": "fit_data", "value": "str",
-          "doc": "Normalizer between power iterations for 'randomized'."
+          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused."
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
@@ -190,10 +191,11 @@
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
+          "refuse_when": [{"if": {"param": "@self", "in": ["LU", "none"]}, "text": "NotImplementedError: mojolearn: power_iteration_normalizer={repr} is refused: every power iteration of the randomized solver re-orthonormalizes by QR here; pass 'auto' or 'QR'"}],
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
           "stage": "fit_data", "value": "str",
-          "doc": "Normalizer between power iterations for 'randomized'."
+          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused."
         },
         {
           "name": "n_iter", "type": "union", "default": 5,
