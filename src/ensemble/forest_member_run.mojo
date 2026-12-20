@@ -153,6 +153,7 @@ host workers. Serial by nature: the
 store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
+from std.math import log
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
@@ -342,6 +343,21 @@ comptime FM_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 23
 #: one-output fit (the schema's "scalar_when_one": scikit-learn's int); 1 x n_outputs, each output's count, for a
 #: multi-output fit (scikit-learn's list). By name only, never in the index walk (it is derived: no digest moves).
 comptime FM_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 24
+#: THE SCIKIT-LEARN QUERIES (lane w520-s4; core/schema/tree.json, forest.json, extra_trees.json, trees_extra.json):
+#: `decision_path` (MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY, `call.block` FM_QUERY_DECISION_PATH): the nodes each row
+#: of X passes through in every tree, scikit-learn's CSR indicator, into the slot's path words, exported right after the
+#: call as the RESULT's blocks FM_BLOCK_PATH_INDPTR (int64 rows + 1 row starts), FM_BLOCK_PATH_INDICES (int64 node
+#: columns, root first within each tree, a tree's columns from its `_offsets` start) and FM_BLOCK_PATH_NODES (int64
+#: trees + 1: the forests' n_nodes_ptr, the `_offsets` widened), by name only; `predict_log_proba` (MEMBER_OP_PREDICT_PROBA
+#: with the query flag, `call.block` FM_QUERY_LOG_PROBA): predict_proba's own route, then the logarithm in place;
+#: `n_outputs_` (FM_BLOCK_N_OUTPUTS, float64 1 x 1, by name only). FAMILY + 25 and + 28 are FM_BLOCK_TREE_IMPORTANCES
+#: and FM_BLOCK_NODE_COUNTS (ensemble/forest_member_flags.mojo).
+comptime FM_QUERY_DECISION_PATH = MEMBER_BLOCK_FAMILY + 26
+comptime FM_QUERY_LOG_PROBA = MEMBER_BLOCK_FAMILY + 27
+comptime FM_BLOCK_PATH_INDPTR = MEMBER_BLOCK_FAMILY + 29
+comptime FM_BLOCK_PATH_INDICES = MEMBER_BLOCK_FAMILY + 30
+comptime FM_BLOCK_PATH_NODES = MEMBER_BLOCK_FAMILY + 31
+comptime FM_BLOCK_N_OUTPUTS = MEMBER_BLOCK_FAMILY + 32
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -418,6 +434,13 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: FM_BLOCK_RTE_EMBEDDING: the last fit_transform's embedding when its caller gave no dst (a RESULT), float64
     #: rte_rows x width; empty otherwise (audit of lane M-TREES)
     var rte_embedding: List[Float64]
+    #: THE DECISION PATH (lane w520-s4, FM_QUERY_DECISION_PATH): the last decision_path's CSR words (row starts,
+    #: node columns) and the trees' node starts, exported by name right after the call; empty otherwise
+    var path_indptr: List[Int64]
+    var path_indices: List[Int64]
+    var path_nodes: List[Int64]
+    #: FM_BLOCK_N_OUTPUTS's word, built at the ask
+    var n_outputs_word: List[Float64]
     #: (lane lack-a2) FM_BLOCK_RTE_FOREST: forest_'s spec words (an ExtraTreesRegressor of the saved form), per ask
     var rte_forest: List[Float64]
     #: (lane parity-classic2) FM_BLOCK_MODEL_SHA: the model digest's 64 hex digits and a NUL, per ask
@@ -496,6 +519,10 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.tree_base = List[Int32]()
         self.rte_width = List[Float64]()
         self.rte_embedding = List[Float64]()
+        self.path_indptr = List[Int64]()
+        self.path_indices = List[Int64]()
+        self.path_nodes = List[Int64]()
+        self.n_outputs_word = List[Float64]()
         self.rte_rows = 0
         self.rte_forest = List[Float64]()
         self.model_sha = List[UInt64]()
@@ -532,6 +559,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # layout (tools/ops/check_hand_numbers.py --record-slots).
 # V14 / 14: the slot lost `lent` / `lent_addrs` / `lent_counts` (the borrowed-block import no caller used); the four
 # names and the version argument moved together; the slot layout is re-recorded with --record-slots.
+# V15 / 15 (lane w520-s4, 2026-12-20): the slot gained `path_indptr` / `path_indices` / `path_nodes` (decision_path) and
+# `n_outputs_word`; the four names and the version argument moved together (RUN OWED: --record-slots).
 
 
 struct _ForestStore[name: StaticString]:
@@ -544,7 +573,7 @@ struct _ForestStore[name: StaticString]:
     through a generic from outside it, with no precedent in the tree). Each forward is inlined: the call costs what
     `MemberStore`'s own does."""
 
-    comptime S = MemberStore[ForestMemberSlot, Self.name, 14, "forest", _CHUNK, _INDEX_SPAN]
+    comptime S = MemberStore[ForestMemberSlot, Self.name, 15, "forest", _CHUNK, _INDEX_SPAN]
 
     @staticmethod
     @always_inline
@@ -2217,6 +2246,26 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             call[].dst = MemberMatrix(Int(slot[].mo.count_words.unsafe_ptr()), 1, slot[].mo.n_outputs, MEMBER_I64)
         else:
             call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].classes)), 1, 1, MEMBER_I64)
+    elif (block == FM_BLOCK_PATH_INDPTR or block == FM_BLOCK_PATH_INDICES or block == FM_BLOCK_PATH_NODES) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # THE DECISION PATH (lane w520-s4): the last decision_path's CSR words, by name only (the RESULT's blocks)
+        if len(slot[].path_indptr) == 0:
+            raise Error("RuntimeError: mojolearn: " + estimator + " has no decision_path answer to export")
+        if block == FM_BLOCK_PATH_INDPTR:
+            call[].dst = MemberMatrix(Int(slot[].path_indptr.unsafe_ptr()), 1, len(slot[].path_indptr), MEMBER_I64)
+        elif block == FM_BLOCK_PATH_NODES:
+            call[].dst = MemberMatrix(Int(slot[].path_nodes.unsafe_ptr()), 1, len(slot[].path_nodes), MEMBER_I64)
+        else:
+            var nnz = Int(slot[].path_indptr[len(slot[].path_indptr) - 1])
+            call[].dst = MemberMatrix(Int(slot[].path_indices.unsafe_ptr()), 1 if nnz > 0 else 0, nnz, MEMBER_I64)
+    elif block == FM_BLOCK_N_OUTPUTS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `n_outputs_` (lane w520-s4), by name only: a classifier's label outputs (1 for a 1-D y), a regressor's
+        # targets (its leaf width), as scikit-learn's
+        var n = slot[].outputs
+        if slot[].classifier:
+            n = slot[].mo.n_outputs if slot[].mo.multi() else 1
+        slot[].n_outputs_word = [Float64(n)]
+        call[].dst = MemberMatrix(Int(slot[].n_outputs_word.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block
@@ -2672,6 +2721,137 @@ def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutU
     _ = len(ids)  # written through its address by the glue above
 
 
+def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
+                                   estimator: String) raises:
+    """FM_QUERY_DECISION_PATH (lane w520-s4): scikit-learn's decision_path, the nodes each row of X passes through in
+    every tree. Each row's leaf comes from the traversal `apply` runs (XT_FOREST_AUXILIARY over the state's arrays,
+    the x_trees glue entry the route names third, `rf_input` the family's input convention as `_auxiliary`'s), so a
+    path ends where apply says; the path is the leaf's ancestors, read from a parent table built once per call from
+    `_left_child` (a node's children are `left` and `left + 1`). The CSR words, root first within each tree and a
+    tree's node columns from its `_offsets` start, go into the slot (`path_*`, the RESULT's blocks). The parent table
+    is a driver pass over the model's nodes; the counts and the columns are two passes over the rows split over the
+    host workers; the row starts' running sum is serial by nature (one add per row)."""
+    _require_fitted(slot, estimator)
+    if not call[].route.has_third:
+        raise Error("NotImplementedError: mojolearn: this " + estimator + " member's route names no x_trees glue "
+            + "entry (decision_path runs on the C library's route)")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member's decision_path reads the whole X (no row or column index)")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = call[].x.rows
+    var features = slot[].features
+    if call[].x.cols != features:
+        raise Error("X has " + String(call[].x.cols) + " features, fit saw " + String(features))
+    var trees = slot[].trees
+    var outputs = slot[].outputs
+    if features < 1 or trees < 1 or outputs < 1:
+        raise Error("decision_path requires positive dimensions")
+    var model = _model_addresses(slot)
+    var starts = _I32P(unsafe_from_address=model[0])
+    var left = _I32P(unsafe_from_address=model[3])
+    var nodes = _model_count(slot, 3)
+    var parent = List[Int32](length=max(nodes, 1), fill=Int32(-1))
+    for t in range(trees):  # driver-loop: over the model's trees
+        var lo = Int(starts[t])
+        var hi = Int(starts[t + 1])
+        if lo < 0 or hi < lo or hi > nodes:
+            raise Error("ValueError: mojolearn: a tree's offsets exceed its node storage")
+        for i in range(hi - lo):  # driver-loop: over one tree's nodes
+            var child = Int(left[lo + i])
+            if child >= 0:
+                if lo + child + 1 >= hi:
+                    raise Error("ValueError: mojolearn: a tree's left_child " + String(child) + " points past its nodes")
+                parent[lo + child] = Int32(i)
+                parent[lo + child + 1] = Int32(i)
+    slot[].path_nodes = List[Int64](length=trees + 1, fill=0)
+    for t in range(trees + 1):  # driver-loop: over the model's trees
+        slot[].path_nodes[t] = Int64(starts[t])
+    slot[].path_indptr = List[Int64](length=rows + 1, fill=0)
+    slot[].path_indices = List[Int64](length=1, fill=0)
+    if rows == 0:
+        return
+    var leaves = List[Int32](length=rows * trees, fill=Int32(0))
+    var wrote = xt_forest_auxiliary(call[].route.third, model[0], model[1], model[2], model[3], model[4],
+                                    call[].x.data, Int(leaves.unsafe_ptr()), 0, 0, rows, features, trees, outputs,
+                                    rf_input)
+    if wrote != rows:
+        raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
+    var tasks = host_predict_task_count_work(rows, rows * trees)
+    var chunk = host_predict_chunk(rows, tasks)
+    var lp = Int(leaves.unsafe_ptr())
+    var pp = Int(parent.unsafe_ptr())
+    var op = model[0]
+    var ip = Int(slot[].path_indptr.unsafe_ptr())
+
+    def count(unit: Int) {imm lp, imm pp, imm op, imm ip, imm chunk, imm rows, imm trees}:
+        var leaf_of = _I32P(unsafe_from_address=lp)
+        var up = _I32P(unsafe_from_address=pp)
+        var first = _I32P(unsafe_from_address=op)
+        var counts = _I64P(unsafe_from_address=ip)
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            var n = 0
+            for t in range(trees):  # small-loop(the trees of one row)
+                var lo = Int(first[t])
+                var node = Int(leaf_of[r * trees + t])
+                while node >= 0:  # small-loop(one path, leaf to root)
+                    n += 1
+                    node = Int(up[lo + node])
+            counts[r + 1] = Int64(n)
+
+    host_parallelize(count, tasks)
+    for r in range(rows):  # native data loop (the running sum of the row counts: serial by nature)
+        slot[].path_indptr[r + 1] += slot[].path_indptr[r]
+    var nnz = Int(slot[].path_indptr[rows])
+    slot[].path_indices = List[Int64](length=max(nnz, 1), fill=0)
+    var xp = Int(slot[].path_indices.unsafe_ptr())
+
+    def fill(unit: Int) {imm lp, imm pp, imm op, imm ip, imm xp, imm chunk, imm rows, imm trees}:
+        var leaf_of = _I32P(unsafe_from_address=lp)
+        var up = _I32P(unsafe_from_address=pp)
+        var first = _I32P(unsafe_from_address=op)
+        var row_starts = _I64P(unsafe_from_address=ip)
+        var columns = _I64P(unsafe_from_address=xp)
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            var at = Int(row_starts[r])
+            for t in range(trees):  # small-loop(the trees of one row)
+                var lo = Int(first[t])
+                var depth = 0
+                var node = Int(leaf_of[r * trees + t])
+                while node >= 0:  # small-loop(one path's length)
+                    depth += 1
+                    node = Int(up[lo + node])
+                node = Int(leaf_of[r * trees + t])
+                var k = at + depth - 1
+                while node >= 0:  # small-loop(one path, written root first from its end)
+                    columns[k] = Int64(lo + node)
+                    k -= 1
+                    node = Int(up[lo + node])
+                at += depth
+
+    host_parallelize(fill, tasks)
+    _ = len(leaves)  # read by the tasks through their addresses
+    _ = len(parent)
+
+
+def _log_in_place(view: MemberMatrix, estimator: String) raises:
+    """predict_log_proba's logarithm (lane w520-s4, FM_QUERY_LOG_PROBA): the natural logarithm of every float64
+    probability of the dense host answer in place (-inf for an exact 0), the rows split over the host workers."""
+    if not view.dense_host(MEMBER_F64):
+        raise Error("TypeError: a " + estimator + " member's predict_log_proba writes a dense host float64 buffer")
+    var count = view.rows * view.cols
+    if count == 0:
+        return
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var values = _F64P(unsafe_from_address=view.data)
+
+    def task(unit: Int) {imm values, imm chunk, imm count}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's values)
+            values[i] = log(values[i])
+
+    host_parallelize(task, tasks)
+
+
 def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) raises:
     """The leaf indices' destination of apply and predict_with_leaves: scikit-learn's int64 leaf indices, rows x
     trees (a single tree's apply (n,) is rows x 1)."""
@@ -2840,6 +3020,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                 and call[].block == FM_QUERY_APPLY):
             _rte_apply(slot, call, estimator)
+        elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                and call[].block == FM_QUERY_DECISION_PATH):
+            _decision_path[False](slot, call, "RandomTreesEmbedding")  # lane w520-s4: the ExtraTrees layout's input
         elif operation == MEMBER_OP_EXPORT:
             _export(slot, call, estimator)
         elif operation == MEMBER_OP_IMPORT:
@@ -2854,8 +3037,16 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             _auxiliary[rf_layout](slot, call, which, estimator)
         elif which == FM_QUERY_DEPTH or which == FM_QUERY_N_LEAVES:
             _state_shape(slot, call, which == FM_QUERY_DEPTH, estimator)
+        elif which == FM_QUERY_DECISION_PATH:
+            _decision_path[rf_layout](slot, call, estimator)  # scikit-learn's decision_path (lane w520-s4)
         else:
             raise Error("member ABI: a forest member has no query " + String(which))
+        return 0
+    if (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == FM_QUERY_LOG_PROBA):
+        # predict_log_proba (lane w520-s4): predict_proba's own route, then the logarithm in place
+        _predict(slot, call, True, estimator)
+        _log_in_place(call[].dst, estimator)
         return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call, estimator)
