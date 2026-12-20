@@ -171,6 +171,7 @@ from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a
 from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED
 from core.meta_words import META_ITERIMP
+from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -214,7 +215,7 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_labels_in_order,
+    member_labels_given_value, member_labels_in_order, member_partial_classes_outputs,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
@@ -1811,7 +1812,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # before `_mlp_public_fit`), the recurrent classifiers' first labels (after X, member_rnn_boundary_door.mojo:756-770)
     var takes_classes = labels and partial and named >= 0 and member_partial_takes_classes(e)
     var nb_partial = labels and partial and plan.family == MEMBER_FAMILY_NAIVE_BAYES
-    var early = takes_classes and not nb_partial
+    # w520-s2-audit: MultiOutputClassifier.partial_fit takes y rows x outputs, each output coded by its own classes
+    # (core/member_partial_classes.mojo `member_partial_classes_outputs`, after X); two compares per labelled partial
+    var multi_partial = labels and partial and plan.family == MEMBER_FAMILY_ENSEMBLE and kind == META_MULTI_CLASSIFIER
+    var early = takes_classes and not nb_partial and not multi_partial
     var partial_count = 0
     # ONE LABEL A STEP: a recurrent classifier constructed with output='sequence' (its fit option word 1, the schema's
     # "fit_option": 1 of core/schema/sequence.json, 1.0 for 'sequence'; set_params remakes the record) reads y as
@@ -1822,7 +1826,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             and record.fit_words[1] != 0.0):
         seq_steps = max(call.x.steps, 1)
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
-            and plan.family != MEMBER_FAMILY_MLP):
+            and plan.family != MEMBER_FAMILY_MLP and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
         # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step.
         # MLPClassifier is not refused here (audit labels-2d D2): scikit-learn's MLP partial_fit takes a multilabel
@@ -1966,6 +1970,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # the gathered labels are read through `step_labels`' address above (2026-12-16: freed at the call that
             # filled them, so with lengths classes_ held words of freed memory and the fit was coded against them)
             _ = len(seq_labels_held)
+        elif multi_partial:
+            # w520-s2-audit: MultiOutputClassifier.partial_fit: the first call's classes= every output's table (kept
+            # for the record below), each output coded against its own; the codes rows x outputs with each output's
+            # class count (`class_counts`, laid out below as a multi-output fit's)
+            member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
+                                           class_counts)
+            partial_count = class_counts[0] if len(class_counts) > 0 else 0
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
