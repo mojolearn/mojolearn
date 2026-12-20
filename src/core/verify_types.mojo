@@ -97,7 +97,7 @@ struct VerifyRef(Copyable, Movable):
     """One ESTIMATOR / ESTIMATOR_LIST value of a lane's construction (lane VERIFY-COVER): parameter `param` names the
     states made earlier by the lane (`makes`: their indexes in `VerifyLane.makes`, in order), one handle (`is_list`
     False) or a list of them (`names` the (name, estimator) pairs' names; empty: an unnamed list). Resolved into the
-    value the C library decodes from MOJOLEARN_VALUE_ESTIMATOR / _LIST (core/core_verify.mojo `_ref_value`).
+    value the C library decodes from MOJOLEARN_VALUE_ESTIMATOR / _LIST (core/verify_run.mojo `_ref_value`).
     lane w509 (2026-12-20): `columns` non-empty gives each listed make its column indices, entry by entry as
     [count, index, ...]: the value is then ONE TREE of (name, transformer, columns) entries ((transformer, columns)
     when `names` is empty), as a caller's language hands ColumnTransformer's / make_column_transformer's `transformers`
