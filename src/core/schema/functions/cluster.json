@@ -249,6 +249,133 @@
       ],
       "conformance": {"refusal": {"param": "linkage", "kind": "str", "value": "median", "text": "ValueError: mojolearn linkage_tree: linkage='median' must be one of ['average', 'complete', 'single', 'ward']"},
         "verify": {"note": "lane w520-s3a: the function form's one body (AgglomerativeClustering's fit, full tree) on six rows, average linkage", "values": [{"key": "linkage", "kind": "str", "text": "average"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 5.0, 5.0, 5.1, 5.2, 5.2, 5.1]}]}}
+    },
+    {
+      "name": "kmeans_plusplus",
+      "doc": "The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.",
+      "note": "lane w520-s3a: the seeding the k-means family's fits run (x_cluster/common.mojo greedy_kmeans_pp_indices: MiniBatchKMeans' and BisectingKMeans'), operation 0 of mojolearn.cluster.functions.v1, on this column's ops; x_squared_norms is scikit-learn's cache and changes nothing; n_local_trials is 2 + int(log(n_clusters)) only",
+      "signature": ["X", "n_clusters", "*", "sample_weight", "x_squared_norms", "random_state", "n_local_trials", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 0, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows to pick from, (n_samples, n_features)."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 1}, "shape_text": "ValueError: mojolearn kmeans_plusplus: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn kmeans_plusplus: sample_weight has {got} entries for {expected} samples", "doc": "The weight of each row; None: every row 1."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "n_clusters", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The number of centers to pick."},
+        {"name": "x_squared_norms", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 4, "truncate": true, "text_read": "int", "pack": {"int": 3}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None."},
+        {"name": "n_local_trials", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn kmeans_plusplus: n_local_trials is refused unless None: each pick keeps the best of 2 + int(log(n_clusters)) candidates, scikit-learn's default", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default)."}
+      ],
+      "outputs": [
+        {"name": "centers", "kind": "data", "entry": true, "dtype": "F32", "doc": "The picked rows, (n_clusters, n_features)."},
+        {"name": "indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "Their row indices, (n_clusters,)."}
+      ],
+      "conformance": {"refusal": {"param": "n_local_trials", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn kmeans_plusplus: n_local_trials is refused unless None: each pick keeps the best of 2 + int(log(n_clusters)) candidates, scikit-learn's default"},
+        "verify": {"note": "lane w520-s3a: the seeding on three equal rows, one center (its value judged: the row itself)", "values": [{"key": "n_clusters", "kind": "int", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3.0, 4.0, 3.0, 4.0, 3.0, 4.0]}]}}
+    },
+    {
+      "name": "estimate_bandwidth",
+      "doc": "The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).",
+      "note": "lane w520-s3a: MeanShift's own estimate (x_cluster/meanshift.mojo estimate_bandwidth_ops), operation 1 of mojolearn.cluster.functions.v1; n_samples is None only (every row is read), so random_state picks nothing",
+      "signature": ["X", "*", "quantile", "n_samples", "random_state", "n_jobs", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 1, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "quantile", "type": "number", "default": 0.3, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Which neighbor: int(n_samples * quantile) (at least 1)."},
+        {"name": "n_samples", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn estimate_bandwidth: n_samples is refused unless None (every row is read); pass the rows to estimate from as X", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "None only: every row is read. To estimate from a subset, pass that subset as X."},
+        {"name": "random_state", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU."}
+      ],
+      "outputs": [
+        {"name": "bandwidth", "kind": "data", "entry": true, "dtype": "F64", "doc": "The bandwidth."}
+      ],
+      "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn estimate_bandwidth: n_samples is refused unless None (every row is read); pass the rows to estimate from as X"},
+        "verify": {"note": "lane w520-s3a: scikit-learn's documented example (quantile 0.5; its verify lane in verify_lanes.d/G1.json judges 1.6191294)", "values": [{"key": "quantile", "kind": "float", "number": 0.5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1.0, 1.0, 2.0, 1.0, 1.0, 0.0, 4.0, 7.0, 3.0, 5.0, 3.0, 6.0]}]}}
+    },
+    {
+      "name": "get_bin_seeds",
+      "doc": "MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.",
+      "note": "lane w520-s3a: the step MeanShift(bin_seeding=True) runs (the column's ops.bin_seeds), operation 2 of mojolearn.cluster.functions.v1",
+      "signature": ["X", "bin_size", "min_bin_freq", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 2, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "bin_size", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The grid step."},
+        {"name": "min_bin_freq", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"int": 5}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Fewest rows of a kept grid point."}
+      ],
+      "outputs": [
+        {"name": "bin_seeds", "kind": "data", "entry": true, "dtype": "F32", "doc": "The seeds, (n_seeds, n_features)."}
+      ],
+      "conformance": {"refusal": {"param": "min_bin_freq", "kind": "str", "value": "many", "text": "ValueError: invalid literal for int() with base 10: 'many'"},
+        "verify": {"note": "lane w520-s3a: scikit-learn's documented example (bin_size 1: [[1, 1], [2, 1], [0, 0]], judged in verify_lanes.d/G1.json)", "values": [{"key": "bin_size", "kind": "float", "number": 1.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1.0, 1.0, 1.4, 1.4, 1.8, 1.2, 2.0, 1.0, 2.1, 1.1, 0.0, 0.0]}]}}
+    },
+    {
+      "name": "cluster_optics_dbscan",
+      "doc": "DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).",
+      "note": "lane w520-s3a: OPTICS' cluster_method='dbscan' extraction (x_cluster/optics.mojo optics_dbscan_ops), operation 3 of mojolearn.cluster.functions.v1; no estimator is made",
+      "signature": ["*", "reachability", "core_distances", "ordering", "eps", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 3, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "reachability", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 0}, "doc": "OPTICS' reachability_, in row order."},
+        {"name": "core_distances", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 1}, "mismatch_text": "ValueError: mojolearn cluster_optics_dbscan: core_distances has {got} entries for {expected} rows", "doc": "OPTICS' core_distances_."},
+        {"name": "ordering", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn cluster_optics_dbscan: ordering has {got} entries for {expected} rows", "doc": "OPTICS' ordering_."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "eps", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The DBSCAN radius."}
+      ],
+      "outputs": [
+        {"name": "labels", "kind": "data", "entry": true, "dtype": "I32", "doc": "The cluster of each row; -1 for noise."}
+      ],
+      "conformance": {"refusal": {"param": "eps", "kind": "str", "value": "wide", "text": "ValueError: could not convert string to float: 'wide'"},
+        "verify": {"note": "lane w520-s3a: scikit-learn's documented example's graph (inf written 1e30), eps 4.5: labels [0, 0, 0, 1, 1, 1], judged in verify_lanes.d/G1.json", "values": [{"key": "eps", "kind": "float", "number": 4.5}], "arrays": [{"key": "reachability", "dtype": "F32", "rows": 6, "cols": 0, "data": [1e30, 3.1622777, 1.4142135, 4.1231055, 1.0, 5.0]}, {"key": "core_distances", "dtype": "F32", "rows": 6, "cols": 0, "data": [3.1622777, 1.4142135, 1.4142135, 1.0, 1.0, 4.1231055]}, {"key": "ordering", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 1, 2, 5, 3, 4]}]}}
+    },
+    {
+      "name": "cluster_optics_xi",
+      "doc": "OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.",
+      "note": "lane w520-s3a: OPTICS' cluster_method='xi' extraction (x_cluster/optics.mojo optics_xi_ops), operation 4 of mojolearn.cluster.functions.v1; min_samples and min_cluster_size resolved against the rows as OPTICS resolves them (x_cluster/xcluster_member.mojo _optics_size); no estimator is made",
+      "signature": ["*", "reachability", "predecessor", "ordering", "min_samples", "min_cluster_size", "xi", "predecessor_correction", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 4, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "reachability", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 0}, "doc": "OPTICS' reachability_, in row order."},
+        {"name": "predecessor", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 3}, "mismatch_text": "ValueError: mojolearn cluster_optics_xi: predecessor has {got} entries for {expected} rows", "doc": "OPTICS' predecessor_ (-1 none)."},
+        {"name": "ordering", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn cluster_optics_xi: ordering has {got} entries for {expected} rows", "doc": "OPTICS' ordering_."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "min_samples", "type": "union", "default": null, "required": true, "pack": {"float": 3}, "forms": [{"accept": "int", "words": {"6": 0}}, {"accept": "float", "words": {"6": 1}}], "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "OPTICS' min_samples: an int above 1, or a fraction of the rows in (0, 1]."},
+        {"name": "min_cluster_size", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"7": 2}}, {"accept": "int", "words": {"7": 0}}, {"accept": "float", "words": {"7": 1}}], "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "Fewest rows of a cluster: an int above 1, a fraction of the rows, or None (min_samples)."},
+        {"name": "xi", "type": "number", "default": 0.05, "text_read": "float", "pack": {"float": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The steepness: a steep point changes the reachability by at least the factor 1 - xi."},
+        {"name": "predecessor_correction", "type": "truthy", "default": true, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Correct the clusters by the predecessors (Schubert and Gertz)."}
+      ],
+      "outputs": [
+        {"name": "labels", "kind": "data", "entry": true, "dtype": "I32", "doc": "The leaf cluster of each row; -1 for noise."},
+        {"name": "clusters", "kind": "data", "entry": true, "dtype": "I32", "doc": "Every cluster's [start, end] in the ordering, (n_clusters, 2), in scikit-learn's order."}
+      ],
+      "conformance": {"refusal": {"param": "xi", "kind": "str", "value": "steep", "text": "ValueError: could not convert string to float: 'steep'"},
+        "verify": {"note": "lane w520-s3a: scikit-learn's documented example's graph (inf written 1e30), min_samples 2: labels [0, 0, 0, 1, 1, 1] and clusters [[0, 2], [3, 5], [0, 5]], judged in verify_lanes.d/G1.json", "values": [{"key": "min_samples", "kind": "int", "number": 2}], "arrays": [{"key": "reachability", "dtype": "F32", "rows": 6, "cols": 0, "data": [1e30, 3.1622777, 1.4142135, 4.1231055, 1.0, 5.0]}, {"key": "predecessor", "dtype": "I64", "rows": 6, "cols": 0, "data": [-1, 0, 1, 5, 3, 2]}, {"key": "ordering", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 1, 2, 5, 3, 4]}]}}
     }
   ]
 }
