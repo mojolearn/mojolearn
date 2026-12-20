@@ -87,12 +87,10 @@
           "integral_only": true,
           "pack": {"split32": 5},
           "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points. sample_y takes its own random_state argument"},
-          "refuse_when": [
-            {"if": {"all": [{"param": "@self", "none": true}, {"param": "optimizer", "codes": [1]}, {"param": "n_restarts_optimizer", "positive": true}]}, "text": "mojolearn GaussianProcessRegressor: n_restarts_optimizer > 0 needs random_state to be an int; the restart starting points are drawn from it, so a fit gives the same result on every device; scikit-learn's None (the global NumPy generator) has no such counterpart"}
-          ],
+          "note": "w520-s2 (AGENTS.md 'Unseeded calls: fits and searches are fixed'; scikit-learn alignment now that optimizer defaults to 'fmin_l_bfgs_b'): None is seed 0 (\"none\": 0), so GaussianProcessRegressor(n_restarts_optimizer=k) fits with no seed as scikit-learn's call does; it was refused ('needs random_state to be an int'), which the new default would have made the common case.",
           "kind_texts": ["", "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points. sample_y takes its own random_state argument", "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points. sample_y takes its own random_state argument", "mojolearn GaussianProcessRegressor: random_state must be None or an int in [0, 2**64), got {repr}; it seeds the optimizer's restart points. sample_y takes its own random_state argument", ""],
           "stage": "fit", "value": "int|None",
-          "doc": "Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0."
+          "doc": "Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator)."
         },
         {
           "name": "alpha", "type": "number", "default": 9.5367431640625e-07, "default_python": "2.0 ** -20", "pack": {"word": 1}, "text_read": "float",

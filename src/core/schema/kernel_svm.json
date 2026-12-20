@@ -153,7 +153,7 @@
           "min": {"value": 0, "inclusive": true, "text": "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}"},
           "kind_texts": ["", "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", "mojolearn SVC: random_state must be None or an int in [0, 2**64) (the key of probability's fold shuffle), got {repr}", ""],
           "stage": "fit", "value": "int|None",
-          "doc": "Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True."
+          "doc": "Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one)."
         },
         {
           "name": "class_weight", "type": "union", "default": null,
