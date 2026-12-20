@@ -1280,7 +1280,7 @@ _verify_api_estimators.py	mojolearn.GaussianMixture.bic	BIC	identity.api.Gaussia
 _verify_api_estimators.py	mojolearn.GaussianNB	score, fit_transform (CONDITIONAL)	GaussianNB	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GaussianNB.predict_joint_log_proba	joint log likelihood per class	identity.api.GaussianNB.predict_joint_log_proba	NEW	call lane
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier	score	GaussianProcessClassifier	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.GaussianProcessClassifier.latent_mean_and_variance	Laplace latent mean, variance	identity.api.GaussianProcessClassifier.latent_mean_and_variance	NEW	call lane
+_verify_api_estimators.py	mojolearn.GaussianProcessClassifier.latent_mean_and_variance	Laplace latent mean, variance	identity.gpc-methods.latent	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.GaussianProcessClassifier.log_marginal_likelihood	LML of the fitted kernel	identity.gpc-methods.lml	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.GaussianProcessRegressor	score	GaussianProcessRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.GaussianRandomProjection	__getstate__; inverse_transform with compute_inverse_components=True	identity.api.GaussianRandomProjection.inverse_components	NEW	the inverse components path; GaussianRandomProjection's own lane covers the default __getstate__
