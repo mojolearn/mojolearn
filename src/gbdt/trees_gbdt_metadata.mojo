@@ -150,15 +150,8 @@ def gbdt_tree_metadata(text: String) raises -> GBDTTreeMetadata:
     return GBDTTreeMetadata(out_counts^, values^)
 
 
-# ---- THE FIRST TREES OF A MODEL (lane w520-s4: GradientBoostingClassifier / Regressor's staged_predict,
-# staged_predict_proba and staged_decision_function, gbdt/gbdt_member.mojo `_staged`)
-
-
-def _tree_record(head: String) -> Bool:
-    """A record that belongs to one tree and names it in its second field (gbdt/models/model_text.mojo THE RECORDS:
-    the oblivious `tree` / `split` / `leaf` / `weight` and the non-symmetric `ntree` / `node` / `leaf` / `weight`)."""
-    return (head == "tree" or head == "ntree" or head == "split" or head == "node" or head == "leaf"
-        or head == "weight")
+# ---- THE TREE COUNT OF A MODEL (lane w520-s4; its first-k-trees text, which the staged answers read before lane
+# w520-s4a captured the cursor instead, was deleted with it; estimators_, apply and the staged sizing read the count)
 
 
 def gbdt_text_tree_count(text: String) raises -> Int:
@@ -178,38 +171,6 @@ def gbdt_text_tree_count(text: String) raises -> Int:
     raise Error("mojolearn: the model text declares no trees record")
 
 
-def gbdt_text_first_trees(text: String, keep: Int) raises -> String:
-    """The model text of the first `keep` trees of `text`: every record byte for byte, line ends included, but the
-    trees' own records, kept only for the trees numbered below `keep`, and the `trees` record, which declares `keep`.
-    The borders, the CTR tables and the losses are the whole model's, so the first trees predict exactly as they
-    do inside it: the predict adds one tree after another into a cursor seeded with the bias, so the model of the
-    first k trees gives the k-th stage of the whole model's sum. One pass over the text."""
-    var bytes = text.as_bytes()
-    var n = len(bytes)
-    var out = String(capacity_bytes=n)
-    var start = 0
-    while start < n:
-        var end = start
-        while end < n and bytes[end] != 10 and bytes[end] != 13:
-            end += 1
-        var stop = end
-        if stop < n and bytes[stop] == 13:
-            stop += 1
-        if stop < n and bytes[stop] == 10:
-            stop += 1
-        var fields = _fields(String(text[byte=start:end]))
-        var kept = True
-        if len(fields) >= 1:
-            var head = fields[0]
-            if head == "trees":
-                out += "trees " + String(keep) + String(text[byte=end:stop])
-                kept = False
-            elif _tree_record(head) and len(fields) >= 2 and _int(fields[1]) >= keep:
-                kept = False
-        if kept:
-            out += String(text[byte=start:stop])
-        start = stop
-    return out^
 
 
 # ---- THE TREES AS DECISION TREES (lane w520-s4a: the scikit-learn classes' estimators_ and apply,
