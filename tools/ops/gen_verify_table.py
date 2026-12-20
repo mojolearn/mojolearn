@@ -856,7 +856,7 @@ def cpu_rerun_lines(rerun, where):
 #: lane w520-v1 (B3): the words of a lane's source a rider may hold apart from its owner's (its own name, description,
 #: digested call or digested make, its own expectations and batch part); every other word is the owner's fit
 RIDER_OWN_WORDS = ("lane", "name", "note", "old_case", "profile", "call", "expect", "expect_source", "batch", "fit_of",
-                   "digest")
+                   "digest", "same_as", "cpu_rerun")
 
 
 def check_riders(lanes):
