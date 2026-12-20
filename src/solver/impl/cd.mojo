@@ -750,6 +750,129 @@ def cd_fold_update_kernel(
         cd_update_coef(coef, ci_in, squared, conv, l1_alpha)
 
 
+# ===========================================================================
+# SCIKIT-LEARN'S STOPPING RULE (lane w520-s1a, 2026-12-21; replaces cuML's
+# `coefMax < tol || diffMax / coefMax < tol`, cd.cuh:236)
+# ===========================================================================
+# sklearn/linear_model/_cd_fast.pyx `enet_coordinate_descent`: after a sweep,
+# when the largest coefficient is zero, or the largest coefficient change is at
+# most tol times the largest coefficient, or the sweep is the last, the duality
+# gap is computed and the fit stops only when gap < tol * ||y||^2 (y centered).
+# `cd_sweep_candidate` is the first test, one body for every kernel and the
+# host loops; the gap is computed only at those candidate sweeps (the X^T r
+# product is paid as often as scikit-learn pays it) by `cd_gap_rows` (the row
+# sweeps: X^T r, r.r, r.y through the profile GEMM) or `cd_gap_gram` (the Gram
+# sweeps, where q holds X^T r already), both folding the same words in
+# float64 on the host in ascending order (`cd_gap_value`), so every column gets
+# the same gap. The last gap computed is the fit's dual_gap_ (times n_rows).
+# Bits change for every ElasticNet / Lasso fit on every column together.
+
+
+@always_inline
+def cd_sweep_candidate(cmax: Float32, dmax: Float32, tol: Float32) -> Bool:
+    """scikit-learn's `w_max == 0.0 or d_w_max / w_max <= d_w_tol`."""
+    return cmax == Float32(0.0) or (dmax / cmax) <= tol
+
+
+def cd_gap_value(
+    xtr: List[Float64], w: List[Float64], rr: Float64, ry: Float64, l1: Float64, l2: Float64
+) -> Float64:
+    """scikit-learn's duality gap (`_cd_fast.pyx` `enet_coordinate_descent`, the
+    dense branch) from X^T r, the coefficients, r.r and r.y, in float64, ascending:
+    XtA = X^T r - l2 w, dual_norm = max |XtA|; const = l1 / dual_norm when
+    dual_norm > l1 (then gap = (r.r + const^2 r.r) / 2) else 1 (gap = r.r); then
+    gap += l1 |w|_1 - const r.y + l2 (1 + const^2) |w|^2 / 2."""
+    var dual = 0.0
+    var wl1 = 0.0
+    var w2 = 0.0
+    for j in range(len(w)):
+        var a = xtr[j] - l2 * w[j]
+        if abs(a) > dual:
+            dual = abs(a)
+        wl1 += abs(w[j])
+        w2 += w[j] * w[j]
+    var scale = 1.0  # scikit-learn's `const`
+    var gap = rr
+    if dual > l1:
+        scale = l1 / dual
+        gap = 0.5 * (rr + rr * scale * scale)
+    gap += l1 * wl1 - scale * ry + 0.5 * l2 * (1.0 + scale * scale) * w2
+    return gap
+
+
+def _cd_host_words(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], count: Int) raises -> List[Float64]:
+    """`count` device float32 words as host float64 values (one copy, synchronized)."""
+    var h = ctx.enqueue_create_host_buffer[DType.float32](max(count, 1))
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=buf.create_sub_buffer[DType.float32](0, max(count, 1)))
+    ctx.synchronize()
+    var out = List[Float64](capacity=count)
+    for i in range(count):
+        out.append(Float64(h.unsafe_ptr().unsafe_load(i)))
+    _ = h^
+    return out^
+
+
+def cd_label_norm2(ctx: DeviceContext, mut labels: DeviceBuffer[DType.float32], n_rows: Int) raises -> Float64:
+    """||y||^2 of the (centered) labels through the profile GEMM (one 1 x 1 x n cell, the oracle's `_col_dot`)."""
+    var s = ctx.enqueue_create_buffer[DType.float32](1)
+    var gws = ctx.enqueue_create_buffer[DType.float32](max(identical_gemm_workspace_max_floats(1, 1, n_rows), 1))
+    var lb = labels.create_sub_buffer[DType.float32](0, n_rows)
+    identical_gemm_into(ctx, s, labels, lb, gws, 1, 1, n_rows, OP_NT)
+    var v = _cd_host_words(ctx, s, 1)
+    _ = lb^
+    _ = gws^
+    _ = s^
+    return v[0]
+
+
+def cd_gap_rows(
+    ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut residual: DeviceBuffer[DType.float32],
+    mut labels: DeviceBuffer[DType.float32], mut coef: DeviceBuffer[DType.float32], n_rows: Int, n_cols: Int,
+    l1: Float32, l2: Float32,
+) raises -> Float64:
+    """The row sweeps' duality gap at a candidate sweep: X^T r (n_cols cells), r.r and r.y through the profile GEMM
+    (the column-major design is the rows of an n_cols x n_rows NT operand), then `cd_gap_value` on the host. Paid
+    only at candidate sweeps (`cd_sweep_candidate`), as scikit-learn pays it."""
+    var xtr = ctx.enqueue_create_buffer[DType.float32](n_cols)
+    var rr = ctx.enqueue_create_buffer[DType.float32](1)
+    var ry = ctx.enqueue_create_buffer[DType.float32](1)
+    var wa = identical_gemm_workspace_max_floats(n_cols, 1, n_rows)
+    var wb = identical_gemm_workspace_max_floats(1, 1, n_rows)
+    var gws = ctx.enqueue_create_buffer[DType.float32](max(max(wa, wb), 1))
+    identical_gemm_into(ctx, xtr, x, residual, gws, n_cols, 1, n_rows, OP_NT)
+    var rb = residual.create_sub_buffer[DType.float32](0, n_rows)
+    identical_gemm_into(ctx, rr, residual, rb, gws, 1, 1, n_rows, OP_NT)
+    identical_gemm_into(ctx, ry, residual, labels, gws, 1, 1, n_rows, OP_NT)
+    var vx = _cd_host_words(ctx, xtr, n_cols)
+    var vr = _cd_host_words(ctx, rr, 1)
+    var vy = _cd_host_words(ctx, ry, 1)
+    var vw = _cd_host_words(ctx, coef, n_cols)
+    _ = rb^
+    _ = gws^
+    _ = xtr^
+    _ = rr^
+    _ = ry^
+    return cd_gap_value(vx, vw, vr[0], vy[0], Float64(l1), Float64(l2))
+
+
+def cd_gap_gram(
+    ctx: DeviceContext, mut q_now: DeviceBuffer[DType.float32], mut q0: DeviceBuffer[DType.float32],
+    mut coef: DeviceBuffer[DType.float32], n_cols: Int, yy: Float64, l1: Float32, l2: Float32,
+) raises -> Float64:
+    """The Gram sweeps' duality gap: `q_now` holds X^T r (q - G w, the sweep kernels' words), `q0` X^T y: with
+    w.Gw = w.(q0 - q_now), r.r = ||y||^2 - w.q0 - w.q_now and r.y = ||y||^2 - w.q0 (float64, ascending; the q0 words
+    flushed as the kernels read them), then `cd_gap_value`."""
+    var vq = _cd_host_words(ctx, q_now, n_cols)
+    var v0 = _cd_host_words(ctx, q0, n_cols)
+    var vw = _cd_host_words(ctx, coef, n_cols)
+    var wq = 0.0
+    var wc = 0.0
+    for j in range(n_cols):
+        wq += vw[j] * Float64(ftz(Float32(v0[j])))
+        wc += vw[j] * vq[j]
+    return cd_gap_value(vq, vw, yy - wq - wc, yy - wq, Float64(l1), Float64(l2))
+
+
 def cd_sweep_end_kernel(
     conv: MutPointer[Float32, MutAnyOrigin],
     last: MutPointer[Float32, MutAnyOrigin],
@@ -779,7 +902,8 @@ def cd_sweep_end_kernel(
     )
     cst.unsafe_store(2, cmax)
     cst.unsafe_store(3, dmax)
-    if cmax < tol or (dmax / cmax) < tol:
+    # a CANDIDATE stop (lane w520-s1a): the host computes the duality gap and clears cst[0] to go on
+    if cd_sweep_candidate(cmax, dmax, tol):
         cst.unsafe_store(0, Float32(1.0))
 
 
@@ -924,7 +1048,8 @@ def cd_idn_gram_sweep_kernel(
             )
             state.unsafe_store(2, cmax)
             state.unsafe_store(3, dmax)
-            if cmax < tol or (dmax / cmax) < tol:
+            # a CANDIDATE stop (lane w520-s1a): the host computes the duality gap and resets state[0] to go on
+            if cd_sweep_candidate(cmax, dmax, tol):
                 sh[unsafe_offset = 3] = Float32(1.0)
                 state.unsafe_store(0, Float32(1.0))
         barrier()
@@ -1034,7 +1159,8 @@ def cd_fast_gram_sweep_kernel(
             )
             state.unsafe_store(2, cmax)
             state.unsafe_store(3, dmax)
-            if cmax < tol or (dmax / cmax) < tol:
+            # a CANDIDATE stop (lane w520-s1a): the host computes the duality gap and resets state[0] to go on
+            if cd_sweep_candidate(cmax, dmax, tol):
                 sh[unsafe_offset = 3] = Float32(1.0)
                 state.unsafe_store(0, Float32(1.0))
         barrier()
@@ -1053,8 +1179,11 @@ def cd_fast_multi_device_fit(
     epochs: Int,
     l1_alpha: Float32,
     tol: Float32,
-) raises -> Int:
-    """The covariance form above; returns the epochs run. `x` is the
+    l2_alpha: Float32,
+) raises -> Tuple[Int, Float64]:
+    """The covariance form above; returns the epochs run and the duality gap of
+    the last check (scikit-learn's stopping rule, `cd_sweep_candidate` /
+    `cd_gap_gram`; lane w520-s1a). `x` is the
     column-major n_rows x n_cols design (already centered when the fit has
     an intercept), i.e. a row-major n_cols x n_rows `xt`; `squared` holds
     colnorm + l2_alpha; `coef` starts at zero (residual = labels)."""
@@ -1070,6 +1199,13 @@ def cd_fast_multi_device_fit(
         _ = x_b^
     gemv_n(ctx, gq, x, labels, p, n_rows)
     ctx.enqueue_memset(gst, Float32(0.0))
+    # scikit-learn's stopping rule (lane w520-s1a): q0 = X^T y kept beside the kernel's q (= X^T r), ||y||^2 once
+    var gq0 = ctx.enqueue_create_buffer[DType.float32](p)
+    ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
+    var yy = cd_label_norm2(ctx, labels, n_rows)
+    var tol_s = Float64(tol) * yy
+    var gap = 0.0
+    var gap_at = -1
     var n_iter = 0
     var queued = 0
     while n_iter < epochs:
@@ -1090,14 +1226,25 @@ def cd_fast_multi_device_fit(
         ctx.synchronize()
         n_iter = Int(bitcast[DType.uint32](h_gst.unsafe_ptr().unsafe_load(1)))
         if h_gst.unsafe_ptr().unsafe_load(0) != Float32(0.0):
-            break
+            # a candidate sweep: the gap decides; not converged, clear the flag and go on from it
+            gap = cd_gap_gram(ctx, gq, gq0, coef, p, yy, l1_alpha, l2_alpha)
+            gap_at = n_iter
+            if gap < tol_s:
+                break
+            h_gst.unsafe_ptr().unsafe_store(0, Float32(0.0))
+            ctx.enqueue_copy(dst_buf=gst, src_ptr=h_gst.unsafe_ptr())
+            queued = n_iter
+            continue
         n_iter = queued
+    if gap_at != n_iter:
+        gap = cd_gap_gram(ctx, gq, gq0, coef, p, yy, l1_alpha, l2_alpha)  # the last sweep's gap (scikit-learn's)
     ctx.synchronize()
     _ = gram^
     _ = gq^
+    _ = gq0^
     _ = gst^
     _ = h_gst^
-    return n_iter
+    return (n_iter, gap)
 
 
 @fieldwise_init
@@ -1251,7 +1398,7 @@ def cd_fit(
         CdLaunch.default(), res, False,
     )
     _ = res^
-    return out
+    return (out[0], out[1])
 
 
 def cd_fit_traced(
@@ -1275,7 +1422,7 @@ def cd_fit_traced(
     mut residual_out: DeviceBuffer[DType.float32],
     want_residual: Bool,
     row_major: Bool = False,
-) raises -> Tuple[Int, Float32]:
+) raises -> Tuple[Int, Float32, Float64]:
     """Plan-less entry: reads the solver plan once and forwards."""
     return cd_fit_traced(
         device_plan_current("MOJOLEARN_SOLVER_DEVICE_COUNT"),
@@ -1307,9 +1454,9 @@ def cd_fit_traced(
     mut residual_out: DeviceBuffer[DType.float32],
     want_residual: Bool,
     row_major: Bool = False,
-) raises -> Tuple[Int, Float32]:
+) raises -> Tuple[Int, Float32, Float64]:
     """`cdFit` with a stage card, a scheduling surface and the residual
-    handed out. The dispatch guards first, in their order.
+    handed out; returns (n_iter, intercept, the last duality gap). The dispatch guards first, in their order.
 
     `row_major` (lane/apple-fast-linear, -D MOJOLEARN_CD_FAST_ROWMAJOR): `x`
     is the caller's ROW-MAJOR design; only the CD_FAST_GRAM grid path reads
@@ -1467,6 +1614,11 @@ def cd_fit_traced(
     # lane/apple-fast-linear: the intercept of the row-major form, from the
     # means read back with the Gram (set inside the Gram arm below)
     var rm_intercept = 0.0
+    # scikit-learn's stopping rule (lane w520-s1a, `cd_sweep_candidate`): the duality gap of the last check and the
+    # sweep it was taken at (-1: none yet); ||y||^2 of the centered labels, formed at the first check (`yy < 0`)
+    var gap = 0.0
+    var gap_at = -1
+    var yy = -1.0
     comptime if CD_FAST_GRAM:
         # the grid kernels and their sizes: fast-only module, named in this branch only
         from solver.impl.cd_fast import CD_GG_CH, CD_GG_TPB, CD_GG_TS
@@ -1555,6 +1707,10 @@ def cd_fit_traced(
                 sq.append(G[j * p + j] + Float64(l2_alpha))
             var l1 = Float64(l1_alpha)
             var tol64 = Float64(tol)
+            # scikit-learn's stopping rule (lane w520-s1a): c stays X^T r = q - G w; q0 = X^T y and ||y||^2 are the
+            # Gram's last column and corner (the centered [X | y] moments), so a check reads no row
+            var q0 = c.copy()
+            var yy_g = gsum[p * p1 + p]
             while n_iter < epochs:
                 var coef_max = 0.0
                 var diff_max = 0.0
@@ -1581,8 +1737,17 @@ def cd_fit_traced(
                     if abs(r) > coef_max:
                         coef_max = abs(r)
                 n_iter += 1
-                if coef_max < tol64 or (diff_max / coef_max) < tol64:
-                    break
+                if coef_max == 0.0 or (diff_max / coef_max) <= tol64 or n_iter == epochs:
+                    # a candidate sweep (scikit-learn's): the gap of r = y - X w from the Gram words, float64
+                    var wq = 0.0
+                    var wc = 0.0
+                    for j in range(p):
+                        wq += w[j] * q0[j]
+                        wc += w[j] * c[j]
+                    gap = cd_gap_value(c, w, yy_g - wq - wc, yy_g - wq, l1, Float64(l2_alpha))
+                    gap_at = n_iter
+                    if gap < tol64 * yy_g:
+                        break
             var hw = ctx.enqueue_create_host_buffer[DType.float32](p)
             for j in range(p):
                 hw.unsafe_ptr().unsafe_store(j, Float32(w[j]))
@@ -1624,6 +1789,12 @@ def cd_fit_traced(
             identical_gemm_into(ctx, gram, x, x_b, gws, gp, gp, n_rows, OP_NT)
             identical_gemm_into(ctx, gq, x, labels, gws, gp, 1, n_rows, OP_NT)
             ctx.enqueue_memset(gst, Float32(0.0))
+            # scikit-learn's stopping rule (lane w520-s1a): q0 = X^T y kept beside the kernel's q (= X^T r after each
+            # launch), ||y||^2 once (the profile GEMM's 1 x 1 cell)
+            var gq0 = ctx.enqueue_create_buffer[DType.float32](gp)
+            ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
+            yy = cd_label_norm2(ctx, labels, n_rows)
+            var tol_s = Float64(tol) * yy
             # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
             # Tried: C2's 64 epochs a launch at n_cols <= 64.
             # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_GRAM_EPOCHS_64.patch; record in docs/TOMBSTONES.md.
@@ -1651,9 +1822,21 @@ def cd_fit_traced(
                 ctx.synchronize()
                 n_iter = Int(bitcast[DType.uint32](h_gst.unsafe_ptr().unsafe_load(1)))
                 if h_gst.unsafe_ptr().unsafe_load(0) != Float32(0.0):
-                    break
+                    # a candidate sweep: the gap decides; not converged, clear the flag and go on from it
+                    gap = cd_gap_gram(ctx, gq, gq0, coef, gp, yy, l1_alpha, l2_alpha)
+                    gap_at = n_iter
+                    if gap < tol_s:
+                        break
+                    h_gst.unsafe_ptr().unsafe_store(0, Float32(0.0))
+                    ctx.enqueue_copy(dst_buf=gst, src_ptr=h_gst.unsafe_ptr())
+                    queued = n_iter
+                    continue
                 # not converged: the device ran every queued epoch
                 n_iter = queued
+            if gap_at != n_iter:
+                gap = cd_gap_gram(ctx, gq, gq0, coef, gp, yy, l1_alpha, l2_alpha)  # the last sweep's (scikit-learn's)
+                gap_at = n_iter
+            _ = gq0^
             _ = x_b^
             _ = gws^
             _ = gram^
@@ -1675,10 +1858,13 @@ def cd_fit_traced(
                     " stage trace and no row-major design; one device serves"
                     " those"
                 )
-            n_iter = cd_fast_multi_device_fit(
+            var mg = cd_fast_multi_device_fit(
                 plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,
-                l1_alpha, tol,
+                l1_alpha, tol, l2_alpha,
             )
+            n_iter = mg[0]
+            gap = mg[1]
+            gap_at = n_iter
             device_sweeps = False
     # lane/linear-apple2: the three-launch coordinate (see
     # cd_axpy_pair_kernel) where the profile dot is PLAN_SPLITK on one device.
@@ -1806,8 +1992,22 @@ def cd_fit_traced(
                 record_device_canon(ctx, trace, tag + ".coef", coef_b, n_cols, canon_ws)
             record_device_canon(ctx, trace, tag + ".resid", residual, n_rows, canon_ws)
             record_device_canon(ctx, trace, tag + ".conv", conv, 3, canon_ws)
-        if stopped:
-            break
+        if stopped or (n_iter >= epochs and gap_at != n_iter):
+            # a candidate sweep (or the last): scikit-learn's duality gap decides (`cd_gap_rows`, the newest
+            # coefficients' buffer); not converged, clear the device flag and queue on from this sweep
+            if yy < 0.0:
+                yy = cd_label_norm2(ctx, labels, n_rows)
+            if in_a:
+                gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha)
+            else:
+                gap = cd_gap_rows(ctx, x, residual, labels, coef_b, n_rows, n_cols, l1_alpha, l2_alpha)
+            gap_at = n_iter
+            if gap < Float64(tol) * yy:
+                break
+            if stopped:
+                h_cst.unsafe_ptr().unsafe_store(0, Float32(0.0))
+                ctx.enqueue_copy(dst_buf=cst, src_ptr=h_cst.unsafe_ptr())
+                two_queued = n_iter
     _ = h_cst^
     _ = cst^
     if two and not in_a:
@@ -1850,8 +2050,14 @@ def cd_fit_traced(
         record_device_canon(ctx, trace, tag + ".coef", coef, n_cols, canon_ws)
         record_device_canon(ctx, trace, tag + ".resid", residual, n_rows, canon_ws)
         record_device_canon(ctx, trace, tag + ".conv", conv, 3, canon_ws)
-        if coef_max < tol or (diff_max / coef_max) < tol:
-            break
+        if cd_sweep_candidate(coef_max, diff_max, tol) or n_iter == epochs:
+            # a candidate sweep (or the last): scikit-learn's duality gap decides (lane w520-s1a)
+            if yy < 0.0:
+                yy = cd_label_norm2(ctx, labels, n_rows)
+            gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha)
+            gap_at = n_iter
+            if gap < Float64(tol) * yy:
+                break
     while device_sweeps and not three and not two and n_iter < epochs:
         # shuffle=true refused above; ri stays the identity.
         ctx.enqueue_memset(conv, Float32(0.0))
@@ -1901,8 +2107,20 @@ def cd_fit_traced(
         record_device_canon(ctx, trace, tag + ".coef", coef, n_cols, canon_ws)
         record_device_canon(ctx, trace, tag + ".resid", residual, n_rows, canon_ws)
         record_device_canon(ctx, trace, tag + ".conv", conv, 3, canon_ws)
-        if coef_max < tol or (diff_max / coef_max) < tol:
-            break
+        if cd_sweep_candidate(coef_max, diff_max, tol) or n_iter == epochs:
+            # a candidate sweep (or the last): scikit-learn's duality gap decides (lane w520-s1a)
+            if yy < 0.0:
+                yy = cd_label_norm2(ctx, labels, n_rows)
+            gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha)
+            gap_at = n_iter
+            if gap < Float64(tol) * yy:
+                break
+    if device_sweeps and gap_at != n_iter:
+        # no check ran at the last sweep (no sweep ran): its gap is still the fit's dual_gap_ (lane w520-s1a)
+        if yy < 0.0:
+            yy = cd_label_norm2(ctx, labels, n_rows)
+        gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha)
+        gap_at = n_iter
 
     var intercept = Float32(0.0)
     if fit_intercept and row_major:
@@ -1939,7 +2157,8 @@ def cd_fit_traced(
     _ = ws_b^
     _ = h_conv^
     _ = canon_ws^
-    return (n_iter, intercept)
+    # (n_iter, intercept, the duality gap of the last check: the Gram form's, n_rows times scikit-learn's dual_gap_)
+    return (n_iter, intercept, gap)
 
 
 def _pad3(i: Int) -> String:

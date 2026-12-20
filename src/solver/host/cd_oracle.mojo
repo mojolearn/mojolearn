@@ -266,8 +266,11 @@ struct CdOracleResult(Movable):
     var coef_sweeps: List[List[Float32]]
     var resid_sweeps: List[List[Float32]]
     var conv_sweeps: List[List[Float32]]
+    # lane w520-s1a: the duality gap of the last stopping check (scikit-learn's rule), n_rows times dual_gap_
+    var gap: Float64
 
     def __init__(out self):
+        self.gap = 0.0
         self.x_input = List[Float32]()
         self.y_input = List[Float32]()
         self.coef = List[Float32]()
@@ -285,6 +288,27 @@ struct CdOracleResult(Movable):
         self.coef_sweeps = List[List[Float32]]()
         self.resid_sweeps = List[List[Float32]]()
         self.conv_sweeps = List[List[Float32]]()
+
+
+def _oracle_gap(xtr: List[Float64], w: List[Float64], rr: Float64, ry: Float64, l1: Float64, l2: Float64) -> Float64:
+    """scikit-learn's duality gap (`_cd_fast.pyx` `enet_coordinate_descent`), written here on its own
+    (independent-oracle: the device's `cd_gap_value` is what the sabotage arms move): float64, ascending."""
+    var dual_norm = 0.0
+    var l1_norm = 0.0
+    var w_norm2 = 0.0
+    for j in range(len(w)):
+        var xta = xtr[j] - l2 * w[j]
+        if abs(xta) > dual_norm:
+            dual_norm = abs(xta)
+        l1_norm += abs(w[j])
+        w_norm2 += w[j] * w[j]
+    var cst = 1.0
+    var gap = rr
+    if dual_norm > l1:
+        cst = l1 / dual_norm
+        gap = 0.5 * (rr + rr * cst * cst)
+    gap += l1 * l1_norm - cst * ry + 0.5 * l2 * (1.0 + cst * cst) * w_norm2
+    return gap
 
 
 def _dot(a: List[Float32], b: List[Float32], k: Int, profile: Bool) -> Float32:
@@ -377,6 +401,11 @@ def cd_oracle_fit(
     var coef = List[Float32]()
     for _ in range(d):
         coef.append(Float32(0.0))
+    # scikit-learn's stopping rule (lane w520-s1a): ||y||^2 of the centered labels, the profile GEMM's 1 x 1 cell
+    var yy = Float64(_col_dot(y, 0, 1, y, 0, 1, n, True))
+    var tol_s = Float64(tol) * yy
+    var gap = 0.0
+    var gap_at = -1
 
     var n_iter = 0
     if gram:
@@ -395,6 +424,7 @@ def cd_oracle_fit(
         var gq = List[Float32]()
         for ga in range(d):
             gq.append(ftz(_col_dot(x, ga, d, y, 0, 1, n, True)))
+        var q0 = gq.copy()  # X^T y; gq becomes X^T r
         while n_iter < epochs:
             var g_coef_max = Float32(0.0)
             var g_diff_max = Float32(0.0)
@@ -425,8 +455,33 @@ def cd_oracle_fit(
                 for k in range(d):
                     gq[k] = ftz(identical_mul_add(delta, ftz(gm[k * d + j]), gq[k]))
             n_iter += 1
-            if g_coef_max < tol or (g_diff_max / g_coef_max) < tol:
-                break
+            if g_coef_max == Float32(0.0) or (g_diff_max / g_coef_max) <= tol:
+                # a candidate sweep: the gap from the Gram words (r.r = yy - w.q0 - w.c, r.y = yy - w.q0)
+                var wq = 0.0
+                var wc = 0.0
+                var xtr = List[Float64]()
+                var w64 = List[Float64]()
+                for j in range(d):
+                    wq += Float64(coef[j]) * Float64(q0[j])
+                    wc += Float64(coef[j]) * Float64(gq[j])
+                    xtr.append(Float64(gq[j]))
+                    w64.append(Float64(coef[j]))
+                gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha))
+                gap_at = n_iter
+                if gap < tol_s:
+                    break
+        if gap_at != n_iter:
+            var wq = 0.0
+            var wc = 0.0
+            var xtr = List[Float64]()
+            var w64 = List[Float64]()
+            for j in range(d):
+                wq += Float64(coef[j]) * Float64(q0[j])
+                wc += Float64(coef[j]) * Float64(gq[j])
+                xtr.append(Float64(gq[j]))
+                w64.append(Float64(coef[j]))
+            gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha))
+            gap_at = n_iter
     while (not gram) and n_iter < epochs:
         var conv_coef = Float32(0.0)
         var coef_max = Float32(0.0)
@@ -486,8 +541,29 @@ def cd_oracle_fit(
             cv.append(coef_max)
             cv.append(diff_max)
             out.conv_sweeps.append(cv^)
-        if coef_max < tol or (diff_max / coef_max) < tol:
-            break
+        if coef_max == Float32(0.0) or (diff_max / coef_max) <= tol or n_iter == epochs:
+            # a candidate sweep (or the last): X^T r, r.r, r.y as the profile GEMM's cells (lane w520-s1a)
+            var xtr = List[Float64]()
+            var w64 = List[Float64]()
+            for j in range(d):
+                xtr.append(Float64(_col_dot(x, j, d, residual, 0, 1, n, True)))
+                w64.append(Float64(coef[j]))
+            var rr = Float64(_col_dot(residual, 0, 1, residual, 0, 1, n, True))
+            var ry = Float64(_col_dot(residual, 0, 1, y, 0, 1, n, True))
+            gap = _oracle_gap(xtr, w64, rr, ry, Float64(l1_alpha), Float64(l2_alpha))
+            gap_at = n_iter
+            if gap < tol_s:
+                break
+    if (not gram) and gap_at != n_iter:
+        var xtr = List[Float64]()
+        var w64 = List[Float64]()
+        for j in range(d):
+            xtr.append(Float64(_col_dot(x, j, d, residual, 0, 1, n, True)))
+            w64.append(Float64(coef[j]))
+        var rr = Float64(_col_dot(residual, 0, 1, residual, 0, 1, n, True))
+        var ry = Float64(_col_dot(residual, 0, 1, y, 0, 1, n, True))
+        gap = _oracle_gap(xtr, w64, rr, ry, Float64(l1_alpha), Float64(l2_alpha))
+    out.gap = gap
 
     var intercept = Float32(0.0)
     if fit_intercept:
@@ -655,8 +731,23 @@ def cd_reference_f64(
             for i in range(n):
                 residual[i] -= r * x[ci * n + i]
         n_iter += 1
-        if coef_max < tol or (diff_max / coef_max) < tol:
-            break
+        if coef_max == 0.0 or (diff_max / coef_max) <= tol or n_iter == epochs:
+            # scikit-learn's stopping rule (lane w520-s1a): the duality gap decides, in float64
+            var yy = 0.0
+            var rr = 0.0
+            var ry = 0.0
+            for i in range(n):
+                yy += y[i] * y[i]
+                rr += residual[i] * residual[i]
+                ry += residual[i] * y[i]
+            var xtr = List[Float64]()
+            for j in range(d):
+                var s = 0.0
+                for i in range(n):
+                    s += x[j * n + i] * residual[i]
+                xtr.append(s)
+            if _oracle_gap(xtr, coef, rr, ry, l1_alpha, l2_alpha) < tol * yy:
+                break
     var intercept = 0.0
     if fit_intercept:
         var s = 0.0

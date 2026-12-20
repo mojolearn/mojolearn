@@ -83,7 +83,7 @@
         {
           "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 5},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "fit_data", "value": "float", "doc": "Stopping tolerance, scikit-learn's default 1e-4: a sweep stops the fit when the largest coefficient is below tol or the largest coefficient change is below tol times it (cuML's rule); scikit-learn compares the duality gap with tol times the squared norm of y instead."
+          "stage": "fit_data", "value": "float", "doc": "The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.", "note": "lane w520-s1a: scikit-learn's rule (_cd_fast.pyx enet_coordinate_descent), solver/impl/cd.mojo `cd_sweep_candidate`, `cd_gap_rows` / `cd_gap_gram`; the gap is computed only at those sweeps"
         }
       ],
       "methods": [
@@ -95,6 +95,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door x_linear_native_door `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
+        {"name": "dual_gap_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.", "note": "lane w520-s1a: scikit-learn's dual_gap_; x_linear/cd_member.mojo CD_BLOCK_DUAL_GAP, the solver's second info word"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
         {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (old mojolearn._solver_impl, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
@@ -172,7 +173,7 @@
         {
           "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 5},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "fit_data", "value": "float", "doc": "Stopping tolerance, scikit-learn's default 1e-4: a sweep stops the fit when the largest coefficient is below tol or the largest coefficient change is below tol times it (cuML's rule); scikit-learn compares the duality gap with tol times the squared norm of y instead."
+          "stage": "fit_data", "value": "float", "doc": "The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.", "note": "lane w520-s1a: scikit-learn's rule (_cd_fast.pyx enet_coordinate_descent), solver/impl/cd.mojo `cd_sweep_candidate`, `cd_gap_rows` / `cd_gap_gram`; the gap is computed only at those sweeps"
         }
       ],
       "methods": [
@@ -184,6 +185,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients; the l1 penalty sets some exactly to zero."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door x_linear_native_door `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
+        {"name": "dual_gap_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.", "note": "lane w520-s1a: scikit-learn's dual_gap_; x_linear/cd_member.mojo CD_BLOCK_DUAL_GAP, the solver's second info word"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
         {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (old mojolearn._solver_impl, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}

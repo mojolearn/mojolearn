@@ -109,8 +109,9 @@ def cd_fit_weighted(
     mut trace: IdentityTrace,
     prefix: String,
     launch: CdLaunch,
-) raises -> Tuple[Int, Float32]:
-    """Weighted `cdFit` (module docstring). `x` is column-major and, with
+) raises -> Tuple[Int, Float32, Float64]:
+    """Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
+    lane w520-s1a). `x` is column-major and, with
     `labels` and `sw` (`n_rows` non-negative weights, not all zero; the
     Python layer checks them), MUTATED IN PLACE: `x` and `labels` come back
     centered and scaled, `sw` rescaled. `coef` is the starting point (the
@@ -211,4 +212,4 @@ def cd_fit_weighted(
     _ = ratio^
     _ = mu_input^
     _ = mu_labels^
-    return (out[0], intercept)
+    return (out[0], intercept, out[2])
