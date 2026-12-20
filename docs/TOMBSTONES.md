@@ -27212,4 +27212,4 @@ each marker now live. Nothing here was deleted or rewritten.
 - Recoverable at: `064887f131` (the branch base, before the first deletion commit). Patch (the reverse of the lane's
   code changes, `git apply` from the repo root at the lane's head):
   `~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch` (sha256
-  96da6aa8a359bd1350cf2a62b51b26cada1d8fd74d48553b00be25a29f66e3ff).
+  5f0ce125f354af9b0046afbccb58844a8bd6a54629f210ac65137c4ea13b5414).
