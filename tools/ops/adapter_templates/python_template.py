@@ -777,9 +777,9 @@ def python_offered(plans):
     for e in estimators:
         name = e["name"]
         try:
-            # (lane parity-wiring round 2, parity-large-c W6: a class origin/main kept private, `_IterableCV`, keeps its
-            # one leading underscore, as attribute_identifier keeps an attribute's; a dunder is still refused)
-            attribute_identifier(name) if name.startswith("_") else identifier(name, "the estimator")
+            # (lane w513: the one private class, `_IterableCV`, is no public name now (its schema says "internal"; the
+            # manifest leaves it out), so its leading-underscore branch is gone: an estimator name is an identifier)
+            identifier(name, "the estimator")
             if name in RUNTIME_NAMES or name in modules:
                 raise Refused("the name %s is the package's" % name)
             if name in seen:

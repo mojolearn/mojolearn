@@ -166,7 +166,6 @@ def _member(estimator: String, keys: List[String], values: List[SchemaValue], gr
     fit_y(one.search, x, rows, cols, y, rows, 1)
     var best = meta_state(one.search, String("best_estimator_"), 0)
     _ = base.handle
-    _ = one.folds.member.handle
     return best^
 
 
@@ -629,7 +628,6 @@ def _rnn_member() raises:
     _ = s1.handle
     _ = s2.handle
     _ = base.handle
-    _ = one.folds.member.handle
 
 
 def _calibrated_propagation() raises:

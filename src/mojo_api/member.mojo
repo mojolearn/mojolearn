@@ -3033,15 +3033,16 @@ struct Windows(Movable):
 
 
 struct FoldPairs(Movable):
-    """EXPLICIT CROSS-VALIDATION FOLDS, a `cv` given as (train, test) row-index pairs counted from 0, as the core's
-    `_IterableCV` splitter made BY NAME, owned by this value. The folds are laid out as any nested value (`TreeValue`: a
-    list of (train, test) tuples, each side a list of ints) and handed as the splitter's `cv`: the entry reads the folds
-    from it (capi `_c_named_into`, core/member_param_tree.mojo `tree_fold_words`; a pair of other than two sides refused
-    in scikit-learn's words). Pass `value()` as the `cv` of a function call, or `Value(folds.value())` to a
-    constructor's `cv`; keep this value alive past the call. (Lane mojo-over-c: the in-process `tree_fold_words` call
-    and its NUMBERS value are gone; the TREE is the one form every adapter sends.)"""
+    """EXPLICIT CROSS-VALIDATION FOLDS, a `cv` given as (train, test) row-index pairs counted from 0. The folds are laid
+    out as any nested value (`TreeValue`: a list of (train, test) tuples, each side a list of ints) and handed over as
+    the `cv` itself: the core reads explicit folds from that TREE and makes its own splitter of them (capi
+    `_c_named_into` / `_folds_splitter`, core/member_param_tree.mojo `tree_fold_words`; a pair of other than two sides
+    refused in scikit-learn's words), as every other adapter sends them. Pass `value()` as the `cv` of a function call,
+    or `Value(folds.value())` to a constructor's `cv`. (Lane mojo-over-c: the in-process `tree_fold_words` call and its
+    NUMBERS value are gone. Lane w513: the splitter is no longer made here BY NAME, `_IterableCV`, which is no public
+    name; this value holds the TREE and makes no C call.)"""
 
-    var member: Member
+    var tree: TreeValue
 
     def __init__(out self, trains: List[List[Int]], tests: List[List[Int]]) raises:
         # (one pair per fold of EITHER list, a missing side left out, so a trains / tests length mismatch is a pair of
@@ -3059,14 +3060,12 @@ struct FoldPairs(Movable):
                 tree.list(len(tests[k]))
                 for j in range(len(tests[k])):  # small-loop(one side's row indices)
                     tree.integer(tests[k][j])
-        var keys: List[String] = ["cv"]
-        var values = List[SchemaValue]()
-        values.append(tree.value())
-        self.member = Member(String("_IterableCV"), keys^, values^)
+        self.tree = tree^
 
-    def value(mut self) raises -> SchemaValue:
-        """The splitter as an ESTIMATOR value (Member.estimator_value: its table handle)."""
-        return self.member.estimator_value()
+    def value(self) raises -> SchemaValue:
+        """The folds as the `cv` value: ONE TREE (TreeValue.value, one copy of the node words), from which the core
+        makes its splitter for the call or the state that takes it."""
+        return self.tree.value()
 
 
 def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatrix, rows: Int, cols: Int,

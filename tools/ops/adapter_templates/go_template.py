@@ -447,9 +447,8 @@ def step2_name(core, go, taken, kind):
 def type_name(name):
     """An estimator's Go type: its Python class name as it is (KMeans); a core name that is not a Go type name
     (make_scorer, a dotted name) is Pascal of it (MakeScorer), and its type's doc says its core name
-    (names.renamed_doc). A name with a leading underscore (the core's `_IterableCV`, a class Python keeps private) is the
-    Pascal of it too (IterableCV), as C++ serves it (n_IterableCV) and Python (its one leading underscore kept): lane
-    left-rust (was: kept as it is and refused by Names.take, the type LEFT)."""
+    (names.renamed_doc). (Lane w513: the one class with a leading underscore, the core's `_IterableCV`, is no public
+    name and not in the manifest.)"""
     name = str(name)
     if IDENT.match(name):
         return name
