@@ -289,7 +289,7 @@
     },
     {
       "name": "OneVsRestClassifier",
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "decision_function"}},
       "kind": 4,
       "role": "classifier",
       "doc": "Multiclass classification with one binary classifier per class.",
@@ -322,12 +322,17 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?"], "output": "self", "doc": "Fit one more batch: every binary classifier's own partial_fit on its class's indicator (one classifier for two classes). The first call needs `classes`, every class y will hold; the estimator must have partial_fit. Returns the estimator.", "note": "w520-s2 (scikit-learn's OneVsRestClassifier.partial_fit): ensemble/ensemble_member.mojo `_partial_fit_units`; MEMBER_CAN_PARTIAL_FIT only when the base has it"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "doc": "Each class's binary classifier's decision_function for the rows of X: float64 of shape (n_samples, n_classes), one column per class in the order of classes_; with two classes the one classifier's, of length n_samples. The estimator must have decision_function. Raises NotFittedError before fit.", "note": "w520-s2 (scikit-learn's OneVsRestClassifier.decision_function): ensemble/ensemble_member.mojo `_predict_ovr` (the decision columns predict reads, ovr_assemble_run finish 0)"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
+        {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "note": "w520-s2 (scikit-learn alignment): as VotingClassifier's", "doc": "Number of classes."},
+        {"name": "multilabel_", "constant": 0, "shape": "scalar", "dtype": "U8", "note": "w520-s2 (scikit-learn alignment): this class takes one label per row (a multilabel indicator y is not taken), so the value is always false", "doc": "Whether this is a multilabel classifier: always false (0), since y holds one label per row."},
+        {"name": "label_binarizer_", "result": true, "shape": "scalar", "dtype": "I64", "note": "w520-s2-audit (the orchestrator's decision): label_binarizer_ is a RESULT: read it with mojolearn_estimator_result(state, 'label_binarizer_'): its field label_binarizer_ is a NEW fitted LabelBinarizer state the caller owns (free it with mojolearn_member_free), built from classes_ (ensemble/meta_admit_result.mojo `_ovr_label_binarizer`), its field family its family", "doc": "The fitted LabelBinarizer that turns y into one column per class: its classes_ are this estimator's classes_. Its sparse_output is False (this library's LabelBinarizer is dense), where scikit-learn's is True."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
         {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, one per class (one in total for two classes)."}
       ]
@@ -427,6 +432,9 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",
          "doc": "Fit one copy of estimator per target: y has shape (n_samples, n_outputs), and copy j is fitted on X and column j of y (sample_weight passed to each). Returns the estimator."},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",
+         "note": "w520-s2 (scikit-learn's MultiOutputRegressor.partial_fit): ensemble/ensemble_member.mojo `_partial_fit_units`; MEMBER_CAN_PARTIAL_FIT only when the base has it",
+         "doc": "Fit one more batch: copy j of estimator takes its own partial_fit on X and column j of y (sample_weight passed to each). The estimator must have partial_fit. Returns the estimator."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "member_dtype": true,
          "note": "Each output's prediction in the base's own dtype (float32 or float64, ensemble/ensemble_member.mojo `_outputs`); F64 is the wide request (so member_dtype).",
          "doc": "Each target's regressor's predictions for the rows of X, side by side: an array of shape (n_samples, n_outputs) in the regressors' dtype. Raises NotFittedError before fit."},
@@ -470,8 +478,11 @@
          "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "sample_weight:F32[n]?"], "output": "self",
-         "doc": "Fit one copy of estimator per output: y has shape (n_samples, n_outputs) of class labels, and copy j is fitted on X and column j of y (sample_weight passed to each). Returns the estimator."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"y": "Y"}, "note": "w520-s2-audit: scikit-learn 1.9.1 MultiOutputClassifier.fit(X, Y, sample_weight=None, **fit_params) names its targets Y (partial_fit and score keep y)",
+         "doc": "Fit one copy of estimator per output: Y has shape (n_samples, n_outputs) of class labels, and copy j is fitted on X and column j of Y (sample_weight passed to each). Returns the estimator."},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self",
+         "note": "w520-s2 (scikit-learn's MultiOutputClassifier.partial_fit): ensemble/ensemble_member.mojo `_partial_fit_units` (output j's codes and class count, `call.class_counts`); MEMBER_CAN_PARTIAL_FIT only when the base has it. The core codes the rows x outputs labels per output (w520-s2-audit: core/member_host_door.mojo `_fit_steps` multi_partial, core/member_partial_classes.mojo `member_partial_classes_outputs`): the first call's classes= is every output's table, each output's class count in call.class_counts",
+         "doc": "Fit one more batch: copy j of estimator takes its own partial_fit on X and column j of y (sample_weight passed to each). The first call needs `classes`, one array of every label any output will hold, which becomes each output's classes (scikit-learn takes one array per output). The estimator must have partial_fit. Returns the estimator."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n,t]", "member_dtype": true,
          "note": "2026-12-15: each output's member's labels side by side, the RESULT in the members' dtype (the first strict verify read 'has dtype 1, its case states 3'), so member_dtype, as predict_proba's members' probabilities.",
          "doc": "Each output's classifier's labels for the rows of X, side by side: an array of shape (n_samples, n_outputs). Raises NotFittedError before fit."},

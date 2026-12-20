@@ -20,7 +20,7 @@ from cluster.archive_member_cluster import archive_save_hdbscan, archive_load_hd
 # KMeans' model file (moved unchanged from glm/archive_unit_linear.mojo with its row, lane untangle2-map O4)
 from cluster.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
 from neighbors.archive_member_neighbors import (
-    archive_save_knn, archive_load_knn, archive_save_radius, archive_load_radius, archive_save_ivf, archive_load_ivf,
+    archive_save_knn, archive_load_knn, archive_load_radius, archive_save_ivf, archive_load_ivf,
     archive_save_ann, archive_load_ann, archive_ann_table,
 )
 
@@ -46,8 +46,9 @@ def archive_save_unit_cluster(plan: MemberPlan, record: MemberSchemaRecord, stat
         return archive_save_knn(plan, record, state, 1)
     if name == "KNeighborsRegressor":
         return archive_save_knn(plan, record, state, 2)
-    if name == "RadiusNeighbors":
-        return archive_save_radius(plan, record, state)  # lane lack-b2
+    # (TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2; its save
+    # `archive_save_radius` is recoverable at the lane's parent commit 064887f131. NearestNeighbors saves as
+    # mojolearn-knn-1; a saved mojolearn-radius-1 file still loads, as a NearestNeighbors, below.)
     if name == "IVFIndex":
         return archive_save_ivf(plan, record, state)  # lane lack-b2
     if name == "IVFPQIndex" or name == "CagraIndex" or name == "IVFSQIndex" or name == "IVFRaBitQIndex":
@@ -92,7 +93,7 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, 
         if saved == "KNeighborsRegressor":
             return archive_load_knn(members, 2)
         raise _not_held(saved, tag)
-    if tag == "mojolearn-radius-1":  # lane lack-b2
+    if tag == "mojolearn-radius-1":  # lane lack-b2; w520-s2: a RadiusNeighbors file loads as NearestNeighbors (plan P10)
         if saved != "RadiusNeighbors":
             raise _not_held(saved, tag)
         return archive_load_radius(members)

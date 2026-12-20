@@ -433,7 +433,8 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
         return
     if kind == PAR_KIND_QUERIES:
         var entry = par_state(handle, String(_QUERY_CLASS_TEXT))
-        var queried: List[String] = [String("NearestNeighbors"), String("RadiusNeighbors"),
+        # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10: its radius_neighbors is NearestNeighbors')
+        var queried: List[String] = [String("NearestNeighbors"),
                                      String("KNeighborsClassifier"), String("KNeighborsRegressor"),
                                      String("KernelDensity")]
         par_class_admit(entry, queried, String(_QUERY_CLASS_TEXT))
@@ -627,12 +628,11 @@ def _query(holder: _HolderPtr, call: _CallPtr) raises:
         # the first method the estimator answers (the old `_METHODS` table's order)
         if name == "KernelDensity":
             method = 5
-        elif name == "RadiusNeighbors":
-            method = 2
         else:
             method = 1
-    var allowed = (method == 1 and name != "RadiusNeighbors" and name != "KernelDensity") or (
-        method == 2 and name == "RadiusNeighbors") or (
+    # (w520-s2, plan P10: radius_neighbors is NearestNeighbors' query, RadiusNeighbors being merged into it)
+    var allowed = (method == 1 and name != "KernelDensity") or (
+        method == 2 and name == "NearestNeighbors") or (
         method == 3 and (name == "KNeighborsClassifier" or name == "KNeighborsRegressor")) or (
         method == 4 and name == "KNeighborsClassifier") or (method == 5 and name == "KernelDensity")
     if not allowed:
