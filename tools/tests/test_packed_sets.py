@@ -200,6 +200,30 @@ def test_every_gpu_set_is_packed_one_archive_a_vendor_and_the_cpu_library_never(
     assert PS.set_of("libmojolearn_unit_linear_gfx90a_fast.so") == "gfx90a_fast" and PS.set_of(IFRONT) == SETS[1]
 
 
+def test_measure_prices_each_set_in_its_vendors_archive_and_a_ptx_target_that_is_not_built(tmp_path):
+    import io
+    members = members_of()
+    members[IUNIT] = members[IUNIT] + b"\n.target sm_80\n"       # a PTX module's directive, as the real units carry
+    _core, nvidia, _d = _wheels(tmp_path, members)
+    said = io.StringIO()
+    rows = PS.measure([nvidia], out=said)
+    assert [(v, what, n) for v, what, n, _raw, _packed in rows] == [("cuda", "every set", 3)] + [
+        ("cuda", "only " + s, 1) for s in SETS] + [("cuda", "without " + s, 2) for s in SETS]
+    full = rows[0]
+    assert full[3] == sum(len(b) for b in members.values()) and full[4] == len(PS.write_archive(members))
+    # a second and third set cost little beside the first (their host code is shared): the whole point
+    alone = {what: packed for _v, what, _n, _raw, packed in rows if what.startswith("only ")}
+    assert full[4] < sum(alone.values()) and "adds" in said.getvalue()
+    # a PTX target that is not built yet, priced as the source's sets with the directive rewritten
+    more = PS.measure([nvidia], clone=["sm_80=sm_75"], out=io.StringIO())
+    assert more[0][2] == 5 and more[0][3] == full[3] + sum(len(members[f]) for f in FAST | IDENTICAL)
+    cloned = PS._clone_ptx(members, "sm_80", "sm_75")
+    assert sorted(cloned) == sorted(f.replace("sm_80", "sm_75") for f in FAST | IDENTICAL)
+    assert cloned[IUNIT.replace("sm_80", "sm_75")].endswith(b"\n.target sm_75\n")
+    with pytest.raises(SystemExit):
+        PS._clone_ptx(members, "sm_80", "sm_100")
+
+
 # ---------------------------------------------------------------- pack and audit (tools/ops/capi_wheel.py)
 
 AMD = {"libmojolearn_core_gfx942_identical.so": b"\x7fELF amd i", "libmojolearn_core_gfx942_fast.so": b"\x7fELF amd f"}

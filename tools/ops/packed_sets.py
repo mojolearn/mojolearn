@@ -24,6 +24,8 @@ device code and little else: a new architecture adds megabytes, not a set. One a
                               content identity. The adapter checks every unpacked file against it.
     expand(files)             {name: bytes} with every archive of lib/ replaced by its members (the audit, the unpack of
                               tools/release_core_columns.py, the native archives: they read the libraries, not the pack)
+    packed_sets.py measure WHEEL... [--clone-ptx sm_80=sm_75]    what each set costs: the size of each vendor's archive
+                              over the wheels' GPU libraries, with every set, each set alone, and without each set
 
 THE ARCHIVE: a tar (GNU format) of the vendor's fronts and units, by name in sorted order (so the libraries of one unit,
 one per set, lie next to each other: libmojolearn_unit_linear_sm_80_fast.so, ..._sm_80_identical.so,
@@ -231,3 +233,115 @@ def expand(files):
                 raise ValueError("%s: the member %s is also a plain file beside it" % (n, member))
             out[member] = data
     return out
+
+
+# ---------------------------------------------------------------- measure (what a set costs in its vendor's archive)
+
+def _wheel_libraries(paths):
+    """{file: bytes} of every GPU front and unit the wheels `paths` carry in mojolearn/lib/, a plain member or a member
+    of an archive (any *.tar.xz of lib/: this release's per-vendor archives and 0.9.1's per-set ones)."""
+    import zipfile
+    out = {}
+    for path in paths:
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                base = n.rsplit("/", 1)[-1]
+                if not n.startswith("mojolearn/lib/") or n.endswith("/"):
+                    continue
+                if base.endswith(SUFFIX):
+                    out.update({f: b for f, b in read_archive(z.read(n)) if set_of(f)})
+                elif set_of(base):
+                    out[base] = z.read(n)
+    return out
+
+
+def _clone_ptx(libraries, source, target):
+    """The sets of the PTX target `source` again as the target `target`: the same bytes with the PTX `.target
+    <source>` directive rewritten (the two names have one length), under the target's file names. What a PTX library of
+    another compute capability costs in the archive IF its PTX is the source's but for that directive (measured so for
+    sm_89 against sm_80 on 2026-12-16); the build of the real library is what proves it."""
+    if len(source) != len(target):
+        raise SystemExit("packed_sets measure: --clone-ptx %s=%s: the two names must have one length" % (source, target))
+    out = {}
+    for f, b in libraries.items():
+        m = SET_RE.match(f)
+        if m and m.group(1) == source:
+            out[f.replace("_%s_" % source, "_%s_" % target)] = b.replace(b".target " + source.encode(),
+                                                                         b".target " + target.encode())
+    if not out:
+        raise SystemExit("packed_sets measure: --clone-ptx: the wheels hold no %s library" % source)
+    return out
+
+
+def measure(wheels, clone=(), workers=None, out=None):
+    """WHAT EACH SET COSTS: for every vendor whose GPU libraries the wheels `wheels` carry, the size of the vendor's
+    archive holding every set, of each set alone, and of the archive without each set (so `all - without` is what that
+    set adds to its vendor's wheel: its device code and whatever host code no other set shares). Prints one line a
+    variant and returns the rows. PARALLEL: the variants are independent compressions, at once on a thread pool (lzma
+    compresses without the interpreter lock), as many as the cores and the memory hold (one compression of a vendor's
+    libraries takes about 11 x the dictionary, 2.9 GB, beside the libraries read once)."""
+    import concurrent.futures
+    import os
+    libraries = _wheel_libraries(wheels)
+    for pair in clone:
+        source, _eq, target = pair.partition("=")
+        libraries.update(_clone_ptx(libraries, source, target))
+    by_vendor = {}
+    for f in libraries:
+        target = SET_RE.match(f).group(1)
+        vendor = "metal" if target == "metal" else "cuda" if target.startswith("sm_") else "hip"
+        by_vendor.setdefault(vendor, {}).setdefault(set_of(f), []).append(f)
+    jobs = []
+    for vendor, sets in sorted(by_vendor.items()):
+        names = sorted(sets)
+        jobs.append((vendor, "every set", names))
+        if len(names) > 1:
+            jobs += [(vendor, "only " + s, [s]) for s in names]
+            jobs += [(vendor, "without " + s, [x for x in names if x != s]) for s in names]
+    if workers is None:
+        try:
+            memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        except (ValueError, OSError, AttributeError):
+            memory = 8 << 30
+        held = sum(len(b) for b in libraries.values())
+        workers = max(1, min(len(jobs), os.cpu_count() or 1, int((memory - held) // (7 << 29))))
+
+    def one(job):
+        vendor, what, names = job
+        members = {f: libraries[f] for s in names for f in by_vendor[vendor][s]}
+        return vendor, what, len(names), sum(len(b) for b in members.values()), len(write_archive(members))
+
+    rows = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for row in pool.map(one, jobs):
+            rows.append(row)
+            print("%-6s %-28s sets=%d unpacked=%d packed=%d" % row, file=out or sys.stdout, flush=True)
+    full = {v: packed for v, what, _n, _raw, packed in rows if what == "every set"}
+    for vendor, what, _n, _raw, packed in rows:
+        if what.startswith("without "):
+            print("%-6s %-28s adds %d bytes to its vendor's archive" % (vendor, what[len("without "):],
+                                                                       full[vendor] - packed),
+                  file=out or sys.stdout)
+    return rows
+
+
+def main(argv=None):
+    """packed_sets.py measure WHEEL... [--clone-ptx SOURCE=TARGET]... [--workers N]: the size of each vendor's archive
+    over the GPU libraries of the wheels named, with each set alone and without each set (`measure`). Builds nothing and
+    changes nothing: it reads wheels and compresses in memory."""
+    import argparse
+    ap = argparse.ArgumentParser(description=main.__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("measure")
+    m.add_argument("wheels", nargs="+")
+    m.add_argument("--clone-ptx", action="append", default=[], metavar="SOURCE=TARGET",
+                   help="add the PTX target SOURCE's sets again as TARGET (e.g. sm_80=sm_75), to price a PTX target "
+                        "that is not built yet")
+    m.add_argument("--workers", type=int, default=None)
+    args = ap.parse_args(argv)
+    measure(args.wheels, args.clone_ptx, args.workers)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
