@@ -1590,7 +1590,7 @@ _verify_api_faults.py	check_faults (CAUGHT_AND_RESTORED per arm, NOT_APPLICABLE 
 _verify_api.py	resolve / package (side-bound public objects)	device='cpu' / 'gpu' view of every class	-	EXISTING	core automatic: device columns (each lane runs on the column whose library is loaded: CPU, Metal, CUDA, ROCm)
 _verify_api.py	encode / Recorder (exact bytes, sha256, JSONL evidence)	evidence rows per endpoint	verify_lanes	CORE_CMD	the evidence document (mojolearn.core-verify-evidence.v1): one cell per lane with digest and outcome
 _verify_api_runner.py	registry / selected_endpoints (scope all / neural)	endpoint routing by family	verify_lanes	CORE_CMD	lane selection by name list or profile prefix
-_verify_api_runner.py	capture (per side, not-applicable device-only / installation-side / cpu-only)	one side's capture	verify_lanes	CORE_CMD	NOT_ON_COLUMN outcome for a lane a column cannot run (gpu_only, needs_float64)
+_verify_api_runner.py	capture (per side, not-applicable device-only / installation-side / cpu-only)	one side's capture	verify_lanes	CORE_CMD	NOT_ON_COLUMN outcome for a lane a column cannot run (gpu_only)
 _verify_api_runner.py	differences / output_contract	exact output and contract comparison	verify_compare	CORE_CMD	cell by cell AGREE / DIFFER / INCOMPARABLE
 _verify_api_runner.py	admit (one shared reference, NVIDIA canonical, CPU witness, per-vendor validation)	reference admission	verify_install_reference	CORE_CMD	produced (CPU column) + confirming document; refuses another schema/version/mode, a divergent pair, a failing lane
 _verify_api_runner.py	side_differences / SIDE_REPORTING_METHODS	CPU side vs NVIDIA beyond side labels	verify_cross_check	CORE_CMD	the same lanes asked of the CPU column's library and compared lane by lane

@@ -483,10 +483,6 @@ struct VerifyLane(Copyable, Movable):
     # THE ANSWER TAMPER of this run (VERIFY_FLAG_TAMPER_ANSWER; set by the front, core/core_verify.mojo `_ask`, never
     # written by the generator): the lane's first expectation is moved before it is judged, so the lane must read WRONG
     var tamper_answer: Bool
-    # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')): on the Apple
-    # GPU column, which has no float64, it is NOT_ON_COLUMN (the member refuses there in PyTorch's MPS words, the
-    # smoke's part seq_dtypes checks that refusal). Written by the generator from a lane's "needs_float64": true.
-    var needs_float64: Bool
     # lane core-asks (2026-12-08; genfix6's open W-DG7 row distributed.sequential_source): THE FIT FROM A SOURCE. > 0:
     # the lane's fit takes no X or y; the core verify writes the lane fixture's rows as one-step records of a batch-shard
     # directory (core/verify_batch_shards.mojo `batch_source_rows_write`: X's rows the records, y their targets; a
@@ -639,7 +635,6 @@ struct VerifyLane(Copyable, Movable):
         self.expect_extents = List[Int]()
         self.expect_calls = List[Int]()  # (empty: every entry is the lane's one judged call's)
         self.tamper_answer = False
-        self.needs_float64 = False
         self.source_batch = 0
         self.fit_arrays = List[VerifyArray]()  # lane verify-forms: empty, no allocation, for every other lane
         self.fit_dst_shape = List[Int64]()
