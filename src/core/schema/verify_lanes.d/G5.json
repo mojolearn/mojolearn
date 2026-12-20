@@ -348,7 +348,8 @@
 
     {"lane": "identity.x-pa-reg", "old_case": "linear.py:x-pa-reg", "profile": "identity",
      "note": "PassiveAggressiveRegressor(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
-     "estimator": "PassiveAggressiveRegressor", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "PassiveAggressiveRegressor", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-pa-reg-score", "old_case": "tools/identity_lanes/m_score.py:x-pa-reg-score", "note": "PassiveAggressiveRegressor(max_iter=5, tol=None, random_state=5) (base x-pa-reg) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-sgd-ocsvm", "old_case": "linear.py:x-sgd-ocsvm", "profile": "identity",
      "note": "SGDOneClassSVM(nu=0.2, max_iter=5, tol=None, random_state=5); coef_ and offset_ digested.",
