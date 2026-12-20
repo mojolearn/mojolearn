@@ -2878,9 +2878,10 @@ def _sk_tree_count(slot: _SlotPtr) raises -> Int:
 
 def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     """GB_QUERY_APPLY, scikit-learn's apply: each row's leaf node in every tree of estimators_, float64 rows x
-    (trees x K). The predict traversal itself gives it: the per-tree capture of the model text whose leaves hold
-    their nodes (`gbdt_text_leaf_nodes`), on the device or the host column like predict, one download; the pinned
-    class's column of a MultiClass fit is node 0 of its one-leaf tree."""
+    (n_estimators x K). The predict traversal itself gives it: the per-tree capture of the model text whose leaves
+    hold their nodes (`gbdt_text_leaf_nodes`), on the device or the host column like predict, one download; the
+    pinned class's column of a MultiClass fit is node 0 of its one-leaf tree, and the stages an early-stopped fit did
+    not grow are -1 (the answer keeps the parameter's shape, as staged_predict's)."""
     if _sk_family(slot) != _SK_GB:
         raise Error("member ABI: a " + _sk_name(slot) + " member has no query " + String(GB_QUERY_APPLY))
     _require_fitted(slot, "apply()")
@@ -2888,37 +2889,40 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     _sk_trees(slot)
     var rows = call[].x.rows
     var trees = len(slot[].tree_offsets) - 1
+    var stages = max(slot[].config.n_estimators, 1)
     var k_cols = _sk_columns(slot)
     _dense(call[].dst, MEMBER_F64, "the apply output")
-    if call[].dst.rows != rows or call[].dst.cols != trees * k_cols:
-        raise Error("ValueError: the apply output holds rows x (trees * " + String(k_cols) + ") values")
-    if rows == 0 or trees == 0:
+    if call[].dst.rows != rows or call[].dst.cols != stages * k_cols or trees > stages:
+        raise Error("ValueError: the apply output holds rows x (n_estimators * " + String(k_cols) + ") values")
+    if rows == 0:
         return
     var dim = slot[].tree_outputs
-    var marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)), slot[].tree_leaf_node,
-                                      slot[].tree_leaf_offsets, dim)
-    var entry = entry_ref_gil_free(call[].route.entry)
+    var ids = List[Float32](length=max(rows * trees * dim, 1), fill=0.0)
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
-    var ids = List[Float32](length=rows * trees * dim, fill=0.0)
-    var mode = _PREDICT_RAW + (_CAPTURE_PER_TREE << 4) + (trees << 8)
-    _ = xg_predict_multi(entry, Int(marked.unsafe_ptr()), marked.byte_length(), Int(cm.unsafe_ptr()), rows,
-                         Int(ids.unsafe_ptr()), mode)
+    if trees > 0:
+        var marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
+                                          slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim)
+        var entry = entry_ref_gil_free(call[].route.entry)
+        var mode = _PREDICT_RAW + (_CAPTURE_PER_TREE << 4) + (trees << 8)
+        _ = xg_predict_multi(entry, Int(marked.unsafe_ptr()), marked.byte_length(), Int(cm.unsafe_ptr()), rows,
+                             Int(ids.unsafe_ptr()), mode)
+        _ = marked.byte_length()  # read through its address above
     var source = _F32P(unsafe_from_address=Int(ids.unsafe_ptr()))
     var target = _F64P(unsafe_from_address=call[].dst.data)
-    var tasks = host_predict_task_count_work(rows, rows * trees * k_cols)
+    var tasks = host_predict_task_count_work(rows, rows * stages * k_cols)
     var chunk = host_predict_chunk(rows, tasks)
 
-    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm trees, imm k_cols, imm dim}:
+    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm trees, imm stages, imm k_cols, imm dim}:
         for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            for t in range(trees):  # small-loop(the trees of one row)
-                var node = Float64(source[(r * trees + t) * dim])
+            for t in range(stages):  # small-loop(the stages of one row)
+                var node = Float64(source[(r * trees + t) * dim]) if t < trees else -1.0
                 for k in range(k_cols):  # small-loop(K: the classes of a MultiClass fit)
-                    target[(r * trees + t) * k_cols + k] = 0.0 if (k_cols > 1 and k == k_cols - 1) else node
+                    var pinned = k_cols > 1 and k == k_cols - 1
+                    target[(r * stages + t) * k_cols + k] = (0.0 if t < trees else -1.0) if pinned else node
 
     host_parallelize(task, tasks)
     _ = len(ids)
     _ = len(cm)
-    _ = marked.byte_length()
 
 
 def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raises -> Bool:
@@ -3751,7 +3755,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             var applied = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             _require_fitted(applied, "apply()")
             call[].dst.rows = call[].x.rows
-            call[].out_cols = _sk_tree_count(applied) * _sk_columns(applied)
+            call[].out_cols = max(applied[].config.n_estimators, 1) * _sk_columns(applied)
             call[].out_dtype = MEMBER_F64
             call[].classes = classes
             return 0
