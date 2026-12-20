@@ -1107,9 +1107,9 @@
    "note": "MLPClassifier(hidden_layer_sizes=(10,), solver='sgd', learning_rate='adaptive', batch_size=6, max_iter=6, learning_rate_init=5e-2, random_state=1) (relu, Nesterov momentum): the fitted state.",
    "estimator": "MLPClassifier", "construct": {"hidden_layer_sizes": [10], "solver": "sgd", "learning_rate": "adaptive", "batch_size": 6, "max_iter": 6, "learning_rate_init": 0.05, "random_state": 1}, "fixture": "shared"},
   {"lane": "identity.sequence-mlp.logistic", "old_case": "tools/identity_lanes/sequence.py:sequence-mlp", "profile": "identity",
-   "note": "MLPClassifier(hidden_layer_sizes=(6,), activation='logistic', batch_size=6, max_iter=6, random_state=2) (binary): predict_proba.",
+   "note": "MLPClassifier(hidden_layer_sizes=(6,), activation='logistic', batch_size=6, max_iter=6, random_state=2) (binary): predict_log_proba (w520-s2: the new method on this existing lane; it is predict_proba's forward then the log, so predict_proba's body stays covered).",
    "estimator": "MLPClassifier", "construct": {"hidden_layer_sizes": [6], "activation": "logistic", "batch_size": 6, "max_iter": 6, "random_state": 2}, "fixture": "shared",
-   "call": {"method": "predict_proba", "input": "x"}},
+   "call": {"method": "predict_log_proba", "input": "x"}},
 
   {"lane": "identity.sequence-theta", "old_case": "tools/identity_lanes/sequence.py:sequence-theta", "profile": "identity",
    "note": "AutoTheta(season_length=4) over two positive seasonal series of 24 observations (the ACF test, multiplicative decomposition): the fitted state.",
