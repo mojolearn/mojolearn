@@ -216,7 +216,7 @@ def _cv_score_nan() raises:
     values.append(named_text("raise"))
     values.append(named_int(3))
     var a = _cv_arrays(data[0], data[1], True)
-    expect_words(call_refusal(String("cross_val_score"), keys, values, a[0], a[1]), "NaN",
+    expect_words(call_refusal(String("model_selection.cross_val_score"), keys, values, a[0], a[1]), "NaN",
                  "cross_val_score(Ridge, X with NaN, error_score='raise')")
     _ = ridge.handle
 

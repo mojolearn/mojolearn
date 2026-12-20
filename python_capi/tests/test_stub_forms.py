@@ -3296,7 +3296,7 @@ def test_a_scorer_is_called_with_an_estimator_as_the_cores_scorer_call():
     X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
     y = np.array([0, 0, 1, 1])
     est = ml.LogisticRegression().fit(X, y)
-    scorer = ml.model_selection.make_scorer(ml.metrics.accuracy_score)
+    scorer = ml.metrics.make_scorer(ml.metrics.accuracy_score)
     assert "kind=CALLABLE" in line(last_call(), "value score_func") and "accuracy_score" in last_call()
     score = scorer(est, X, y)
     rec = last_call()

@@ -675,7 +675,7 @@ def _case_carriers() raises -> Bool:
         var block = Block()
         block.f32(x, [_ROWS, _COLS])
         block.f32(y, [_ROWS])
-        var scores = pb_field(fn_call(String("cross_val_score"), fkw, [String("X"), String("y")], block),
+        var scores = pb_field(fn_call(String("model_selection.cross_val_score"), fkw, [String("X"), String("y")], block),
                               String("scores"))
         ok = len(scores) == 2 and scores[0] == fold0[1] and scores[1] == fold1[1]
         var skw = Kw()

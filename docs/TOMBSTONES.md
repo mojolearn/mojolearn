@@ -27180,3 +27180,22 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move (no kernel or ordinary class changed). The two schema lanes became
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
+
+## PUBLIC PATHS moved to their scikit-learn module (2026-12-20, lane w520-s5)
+
+- What they were: second or misplaced import paths of names scikit-learn keeps in one module.
+  `mojolearn.f_classif`, `chi2`, `f_regression`, `r_regression`, `mutual_info_classif`, `mutual_info_regression`
+  (top level, also laid out in `feature_selection`) now live only in `mojolearn.feature_selection`;
+  `mojolearn.cross_val_score` (top level, also `model_selection`) only in `mojolearn.model_selection`;
+  `model_selection.make_scorer`, `model_selection.get_scorer`, `model_selection.get_scorer_names` only in
+  `mojolearn.metrics` (scikit-learn's `sklearn.metrics`). Every language package follows (the C path strings become
+  `feature_selection.f_classif`, `model_selection.cross_val_score`, `metrics.get_scorer`, ...).
+- Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; docs/plans/NO_DUPLICATES_2026-12-20.md T12,
+  docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 2): one public name per operation, where a scikit-learn user
+  imports it. No alias is kept.
+- Same entries and operations (mojolearn.preprocessing.functions.v1 0 to 5, mojolearn.msel.cv.v1 0,
+  mojolearn.msel.functions.v1 3 and 4); the schema rows moved to core/schema/functions/feature_selection.json,
+  model_selection_cv.json and metrics.json; core/schema/functions/model_selection_cv_top.json was deleted.
+- Bits: none move. The verify lanes are renamed with the paths (function:feature_selection.f_classif, ...): RECORD
+  OWED for those names at the next record.
+- Recoverable at: `064887f131` (the branch base). No patch: not an experiment.

@@ -4,7 +4,7 @@
  "default_estimator": "Ridge",
  "examples": {
   "model_selection.validation_curve": {"note": "Ridge's alpha (the default estimator's parameter) over two values", "values": {"param_name": {"kind": "str", "text": "alpha"}, "param_range": {"kind": "numbers", "tuple": [0.5, 1.0]}}},
-  "model_selection.get_scorer": {"note": "a name of get_scorer_names", "values": {"scoring": {"kind": "str", "text": "r2"}}},
+  "metrics.get_scorer": {"note": "a name of get_scorer_names", "values": {"scoring": {"kind": "str", "text": "r2"}}},
   "model_selection.scorer_call": {"note": "a name of get_scorer_names", "values": {"scoring": {"kind": "str", "text": "r2"}}},
   "mcrisk.mc_american": {"note": "the flag's doc: 'c' (call) or 'p' (put) (core/schema/functions/mcrisk.json)", "values": {"flag": {"kind": "str", "text": "c"}}},
   "mcrisk.mc_barrier": {"note": "the docs of flag and barrier_type (core/schema/functions/mcrisk.json); the barrier above the spot (0.5)", "values": {"flag": {"kind": "str", "text": "c"}, "barrier_type": {"kind": "str", "text": "up-and-out"}, "barrier": {"kind": "float", "number": 1.0}}},

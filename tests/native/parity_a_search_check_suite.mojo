@@ -690,7 +690,7 @@ def _check_cv() raises:
                 require(folds[0][f][j] != row, "fold " + String(f) + " trains on a test row")
     for i in range(36):  # small-loop(fixture rows)
         require(seen[i] == 1, "row " + String(i) + " is tested " + String(seen[i]) + " times")
-    var names_out = call(String("model_selection.get_scorer_names"), List[String](), List[SchemaValue](), List[String](),
+    var names_out = call(String("metrics.get_scorer_names"), List[String](), List[SchemaValue](), List[String](),
                          List[FunctionArray]())
     var names = names_out.texts[0].copy()
     var has_r2 = False
@@ -700,7 +700,7 @@ def _check_cv() raises:
         if i > 0:
             require(names[i - 1] < names[i], "get_scorer_names() is not sorted and unique at " + names[i])
     require(has_r2, "get_scorer_names() lacks 'r2'")
-    var problem = call_refusal(String("model_selection.get_scorer"), one_key("scoring"),
+    var problem = call_refusal(String("metrics.get_scorer"), one_key("scoring"),
                                one_value(named_text("missing-metric-name")), List[String](), List[FunctionArray]())
     expect_words(problem, "ValueError", "get_scorer('missing-metric-name')")
 
