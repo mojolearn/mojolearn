@@ -2260,6 +2260,163 @@ struct VerifyJudged(Movable, Defaultable):
             self.text = words^
 
 
+# ---------------------------------------------------------------- THE RIDERS (lane w520-v1, 2026-12-20; B3)
+# A rider (VerifyLane.fit_of) is a lane whose construction, makes, fixture and fit are its owner's and whose digest is
+# one more call of that fit (an estimator rider's `call_method`) or one make of its owner's run (a function rider's
+# `digest_make`): tools/ops/gen_verify_table.py `check_riders` proves it. When the owner runs in the same verify run, the
+# front (core/core_verify.mojo `_outcomes_of`) builds its riders and hands them over here: the owner's run fits ONCE,
+# runs its own call, then each rider's call on the same fitted state and the same (possibly tampered) fixture
+# (`_riders_run`), or reads each rider's make (`_function_riders`); each rider's digest is compared with ITS OWN reference
+# and its answer judged on ITS OWN expectations (`_rider_outcomes`), so a wrong answer or a changed digest of any one
+# method fails that method's lane by name. A rider selected without its owner runs whole, as the lane it is (the same
+# digest by construction). The tamper: the fit's moved word (or the first call that reads X when the fit reads none)
+# reaches every rider, as each rider's own run moved it before. Before this, every rider refitted (266 lanes in 100
+# groups). Small loops over an owner's few riders, once per run: no loop of a product call path.
+
+
+struct VerifyRiders(Movable, Defaultable):
+    """An owner's riders for one run (section note): the rider lanes the front built (references and bump set), and per
+    rider what the owner's run gave it: its digest ("" none), its refusal's words ("" none), its answer (VERIFY_ANSWER_*
+    and the first wrong expectation's words), its call's wall time; then its OUTCOME (`_rider_outcomes`). Empty (no
+    allocation) for every lane without riders: one length test per lane run."""
+    var lanes: List[VerifyLane]
+    var digests: List[String]
+    var refusals: List[String]
+    var answers: List[Int]
+    var answer_texts: List[String]
+    var ns: List[Int]
+    var outcomes: List[VerifyOutcome]
+
+    def __init__(out self):
+        self.lanes = List[VerifyLane]()
+        self.digests = List[String]()
+        self.refusals = List[String]()
+        self.answers = List[Int]()
+        self.answer_texts = List[String]()
+        self.ns = List[Int]()
+        self.outcomes = List[VerifyOutcome]()
+
+    def reset(mut self):
+        """Every rider's results cleared to "the owner's run did not reach its call" (once per owner run)."""
+        var n = len(self.lanes)
+        self.digests = List[String](length=n, fill=String(""))
+        self.refusals = List[String](length=n, fill=String(
+            "RuntimeError: " + _WORDS + "its owner's run did not reach this rider's call"))
+        self.answers = List[Int](length=n, fill=VERIFY_ANSWER_UNJUDGED)
+        self.answer_texts = List[String](length=n, fill=String(""))
+        self.ns = List[Int](length=n, fill=0)
+
+    def twin(self) -> VerifyRiders:
+        """The same riders with no results (a tamper run's untampered baseline)."""
+        var other = VerifyRiders()
+        other.lanes = self.lanes.copy()
+        other.reset()
+        return other^
+
+    def owed(self) -> Bool:
+        """Whether some rider has no recorded reference."""
+        for r in range(len(self.lanes)):  # small-loop(an owner's riders: a few)
+            if self.lanes[r].expected.byte_length() == 0:
+                return True
+        return False
+
+
+def _riders_run(handle: Int, index: Int, mut fx: VerifyFixture, tamper: Bool, bumped_in: Bool, held: List[Int],
+                mut riders: VerifyRiders):
+    """Each estimator rider's call (section note) on the owner's fitted state `handle`, through `_call_digest` with the
+    rider's own lane (its call, its expectations, its batch part), on the owner's fixture `fx` as the owner's run left it.
+    `bumped_in`: the tamper already moved a word the riders read (the fit's, or the owner's call's X); otherwise the first
+    rider that reads X moves it (once, as that rider's own run did) and a rider that reads nothing refuses as its own run
+    did. Never raises: a rider's refusal is its own (the others still run)."""
+    var bumped = bumped_in
+    for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few digested calls)
+        var judged = VerifyJudged()
+        var start = perf_counter_ns()
+        try:
+            var rider_tamper = tamper and not bumped
+            if rider_tamper and riders.lanes[r].call_input == VERIFY_INPUT_NONE:
+                raise Error("ValueError: " + _WORDS + riders.lanes[r].name + " reads no input word to tamper with")
+            var got = _call_digest(handle, index, riders.lanes[r], fx, rider_tamper, held, not tamper, judged)
+            if rider_tamper:
+                bumped = True
+            riders.digests[r] = got^
+            riders.refusals[r] = String("")
+        except error:
+            riders.refusals[r] = String(error)
+        riders.ns[r] = Int(perf_counter_ns() - start)
+        riders.answers[r] = judged.answer
+        swap(riders.answer_texts[r], judged.text)
+
+
+def _function_riders(held: List[Int], mut riders: VerifyRiders):
+    """Each function rider's digest (section note): the member digest of the make its `digest_make` names, after the
+    owner's run (its calls and its function), as the rider's own run reads it. Never raises."""
+    for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few made states)
+        var start = perf_counter_ns()
+        try:
+            var k = riders.lanes[r].digest_make
+            if k < 0 or k >= len(held):
+                raise Error("RuntimeError: " + _WORDS + riders.lanes[r].name + " digests make " + String(k) + " of "
+                    + String(len(held)))
+            var got = verify_c_digest(_family_of(held[k]), held[k])
+            riders.digests[r] = got^
+            riders.refusals[r] = String("")
+        except error:
+            riders.refusals[r] = String(error)
+        riders.ns[r] = Int(perf_counter_ns() - start)
+
+
+def _rider_outcomes(tamper: Bool, base: VerifyRiders, mut riders: VerifyRiders):
+    """Each rider's OUTCOME from what the owner's run gave it (section note), as `_outcome_run` makes the owner's: its
+    digest against ITS reference (under a tamper with no reference, against `base`'s untampered digest), its answer
+    judged on its own expectations (a run that never reached them is WRONG; a rider that states none is NONE)."""
+    riders.outcomes = List[VerifyOutcome](capacity=len(riders.lanes))
+    for r in range(len(riders.lanes)):  # small-loop(an owner's riders: a few)
+        # (the rider's words read first: no borrow of a rider lives while the per-rider results are written)
+        var own_expected = riders.lanes[r].expected.copy()
+        var states = riders.lanes[r].states_answer()
+        var rider_name = riders.lanes[r].name.copy()
+        var answer = riders.answers[r]
+        var answer_text = riders.answer_texts[r].copy()
+        var got: VerifyOutcome
+        if riders.refusals[r].byte_length() > 0:
+            got = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), own_expected^, riders.refusals[r].copy())
+        else:
+            var expected = own_expected^
+            var note = String("")
+            if tamper and expected.byte_length() == 0:
+                if r < len(base.digests) and base.digests[r].byte_length() > 0:
+                    expected = base.digests[r].copy()
+                    note = String("tamper: compared with this run's untampered digest (no reference recorded)")
+            var digest = riders.digests[r].copy()
+            if expected.byte_length() == 0:
+                got = VerifyOutcome(VERIFY_OUTCOME_OWED, digest^, String(""),
+                                    String("no reference recorded (tools/ops/gen_verify_table.py --record)"))
+            elif digest == expected:
+                got = VerifyOutcome(VERIFY_OUTCOME_MATCHED, digest^, expected^, note^)
+            else:
+                got = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, digest^, expected^, note^)
+            if not tamper and answer == VERIFY_ANSWER_UNJUDGED and states:
+                answer = VERIFY_ANSWER_WRONG
+                answer_text = (String("ValueError: ") + _WORDS + rider_name + ": its run gave a digest and judged "
+                    + "none of the expectations its case states (no judged call reached them)")
+        got.answer = answer
+        got.answer_text = answer_text^
+        got.ns = riders.ns[r]
+        if not states:
+            got.answer = VERIFY_ANSWER_NONE
+            got.answer_text = String("")
+        riders.outcomes.append(got^)
+
+
+def _riders_like(outcome: Int, text: String, mut riders: VerifyRiders):
+    """Every rider's outcome is the owner's (a column that does not run the owner, or an owner whose run was refused
+    before any rider's call): `outcome` and the words `text`, each with its own reference."""
+    riders.outcomes = List[VerifyOutcome](capacity=len(riders.lanes))
+    for r in range(len(riders.lanes)):  # small-loop(an owner's riders: a few)
+        riders.outcomes.append(VerifyOutcome(outcome, String(""), riders.lanes[r].expected.copy(), text.copy()))
+
+
 def _moved(want: Float64, tol: Float64) -> Float64:
     """THE ANSWER TAMPER of one stated value: a value no check within `tol` accepts (four tolerances away, or the next
     float64 when that rounds back to `want`; a NaN or an infinity becomes 0)."""
