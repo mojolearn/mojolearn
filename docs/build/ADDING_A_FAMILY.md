@@ -75,7 +75,7 @@ differs from what the schema gives.
 - **Fault arms.** A patch under `<family>/sabotage/` changes one arithmetic step; its row in
   `tools/identity_lanes/coverage_sabotage.tsv` names the lanes it must move, and
   `tools/identity_lanes/old_to_core_lanes.tsv` maps those lane names to core verify lanes.
-  `tools/ops/core_fault_runner.py` runs the arms against the core verify; an arm whose lanes map to no core lane is
+  `tools/ops/native_fault_runner.py` (the one fault runner) runs the arms against the core verify; an arm whose lanes map to no core lane is
   reported as NO-LANE. A body shared by both columns needs an arm that moves the lane on both sides.
 - **Native checks.** `src/checks/native_tests/<family>_check.mojo`, whose second line is `# native-check: cpu`,
   `# native-check: gpu` or `# native-check: cpu gpu`; its `test_*` functions run under std's TestSuite.

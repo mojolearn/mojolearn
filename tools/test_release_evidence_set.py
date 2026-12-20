@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/release_evidence_set.py over the CORE RECORDS (sub-lane R3, 2026-12-08): every column's core verify evidence
+"""THE RELEASE RECORD of tools/ops/verdict_table.py (was tools/release_evidence_set.py; lane w520-c1, 2026-12-20) over the
+CORE RECORDS (sub-lane R3, 2026-12-08): every column's core verify evidence
 document, the admission of tools/ops/core_verify_admit.py and the ledger of tools/release_core_columns.py, and nothing
 of the old gates. No network, no box, no library: the documents are written here in the core's formats and admitted
 by the real admission code."""
@@ -16,7 +17,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "ops"))
 import release_core_columns as CC  # noqa: E402
-import release_evidence_set as E  # noqa: E402
+import verdict_table as E  # noqa: E402  (THE RELEASE RECORD)
 import core_verify_admit as A  # noqa: E402
 
 COMMIT = "a" * 40
@@ -210,7 +211,8 @@ def test_the_set_is_written_once_and_replaces_the_previous_one_completely(tmp_pa
     assert "planted-stale.json" not in files_of(root)
     assert manifest["release"]["version"] == "0.9.2"
     assert json.loads((root / E.EVIDENCE_DIR / "manifest.json").read_text())["release"]["source_commit"] == "b" * 40
-    assert not list((root / "bench" / "results").glob(".release_evidence.new-*"))
+    assert not list((root / E.EVIDENCE_DIR).parent.glob(".release_evidence.new-*"))
+    assert E.EVIDENCE_DIR == "docs/tests/latest/release"   # the one home (lane w520-c1)
 
 
 def test_optional_items_are_listed_as_absent(tmp_path):
@@ -248,6 +250,26 @@ def test_git_keeps_one_set_per_tag_and_reads_the_history(tmp_path):
     assert E.EVIDENCE_DIR + "/only-in-0.9.1.json" not in run("ls-files", E.EVIDENCE_DIR).split()
     assert json.loads(run("show", "v0.9.1:%s/manifest.json" % E.EVIDENCE_DIR))["release"]["version"] == "0.9.1"
     assert [v for v, _ in E.provenance_history(root, "HEAD")] == ["0.9.2", "0.9.1"]
+
+
+def test_the_former_home_is_read_through_git(tmp_path):
+    # (audit w520-c1a) the sets written before lane w520-c1 lived at FORMER_DIR; their provenance is still read
+    root = tmp_path / "repo"
+    root.mkdir()
+    run = lambda *a: subprocess.run(["git", "-C", str(root), *a], check=True, capture_output=True, text=True).stdout
+    run("init", "-q")
+    run("config", "user.email", "fixture@example.invalid")
+    run("config", "user.name", "Fixture")
+    old = root / E.FORMER_DIR / "release-provenance.json"
+    put(old, dict(schema="mojolearn.release-provenance.v1", version="0.9.0", source_commit="c" * 40))
+    run("add", "-A")
+    run("commit", "-qm", "0.9.0")
+    run("rm", "-q", "-r", E.FORMER_DIR)
+    run("commit", "-qm", "moved")
+    E.write_set(make_release(tmp_path, "0.9.2", commit="b" * 40, staged=True), root)
+    run("add", "-A", "--", E.EVIDENCE_DIR)
+    run("commit", "-qm", "0.9.2")
+    assert [v for v, _ in E.provenance_history(root, "HEAD")] == ["0.9.2", "0.9.0"]
 
 
 def test_size_caps(tmp_path, monkeypatch):

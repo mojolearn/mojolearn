@@ -13,7 +13,7 @@ exec "$p" "$0" "$@"
 # Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old
 # Python-only code is not used", "Verify once, before the release", "Every check runs once per content").
 #
-# One module for both release drivers (tools/release_capi.py, the command; tools/release.py's CoreVerifyColumns):
+# One module for every column door: the release (tools/release_capi.py, the command) and the by-hand column (`record`):
 #
 #   THE COLUMNS   cpu (the Linux host library), metal (Apple), cuda (sm_89), ptx (sm_80), hip (gfx942): the word
 #                 tools/ops/core_verify_admit.py takes, the release.py column name, the capi_build.sh target and the
@@ -37,6 +37,10 @@ exec "$p" "$0" "$@"
 #                 column runs with this box's records of it and the last recorded release's as priors
 #                 (tools/release_changed.py decides each unit; --record-all / CORE_RECORD_ALL=1 runs every unit); the
 #                 column's record is kept on the box for its next run and leaves with the results.
+#   RECORD        `release_core_columns.py record [--record-all] <label> <outdir>`: ONE COLUMN BY HAND (lane w520-c1
+#                 folded tools/record_identity_column.sh in; its code is tools/release_tool/column_by_hand.py, outside
+#                 this file and so outside every column's carry key): the same column tool, priors and store as the
+#                 job, and for the CPU column the references recorded from its run.
 #   UNPACK        `release_core_columns.py unpack --wheels DIR --out LIB --keys-from DIR`: the same unpacking for the
 #                 CPU column of the release build (tools/ops/capi_release_build_job.sh).
 #
@@ -409,7 +413,7 @@ def job(argv):
             print("release_core_columns: %s %s; record %s" % (c, CR.priors_line(priors), stored or "not stored (no bound keys)"),
                   flush=True)
         record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))
-        # the line tools/release.py reads (CORE_RECORDED_RE)
+        # the RECORDED marker line (tools/box_persist_run.sh keeps a long log's marker lines; the by-hand record prints it too)
         print("RECORDED %s rc=%d admissible=%s" % (out / c / "core-verify.json", rc, "yes" if rc == 0 else "NO"),
               flush=True)
         rc_all = rc_all or (1 if rc else 0)
@@ -461,12 +465,20 @@ def unpack(argv):
     return 0
 
 
+# THE BY-HAND COLUMN (`record`: tools/release_tool/column_by_hand.py, audit w520-c1a): kept out of this file, as THE
+# LEDGER is, because every byte of this file is in every column's carry key (base.py COLUMN_RUNNER) and nothing of a
+# release's column runs the by-hand door.
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["job"]:
         return job(argv[1:])
     if argv[:1] == ["unpack"]:
         return unpack(argv[1:])
+    if argv[:1] == ["record"]:
+        from release_tool.column_by_hand import record   # (THE BY-HAND COLUMN lives there: the note above main)
+        return record(argv[1:])
     if not argv or argv[0] not in ("ledger",):
         # tools/nvidia_central.sh submit runs the script with no arguments: the job, from its environment
         return job(argv)

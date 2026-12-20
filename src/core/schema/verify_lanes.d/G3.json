@@ -41,14 +41,6 @@
      "estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 1, "n_neighbors": 10, "metric": "euclidean", "random_state": 5}, "fixture": "shared", "gpu_only": true,
      "call": {"method": "search", "input": "x"}},
 
-    {"lane": "identity.sequence-adafactor-device", "old_case": "tools/identity_lanes/coverage.py:sequence-adafactor-device", "profile": "identity",
-     "note": "Adafactor with the old lane's moved configuration (lr 0.03, beta2_decay -0.6, clipping d 2, weight decay 0.1) over a factored 2 x 3 matrix: one step, the factored state digested. The resident-tensor-against-host equality of the old lane is a PROPERTY (map).",
-     "estimator": "Adafactor", "construct": {"lr": 0.03, "beta2_decay": -0.6, "d": 2.0, "weight_decay": 0.1}, "fit": false,
-     "calls": [
-       {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-       {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
-       {"method": "state_items", "digest": true}]},
-
     {"lane": "identity.sequence-lamb-device", "old_case": "tools/identity_lanes/coverage.py:sequence-lamb-device", "profile": "identity",
      "note": "LAMB with always_adapt and trust_clip and no weight decay (the old lane's 'adapt' configuration; the existing LAMB lane runs the defaults): one step, the state digested.",
      "estimator": "LAMB", "construct": {"lr": 0.01, "weight_decay": 0.0, "always_adapt": true, "trust_clip": true}, "fit": false,
@@ -85,45 +77,25 @@
      "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "random_state", "kind": "int", "integer": 0}],
      "arrays": [{"key": "M", "dtype": "F32", "rows": 3, "cols": 4, "data": [1.0, 2.0, 2.0, 4.0, 0.5, 1.0, 1.0, 2.0, 3.0, 0.0, 6.0, 0.0]}]},
 
-    {"lane": "identity.from-arrays.rfr", "old_case": "the schema lane HostForest (conformance_verify: a RandomForestRegressor stump)", "profile": "identity",
+    {"lane": "identity.from-arrays.rfr", "cpu_rerun": true, "old_case": "the schema lane HostForest (conformance_verify: a RandomForestRegressor stump)", "profile": "identity",
      "note": "RandomForestRegressor.from_arrays (was HostForest(estimator='RandomForestRegressor')): one stump in the flat forest layout (xtrees/ops.mojo apply_trees: a node is a leaf iff left == -1, its children left and left + 1, x[colid] <= quesval goes left): x0 <= 0.5 predicts 1.0, else 2.0; predict on the shared fixture, on every column.",
      "estimator": "RandomForestRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
 
-    {"lane": "identity.from-arrays.rfr.cpu", "old_case": "the schema lane HostForest", "profile": "identity",
-     "note": "The same stump made with device='cpu': on a GPU install the CPU route of the library set (HostForest ran there whatever its device said; now the device is the route), held to the lane without a device.",
-     "estimator": "RandomForestRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1, "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.rfr", "call": {"method": "predict", "input": "x"}},
-
-    {"lane": "identity.from-arrays.etr", "old_case": "identity.saved-model-host-infer-trees.etr (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
+    {"lane": "identity.from-arrays.etr", "cpu_rerun": true, "old_case": "identity.saved-model-host-infer-trees.etr (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
      "note": "ExtraTreesRegressor.from_arrays (was HostForest of an ExtraTreesRegressor model): one stump in the flat layout, predict on the shared fixture, on every column.",
      "estimator": "ExtraTreesRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
 
-    {"lane": "identity.from-arrays.etr.cpu", "old_case": "identity.saved-model-host-infer-trees.etr", "profile": "identity",
-     "note": "The same ExtraTreesRegressor stump with device='cpu' (the CPU route), held to the lane without a device (audit post091a: every from_arrays has its device='cpu' twin).",
-     "estimator": "ExtraTreesRegressor.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [1.5, 1.0, 2.0], "num_outputs": 1, "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.etr", "call": {"method": "predict", "input": "x"}},
-
-    {"lane": "identity.from-arrays.etc", "old_case": "identity.saved-model-host-infer-trees.etc (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
+    {"lane": "identity.from-arrays.etc", "cpu_rerun": true, "old_case": "identity.saved-model-host-infer-trees.etc (tools/identity_lanes/coverage.py:saved-model-host-infer-trees)", "profile": "identity",
      "note": "ExtraTreesClassifier.from_arrays (was HostForest of an ExtraTreesClassifier model): one stump of two outputs per node (classes 0 and 1), predict_proba on the shared fixture, on every column.",
      "estimator": "ExtraTreesClassifier.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "num_outputs": 2, "classes": [0, 1]},
      "fit": false, "fixture": "shared", "call": {"method": "predict_proba", "input": "x"}},
 
-    {"lane": "identity.from-arrays.etc.cpu", "old_case": "identity.saved-model-host-infer-trees.etc", "profile": "identity",
-     "note": "The same ExtraTreesClassifier stump with device='cpu' (the CPU route on a GPU install), held to the lane without a device.",
-     "estimator": "ExtraTreesClassifier.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "num_outputs": 2, "classes": [0, 1], "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.etc", "call": {"method": "predict_proba", "input": "x"}},
-
-    {"lane": "identity.from-arrays.rfc", "old_case": "new (2026-12-17): the fourth forest class's from_arrays", "profile": "identity",
+    {"lane": "identity.from-arrays.rfc", "cpu_rerun": true, "old_case": "new (2026-12-17): the fourth forest class's from_arrays", "profile": "identity",
      "note": "RandomForestClassifier.from_arrays: the same two-class stump, predict_proba on the shared fixture, on every column.",
      "estimator": "RandomForestClassifier.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "num_outputs": 2, "classes": [0, 1]},
      "fit": false, "fixture": "shared", "call": {"method": "predict_proba", "input": "x"}},
-
-    {"lane": "identity.from-arrays.rfc.cpu", "old_case": "new (2026-12-17, audit post091a): the device='cpu' twin of identity.from-arrays.rfc", "profile": "identity",
-     "note": "The same RandomForestClassifier stump with device='cpu' (the CPU route), held to the lane without a device.",
-     "estimator": "RandomForestClassifier.from_arrays", "construct": {"offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "n_features": 3, "n_trees": 1, "leaves": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "num_outputs": 2, "classes": [0, 1], "device": "cpu"},
-     "fit": false, "fixture": "shared", "same_as": "identity.from-arrays.rfc", "call": {"method": "predict_proba", "input": "x"}},
 
     {"lane": "identity.training-chunked-lm-head", "old_case": "tools/identity_lanes/coverage.py:training-chunked-lm-head", "profile": "identity",
      "note": "training.chunked_lm_head_loss with return_grad (the loss and both gradients: the training entry; the existing lane takes the loss alone).",
@@ -261,19 +233,12 @@
      "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}},
      "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}},
 
-    {"lane": "identity.byte-lm-infer.evaluate", "old_case": "identity.byte-lm-host-infer-loss (tools/identity_lanes/fault_verify.py:byte-lm-host-infer-loss; LanguageModelInference.loss, deleted 2026-12-17)", "profile": "identity",
+    {"lane": "identity.byte-lm-infer.evaluate", "cpu_rerun": {"threaded": false}, "old_case": "identity.byte-lm-host-infer-loss (tools/identity_lanes/fault_verify.py:byte-lm-host-infer-loss; LanguageModelInference.loss, deleted 2026-12-17)", "profile": "identity",
      "note": "SmallByteLanguageModelTrainer.for_inference's evaluate (was LanguageModelInference.loss): the light model's mean next-token loss on one row of 5 ids, on every column (a GPU column runs the forward and the trainer's loss on the parameters it keeps on the device).",
      "estimator": "SmallByteLanguageModelTrainer.for_inference", "construct": {"parameters": [0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125]},
      "make": [{"estimator": "ByteLanguageModelConfig", "construct": {"batch": 1, "length": 4, "d_model": 4, "n_heads": 2, "n_kv": 1, "head_dim": 2, "intermediate": 4, "n_layers": 1, "vocab_size": 8}}],
      "refs": {"shape": 0}, "fit": false,
      "calls": [{"method": "evaluate", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "digest": true}]},
-    {"lane": "identity.byte-lm-infer.evaluate.cpu", "old_case": "identity.byte-lm-host-infer-loss", "profile": "identity",
-     "note": "The same with device='cpu' and threaded False (the reference arm, as the old lane ran it): the CPU route on a GPU install, held to the lane without a device.",
-     "estimator": "SmallByteLanguageModelTrainer.for_inference", "construct": {"parameters": [0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125,0.125,-0.0625,0.03125,-0.25,0.1875,-0.125,0.0625,-0.03125], "threaded": false, "device": "cpu"},
-     "make": [{"estimator": "ByteLanguageModelConfig", "construct": {"batch": 1, "length": 4, "d_model": 4, "n_heads": 2, "n_kv": 1, "head_dim": 2, "intermediate": 4, "n_layers": 1, "vocab_size": 8}}],
-     "refs": {"shape": 0}, "fit": false, "same_as": "identity.byte-lm-infer.evaluate",
-     "calls": [{"method": "evaluate", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "digest": true}]},
-
     {"lane": "identity.public-sparse-encode.lasso_cd", "old_case": "tools/identity_lanes/public_gap_methods.py:public-sparse-encode", "profile": "identity",
      "note": "sparse_encode algorithm 'lasso_cd' (alpha 0.125, max_iter 30); the existing lane is the threshold algorithm.",
      "function": "decomposition.sparse_encode",

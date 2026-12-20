@@ -5,7 +5,7 @@
     VENV/bin/python tools/check_anndata_adapter.py --out DIR
 
 Run with the interpreter of the venv that holds the installed wheel and the `mojolearn[anndata]` extra, from outside
-any checkout (tools/adapter_wheel_smoke.py phase `anndata` does both). It imports `mojolearn.adapters.anndata` from
+any checkout (the verify smoke's adapters step, tools/ops/wheel_verify_smoke.py ADAPTER_EXTRAS, does both). It imports `mojolearn.adapters.anndata` from
 the installed package, runs every live row of its table (`FUNCTIONS` rows whose lane is "main") on a small AnnData
 with a dense X, a CSR X and a categorical obs column, and checks for each:
 

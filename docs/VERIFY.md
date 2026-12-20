@@ -107,12 +107,12 @@ References are recorded once per version, from the CPU column, and every GPU col
 
 ```sh
 pixi run capi-build                                          # the CPU library
-bash tools/record_identity_column.sh cpu-<host> OUT          # every lane; references recorded from this run
+python3 tools/release_core_columns.py record cpu-<host> OUT     # every lane; references recorded from this run
 # commit src/core/verify_references/, src/core/verify_references.json and src/core/verify_table*.mojo
-bash tools/record_identity_column.sh nvidia-<gpu> OUT        # a GPU column, compared against them
+python3 tools/release_core_columns.py record nvidia-<gpu> OUT   # a GPU column, compared against them
 ```
 
-`tools/record_identity_column.sh` runs `tools/ops/core_verify_column.sh` on the column's library and, for a `cpu`
+`tools/release_core_columns.py record` (the release's column door, by hand) runs `tools/ops/core_verify_column.sh` on the column's library and, for a `cpu`
 label, `python3 tools/ops/gen_verify_table.py --record` on its evidence document (`NEW_VERSION=1` when the version's
 bits changed on purpose: every column changes together). A reference is never recorded from a GPU column and never
 regenerated from a failing one: a lane that differs is a bug to fix in code. The release takes every column's

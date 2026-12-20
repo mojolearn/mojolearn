@@ -35,7 +35,7 @@
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
 #             mirror the Mojo constants; the internal entries stay out of it and the required ones are in it; lane
 #             CAPI. Its functions against the library root's @export functions: `schema`, gen_core_header.py, w141)
-#   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
+#   pypi      tools/ops/check_python_only_in_adapter.py --rule pypi   count = offending lines (PyPI is the Python
 #             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
 #             publication unless it is on the check's explicit reasoned list)
 #   schema    tools/ops/gen_core_header.py --check              count = generated files that differ from their
@@ -70,7 +70,7 @@
 #   pipes     tools/ops/check_pipefail_pipes.py   count = findings (no pipefail shell script under tools/ decides
 #             anything through a reader that can exit early: `| grep -q`, `| head` and the like, whose SIGPIPE reads a
 #             FOUND as NOT FOUND; lane pipefail-scripts)
-#   srconly   tools/ops/check_src_mojo_only.py   count = findings (nothing but Mojo sources and the data they read under
+#   srconly   tools/ops/check_python_only_in_adapter.py --rule src   count = findings (nothing but Mojo sources and the data they read under
 #             src/: no Python file, no other program; lane src-no-python)
 #   unicode   tools/tokenizer/gen_unicode_table.sh --check   count = '-' (the tokenizer's class table text hashes to its
 #             pin and every generated Unicode table present is what its generator writes; writes nothing; lane
@@ -147,7 +147,7 @@ script_of() {
         adapter) echo tools/ops/check_python_only_in_adapter.py ;;
         core) echo tools/ops/core_only_build.sh ;;
         capi) echo tools/ops/check_capi_header.py ;;
-        pypi) echo tools/ops/check_pypi_in_adapter.py ;;
+        pypi) echo tools/ops/check_python_only_in_adapter.py ;;
         schema) echo tools/ops/gen_member_schema.py ;;
         vcover) echo tools/ops/check_verify_coverage.py ;;
         formats) echo tools/ops/gen_import_formats.py ;;
@@ -155,7 +155,7 @@ script_of() {
         versions) echo tools/ops/check_versions.py ;;
         guards) echo tools/experiment_guards.py ;;
         pipes) echo tools/ops/check_pipefail_pipes.py ;;
-        srconly) echo tools/ops/check_src_mojo_only.py ;;
+        srconly) echo tools/ops/check_python_only_in_adapter.py ;;
         unicode) echo tools/tokenizer/gen_unicode_table.sh ;;
         mathlint) echo tools/identity_math_lint.py ;;
         budget) echo tools/ops/core_reach.py ;;
@@ -179,7 +179,7 @@ run_one() {
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
         core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo ;;
         capi) python3 tools/ops/check_capi_header.py ;;
-        pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
+        pypi) python3 tools/ops/check_python_only_in_adapter.py --rule pypi ;;
         schema) python3 tools/ops/gen_core_header.py --check && python3 tools/ops/gen_member_schema.py --check \
                     && python3 tools/ops/gen_function_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
         # the coverage table is the verify table generator's: it is compared with its inputs first, so a stale
@@ -190,7 +190,7 @@ run_one() {
         versions) python3 tools/ops/check_versions.py ;;
         guards) python3 tools/experiment_guards.py roots ;;
         pipes) python3 tools/ops/check_pipefail_pipes.py ;;
-        srconly) python3 tools/ops/check_src_mojo_only.py ;;
+        srconly) python3 tools/ops/check_python_only_in_adapter.py --rule src ;;
         unicode) sh tools/tokenizer/gen_unicode_table.sh --check ;;
         mathlint) python3 tools/identity_math_lint.py ;;
         budget) python3 tools/ops/core_reach.py --budget check ;;

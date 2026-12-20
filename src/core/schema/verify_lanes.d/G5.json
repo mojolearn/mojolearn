@@ -54,15 +54,22 @@
 
     {"lane": "identity.x-prep-multinomial-nb", "old_case": "prep.py:x-prep-multinomial-nb", "profile": "identity",
      "note": "MultinomialNB(alpha=0.5) on counts: feature_count_, feature_log_prob_ and class_log_prior_ digested.",
-     "estimator": "MultinomialNB", "construct": {"alpha": 0.5}, "fixture": "counts"},
+     "estimator": "MultinomialNB", "construct": {"alpha": 0.5}, "fixture": "counts",
+   "digests": [{"lane": "identity.x-prep-multinomial-nb-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-multinomial-nb-methods", "note": "MultinomialNB(alpha=0.5) (base x-prep-multinomial-nb) on counts, score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-multinomial-nb-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-multinomial-nb-methods", "note": "MultinomialNB(alpha=0.5).predict_joint_log_proba(X) on counts.", "call": {"input":"x","method":"predict_joint_log_proba"}}]},
 
     {"lane": "identity.x-prep-bernoulli-nb", "old_case": "prep.py:x-prep-bernoulli-nb", "profile": "identity",
      "note": "BernoulliNB(binarize=0.25): the binarized feature counts and log probabilities digested.",
-     "estimator": "BernoulliNB", "construct": {"binarize": 0.25}, "fixture": "shared"},
+     "estimator": "BernoulliNB", "construct": {"binarize": 0.25}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-prep-bernoulli-nb-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-bernoulli-nb-methods", "note": "BernoulliNB(binarize=0.25) (base x-prep-bernoulli-nb) score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-bernoulli-nb-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-bernoulli-nb-methods", "note": "BernoulliNB(binarize=0.25).predict_joint_log_proba(X).", "call": {"input":"x","method":"predict_joint_log_proba"}}]},
 
     {"lane": "identity.x-prep-qda", "old_case": "prep.py:x-prep-qda", "profile": "identity",
      "note": "QuadraticDiscriminantAnalysis(reg_param=0.01): the regularized class covariances' rotations and scalings digested.",
-     "estimator": "QuadraticDiscriminantAnalysis", "construct": {"reg_param": 0.01}, "fixture": "counts"},
+     "estimator": "QuadraticDiscriminantAnalysis", "construct": {"reg_param": 0.01}, "fixture": "counts",
+   "digests": [{"lane": "identity.x-prep-qda-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-qda-methods", "note": "QuadraticDiscriminantAnalysis(reg_param=0.01) (base x-prep-qda) on its conformance counts fixture, score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-qda-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-qda-methods", "note": "QuadraticDiscriminantAnalysis(reg_param=0.01).predict_joint_log_proba(X).", "call": {"input":"x","method":"predict_joint_log_proba"}},
+                {"lane": "identity.x-prep-qda-methods.log_proba", "old_case": "tools/identity_lanes/m_predict.py:x-prep-qda-methods", "note": "QuadraticDiscriminantAnalysis(reg_param=0.01).predict_log_proba(X).", "call": {"input":"x","method":"predict_log_proba"}}]},
 
     {"lane": "identity.x-prep-da-solvers", "old_case": "prep.py:x-prep-da-solvers", "profile": "identity",
      "note": "The old lane's final model, LinearDiscriminantAnalysis(solver='eigen', shrinkage=0.25): the shrunk within-class covariance's eigen solve; coef_, intercept_, covariance_ digested.",
@@ -84,16 +91,12 @@
 
     {"lane": "identity.x-prep-quantile-transformer", "old_case": "prep.py:x-prep-quantile-transformer", "profile": "identity",
      "note": "The old lane's final model, QuantileTransformer(output_distribution='normal', random_state=5) with n_quantiles 10 (at most the light fixture's rows); quantiles_ digested.",
-     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared"},
+     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-prep-inverse-transforms", "old_case": "prep.py:x-prep-inverse-transforms", "note": "The old lane's held model, QuantileTransformer(output_distribution='normal', n_quantiles=10, random_state=5), and its inverse_transform of the fixture rows digested (the old lane's PowerTransformer, KBinsDiscretizer and LabelBinarizer inverses are noted in the map).", "call": {"method":"inverse_transform"}}]},
 
     {"lane": "identity.x-prep-power-transformer", "old_case": "prep.py:x-prep-power-transformer", "profile": "identity",
      "note": "PowerTransformer(method='box-cox', standardize=False) on strictly positive data (the square fixture's SPD matrix); lambdas_ digested. The default yeo-johnson arm (the old lane's final model) is the existing PowerTransformer lane.",
      "estimator": "PowerTransformer", "construct": {"method": "box-cox", "standardize": false}, "fixture": "square"},
-
-    {"lane": "identity.x-prep-inverse-transforms", "old_case": "prep.py:x-prep-inverse-transforms", "profile": "identity",
-     "note": "The old lane's held model, QuantileTransformer(output_distribution='normal', n_quantiles=10, random_state=5), and its inverse_transform of the fixture rows digested (the old lane's PowerTransformer, KBinsDiscretizer and LabelBinarizer inverses are noted in the map).",
-     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared",
-     "call": {"method": "inverse_transform"}},
 
     {"lane": "identity.x-prep-normalizer", "old_case": "prep.py:x-prep-normalizer", "profile": "identity",
      "note": "Normalizer(norm='l1') and its transform of the fixture (the old lane hashed the l1, l2 and max transforms; the default l2 fit is the existing Normalizer lane).",
@@ -170,7 +173,9 @@
 
     {"lane": "identity.x-prep-categorical-nb", "old_case": "prep.py:x-prep-categorical-nb", "profile": "identity",
      "note": "CategoricalNB(alpha=0.5) on category codes: category_count_ and feature_log_prob_ digested.",
-     "estimator": "CategoricalNB", "construct": {"alpha": 0.5}, "fixture": "counts"},
+     "estimator": "CategoricalNB", "construct": {"alpha": 0.5}, "fixture": "counts",
+   "digests": [{"lane": "identity.x-prep-categorical-nb-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-categorical-nb-methods", "note": "CategoricalNB(alpha=0.5) (base x-prep-categorical-nb) on counts (category codes), score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-categorical-nb-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-categorical-nb-methods", "note": "CategoricalNB(alpha=0.5).predict_joint_log_proba(X) on counts.", "call": {"input":"x","method":"predict_joint_log_proba"}}]},
 
     {"lane": "identity.x-prep-priors", "old_case": "prep.py:x-prep-priors", "profile": "identity",
      "note": "The old lane's held model, LinearDiscriminantAnalysis(priors=...) with explicit unequal priors (two classes on the light fixture: 0.25, 0.75); priors_, coef_ and intercept_ digested.",
@@ -302,27 +307,33 @@
 
     {"lane": "identity.x-sgd-clf", "old_case": "linear.py:x-sgd-clf", "profile": "identity",
      "note": "SGDClassifier(loss='log_loss', penalty='elasticnet', max_iter=5, tol=None, random_state=3): five full epochs, no stop; coef_ and intercept_ digested.",
-     "estimator": "SGDClassifier", "construct": {"loss": "log_loss", "penalty": "elasticnet", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared"},
+     "estimator": "SGDClassifier", "construct": {"loss": "log_loss", "penalty": "elasticnet", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-sgd-clf-score", "old_case": "tools/identity_lanes/m_score.py:x-sgd-clf-score", "note": "SGDClassifier(loss='log_loss', penalty='elasticnet', max_iter=5, tol=None, random_state=3) (base x-sgd-clf) score(X, y), the accuracy.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-sgd-reg", "old_case": "linear.py:x-sgd-reg", "profile": "identity",
      "note": "SGDRegressor(loss='huber', penalty='l1', max_iter=5, tol=None, random_state=3); coef_ and intercept_ digested.",
-     "estimator": "SGDRegressor", "construct": {"loss": "huber", "penalty": "l1", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared"},
+     "estimator": "SGDRegressor", "construct": {"loss": "huber", "penalty": "l1", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-sgd-reg-score", "old_case": "tools/identity_lanes/m_score.py:x-sgd-reg-score", "note": "SGDRegressor(loss='huber', penalty='l1', max_iter=5, tol=None, random_state=3) (base x-sgd-reg) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-glm-poisson", "old_case": "linear.py:x-glm-poisson", "profile": "identity",
      "note": "PoissonRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
-     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y",
+   "digests": [{"lane": "identity.x-glm-poisson-score", "old_case": "tools/identity_lanes/m_score.py:x-glm-poisson-score", "note": "PoissonRegressor(alpha=0.1, max_iter=20) (base x-glm-poisson) score(X, y) on a positive target (the positive_y fixture).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-glm-gamma", "old_case": "linear.py:x-glm-gamma", "profile": "identity",
      "note": "GammaRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
-     "estimator": "GammaRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+     "estimator": "GammaRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y",
+   "digests": [{"lane": "identity.x-glm-gamma-score", "old_case": "tools/identity_lanes/m_score.py:x-glm-gamma-score", "note": "GammaRegressor(alpha=0.1, max_iter=20) (base x-glm-gamma) score(X, y) on a positive target.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-glm-tweedie", "old_case": "linear.py:x-glm-tweedie", "profile": "identity",
      "note": "TweedieRegressor(power=1.5, alpha=0.1, max_iter=20) on a positive target (the compound Poisson-gamma deviance, log link); coef_ and intercept_ digested.",
-     "estimator": "TweedieRegressor", "construct": {"power": 1.5, "alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+     "estimator": "TweedieRegressor", "construct": {"power": 1.5, "alpha": 0.1, "max_iter": 20}, "fixture": "positive_y",
+   "digests": [{"lane": "identity.x-glm-tweedie-score", "old_case": "tools/identity_lanes/m_score.py:x-glm-tweedie-score", "note": "TweedieRegressor(power=1.5, alpha=0.1, max_iter=20) (base x-glm-tweedie) score(X, y) on a positive target.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-lasso-lars", "old_case": "linear.py:x-lasso-lars", "profile": "identity",
      "note": "LassoLars(alpha=0.02): the LARS lasso path stopped at alpha; coef_, intercept_ and active_ digested.",
-     "estimator": "LassoLars", "construct": {"alpha": 0.02}, "fixture": "shared"},
+     "estimator": "LassoLars", "construct": {"alpha": 0.02}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-lasso-lars-score", "old_case": "tools/identity_lanes/m_score.py:x-lasso-lars-score", "note": "LassoLars(alpha=0.02) (base x-lasso-lars) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-quantile", "old_case": "linear.py:x-quantile", "profile": "identity",
      "note": "QuantileRegressor(quantile=0.7, alpha=0.01) with max_iter capped at 64 (the old 300 is above the light budget): the pinball-loss linear program; coef_ and intercept_ digested.",
@@ -330,35 +341,44 @@
 
     {"lane": "identity.x-perceptron", "old_case": "linear.py:x-perceptron", "profile": "identity",
      "note": "Perceptron(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
-     "estimator": "Perceptron", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "Perceptron", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-perceptron-score", "old_case": "tools/identity_lanes/m_score.py:x-perceptron-score", "note": "Perceptron(max_iter=5, tol=None, random_state=5) (base x-perceptron) score(X, y); the fixture's two classes stand for the old three.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-pa-clf", "old_case": "linear.py:x-pa-clf", "profile": "identity",
      "note": "PassiveAggressiveClassifier(loss='squared_hinge', max_iter=5, tol=None, random_state=5) (the PA-II update); coef_ and intercept_ digested.",
-     "estimator": "PassiveAggressiveClassifier", "construct": {"loss": "squared_hinge", "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "PassiveAggressiveClassifier", "construct": {"loss": "squared_hinge", "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-pa-clf-score", "old_case": "tools/identity_lanes/m_score.py:x-pa-clf-score", "note": "PassiveAggressiveClassifier(loss='squared_hinge', max_iter=5, tol=None, random_state=5) (base x-pa-clf) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-pa-reg", "old_case": "linear.py:x-pa-reg", "profile": "identity",
      "note": "PassiveAggressiveRegressor(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
-     "estimator": "PassiveAggressiveRegressor", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "PassiveAggressiveRegressor", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-pa-reg-score", "old_case": "tools/identity_lanes/m_score.py:x-pa-reg-score", "note": "PassiveAggressiveRegressor(max_iter=5, tol=None, random_state=5) (base x-pa-reg) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-sgd-ocsvm", "old_case": "linear.py:x-sgd-ocsvm", "profile": "identity",
      "note": "SGDOneClassSVM(nu=0.2, max_iter=5, tol=None, random_state=5); coef_ and offset_ digested.",
-     "estimator": "SGDOneClassSVM", "construct": {"nu": 0.2, "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+     "estimator": "SGDOneClassSVM", "construct": {"nu": 0.2, "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-sgd-ocsvm-score-samples", "old_case": "tools/identity_lanes/m_predict.py:x-sgd-ocsvm-score-samples", "note": "SGDOneClassSVM(nu=0.2, max_iter=5, tol=None, random_state=5) (base x-sgd-ocsvm) score_samples(X).", "call": {"input":"x","method":"score_samples"}}]},
 
     {"lane": "identity.x-ridge-clf", "old_case": "linear.py:x-ridge-clf", "profile": "identity",
      "note": "RidgeClassifier(alpha=3.0); coef_ and intercept_ digested.",
-     "estimator": "RidgeClassifier", "construct": {"alpha": 3.0}, "fixture": "shared"},
+     "estimator": "RidgeClassifier", "construct": {"alpha": 3.0}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-ridge-clf-score", "old_case": "tools/identity_lanes/m_score.py:x-ridge-clf-score", "note": "RidgeClassifier(alpha=3.0) (base x-ridge-clf) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-ridge-cv", "old_case": "linear.py:x-ridge-cv", "profile": "identity",
      "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)): the efficient leave-one-out choice of alpha; coef_, intercept_, alpha_ and best_score_ digested.",
-     "estimator": "RidgeCV", "construct": {"alphas": [0.01, 0.3, 3.0, 30.0]}, "fixture": "shared"},
+     "estimator": "RidgeCV", "construct": {"alphas": [0.01, 0.3, 3.0, 30.0]}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-ridge-cv-score", "old_case": "tools/identity_lanes/m_score.py:x-ridge-cv-score", "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)) (base x-ridge-cv) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-enet-cv", "old_case": "linear.py:x-enet-cv", "profile": "identity",
      "note": "ElasticNetCV(l1_ratio=[0.2, 0.7], alphas=8, cv=3, max_iter=100): the grid over l1 ratios as well as alphas; mse_path_, alphas_, alpha_, l1_ratio_ digested.",
-     "estimator": "ElasticNetCV", "construct": {"l1_ratio": [0.2, 0.7], "alphas": 8, "cv": 3, "max_iter": 100}, "fixture": "shared"},
+     "estimator": "ElasticNetCV", "construct": {"l1_ratio": [0.2, 0.7], "alphas": 8, "cv": 3, "max_iter": 100}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-enet-cv-score", "old_case": "tools/identity_lanes/m_score.py:x-enet-cv-score", "note": "ElasticNetCV(l1_ratio=[0.2, 0.7], alphas=8, cv=3, max_iter=100) (base x-enet-cv) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-isotonic", "old_case": "linear.py:x-isotonic", "profile": "identity",
      "note": "IsotonicRegression(y_min=-2.0): the clipped pool-adjacent-violators fit; X_thresholds_ and y_thresholds_ digested.",
-     "estimator": "IsotonicRegression", "construct": {"y_min": -2.0}, "fixture": "one_feature"},
+     "estimator": "IsotonicRegression", "construct": {"y_min": -2.0}, "fixture": "one_feature",
+   "digests": [{"lane": "identity.x-isotonic-methods", "old_case": "tools/identity_lanes/m_predict.py:x-isotonic-methods", "note": "IsotonicRegression(y_min=-2.0) (base x-isotonic) on one feature, score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-isotonic-methods.transform", "old_case": "tools/identity_lanes/m_predict.py:x-isotonic-methods", "note": "IsotonicRegression(y_min=-2.0).transform(X).", "call": {"input":"x","method":"transform"}}]},
 
     {"lane": "identity.x-isotonic.auto", "old_case": "linear.py:x-isotonic (increasing='auto' arm)", "profile": "identity",
      "note": "IsotonicRegression(increasing='auto'): the direction from the sign of Spearman's rho; increasing_ and y_thresholds_ digested.",
@@ -837,7 +857,8 @@
 
     {"lane": "identity.x-decomp-dict-learning", "old_case": "decomp.py:x-decomp-dict-learning", "profile": "identity",
      "note": "The old lane's anchor, DictionaryLearning(n_components=3, alpha=0.5, max_iter=8, random_state=0) (n_components cut to the light fixture's width); components_ and error_ digested.",
-     "estimator": "DictionaryLearning", "construct": {"n_components": 3, "alpha": 0.5, "max_iter": 8, "random_state": 0}, "fixture": "shared"},
+     "estimator": "DictionaryLearning", "construct": {"n_components": 3, "alpha": 0.5, "max_iter": 8, "random_state": 0}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-decomp-dict-learning-inverse", "old_case": "tools/identity_lanes/m_transform.py:x-decomp-dict-learning-inverse", "note": "DictionaryLearning(n_components=3 (6 on 16 columns), alpha=0.5, max_iter=8, random_state=0) fitted on the fixture, inverse_transform of three-column codes.", "call": {"input":"x","method":"inverse_transform"}}]},
 
     {"lane": "identity.x-decomp-dict-learning.coder", "old_case": "decomp.py:x-decomp-dict-learning (SparseCoder threshold split_sign arm)", "profile": "identity",
      "note": "SparseCoder(transform_algorithm='threshold', transform_alpha=0.1, split_sign=True) over the conformance dictionary, and its transform of the fixture digested.",

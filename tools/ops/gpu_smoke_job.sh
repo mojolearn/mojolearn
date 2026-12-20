@@ -13,7 +13,8 @@
 #       --env GS_WHEEL_DIR=/root/pc-in/<sha12>/nvidia tools/ops/gpu_smoke_job.sh
 # GS_WHEEL_DIR holds exactly the build's two wheels (one mojolearn_core-*.whl, one mojolearn_nvidia-*.whl), as
 # `tools/ops/measure_candidate.py stage nvidia` leaves them; the lane tree must be the build's commit (the tests and
-# the harness provenance come from it): `tools/release.py candidate` prints the stage, sync and submit lines.
+# the harness provenance come from it). (The old graph's `tools/release.py candidate` printed the stage, sync and
+# submit lines; `pixi run release candidate` does not: write them by hand from the lines above.)
 # Optional: GS_GPU_MB_PER_WORKER (device MB a worker; default the smoke's GPU_MEM_PER_WORKER_MB), GS_STEPS (the
 # smoke's STEPS), GS_MEMORY_FROM (an earlier GPU smoke's results dir: plan each pool from its measured seconds and RSS),
 # GS_NUMERIC_MODE (identical, the default, or fast: the smoke's SMOKE_NUMERIC_MODE, every unit's MOJOLEARN_NUMERIC_MODE;
@@ -123,11 +124,5 @@ grep -E '^  lanes sides:' "$S" 2> /dev/null | sed 's/^  /GSMOKE /'
 echo "GSMOKE busy cores $(busy_of "$RES/logs/smoke.busy") of $(alloc_cores); $((SECONDS - t0))s"
 awk -F', *' '{if ($1 > m) m = $1; u += $2; n++} END {if (n) printf "GSMOKE gpu memory.used max %d MB, utilisation mean %.0f%% (%d samples)\n", m, u / n, n; else print "GSMOKE gpu not sampled"}' "$RES/logs/gpu.log"
 printf 'smoke\t%s\t%s\t\t\tbusy cores %s of %s\n' "$rc" "$((SECONDS - t0))" "$(busy_of "$RES/logs/smoke.busy")" "$(alloc_cores)" > "$RES/steps.tsv"
-# The in-repo evidence (verify-complete, Andrew 2026-11-26): SUMMARY.txt and the failed lanes and tests of every pool,
-# staged under evidence/nvidia/smoke; the Mac's fetch (`tools/box_persist.py fetch --tag <tag> --extract --evidence`)
-# writes it into verification/latest/nvidia/smoke/.
-GS_PART=smoke; [ "$GS_MODE" = fast ] && GS_PART=smoke-fast
-python3 "$REPO/tools/verification_evidence.py" stage --results "$RES" --column nvidia --part "$GS_PART" \
-    --out "$RES/evidence/nvidia/$GS_PART" || echo "GSMOKE evidence not staged"
 echo "GSMOKE done rc=$rc summary=$S"
 exit "$rc"

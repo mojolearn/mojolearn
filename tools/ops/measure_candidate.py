@@ -9,7 +9,7 @@ line of tools/ops/paper_compare_job.sh (lane measure-prep, 2026-11-09; plan PRE_
         [--rows FILE [--prior-wheel NAME=DIR@SHA ...]]
 
 The wheels are the C library's (tools/release_capi.py, packed by tools/ops/capi_wheel.py): for a measurement build
-(`tools/release.py candidate --commit SHA`) ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/,
+(`pixi run release candidate --commit SHA`) ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/,
 for a release ~/mojolearn-evidence/release/<version>/<commit12>/dist/linux/: the core and the vendor wheel, at the
 committed version. They are validated here first with tools/candidate_wheel_install.py build_manifest (wheel RECORD,
 metadata, tags, the core wheel's columns.json) and, since they name no source commit, by capi_provenance (each wheel's
@@ -41,7 +41,7 @@ Before any copy it also (fix lane tooling-measure-stage, 2026-11-13, after the m
     missing taxi; half the smoke shards refused on a missing higgs). The key list is not written here: it is
     tools/measure_owed.py data_keys over the paper recipes and the owed rows, through the board's own data_needs.
     The pins are the candidate's full source tree's bench/results/dataset_store/manifest.tsv
-    (<work dir>/source/<commit12>/, written by tools/release.py candidate; --source-tree overrides), since the lean
+    (<work dir>/source/<commit12>/, written by the old graph's tools/release.py candidate; --source-tree overrides), since the lean
     tooling worktree has no bench/results/. A file already on the box at its pins is kept, not refetched.
     The keys follow --parts (PC_PARTS of the job, carried on the submit line; harness-small-row, 2026-11-16, after
     two board-all submits died on corpus/enwik8 and corpus/pile_github): the paper parts read the paper recipes'
@@ -76,7 +76,7 @@ board doubles the board time (accepted). Its evidence counts in the disk need to
 OUR OWN EARLIER BUILT WHEELS beside the candidate (--prior-wheel NAME=DIR@SHA, repeatable, the targeted job only;
 lane fx-same-pod-prior, Andrew 2026-11-19: a speed verdict compares two wheels timed on the SAME host in the SAME job;
 the stored 0.8.55 board is a screen only, and 0.8.55 is never installed or timed). DIR is a measurement build on disk
-(tools/release.py candidate's .../<commit12>/linux/final) of commit SHA; it is validated like a B set (check_built,
+(the old graph's tools/release.py candidate's .../<commit12>/linux/final) of commit SHA; it is validated like a B set (check_built,
 pick_wheels, build_manifest), copied beside the candidate under p-<NAME>/ and listed in the PC_PRIOR_WHEELS file
 (`<name> <dir> <sha>`). The job installs it as a B set's venv, times every listed row on it right after the
 candidate chunk by chunk (our GPU arm only, one scored run, the same small-row median rule), and the compare takes the
@@ -105,12 +105,12 @@ RELEASE_ROOT = Path.home() / "mojolearn-evidence" / "release"
 #: the paper baseline only (Andrew, 2026-11-16: one prior, 0.8.55; 0.8.66 is never timed): re-timed on the box
 #: beside the candidate (paper_compare_job.sh)
 DEFAULT_PRIOR_VERSIONS = PC.PAPER_VERSION
-#: tools/release.py candidate's work root: a local version (X.Y.Z.devN+<sha12>[.label]) is a candidate build there
+#: the old graph's tools/release.py candidate's work root: a local version (X.Y.Z.devN+<sha12>[.label]) is a candidate build there
 CANDIDATE_ROOT = Path.home() / "mojolearn-evidence" / "release-candidates"
 
 
 #: THE C LIBRARY'S BUILDS (tools/release_capi.py; lane leftovers-tools audit, 2026-12-09): a measurement build
-#: (`tools/release.py candidate --commit SHA`) leaves its Linux wheels and SHA256SUMS in
+#: (`pixi run release candidate --commit SHA`) leaves its Linux wheels and SHA256SUMS in
 #: ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/ with its state file
 #: (capi-state.json, "commit") two levels up; a release in ~/mojolearn-evidence/release/<version>/<commit12>/dist/linux/
 #: the same way. Their wheels carry the committed version (no local +sha version) and no source commit.
@@ -212,7 +212,7 @@ def gpu_verdict(text, token=PAPER_NVIDIA_GPU):
 
 
 def source_tree(wheel_dir, commit, override=None):
-    """The candidate's full source tree tools/release.py candidate checked out: <work dir>/source/<commit12>, where
+    """The candidate's full source tree the old graph's tools/release.py candidate checked out: <work dir>/source/<commit12>, where
     the wheel dir is <work dir>/<commit12>/linux/final."""
     if override:
         return Path(override).expanduser().resolve()
@@ -253,7 +253,7 @@ def check_b_arms(names, owed_file, envs=None):
         want = arms[n].get("env")
         if (env or None) != (want or None):
             raise SystemExit(f"measure-candidate: --b-arm {n} is " + (f"the env arm {n}=env:{want}" if want else
-                             "a built B set NAME=DIR@SHA (tools/release.py candidate --owed-arm), not an env arm"))
+                             "a built B set NAME=DIR@SHA (the old graph's tools/release.py candidate --owed-arm), not an env arm"))
     doc = PC.load_json(str(owed_file))
     return {n: check_run_env(n, arms[n], doc.get("rows") or [],
                              built=((envs or {})[n] is None) if n in (envs or {}) else not arms[n].get("env"))
@@ -269,7 +269,7 @@ def check_arm_wheel(name, owed_file, manifest):
     """Refuse a B arm whose staged wheels do not hold the arm's define (lane ab-prep, 2026-11-23: stage named a wheel
     dir under an arm without looking at what it was built with, so a wheel of another arm, or the candidate itself,
     could be timed as the arm). Every wheel's recorded defines (the payload `candidate.defines` that
-    tools/release.py candidate writes, collected by candidate_wheel_install.build_manifest) must contain every entry of
+    the old graph's tools/release.py candidate writes, collected by candidate_wheel_install.build_manifest) must contain every entry of
     the owed entry's `define`. A wheel built with MORE defines is a combined B set (arms of disjoint lanes sharing one
     build) and is staged; each arm still times only its own rows against the base."""
     arm = (PC.load_json(str(owed_file)).get("b_arms") or {}).get(name) or {}
@@ -282,7 +282,7 @@ def check_arm_wheel(name, owed_file, manifest):
         if missing:
             raise SystemExit(f"measure-candidate: --b-arm {name}: {f.get('file')} was built with defines "
                              f"{','.join(sorted(have)) or 'none'}, which lack {','.join(missing)} (the arm's define); "
-                             f"stage the B set built for this arm (tools/release.py candidate --owed-arm {name}, or "
+                             f"stage the B set built for this arm (the old graph's tools/release.py candidate --owed-arm {name}, or "
                              f"the combined set whose owed entry lists it; a C-library build records no defines in its wheels: its arms are "
                              f"built on the box by tools/ops/capi_arms.sh)")
     extra = sorted(define_entries(manifest.get("defines")) - want)
@@ -439,7 +439,7 @@ def check_built(wheel_dir, vendor):
     if built is not None and vendor not in built:
         raise SystemExit(f"measure-candidate: {wheel_dir} is a measurement build of the targets "
                          f"{','.join(doc.get('targets') or [])}, which packed no {vendor} wheel (it built "
-                         f"{','.join(built) or 'none'}); rebuild with tools/release.py candidate --targets naming "
+                         f"{','.join(built) or 'none'}); rebuild with the old graph's tools/release.py candidate --targets naming "
                          f"the {vendor} sets, or stage {' or '.join(built) or 'another build'}")
 
 
@@ -1077,7 +1077,7 @@ def main(argv=None):
     s.add_argument("--source-commit", required=True, help="the frozen source commit (40 hex)")
     s.add_argument("--wheel-dir", default=None,
                    help="default ~/mojolearn-evidence/release/<version>/<commit12>/linux/final (release.py linux-pack), "
-                        "or release-candidates/<version>/... for a local version (tools/release.py candidate)")
+                        "or release-candidates/<version>/... for a local version (the old graph's tools/release.py candidate)")
     s.add_argument("--lane", default="measure", help="NVIDIA lane name: the tree /root/mojolearn-<lane> (default measure)")
     s.add_argument("--tree", default=None, help="the worktree whose tools/ the job runs (default this checkout)")
     s.add_argument("--b-arm", action="append", default=[], help="NAME=DIR@SHA: a B wheel set of the owed A/Bs")

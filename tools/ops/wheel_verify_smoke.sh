@@ -9,8 +9,8 @@
 # release's one verification (AGENTS.md "Verify once, before the release"). The verify command is protected
 # (AGENTS.md): this is how a wave learns it broke verify before the release does.
 #
-# WHEEL_DIR holds the packed wheels of one measurement build (<work dir>/<commit12>/linux/final/ of
-# `tools/release.py candidate`): the core wheel (mojolearn_core-*.whl) is installed, exactly as built, into a fresh
+# WHEEL_DIR holds the packed wheels of one measurement build (~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/ of
+# `pixi run release candidate --commit SHA`): the core wheel (mojolearn_core-*.whl) is installed, exactly as built, into a fresh
 # venv with NumPy (the `verify` extra; the release columns install it beside the wheel the same way). Every step
 # runs from an empty directory with `python -I`, so no source tree is on sys.path. Steps, each logged under OUT
 # with its exit code on one line of OUT/SUMMARY.txt; a failed step never stops the later ones:
@@ -21,10 +21,12 @@
 #              venv's mojolearn/lib/, the split library's front and units as installed; CORE_TARGET): every lane, the
 #              core's tamper test, every lane timed against SLOW_MS (lane verify-in-core, 2026-12-08: the old package's
 #              `verify --tamper-test` and its harness lanes are gone; lane reuse-probe, 2026-12-11: the installed
-#              library, was CORE_LIB_DIR)
-#   verify     THE PUBLIC COMMAND: `python -m mojolearn verify` (every lane) and `verify --tamper-test` of the INSTALLED
-#              package in the venv's `python -I`, no library directory from the environment; every lane of the
-#              core-verify step's document must be in its document (audit reuse-probe, 2026-12-11)
+#              library, was CORE_LIB_DIR); run through THE PUBLIC COMMAND (--installed, lane w520-c1): every unit is
+#              `python -I -m mojolearn verify --units <unit>` of the INSTALLED package with no library directory from
+#              the environment, and the tamper test is its `verify --tamper-test`
+#   verify     the lane-list comparison (lane w520-c1; it ran every lane and the tamper test a second time until then):
+#              `python -m mojolearn verify --report --json` of the INSTALLED package (runs nothing) must name exactly
+#              the lanes of the core-verify step's document
 #   units-load every family unit of the installed split wheel is installed beside every front and opens
 #              (tools/ops/wheel_units_load.py; a unit with no lanes is opened by no verify step)
 #   test-deps  pytest (pinned like autograd_smoke.PYTEST_PIN), scipy, scikit-learn, and the boundary/adapter test
@@ -38,7 +40,7 @@
 #              (The `frames` step, the Python frames census tools/ops/python_frames_census.py over the old harness's
 #              lanes, is deleted with the old verify; at 838ad63a2e.)
 #   tests     (d) the pytest files of SOURCE_ROOT/python_capi/tests against the installed runtime
-#              (tools/run_python_tests.py INSTALLED_BOOTSTRAP; MOJOLEARN_LIB_DIR and MOJOLEARN_LIB_NAME unset, so
+#              (tools/python_test_inventory.py INSTALLED_BOOTSTRAP; MOJOLEARN_LIB_DIR and MOJOLEARN_LIB_NAME unset, so
 #              python_capi/tests/conftest.py serves `mojolearn_capi` from the installed `mojolearn` and the wheel's
 #              own library is loaded; audit parity-tests: the old package's bindings/mojolearn/tests went with it),
 #              one process per file (one per test for a file longer than an even share of the pool); GPU and
@@ -238,44 +240,38 @@ if want core-verify; then
     # was VERIFIED. (The core refuses to generate the input itself: autograd/hf_catalog_verify.mojo:214.)
     $HELPER step --out "$OUT" --name core-verify --timeout 1800 -- env -u MOJOLEARN_RUNTIME_LIB_DIR PYTHON="$VPY" \
       bash "$SOURCE_ROOT/tools/ops/core_verify_column.sh" --target "$CORE_TARGET" --mode identical \
-      --lib-dir "$installed_lib" --slow "${SLOW_MS:-2000}" --allow-owed "$OUT/core-verify"
+      --lib-dir "$installed_lib" --installed --slow "${SLOW_MS:-2000}" --allow-owed "$OUT/core-verify"
   fi
 fi
-# THE PUBLIC VERIFY COMMAND (audit reuse-probe, 2026-12-11; AGENTS.md "The verify command is protected"). The
-# core-verify step above runs the tree's adapter (python_capi/mojolearn_capi on PYTHONPATH, in the venv's interpreter for
-# its numpy) over the installed library; this step runs what a user runs: `python -m mojolearn verify` of the
-# INSTALLED package, in the venv's `python -I`, from an empty directory, with no MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME /
-# MOJOLEARN_RUNTIME_LIB_DIR / PYTHONPATH, so the installed package finds its own library, units and runtime. Every
-# lane (no selector), then `verify --tamper-test` (the verify must still be able to fail). Pass: the run exits 0 (VERIFIED) or 5 (lanes OWED:
-# between releases references are recorded only at the release), the tamper exits 0, and every lane of the core-verify
-# step's document is in this run's document (it covers every lane the column covered). One process: it is the user's
-# one command, whose lanes use the core's own pool of every core (MOJOLEARN_CPU_THREADS unset: the core's default);
-# the per-unit parallel run of the same lanes is the core-verify step.
+# THE PUBLIC VERIFY COMMAND, ONCE (lane w520-c1, 2026-12-20: C1 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md;
+# AGENTS.md "The verify command is protected"). The core-verify step above IS the public command: every unit is
+# `python -I -m mojolearn verify --units <unit>` of the INSTALLED package, in the venv's interpreter, with no
+# MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME / MOJOLEARN_RUNTIME_LIB_DIR / PYTHONPATH (core_verify_column.sh --installed),
+# side by side over the cores, and its tamper test is the installed `verify --tamper-test`. Until this lane this step ran
+# every lane and the tamper test a second time, as one process, over the same library. What it keeps is the lane-list
+# comparison: `python -m mojolearn verify --report --json` of the installed package (it runs nothing: the lanes the
+# installed library's table holds, backed and owed) must name exactly the lanes of the core-verify step's merged
+# document, so the per-unit run covered every lane the user's whole command would run, and ran no lane the library lacks.
 if want verify; then
-  $HELPER step --out "$OUT" --name verify --timeout 3600 -- env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME \
-    -u MOJOLEARN_RUNTIME_LIB_DIR -u PYTHONPATH -u MOJOLEARN_CPU_THREADS VPY="$VPY" DIR="$OUT/verify" \
+  $HELPER step --out "$OUT" --name verify --timeout 600 -- env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME \
+    -u MOJOLEARN_RUNTIME_LIB_DIR -u PYTHONPATH VPY="$VPY" DIR="$OUT/verify" \
     COLUMN_DOC="$OUT/core-verify/core-verify.json" bash -c '
     mkdir -p "$DIR/cwd" && cd "$DIR/cwd" || exit 1
-    "$VPY" -I -m mojolearn verify --json-out "$DIR/verify.json" > "$DIR/verify.log" 2>&1
-    vrc=$?
-    tail -n 3 "$DIR/verify.log"
-    case "$vrc" in 0|5) ;; *) echo "python -m mojolearn verify: rc=$vrc (0 VERIFIED or 5 OWED expected)"; exit 1 ;; esac
-    [ -s "$DIR/verify.json" ] || { echo "python -m mojolearn verify wrote no --json-out document"; exit 1; }
-    "$VPY" -I -m mojolearn verify --tamper-test > "$DIR/tamper.log" 2>&1
-    trc=$?
-    [ "$trc" -eq 0 ] || { echo "python -m mojolearn verify --tamper-test: rc=$trc"; tail -n 3 "$DIR/tamper.log"; exit 1; }
+    "$VPY" -I -m mojolearn verify --report --json > "$DIR/report.json" 2> "$DIR/report.log"
+    rrc=$?
+    [ "$rrc" -eq 0 ] || { echo "python -m mojolearn verify --report --json: rc=$rrc"; tail -n 3 "$DIR/report.log"; exit 1; }
     lanes() { grep -oE "\"lane\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$1" | sed -E "s/^.*\"([^\"]*)\"$/\1/" | sort -u; }
-    lanes "$DIR/verify.json" > "$DIR/lanes.public"
-    [ -s "$DIR/lanes.public" ] || { echo "verify.json names no lane"; exit 1; }
-    if [ -s "$COLUMN_DOC" ]; then
-      lanes "$COLUMN_DOC" > "$DIR/lanes.column"
-      comm -23 "$DIR/lanes.column" "$DIR/lanes.public" > "$DIR/lanes.missing"
-      if [ -s "$DIR/lanes.missing" ]; then
-        echo "python -m mojolearn verify left out $(wc -l < "$DIR/lanes.missing") lanes the core-verify step ran (lanes.missing)"
-        exit 1
-      fi
+    lanes "$DIR/report.json" > "$DIR/lanes.public"
+    [ -s "$DIR/lanes.public" ] || { echo "verify --report names no lane"; exit 1; }
+    [ -s "$COLUMN_DOC" ] || { echo "the core-verify step wrote no document ($COLUMN_DOC): nothing to compare"; exit 1; }
+    lanes "$COLUMN_DOC" > "$DIR/lanes.column"
+    comm -23 "$DIR/lanes.public" "$DIR/lanes.column" > "$DIR/lanes.missing"
+    comm -13 "$DIR/lanes.public" "$DIR/lanes.column" > "$DIR/lanes.extra"
+    if [ -s "$DIR/lanes.missing" ] || [ -s "$DIR/lanes.extra" ]; then
+      echo "the per-unit run left out $(wc -l < "$DIR/lanes.missing") lanes of the installed library (lanes.missing) and ran $(wc -l < "$DIR/lanes.extra") it lacks (lanes.extra)"
+      exit 1
     fi
-    echo "python -m mojolearn verify rc=$vrc, tamper rc=0, $(wc -l < "$DIR/lanes.public") lanes"'
+    echo "python -m mojolearn verify: the per-unit run covered all $(wc -l < "$DIR/lanes.public") lanes of the installed library"'
 fi
 # EVERY UNIT OF THE INSTALLED SPLIT WHEEL OPENS (audit reuse-probe, 2026-12-11): the front opens a unit only at its
 # first use and the verify steps open only the units that carry lanes, so a unit with no lanes that is missing or does
