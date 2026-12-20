@@ -477,8 +477,8 @@
          "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "sample_weight:F32[n]?"], "output": "self",
-         "doc": "Fit one copy of estimator per output: y has shape (n_samples, n_outputs) of class labels, and copy j is fitted on X and column j of y (sample_weight passed to each). Returns the estimator."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"y": "Y"}, "note": "w520-s2-audit: scikit-learn 1.9.1 MultiOutputClassifier.fit(X, Y, sample_weight=None, **fit_params) names its targets Y (partial_fit and score keep y)",
+         "doc": "Fit one copy of estimator per output: Y has shape (n_samples, n_outputs) of class labels, and copy j is fitted on X and column j of Y (sample_weight passed to each). Returns the estimator."},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self",
          "note": "w520-s2 (scikit-learn's MultiOutputClassifier.partial_fit): ensemble/ensemble_member.mojo `_partial_fit_units` (output j's codes and class count, `call.class_counts`); MEMBER_CAN_PARTIAL_FIT only when the base has it. DOUBT for the integration build: the core's partial_fit label admission (core/member_host_door.mojo `_fit_steps` with core/member_partial_classes.mojo) must encode a 2-D y per output and hand the per-output class counts, as the fit's meta admission does (ensemble/meta_admit.mojo `meta_admit_encode_outputs`)",
          "doc": "Fit one more batch: copy j of estimator takes its own partial_fit on X and column j of y (sample_weight passed to each). The first call needs `classes`, every label y will hold. The estimator must have partial_fit. Returns the estimator."},
