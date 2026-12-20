@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 559
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 788968162977289930LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 674415047302512821LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -5177,7 +5177,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_ORDERED_RMSE "parallel_ensemble.fit_ordered_rmse"
 /* parallel_ensemble.fit_ordered_rmse: Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32/F64/I32/I64 [n]
  *   array  permutation          permutation I64 [n]
@@ -5189,7 +5189,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_FEATURE_FREQ "parallel_ensemble.fit_feature_freq"
 /* parallel_ensemble.fit_feature_freq: Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32/F64/I32/I64 [n]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -5266,7 +5266,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_GRAPH_FIT_GRAPH "parallel_graph.fit_graph"
 /* parallel_graph.fit_graph: Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   value  estimator            estimator              construct default null
  *   value  devices              int_list               construct default [0]
@@ -5275,7 +5275,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_GRAPH_TRANSFORM_UMAP "parallel_graph.transform_umap"
 /* parallel_graph.transform_umap: Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   value  estimator            estimator              construct default null
  *   value  devices              int_list               construct default [0]
