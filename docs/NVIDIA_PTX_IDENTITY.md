@@ -4,8 +4,10 @@ Andrew 2026-10-10: PTX is a normal target; no flag.
 
 ## Distribution layout
 
-`mojolearn-nvidia` carries the C library's two NVIDIA columns: `libmojolearn_core_sm_89_identical` (native cubins,
-Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and `libmojolearn_core_sm_80_<mode>` in both modes (the PTX column). There
+`mojolearn-nvidia` carries the C library's NVIDIA libraries (the list is `tools/ops/release_targets.py`):
+`libmojolearn_core_sm_89_identical` (native cubins, Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and the PTX libraries
+`libmojolearn_core_sm_80_<mode>` and `libmojolearn_core_sm_75_<mode>` in both modes; all of them travel in one
+compressed archive (`tools/ops/packed_sets.py`). There
 is one `fast` library for every NVIDIA GPU of sm_80 or newer, the sm_80 one: the sm_89 `fast` set held PTX only, and
 every module of it equalled one of the sm_80 `fast` set byte for byte once the `.target` line was masked (release build
 cpc1-0020, 2026-12-16), so the driver compiles the same code for the card either way; it was 84 MB of a wheel over
@@ -91,12 +93,15 @@ that would replace it: a compiler option that emits the explicit rounding modifi
 
 ## Installed artifact qualification
 
-The PTX column of the release's one verification is `ptx`: on the held NVIDIA pod, `bash
-tools/release_core_columns.py job` runs `tools/ops/core_verify_column.sh` over `libmojolearn_core_sm_80_identical`
-from the candidate's wheels after the native `cuda` column (docs/RELEASE_CHECKLIST.md, "The release's one
-verification"). Every lane, its tamper test and the per-lane budget run; a missing, refused, divergent or timed-out
-lane is a failure. The selected library (`sm_80`) and the physical device are recorded separately in the column's
-evidence document.
+NVIDIA has ONE column in the release's one verification, `cuda` (AGENTS.md "One verification per vendor, however
+many devices it supports", 2026-12-20), and it runs the PTX library, the one most NVIDIA cards run: the library
+`tools/ops/release_targets.py` VERIFY names, `libmojolearn_core_sm_80_identical`. On the held NVIDIA pod, `bash
+tools/release_core_columns.py job` runs `tools/ops/core_verify_column.sh` over it from the candidate's wheels
+(docs/RELEASE_CHECKLIST.md, "The release's one verification"). Every lane, its tamper test and the per-lane budget
+run; a missing, refused, divergent or timed-out lane is a failure. The selected library (`sm_80`) and the physical
+device are recorded separately in the column's evidence document. The other NVIDIA libraries (the native sm_89 one,
+the sm_75 PTX one) are built from the same source and get no verification of their own; the gate imports the pod's
+own library (sm_89) and runs a quick verify of it as part of the installed smoke.
 
 (The old package's installed qualifier, `tools/release_installed_checks.sh qualify-identity` and its PTX selection
 receipts, went with the old package and the old release graph: lane leftovers-tools, 2026-12-09; recoverable at
