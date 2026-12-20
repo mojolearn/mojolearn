@@ -50,7 +50,7 @@ def test_covariance_pca_inactive_controls_are_conditional_and_retained():
 
 def test_hipvs_kmeans_reads_native_names_without_waiving_hierarchy():
     a = _est("mojolearn.cluster", "KMeans", n_clusters=8, init="k-means++",
-             metric="euclidean", init_centroids=None, oversampling_factor=0.)
+             metric="euclidean", oversampling_factor=0.)
     b = {"__library__": "cuvs", "n_clusters": 8, "init_method": "KMeansPlusPlus",
          "metric": "sqeuclidean", "hierarchical": False, "hierarchical_n_iters": 20,
          "oversampling_factor": 0.}
@@ -73,7 +73,7 @@ def test_fixed_brute_kde_controls_do_not_waive_active_parameters():
 
 
 def test_in_memory_kmeans_does_not_waive_subsampling_or_model_changes():
-    a = _est("mojolearn.cluster", "KMeans", n_clusters=8, metric="euclidean", init_centroids=None)
+    a = _est("mojolearn.cluster", "KMeans", n_clusters=8, metric="euclidean")
     b = _est("cuml.cluster", "KMeans", n_clusters=8, device_buffer_samples=0,
              init_size=0, max_samples_per_batch=32768)
     assert BP.check("kmeans", {"ours": a, "cuml-gpu": b})["verdict"] == "MATCHED"

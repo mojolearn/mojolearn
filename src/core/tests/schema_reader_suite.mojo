@@ -94,7 +94,7 @@ def str_sequence_case() raises:
 
 
 def array_case() raises:
-    """C5: an ARRAY packed by MATRIX_WORDS as the KMeans door packs init_centroids (bindings/
+    """C5: an ARRAY packed by MATRIX_WORDS as KMeans packs an array given as init (bindings/
     member_kmeans_boundary_door.mojo:184-187: 1.0, rows, cols, then the elements as float32 TWO PER WORD,
     `member_words_append_f32`; the member reads them back with `member_words_take_f32`): 3 + 2 words for a 2 x 2
     array, the elements float32-rounded (lane AUDIT-READER: the expectation was one float64 word per element, which

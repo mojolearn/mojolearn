@@ -130,7 +130,7 @@ def _jl_value(n: Float64, eps: Float64) raises -> Float64:
     var values = List[SchemaValue]()
     values.append(named_float(n))
     values.append(named_float(eps))
-    return call(String("johnson_lindenstrauss_min_dim"), keys, values, List[String](), List[FunctionArray]()).values[0][0]
+    return call(String("random_projection.johnson_lindenstrauss_min_dim"), keys, values, List[String](), List[FunctionArray]()).values[0][0]
 
 
 def _jl_refused(n: Float64, eps: Float64) -> String:
@@ -138,7 +138,7 @@ def _jl_refused(n: Float64, eps: Float64) -> String:
     var values = List[SchemaValue]()
     values.append(named_float(n))
     values.append(named_float(eps))
-    return call_refusal(String("johnson_lindenstrauss_min_dim"), keys, values, List[String](), List[FunctionArray]())
+    return call_refusal(String("random_projection.johnson_lindenstrauss_min_dim"), keys, values, List[String](), List[FunctionArray]())
 
 
 def _jl() raises:
