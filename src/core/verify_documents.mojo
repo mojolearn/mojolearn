@@ -429,8 +429,9 @@ def evidence_document(r: VerifyRun) raises -> String:
         # names its fields) nor in a comparison
         json_put(doc, cell, String("ns"), json_add_int(doc, r.outcomes[i].ns))
         # lane w520-v1 (B3): a RIDER's cell names its owner, the lane whose one fit its digested call ran on in THIS run
-        # ("" for every other lane, and for a rider that ran whole: audit w520-v1a, VerifyOutcome.fit_of, was the index's
-        # owner whatever the run did); never in the commitment (`commitment_of` names its fields) nor in a comparison
+        # ("" for every other lane, and for a rider that ran whole: audit w520-v1a, VerifyOutcome.fit_of, was the
+        # index's owner whatever the run did); never in the commitment (`commitment_of` names its fields) nor in a
+        # comparison
         var owner_name = String("")
         var owner = r.outcomes[i].fit_of
         if owner >= 0 and owner < len(lane_names):

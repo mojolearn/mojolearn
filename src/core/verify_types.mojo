@@ -597,15 +597,15 @@ struct VerifyLane(Copyable, Movable):
     var cpu_rerun_values: List[SchemaValue]
     var cpu_rerun_call: Int
     # ONE FIT, SEVERAL DIGESTED CALLS (lane w520-v1, 2026-12-20; B3 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md:
-    # 266 lanes in 100 groups each refitted one model to digest another method). Non-empty: this lane is a RIDER of the
-    # lane named here (its OWNER): the same construction, makes, fixture and fit, and its own digested call (an estimator
-    # lane's `call_method`; a function lane's `digest_make`), recorded and judged under its own name and reference. When
-    # its owner runs in the same verify run, the rider's call runs on the owner's fitted state and the rider does not fit
-    # again (core/core_verify.mojo `_outcomes_of`, core/verify_run.mojo THE RIDERS); selected alone it runs whole, as the
-    # lane it is (the same digest by construction). The front's index names each rider's owner
-    # (core/verify_table.mojo `verify_lane_owner`). Written by the generator from an owner's "digests" list
-    # (tools/ops/gen_member_schema.py `_rider_lanes`); "" for every other lane
-    var fit_of: String
+    # 266 lanes in 100 groups each refitted one model to digest another method): a RIDER is a lane with its OWNER's
+    # construction, makes, fixture and fit and its own digested call (an estimator lane's `call_method`; a function
+    # lane's `digest_make`), recorded and judged under its own name and reference. When its owner runs in the same verify
+    # run, the rider's call runs on the owner's fitted state and the rider does not fit again (core/core_verify.mojo
+    # `_outcomes_of`, core/verify_run.mojo THE RIDERS); selected alone it runs whole, as the lane it is (the same digest
+    # by construction). The ONE place that names a rider's owner is the front's index (core/verify_table.mojo
+    # VERIFY_LANE_OWNERS, `verify_lane_owner`; tools/ops/gen_verify_table.py from an owner's "digests" list,
+    # tools/ops/gen_member_schema.py `_rider_lanes`). Audit w520-v1a: a VerifyLane.fit_of field that no code read (a
+    # second copy of the index's owner in every packed row) is removed.
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -688,7 +688,6 @@ struct VerifyLane(Copyable, Movable):
         self.cpu_rerun_keys = List[String]()  # lane w520-v1: no CPU route rerun (empty, no allocation)
         self.cpu_rerun_values = List[SchemaValue]()
         self.cpu_rerun_call = -1
-        self.fit_of = String("")  # lane w520-v1: not a rider
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,
                  fit_form: Int):

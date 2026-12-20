@@ -2286,7 +2286,8 @@ struct VerifyJudged(Movable, Defaultable):
 
 
 # ---------------------------------------------------------------- THE RIDERS (lane w520-v1, 2026-12-20; B3)
-# A rider (VerifyLane.fit_of) is a lane whose construction, makes, fixture and fit are its owner's and whose digest is
+# A rider (its owner named by the index's `verify_lane_owner`) is a lane whose construction, makes, fixture and fit
+# are its owner's and whose digest is
 # one more call of that fit (an estimator rider's `call_method`) or one make of its owner's run (a function rider's
 # `digest_make`): tools/ops/gen_verify_table.py `check_riders` proves it. When the owner runs in the same verify run, the
 # front (core/core_verify.mojo `_outcomes_of`) builds its riders and hands them over here: the owner's run fits ONCE,
@@ -2355,13 +2356,13 @@ struct VerifyRiders(Movable, Defaultable):
 def _riders_run(handle: Int, index: Int, mut fx: VerifyFixture, tamper: Bool, fit_moved: Bool, x_moved_in: Bool,
                 no_word_left: Bool, held: List[Int], mut riders: VerifyRiders):
     """Each estimator rider's call (section note) on the owner's fitted state `handle`, through `_call_digest` with the
-    rider's own lane (its call, its expectations, its batch part), on the owner's fixture `fx` as the owner's run left it.
-    THE TAMPER, as each rider's own run took it (audit w520-v1a: was one flag, so a rider that reads nothing, after an
-    owner's call that moved X, gave the untampered digest where its own run refused): `fit_moved`, the fit moved a word
-    (no rider moves another); else X is moved once for every rider that reads it (`x_moved_in`: the owner's call moved it
-    in `fx`; otherwise the first such rider moves it), and a rider that reads nothing refuses as its own run did when no
-    word is left to move (`no_word_left`: the lane fits, or its files take no tamper). Never raises: a rider's refusal is
-    its own (the others still run)."""
+    rider's own lane (its call, its expectations, its batch part), on the owner's fixture `fx` as the owner's run
+    left it. THE TAMPER, as each rider's own run took it (audit w520-v1a: was one flag, so a rider that reads nothing,
+    after an owner's call that moved X, gave the untampered digest where its own run refused): `fit_moved`, the fit
+    moved a word (no rider moves another); else X is moved once for every rider that reads it (`x_moved_in`: the
+    owner's call moved it in `fx`; otherwise the first such rider moves it), and a rider that reads nothing refuses as
+    its own run did when no word is left to move (`no_word_left`: the lane fits, or its files take no tamper). Never
+    raises: a rider's refusal is its own (the others still run)."""
     riders.reached = True
     var x_moved = x_moved_in
     for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few digested calls)

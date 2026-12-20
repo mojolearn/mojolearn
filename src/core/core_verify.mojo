@@ -289,7 +289,8 @@ def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, m
 def _ask_riders(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
                 tamper_answer: Bool, riders: List[Int]) raises:
     """`_ask` (RUN or POOL) of owner lane `which` with its RIDERS (lane w520-v1, B3: core/verify_run.mojo THE RIDERS):
-    the lanes `riders` (index numbers whose VerifyLane.fit_of is this lane, selected in the same run) are built here and
+    the lanes `riders` (index numbers whose owner in the index, `verify_lane_owner`, is this lane, selected in the
+    same run) are built here and
     handed over, so the owner's one fit serves every rider's call; their outcomes come back in `answer.more`, in the
     order of `riders`. With no riders, exactly `_ask`."""
     var ask = VerifyAsk(op, which, verify_lane_at(which), tamper, bump, made, trace, verify_lane_expected(which))

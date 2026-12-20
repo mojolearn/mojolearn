@@ -824,9 +824,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
         lines = verify_lane_lines(v, name)
         if v.get("same_as"):
             lines.append("    lane.same_as = String(%s)" % mojo_string(v["same_as"]))
-        if v.get("fit_of"):
-            # lane w520-v1 (B3): a RIDER of the lane named (core VerifyLane.fit_of; `check_riders`)
-            lines.append("    lane.fit_of = String(%s)" % mojo_string(v["fit_of"]))
+        # lane w520-v1 (B3): a RIDER's owner ("fit_of" below) is named by the index only (VERIFY_LANE_OWNERS,
+        # `index_text`; `check_riders`): audit w520-v1a removed the second copy each row carried in a VerifyLane field
         lines += cpu_rerun_lines(v.get("cpu_rerun"), name)
         for oracle in v.get("expect") or []:
             # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
@@ -863,10 +862,11 @@ RIDER_OWN_WORDS = ("lane", "name", "note", "old_case", "profile", "call", "expec
 
 
 def check_riders(lanes):
-    """Lane w520-v1 (B3; core VerifyLane.fit_of): every rider names an owner that is a lane of the table, of the same
-    kind, itself no rider and carrying no multi-call form, refusal, resident scope or fit output of its own; and the
-    rider's source equals its owner's but for RIDER_OWN_WORDS (one fit, so the owner's run IS the rider's fit). An
-    estimator rider digests one call (`call`), a function rider one make (`digest` "make:<k>"). Raises TableError."""
+    """Lane w520-v1 (B3; the index's VERIFY_LANE_OWNERS): every rider names an owner that is a lane of the table, of
+    the same kind, itself no rider and carrying no multi-call form, refusal, resident scope or fit output of its own;
+    and the rider's source equals its owner's but for RIDER_OWN_WORDS (one fit, so the owner's run IS the rider's
+    fit). An estimator rider digests one call (`call`), a function rider one make (`digest` "make:<k>"). Raises
+    TableError."""
     by_name = {l["name"]: l for l in lanes}
     for lane in lanes:
         owner_name = lane.get("fit_of")
@@ -2544,10 +2544,8 @@ def verify_function_lanes(conformance, manifest, references):
             # doors-device-audit (B): the function lane runs inside a caller-held resident scope of its thread
             # (core/verify_types.mojo VerifyLane.resident, core/verify_run.mojo `_lane_digest`)
             lines.append("    lane.resident = True")
-        if entry.get("fit_of"):
-            # lane w520-v1 (B3/B5): a RIDER of the function lane named: its digest is one make of the owner's run
-            # (core VerifyLane.fit_of, digest_make; `check_riders`)
-            lines.append("    lane.fit_of = String(%s)" % mojo_string(entry["fit_of"]))
+        # (lane w520-v1, B3/B5: a function RIDER's digest is one make of its owner's run, its owner named by the index
+        # only: `index_text` VERIFY_LANE_OWNERS from the lane's "fit_of" below; `check_riders`)
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
             # capi/tests/conformance.cases' X records hold it: a function lane that needs an estimator state
@@ -3676,7 +3674,7 @@ def index_text(conformance, lanes, est, rows, units, cover):
         "comptime VERIFY_LANE_REFERENCES: StaticString = %s" % mojo_string(references),
         "#: per lane %d digits: an estimator lane's family (core/member_families.mojo), '---' none" % FAMILY_WIDTH,
         "comptime VERIFY_LANE_FAMILIES: StaticString = %s" % mojo_string(families),
-        "#: lane w520-v1 (B3): per lane %d digits: a RIDER's owner (core/verify_types.mojo VerifyLane.fit_of: the lane" % (
+        "#: lane w520-v1 (B3): per lane %d digits: a RIDER's owner (core/verify_run.mojo THE RIDERS: the lane" % (
             OWNER_WIDTH),
         "#: whose fit its digested call reads), '%s' for every other lane" % ("-" * OWNER_WIDTH),
         "comptime VERIFY_LANE_OWNERS: StaticString = %s" % mojo_string(owners),

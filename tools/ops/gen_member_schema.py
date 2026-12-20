@@ -10322,9 +10322,10 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 #: method call on the fitted state, the "call" form), optional "note", "old_case", "expect" (its own oracle), "batch"};
 #: a function lane's item: {"lane", "digest": "make:<k>" (that make's member digest after the owner's run), "note",
 #: "old_case"}. `_rider_lanes` writes each item as a whole lane of its own: the owner's source with the item's words in
-#: place of the owner's call, digest, name and description, marked as the owner's rider (core VerifyLane.fit_of), so a
-#: rider selected alone still runs whole and the coverage reads it as before; tools/ops/gen_verify_table.py
-#: `check_riders` proves one fit, and the core verify runs a rider's call on its owner's fitted state.
+#: place of the owner's call, digest, name and description, marked as the owner's rider ("fit_of": the index's
+#: VERIFY_LANE_OWNERS), so a rider selected alone still runs whole and the coverage reads it as before;
+#: tools/ops/gen_verify_table.py `check_riders` proves one fit, and the core verify runs a rider's call on its owner's
+#: fitted state. The ORDER of an owner's items is the order its riders' calls run on the one fit.
 RIDER_ESTIMATOR_ITEM_KEYS = {"lane", "call", "note", "old_case", "expect", "batch"}
 RIDER_FUNCTION_ITEM_KEYS = {"lane", "digest", "note", "old_case"}
 #: the owner's words a rider never inherits: its riders, its name and description, its own call and digest checks
