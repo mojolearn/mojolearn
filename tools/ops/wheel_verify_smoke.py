@@ -90,13 +90,15 @@ in the identical L40S smoke of 5bf639d398 (both sides in one process, as a case'
 are unmeasured and start first. Parallel as every pool: one worker per core, each case admitted by its measured host
 and device memory (GPU MEMORY).
 
-ADAPTERS (lane adapter-smoke-1, 2026-11-30; AGENTS.md "Framework adapters are the same API in another format": an
-adapter is qualified by loading and running from the INSTALLED wheel): every adapter and front-end is exercised in the
+ADAPTERS (lane adapter-smoke-1, 2026-11-30; the framework rows of tools/ops/verdict_table.py, 2026-12-16; AGENTS.md "MAX,
+Torch, AnnData and MuData are ordinary adapters": their Python glue tests and checkers run here, with each extra, the one
+test path of them over the INSTALLED wheel; lane w520-c1 deleted the second runner, tools/adapter_gate.py and
+tools/adapter_wheel_smoke.py): every adapter and front-end is exercised in the
 environment its own install option gives, never in the smoke's main venv (core + NumPy + test packages, where the
 imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, anndata):
   install   `adapters-install` (the shell starts it in the background at once; the extras in parallel, network-bound):
             a fresh venv and `pip install '<core wheel>[<extra>]' [<GPU plugin wheel>]` and nothing else, torch from
-            the vendor's index (adapter_gate.TORCH_INDEX: PyPI CUDA on NVIDIA, PyTorch's ROCm index on AMD; the CPU
+            the vendor's index (TORCH_INDEX: PyPI CUDA on NVIDIA, PyTorch's ROCm index on AMD; the CPU
             build on a CPU install). A failed install is a FAILURE of the step.
   imports   pool adapters-imports: each adapter module of the extra, on every side, BEFORE any test package is
             installed (a dependency the extra forgot fails here). Sides: GPU mode the GPU set (vendor() must be a GPU
@@ -116,6 +118,7 @@ on a device out-of-memory, whatever its own environment: run_pool `envs` changes
 committed plan yet, so the first run reserves the defaults and MEMORY_FROM's adapters-* results plan the next).
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -1125,12 +1128,38 @@ ADAPTER_TEST_DEPS = ("pytest==8.3.5", "numpy")
 #: lane onnx-port: torch's own exporter's packages, installed beside the torch extra as test packages (the run-torch
 #: check turns PyTorch modules into .onnx files with torch.onnx.export, the caller's step a user takes the same way)
 ADAPTER_TORCH_EXPORT_TOOLS = ("onnx>=1.18", "onnxscript>=0.5")
-#: an install phase's bound (adapter_gate.INSTALL_SECONDS: a CUDA torch is about 3 GB of wheels; slow is not broken)
+#: an install phase's bound (a CUDA torch is about 3 GB of wheels: the torch download was killed at 900 s on a pod whose
+#: PyPI route ran at 160 kB/s, 0.8.66 run i, 2026-11-08; slow is not broken)
 ADAPTER_INSTALL_SECONDS = 2400
 #: the torch index of the CPU side (the CPU build of the extra's pin, as the test-deps step takes it): the PyPI torch
 #: a CPU-only user gets is the CUDA build, about 3 GB the runner does not need to answer the same metadata question
 ADAPTER_TORCH_CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 PYPI_SIMPLE = "https://pypi.org/simple"
+
+#: the index torch installs from per vendor: the ROCm build on AMD, as the install guide says; PyPI elsewhere (the CPU
+#: side takes ADAPTER_TORCH_CPU_INDEX). Moved here from tools/adapter_gate.py (lane w520-c1, which deleted that second
+#: runner of the same checkers).
+TORCH_INDEX = {"amd": "https://download.pytorch.org/whl/rocm7.2", "cpu": ADAPTER_TORCH_CPU_INDEX}
+#: the device string each vendor's torch build uses on the GPU side (torch-ROCm keeps the cuda device type)
+TORCH_DEVICE = {"nvidia": "cuda:0", "amd": "cuda:0", "apple": "mps", "cpu": "cpu"}
+#: what every torch unit adds to its environment (a missing MPS kernel is a failure, never a silent CPU fallback)
+SMOKE_PHASE_ENV = {"PYTORCH_ENABLE_MPS_FALLBACK": "0"}
+
+
+def framework_env(vendor, venv, base=None):
+    """The environment a process that imports torch from VENV runs with (BASE, default os.environ, is copied, never
+    changed). On AMD, LD_LIBRARY_PATH is set to torch/lib FIRST, then the venv's */lib64 and exactly ONE ROCm lib
+    dir (2026-10-26, amd-torch-interop): whichever of torch and mojolearn is imported first, the runtime's bare-name
+    dlopen then reaches torch's HIP/HSA copies instead of mapping second ones (two HSA runtimes in one process fail
+    with "Failed to initialize HSA runtime"). torch/lib exists only once torch is installed, so a caller that hands
+    the environment on computes it after the install. Other vendors: BASE unchanged."""
+    env = dict(os.environ if base is None else base)
+    if vendor == "amd":
+        site = str(Path(venv) / "lib" / "python*" / "site-packages")
+        env["LD_LIBRARY_PATH"] = ":".join(
+            sorted(glob.glob(site + "/torch/lib")) + sorted(glob.glob(site + "/*/lib64"))
+            + [next((d for d in ("/opt/rocm-7.2.3/lib", "/opt/rocm-6.4.0/lib") if os.path.isdir(d)), "/opt/rocm/lib")])
+    return env
 
 
 def adapter_vendor(plugin):
@@ -1141,14 +1170,13 @@ def adapter_vendor(plugin):
 
 def adapter_index_args(extra, vendor, plugin=None):
     """The index options of the extra's install: torch from the index of the vendor's torch build (PyPI for CUDA,
-    PyTorch's ROCm index for HIP, adapter_gate.TORCH_INDEX; the CPU build on a CPU install,
+    PyTorch's ROCm index for HIP, TORCH_INDEX; the CPU build on a CPU install,
     ADAPTER_TORCH_CPU_INDEX), every other package from PyPI. PLUGIN is accepted for older callers."""
     if extra != "torch":
         return []
     if vendor == "cpu":
         return ["--extra-index-url", ADAPTER_TORCH_CPU_INDEX]
-    import adapter_gate as AG
-    index = AG.TORCH_INDEX.get(vendor)
+    index = TORCH_INDEX.get(vendor)
     return [] if not index or "pypi.org" in index else ["--index-url", index, "--extra-index-url", PYPI_SIMPLE]
 
 
@@ -1281,7 +1309,6 @@ def cmd_adapters(args):
     no record), the import units, the test packages, then the adapter's own tests and checkers on every side, then
     the framework round trips (GPU side). Every pool is parallel (run_pool: cores, memory, GPU memory). One verdict
     line `adapters rc=...`; an extra that did not install is a failure, never environment."""
-    import adapter_gate as AG
     import verdict_table as VT
     from python_test_inventory import INSTALLED_BOOTSTRAP, serial_files
     vendor = adapter_vendor(args.plugin_wheel)
@@ -1309,11 +1336,11 @@ def cmd_adapters(args):
     def env_of(extra, side_env):
         env = child_env(side_env)
         if extra == "torch":
-            env.update(AG.SMOKE_PHASE_ENV)
+            env.update(SMOKE_PHASE_ENV)
             if extra == "torch":
                 env["MOJOLEARN_REQUIRE_TORCH"] = "1"
-            if vendor == "amd":   # torch/lib first, then one ROCm runtime (adapter_gate.framework_env)
-                env = AG.framework_env("amd", adapter_venv(args.venv_root, extra), env)
+            if vendor == "amd":   # torch/lib first, then one ROCm runtime (framework_env)
+                env = framework_env("amd", adapter_venv(args.venv_root, extra), env)
         return env
 
     def pool(name, units, timeout, envs, check=None, serial=(), pytest_files=False):
@@ -1390,7 +1417,7 @@ def cmd_adapters(args):
                 envs[u] = env_of(extra, side_env)
             if extra == "torch":
                 u = f"torch:run-torch@{side}"
-                device = "cpu" if side == "cpu" else AG.DEVICE[vendor]
+                device = "cpu" if side == "cpu" else TORCH_DEVICE[vendor]
                 units.append((u, [vpy, str(ROOT / "tools" / "check_native_adapters.py"), "--device", device,
                                   "--out", str(base / "torch" / f"run-torch@{side}")]))
                 envs[u] = env_of(extra, side_env)

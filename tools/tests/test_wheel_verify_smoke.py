@@ -498,5 +498,33 @@ class AdaptersStep(unittest.TestCase):
             self.assertTrue(ul.plan(str(lib), {"mojolearn_core_gfx942_identical"})[1])
 
 
+class FrameworkEnv(unittest.TestCase):
+    """The adapters step's torch environment (moved with framework_env from tools/adapter_gate.py, lane w520-c1)."""
+
+    def test_framework_env_puts_torch_lib_first_on_amd_only_and_never_changes_its_base(self):
+        with tempfile.TemporaryDirectory() as td:
+            venv = Path(td) / "venv"
+            lib = venv / "lib" / "python3.12" / "site-packages" / "torch" / "lib"
+            lib.mkdir(parents=True)
+            base = {"LD_LIBRARY_PATH": "/job/lib", "KEEP": "1"}
+            amd = smoke.framework_env("amd", venv, base)
+            parts = amd["LD_LIBRARY_PATH"].split(":")
+            self.assertEqual(parts[0], str(lib))
+            self.assertTrue(parts[-1].startswith("/opt/rocm"))
+            self.assertEqual(len(parts), 2)
+            self.assertEqual(amd["KEEP"], "1")
+            self.assertEqual(base, {"LD_LIBRARY_PATH": "/job/lib", "KEEP": "1"})
+            self.assertEqual(smoke.framework_env("nvidia", venv, base), base)
+
+    def test_the_torch_index_and_device_per_vendor_and_no_second_runner(self):
+        self.assertEqual(smoke.adapter_index_args("torch", "cpu"), ["--extra-index-url", smoke.ADAPTER_TORCH_CPU_INDEX])
+        self.assertEqual(smoke.adapter_index_args("torch", "amd")[:2], ["--index-url", smoke.TORCH_INDEX["amd"]])
+        self.assertEqual(smoke.adapter_index_args("torch", "nvidia"), [])
+        self.assertEqual(smoke.adapter_index_args("anndata", "amd"), [])
+        self.assertEqual(smoke.TORCH_DEVICE["amd"], "cuda:0")
+        for gone in ("adapter_gate.py", "adapter_wheel_smoke.py", "check_medimage_adapter.py"):
+            self.assertFalse((ROOT / "tools" / gone).exists(), gone)
+
+
 if __name__ == "__main__":
     unittest.main()
