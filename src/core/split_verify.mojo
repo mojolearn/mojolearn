@@ -112,12 +112,16 @@ struct VerifyAnswer(Movable, Defaultable):
     var same_as: String
     var deferred: Bool
     var kept: Int
+    # lane w520-v1 (B3): THE RIDERS' OUTCOMES of an owner's run (core/verify_run.mojo THE RIDERS), one per rider the
+    # front handed over, in its order; empty (no allocation) for every other run
+    var more: List[VerifyOutcome]
 
     def __init__(out self):
         self.outcome = VerifyOutcome()
         self.same_as = String("")
         self.deferred = True
         self.kept = 0
+        self.more = List[VerifyOutcome]()
 
 
 def verify_answer_at(aa: Int, na: Int) raises -> MutPointer[VerifyAnswer, MutUntrackedOrigin]:
