@@ -787,9 +787,9 @@ def _keep(t: Int, a: WArgs) -> Bool:
 def _act[A: DType](code: Int, x: Scalar[A]) -> Scalar[A]:
     if code == LAYER_RELU:
         # torch.relu (clamp_min(0)): a NaN stays NaN
-        if x != x:
+        if _isnan[A](x):
             return x
-        return x if x > Scalar[A](0) else Scalar[A](0)
+        return x if _gt[A](x, Scalar[A](0)) else Scalar[A](0)
     if code == LAYER_SIGMOID:
         return _sigmoid[A](x)
     return _tanh[A](x)
@@ -800,20 +800,20 @@ def _act_vjp[A: DType](code: Int, y: Scalar[A], g: Scalar[A]) -> Scalar[A]:
     """ATen's backward formulas at the output y: threshold_backward (y <= 0 ? 0 : g, so a NaN output passes g:
     lane audit-wide, it read y > 0 before), sigmoid_backward g (1 - y) y, tanh_backward g (1 - y y)."""
     if code == LAYER_RELU:
-        return Scalar[A](0) if y <= Scalar[A](0) else g
+        return Scalar[A](0) if _le[A](y, Scalar[A](0)) else g
     if code == LAYER_SIGMOID:
-        return _mul[A](_mul[A](g, _sub[A](Scalar[A](1), y)), y)
-    return _mul[A](g, _sub[A](Scalar[A](1), _mul[A](y, y)))
+        return _mul[A](_mul[A](g, _sub[A](_one[A](), y)), y)
+    return _mul[A](g, _sub[A](_one[A](), _mul[A](y, y)))
 
 
 @always_inline
 def _lerp[A: DType](s: Scalar[A], e: Scalar[A], w: Scalar[A]) -> Scalar[A]:
     """torch.lerp: |w| < 0.5 ? s + w (e - s) : e - (e - s) (1 - w)."""
     var d = _sub[A](e, s)
-    var aw = w if w >= Scalar[A](0) else -w
-    if aw < Scalar[A](0.5):
+    var aw = w if _ge[A](w, Scalar[A](0)) else _neg[A](w)
+    if _lt[A](aw, _k[A](_K_HALF, 0.5)):
         return _fma[A](w, d, s)
-    return _sub[A](e, _mul[A](d, _sub[A](Scalar[A](1), w)))
+    return _sub[A](e, _mul[A](d, _sub[A](_one[A](), w)))
 
 
 @always_inline
@@ -828,7 +828,7 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
     var g = _lds[S, A](a.p1, t)
     var wd = _fw[A](a.f4)
     if kind <= 1:
-        if wd != Scalar[A](0):
+        if _ne[A](wd, Scalar[A](0)):
             g = _rnd[S, A](_fma[A](p, wd, g))  # d_p = d_p.add(param, alpha=wd)
         if kind == 1:
             var mom = _fw[A](a.f1)
@@ -846,22 +846,22 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
                 g = _rnd[S, A](_fma[A](buf, mom, g))  # d_p.add(buf, alpha=momentum)
             else:
                 g = buf
-        _sts[S, A](a.p0, t, _fma[A](g, -_fw[A](a.f0), p))  # param.add_(d_p, alpha=-lr)
+        _sts[S, A](a.p0, t, _fma[A](g, _neg[A](_fw[A](a.f0)), p))  # param.add_(d_p, alpha=-lr)
         return
     if kind == 3:
         p = _rnd[S, A](_mul[A](p, _fw[A](a.f7)))  # param.mul_(1 - lr * weight_decay)
-    elif wd != Scalar[A](0):
+    elif _ne[A](wd, Scalar[A](0)):
         g = _rnd[S, A](_fma[A](p, wd, g))  # grad = grad.add(param, alpha=weight_decay)
     var b1 = _fw[A](a.f1)
     var b2 = _fw[A](a.f2)
-    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](Scalar[A](1), b1)))  # exp_avg.lerp_(grad, 1 - beta1)
+    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](_one[A](), b1)))  # exp_avg.lerp_(grad, 1 - beta1)
     var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))  # exp_avg_sq.mul_(beta2)
-    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](Scalar[A](1), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
+    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](_one[A](), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
     _sts[S, A](a.p2, t, m)
     _sts[S, A](a.p3, t, v)
     var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt
     denom = _rnd[S, A](_add[A](denom, _fw[A](a.f3)))  # .add_(eps)
-    _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, denom))))  # addcdiv_(m, denom, -step_size)
+    _sts[S, A](a.p0, t, _add[A](p, _mul[A](_neg[A](_fw[A](a.f5)), _div[A](m, denom))))  # addcdiv_(m, denom, -step_size)
 
 
 # ---------------------------------------------------------------- lane seq-dtypes2: the next layers' bodies
@@ -936,59 +936,84 @@ def _imp_kind(code: Int, approx: Int) -> Int:
     return IMP_ELU
 
 
-def _act2_64(code: Int, approx: Int, x: Float64, f: Float64) -> Float64:
-    """PyTorch's double forms: gelu x Phi(x) (erf: 0.5 x erfc(-x / sqrt 2), the cancellation-free spelling of
-    0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x),
-    softplus (beta 1, threshold 20) x past 20 else log1p(e^x), leaky_relu x or slope x, elu x or alpha expm1(x)."""
+#: the activations' constants as binary64 words (the float64 model's: the literals above, rounded once)
+comptime _W_SQRT1_2 = bitcast[DType.uint64](Float64(_SQRT1_2))
+comptime _W_INV_SQRT_2PI = bitcast[DType.uint64](Float64(_INV_SQRT_2PI))
+comptime _W_GELU_K = bitcast[DType.uint64](Float64(_GELU_K))
+comptime _W_GELU_C = bitcast[DType.uint64](Float64(_GELU_C))
+comptime _W_GELU_C3 = bitcast[DType.uint64](Float64(_GELU_C3))
+
+
+@always_inline
+def _k64[A: DType](w: UInt64) -> Scalar[A]:
+    """A binary64 constant word in a float64 model's compute type (float64 or W64 only: a bitcast of a constant)."""
+    comptime if A == W64:
+        return rebind[Scalar[A]](w)
+    else:
+        return rebind[Scalar[A]](bitcast[DType.float64](w))
+
+
+def _act2_w[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    """PyTorch's double forms (a float64 model, on either word type: one body): gelu x Phi(x) (erf: 0.5 x
+    erfc(-x / sqrt 2), the cancellation-free spelling of 0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 /
+    pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x), softplus (beta 1, threshold 20) x past 20 else log1p(e^x),
+    leaky_relu x or slope x, elu x or alpha expm1(x). lane w524: the former Float64 `_act2_64` operation for operation
+    over the seams (on Float64 each seam is the operation it wrote: identical_mul64, fma, +, /, tanh64, erfc64,
+    log1p64, expm1_64), so the hardware columns compute what they did and the W64 instantiation is its twin."""
+    var one = _one[A]()
+    var half = _k64[A](_K_HALF)
     if code == LAYER_GELU:
         if approx == 1:
-            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, identical_mul64(x, x)), x, x))
-            return identical_mul64(identical_mul64(0.5, x), 1.0 + tanh64(u))
-        return identical_mul64(identical_mul64(0.5, x), erfc64(-identical_mul64(x, _SQRT1_2)))
+            var u = _mul[A](_k64[A](_W_GELU_K), _fma[A](_mul[A](_k64[A](_W_GELU_C), _mul[A](x, x)), x, x))
+            return _mul[A](_mul[A](half, x), _add[A](one, _tanh[A](u)))
+        return _mul[A](_mul[A](half, x), _erfc[A](_neg[A](_mul[A](x, _k64[A](_W_SQRT1_2)))))
     if code == LAYER_SILU:
-        return x / (1.0 + _exp[DType.float64](-x))
+        return _div[A](x, _add[A](one, _exp[A](_neg[A](x))))
     if code == LAYER_SOFTPLUS:
-        if x > 20.0:
+        if _gt[A](x, _k64[A](_K_TWENTY)):
             return x
-        return log1p64(_exp[DType.float64](x))
+        return _log1p[A](_exp[A](x))
     if code == LAYER_LEAKY_RELU:
-        if x > 0.0:
+        if _gt[A](x, Scalar[A](0)):
             return x
-        return identical_mul64(x, f)
-    if x > 0.0:
+        return _mul[A](x, f)
+    if _gt[A](x, Scalar[A](0)):
         return x
-    return identical_mul64(f, expm1_64(x))
+    return _mul[A](f, _expm1[A](x))
 
 
-def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> Float64:
-    """ATen's backward formulas of the forms above at the input x."""
+def _act2_vjp_w[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    """ATen's backward formulas of the forms above at the input x (lane w524: the former `_act2_vjp64` over the
+    seams, one body for both float64 word types)."""
+    var one = _one[A]()
+    var half = _k64[A](_K_HALF)
     if code == LAYER_GELU:
         if approx == 1:
-            var x2 = identical_mul64(x, x)
-            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, x2), x, x))
-            var th = tanh64(u)
-            var left = identical_mul64(0.5, 1.0 + th)
-            var du = identical_mul64(_GELU_K, fma(_GELU_C3, x2, 1.0))
-            var right = identical_mul64(identical_mul64(identical_mul64(0.5, x), 1.0 - identical_mul64(th, th)), du)
-            return identical_mul64(g, left + right)
-        var cdf = identical_mul64(0.5, erfc64(-identical_mul64(x, _SQRT1_2)))
-        var pdf = identical_mul64(_INV_SQRT_2PI, _exp[DType.float64](identical_mul64(-0.5, identical_mul64(x, x))))
-        return identical_mul64(g, fma(x, pdf, cdf))
+            var x2 = _mul[A](x, x)
+            var u = _mul[A](_k64[A](_W_GELU_K), _fma[A](_mul[A](_k64[A](_W_GELU_C), x2), x, x))
+            var th = _tanh[A](u)
+            var left = _mul[A](half, _add[A](one, th))
+            var du = _mul[A](_k64[A](_W_GELU_K), _fma[A](_k64[A](_W_GELU_C3), x2, one))
+            var right = _mul[A](_mul[A](_mul[A](half, x), _sub[A](one, _mul[A](th, th))), du)
+            return _mul[A](g, _add[A](left, right))
+        var cdf = _mul[A](half, _erfc[A](_neg[A](_mul[A](x, _k64[A](_W_SQRT1_2)))))
+        var pdf = _mul[A](_k64[A](_W_INV_SQRT_2PI), _exp[A](_mul[A](_k64[A](_K_NEG_HALF), _mul[A](x, x))))
+        return _mul[A](g, _fma[A](x, pdf, cdf))
     if code == LAYER_SILU:
-        var s = 1.0 / (1.0 + _exp[DType.float64](-x))
-        return identical_mul64(g, identical_mul64(s, fma(x, 1.0 - s, 1.0)))
+        var s = _div[A](one, _add[A](one, _exp[A](_neg[A](x))))
+        return _mul[A](g, _mul[A](s, _fma[A](x, _sub[A](one, s), one)))
     if code == LAYER_SOFTPLUS:
-        if x > 20.0:
+        if _gt[A](x, _k64[A](_K_TWENTY)):
             return g
-        var z = _exp[DType.float64](x)
-        return identical_mul64(g, z / (z + 1.0))
+        var z = _exp[A](x)
+        return _mul[A](g, _div[A](z, _add[A](z, one)))
     if code == LAYER_LEAKY_RELU:
-        if x > 0.0:
+        if _gt[A](x, Scalar[A](0)):
             return g
-        return identical_mul64(g, f)
-    if x > 0.0:
+        return _mul[A](g, f)
+    if _gt[A](x, Scalar[A](0)):
         return g
-    return identical_mul64(g, identical_mul64(f, _exp[DType.float64](x)))
+    return _mul[A](g, _mul[A](f, _exp[A](x)))
 
 
 @always_inline
@@ -996,8 +1021,8 @@ def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scala
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
-        return rebind[Scalar[A]](_act2_64(code, approx, rebind[Float64](x), rebind[Float64](f)))
+    comptime if A == W64 or (not is_apple_gpu() and A == DType.float64):
+        return _act2_w[A](code, approx, x, f)
     else:
         return rebind[Scalar[A]](imp_unary_value(_imp_kind(code, approx), rebind[Float32](x), rebind[Float32](f),
                                                  Float32(0)))
@@ -1008,9 +1033,8 @@ def _act2_vjp[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: S
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
-    comptime if not is_apple_gpu() and A == DType.float64:
-        return rebind[Scalar[A]](_act2_vjp64(code, approx, rebind[Float64](x), rebind[Float64](g),
-                                             rebind[Float64](f)))
+    comptime if A == W64 or (not is_apple_gpu() and A == DType.float64):
+        return _act2_vjp_w[A](code, approx, x, g, f)
     else:
         return rebind[Scalar[A]](imp_unary_vjp_value(_imp_kind(code, approx), rebind[Float32](g), rebind[Float32](x),
                                                      rebind[Float32](x), rebind[Float32](f), Float32(0)))
@@ -1260,7 +1284,7 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
         for x in range(max(wx[0], 0), min(wx[1], W)):
             s = _add[A](s, _lds[S, A](a.p0, (plane + y) * W + x))
     var cnt = (wy[1] - wy[0]) * (wx[1] - wx[0])
-    _sts[S, A](a.p1, t, _div[A](s, Scalar[A](cnt)))
+    _sts[S, A](a.p1, t, _div[A](s, _fi[A](cnt)))
 
 
 @always_inline
@@ -1308,7 +1332,7 @@ def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
                 if _i32(a.p3, (oplane + oy) * OW + ox) == iy * W + ix:
                     acc = _add[A](acc, g)
             else:
-                acc = _add[A](acc, _div[A](g, Scalar[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
+                acc = _add[A](acc, _div[A](g, _fi[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
     _acc_into[S, A](a.p2, t, acc)
 
 
@@ -1324,25 +1348,25 @@ def _bn_stats_body[S: DType, A: DType](t: Int, a: WArgs):
     var eps = _fw[A](a.f0)
     if a.i3 == 0:
         _sta[A](a.p1, t, _lds[S, A](a.p3, t))
-        _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
+        _sta[A](a.p2, t, _div[A](_one[A](), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
         return
     var N = Bn * R
     var s = Scalar[A](0)
     for n in range(Bn):
         for r in range(R):
             s = _add[A](s, _lds[S, A](a.p0, (n * C + t) * R + r))
-    var mean = _div[A](s, Scalar[A](N))
+    var mean = _div[A](s, _fi[A](N))
     var q = Scalar[A](0)
     for n in range(Bn):
         for r in range(R):
             var d = _sub[A](_lds[S, A](a.p0, (n * C + t) * R + r), mean)
             q = _fma[A](d, d, q)
-    var var_b = _div[A](q, Scalar[A](N))
+    var var_b = _div[A](q, _fi[A](N))
     _sta[A](a.p1, t, mean)
-    _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](var_b, eps))))
+    _sta[A](a.p2, t, _div[A](_one[A](), _sqrt[A](_add[A](var_b, eps))))
     var m = _fw[A](a.f1)
-    var keep = _sub[A](Scalar[A](1), m)
-    var unbiased = _div[A](q, Scalar[A](N - 1))
+    var keep = _sub[A](_one[A](), m)
+    var unbiased = _div[A](q, _fi[A](N - 1))
     _sts[S, A](a.p3, t, _fma[A](m, mean, _mul[A](keep, _lds[S, A](a.p3, t))))
     _sts[S, A](a.p4, t, _fma[A](m, unbiased, _mul[A](keep, _lds[S, A](a.p4, t))))
 
@@ -1377,7 +1401,7 @@ def _bn_dx_body[S: DType, A: DType](t: Int, a: WArgs):
     var c = (t // a.i1) % C
     var mean = _lda[A](a.p3, c)
     var rstd = _lda[A](a.p4, c)
-    var nn = Scalar[A](a.i2)
+    var nn = _fi[A](a.i2)
     var xh = _mul[A](_sub[A](_lds[S, A](a.p0, t), mean), rstd)
     var mdy = _div[A](_lda[A](a.p6, c), nn)
     var mdx = _div[A](_lda[A](a.p6, C + c), nn)
@@ -1537,7 +1561,7 @@ def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
             _sts[S, A](a.p5, row * GH + g * H + j, Scalar[A](0))
             _sts[S, A](a.p6, row * GH + g * H + j, Scalar[A](0))
         return
-    var one = Scalar[A](1)
+    var one = _one[A]()
     if cell == BLOCK_CELL_LSTM:
         var ig = _lds[S, A](a.p2, row * GT + j)
         var fg = _lds[S, A](a.p2, row * GT + H + j)
@@ -1841,9 +1865,9 @@ def _abs[A: DType](x: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _sgn[A: DType](x: Scalar[A]) -> Scalar[A]:
     if x > Scalar[A](0):
-        return Scalar[A](1)
+        return _one[A]()
     if x < Scalar[A](0):
-        return Scalar[A](-1)
+        return _k[A](_K_NEG_ONE, -1.0)
     return Scalar[A](0)
 
 
@@ -1853,9 +1877,9 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
     bce_with_logits (pos_weight k; multilabel_soft_margin is its k = 1 body), kl_div (log_target False), bce on
     probabilities (logs clamped at -100, the derivative's denominator at 1e-12), poisson_nll (variant 0 log_input,
     1 not, 2 log_input and full, 3 full; eps 1e-8), soft_margin, hinge_embedding (margin k)."""
-    var one = Scalar[A](1)
+    var one = _one[A]()
     var zero = Scalar[A](0)
-    var half = Scalar[A](0.5)
+    var half = _k[A](_K_HALF, 0.5)
     if kind == WIDE_LOSS_HUBER or kind == WIDE_LOSS_SMOOTH_L1:
         var d = _sub[A](p, y)
         var ad = _abs[A](d)
@@ -1884,14 +1908,14 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
     if kind == WIDE_LOSS_BCE:
         var lp = _log[A](p)
         var lq = _log[A](_sub[A](one, p))
-        var log_cap = Scalar[A](-100)
+        var log_cap = _k[A](_K_NEG_100, -100.0)
         if lp < log_cap:
             lp = log_cap
         if lq < log_cap:
             lq = log_cap
         var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
         var den = _mul[A](_sub[A](one, p), p)
-        var lo = Scalar[A](1.0e-12)
+        var lo = _k[A](_K_1EM12, 1.0e-12)
         if den < lo:
             den = lo
         return (term, _div[A](_sub[A](p, y), den))
@@ -1903,11 +1927,11 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
             term = _sub[A](e, _mul[A](y, p))
             dp = _sub[A](e, y)
         else:
-            var pe = _add[A](p, Scalar[A](1.0e-8))
+            var pe = _add[A](p, _k[A](_K_1EM8, 1.0e-8))
             term = _sub[A](p, _mul[A](y, _log[A](pe)))
             dp = _sub[A](one, _div[A](y, pe))
         if (variant == 2 or variant == 3) and y > one:
-            var tau = Scalar[A](6.283185307179586)
+            var tau = _k[A](_K_TAU, 6.283185307179586)
             var st = _sub[A](_mul[A](y, _log[A](y)), y)
             term = _add[A](term, _add[A](st, _mul[A](half, _log[A](_mul[A](tau, y)))))
         return (term, dp)
@@ -1950,7 +1974,7 @@ def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
     for j in range(O):
         var i = t * O + j
         # i3: the targets are the class codes of a bce_with_logits classifier (one logit, the code 0 / 1 its target)
-        var y = Scalar[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
+        var y = _fi[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
         var r = _loss2_term[A](a.i1, a.i2, _lds[S, A](a.p0, i), y, k)
         acc = _add[A](acc, r[0])
         _sts[S, A](a.p3, i, _mul[A](r[1], norm))
@@ -1972,7 +1996,7 @@ def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
       adadelta p2 acc_delta, p3 square_avg
       lion     p2 exp_avg; f1 beta1, f2 beta2"""
     var kind = a.i0
-    var one = Scalar[A](1)
+    var one = _one[A]()
     var p = _lds[S, A](a.p0, t)
     var g = _lds[S, A](a.p1, t)
     var wd = _fw[A](a.f4)
@@ -2174,7 +2198,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     elif OP == W_LN_FWD:
         var W = a.i0
         var base = t * W
-        var inv_w = _div[A](Scalar[A](1), Scalar[A](W))
+        var inv_w = _div[A](_one[A](), _fi[A](W))
         var s = Scalar[A](0)
         for j in range(W):
             s = _add[A](s, _lds[S, A](a.p0, base + j))
@@ -2183,7 +2207,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         for j in range(W):
             var d = _sub[A](_lds[S, A](a.p0, base + j), mean)
             q = _fma[A](d, d, q)
-        var rstd = _div[A](Scalar[A](1), _sqrt[A](_add[A](_mul[A](q, inv_w), _fw[A](a.f0))))
+        var rstd = _div[A](_one[A](), _sqrt[A](_add[A](_mul[A](q, inv_w), _fw[A](a.f0))))
         _sta[A](a.p4, t, mean)
         _sta[A](a.p5, t, rstd)
         for j in range(W):
@@ -2201,11 +2225,11 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
             var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
             s1 = _add[A](s1, g)
             s2 = _fma[A](g, xh, s2)
-        var scale = _div[A](rstd, Scalar[A](W))
+        var scale = _div[A](rstd, _fi[A](W))
         for j in range(W):
             var g = _mul[A](_lds[S, A](a.p2, base + j), _lds[S, A](a.p1, j))
             var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
-            var inner = _sub[A](_sub[A](_mul[A](Scalar[A](W), g), s1), _mul[A](xh, s2))
+            var inner = _sub[A](_sub[A](_mul[A](_fi[A](W), g), s1), _mul[A](xh, s2))
             _acc_into[S, A](a.p5, base + j, _mul[A](scale, inner))
     elif OP == W_LN_DPARAM:
         var R = a.i0
@@ -2244,7 +2268,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
                 acc = _fma[A](d, d, acc)
                 _sts[S, A](a.p3, i, _mul[A](d, norm))  # mse_backward: norm (input - target), norm 2 / n or 2
             else:
-                var sg = Scalar[A](1) if d > Scalar[A](0) else (Scalar[A](-1) if d < Scalar[A](0) else Scalar[A](0))
+                var sg = _one[A]() if d > Scalar[A](0) else (_k[A](_K_NEG_ONE, -1.0) if d < Scalar[A](0) else Scalar[A](0))
                 acc = _add[A](acc, d if d >= Scalar[A](0) else -d)
                 _sts[S, A](a.p3, i, _mul[A](sg, norm))  # abs backward sgn(d), mean backward 1 / n
         _sta[A](a.p2, t, acc)
@@ -2351,9 +2375,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var v = _raw[A](bits, a.i0, a.i1)
         var num = a.i6
         var id = -1
-        if v == v and v > Scalar[A](-2147483648.0) and v < Scalar[A](2147483648.0):
+        if v == v and v > _k[A](_K_NEG_2P31, -2147483648.0) and v < _k[A](_K_2P31, 2147483648.0):
             var iv = Int(v)
-            if Scalar[A](iv) == v:
+            if _fi[A](iv) == v:
                 if iv < 0:
                     iv += num
                 if iv >= 0 and iv < num:
@@ -2480,9 +2504,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var tot = Scalar[A](0)
         for b in range(a.i0):
             tot = _add[A](tot, _lda[A](a.p0, b))
-        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), Scalar[A](1.0e-6)))
-        if coef > Scalar[A](1):
-            coef = Scalar[A](1)
+        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), _k[A](_K_1EM6, 1.0e-6)))
+        if coef > _one[A]():
+            coef = _one[A]()
         _sta[A](a.p1, 0, coef)
     elif OP == W_LABEL_CODE:
         var off = a.i3 + t * a.i4
