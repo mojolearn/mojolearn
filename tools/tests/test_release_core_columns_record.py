@@ -9,7 +9,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-import release_core_columns as CC  # noqa: E402
+import release_core_columns as RCC  # noqa: E402
+from release_tool import column_by_hand as CC  # noqa: E402  (the by-hand door: audit w520-c1a moved it out of the carry key)
 
 
 class Done:
@@ -46,7 +47,7 @@ def test_the_cpu_column_records_and_a_gpu_column_only_runs(tmp_path, monkeypatch
     env = {"PYTHON": "/py", "LIB_DIR": "/lib"}
     assert CC.record(["cpu-box", str(tmp_path)], environ=env, run=fake(calls)) == 0
     column_cmd = calls[0][0]
-    assert column_cmd[:6] == ["bash", str(ROOT / CC.COLUMN_TOOL), "--target", "host", "--mode", "identical"]
+    assert column_cmd[:6] == ["bash", str(ROOT / RCC.COLUMN_TOOL), "--target", "host", "--mode", "identical"]
     assert "--allow-owed" in column_cmd and "--reuse-unchanged" in column_cmd and "/lib" in column_cmd
     record_cmd, kw = calls[-1]
     assert record_cmd[:2] == ["/py", str(ROOT / "tools" / "ops" / "gen_verify_table.py")]
@@ -64,3 +65,13 @@ def test_a_new_version_needs_its_explained_lanes(tmp_path):
     with pytest.raises(SystemExit):
         CC.record(["cpu", str(tmp_path)], environ={"NEW_VERSION": "1"}, run=fake([]))
     assert not (ROOT / "tools" / "record_identity_column.sh").exists()
+
+
+def test_the_by_hand_door_is_outside_every_columns_carry_key():
+    # (audit w520-c1a) release_core_columns.py is in base.py COLUMN_RUNNER (every byte in every column's carry key):
+    # the by-hand door lives in tools/release_tool/, which no carry key hashes, and the command still reaches it
+    text = (ROOT / "tools" / "release_core_columns.py").read_text()
+    assert "def record(" not in text and "from release_tool.column_by_hand import record" in text
+    base = (ROOT / "tools" / "release_tool" / "base.py").read_text()
+    runner = base[base.index("COLUMN_RUNNER = ("):].split(")", 1)[0]
+    assert "release_core_columns.py" in runner and "release_tool" not in runner

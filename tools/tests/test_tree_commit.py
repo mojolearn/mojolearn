@@ -107,8 +107,9 @@ def test_the_full_pod_sync_records_the_synced_commit():
 
 
 def test_the_recorder_names_the_trees_commit_not_head():
-    # lane w520-c1: the by-hand column is tools/release_core_columns.py record (tools/record_identity_column.sh folded in)
-    text = (ROOT / "tools/release_core_columns.py").read_text()
+    # lane w520-c1: the by-hand column is tools/release_core_columns.py record (tools/record_identity_column.sh folded in;
+    # its code is tools/release_tool/column_by_hand.py since audit w520-c1a)
+    text = (ROOT / "tools/release_tool/column_by_hand.py").read_text()
     assert '. "$1/tools/ops/tree_commit.sh" && tree_commit "$1"' in text
     assert "MOJOLEARN_COMMIT=commit" in text
     assert not (ROOT / "tools/record_identity_column.sh").exists()
