@@ -177,6 +177,11 @@ parameters should be parameters."
 - A duplicate is kept only where it is necessary, and the reason is written beside it (a different operation, a
   different input form, a reference implementation that itself has two names). "It was easier to add" is not a
   reason.
+- Two names that return different answers are not duplicates, even on one body (`precision_score` beside
+  `precision_recall_fscore_support`); they share the body ("One body per operation"). The aim is a library that is
+  easier to learn and harder to misuse; a smaller count of names follows from that and is not itself the aim
+  (the orchestrator's wording, 2026-12-20, from a review Andrew passed on; decisions per group:
+  `docs/plans/NO_DUPLICATES_2026-12-20.md` section 6).
 - Every brief that adds a public name, a lane or a check names what was searched for and why nothing existing
   could take it. Every report lists what it merged into an existing name, or "nothing added".
 - Existing duplicates are found by audit and merged, one at a time, each with its proof; a merge that changes
