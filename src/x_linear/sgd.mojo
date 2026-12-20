@@ -1284,11 +1284,12 @@ def sgd_mb_one(
     lr: Int, eta0: Float32, power_t: Float32, eps: Float32, fit_intercept: Bool, max_iter: Int, tol: Float32,
     nic: Int, do_shuffle: Bool, seed: UInt64, w: FP, woff: Int, b: FP, boff: Int, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool, batch: Int, scratch: FP,
-    start: SgdStart, one_class: Bool = False, bsum: Bool = False,
+    begin: SgdStart, one_class: Bool = False, bsum: Bool = False,
 ) -> Int:
     """One problem on the host (the CPU binding's form of the device's batches).
-    scratch: dl batch | loss batch | partials (d + 2) * subs. `start`: the
-    warm or cold start (THE WARM START above).
+    scratch: dl batch | loss batch | partials (d + 2) * subs. `begin`: the
+    warm or cold start (THE WARM START above; not named `start`, the batch
+    loop's row cursor below).
     Returns epochs, -1 on a non-finite weight."""
     # lane sgd-quality (2026-10-17): the penalty's l1_ratio as the device
     # drivers take it (x_linear/device.mojo `_sgd_mb_grid`: 0 for 'l2', 1 for
@@ -1305,8 +1306,9 @@ def sgd_mb_one(
     var sub = mb_sub_size(batch)
     var dblk = mb_dblk(batch)
     var nsub = mb_subs(batch, sub)
-    sgd_start_weights(w, woff, d, start)
-    var bias = sgd_start_intercept(start, one_class)
+    sgd_start_weights(w, woff, d, begin)
+    var bias = sgd_start_intercept(begin, one_class)
+    var epoch_base = begin.epoch_base
     var bl = Float32(0)  # one-class (SGD_OC_MB_IMPLICIT): the intercept's low word
     var ocm = mb_oc_mode(one_class, fit_intercept, has_sw)
     for i in range(n):
@@ -1314,7 +1316,7 @@ def sgd_mb_one(
     var rng = seed
     var eta = eta0
     var opt_init = mb_optimal_init(loss, alpha, eps) if lr == LR_OPTIMAL else Float32(0)
-    var t = start.t0
+    var t = begin.t0
     var best = Float32(3.0e38)
     var no_improve = 0
     var need_obj = tol > Float32(-3.0e38)
@@ -1322,7 +1324,7 @@ def sgd_mb_one(
     for epoch in range(max_iter):
         epochs = epoch + 1
         if do_shuffle:
-            perm_fill(idx, n, perm_key(seed, start.epoch_base + epoch))
+            perm_fill(idx, n, perm_key(seed, epoch_base + epoch))
         var objective = Float32(0)
         var start = 0
         while start < n:
