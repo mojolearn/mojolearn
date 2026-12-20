@@ -290,6 +290,7 @@ def test_the_release_manifest_names_each_archive_its_sha256_and_which_library_ea
     entry of this version left out), where the archives are, the core archive by its platform and a vendor archive as
     <vendor>-<platform>, and sha256sum's line of each file. Archives of another version than the checkout's schema
     are refused. The R package holds no record of a release."""
+    import re
     dist = _release_dist(tmp_path / "dist")
     assert NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "n")]) == 0
     listed = NA.listed_archives([tmp_path / "n"], "manifest")

@@ -39,12 +39,14 @@
 #           file:// URLs; INSTALL_JULIA_ARTIFACTS=committed: the commit's own file and its GitHub URLs); with no
 #           MOJOLEARN_* variable: julia/install_check/install_check.jl (its library under the depot), then
 #           Pkg.test("Mojolearn") (julia/Mojolearn.jl/test/runtests.jl)
-#   r       `R CMD build` of a copy of r/mojolearn (its R/native_archives.R written from this release's archives by
-#           tools/ops/native_archive.py r), `R CMD check --as-cran` of that tarball with no library (zero ERROR and
-#           WARNING; every NOTE printed; 00check.log kept as logs/r-00check.log), `R CMD INSTALL --library=<fresh>`;
-#           r/install_check/install_check.R with that library and NO MOJOLEARN_* variable: it runs
-#           install_mojolearn(from = file://<the archives>) into a fresh user data directory (sha256 checked), then fits
-#           and predicts with the library it installed
+#   r       `R CMD build` of a copy of r/mojolearn as it is (the package carries no record of a release), `R CMD check
+#           --as-cran` of that tarball with no library (zero ERROR and WARNING; every NOTE printed; 00check.log kept
+#           as logs/r-00check.log), `R CMD INSTALL --library=<fresh>`; r/install_check/install_check.R with that
+#           library and NO MOJOLEARN_* variable: it runs install_mojolearn(from = file://<a directory of this run with
+#           the release's manifest, tools/ops/native_archive.py manifest, and its archives>) into a fresh user data
+#           directory (the release matched to the package, every sha256 checked before unpacking; a wrong pinned
+#           sha256 and a release the package does not work with both refused), then fits and predicts with the
+#           library it installed
 #   matlab  a copy of matlab/mojolearn, `build_mojolearn` there (GNU Octave; MATLAB where `matlab` is on the PATH);
 #           matlab/install_check/install_check.m
 #   lean    the commit's committed lean/ at lean/ of a git repository of this run tagged v<version>
@@ -674,18 +676,22 @@ unit_julia() {
 unit_r() {
     from "the source tarball R CMD build made here of the checkout's r/mojolearn (what CRAN and R-universe build: no" \
         "library, no header), R CMD check --as-cran of it, then the library by install_mojolearn() from the release's" \
-        "core native archive, its sha256 checked against the package's record"
+        "manifest and core native archive, its sha256 checked against the manifest"
     need R Rscript cc "$PY" || return 1
     # the copy keeps the package's own directory name (R CMD build reads DESCRIPTION); built, checked and installed
     # outside the checkout, with no MOJOLEARN_* variable: the package finds the library only through install_mojolearn()
     mkdir -p "$W/r/lib" "$W/r/pkg" "$W/r/check" "$W/r/check-user" "$W/r/user" && cp -R "$TREE/r/mojolearn" "$W/r/pkg/mojolearn" \
         || return 1
     rm -f "$W/r/pkg/mojolearn/src/Makevars" "$W/r/pkg/mojolearn/src/"*.o "$W/r/pkg/mojolearn/src/"*.so
-    # the package's record of the release's archives (r/mojolearn/R/native_archives.R, committed at the release by
-    # docs/release/R.md), written into the copy from this release's NATIVE-SHA256SUMS, the archives' directory as its
-    # address
-    "$PY" "$TREE/tools/ops/native_archive.py" r --native "$NATIVE" --url-base "file://$NATIVE" \
-        --out "$W/r/pkg/mojolearn/R/native_archives.R" || return 1
+    # THE RELEASE AS install_mojolearn() FINDS IT (docs/release/R.md "The manifest"): a directory of this run holding
+    # the release's manifest (NATIVE-ARCHIVES.txt, written here from this release's archives, each checked against
+    # NATIVE-SHA256SUMS, by the same command the release publishes it with) and the archives beside it (links: no
+    # archive is copied). The package itself is built as it is in the checkout: it carries no record of a release
+    mkdir -p "$W/r/release" || return 1
+    local archive
+    for archive in "$NATIVE"/*.tar.gz; do ln -sf "$archive" "$W/r/release/" || return 1; done
+    "$PY" "$TREE/tools/ops/native_archive.py" manifest --native "$NATIVE" --url-base "file://$W/r/release" \
+        --out "$W/r/release/NATIVE-ARCHIVES.txt" || return 1
     local plain=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME)
     ( cd "$W/r" && "${plain[@]}" R CMD build --no-build-vignettes --no-manual "$W/r/pkg/mojolearn" ) || return 1
     local tarball; tarball=$(ls "$W"/r/mojolearn_*.tar.gz 2> /dev/null | head -n 1)
@@ -714,11 +720,12 @@ unit_r() {
         return 1
     fi
     # the package installed from the tarball into a fresh library, still with no variable; the program installs the
-    # library itself (install_mojolearn(from = <the archives' directory>), sha256 checked) into a fresh user data
-    # directory, then fits and predicts
+    # library itself (install_mojolearn(from = <the release's directory>): the manifest read, the release checked to be
+    # one the package works with, every archive's sha256 checked before anything is unpacked; then the pinned form and
+    # the refusals) into a fresh user data directory, then fits and predicts
     "${plain[@]}" R CMD INSTALL --library="$W/r/lib" "$tarball" || return 1
-    cd "$W/r" && "${plain[@]}" R_LIBS="$W/r/lib" R_USER_DATA_DIR="$W/r/user" MOJOLEARN_INSTALL_FROM="file://$NATIVE" \
-        Rscript "$TREE/r/install_check/install_check.R"
+    cd "$W/r" && "${plain[@]}" R_LIBS="$W/r/lib" R_USER_DATA_DIR="$W/r/user" \
+        MOJOLEARN_INSTALL_FROM="file://$W/r/release" Rscript "$TREE/r/install_check/install_check.R"
 }
 unit_matlab() {
     from "a copy of the checkout's matlab/mojolearn, its MEX built here (no toolbox file), the release's native" \

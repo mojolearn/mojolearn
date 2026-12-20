@@ -378,24 +378,45 @@ def listed_archives(dirs, what):
         sums = d / NATIVE_SUMS
         if not sums.is_file():
             raise SystemExit("native_archive %s: no %s in %s" % (what, NATIVE_SUMS, d))
-        for line in sums.read_text().splitlines():
-            if not line.strip():
-                continue
-            h, n = line.split(None, 1)
-            n = n.strip()
-            m = NATIVE_NAME.match(n)
-            if not m:
-                continue
-            plat = next((p for p, rx in FORMULA_PLATFORMS.items() if rx.match(m.group("tag"))), None)
-            if plat is None:
-                continue
-            if not (d / n).is_file() or CW.sha256_file(d / n) != h:
-                raise SystemExit("native_archive %s: %s does not match %s" % (what, d / n, sums))
-            key = (m.group("project"), plat)
-            if key in found:
-                raise SystemExit("native_archive %s: two %s archives for %s (%s, %s)"
-                                 % (what, key[0], plat, found[key][0], n))
-            found[key] = (n, h, m.group("tag"), m.group("version"))
+        _listed_lines(sums, found, what, d)
+    return found
+
+
+def _listed_lines(sums, found, what, files=None):
+    """The archives SUMS (a NATIVE-SHA256SUMS) names, added to FOUND as listed_archives keys them. FILES: the directory
+    that holds them, each checked against its line; None for a sums file read without its archives (listed_sums)."""
+    for line in Path(sums).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        h, n = line.split(None, 1)
+        n = n.strip()
+        m = NATIVE_NAME.match(n)
+        if not m:
+            continue
+        plat = next((p for p, rx in FORMULA_PLATFORMS.items() if rx.match(m.group("tag"))), None)
+        if plat is None:
+            continue
+        if files is not None and (not (files / n).is_file() or CW.sha256_file(files / n) != h):
+            raise SystemExit("native_archive %s: %s does not match %s" % (what, files / n, sums))
+        if not re.fullmatch(r"[0-9a-f]{64}", h):
+            raise SystemExit("native_archive %s: %s gives no sha256 for %s" % (what, sums, n))
+        key = (m.group("project"), plat)
+        if key in found:
+            raise SystemExit("native_archive %s: two %s archives for %s (%s, %s)"
+                             % (what, key[0], plat, found[key][0], n))
+        found[key] = (n, h, m.group("tag"), m.group("version"))
+
+
+def listed_sums(sums_files, what):
+    """listed_archives over NATIVE-SHA256SUMS files WITHOUT their archives: the sealed candidate's own file, whose
+    archives were checked against it when the candidate was sealed (tools/release_tool/candidate.py native_assets)
+    and are files of a release nobody can change. For the release manifest, written where the archives are not (the
+    tail's runner: no large file travels there)."""
+    found = {}
+    for sums in sums_files:
+        if not Path(sums).is_file():
+            raise SystemExit("native_archive %s: no %s" % (what, sums))
+        _listed_lines(sums, found, what)
     return found
 
 
@@ -471,14 +492,18 @@ def manifest_text(version, c_api, schema, url_base, archives, earlier=()):
 
 
 def manifest(args):
-    """`manifest --native DIR... --url-base URL --out FILE [--earlier FILE]`: the release manifest of every archive
-    named in each DIR/NATIVE-SHA256SUMS (the core archive of each platform and the vendor archives), each checked
-    against its line first. The version, the C API version and the schema hash are this checkout's
+    """`manifest (--native DIR... | --sums FILE...) --url-base URL --out FILE [--earlier FILE]`: the release manifest
+    of every archive named in each DIR/NATIVE-SHA256SUMS (the core archive of each platform and the vendor archives),
+    each checked against its line first; or, with --sums, of the archives a sealed release's NATIVE-SHA256SUMS names
+    (listed_sums). The version, the C API version and the schema hash are this checkout's
     (src/capi/mojolearn_api.json), and the archives must be of that version. --earlier is the manifest published
     before this one (the latest release's): its release and its earlier releases become this one's `earlier` lines,
     so the newest manifest alone says which releases a package works with. The release writes it for the GitHub
     release v<version> (docs/release/R.md "The manifest"); the R install check writes one beside its archives."""
-    listed = listed_archives(args.native, "manifest")
+    if bool(args.native) == bool(args.sums):
+        raise SystemExit("native_archive manifest: give --native DIR (the archives, each checked) or --sums FILE (the "
+                         "sealed release's NATIVE-SHA256SUMS), one of the two")
+    listed = listed_archives(args.native, "manifest") if args.native else listed_sums(args.sums, "manifest")
     versions = {v for (_n, _h, _t, v) in listed.values()}
     if len(versions) != 1:
         raise SystemExit("native_archive manifest: the archives carry %s, not one version"
@@ -492,7 +517,7 @@ def manifest(args):
                 if project in MANIFEST_PROJECTS}
     if not any(k in archives for k in FORMULA_PLATFORMS):
         raise SystemExit("native_archive manifest: no core archive (mojolearn-%s-<tag>.tar.gz) in %s"
-                         % (version, ", ".join(args.native)))
+                         % (version, ", ".join(args.native or args.sums)))
     if not re.match(r"^(https|file)://", args.url_base):
         raise SystemExit("native_archive manifest: --url-base is an https:// (or file://) address, not %s"
                          % args.url_base)
@@ -531,8 +556,10 @@ def main(argv=None):
     f.add_argument("--out", required=True)
     f.add_argument("--platforms", default=",".join(FORMULA_PLATFORMS))
     r = sub.add_parser("manifest", help="the release manifest (%s): what R's install_mojolearn() reads" % MANIFEST_NAME)
-    r.add_argument("--native", action="append", required=True, help="a directory of archives and NATIVE-SHA256SUMS; "
-                                                                    "repeatable (one per platform)")
+    r.add_argument("--native", action="append", default=None, help="a directory of archives and NATIVE-SHA256SUMS; "
+                                                                   "repeatable (one per platform)")
+    r.add_argument("--sums", action="append", default=None, help="in place of --native: a sealed release's "
+                                                                 "NATIVE-SHA256SUMS, read without its archives")
     r.add_argument("--url-base", required=True, help="where the archives are downloaded from")
     r.add_argument("--out", required=True, help="the manifest to write (%s)" % MANIFEST_NAME)
     r.add_argument("--earlier", default=None, help="the manifest published before this one (the latest release's)")
