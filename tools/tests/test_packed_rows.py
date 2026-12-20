@@ -226,6 +226,34 @@ def test_layout_ids_are_declaration_order_then_specials():
     assert lay.stamp() != other.stamp() and 0 <= lay.stamp() < (1 << 32) and lay.stamp() == layout().stamp()
 
 
+def _with_forms(types, forms):
+    return pr.Layout(pr.parse_structs(types), {"Root": "si", "Param": "si", "Gate": "i"}, custom=("Value",),
+                     indexed={("Check", "kind_texts")}, specials={"Param": ["@row"]}, owner_from={"Root": "name"},
+                     forms=forms)
+
+
+def test_a_custom_records_form_is_in_the_stamp():
+    # (audit w509a, 2026-12-20) a custom record's cells are written by hand, so the laid-out fields do not show them:
+    # a field added to it (VerifyRef's columns) or its version word raised changes the stamp only through `forms`
+    # (planted fault: a stamp that leaves `forms` out gives the same stamp for the three layouts below)
+    base = _with_forms(TYPES, {"Value": 1})
+    wider = _with_forms(TYPES.replace("    var number: Float64\n", "    var number: Float64\n    var extra: Int\n"),
+                        {"Value": 1})
+    raised = _with_forms(TYPES, {"Value": 2})
+    assert len({base.stamp(), wider.stamp(), raised.stamp()}) == 3
+    assert base.stamp() == _with_forms(TYPES, {"Value": 1}).stamp() and 0 <= base.stamp() < (1 << 32)
+    # without forms the custom record's fields leave the stamp as it was (every other generator's layout)
+    plain = layout().stamp()
+    assert plain == pr.Layout(pr.parse_structs(TYPES.replace("    var number: Float64\n",
+                                                             "    var number: Float64\n    var extra: Int\n")),
+                              {"Root": "si", "Param": "si", "Gate": "i"}, custom=("Value",),
+                              indexed={("Check", "kind_texts")}, specials={"Param": ["@row"]},
+                              owner_from={"Root": "name"}).stamp()
+    for bad in ({"Gate": 1}, {"Value": 0}, {"Value": True}, {"Value": "1"}):
+        with pytest.raises(pr.PackedError):
+            _with_forms(TYPES, bad)
+
+
 def test_statements_pack_and_unpack_the_same_tree():
     row, pool = packed()
     lay = layout()

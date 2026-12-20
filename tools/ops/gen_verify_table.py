@@ -2558,6 +2558,12 @@ LANE_DECODER = SRC / "core" / "verify_lane_decode.mojo"
 #: the packed records and their constructors' arguments (s text, i int, b flag): core/verify_types.mojo's
 LANE_CTORS = {"VerifyLane": "sisbii", "VerifyCall": "s", "VerifyMake": "s", "VerifyGrid": "is"}
 LANE_CUSTOM = ("SchemaValue", "VerifyArray", "VerifyRef")
+#: the custom records' hand-written cell forms, one version word each (`LanePacking.value` / `.array` / `.ref`, read by
+#: core/verify_decode.mojo): RAISE A RECORD'S WORD WITH ANY CHANGE OF ITS CELLS. They enter the layout's stamp with each
+#: record's declared fields (tools/ops/packed_rows.py `Layout(forms=...)`), so a table of another form is refused by
+#: the decoder (VERIFY_LANE_LAYOUT) and by every unit's VERIFY_<UNIT>_LANE_LAYOUT, never misread. VerifyRef 2: lane
+#: w509's columns cell (audit w509a, 2026-12-20: the cell had left the stamp as it was)
+LANE_CUSTOM_FORMS = {"SchemaValue": 1, "VerifyArray": 1, "VerifyRef": 2}
 #: VerifyLane.fit_weights is a List[Float32], which the layout's scalar types do not hold: one special op an element
 LANE_SPECIALS = {"VerifyLane": ["@fit_weight"]}
 LANE_SPECIAL_LINES = {("VerifyLane", "@fit_weight"): ["v.fit_weights.append(Float32(r.next_float()))"]}
@@ -2589,7 +2595,7 @@ class LanePacking:
     def __init__(self):
         self.pr, self.ps = packed_tools()
         self.layout = self.pr.Layout(self.pr.parse_structs(VERIFY_TYPES.read_text()), LANE_CTORS, custom=LANE_CUSTOM,
-                                     specials=LANE_SPECIALS)
+                                     specials=LANE_SPECIALS, forms=LANE_CUSTOM_FORMS)
         self.stamp = self.layout.stamp()
         self.ex = self.ps.Expressions(lists=LIST_HELPERS)
         self.pool_room = self.pr.LITERAL_LIMIT - POOL_HEADROOM

@@ -408,15 +408,24 @@ class Layout:
     specials    {struct: [name]}: fields with no declared member, written by a call statement and read by Mojo lines
                 the generator gives `decoder_lines` (names start with "@")
     owner_from  {struct: field}: the struct whose text field is the `owner` its nested records are read with
+    forms       {custom struct: version}: the hand-written cell form of each custom record, a version word the
+                generator raises with any change of its cells (lane w509a, 2026-12-20). In the stamp with that
+                struct's declared fields, so a row whose custom record has another form is refused, never misread:
+                the custom records' cells are not laid out here, and without this a cell added to one (VerifyRef's
+                columns, lane w509) left the stamp as it was. None (the default): the stamp as before
     """
 
-    def __init__(self, structs, ctors, custom=(), indexed=(), specials=None, owner_from=None):
+    def __init__(self, structs, ctors, custom=(), indexed=(), specials=None, owner_from=None, forms=None):
         self.structs = structs
         self.ctors = dict(ctors)
         self.custom = set(custom)
         self.indexed = set(indexed)
         self.specials = dict(specials or {})
         self.owner_from = dict(owner_from or {})
+        self.forms = dict(forms or {})
+        for name, version in sorted(self.forms.items()):
+            if name not in self.custom or not isinstance(version, int) or isinstance(version, bool) or version < 1:
+                raise PackedError("forms: %s is a custom struct with a version word >= 1 (got %r)" % (name, version))
         self.fields = {}
         self.ids = {}
         for name, letters in sorted(self.ctors.items()):
@@ -460,6 +469,10 @@ class Layout:
                "owner_from": self.owner_from,
                "fields": {name: [[row["key"], row["kind"], row["many"], row["indexed"], row["struct"]]
                                  for row in rows] for name, rows in self.fields.items()}}
+        if self.forms:
+            # the custom records' cell forms: each one's version word and its declared fields (`forms` above)
+            doc["forms"] = {name: [version, [[field, type_text] for field, type_text in self.structs.get(name, ())]]
+                            for name, version in self.forms.items()}
         canonical = json.dumps(doc, sort_keys=True, separators=(",", ":"))
         return int(hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:8], 16)
 
