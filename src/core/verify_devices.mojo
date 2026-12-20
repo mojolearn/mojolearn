@@ -159,7 +159,7 @@ def _shard_mapped(owner: String, method: String) -> Int:
     if method == "distribute" or method == "partition":
         return 1
     if (owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "ParallelByteLanguageModelTrainer"
-            or owner == "SmallByteLanguageModelTrainer"):
+            or owner == "LanguageModelTrainer"):
         return 1
     if owner == "Sequential":
         return 2

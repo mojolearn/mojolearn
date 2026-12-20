@@ -118,26 +118,16 @@ INDIRECT = {
     "mojolearn.MultivariateNormalModel": ("algos/bayes-mcmc-nuts", "the target MCMC(NUTS(MultivariateNormalModel))"
                                                                    ".run() evaluates inside the lane's clock"),
     "mojolearn.NUTS": ("algos/bayes-mcmc-nuts", "the sampler MCMC(NUTS(...)).run() runs inside the lane's clock"),
-    "mojolearn.SmallByteLanguageModelTrainer": ("neural/lm-train-step", "the same class as LanguageModelTrainer "
-                                                                        "(capi doc), the class the lane trains"),
-    "mojolearn.GPT2Tokenizer": ("algos/bpe-encode", "the deprecated former name of BpeTokenizer (the same class, "
-                                                    "capi doc), the tokenizer the lane encodes with"),
-    "mojolearn.matmul": ("neural/gemm", "the top-level spelling of linalg.matmul: the same identical fp32 GEMM "
-                                        "(profile mojolearn.identical.gemm.fp32.v1) the lane times"),
     "mojolearn.lowbit.widen_bf16": ("algos/lowbit-from-bf16", "the same entry as linalg.from_bf16 "
                                                               "(gemm/linalg_fn_entry.mojo _widen), which the lane times"),
     "mojolearn.lowbit.materialize_one": ("algos/lowbit-from-bf16", "bfloat16 bits widen by LIN_OP_FROM_BF16 (this "
                                          "lane), int8 codes by LIN_OP_DEQUANTIZE_INT8 (algos/lowbit-dequantize-int8)"),
     "mojolearn.lowbit.unpack": ("algos/lowbit-from-bf16", "materialize_one over each tensor of the dict: "
                                 "LIN_OP_FROM_BF16 (this lane) or LIN_OP_DEQUANTIZE_INT8 (algos/lowbit-dequantize-int8)"),
-    "mojolearn.lowbit.materialize": ("algos/lowbit-from-bf16", "lowbit.unpack under its other name (the same "
-                                                               "entry, operation 28)"),
     "mojolearn.lowbit.pack_one": ("algos/lowbit-to-bf16", "fmt 'bfloat16' is LIN_OP_TO_BF16 (this lane), fmt "
                                   "'int8' LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.lowbit.pack": ("algos/lowbit-to-bf16", "pack_one over each 2-D tensor of the dict: LIN_OP_TO_BF16 "
                               "(this lane) or LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
-    "mojolearn.DampedETS": ("algos/damped-ets", "ETS(model='AAN', damped=True) by construction, the model the "
-                                                "damped-ets lane races (bench_board_algos.NOT_RACED)"),
     "mojolearn.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
                                                       "algos/sparse-coder (bench_board_algos.NOT_RACED)"),
     "mojolearn.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),
@@ -168,7 +158,7 @@ NOT_MEASURED = (
     # (the `mojolearn.Host*Scaler` row left 2026-12-17, lane w470: HostStandardScaler and HostMinMaxScaler were deleted)
     ("mojolearn.*.from_arrays", "makes a model from its saved arrays: loading, no fit or predict to race"),
     ("mojolearn.*.from_text", "makes a model from its text: loading, no fit or predict to race"),
-    ("mojolearn.SmallByteLanguageModelTrainer.for_inference*", "makes a model from trained parameters: loading, no fit "
+    ("mojolearn.LanguageModelTrainer.for_inference*", "makes a model from trained parameters: loading, no fit "
                                                                 "or predict to race"),
     # no peer library implements it
     ("mojolearn.resample.monte_carlo_integrate", "no pinned library has a plain seeded Monte Carlo integrator "
@@ -184,8 +174,6 @@ NOT_MEASURED = (
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
-    ("mojolearn.training.numeric_mode_used", "getter; no compute"),
-    ("mojolearn.training.vendor_used", "getter; no compute"),
     # (`mojolearn.runtime_report`, `check`, `vendor`, `gpu_arch` and `numeric_mode` are C-library names since lane
     # old-python-tools 2026-12-08: their n/a rows are in API_NOT_MEASURED)
     ("mojolearn.ensemble.catboost_auto_learning_rate", "a scalar formula of the row count; no array compute"),
@@ -232,8 +220,6 @@ API_NOT_MEASURED = (
     ("mojolearn.adapters.single_cell.*", "the single-cell front-ends' plan and name lookups (which step, which slots, "
                                          "name positions): call planning, no numeric work to race"),
     # lane verify-in-core round 3
-    ("mojolearn.cross_vendor.trainer_state_hash", "the cross-vendor evidence's digest of a trainer's state (a SHA-256 "
-                                                  "over its blocks): identity tooling, no product compute to time"),
     ("mojolearn.models.safetensors.widen_f16", "the safetensors loader's float16 -> float32 widening of one tensor, "
                                               "timed inside every safetensors model load lane; alone it is a copy "
                                               "with no library opponent (numpy astype is not a race)"),
@@ -268,8 +254,6 @@ API_NOT_MEASURED = (
                                             "compute (the cross-conformal lanes time the fits that use it)"),
     ("mojolearn.cross_vendor.ordered_fold", "the cross-vendor multi-device training's gradient fold over shard "
                                             "buffers: multi-GPU, excluded from the single-GPU board (COVERAGE.md)"),
-    ("mojolearn.cross_vendor.fold_pair", "the cross-vendor multi-device training's two-buffer fold: multi-GPU, "
-                                         "excluded from the single-GPU board (COVERAGE.md)"),
     ("mojolearn.cross_vendor.state_hash", "a SHA-256 step witness the cross-vendor workers compare; a digest, not a "
                                           "race"),
     ("mojolearn.Worker", "one device's part of the cross-vendor multi-device training (connects to a Coordinator): "
@@ -324,7 +308,6 @@ API_NOT_MEASURED = (
     ("mojolearn.recipe", "describes how a model is made for verify (a record); no compute"),
     ("mojolearn.vendor", "getter; no compute"),
     ("mojolearn.numeric_mode", "getter; no compute"),
-    ("mojolearn.linalg.numeric_mode", "getter; no compute"),
     ("mojolearn.linalg.profile", "getter of the matrix-product profile record; no compute"),
     ("mojolearn.linalg.require_identical", "a build check that refuses a fast build; no compute"),
     ("mojolearn.linalg_fast.*", "the Apple fast GPU kernels: Apple is never timed (AGENTS.md Boxes: the Apple box is "
@@ -456,10 +439,10 @@ def api_inventory(root=REPO):
     mojolearn.<path> (its module path: signal.lfilter, adapters.h5ad.read_h5ad), each function's bare name an alias
     when no other public name ends with it. Reads only the committed JSON (standard library).
 
-    One function served under two paths (the same name, doc and signature: causal.uplift_curve and the top-level
-    uplift_curve, pharmacometrics.expm and linalg.expm) is ONE public name: the first path in the JSON is its row
+    One function served under two paths (the same name, doc and signature; there were such twins until lane w520-d1
+    deleted them, plan NO_DUPLICATES T1, T4) is ONE public name: the first path in the JSON is its row
     and the other path an alias of it, so a lane that calls either spelling covers it (lane old-python-tools
-    2026-12-08). Same-named functions whose doc or signature differ (linalg.matmul and matmul, linalg.to_bf16 and
+    2026-12-08). Same-named functions whose doc or signature differ (linalg.to_bf16 and
     linalg_fast.to_bf16, resample.bootstrap and parallel_classical.bootstrap) stay separate rows."""
     with open(Path(root, API_JSON)) as fh:
         doc = json.load(fh)

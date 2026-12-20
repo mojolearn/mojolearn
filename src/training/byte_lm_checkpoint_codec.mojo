@@ -54,7 +54,7 @@ comptime BYTE_STATE_SCHEMA = "mojolearn.small-byte-lm-state.v1"
 comptime BYTE_JSON_SCHEMA = BYTE_LM_JSON_SCHEMA  # one literal: training/byte_lm_format.mojo (lane split-build)
 comptime BYTE_STREAM_SCHEMA = "mojolearn.byte-lm-stream.v1"
 comptime BYTE_JSON_LIMIT = 2097152
-comptime BYTE_DIGEST_CLASS = "SmallByteLanguageModelTrainer"
+comptime BYTE_DIGEST_CLASS = "LanguageModelTrainer"
 comptime BYTE_SCHEDULE_BUDGET = 256
 comptime BYTE_SCHEDULE_BYTES = 16384
 comptime BYTE_DIMENSION_MAX = 1048576
@@ -67,7 +67,7 @@ comptime _U8 = MutPointer[UInt8, MutUntrackedOrigin]
 # ================================================================ the shape
 
 struct ByteShape(Copyable, Movable):
-    """`ByteLanguageModelConfig`'s numbers: (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers,
+    """`LanguageModelConfig`'s numbers: (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers,
     vocab_size) and the chunked head flag (the door's `_Shape`)."""
     var d: List[Int]
     var chunked: Bool

@@ -357,10 +357,10 @@ def _(ml, d):
     # shape of capi/tests/smoke_p3lm2.h (the trainer of the member cases py_parallel_byte_* in
     # capi/tests/member_cases_old_python.json).
     import numpy as np
-    shape = ml.ByteLanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4,
+    shape = ml.LanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4,
                                        n_layers=1, vocab_size=8, chunked_lm_head_v2=True)
     cycle = np.array([0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125], np.float32)
-    state = ml.SmallByteLanguageModelTrainer(np.resize(cycle, 168), data_schedule='{"corpus": "mojolearn-smoke"}',
+    state = ml.LanguageModelTrainer(np.resize(cycle, 168), data_schedule='{"corpus": "mojolearn-smoke"}',
                                              shape=shape)
     owner = ml.ParallelByteLanguageModelTrainer(state, devices=[0], logical_shards=2, pool_optimizer=False)
     try:

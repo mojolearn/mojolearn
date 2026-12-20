@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR ALGEBRA'S TYPED FUNCTION ENTRY (lane P3-F3a FN-LINALG, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
-4.4 "a RUN the door sequences" and row F3a of 7.1): the work the Python doors of `mojolearn.linalg`, `mojolearn.matmul`,
+4.4 "a RUN the door sequences" and row F3a of 7.1): the work the Python doors of `mojolearn.linalg`,
 `mojolearn.linalg_fast` (has_bf16) and `mojolearn.lowbit` do between their UNPACK and the
 kernels, moved into core, Python-free. The generic C function call (core/function_call.mojo) reaches it through the
 route row of core/function_rows_f3a.mojo. ONE BODY: the kernels are the column's own tables, called through the
@@ -21,8 +21,8 @@ it replaces (each op names its door); the Python pass switches those doors to th
 The same kernels on the same words in the same order: bits unchanged against the Python path on the same column.
 
   op  public function(s)                    the door sequence it holds
-   0  matmul, linalg.matmul                 bindings/linalg_ops_lowbit_door.mojo `_lin_matmul` (:418)
-   1  linalg.numeric_mode                   `lin_mode` (:217)
+   0  linalg.matmul                         bindings/linalg_ops_lowbit_door.mojo `_lin_matmul` (:418)
+   1  (linalg.numeric_mode, deleted by lane w520-d1: numeric_mode() of the library answers it)
    2  linalg.profile                        `_lin_profile` (:1460)
    3  linalg.require_identical              `lin_require_identical` (:262)
    4  linalg.to_bf16                        `_lin_to_bf16` (:585)
@@ -38,8 +38,9 @@ The same kernels on the same words in the same order: bits unchanged against the
   14  linalg.eigh                           `_lin_eigh` (:355)
   15  linalg.svdvals                        `_lin_svdvals` (:252), `lin_svdvals_of` (:228)
   16  linalg.svd                            `_lin_svd` (:621), `_lin_svd_kit` (:584)
-  17  linalg.expm (pharmacometrics.expm)    bindings/pkpd_native_door.mojo `_pk_expm` (:109)
-  18  linalg.expm_multiply (and pmx's)      `_pk_expm_multiply` (:155)
+  17  linalg.expm                           bindings/pkpd_native_door.mojo `_pk_expm` (:109)
+  18  linalg.expm_multiply                  `_pk_expm_multiply` (:155) (pharmacometrics.expm / _multiply, second names
+                                            of 17 and 18, deleted by lane w520-d1)
   19  retired (linalg_fast.matmul_fused, deleted 2026-12-16)
   20  retired (linalg_fast.has_fused, deleted 2026-12-16)
   21  linalg_fast.has_bf16                  bindings/apple_fast_bf16_public_door.mojo `fast_bf16_available_binding`
@@ -49,7 +50,7 @@ The same kernels on the same words in the same order: bits unchanged against the
   25  lowbit.is_packed                      (:290)
   26  lowbit.format_of                      `low_formats` (:234)
   27  lowbit.pack                           (:356)
-  28  lowbit.unpack, lowbit.materialize     (:344)
+  28  lowbit.unpack                         (:344) (lowbit.materialize, its second name, deleted by lane w520-d1)
   29  lowbit.BF16Weight                     (:302, kind 1), `low_admit` (:91)
   30  lowbit.Int8Weight                     (:302, kind 2), `low_exponents` (:110)
   31  models.safetensors.widen_f16          bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` (:690-760 at
@@ -127,7 +128,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -138,7 +139,10 @@ comptime LINALG_FN_F64_OPEN = MEMBER_ROUTE_F64_OPEN
 #: float64 route runs only then, so a float32 dst is never written with float64 words.
 comptime LINALG_FN_OUT_DTYPE = 15
 comptime LINALG_FN_MATMUL = 0
-comptime LINALG_FN_NUMERIC_MODE = 1
+# (code 1, linalg.numeric_mode, deleted by lane w520-d1, plan NO_DUPLICATES T7: the library's numeric_mode() answers it)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: linalg.numeric_mode, op 1.
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 comptime LINALG_FN_PROFILE_OP = 2
 comptime LINALG_FN_REQUIRE_IDENTICAL = 3
 comptime LINALG_FN_TO_BF16 = 4
@@ -1834,7 +1838,8 @@ def _pack(a: _IntP, q: _IntP) raises:
 
 
 def _unpack(a: _IntP, q: _IntP) raises:
-    """Op 28 `lowbit.unpack(weights, what, *, device)` and `lowbit.materialize` (:344-355): the format of the dict
+    """Op 28 `lowbit.unpack(weights, what, *, device)` (:344-355; `lowbit.materialize`, its second name, was deleted
+    by lane w520-d1): the format of the dict
     (the field `format`), every tensor materialized to float32 (a float32 dict comes back as it is: copies), one
     field per key (an Int8Weight's exponents item is part of its weight, not a field). A list of unnamed items is not
     a dict: Python returns it unchanged with 'float32' (fields `weights_<i>`, copies). Python reads no `what` here."""
@@ -1971,8 +1976,6 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = _F64P(unsafe_from_address=ff)
         if operation == LINALG_FN_MATMUL:
             _matmul(a, q)
-        elif operation == LINALG_FN_NUMERIC_MODE:
-            linalg_fn_text(a, String("numeric_mode"), linalg_fn_mode(linalg_fn_entry_ref(a, LINALG_FN_LIN)))
         elif operation == LINALG_FN_PROFILE_OP:
             _profile(a, linalg_fn_entry_ref(a, LINALG_FN_LIN))
         elif operation == LINALG_FN_REQUIRE_IDENTICAL:

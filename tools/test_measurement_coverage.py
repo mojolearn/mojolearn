@@ -146,11 +146,11 @@ def test_api_inventory_lists_the_c_library_names():
         assert n in rows, n
     assert names.resolve("signal.lfilter") == "mojolearn.signal.lfilter"
     assert names.resolve("training.AdamW") == "mojolearn.AdamW"      # a module-qualified token by its unique tail
-    # one function served under two paths (same name, doc and signature) is one row; either spelling resolves to it
+    # lane w520-d1 (plan NO_DUPLICATES T1, T2, T4): one path per function; a bare name resolves to its one module path
     assert "mojolearn.uplift_curve" not in rows and "mojolearn.pharmacometrics.expm" not in rows
     assert names.resolve("uplift_curve") == names.resolve("causal.uplift_curve") == "mojolearn.causal.uplift_curve"
-    assert names.resolve("pharmacometrics.expm") == "mojolearn.linalg.expm"
-    assert "mojolearn.matmul" in rows and "mojolearn.linalg.matmul" in rows      # different docs: two rows
+    assert names.resolve("expm") == "mojolearn.linalg.expm"
+    assert "mojolearn.matmul" not in rows and names.resolve("matmul") == "mojolearn.linalg.matmul"
     assert MC.not_measured("mojolearn.verification.report", api=True)
 
 

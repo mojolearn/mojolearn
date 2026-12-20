@@ -21,7 +21,7 @@ import check_adapter_names as chk  # noqa: E402
 #: names no language may write bare: every reserved word of every language, and the non-identifier forms
 ALL_WORDS = sorted(set().union(*names.RESERVED.values()) | names.GO_PREDECLARED | names.CPP_MACROS)
 ODD = ["Class.method", "models.config", "a-b", "3d", "_x", "__x__", "x__y", "_Foo", "é", "naïve", "a b", "", ".",
-       "x" * 80, "SmallByteLanguageModelTrainer.parameter_registry"]
+       "x" * 80, "LanguageModelTrainer.parameter_registry"]
 
 
 @pytest.mark.parametrize("lang", names.LANGS)
@@ -50,9 +50,9 @@ def test_rule_is_deterministic_and_keeps_ordinary_names(lang):
 
 def test_the_two_seeds():
     # Julia: a class-scoped function is Class_method (never exported as written: `export A.b` does not parse)
-    assert names.ident("julia", "SmallByteLanguageModelTrainer.parameter_registry", "function") == \
-        "SmallByteLanguageModelTrainer_parameter_registry"
-    assert names.legal("julia", "SmallByteLanguageModelTrainer.parameter_registry", "function")
+    assert names.ident("julia", "LanguageModelTrainer.parameter_registry", "function") == \
+        "LanguageModelTrainer_parameter_registry"
+    assert names.legal("julia", "LanguageModelTrainer.parameter_registry", "function")
     # R: the Python method `repeat` is the generic repeat_model (the template's `_model` convention); a list key or a
     # formal keeps the core name, escaped
     assert names.ident("r", "repeat", "method") == "repeat_model"

@@ -2,7 +2,7 @@
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A byte language model's logits, next bytes and loss where they are computed, through the C functions (2026-12-17):
-SmallByteLanguageModelTrainer.for_inference keeps its parameters on a GPU, uploaded once per model, and every route
+LanguageModelTrainer.for_inference keeps its parameters on a GPU, uploaded once per model, and every route
 (the for_inference model, a trainer's resident session, a trainer's stateless route) picks the next byte and masks a
 ragged batch's logits on the device, downloading only the answer (training/byte_lm_inference.mojo,
 training/byte_lm_logits.mojo `_logits_answer`). On the CPU column the same calls run the host dispatch: the same
@@ -36,7 +36,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.member import Member, NamedOutputs, named_int, named_bool, named_text, named_array, named_integers
-from mojo_api.estimators_generated import ByteLanguageModelConfig
+from mojo_api.estimators_generated import LanguageModelConfig
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
 
@@ -54,8 +54,8 @@ comptime _Q_LOSS_BITS = 21
 comptime _Q_CLOSE = 8
 
 
-def _config(length: Int = _LENGTH) raises -> ByteLanguageModelConfig:
-    return ByteLanguageModelConfig(batch=_BATCH, length=length, d_model=_D, n_heads=2, n_kv=1, head_dim=2,
+def _config(length: Int = _LENGTH) raises -> LanguageModelConfig:
+    return LanguageModelConfig(batch=_BATCH, length=length, d_model=_D, n_heads=2, n_kv=1, head_dim=2,
                                    intermediate=4, n_layers=1, vocab_size=_VOCAB)
 
 
@@ -89,20 +89,20 @@ def _next_after(token: Int) -> Int:
 
 
 def _model(length: Int = _LENGTH) raises -> Member:
-    """SmallByteLanguageModelTrainer.for_inference of the hand model (its shape's `length`), on this library's
+    """LanguageModelTrainer.for_inference of the hand model (its shape's `length`), on this library's
     column."""
     var cfg = _config(length)
     var keys: List[String] = ["parameters", "shape"]
     var values = List[SchemaValue]()
     values.append(named_array(_parameters(), 0))
     values.append(cfg.member.estimator_value())
-    var m = Member(String("SmallByteLanguageModelTrainer.for_inference"), keys^, values^)
+    var m = Member(String("LanguageModelTrainer.for_inference"), keys^, values^)
     _ = cfg.member.handle  # the config's state lives through the construction that reads it (AGENTS.md part 6)
     return m^
 
 
 def _trainer(resident: Bool) raises -> Member:
-    """A SmallByteLanguageModelTrainer of the hand model with `resident` (False: the stateless route, operation 7)."""
+    """A LanguageModelTrainer of the hand model with `resident` (False: the stateless route, operation 7)."""
     var cfg = _config()
     var keys: List[String] = ["parameters", "data_schedule", "shape", "resident"]
     var values = List[SchemaValue]()
@@ -110,7 +110,7 @@ def _trainer(resident: Bool) raises -> Member:
     values.append(named_text("{\"test\": \"device-answer\"}"))
     values.append(cfg.member.estimator_value())
     values.append(named_bool(resident))
-    var m = Member(String("SmallByteLanguageModelTrainer"), keys^, values^)
+    var m = Member(String("LanguageModelTrainer"), keys^, values^)
     _ = cfg.member.handle
     return m^
 
@@ -305,7 +305,7 @@ def test_non_finite_logit_refused_on_every_column() raises:
     var values = List[SchemaValue]()
     values.append(named_array(p, 0))
     values.append(cfg.member.estimator_value())
-    var m = Member(String("SmallByteLanguageModelTrainer.for_inference"), keys^, values^)
+    var m = Member(String("LanguageModelTrainer.for_inference"), keys^, values^)
     _ = cfg.member.handle
     var finite: List[Int32] = [1, 2]
     var none = List[Int64]()

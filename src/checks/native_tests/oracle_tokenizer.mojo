@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# oracle-invariant: mojolearn.tokenizer mojolearn.BpeTokenizer mojolearn.GPT2Tokenizer
+# oracle-invariant: mojolearn.tokenizer mojolearn.BpeTokenizer
 # oracle-invariant: mojolearn.tokenizer.BpeVocabularyTrainer mojolearn.tokenizer.TrainedBpeVocabulary
 """Byte-level BPE against hand-computed answers, and its round trips (lane oracle-G4c, 2026-12-04).
 
@@ -11,8 +11,8 @@ classes document: GPT-2's pre-tokenizer, then, inside each pre-token, repeatedly
 concatenation has the lowest rank (tiktoken's byte-pair merge). The native calls are the ones the public door
 (bindings/tokenizer_public_native_door.mojo) hands the admitted words to: `table_from_tokens` (from_token_bytes),
 `BpeTokenizer.encode_bytes` / `decode_bytes` (encode, decode), `train_bpe` (BpeVocabularyTrainer.train),
-`render_ranks` + `parse_rank_table` (TrainedBpeVocabulary.write_ranks, BpeTokenizer.from_ranks_file).
-GPT2Tokenizer is the deprecated alias of BpeTokenizer (the same class).
+`render_ranks` + `parse_rank_table` (TrainedBpeVocabulary.write_ranks, BpeTokenizer(ranks_file)).
+(GPT2Tokenizer, the deprecated alias of BpeTokenizer, was deleted by lane w520-d1, plan NO_DUPLICATES T6.)
 
 1. A hand vocabulary: the 256 bytes (id = byte), then 256 "ab", 257 "bc", 258 "abc", 259 " ab"; <|endoftext|> is
    260. Encodings of nine texts, each worked out below.

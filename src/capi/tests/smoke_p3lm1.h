@@ -14,7 +14,7 @@
  * step merges the adjacent pair whose concatenation has the lowest rank: " sat" is " ", s, a, t -> "at" (259) ->
  * " s" (260) -> " sat" (261)). decode(encode(x)) == x is a property; the identity's sha256 is compared between the
  * forms of one table (a trained vocabulary, its tokenizer, the rank file it writes), and its literal value is OWED
- * from Python once (the orchestrator: `BpeTokenizer.from_ranks_file(path).identity["sha256"]`, RESULT RUN OWED).
+ * from Python once (the orchestrator: `BpeTokenizer(ranks_file=path).identity["sha256"]`, RESULT RUN OWED).
  * The corpus checks/oracle_fixtures/tokenizer_lm1/corpus.txt (two lines) encodes with that vocabulary to 28 ids:
  * line 1 the 12 above and 10 ("\n"), line 2 [257], [32, 100, 111, 103], [261], [32, 111, 110], [258],
  * [32, 108, 111, 103], [10]; TokenBatches(batch 1, length 4) step 0 reads ids[0:5], step 1 ids[4:9].
@@ -177,7 +177,7 @@ static int lm1_same_ids(const int64_t *got, int64_t n, const int64_t *want, int6
 }
 
 /* (lane conv-a: the BpeTokenizer checks over the committed vocabulary (vocabulary_source, the special token read as
-   text, encode_batch per document, from_ranks_file), the trainer's states, the corpus's batches and the adopted
+   text, encode_batch per document, ranks_file), the trainer's states, the corpus's batches and the adopted
    parameters are member cases p3lm1_* / p3lm1b_* of member_cases_conv_a.json; C recoverable at 5962180d95) */
 
 /* ---- BpeVocabularyTrainer -> TrainedBpeVocabulary -> BpeTokenizer: FORM NEEDED (conv-a RESULT): the trained

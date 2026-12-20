@@ -12,7 +12,7 @@ Driven by name through checks/native_tests/parity_b_common.mojo and parity_c_com
 
   check_tsne               TSNE(2, perplexity 5, init 'pca', 250 iterations, seed 0): fit_transform (30, 2) finite and
                            equal word for word to fit().embedding_
-  check_bpe_refusals       BpeTokenizer() refused "needs a vocabulary; mojolearn ships none"; from_ranks_file of a
+  check_bpe_refusals       BpeTokenizer() refused "needs a vocabulary; mojolearn ships none"; BpeTokenizer(ranks_file) of a
                            missing file refused "does not exist"
   check_layer_norm         LayerNorm(4).forward answers a float64 X as the float32 answer of the same values (the
                            core's one cast; the old door refused it), refuses a trailing size of 5 or 3; (2, 4)
@@ -64,8 +64,8 @@ def check_bpe_refusals() raises:
     refused_with(pb_new_refusal(String("BpeTokenizer"), Kw()), "needs a vocabulary; mojolearn ships none",
                  "BpeTokenizer()")
     var missing = scratch_path("no-such-ranks.tsv")
-    refused_with(pb_new_refusal(String("BpeTokenizer.from_ranks_file"), kw_text("path", missing)), "does not exist",
-                 "from_ranks_file of a missing file")
+    refused_with(pb_new_refusal(String("BpeTokenizer"), kw_text("ranks_file", missing)), "does not exist",
+                 "BpeTokenizer(ranks_file) of a missing file")
 
 
 def check_layer_norm() raises:

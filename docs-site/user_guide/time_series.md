@@ -7,7 +7,7 @@ per row, and each series gets its own parameters.
 | Use | Estimators |
 |---|---|
 | ARIMA and seasonal ARIMA | `ARIMA`, `AutoARIMA` |
-| Exponential smoothing | `ETS`, `ExponentialSmoothing`, `DampedETS` |
+| Exponential smoothing | `ETS` (with `damped=True`, the default, for a damped trend), `ExponentialSmoothing` |
 | Theta methods | `Theta`, `AutoTheta`, `OptimizedTheta`, `DynamicTheta`, `DynamicOptimizedTheta` |
 | Intermittent demand | `CrostonClassic`, `CrostonOptimized`, `CrostonSBA` |
 | Several series that move together | `VAR` |

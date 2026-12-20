@@ -40,7 +40,7 @@
  *   ETS        damped=False: info_ refused before a predict; predict(h=4) finite; seasonal_states_ of a fit that
  *              kept no season (season_length 1) refused as Python never sets it (xseq_forecast_native_door.mojo:616);
  *              level=1 refused (:529).
- *   DampedETS  alpha=0.5: predict(h=2) finite; predict() without h names ETS (the defining class).
+ *   ETS        alpha=0.5, its defaults model AAN, damped (was DampedETS): predict(h=2) finite; predict() without h.
  *
  * The forecast(y, h) cases need SHARED NEED 1 of ~/mojolearn-evidence/briefs-20261206/p3-m-fcst-RESULT.md (the fit's
  * keyword view chosen by its fit_output, core/member_host_door.mojo `_fit_steps`).
@@ -49,7 +49,7 @@
  * NotFittedError for predict, "call fit() before forecast"); Theta's model_ and predict(h) before a fit and
  * AutoTheta's / ETS's info_ / model_ before a predict in Python's words with the caller's class ("'Theta' object has
  * no attribute 'model_'", "This Theta instance is not fitted yet ..."); AutoTheta.predict(5, X) equal to predict(5)
- * (Python's X is "Unused"); DampedETS.seasonal_states_ refused. The class-named texts need SHARED NEED A of
+ * (Python's X is "Unused"); the damped ETS's seasonal_states_ refused. The class-named texts need SHARED NEED A of
  * ~/mojolearn-evidence/briefs-20261206/audit-p3-m-fcst-RESULT.md (`{estimator}` filled on the raise edge).
  *
  * One small part, serial by nature (its cases share one library load and one series).
@@ -356,24 +356,25 @@ static void p3f_ets_case(void) {
     REFUSED(p3f_call(family, state, 0, 2, lk, lkk, ln, li, NULL, NULL, 0, 0, fc, 1, 4), "ETS.predict(4, level=1)");
     EXPECT_TEXT("NotImplementedError: ETS: prediction intervals are not implemented");
     OK(mojolearn_member_free(family, state));
-    /* DampedETS(alpha=0.5): predict(h=2); its predict() names the defining class, ETS */
+    /* ETS(alpha=0.5), its defaults model 'AAN' and damped=True: Holt's damped trend, ETS(A,Ad,N), which was the class
+     * DampedETS(alpha=0.5) (deleted by lane w520-d1, plan NO_DUPLICATES T19: the same words, the same fit) */
     const char *ak[1] = {"alpha"};
     int64_t akk[1] = {MOJOLEARN_VALUE_FLOAT};
     double ann[1] = {0.5};
-    OK(mojolearn_estimator_new_named("DampedETS", 1, ak, akk, ann, NULL, NULL, NULL, &family, &state));
+    OK(mojolearn_estimator_new_named("ETS", 1, ak, akk, ann, NULL, NULL, NULL, &family, &state));
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     double twon[1] = {2};
     int64_t twoi[1] = {2};
     OK(p3f_call(family, state, 0, 1, hk, ints, twon, twoi, NULL, NULL, 0, 0, fc, 1, 2));
-    CHECK(p3f_finite(fc, 2), "DampedETS.predict(2) is not finite");
-    REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, fc, 1, 2), "DampedETS.predict()");
-    EXPECT_TEXT("TypeError: DampedETS.predict() missing 1 required positional argument: 'h'");
-    /* DampedETS keeps no season, so Python never sets seasonal_states_ (its schema lists none: the C library's
+    CHECK(p3f_finite(fc, 2), "ETS.predict(2) is not finite");
+    REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, fc, 1, 2), "ETS.predict()");
+    EXPECT_TEXT("TypeError: ETS.predict() missing 1 required positional argument: 'h'");
+    /* ETS(A,Ad,N) keeps no season, so Python never sets seasonal_states_ (its schema lists none: the C library's
      * attribute lookup refuses it in Python's words, with the caller's class) */
-    REFUSED(mojolearn_estimator_attribute("DampedETS", state, "seasonal_states_", NULL, 0, -1, &r, &c, &t),
-            "DampedETS.seasonal_states_");
-    EXPECT_TEXT("AttributeError: 'DampedETS' object has no attribute 'seasonal_states_'");
+    REFUSED(mojolearn_estimator_attribute("ETS", state, "seasonal_states_", NULL, 0, -1, &r, &c, &t),
+            "ETS.seasonal_states_");
+    EXPECT_TEXT("AttributeError: 'ETS' object has no attribute 'seasonal_states_'");
     OK(mojolearn_member_free(family, state));
 }
 

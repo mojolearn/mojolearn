@@ -203,8 +203,8 @@ def _query_names() -> String:
     (`_name_order`)."""
     return (String("|AutoTheta.info_|AutoTheta.model_|Theta.info_|Theta.model_|OptimizedTheta.info_")
         + "|OptimizedTheta.model_|DynamicTheta.info_|DynamicTheta.model_|DynamicOptimizedTheta.info_"
-        + "|DynamicOptimizedTheta.model_|ETS.info_|DampedETS.info_|ProphetForecaster.trend_"
-        # by name (one schema each): ETS / DampedETS's seasonal states of the last predict's fit, MoEBlock's last
+        + "|DynamicOptimizedTheta.model_|ETS.info_|ProphetForecaster.trend_"
+        # by name (one schema each): ETS's seasonal states of the last predict's fit, MoEBlock's last
         # forward (router logits, chosen experts, their weights) and last backward (three gradients)
         + "|seasonal_states_|router_logits_|selected_experts_|routing_weights_|router_grad_|gate_up_proj_grad_"
         + "|down_proj_grad_|")

@@ -458,7 +458,7 @@ VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", 
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): a nested estimator, a list of them (named or not)
                "estimator", "estimator_list",
                # genfix (round 3): Python's bytes (one byte string, MOJOLEARN_VALUE_BYTES: lm2b GEN 4), which the
-               # "bytes" param rule already names (SmallByteLanguageModelTrainer.from_checkpoint_bytes' encoded)
+               # "bytes" param rule already names (LanguageModelTrainer.from_checkpoint_bytes' encoded)
                "bytes"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
@@ -507,8 +507,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   "unknown_text",
                   # (lane legacy-py, 2026-12-10: "python", the old package's defining file, is retired: provenance only)
                   "name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes",
-                  "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
-                  "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
+                  "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import",
+                  "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
                   "devices", "fixture", "note",
                   # spec C42 / C43 (lane AUDIT-READER, after section 2.2)
                   "classes_option", "unlabeled",
@@ -536,7 +536,7 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # signature could be read
                   "python_operator",
                   # lane deleted-api-audit: an immutable SPEC record Python compares and hashes by its parameters (the
-                  # old ByteLanguageModelConfig.__eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at
+                  # old LanguageModelConfig.__eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at
                   # e8b04101e1^): true
                   "python_value_object",
                   # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
@@ -593,11 +593,6 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # header leave it out (`public_estimators`), so no language package and no doc carries it
                   "internal"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes")
-ALIAS_KEYS = {"name", "alias_of", "doc", "fixed_params", "note",
-              # parity-nn W-NN15 (lane parity): a PUBLIC alias (the same class under a second public name: Python's
-              # `LanguageModelTrainer = SmallByteLanguageModelTrainer`), its public submodules, and the words of the
-              # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
-              "public_alias", "modules", "deprecated_text"}
 PARAM_KEYS = {
     # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
     # a bool or no int / float (ripley's window bounds: a bool is packed as a number, so the core cannot tell it)
@@ -2690,8 +2685,6 @@ def check_estimator(e, file_doc):
     if "fixed_slots" in e and ("slots" not in e or not isinstance(e["fixed_slots"], dict)
                                or not all(re.match(r"^\d+$", k) and _is_int(v) for k, v in e["fixed_slots"].items())):
         problem(where, "fixed_slots is {\"<slot>\": int} beside \"slots\"")
-    if "fixed_params" in e:
-        problem(where, "fixed_params belongs to an alias (\"alias_of\")")
     if "mode_word" in e:
         mw = e["mode_word"]
         if (not isinstance(mw, dict) or set(mw) != {"word", "identical", "fast"} or not _is_int(mw.get("word"))
@@ -4040,57 +4033,24 @@ def check_file(doc, path, families):
     return fam
 
 
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: the C9 alias grammar (ALIAS_KEYS, alias_of / public_alias / deprecated_text / fixed_params).
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 def resolve_aliases(estimators):
-    """C9: an estimator {"alias_of": Parent, "name", "doc", "fixed_params": {}, "public_alias": true} is the parent
-    under a second public name: its params, methods, attributes and words, its signature whole.
-    w470 (Andrew, 2026-12-17: one name per feature, "only difference should be device=gpu device=cpu"): an alias
-    fixes nothing. A class on one device or in one mode is the class with device='cpu' / numeric_mode=..., never a
-    second name, so a non-empty fixed_params and a private (non-public) alias are refused. Their only users were
-    HostStandardScaler and HostMinMaxScaler (deleted 2026-12-17); with them went SchemaParam.alias_fixed, the
-    generator's fixed-param branches and every template's private-twin rule."""
-    by_name = {e.get("name"): e for e in estimators if "alias_of" not in e}
+    """C9 is retired (lane w520-d1, 2026-12-20, plan NO_DUPLICATES T5 / T6; AGENTS.md "No duplicates; what can be a
+    parameter is a parameter"): one public name per class, so an estimator row {"alias_of": Parent, ...} (a second
+    public name for a class: LanguageModelTrainer beside SmallByteLanguageModelTrainer, the deprecated GPT2Tokenizer)
+    is refused here; its last users were deleted with this change. The aliases' keys (ALIAS_KEYS, "public_alias",
+    "deprecated_text", "fixed_params"), the manifest's "alias_of" / "public_alias" / "deprecated_text" and every
+    template's alias rule went with it (w470, 2026-12-17, had already refused the private and the fixed ones)."""
     out = []
     for e in estimators:
-        if "alias_of" not in e:
-            out.append(e)
+        if "alias_of" in e:
+            problem("%s %s" % (e.get("_file"), e.get("name")),
+                    "alias_of: a second public name for a class is not written (one name per class, AGENTS.md "
+                    "\"No duplicates\"); name the class once, and let a parameter carry any difference")
             continue
-        where = "%s %s" % (e["_file"], e.get("name"))
-        if not _keys(e, ALIAS_KEYS, where):
-            continue
-        parent = by_name.get(e["alias_of"])
-        fixed = e.get("fixed_params")
-        if parent is None:
-            problem(where, "alias_of %r is not an estimator of any file" % (e["alias_of"],))
-            continue
-        # genfix (2026-12-07): `fixed_params: {}` is a PURE alias, the same class under a second public name
-        # (`LanguageModelConfig = ByteLanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
-        # signature whole. `signature_problems` then requires that module-level assignment, so an empty dict is
-        # still checked against the Python source (not leniency: a twin with no fixed value is a real Python form).
-        if fixed != {}:
-            # w470 (2026-12-17): one name per feature; a fixed device or mode is a parameter value, never a class
-            problem(where, "an alias has fixed_params {} (C9: `Name = Parent`, the same class under a second public "
-                           "name); a class fixed to one device or mode is the class with that parameter, never a "
-                           "second name (one name per feature, Andrew 2026-12-17)")
-            continue
-        alias = copy.deepcopy({k: v for k, v in parent.items() if not k.startswith("_") or k in (
-            "_family", "_family_name", "_devices", "_modes")})
-        alias.update({"name": e["name"], "doc": e["doc"], "_file": e["_file"],
-                      "_alias": {"of": e["alias_of"]}})
-        # (parity-nn W-NN15: a public alias, its modules and deprecation words; true only beside alias_of; w470: every
-        # alias is public, the private twins of old mojolearn._classical_host are gone)
-        if e.get("public_alias") is not True:
-            problem(where, "public_alias takes true (an alias is a public name of the package; a private twin is "
-                           "no name of the C library, w470 2026-12-17)")
-        alias["_alias"]["public"] = True
-        if "deprecated_text" in e:
-            if not isinstance(e["deprecated_text"], str) or not e["deprecated_text"]:
-                problem(where, "deprecated_text is the DeprecationWarning's words")
-            alias["_alias"]["deprecated_text"] = e["deprecated_text"]
-        if "modules" in e:
-            alias["modules"] = list(e["modules"])
-        else:
-            alias.pop("modules", None)
-        out.append(alias)
+        out.append(e)
     return out
 
 
@@ -5385,7 +5345,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.delivered_by = %d" % (v, [m["name"] for m in e["methods"]].index(p["delivered_by"])))
     elif "delivered_by" in p:
         # lane wire6 (genfix3 G3-5): a dict param delivered by a method (LanguageModel.parameters -> the constructed
-        # Sequential's load_registry; SmallByteLanguageModelTrainer.parameters -> its own load_parameters) is a step of
+        # Sequential's load_registry; LanguageModelTrainer.parameters -> its own load_parameters) is a step of
         # the one-call construction too (core/member_construct_steps.mojo): its method's index, among the estimator's
         # own methods, else the constructed class's (`_delivered_made_index`, set by the C56 check)
         own_names = [m["name"] for m in e["methods"]]
@@ -8426,12 +8386,6 @@ def manifest_estimators(estimators, internal=False):
             rule = sparse_rule_of(e, m)
             if rule and rule.get("rule") != "refuse":
                 mm["sparse"] = {"rule": rule["rule"], "output": rule.get("output", "dense")}
-        if "_alias" in e:
-            entry["alias_of"] = e["_alias"]["of"]
-            if e["_alias"].get("public"):
-                entry["public_alias"] = True  # parity-nn W-NN15 (lane parity)
-            if e["_alias"].get("deprecated_text"):
-                entry["deprecated_text"] = e["_alias"]["deprecated_text"]
         if e.get("fixture", "shared") != "shared":
             entry["fixture"] = e["fixture"]
         if "y_by_param" in e:
@@ -8474,9 +8428,9 @@ def manifest_estimators(estimators, internal=False):
         if e["role"] == "spec" and operators.get(e["_family_name"]):
             entry["python_operators"] = dict(sorted(operators[e["_family_name"]].items()))
         if e.get("python_value_object") is True:
-            # lane deleted-api-audit: Python compares and hashes it by its parameters, as one value with its aliases
-            # (LanguageModelConfig is ByteLanguageModelConfig): "python_value_object" the parent class's name
-            entry["python_value_object"] = e["_alias"]["of"] if "_alias" in e else e["name"]
+            # lane deleted-api-audit: Python compares and hashes it by its parameters, one value:
+            # "python_value_object" names the class (an alias row naming a parent is refused since w520-d1)
+            entry["python_value_object"] = e["name"]
         served, tag = formats.get(e["name"], (False, None))
         if not served and isinstance(e.get("model_file"), str):
             # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)

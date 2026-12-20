@@ -185,7 +185,7 @@ def positional_keywords(m):
 
 def constructor_of(e):
     """(class name, method name) of a named constructor (C56: manifest "constructs" / "constructor"; the entry
-    "BpeTokenizer.from_ranks_file" makes a BpeTokenizer), or None: a template emits it as the class's static
+    "BpeTokenizer.from_files" makes a BpeTokenizer), or None: a template emits it as the class's static
     constructor (Python a classmethod) that makes the state by the ENTRY's name and wraps it as the class."""
     if not e.get("constructs"):
         return None
@@ -213,13 +213,6 @@ def unused_names(m):
 
 def estimator_reason(e):
     """Why the estimator is not offered in this pass, or None (offered)."""
-    if e.get("c_pending"):
-        return "C path: %s" % e["c_pending"]
-    # lane parity29 (parity-nn W-NN15 in every language): a PUBLIC alias ("public_alias": true: LanguageModelTrainer,
-    # LanguageModelConfig, GPT2Tokenizer) is a public name of the package, so every adapter lays it out: its manifest
-    # entry is a whole entry under its own name (gen_member_schema copies the target's params and methods), which the
-    # C library constructs by that name (C9), so it is offered as any estimator is (judged by the rules below).
-    # Python's template lays it out as `<alias> = <target>` (python_template.python_offered skips it before this rule)
     # (w470, 2026-12-17: the private-twin rule, "an alias of X (a private Python twin, spec C9 / Q3)", went with its
     # only users HostStandardScaler and HostMinMaxScaler; gen_member_schema.py resolve_aliases refuses a private alias)
     if not e.get("routed", True):
@@ -401,7 +394,7 @@ def held_arrays(e):
 def dict_delivered(e):
     """[(param, method)] of a construction value whose DICT form (named arrays) is handed to `method`'s named array
     block right after NEW (lm2b GEN 3, the param's "delivered_by" on a param that is neither named_arrays nor
-    held_arrays: SmallByteLanguageModelTrainer(parameters={name: array})): the value is sent as None at NEW, then the
+    held_arrays: LanguageModelTrainer(parameters={name: array})): the value is sent as None at NEW, then the
     named arrays go to the method once (a refusal there frees the state)."""
     out = []
     for p in e.get("params") or []:
@@ -1503,8 +1496,6 @@ def estimator_plan(e):
         "readings": [(p["name"], p["reading"]) for p in params if p["reading"]],
         "structured_params": [(p["name"], p["value"]) for p in params if p["structured"]],
         "c_pending": e.get("c_pending"),
-        "alias_of": e.get("alias_of"),
-        "public_alias": bool(e.get("public_alias")),
         "routed": e.get("routed", True),
         "predict_only": bool(e.get("predict_only")),
         "constructs": ((e["constructs"], e.get("constructor") or name.split(".")[-1]) if e.get("constructs")
@@ -1786,7 +1777,6 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
     `method_left_reason` by the same rules)."""
     if ep["c_pending"]:
         return "C path: %s" % ep["c_pending"]
-    # (w470, 2026-12-17: the private-twin reason went with HostStandardScaler / HostMinMaxScaler; every alias is public)
     if not ep["routed"]:
         return "its family has no core route yet"
     if ep["role"] in ("spec", "splitter"):

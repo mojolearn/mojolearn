@@ -369,6 +369,7 @@
         {"name": "expected_shortfall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The expected shortfall of each portfolio: (m,) float32 for a 2-D pnl, a float64 scalar for a 1-D pnl."},
         {"name": "k", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The tail's scenario count."}
       ],
+      "note": "Necessary, not a duplicate (lane w520-d1, 2026-12-20; plan NO_DUPLICATES T11, reversed by Andrew's review): var_es, value_at_risk and expected_shortfall give different answers (both numbers and k; one number; the other number), as scikit-learn keeps precision_score and recall_score beside precision_recall_fscore_support. ONE BODY: operations 16, 17 and 18 all run mcrisk/mcrisk_fn_entry.mojo `_var` (one admission, one k, the one McDriver.value_at_risk kernel over the sorted sample), which only chooses the fields it returns.",
       "conformance": {"refusal": {"param": "confidence", "kind": "None", "value": null, "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
     },
     {
@@ -383,7 +384,8 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
-      "outputs": [{"name": "value_at_risk", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The value at risk of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}]
+      "outputs": [{"name": "value_at_risk", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The value at risk of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}],
+      "note": "Necessary, not a duplicate: a different answer from var_es and expected_shortfall, the same body (operation 17 of mcrisk/mcrisk_fn_entry.mojo `_var`, var_es's note)."
     },
     {
       "name": "expected_shortfall", "doc": "Historical expected shortfall of a P&L sample (see var_es).",
@@ -397,7 +399,8 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
-      "outputs": [{"name": "expected_shortfall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The expected shortfall of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}]
+      "outputs": [{"name": "expected_shortfall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The expected shortfall of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}],
+      "note": "Necessary, not a duplicate: a different answer from var_es and value_at_risk, the same body (operation 18 of mcrisk/mcrisk_fn_entry.mojo `_var`, var_es's note)."
     },
     {
       "name": "monte_carlo_var", "python_result": "namespace", "doc": "Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.",
