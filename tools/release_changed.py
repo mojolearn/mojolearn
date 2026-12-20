@@ -64,7 +64,7 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
   6. SAME HARNESS, SAME FORM. The prior's library-form line (split / single, the library name and the harness digest:
      the verify runner python_capi/mojolearn_capi, the merge, the column script and this module) equals the run's.
   7. RECORD ALL. No prior (core_verify_column.sh without --reuse-unchanged; tools/release_capi.py --record-all,
-     tools/record_identity_column.sh --record-all) runs every unit.
+     tools/release_core_columns.py record --record-all) runs every unit.
 
 THE VERSION (audit changed-only, 2026-12-10, D1). The version's one literal is core/package_version.mojo, compiled
 into the C root (the split FRONT) only; every other reader asks core/package_version_read.mojo at run time, so a split

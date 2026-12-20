@@ -107,7 +107,7 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
   `FP_REPLAY=<receipts> tools/ops/feature_proof_job.sh` on a CPU box.
 - Busy cores of total during a `device="cpu"` GBDT fit and its 5-fold CV (gbdt-host-par): read on the CPU box.
 - Identity column of a new verify lane (`gbdt-categorical-tree-ctr`, cat-ctr): `LANES=gbdt-categorical-tree-ctr bash
-  tools/record_identity_column.sh <vendor> <outdir>` at the release's one verification.
+  tools/release_core_columns.py record <vendor> <outdir>` at the release's one verification.
 - A/B rows (timing, NVIDIA L40S): member vs door
   inside `resident()` (ma-pub-transform rounds 4-10), resident read rows (causal-lease).
 - Tool tests: `python3 tools/tests/test_check_tree_additions.py`, `python3 tools/test_box_persist.py`,

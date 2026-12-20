@@ -21,7 +21,7 @@ a5e8f19730, in R2 and in `~/mojolearn-evidence/`.
 
 Verify references are not collected here. The core verify's references are recorded once per release from the CPU
 column's evidence document (`python3 tools/ops/gen_verify_table.py --record`, which
-`tools/record_identity_column.sh` runs for a `cpu` label) into `src/core/verify_references/`, one file per unit, and
+`tools/release_core_columns.py record` runs for a `cpu` label) into `src/core/verify_references/`, one file per unit, and
 committed with the regenerated verify table; a GPU column is compared against them and records nothing. Failed or
 partial evidence is never promoted.
 

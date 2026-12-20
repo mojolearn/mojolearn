@@ -13,7 +13,7 @@ exec "$p" "$0" "$@"
 # Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old
 # Python-only code is not used", "Verify once, before the release", "Every check runs once per content").
 #
-# One module for both release drivers (tools/release_capi.py, the command; tools/release.py's CoreVerifyColumns):
+# One module for every column door: the release (tools/release_capi.py, the command) and the by-hand column (`record`):
 #
 #   THE COLUMNS   cpu (the Linux host library), metal (Apple), cuda (sm_89), ptx (sm_80), hip (gfx942): the word
 #                 tools/ops/core_verify_admit.py takes, the release.py column name, the capi_build.sh target and the
@@ -37,6 +37,9 @@ exec "$p" "$0" "$@"
 #                 column runs with this box's records of it and the last recorded release's as priors
 #                 (tools/release_changed.py decides each unit; --record-all / CORE_RECORD_ALL=1 runs every unit); the
 #                 column's record is kept on the box for its next run and leaves with the results.
+#   RECORD        `release_core_columns.py record [--record-all] <label> <outdir>`: ONE COLUMN BY HAND (record below;
+#                 lane w520-c1 folded tools/record_identity_column.sh in): the same column tool, priors and store as
+#                 the job, and for the CPU column the references recorded from its run.
 #   UNPACK        `release_core_columns.py unpack --wheels DIR --out LIB --keys-from DIR`: the same unpacking for the
 #                 CPU column of the release build (tools/ops/capi_release_build_job.sh).
 #
@@ -461,12 +464,97 @@ def unpack(argv):
     return 0
 
 
+#: THE BY-HAND COLUMN's labels (`record`): the first matching rule names the column's admit word
+LABELS = (("cpu", "cpu"), ("apple", "metal"), ("metal", "metal"), ("*ptx*", "ptx"), ("nvidia", "cuda"), ("amd", "hip"))
+
+
+def label_column(label, target_word=""):
+    """The admit word of a by-hand LABEL (cpu* -> cpu, apple* / metal* -> metal, *ptx* -> ptx, nvidia* -> cuda, amd* ->
+    hip), or of TARGET_WORD (a capi_build.sh target: host, metal, sm_80, sm_89, gfx942) when given; ValueError else."""
+    if target_word:
+        for w, row in COLUMNS.items():
+            if row[1] == target_word:
+                return w
+        raise ValueError("TARGET %r is no column's target (%s)" % (target_word, ", ".join(r[1] for r in COLUMNS.values())))
+    for prefix, w in LABELS:
+        if (prefix.strip("*") in label) if prefix.startswith("*") else label.startswith(prefix):
+            return w
+    raise ValueError("label %r names no column (cpu*, apple*, metal*, *ptx*, nvidia*, amd*); or set TARGET" % label)
+
+
+def record(argv, environ=None, run=subprocess.run):
+    """`record [--record-all] <label> <outdir>`: ONE COLUMN BY HAND, through the same door as the release's columns
+    (lane w520-c1, 2026-12-20: C8 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md; was tools/record_identity_column.sh,
+    a second wrapper of tools/ops/core_verify_column.sh and gen_verify_table.py --record). The label names the column
+    (TARGET overrides: LABELS); the library is LIB_DIR/lib<name>.<so|dylib> (default build/capi, tools/ops/capi_build.sh's
+    output), built from the frozen source of this checkout.
+
+      cpu label   THE CPU COLUMN, FIRST: the core verify runs every lane (lanes with no reference yet are allowed: they
+                  are what it records), then `tools/ops/gen_verify_table.py --record` takes the references from that
+                  run's evidence document (NEW_VERSION=1: a version whose bits changed on purpose, every column
+                  together: --new-version, with EXPLAINED=<file> naming every differing lane whose change is explained).
+                  Commit the references and the table; every GPU library is then built from that commit.
+      GPU label   the core verify runs every lane on that column against the recorded references: a lane that DIFFERS
+                  is a bug to fix in code, never a reference to regenerate (AGENTS.md "Identity and bits").
+
+    CHANGED ONLY (AGENTS.md part 4: reuse is the default, a full record the flag): the column runs with the priors the
+    release's job takes (tools/column_records.py priors: this machine's records of the column, the R2 records of this
+    version with a map, the last recorded release's); its record is stored for the next run. --record-all (or
+    --rebuild-all, AGENTS.md's word) passes no prior. Output under <outdir>/<label>/ (tools/ops/core_verify_column.sh's
+    files); the last line `RECORDED <outdir>/<label>/core-verify.json rc=<n> admissible=<yes|NO>`.
+    Environment: TARGET, LIB_DIR, PYTHON (the adapter's interpreter; default python3), SLOW_MS (default 2000),
+    NEW_VERSION, EXPLAINED, COMMIT (the source commit the library was built from; default the tree's commit,
+    tools/ops/tree_commit.sh). Parallel plan: tools/ops/core_verify_column.sh's (one process per unit, side by side)."""
+    env = dict(os.environ if environ is None else environ)
+    ap = argparse.ArgumentParser(prog="release_core_columns.py record")
+    ap.add_argument("--record-all", "--rebuild-all", dest="record_all", action="store_true",
+                    help="take no unit from a prior record: every unit runs")
+    ap.add_argument("label")
+    ap.add_argument("outdir")
+    args = ap.parse_args(argv)
+    if env.get("NEW_VERSION", "0") == "1" and not (env.get("EXPLAINED") and Path(env["EXPLAINED"]).is_file()
+                                                    and Path(env["EXPLAINED"]).stat().st_size):
+        ap.error("NEW_VERSION=1 needs EXPLAINED=<file>: the differing lanes whose change is explained, one name a line")
+    try:
+        column = label_column(args.label, env.get("TARGET", ""))
+    except ValueError as e:
+        ap.error(str(e))
+    col = Path(args.outdir) / args.label
+    col.mkdir(parents=True, exist_ok=True)
+    py = env.get("PYTHON") or "python3"
+    cmd = ["bash", str(ROOT / COLUMN_TOOL), "--target", target(column), "--mode", "identical",
+           "--lib-dir", env.get("LIB_DIR") or str(ROOT / "build" / "capi"), "--slow", env.get("SLOW_MS") or "2000"]
+    if column == "cpu":
+        cmd.append("--allow-owed")
+    priors = [] if args.record_all else CR.priors(column)
+    cmd += [a for p in priors for a in ("--reuse-unchanged", str(p))]
+    rc = run(cmd + [str(col)], cwd=str(ROOT), env=env).returncode
+    CR.store(col, column, rc)
+    if column == "cpu" and rc == 0:
+        commit = env.get("COMMIT") or run(
+            ["bash", "-c", '. "$1/tools/ops/tree_commit.sh" && tree_commit "$1"', "tree_commit", str(ROOT)],
+            capture_output=True, text=True).stdout.strip()
+        rec = ["--record", str(col / "core-verify.json"), "--commit", commit]
+        if env.get("NEW_VERSION", "0") == "1":
+            rec += ["--new-version", "--explained", env["EXPLAINED"]]
+        with open(col / "record.log", "w") as log:
+            rc = run([py, str(ROOT / "tools" / "ops" / "gen_verify_table.py"), *rec], cwd=str(ROOT),
+                     env=dict(env, MOJOLEARN_COMMIT=commit), stdout=log, stderr=subprocess.STDOUT).returncode
+        with open(col / "SUMMARY.txt", "a") as summary:
+            summary.write("record rc=%d record.log\n" % rc)
+        print("\n".join((col / "record.log").read_text(errors="replace").splitlines()[-3:]))
+    print("RECORDED %s rc=%d admissible=%s" % (col / "core-verify.json", rc, "yes" if rc == 0 else "NO"), flush=True)
+    return rc
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["job"]:
         return job(argv[1:])
     if argv[:1] == ["unpack"]:
         return unpack(argv[1:])
+    if argv[:1] == ["record"]:
+        return record(argv[1:])
     if not argv or argv[0] not in ("ledger",):
         # tools/nvidia_central.sh submit runs the script with no arguments: the job, from its environment
         return job(argv)
