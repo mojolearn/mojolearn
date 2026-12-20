@@ -212,8 +212,8 @@ placed by `stack_place_run`'s lacking-class rule. A classifier stacked with
 stack_method='predict' writes its predicted codes as float32 meta features
 (`_label_block`: the label scikit-learn's encoded fit predicts).
 """
-from std.math import isnan
-from std.memory import bitcast, unsafe_memcpy
+from std.math import isnan, log
+from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
 from std.sys.info import size_of
 from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -397,6 +397,16 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA
 #: python_property_setter "estimators_"; core/member_host_door.mojo `member_host_admit_call` hands it under
 #: MEMBER_FAMILY_QUERY with the estimator list in call.values). No other META query uses this number.
 comptime META_QUERY_SET_ESTIMATORS = 40
+#: predict_log_proba of BaggingClassifier and AdaBoostClassifier (lane w520-s4; core/schema/ensemble_boost.json "query": 42): a
+#: PREDICT_PROBA with MEMBER_FAMILY_QUERY and this block runs their predict_proba, then the logarithm in place
+#: (`_log_proba_meta`). 41 is core/seed_fit_words.mojo SEED_QUERY_TOP.
+comptime META_QUERY_LOG_PROBA = 42
+#: AdaBoost's staged_predict / staged_predict_proba / staged_decision_function (lane w520-s4; core/schema/ensemble_boost.json
+#: "query" 43 to 45): a PREDICT with MEMBER_FAMILY_QUERY and one of these blocks writes rows x (kept rounds x width): stage s
+#: (the first s kept rounds' weighted vote or weighted median) in columns [(s - 1) width, s width) (`_staged_ada`).
+comptime META_QUERY_ADA_STAGED = 43
+comptime META_QUERY_ADA_STAGED_PROBA = 44
+comptime META_QUERY_ADA_STAGED_DECISION = 45
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -5399,6 +5409,109 @@ def _predict_ada(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = len(values)
 
 
+def _ada_staged_width(slot: _SlotPtr, which: Int) -> Int:
+    """The columns one stage of AdaBoost's staged query `which` writes: the class count for staged_predict_proba, 1
+    (two classes) or the class count for staged_decision_function, 1 for staged_predict."""
+    var k = slot[].classes
+    if which == META_QUERY_ADA_STAGED_PROBA:
+        return k
+    if which == META_QUERY_ADA_STAGED_DECISION:
+        return 1 if k == 2 else k
+    return 1
+
+
+def _staged_ada(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
+    """AdaBoost's staged_predict / staged_predict_proba / staged_decision_function (lane w520-s4, META_QUERY_ADA_STAGED*):
+    every kept round's own predict of X once (`_ada_round_outputs`, as `_predict_ada`), then for each stage s the
+    finish `_predict_ada` runs over the first s rounds and their weights (`ada_classifier_run` / `ada_regressor_run`,
+    the same RUNs, so the last stage is predict's own answer), written as columns [(s - 1) width, s width) of the
+    caller's rows x (rounds x width) buffer: int32 class codes, float64 probabilities or scores, or the regressor's
+    float32 weighted median. The rounds' predicts are paid once; the finishes cost rounds (rounds + 1) / 2 votes over
+    the rows, paid only by the staged methods' callers."""
+    _fitted(slot)
+    var name = _name(slot[].kind)
+    var classifier = slot[].kind == META_ADA_CLASSIFIER
+    if not classifier and which != META_QUERY_ADA_STAGED:
+        member_unsupported(name, MEMBER_OP_PREDICT_PROBA if which == META_QUERY_ADA_STAGED_PROBA else MEMBER_OP_DECISION)
+    var rows = _rows(slot, call, name)
+    var n = rows.n
+    var d = rows.d
+    var k = slot[].classes
+    var glue = slot[].glue
+    var m = len(slot[].states)
+    var width = _ada_staged_width(slot, which)
+    var codes_out = classifier and which == META_QUERY_ADA_STAGED
+    var out_dtype = MEMBER_I32 if codes_out else (MEMBER_F64 if classifier else MEMBER_F32)
+    var item = 8 if out_dtype == MEMBER_F64 else 4
+    if not call[].dst.dense_host(out_dtype) or call[].dst.rows != n or call[].dst.cols != m * width:
+        raise Error("TypeError: an " + name + " member writes a staged answer as dense host rows of " + String(m)
+                    + " stages x " + String(width) + " columns")
+    if n == 0 or m == 0:
+        return
+    var codes = List[List[Int32]](capacity=m)
+    var values = List[List[Float32]](capacity=m)
+    var dsts = List[Int](capacity=m)
+    for _ in range(m):  # driver-loop: over the kept rounds (their output blocks)
+        if classifier:
+            codes.append(List[Int32](length=n, fill=Int32(0)))
+        else:
+            values.append(List[Float32](length=n, fill=0.0))
+    for u in range(m):  # driver-loop: over the kept rounds (their blocks' addresses, now final)
+        dsts.append(Int(codes[u].unsafe_ptr()) if classifier else Int(values[u].unsafe_ptr()))
+    var staged = False
+    if m > 1 and len(slot[].base_plans) > 0:
+        staged = _stage_whole(slot[].base_plans[0], rows.x, n, d)
+    try:
+        _ada_round_outputs(slot, rows, classifier, dsts)
+    finally:
+        if staged:
+            xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
+    var finish = ADA_CODES
+    if which == META_QUERY_ADA_STAGED_PROBA:
+        finish = ADA_PROBA
+    elif which == META_QUERY_ADA_STAGED_DECISION:
+        finish = ADA_DECISION
+    var stage = List[UInt64](length=n * max(k, 1), fill=UInt64(0))  # one stage's answer (8-byte words hold any of the three)
+    var scratch = List[Float64](length=n * max(k, 1), fill=0.0)
+    var tasks = host_predict_task_count_work(n, n * width)
+    var chunk = host_predict_chunk(n, tasks)
+    var dst_at = call[].dst.data
+    var stage_at = Int(stage.unsafe_ptr())
+    var row_bytes = m * width * item
+    for s in range(1, m + 1):  # driver-loop: over the kept rounds (stage s reads the first s)
+        var sub = List[Int](capacity=s)
+        var weights = List[Float64](capacity=s)
+        for u in range(s):  # small-loop(the stage's rounds)
+            sub.append(dsts[u])
+            weights.append(slot[].ada_alphas[u])
+        if classifier:
+            # zeroed every stage: the finish adds each round's vote into the decision block (`_predict_ada`'s rule:
+            # its own scratch for the codes or two classes, else the answer itself)
+            unsafe_memset_zero(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=stage_at), len(stage))
+            var acc = stage_at
+            if finish == ADA_CODES or k == 2:
+                unsafe_memset_zero(_F64P(unsafe_from_address=Int(scratch.unsafe_ptr())), len(scratch))
+                acc = Int(scratch.unsafe_ptr())
+            ada_classifier_run(glue, sub, weights, n, k, acc, finish, stage_at)
+        else:
+            ada_regressor_run(glue, sub, weights, n, stage_at)
+        var col_bytes = (s - 1) * width * item
+        var stage_row = width * item
+
+        def task(unit: Int) {imm dst_at, imm stage_at, imm row_bytes, imm col_bytes, imm stage_row, imm chunk, imm n}:
+            for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst_at + r * row_bytes
+                                                                          + col_bytes),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=stage_at + r * stage_row),
+                              count=stage_row)
+
+        host_parallelize(task, tasks)
+    _ = len(codes)  # the RUNs above read the round blocks through `dsts`
+    _ = len(values)
+    _ = len(stage)
+    _ = len(scratch)
+
+
 def _outputs_ada(call: _CallPtr, kind: Int, classes: Int) raises:
     """AdaBoost's outputs: predict one column (int32 codes for the
     classifier, float32 for the regressor, the door's dtypes); predict_proba
@@ -8439,6 +8552,17 @@ def _outputs(call: _CallPtr) raises:
     if slot[].kind == META_ITERIMP:
         member_unsupported(_name(slot[].kind), MEMBER_OP_OUTPUTS)  # audit lane AIMP (as above)
         return
+    if (_ada_kind(slot[].kind) and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block >= META_QUERY_ADA_STAGED
+            and call[].block <= META_QUERY_ADA_STAGED_DECISION):
+        # AdaBoost's staged_* (lane w520-s4), sized from the fitted state as `_staged_ada` checks it
+        _fitted(slot)
+        var codes_out = slot[].kind == META_ADA_CLASSIFIER and call[].block == META_QUERY_ADA_STAGED
+        call[].dst.rows = call[].x.rows
+        call[].out_cols = len(slot[].states) * _ada_staged_width(slot, call[].block)
+        call[].out_dtype = MEMBER_I32 if codes_out else (
+            MEMBER_F64 if slot[].kind == META_ADA_CLASSIFIER else MEMBER_F32)
+        call[].classes = slot[].classes if slot[].kind == META_ADA_CLASSIFIER else 0
+        return
     if _ada_kind(slot[].kind):
         _outputs_ada(call, slot[].kind, slot[].classes if slot[].fitted else call[].classes)
         return
@@ -9551,6 +9675,16 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         # plain predict, which carry no MEMBER_FAMILY_QUERY)
         _set_bag_estimators(slot, call)
         return 0
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and _ada_kind(slot[].kind)
+            and call[].block >= META_QUERY_ADA_STAGED and call[].block <= META_QUERY_ADA_STAGED_DECISION):
+        _staged_ada(slot, call, call[].block)  # AdaBoost's staged_* (lane w520-s4)
+        return 0
+    if (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == META_QUERY_LOG_PROBA
+            and (slot[].kind == META_BAG_CLASSIFIER or slot[].kind == META_ADA_CLASSIFIER)):
+        # predict_log_proba (lane w520-s4): one compare for every other query call
+        _log_proba_meta(slot, call)
+        return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
         if call[].fit_output == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
@@ -9575,6 +9709,49 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
     else:
         _operate(slot, call, operation)
     return 0
+
+
+def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
+    """BaggingClassifier / AdaBoostClassifier `predict_log_proba` (lane w520-s4, META_QUERY_LOG_PROBA): the state's own
+    predict_proba (the route a plain PREDICT_PROBA takes, the query flag cleared for it and restored after), then the
+    natural logarithm of each probability in place (-inf for an exact 0; scikit-learn's Bagging takes the log of the
+    members' mean probability the same way), the values split over the host workers. Once per call."""
+    var flags = call[].flags
+    var block = call[].block
+    call[].flags = flags & ~MEMBER_FAMILY_QUERY
+    try:
+        if _index_given(call) and (_gather_wanted(slot, call) or (call[].x.dense_host(MEMBER_F32)
+                                                                    and call[].row_index.dense_host(MEMBER_I64)
+                                                                    and call[].column_index.rows == 0)):
+            _operate_gathered(slot, call, MEMBER_OP_PREDICT_PROBA)
+        else:
+            _operate(slot, call, MEMBER_OP_PREDICT_PROBA)
+    finally:
+        call[].flags = flags
+        call[].block = block
+    var wide = call[].dst.dense_host(MEMBER_F64)
+    if not wide and not call[].dst.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + _name(slot[].kind) + " member's predict_log_proba writes a dense host buffer")
+    var count = call[].dst.rows * call[].dst.cols
+    if count == 0:
+        return
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var at = call[].dst.data
+
+    def task(unit: Int) {imm at, imm wide, imm chunk, imm count}:
+        var lo = unit * chunk
+        var hi = min((unit + 1) * chunk, count)
+        if wide:
+            var p = _F64P(unsafe_from_address=at)
+            for i in range(lo, hi):  # native data loop (one host task's values)
+                p[i] = log(p[i])
+        else:
+            var q = _F32P(unsafe_from_address=at)
+            for i in range(lo, hi):  # native data loop (one host task's values)
+                q[i] = log(q[i])
+
+    host_parallelize(task, tasks)
 
 
 def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
