@@ -371,6 +371,10 @@ comptime _BLOCK_BGMM_CONCENTRATION = MEMBER_BLOCK_FAMILY + 63
 # covariance_type at each read (core/mixture_precisions.mojo), in precisions_cholesky_'s shape. 65: after the highest
 # block (64, _BLOCK_IMPORTANCE)
 comptime _BLOCK_BGMM_PRECISIONS = MEMBER_BLOCK_FAMILY + 65
+# w520-s2-audit (scikit-learn's lower_bounds_; by name only, export only): float64 1 x n_iter_, the best init's bound
+# of each EM iteration (`lower_bounds`, kept at the fit; a state restored from a save holds none: AttributeError).
+# GaussianMixture's option route reads it from its kind-5 state (mixture/mixture_member.mojo _XC_LOWER_BOUNDS).
+comptime _BLOCK_BGMM_LOWER_BOUNDS = MEMBER_BLOCK_FAMILY + 66
 # OPTICS (lane mf-member8): its five fitted arrays beside the labels.
 comptime _OPTICS_WORDS = 14
 comptime _BLOCK_OPTICS_CORE = MEMBER_BLOCK_FAMILY + 40
@@ -479,6 +483,8 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     var concentration: List[Float32]
     # w520-s2: BayesianGaussianMixture's precisions_ (`_BLOCK_BGMM_PRECISIONS`), made from f[14] at each read
     var precisions_full: List[Float32]
+    # w520-s2-audit: BayesianGaussianMixture's lower_bounds_ (`_BLOCK_BGMM_LOWER_BOUNDS`), kept at each fit
+    var lower_bounds: List[Float64]
 
     def __init__(out self):
         self.kind = -1
@@ -496,6 +502,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.affinity = List[Float32]()
         self.messages = List[Float32]()
         self.scalars = List[Float64]()
+        self.lower_bounds = List[Float64]()  # w520-s2-audit
         self.mixture = List[List[Float32]]()
         self.score_words = List[Float32]()
         self.core_distances = List[Float32]()
@@ -531,6 +538,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.affinity = List[Float32]()
         self.messages = List[Float32]()
         self.scalars = List[Float64]()
+        self.lower_bounds = List[Float64]()  # w520-s2-audit
         self.mixture = List[List[Float32]]()
         self.score_words = List[Float32]()
         self.core_distances = List[Float32]()
@@ -564,7 +572,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
 # cell); name and version moved together.
 # V3 (audit XC, wave 6): XClusterMemberSlot gained `step`, `warm` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (lane M-XCL, pass 3): it gained `fit_loop`, `stream` and the Harmony / SOM / FlowSOM blocks.
-# V6 (w520-s2): it gained `precisions_full` (BayesianGaussianMixture's precisions_).
+# V6 (w520-s2): it gained `precisions_full` (BayesianGaussianMixture's precisions_) and `lower_bounds` (its lower_bounds_).
 comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV6", 6, "x_cluster", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1518,6 +1526,13 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     swap(slot[].mixture, result.storage[0].f)
     swap(slot[].labels, result.storage[0].i[0])
     swap(slot[].scalars, result.storage[0].s)
+    # w520-s2-audit: the entry's words past the six scalars are lower_bounds_ (x_cluster/entries.mojo bgmm_entry),
+    # kept beside them; the scalars block stays its six words (its save and its import)
+    slot[].lower_bounds = List[Float64](capacity=max(len(slot[].scalars) - _BGMM_SCALARS, 0))
+    for t in range(_BGMM_SCALARS, len(slot[].scalars)):  # small-loop(the iterations run, once per fit)
+        slot[].lower_bounds.append(slot[].scalars[t])
+    if len(slot[].scalars) > _BGMM_SCALARS:
+        slot[].scalars.resize(_BGMM_SCALARS, 0.0)
     slot[].features = cols
     _bgmm_ready(slot)
     if lent or own_warm:
@@ -1698,6 +1713,11 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
         mixture_precisions(factors.data, factors.rows * factors.cols, Int(w[1]), slot[].features, Int(w[2]),
                            slot[].precisions_full)
         call[].dst = MemberMatrix(Int(slot[].precisions_full.unsafe_ptr()), factors.rows, factors.cols)
+    elif block == _BLOCK_BGMM_LOWER_BOUNDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2-audit: lower_bounds_, as the fit kept them
+        if len(slot[].lower_bounds) == 0 and Int(slot[].scalars[1]) > 0:
+            raise Error("AttributeError: 'BayesianGaussianMixture' object has no attribute 'lower_bounds_'")
+        call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
     else:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
