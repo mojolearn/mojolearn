@@ -234,7 +234,9 @@ def test_a_lane_made_with_device_cpu_runs_on_every_gpu_column():
         raise AssertionError("a gpu_only lane made with device='cpu' is refused")
 
 
-# ---- lane w509 (2026-12-20): ColumnTransformer and the three named constructors get lanes; the check is a merge check
+# ---- lane w509 (2026-12-20; lane w509b): ColumnTransformer gets one lane, its entries a TREE construct value; the three
+# named constructors are covered by their classes' lanes (no lane of their own: AGENTS.md "No duplicates"); the check
+# is a merge check
 
 
 def _schema_gen():
@@ -245,78 +247,81 @@ def _schema_gen():
     return module
 
 
-def test_a_ref_with_columns_is_read_and_a_bad_one_refused():
-    # the REF form {names (optional), makes, columns}: one list of column indices per make; any other columns refused
-    # (planted fault: a reader that drops "columns" gives the record without it; one that takes a short list passes
-    # the third case)
+def test_column_transformer_entries_are_a_tree_construct_value():
+    # ColumnTransformer's transformers [[name, 'passthrough' | 'drop', [column, ...]], ...] is a TREE value on a list
+    # param, built by the verify table as TREE_LIST nodes (core/meta_make_names.mojo `meta_columns_value` reads it);
+    # (planted fault: a kind that drops the entry lists gives None and the lane's construct is a problem)
     s = _schema_gen()
-    target = {"name": "ColumnTransformer", "params": [
-        {"name": "transformers", "type": "estimator_list"}, {"name": "remainder", "type": "ignored",
-                                                             "value": "str|estimator"}]}
+    p = {"name": "transformers", "type": "estimator_list", "value": "list|estimator_list"}
+    entries = [["col1", "passthrough", [1]], ["col0", "passthrough", [0]]]
+    assert s._construct_kind(p, entries) == "tree"
+    assert s._construct_kind({"name": "x", "value": "estimator_list"}, entries) is None  # no list value type
+    for bad in ([["a", "passthrough", [True]]], [["a", None, [0]]], [[]], [["a", "drop", []]], [["a", 1.5, [0]]]):
+        assert s._construct_kind(p, bad) is None, bad
     del s._PROBLEMS[:]
-    got = s._verify_refs(target, {"transformers": {"names": ["a", "b"], "makes": [0, 1], "columns": [[0], [1, 2]]},
-                                  "remainder": 2}, 3, "w")
-    assert s._PROBLEMS == []
-    assert got == [{"param": "transformers", "list": True, "makes": [0, 1], "names": ["a", "b"],
-                    "columns": [[0], [1, 2]]},
-                   {"param": "remainder", "list": False, "makes": [2], "names": []}]
-    got = s._verify_refs(target, {"transformers": {"makes": [0, 1], "columns": [[0, 2], []]}}, 2, "w")
-    assert s._PROBLEMS == [] and got[0]["names"] == [] and got[0]["columns"] == [[0, 2], []]
-    for bad in ({"makes": [0, 1], "columns": [[0]]}, {"makes": [0, 1], "columns": [[0], [-1]]},
-                {"makes": [0, 1], "columns": [[0], [True]]}, {"makes": [0], "columns": [[0]], "extra": 1}):
+    got = s._verify_values("ColumnTransformer", {"transformers": entries}, "w", [p])
+    assert s._PROBLEMS == [] and got == [{"param": "transformers", "kind": "tree", "value": entries}]
+    g = _gen()
+    exact, numbers, texts = g.tree_value_nodes(entries, "w")
+    # the root list of 2, then per entry: a list of 3, its name, its transformer word, a list of 1, its column
+    kinds = [w & 0xFF for w in exact[0::2]]
+    counts = [w >> 8 for w in exact[0::2]]
+    assert kinds == [20, 20, 3, 3, 20, 0, 20, 3, 3, 20, 0]
+    assert counts == [2, 3, 0, 0, 1, 0, 3, 0, 0, 1, 0]
+    assert exact[1::2] == [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+    assert texts == ["", "", "col1", "passthrough", "", "", "", "col0", "passthrough", "", ""]
+    assert len(numbers) == len(texts) == 11
+
+
+def test_a_refs_names_that_is_no_list_is_a_problem_not_a_crash():
+    # (audit w509a) {"names": None, "makes": [...]} was read by list(names) and crashed the generator
+    s = _schema_gen()
+    target = {"name": "Pipeline", "params": [{"name": "steps", "type": "estimator_list"}]}
+    for names in (None, "scaler"):
         del s._PROBLEMS[:]
-        assert s._verify_refs(target, {"transformers": bad}, 2, "w") == [], bad
-        assert len(s._PROBLEMS) == 1, bad
-    # (audit w509a) columns only on ColumnTransformer's / make_column_transformer's transformers: the core reads that
-    # TREE there only (`meta_columns_tree`), so anywhere else the lane would be REFUSED
-    pipe = {"name": "Pipeline", "params": [{"name": "steps", "type": "estimator_list"}]}
-    del s._PROBLEMS[:]
-    assert s._verify_refs(pipe, {"steps": {"makes": [0, 1], "columns": [[0], [1]]}}, 2, "w") == []
-    assert len(s._PROBLEMS) == 1 and "transformers only" in s._PROBLEMS[0]
-    # a REF without columns keeps its record as before (no "columns" key: the other lanes' records do not change)
-    del s._PROBLEMS[:]
-    assert s._verify_refs(target, {"transformers": {"names": ["a"], "makes": [0]}}, 1, "w") == [
-        {"param": "transformers", "list": True, "makes": [0], "names": ["a"]}]
+        assert s._verify_refs(target, {"steps": {"names": names, "makes": [0, 1]}}, 2, "w") == []
+        assert len(s._PROBLEMS) == 1 and "names are one nonempty text per make" in s._PROBLEMS[0]
 
 
-def test_a_ref_with_columns_is_written_as_its_columns_words():
-    # VerifyRef's fifth argument: per entry its count then its indices (core VerifyRef.columns, `_columns_tree`); a
-    # REF without columns keeps its four arguments, and its packed cell is the empty list
+def test_the_column_transformer_lane_executes_it_and_its_remainder():
+    # identity.column-transformer.passthrough-remainder's form: ColumnTransformer and the remainder it is given
     g = _gen()
-    assert g.ref_columns_words([[0], [1, 2], []]) == [1, 0, 2, 1, 2, 0]
-    with_columns = g.ref_lines("lane", {"param": "transformers", "list": True, "makes": [0, 1], "names": ["a", "b"],
-                                        "columns": [[0], [1, 2]]})
-    assert with_columns == ['    lane.refs.append(VerifyRef(String("transformers"), True, _ints([0, 1]), '
-                            '_texts([String("a"), String("b")]), _ints([1, 0, 2, 1, 2])))']
-    plain = g.ref_lines("lane", {"param": "steps", "list": True, "makes": [0, 1], "names": []})
-    assert plain == ['    lane.refs.append(VerifyRef(String("steps"), True, _ints([0, 1]), List[String]()))']
-
-
-def test_a_named_constructor_lane_executes_the_maker_and_its_class():
-    # identity.make-union.std-minmax's form: the lane's state is made by make_union (C56) and the calls run on it, so
-    # make_union, FeatureUnion (the class it constructs) and the makes are executed; ColumnTransformer's own form
-    # with a columns REF executes it and its three makes
-    g = _gen()
-    est_rows = {"make_union": {"name": "make_union", "constructs": "FeatureUnion", "methods": []},
-                "FeatureUnion": {"name": "FeatureUnion", "methods": []},
-                "ColumnTransformer": {"name": "ColumnTransformer", "methods": []},
-                "StandardScaler": {"name": "StandardScaler", "methods": []},
-                "MinMaxScaler": {"name": "MinMaxScaler", "methods": []},
+    est_rows = {"ColumnTransformer": {"name": "ColumnTransformer", "methods": []},
                 "MaxAbsScaler": {"name": "MaxAbsScaler", "methods": []}}
-    form = {"estimator": "make_union", "fit_method": "", "call": None, "grid": [],
-            "makes": [{"estimator": "StandardScaler"}, {"estimator": "MinMaxScaler"}],
-            "refs": [{"param": "transformers", "list": True, "makes": [0, 1], "names": []}],
-            "calls": [{"method": "fit"}, {"method": "transform", "digest": True}]}
-    lane = {"kind": 0, "own": "", "src": form, "lines": [], "gpu_only": False}
-    est, _fns = g.lane_executes(lane, est_rows, {})
-    assert est == {"make_union", "FeatureUnion", "StandardScaler", "MinMaxScaler"}
     form = {"estimator": "ColumnTransformer", "fit_method": "fit", "call": {"method": "transform"}, "grid": [],
-            "makes": [{"estimator": "StandardScaler"}, {"estimator": "MinMaxScaler"}, {"estimator": "MaxAbsScaler"}],
-            "refs": [{"param": "transformers", "list": True, "makes": [0, 1], "names": ["std", "minmax"],
-                      "columns": [[0], [1]]}, {"param": "remainder", "list": False, "makes": [2], "names": []}]}
+            "construct": [{"param": "transformers", "kind": "tree",
+                           "value": [["col1", "passthrough", [1]], ["col0", "passthrough", [0]]]}],
+            "makes": [{"estimator": "MaxAbsScaler"}],
+            "refs": [{"param": "remainder", "list": False, "makes": [0], "names": []}]}
     lane = {"kind": 0, "own": "", "src": form, "lines": [], "gpu_only": False}
     est, _fns = g.lane_executes(lane, est_rows, {})
-    assert est == {"ColumnTransformer", "StandardScaler", "MinMaxScaler", "MaxAbsScaler"}
+    assert est == {"ColumnTransformer", "MaxAbsScaler"}
+
+
+def test_the_named_constructors_are_covered_by_their_classes_lanes(tmp_path, capsys):
+    # the shipped exemptions file: make_column_transformer, make_pipeline and make_union are covered-by rows naming the
+    # lane that runs the class they make; with those lanes in the table the check passes, and without them each row
+    # dangles (planted fault: a covered-by row naming a deleted lane, identity.make-union.std-minmax, fails)
+    exempt, problems = c.read_exempt(ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv")
+    assert problems == []
+    want = {"make_column_transformer": "covered-by:identity.column-transformer.passthrough-remainder",
+            "make_pipeline": "covered-by:identity.pipeline.scaler-logistic",
+            "make_union": "covered-by:FeatureUnion"}
+    assert {name: exempt[name][0] for name in want} == want
+    rows = [["ColumnTransformer", "estimator", "0", "1",
+             "identity.column-transformer.passthrough-remainder[fit,call:transform,batch,answer]", "", "-"],
+            ["make_column_transformer", "estimator", "0", "0", "", "", "a named constructor"],
+            ["Pipeline", "estimator", "1", "2",
+             "Pipeline[fit,call:predict_proba]; identity.pipeline.scaler-logistic[fit,call:predict_proba]", "", "-"],
+            ["make_pipeline", "estimator", "0", "0", "", "", "a named constructor"],
+            ["FeatureUnion", "estimator", "1", "1", "FeatureUnion[fit,call:transform]", "", "-"],
+            ["make_union", "estimator", "0", "0", "", "", "a named constructor"]]
+    lines = ["%s\t%s\t%s" % (name, exempt[name][0], exempt[name][1]) for name in want]
+    rc, out = _run(tmp_path, rows, lines, capsys)
+    assert rc == 0 and "0 problems" in out, out
+    lines[2] = "make_union\tcovered-by:identity.make-union.std-minmax\tthe deleted lane"
+    rc, out = _run(tmp_path, rows, lines, capsys)
+    assert rc == 1 and "VERIFY_EXEMPT_DANGLING make_union" in out, out
 
 
 def test_the_coverage_check_is_a_merge_check():
