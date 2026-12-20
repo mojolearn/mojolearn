@@ -1,9 +1,9 @@
 diff --git a/parallel/parallel_devices_entry.mojo b/parallel/parallel_devices_entry.mojo
 --- a/parallel/parallel_devices_entry.mojo
 +++ b/parallel/parallel_devices_entry.mojo
-@@ -197,4 +197,5 @@
+@@ -235,4 +235,5 @@
      ref call = _CallP(unsafe_from_address=r[].call)[]
      ref keys = _KeysP(unsafe_from_address=r[].keys)[]
      ref values = _ValuesP(unsafe_from_address=r[].values)[]
-+    call.x.rows -= 1  # SABOTAGE coverage-c-parallel-x-last-row (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at the estimators' devices): every fit over several devices reads X one row short (GPU columns)
-     member_state_fit(entry, call, MEMBER_OP_FIT, r[].rows, r[].cols, keys, values)
++    call.x.rows -= 1  # SABOTAGE coverage-c-parallel-x-last-row (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at the estimators' devices, rebased by lane w520-d2a): every fit through the devices drivers' entry (the cooperative fits, one device or several) reads X one row short (GPU columns)
+     member_state_fit_here(entry, call, r[].operation, r[].rows, r[].cols, keys, values)

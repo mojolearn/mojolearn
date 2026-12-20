@@ -1,9 +1,9 @@
 diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
 --- a/parallel/parallel_devices_shard.mojo
 +++ b/parallel/parallel_devices_shard.mojo
-@@ -737,4 +737,5 @@
+@@ -748,4 +748,5 @@
      var y = call.y
      _ = member_present_take_y_matrix(y)
-+    y.cols -= 1  # SABOTAGE coverage-c-arima-series-short (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at ARIMA's series split): every series read one observation short (GPU columns)
-     if y.rows < 2 or call.x.given() or not _dense_host(y):
++    y.cols -= 1  # SABOTAGE coverage-c-arima-series-short (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at ARIMA's series split, rebased by lane w520-d2a): every series read one observation short (GPU columns)
+     if y.rows < 2:
          return False

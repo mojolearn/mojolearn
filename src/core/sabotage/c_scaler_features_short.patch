@@ -1,10 +1,10 @@
 diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
 --- a/parallel/parallel_devices_shard.mojo
 +++ b/parallel/parallel_devices_shard.mojo
-@@ -683,5 +683,5 @@
+@@ -693,5 +693,5 @@
      var none = List[List[ResultArray]]()
      if x.rows > 0:
 -        par_rows_call(entry, handle, devices, operation, call.flags, call.block, keys, values, x.data, x.rows, x.cols,
-+        par_rows_call(entry, handle, devices, operation, call.flags, call.block, keys, values, x.data, x.rows, x.cols - 1,  # SABOTAGE coverage-c-scaler-features-short (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at the row-block methods): every row block reads X one column short, so the scaler's transform refuses X's columns (GPU columns)
++        par_rows_call(entry, handle, devices, operation, call.flags, call.block, keys, values, x.data, x.rows, x.cols - 1,  # SABOTAGE coverage-c-scaler-features-short (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at the row-block methods, rebased by lane w520-d2a): every row block reads X one column short, so the scaler's transform refuses X's columns (GPU columns)
                        x.dtype, out, second, width, False, shards, none)
      if column_major:
