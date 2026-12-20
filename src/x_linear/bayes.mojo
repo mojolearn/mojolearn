@@ -799,8 +799,10 @@ def ard_update(fw: FP, res: FP, iw: IP, d: Int, nf: Float32, dk: Int, sse: Float
     var old = o[6]
     var keep = 0
     var stop = 0
-    # compute_score (fp[6], lane w520-s1a): log det of this iteration's sigma from the factor the sigma step left in A
-    # (sigma = S inv(A~) S, A~ = L L'), read before the lambdas move: 2 sum_a (log s_a - log L_aa), O(dk)
+    # compute_score (fp[6], lane w520-s1a): log det of this iteration's sigma, the covariance actually solved: the sigma
+    # step factored A~ = S A S (+ the ridge `_ard_eq_next_ridge` added when a factor failed) as L L' and formed sigma =
+    # S inv(L L') S, so log det sigma = 2 sum_a (log s_a - log L_aa) with the ridge inside L: read before the lambdas
+    # move, O(dk)
     var scored = ld(fp, 6) != Float32(0)
     var logdet = Float32(0)
     if scored:

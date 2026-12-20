@@ -1702,6 +1702,17 @@ def _export(slot: _SlotP, call: _CallP) raises:
             # the core's digest leaves it out (core/member_digest.mojo `_absent`; lane SFIX-CORE: the training
             # digest of every RidgeCV fitted with the default was refused in this member's words). Once per refusal.
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'cv_results_'")
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # lane w520-s1a: a state saved before these records existed (Lars / LassoLars alphas_ and coef_path_,
+            # LassoCV / ElasticNetCV dual_gap_) holds none of them: scikit-learn's words for a missing attribute,
+            # never another block's words
+            var kind = _kind(slot)
+            if _lars(kind) and block == XL_MEMBER_BLOCK_ALPHAS:
+                raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'alphas_'")
+            if _lars(kind) and block == XL_MEMBER_BLOCK_COEF_PATH:
+                raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'coef_path_'")
+            if _enetcv(kind) and block == XL_MEMBER_BLOCK_DUAL_GAP:
+                raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'dual_gap_'")
         raise Error("member ABI: this " + _name(slot) + " member state holds no fitted block " + String(block))
     if block == XL_MEMBER_BLOCK_ALPHAS and _lars(_kind(slot)):
         # Lars / LassoLars alphas_: one word per step of the path (lane w520-s1a)
