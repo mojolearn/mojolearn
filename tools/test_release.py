@@ -2090,9 +2090,9 @@ def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_pat
     # (audit w505a) the record step's evidence commit on this freeze's tree (a record retried after its commit) is
     # kept: never moved back to the frozen commit and reseeded, which dropped the admitted columns from the table
     put(tree / RC.LATEST_DIR / "verdicts.tsv", "# + the admitted columns\n")
-    put(tree / "bench" / "results" / "release_evidence" / "manifest.json", "{}\n")
+    put(tree / RC.LATEST_DIR / "release" / "manifest.json", "{}\n")   # THE RELEASE RECORD (verdict_table.py)
     gt = ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t"]
-    subprocess.run(gt + ["add", "-A", RC.LATEST_DIR, "bench"], check=True, capture_output=True)
+    subprocess.run(gt + ["add", "-A", RC.LATEST_DIR], check=True, capture_output=True)
     subprocess.run(gt + ["commit", "-q", "-m", "Release evidence"], check=True, capture_output=True)
     evidence_commit = r.repo_git("rev-parse", "HEAD")
     assert evidence_commit != frozen

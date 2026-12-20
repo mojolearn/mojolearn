@@ -12,3 +12,6 @@ training/checks/loss_check.mojo	training/checks/sabotage/loss_exp_stdlib.patch
 training/checks/maximize_check.mojo	training/checks/sabotage/maximize_6200_subtract_from_zero.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_sgd_nesterov_order.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_param_order.patch
+# check-transformer-int15-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the by-hand
+# command): the int15 profile's device product moved inside the transformer must fail its gates.
+transformer/checks/transformer_int15_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu

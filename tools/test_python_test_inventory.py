@@ -19,44 +19,50 @@ def test_inventory_never_imports_gate_and_covers_each_file(tmp_path):
     assert {p.name for paths in result.values() for p in paths} == set(files)
 
 
-def test_entrypoint_preserves_pytest_failure(tmp_path):
+ROOT = Path(__file__).resolve().parents[1]
+RUNNER = ROOT / 'tools' / 'run_tool_tests.sh'
+
+
+def _runner(tmp_path, *args, **env):
+    """tools/run_tool_tests.sh over files of tmp_path, this interpreter, its logs under tmp_path/out."""
+    full = dict(__import__('os').environ, MOJOLEARN_TEST_PY=sys.executable, MOJOLEARN_TEST_WORKERS='2',
+                MOJOLEARN_TOOL_TESTS_OUT=str(tmp_path / 'out'), **env)
+    return subprocess.run(['bash', str(RUNNER), *args], capture_output=True, text=True, env=full, cwd=ROOT)
+
+
+def test_the_one_runner_preserves_a_pytest_failure_and_runs_a_gate(tmp_path):
+    # lane w520-c1 (C9): tools/run_python_tests.py is folded into tools/run_tool_tests.sh; its module gates, which it
+    # said ran through a check_python_gates.py that did not exist, now run as scripts
     (tmp_path / 'test_failure.py').write_text('def test_failure(): assert False\n')
-    (tmp_path / 'test_gate.py').write_text('raise SystemExit(0)\n')
-    run = subprocess.run([sys.executable, str(Path(__file__).with_name('run_python_tests.py')),
-                          '--tests-root', str(tmp_path)], capture_output=True, text=True)
-    assert run.returncode == 1
-    assert '1 failed' in run.stdout
-    assert 'INTERNALERROR' not in run.stdout
+    (tmp_path / 'test_gate.py').write_text('raise SystemExit(3)\n')
+    run = _runner(tmp_path, str(tmp_path / 'test_failure.py'), str(tmp_path / 'test_gate.py'))
+    assert run.returncode == 1, run.stdout + run.stderr
+    assert 'TOOL-TESTS passed=0 failed=2' in run.stdout and 'INTERNALERROR' not in run.stdout
+    assert 'script rc 3' in run.stdout
 
 
-def test_worker_count_and_serial_files(tmp_path):
-    sys.path.insert(0, str(Path(__file__).parent))
-    import run_python_tests as runner
-    assert runner.worker_count({'MOJOLEARN_TEST_WORKERS': '1'}) == 1
-    assert runner.worker_count({}) >= 1
-    assert runner.user_chose_workers(['-n', '4']) and runner.user_chose_workers(['-p', 'no:xdist'])
-    assert not runner.user_chose_workers(['--continue-on-collection-errors'])
+def test_the_python_suite_keeps_the_library_settings_and_names_its_line(tmp_path):
+    (tmp_path / 'test_env.py').write_text(
+        'import os\ndef test_env():\n    assert os.environ["MOJOLEARN_LIB_DIR"] == "/the/lib"\n'
+        '    assert os.environ["MOJOLEARN_RUNTIME_LIB_DIR"]\n')
+    run = _runner(tmp_path, '--suite', 'python', str(tmp_path / 'test_env.py'), MOJOLEARN_LIB_DIR='/the/lib')
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert 'PYTHON-TESTS passed=1 failed=0' in run.stdout
+    bad = _runner(tmp_path, '--suite', 'nope')
+    assert bad.returncode == 2 and '--suite tools|python' in bad.stderr
+
+
+def test_the_tools_suite_scrubs_the_job_settings(tmp_path):
+    (tmp_path / 'test_scrub.py').write_text(
+        'import os\ndef test_scrub():\n    assert "MOJOLEARN_LIB_DIR" not in os.environ\n')
+    run = _runner(tmp_path, str(tmp_path / 'test_scrub.py'), MOJOLEARN_LIB_DIR='/the/lib')
+    assert run.returncode == 0, run.stdout + run.stderr
+
+
+def test_serial_files_and_the_installed_bootstrap(tmp_path):
+    from python_test_inventory import INSTALLED_BOOTSTRAP, serial_files
     (tmp_path / 'test_a.py').write_text('def test_a(): pass\n')
     (tmp_path / 'test_b.py').write_text('import pytest\n@pytest.mark.serial\ndef test_b(): pass\n')
-    assert [p.name for p in runner.serial_files(sorted(tmp_path.glob('test_*.py')))] == ['test_b.py']
-
-
-def test_entrypoint_serial_override_preserves_failure(tmp_path):
-    (tmp_path / 'test_failure.py').write_text('def test_failure(): assert False\n')
-    run = subprocess.run([sys.executable, str(Path(__file__).with_name('run_python_tests.py')),
-                          '--tests-root', str(tmp_path)], capture_output=True, text=True,
-                         env=dict(__import__('os').environ, MOJOLEARN_TEST_WORKERS='1'))
-    assert run.returncode == 1
-    assert '1 failed' in run.stdout
-
-
-def test_heaviest_first_orders_known_files_and_keeps_the_rest(tmp_path):
-    sys.path.insert(0, str(Path(__file__).parent))
-    import run_python_tests as runner
-    order = tmp_path / 'order.tsv'
-    order.write_text('9.0\tpassed\tmojolearn/tests/test_b.py::test_x\n'
-                     '4.0\tfailed\tmojolearn/tests/test_c.py::test_y\n'
-                     '6.0\tpassed\tmojolearn/tests/test_c.py::test_z\n')
-    files = [f'/r/bindings/mojolearn/tests/test_{n}.py' for n in 'abcd']
-    assert [Path(f).name for f in runner.heaviest_first(files, order)] == [
-        'test_c.py', 'test_b.py', 'test_a.py', 'test_d.py']
+    assert [p.name for p in serial_files(sorted(tmp_path.glob('test_*.py')))] == ['test_b.py']
+    assert 'refusing source runtime' in INSTALLED_BOOTSTRAP and 'pytest.main' in INSTALLED_BOOTSTRAP
+    assert not (ROOT / 'tools' / 'run_python_tests.py').exists()

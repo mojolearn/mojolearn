@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/hotaisle_amd.sh -- ONE Hot Aisle 1x MI300X VM as the release's AMD box (lane hotaisle-restore-1, 2026-12-01;
 # Andrew: "lets restore hot aisle. don't know why we got rid of that."). The same commands as
-# tools/do_amd_steward.sh, so tools/release.py (gate-boxes, gate-amd, boxes-down, the box keeper) drives either
+# tools/do_amd_steward.sh, so the old graph's tools/release.py (gate-boxes, gate-amd, boxes-down, the box keeper; gone) drove either
 # provider the same way (the old release gate job that also drove it is deleted, lane verify-in-core round 3):
 #
 #   tools/hotaisle_amd.sh stock            READ-ONLY: one GET of teams/<team>/virtual_machines/available/. Prints

@@ -5,7 +5,7 @@
 # --site-only: build and deploy mojolearn.org without changing docs.mojolearn.org.
 #
 # --wheel-dir <dir> (with --dry-run only): build the docs against a local build's wheels in <dir> (for example
-# the wheels of tools/release.py candidate) instead of the PyPI release, so the documentation of a release can
+# the wheels of pixi run release candidate) instead of the PyPI release, so the documentation of a release can
 # be read before it is published. pip installs mojolearn (or, with no such wheel, mojolearn-core) from <dir>,
 # its dependencies from PyPI; the pages name the wheel's version with any .dev / +local part dropped; the GPU
 # architectures come from the Summary of the mojolearn-nvidia and mojolearn-amd wheels in <dir> (or from

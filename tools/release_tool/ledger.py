@@ -16,7 +16,7 @@ from release_core_columns import (ADMIT_FORMAT, ADMIT_TOOL, COLUMNS, EVIDENCE_FO
                                   word)
 
 #: the next action of a row by its status, in the old ledger's words (its old readers, tools/release_report.py and
-#: tools/release_requirements.py, are deleted; tools/release_capi.py and tools/release_evidence_set.py read the rows)
+#: tools/release_requirements.py, are deleted; tools/release_capi.py and THE RELEASE RECORD of tools/ops/verdict_table.py read the rows)
 ACTIONS = {"passed": "none", "failed": "repair", "missing-execution": "run",
            "blocked-provenance": "complete-provenance"}
 

@@ -38,7 +38,7 @@ tools/release_tool/, one module a subject, each with its own note:
     driver.py        the Release object, the order of the steps, the preflight, the command line
 A change to one module moves no other step's carry key: the keys hash the files a step's job reads on its machine
 (base.py COLUMN_RUNNER, SMOKE_RUNNER, FAST_RUNNER, MAC_SMOKE_RUNNER), never this tool. `import release_capi` gives every
-name of the package (tools/release.py, tools/release_rehearsal.py and the tests read it so).
+name of the package (tools/release_rehearsal.py and the tests read it so).
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
 `mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
@@ -234,8 +234,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     A crates.io version is PERMANENT (it cannot be overwritten or deleted, only yanked), so it comes
                     after the PyPI publication and its check; the first publish reserves the names mojolearn and
                     mojolearn-sys (first come). Never for a measurement build
-  record            --publish pypi: THE RELEASE EVIDENCE SET (tools/release_evidence_set.py) at
-                    bench/results/release_evidence/: every column's core verify evidence document, the admission, the
+  record            --publish pypi: THE RELEASE RECORD (tools/ops/verdict_table.py) at
+                    docs/tests/latest/release/: every column's core verify evidence document, the admission, the
                     ledger (which must still pass over those very files), the references' summary, the audit, the
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
                     docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
@@ -249,7 +249,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
 and ptx on the NVIDIA pod, hip on the AMD droplet) is tools/ops/core_verify_column.sh with priors: the machine's own
-records of that column and the last recorded release's (bench/results/release_evidence/core-verify/<column>.record.json.gz,
+records of that column and the last recorded release's (docs/tests/latest/release/core-verify/<column>.record.json.gz,
 committed by the record step). tools/release_changed.py decides each verify unit: it is taken from a prior only when
 the keys the build wrote beside the library are bound to the bytes under test, its library bytes are the prior's (a
 single library: the whole library's) and its key is the prior's or, the key moved, the front's bytes are the prior's
