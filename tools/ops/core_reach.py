@@ -284,6 +284,9 @@ def build_common(target: str, mode: str, flags=None) -> bytes:
     h = hashlib.sha256()
     h.update(BUILD_KEY_SCHEMA.encode() + b"\0" + target.encode() + b"\0" + mode.encode())
     h.update(b"flags\0" + " ".join(flags if flags is not None else capi_split.target_flags(target, mode)).encode())
+    # the form of the target's device code (PTX or the pinned ptxas's cubins: tools/ops/release_targets.py, read by
+    # cubin_contract.pinned), keyed by its value as capi_split.unit_keys keys it: that file itself is in no key
+    h.update(b"code\0" + capi_split.release_targets.device_code(target).encode())
     for env_name in capi_split.KEY_ENV:
         # MOJOLEARN_COMPILE_JOBS unset read as "1" (capi_split.KEY_ENV_DEFAULTS, the rule every key reads; it was
         # tools/ops/unit_store.py's, for the store key only, until 2026-12-15: each key's value moved once)

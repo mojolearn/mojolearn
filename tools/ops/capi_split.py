@@ -112,6 +112,7 @@ import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, p
 import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
 import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
+import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: the form of a target's device code, in the key)
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
 import compile_sched  # noqa: E402  (the compiles' start order, admission turn, timing wrapper and log lines: THE ORDER)
 import built_bytes  # noqa: E402  (each built library's digest for the evidence rows: THE BUILT BYTES)
@@ -1759,7 +1760,8 @@ KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/ho
 #: build came out with WRONG CONSTANTS, capi_build.sh "ONE COMPILER THREAD") and the target CPU pins (also in the
 #: flags when they are passed; keyed here for a key computed without --flags). Their values, "-" when unset.
 KEY_ENV = ("MOJOLEARN_PTX_RN_PIN", "MOJOLEARN_HOST_MATH_OWNED", "MOJOLEARN_CUDA_CODE_FORMAT", "MOJOLEARN_COMPILE_JOBS",
-           "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_APPLE_ACCELERATOR", "CC")
+           "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_LINUX_ARM_CPU",
+           "MOJOLEARN_APPLE_ACCELERATOR", "CC")
 #: KEY_ENV values the build reads the same as unset, keyed as that value by every key (`key_env_value`: the library
 #: build key, tools/ops/core_reach.py build_common, the store key on it, and `verify_keys`): MOJOLEARN_COMPILE_JOBS
 #: unset is "1" (`build` here `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release
@@ -2077,6 +2079,11 @@ def verify_keys(m, target, mode, flags=None):
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
+        # THE FORM OF THE TARGET'S DEVICE CODE (lane w521, 2026-12-20): tools/ops/release_targets.py says whether an
+        # NVIDIA target ships PTX or the pinned ptxas's cubins (cubin_contract.pinned reads it), which decides a
+        # library's bytes. That file is in no key (a new target's row must rebuild nothing that exists), so the one
+        # fact of it that moves THIS target's bytes is keyed here, by its value
+        common.update(b"code\0" + release_targets.device_code(target).encode())
         common.update(b"flags\0" + " ".join(flags).encode())
         for env_name in KEY_ENV:
             common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())
