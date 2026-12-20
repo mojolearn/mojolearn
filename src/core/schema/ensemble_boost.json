@@ -192,7 +192,7 @@
       "kind": 8,
       "role": "classifier",
       "doc": "An AdaBoost classifier (SAMME).",
-      "signature": ["estimator", "*", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device"],
+      "signature": ["estimator", "*", "n_estimators", "learning_rate", "random_state", "numeric_mode", "device"],
       "added_at_import": ["device"],
       "words": 6,
       "params": [
@@ -216,7 +216,6 @@
         },
         {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
         {"name": "learning_rate", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Shrinks each member's weight; must be > 0."},
-        {"name": "algorithm", "type": "ignored", "default": "SAMME", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Only SAMME is supported; 'SAMME.R' raises NotImplementedError."},
         {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds. None means seed 0, so repeated fits are the same."},
         {
           "name": "numeric_mode",

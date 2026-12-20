@@ -22,7 +22,7 @@ THE CONTRACT (core/meta_admit_named.mojo, the wiring lane adds the two dispatch 
 
 ONE BODY FOR THE CHECKS. The checks the Python admission runs before it reads the base call core bodies that both
 paths share (xtrees/trees_boost_run.mojo `boost_bagging_validate`, `boost_check_n_estimators`,
-`boost_check_learning_rate`, `boost_count_fraction_ok`, xtrees/trees_forest_run.mojo `trees_refuse`); the readings
+`boost_check_learning_rate`, `boost_count_fraction_ok`); the readings
 that live only in Python UNPACK today (`meta_seed`, `meta_count_reading`, `native_unit_jobs`' refusals,
 `meta_require_tree`, `boost_member_device`, Python's int() / float() of a parameter) are written here once, over typed
 values, in the same words: THE PYTHON PASS (spec 7.4) switches the door to `boost_seed`, `boost_count_reading`,
@@ -122,7 +122,6 @@ from xtrees.trees_boost_run import (
     boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate, boost_count_fraction_ok,
     boost_ada_session_choice, _sub_seed,
 )
-from xtrees.trees_forest_run import trees_refuse
 from xtrees.trees_ada_plan import ADA_MEMBER_SEED_WORD  # lane untangle3: the leaf, not the RUN
 from xtrees.glue_calls import xt_fast_switches
 
@@ -870,12 +869,8 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     var seed = 0
     var refusal = String("")
     try:
-        if classifier:
-            var algorithm = _final(e, keys, values, "algorithm")
-            if not _is_text(algorithm, "SAMME") and not _is_text(algorithm, "deprecated"):
-                trees_refuse("algorithm=" + schema_repr(algorithm), "SAMME.R was removed from the reference "
-                             + "(sklearn 1.6); SAMME is the algorithm.")
-        else:
+        # (lane w520-s4: AdaBoostClassifier's `algorithm` is gone, as from scikit-learn 1.8: SAMME is the algorithm)
+        if not classifier:
             var loss = _final(e, keys, values, "loss")
             loss_code = _loss_code(loss)
             if loss_code < 0:
