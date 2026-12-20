@@ -6,7 +6,6 @@
   "estimators": [
     {
       "name": "LanguageModelConfig",
-      "modules": ["language_model"],
       "kind": 2,
       "role": "spec",
       "python_value_object": true,
@@ -104,7 +103,6 @@
     },
     {
       "name": "LanguageModelTrainer",
-      "modules": ["language_model"],
       "kind": 0,
       "role": "transformer",
       "doc": "FP32 decoder language model trainer (AdamW, mean cross-entropy).",

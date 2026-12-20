@@ -3329,15 +3329,15 @@ _lane("causal-propensity-model", "causal", "LogisticRegressionPropensityModel", 
       params=dict(C=1.0, penalty="l2", tol=1e-4, max_iter=1000, fit_intercept=True, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r.predict(X["Xq"])).reshape(-1)},
       peer="causalml ElasticNetPropensityModel / sklearn LogisticRegression")
-_lane("causal-compute-propensity", "causal", ("causal.compute_propensity_score", "compute_propensity_score"),
+_lane("causal-compute-propensity", "causal", "causal.compute_propensity_score",
       gen_causal, lambda fn, X, P, p: fn(X["X"], X["T"], **p), _finite,
       "compute_propensity_score(200,000 x 20)", "finite fraction of the scores", "_mojolearn",
       params=dict(calibrate_p=False, **_GPU), peer="causalml compute_propensity_score")
-_lane("causal-trim-propensity", "causal", ("causal.trim_propensity", "trim_propensity"), gen_causal,
+_lane("causal-trim-propensity", "causal", "causal.trim_propensity", gen_causal,
       lambda fn, X, P, p: fn(X["e"], **p), _finite, "trim_propensity(200,000 propensities, crump)",
       "finite fraction of the outputs", "_mojolearn", params=dict(method="crump", bounds=(0.1, 0.9), **_GPU),
       peer="causallib / Crump et al. trimming")
-_lane("causal-overlap-diagnostics", "causal", ("causal.overlap_diagnostics", "overlap_diagnostics"), gen_causal,
+_lane("causal-overlap-diagnostics", "causal", "causal.overlap_diagnostics", gen_causal,
       lambda fn, X, P, p: fn(X["X"], X["T"], X["e"], **p), _finite,
       "overlap_diagnostics(200,000 x 20)", "finite fraction of the diagnostics", "_mojolearn", params=dict(_GPU),
       peer="causallib overlap diagnostics")

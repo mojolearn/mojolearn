@@ -559,7 +559,7 @@ def julia_offered(plans):
         jname = identifier(e["name"], "estimator")
         named = e["constructs"]
         if named:
-            # lane wire-gen (C56): a named constructor ("BpeTokenizer.from_ranks_file") is no type of its own: the
+            # lane wire-gen (C56): a named constructor ("BpeTokenizer.from_files") is no type of its own: the
             # generic `from_ranks_file(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
             # rule (named_core: the core's)
             ctor = identifier(named[1], "method")
@@ -1206,7 +1206,7 @@ def constructor(e, rows=None, kw_docs=None):
 
 def named_constructor(e):
     """lane wire-gen (C56): `<method>(::Type{Estimator{:<Class>}}; params...)`: the state made by the ENTRY's name
-    ("BpeTokenizer.from_ranks_file") from these values, a model of <Class> (src/runtime.jl `_construct`'s `entry`)."""
+    ("BpeTokenizer.from_files") from these values, a model of <Class> (src/runtime.jl `_construct`'s `entry`)."""
     cls, ctor = e["named_ctor"]
     T = "Estimator{:%s}" % cls
     kws = unset_kws(e["params"])
