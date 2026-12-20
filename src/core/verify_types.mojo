@@ -97,26 +97,17 @@ struct VerifyRef(Copyable, Movable):
     """One ESTIMATOR / ESTIMATOR_LIST value of a lane's construction (lane VERIFY-COVER): parameter `param` names the
     states made earlier by the lane (`makes`: their indexes in `VerifyLane.makes`, in order), one handle (`is_list`
     False) or a list of them (`names` the (name, estimator) pairs' names; empty: an unnamed list). Resolved into the
-    value the C library decodes from MOJOLEARN_VALUE_ESTIMATOR / _LIST (core/verify_run.mojo `_ref_value`).
-    lane w509 (2026-12-20): `columns` non-empty gives each listed make its column indices, entry by entry as
-    [count, index, ...]: the value is then ONE TREE of (name, transformer, columns) entries ((transformer, columns)
-    when `names` is empty), as a caller's language hands ColumnTransformer's / make_column_transformer's `transformers`
-    over (core/meta_make_names.mojo `meta_columns_value` reads it); empty for every other reference."""
+    value the C library decodes from MOJOLEARN_VALUE_ESTIMATOR / _LIST (core/core_verify.mojo `_ref_value`)."""
     var param: String
     var is_list: Bool
     var makes: List[Int]
     var names: List[String]
-    var columns: List[Int]
 
-    # (audit w509a) one constructor: its one caller is core/verify_decode.mojo `verify_ref_decode`, which reads every
-    # cell, the columns one included (the four-argument form lane w509 kept had no caller)
-    def __init__(out self, var param: String, is_list: Bool, var makes: List[Int], var names: List[String],
-                 var columns: List[Int]):
+    def __init__(out self, var param: String, is_list: Bool, var makes: List[Int], var names: List[String]):
         self.param = param^
         self.is_list = is_list
         self.makes = makes^
         self.names = names^
-        self.columns = columns^
 
 
 struct VerifyMake(Copyable, Movable):

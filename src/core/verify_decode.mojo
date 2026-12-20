@@ -93,11 +93,9 @@ def _dict_value(var keys: List[String], var numbers: List[Float64], var texts: L
     return d^
 
 
-def verify_tree_value(var exact: List[Int64], var numbers: List[Float64], var texts: List[String]) -> SchemaValue:
+def _tree_value(var exact: List[Int64], var numbers: List[Float64], var texts: List[String]) -> SchemaValue:
     """A TREE value as the C library decodes MOJOLEARN_VALUE_TREE (core/member_param_tree.mojo): its n nodes
-    pre-order, `exact` 2n words (kind | children << 8, then an INT's value), `numbers` and `texts` n each. The one
-    builder of a verify TREE: a lane's TREE value (the statements' `_tree_value`) and a reference with columns
-    (core/verify_run.mojo `_columns_tree`, audit w509a: it had its own copy)."""
+    pre-order, `exact` 2n words (kind | children << 8, then an INT's value), `numbers` and `texts` n each."""
     var t = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var n = len(numbers)
     t.kind = 16
@@ -144,7 +142,7 @@ def verify_value_decode(mut r: PackedReader, owner: String) raises -> SchemaValu
         var exact = _exact(r)
         var numbers = r.next_floats()
         var texts = r.next_texts()
-        return verify_tree_value(exact^, numbers^, texts^)
+        return _tree_value(exact^, numbers^, texts^)
     if form == VERIFY_VALUE_BYTES:
         return schema_bytes_value_hex(r.next_texts())
     if form == VERIFY_VALUE_ZEROS:
@@ -183,23 +181,9 @@ def verify_array_decode(mut r: PackedReader, owner: String) raises -> VerifyArra
 
 
 def verify_ref_decode(mut r: PackedReader, owner: String) raises -> VerifyRef:
-    """One VerifyRef: its param, whether it is a list, the makes it names, their names and (lane w509) the columns
-    words of its entries (empty for every reference but ColumnTransformer's entries: tools/ops/gen_verify_table.py
-    `LanePacking.ref` always writes the cell)."""
+    """One VerifyRef: its param, whether it is a list, the makes it names and their names."""
     var param = r.next_text()
     var is_list = r.next_flag()
     var makes = r.next_ints()
     var names = r.next_texts()
-    # (audit w509a) the columns cell read by hand: PackedReader.next_ints sizes its list for at least one element, and
-    # every reference but a columns one holds the empty list, so it is read here with no allocation for it (the
-    # reference's decode allocates what it did before the cell). The count is bounded as `next_ints` bounds it
-    var count = r.next_int()
-    if count < 0 or count > r.size - r.at:
-        raise Error("RuntimeError: " + _WORDS + owner + ": a reference's columns count " + String(count)
-            + " runs past the end of its row at byte " + String(r.at) + " of " + String(r.size))
-    var columns = List[Int]()
-    if count > 0:
-        columns = List[Int](capacity=count)
-        for _ in range(count):  # small-loop(one reference's columns words: a few)
-            columns.append(r.next_int())
-    return VerifyRef(param^, is_list, makes^, names^, columns^)
+    return VerifyRef(param^, is_list, makes^, names^)

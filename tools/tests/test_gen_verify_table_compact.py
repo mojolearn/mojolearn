@@ -390,9 +390,7 @@ def _typed(node):
             hexed = args[3].args[0].args[0].value  # verify_hex_bytes(String("<hex>"))
             return ("array", _plain(args[0]), _plain(args[1]), _plain(args[2]), bytes.fromhex(hexed))
         if name == "VerifyRef":
-            # lane w509: a fifth argument holds the columns words; the packed row always carries them (none: [])
-            columns = _plain(args[4]) if len(args) > 4 else []
-            return ("ref", _plain(args[0]), _plain(args[1]), _plain(args[2]), _plain(args[3]), columns)
+            return ("ref", _plain(args[0]), _plain(args[1]), _plain(args[2]), _plain(args[3]))
     return _plain(node)
 
 
@@ -678,24 +676,3 @@ def test_set_params_arm_reads_the_pair_line():
     assert '    _kf(lane.set_keys, lane.set_values, String("alpha"), 2.0)' in lines
     arms = table.lane_arms({"kind": 0, "src": v, "lines": lines, "gpu_only": False})
     assert "set_params" in arms
-
-
-def test_the_hand_read_forms_are_in_the_lane_layout_stamp():
-    # (audit w509a, 2026-12-20) lane w509 added VerifyRef's columns cell and the stamp stayed the same, so an old table
-    # would have been misread by the new decoder: every custom record has a form word in the stamp, VerifyRef's raised
-    packing = table.LanePacking()
-    assert packing.layout.forms == table.LANE_CUSTOM_FORMS
-    assert set(table.LANE_CUSTOM_FORMS) == set(table.LANE_CUSTOM) and table.LANE_CUSTOM_FORMS["VerifyRef"] >= 2
-    pr = packing.pr
-    older = pr.Layout(pr.parse_structs(table.VERIFY_TYPES.read_text()), table.LANE_CTORS, custom=table.LANE_CUSTOM,
-                      specials=table.LANE_SPECIALS, forms=dict(table.LANE_CUSTOM_FORMS, VerifyRef=1))
-    assert older.stamp() != packing.stamp
-    # a reference without columns is packed with the empty columns cell and read back with it
-    holder = type("Packer", (), {"pool": pr.Pool()})()
-    cells, record = packing.ref(holder, ['String("steps")', "True", "_ints([0, 1])", "List[String]()"])
-    assert record == ("ref", "steps", True, [0, 1], [], [])
-    assert cells.endswith(pr.cells_ints([]))
-    cells, record = packing.ref(holder, ['String("transformers")', "True", "_ints([0, 1])", "List[String]()",
-                                         "_ints([1, 0, 2, 1, 2])"])
-    assert record == ("ref", "transformers", True, [0, 1], [], [1, 0, 2, 1, 2])
-    assert cells.endswith(pr.cells_ints([1, 0, 2, 1, 2]))

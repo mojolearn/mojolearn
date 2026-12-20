@@ -5298,11 +5298,6 @@ def _verify_refs_construct(refs, names):
     """A verify form's refs ([{param, list, makes, names}]) as construct values naming the makes' states."""
     out = []
     for r in refs or []:
-        if r.get("columns"):
-            # lane w509: ColumnTransformer's (name, transformer, columns) entries travel as ONE TREE whose nodes name the
-            # made states (core/verify_run.mojo `_ref_value`); the member case form has no word for a state in a tree
-            raise _NoCase("case word", "a verify ref's %s entries carry their columns in a TREE of made states, which "
-                                       "the member case form has no word for" % r.get("param"))
         states = [names[k] for k in r.get("makes") or [] if _is_int(k) and k < len(names)]
         if not states or len(states) != len(r.get("makes") or []):
             raise _NoCase("other", "a verify ref names a make not made")

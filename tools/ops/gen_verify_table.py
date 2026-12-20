@@ -409,23 +409,8 @@ def ref_lines(owner, r):
     makes = "_ints([%s])" % ", ".join(str(int(k)) for k in r["makes"])
     names = "_texts([%s])" % ", ".join("String(%s)" % mojo_string(n) for n in r["names"]) if r["names"] else \
         "List[String]()"
-    columns = ""
-    if r.get("columns"):
-        # lane w509: each make's column indices, entry by entry as [count, index, ...] (core VerifyRef.columns): the
-        # value is handed over as ONE TREE of (name, transformer, columns) entries (core/verify_run.mojo `_ref_value`)
-        columns = ", _ints([%s])" % ", ".join(str(int(x)) for x in ref_columns_words(r["columns"]))
-    return ["    %s.refs.append(VerifyRef(String(%s), %s, %s, %s%s))" % (
-        owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names, columns)]
-
-
-def ref_columns_words(columns):
-    """lane w509: a REF's per-make column lists as the flat words core VerifyRef.columns holds: for each entry its
-    count, then its indices."""
-    words = []
-    for entry in columns:
-        words.append(len(entry))
-        words.extend(int(j) for j in entry)
-    return words
+    return ["    %s.refs.append(VerifyRef(String(%s), %s, %s, %s))" % (
+        owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names)]
 
 
 def verify_lane_lines(v, name):
@@ -2558,12 +2543,6 @@ LANE_DECODER = SRC / "core" / "verify_lane_decode.mojo"
 #: the packed records and their constructors' arguments (s text, i int, b flag): core/verify_types.mojo's
 LANE_CTORS = {"VerifyLane": "sisbii", "VerifyCall": "s", "VerifyMake": "s", "VerifyGrid": "is"}
 LANE_CUSTOM = ("SchemaValue", "VerifyArray", "VerifyRef")
-#: the custom records' hand-written cell forms, one version word each (`LanePacking.value` / `.array` / `.ref`, read by
-#: core/verify_decode.mojo): RAISE A RECORD'S WORD WITH ANY CHANGE OF ITS CELLS. They enter the layout's stamp with each
-#: record's declared fields (tools/ops/packed_rows.py `Layout(forms=...)`), so a table of another form is refused by
-#: the decoder (VERIFY_LANE_LAYOUT) and by every unit's VERIFY_<UNIT>_LANE_LAYOUT, never misread. VerifyRef 2: lane
-#: w509's columns cell (audit w509a, 2026-12-20: the cell had left the stamp as it was)
-LANE_CUSTOM_FORMS = {"SchemaValue": 1, "VerifyArray": 1, "VerifyRef": 2}
 #: VerifyLane.fit_weights is a List[Float32], which the layout's scalar types do not hold: one special op an element
 LANE_SPECIALS = {"VerifyLane": ["@fit_weight"]}
 LANE_SPECIAL_LINES = {("VerifyLane", "@fit_weight"): ["v.fit_weights.append(Float32(r.next_float()))"]}
@@ -2595,7 +2574,7 @@ class LanePacking:
     def __init__(self):
         self.pr, self.ps = packed_tools()
         self.layout = self.pr.Layout(self.pr.parse_structs(VERIFY_TYPES.read_text()), LANE_CTORS, custom=LANE_CUSTOM,
-                                     specials=LANE_SPECIALS, forms=LANE_CUSTOM_FORMS)
+                                     specials=LANE_SPECIALS)
         self.stamp = self.layout.stamp()
         self.ex = self.ps.Expressions(lists=LIST_HELPERS)
         self.pool_room = self.pr.LITERAL_LIMIT - POOL_HEADROOM
@@ -2689,16 +2668,13 @@ class LanePacking:
                 ("array", key, dtype, shape, raw))
 
     def ref(self, packer, args):
-        """`VerifyRef(String(param), True | False, makes, names[, columns])` (`ref_lines`, `ref_to_lines`) as cells:
-        lane w509, the columns words always written (none: an empty list), as core/verify_decode.mojo
-        `verify_ref_decode` reads them."""
+        """`VerifyRef(String(param), True | False, makes, names)` (`ref_lines`, `ref_to_lines`) as cells."""
         pr, ex, pool = self.pr, self.ex, packer.pool
-        if len(args) not in (4, 5):
+        if len(args) != 4:
             raise pr.PackedError("a VerifyRef of no packed form: VerifyRef(%s)" % ", ".join(args)[:160])
         param, is_list, makes, names = ex.text(args[0]), ex.flag(args[1]), ex.integers(args[2]), ex.texts(args[3])
-        columns = ex.integers(args[4]) if len(args) == 5 else []
-        return (pool.text(param) + pr.cell_flag(is_list) + pr.cells_ints(makes) + pr.cells_texts(names, pool)
-                + pr.cells_ints(columns), ("ref", param, is_list, makes, names, columns))
+        return (pool.text(param) + pr.cell_flag(is_list) + pr.cells_ints(makes) + pr.cells_texts(names, pool),
+                ("ref", param, is_list, makes, names))
 
     def _fit_weight(self, packer, args):
         """One element of VerifyLane.fit_weights (`LANE_SPECIALS`): `_fit_weight(lane, <float>)`."""
@@ -2821,8 +2797,7 @@ class LanePacking:
         param = r.next_text()
         is_list = r.next_flag()
         makes = r.next_ints()
-        names = r.next_texts()
-        return ("ref", param, is_list, makes, names, r.next_ints())  # lane w509: then the columns words
+        return ("ref", param, is_list, makes, r.next_texts())
 
     def unpacked(self, row, pool_text):
         """The record tree of a packed row (packed_rows.Layout.unpack: (struct, constructor values, [(field, value)]),
@@ -2855,8 +2830,7 @@ class LanePacking:
             "(field number, value) pairs to its end mark; a field's number is its position among its struct's packed",
             "fields in core/verify_types.mojo, so a new field there changes this file and every row together (the stamp",
             "below is the layout's hash: a row of another layout is refused in words, never misread). The values, arrays",
-            "and references of a lane are read by hand (core/verify_decode.mojo); their forms' version words and fields",
-            "are in the stamp too (tools/ops/gen_verify_table.py LANE_CUSTOM_FORMS).",
+            "and references of a lane are read by hand (core/verify_decode.mojo).",
             "",
             "Compiled into the front only (core/core_verify.mojo `_built`), where every lane runs. Once per lane per",
             "verify run; nothing here is on a product call path. Serial by nature: one row is one stream. No state.",
