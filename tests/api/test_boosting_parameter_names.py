@@ -144,3 +144,20 @@ def test_scikit_learn_classes_take_scikit_learn_names(cls):
         assert gone not in params
     with pytest.raises(TypeError, match="iterations"):
         cls(iterations=50)
+
+
+@pytest.mark.parametrize("cls", (mojolearn.HistGradientBoostingClassifier, mojolearn.HistGradientBoostingRegressor))
+def test_hist_gradient_boosting_takes_scikit_learn_names(cls):
+    # lane w520-s4a: scikit-learn 1.9.1's HistGradientBoosting parameters and defaults
+    # (sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py), on the GBDT kernels' best-first growth
+    params = cls().get_params()
+    for name, value in (("learning_rate", 0.1), ("max_iter", 100), ("max_leaf_nodes", 31), ("max_depth", None),
+                        ("min_samples_leaf", 20), ("l2_regularization", 0.0), ("max_features", 1.0), ("max_bins", 255),
+                        ("categorical_features", "from_dtype"), ("monotonic_cst", None), ("interaction_cst", None),
+                        ("warm_start", False), ("early_stopping", "auto"), ("scoring", "loss"),
+                        ("validation_fraction", 0.1), ("n_iter_no_change", 10), ("tol", 1e-7), ("verbose", 0),
+                        ("random_state", None)):
+        assert params[name] == value, name
+    assert params["loss"] == ("log_loss" if cls is mojolearn.HistGradientBoostingClassifier else "squared_error")
+    for gone in ("n_estimators", "l2_leaf_reg", "border_count", "grow_policy"):
+        assert gone not in params
