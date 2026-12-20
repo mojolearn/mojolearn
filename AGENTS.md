@@ -193,8 +193,12 @@ Andrew's words: "expose what we have that is useful even if not machine learning
 them... and tests and fault injections and we store evidence". The principle he passed on and took: "Every
 independently useful scientific or numerical operation implemented by Mojolearn should be considered for a public
 API, including intermediate computations and diagnostics. Public operations should share their implementation with
-the algorithms that use them."
+the algorithms that use them." And: "expose everything we have intermediate that can maybe be useful even if not ml
+especially if results would change between cpu and gpu vendors if not for our work."
 
+- First in line are the operations whose answers differ between a CPU and the GPU vendors in other libraries (sums
+  and products in a different order, fused multiply-adds, transcendental functions, reductions): there the same
+  bits on every vendor is what a researcher cannot get elsewhere.
 - A numerical operation the library already implements for its own algorithms (a pairwise distance, a triangular
   solve, a special function, a graph Laplacian, a linkage) gets a public function where the reference's users look
   for it (`linalg`, `stats`, `special`, `spatial`, `signal`, `fft`, `optimize`, `sparse`, as SciPy names them), with
