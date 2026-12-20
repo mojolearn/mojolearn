@@ -1,6 +1,6 @@
 {
   "module": "preprocessing",
-  "source": "lane w520-s5 (2026-12-20; docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md A.2 'Preprocessing function forms', the lane brief): scikit-learn 1.9.1's function forms of the preprocessing transformers (sklearn/preprocessing/_data.py scale :146, minmax_scale :631, maxabs_scale :1458, robust_scale :1831, normalize :1978, binarize :2236, quantile_transform :3120, power_transform :3666). ONE BODY: each is its class made by name with the function's settings and fitted with fit_transform on X (x_prep/prep_fn_entry.mojo `_form`, operations 8 to 15 of mojolearn.preprocessing.functions.v1), so scale(X) and StandardScaler().fit_transform(X) run the same member and give the same words. NECESSARY DUPLICATE (AGENTS.md 'No duplicates'): scikit-learn has both the class and the function under these names. Not added: label_binarize (scikit-learn's keeps the caller's class order, LabelBinarizer's body sorts the classes: a different operation, no body here) and add_dummy_feature (no class of ours has its body).",
+  "source": "lane w520-s5 (2026-12-20; docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md A.2 'Preprocessing function forms', the lane brief): scikit-learn 1.9.1's function forms of the preprocessing transformers (sklearn/preprocessing/_data.py scale :146, minmax_scale :631, maxabs_scale :1458, robust_scale :1831, normalize :1978, binarize :2236, quantile_transform :3120, power_transform :3666). ONE BODY: each is its class made by name with the function's settings and fitted with fit_transform on X (x_prep/prep_fn_entry.mojo `_form`, operations 8 to 15 of mojolearn.preprocessing.functions.v1), so scale(X) and StandardScaler().fit_transform(X) run the same member and give the same words. NECESSARY DUPLICATE (AGENTS.md 'No duplicates'): scikit-learn has both the class and the function under these names. Lane w520-s5a added label_binarize (LabelBinarizer's body over codes in the caller's class order, operation 16) and add_dummy_feature (two copy stages, operation 17).",
   "note": "float32 throughout (the preprocessing family's dtype); scikit-learn answers float64. axis is accepted at scikit-learn's default only: the bodies work along columns (normalize along rows); another axis is refused naming the transpose. copy is accepted and has no effect: a new array is always returned.",
   "functions": [
     {
@@ -185,6 +185,51 @@
         {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
       ],
       "conformance": {"refusal": {"param": "output_distribution", "kind": "str", "value": "cauchy", "text": "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got 'cauchy' instead."}}
+    },
+    {
+      "name": "label_binarize",
+      "doc": "Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).",
+      "note": "lane w520-s5a: LabelBinarizer's one body (x_prep/prims.mojo label_binarize_unit) over codes that index the classes in the CALLER's order, the one difference from LabelBinarizer (which sorts classes_): x_prep/prep_fn_entry.mojo `_label_binarize`, operation 16. Necessary beside LabelBinarizer: scikit-learn has both names, and they answer differently for an unsorted class list.",
+      "signature": ["y", "*", "classes", "neg_label", "pos_label", "sparse_output", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 16, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "k": {"int": 1}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "y", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "doc": "The labels to binarize, one per sample (numbers)."},
+        {"name": "classes", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k]", "pack": {"address": 1}, "doc": "The classes, one column each in this order (not sorted)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "neg_label", "type": "number", "default": 0, "pack": {"int": 5}, "truncate": true, "kind_texts": ["", "ValueError: The 'neg_label' parameter of label_binarize must be an instance of 'int'. Got {repr} instead.", "", "ValueError: The 'neg_label' parameter of label_binarize must be an instance of 'int'. Got {repr} instead.", "ValueError: The 'neg_label' parameter of label_binarize must be an instance of 'int'. Got {repr} instead."], "stage": "construct", "value": "int", "doc": "The value of the other entries; must be below pos_label."},
+        {"name": "pos_label", "type": "number", "default": 1, "pack": {"int": 6}, "truncate": true, "kind_texts": ["", "ValueError: The 'pos_label' parameter of label_binarize must be an instance of 'int'. Got {repr} instead.", "", "ValueError: The 'pos_label' parameter of label_binarize must be an instance of 'int'. Got {repr} instead.", "ValueError: The 'pos_label' parameter of label_binarize must be an instance of 'int'. Got {repr} instead."], "stage": "construct", "value": "int", "doc": "The value where a row's label is the column's class."},
+        {"name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn: label_binarize returns a dense array only (sparse_output=False); make a sparse matrix of the result if you need one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the result is a dense int32 array."}
+      ],
+      "outputs": [
+        {"name": "Y", "kind": "data", "dtype": "I32", "entry": true, "shape": "[...]", "doc": "The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes)."}
+      ],
+      "conformance": {"refusal": {"param": "sparse_output", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn: label_binarize returns a dense array only (sparse_output=False); make a sparse matrix of the result if you need one"}}
+    },
+    {
+      "name": "add_dummy_feature",
+      "doc": "Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).",
+      "note": "lane w520-s5a: two copy stages of one x_prep program (x_prep/prep_fn_entry.mojo `_add_dummy_feature`, operation 17): the constant column (fill_unit) and the row concat (hcat_unit); no arithmetic, the same words on every column. No class of scikit-learn's has this body: no duplicate.",
+      "signature": ["X", "value", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 17, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input contains NaN or infinity.", "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "value", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: The 'value' parameter of add_dummy_feature must be an instance of 'float' or an instance of 'int'. Got {repr} instead.", "ValueError: The 'value' parameter of add_dummy_feature must be an instance of 'float' or an instance of 'int'. Got {repr} instead."], "stage": "construct", "value": "float", "doc": "The value of the added first column."}
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "X with the added first column, (n_samples, n_features + 1)."}
+      ],
+      "conformance": {"refusal": {"param": "value", "kind": "str", "value": "one", "text": "ValueError: The 'value' parameter of add_dummy_feature must be an instance of 'float' or an instance of 'int'. Got 'one' instead."}}
     }
   ]
 }

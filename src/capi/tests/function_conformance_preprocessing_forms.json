@@ -36,6 +36,18 @@
      "values": [{"key": "n_quantiles", "kind": "int", "integer": 5}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 5.0, 1.0, 4.0, 2.0, 3.0, 3.0, 2.0, 4.0, 1.0, 10.0, 0.0]}],
      "expect": [{"name": "X_tr", "values": [0.0, 1.0, 0.2, 0.8, 0.4, 0.6, 0.6, 0.4, 0.76, 0.2, 1.0, 0.0], "tolerance": 1e-5}],
+     "refusal": null},
+    {"function": "preprocessing.label_binarize", "fixture": "the definition (scikit-learn's label_binarize, its 'preserve the label ordering' example extended): classes [6, 1, 4, 2] in the caller's order give four columns in that order; y = 1, 6, 4, 2 set the second, first, third and fourth column, and 9, in no class, is a row of neg_label 0",
+     "values": [], "arrays": [{"key": "y", "dtype": "F32", "rows": 5, "cols": 0, "data": [1.0, 6.0, 4.0, 2.0, 9.0]}, {"key": "classes", "dtype": "F32", "rows": 4, "cols": 0, "data": [6.0, 1.0, 4.0, 2.0]}],
+     "expect": [{"name": "Y", "values": [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], "tolerance": 0}],
+     "refusal": null},
+    {"function": "preprocessing.label_binarize", "fixture": "the definition (scikit-learn's binary case, Y[:, -1]): two classes given as [1, 0] give ONE column, the last class given (0): pos_label 1 where y is 0",
+     "values": [], "arrays": [{"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "classes", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.0]}],
+     "expect": [{"name": "Y", "values": [0, 1, 1, 0], "tolerance": 0}],
+     "refusal": null},
+    {"function": "preprocessing.add_dummy_feature", "fixture": "scikit-learn's add_dummy_feature docstring example: [[0, 1], [1, 0]] gives [[1, 0, 1], [1, 1, 0]]",
+     "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0]}],
+     "expect": [{"name": "X", "values": [1.0, 0.0, 1.0, 1.0, 1.0, 0.0], "tolerance": 0}],
      "refusal": null}
   ]
 }

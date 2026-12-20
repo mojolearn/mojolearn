@@ -29,6 +29,9 @@ to this entry and deletes their sequences.
       power_transform, quantile_transform: their class (StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler,
       Normalizer, Binarizer, PowerTransformer, QuantileTransformer) made by name and fitted with fit_transform into the
       caller's dst (`_form`): one body, the class's; bits are the class's fit_transform bits
+  PREP_FN_LABEL_BINARIZE (16), PREP_FN_ADD_DUMMY_FEATURE (17) (lane w520-s5a, 2026-12-20)
+      label_binarize: LabelBinarizer's label_binarize_unit over codes in the caller's class order (`_label_binarize`);
+      add_dummy_feature: a constant column and the row concat (`_add_dummy_feature`); each mints its RESULT
 
 The Select member and the x_prep transport are this library's (core/member_route_rows_fam2f.mojo `fam2f_route`: the
 route the Python door's `prep_function_route` derives for the same column), so the same programs run on the same
@@ -134,6 +137,10 @@ from x_prep.prep_markers_run import (
     MARKER_T_TEST_OV,
 )
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+# lane w520-s5a: label_binarize's and add_dummy_feature's programs (the encoders' category words and the stage writer)
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.common import canon, key, canonical_nan
+from checks.numerics import ftz
 from core.fn_entry_kit import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
 from core.fn_entry_kit import fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
 from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
@@ -158,12 +165,16 @@ comptime PREP_FN_NORMALIZE = 12
 comptime PREP_FN_BINARIZE = 13
 comptime PREP_FN_POWER_TRANSFORM = 14
 comptime PREP_FN_QUANTILE_TRANSFORM = 15
-comptime PREP_FN_OPERATION_COUNT = 16
+# lane w520-s5a: scikit-learn's label_binarize (LabelBinarizer's body, label_binarize_unit, over codes in the CALLER's
+# class order: the one difference) and add_dummy_feature (two copy stages: a constant column, then the row concat)
+comptime PREP_FN_LABEL_BINARIZE = 16
+comptime PREP_FN_ADD_DUMMY_FEATURE = 17
+comptime PREP_FN_OPERATION_COUNT = 18
 comptime PREP_FN_ADDRESSES = 8
 comptime PREP_FN_INTS = 20
 comptime PREP_FN_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime PREP_FN_OPERATIONS = "0 f_classif -;1 chi2 -;2 f_regression -;3 r_regression -;4 mutual_info_classif discrete_features;5 mutual_info_regression discrete_features;6 rankdata -;7 rank_genes_groups reference;8 scale -;9 minmax_scale -;10 maxabs_scale -;11 robust_scale -;12 normalize -;13 binarize threshold;14 power_transform -;15 quantile_transform -"
+comptime PREP_FN_OPERATIONS = "0 f_classif -;1 chi2 -;2 f_regression -;3 r_regression -;4 mutual_info_classif discrete_features;5 mutual_info_regression discrete_features;6 rankdata -;7 rank_genes_groups reference;8 scale -;9 minmax_scale -;10 maxabs_scale -;11 robust_scale -;12 normalize -;13 binarize threshold;14 power_transform -;15 quantile_transform -;16 label_binarize -;17 add_dummy_feature value"
 #: None of an int word (rankdata's axis)
 comptime PREP_FN_NONE = -9223372036854775808
 #: rankdata's method words (the schema's spellings; the door's SP_RD_* words)
@@ -1244,6 +1255,121 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
             pass
 
 
+# ---------------------------------------------------------------- 16 label_binarize, 17 add_dummy_feature (lane w520-s5a)
+#: x_prep op ids (x_prep/units.mojo): the categories' lookup, the code remap, LabelBinarizer's binarize, the NaN fill,
+#: the row concat
+comptime _OP_LOOKUP = 7
+comptime _OP_FILL = 24
+comptime _OP_LABEL_BINARIZE = 51
+comptime _OP_REMAP_CODES = 89
+comptime _OP_HCAT = 140
+
+
+def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
+    """scikit-learn's label_binarize(y, *, classes, neg_label=0, pos_label=1, sparse_output=False) on LabelBinarizer's
+    one body (x_prep/prims.mojo `label_binarize_unit`, the op LabelBinarizer's transform runs) with ONE difference, a
+    parameter of that body: the codes index the classes in the CALLER's order (LabelBinarizer's are its sorted
+    classes_). Three stages of one program: each y found among the classes sorted by the encoders' total order
+    (`lookup_unit`, the encoders' category lookup), its sorted index mapped to the caller's position (`remap_codes_unit`;
+    a label in no class stays -1, a row of neg_label), then pos_label where the code is the column, else neg_label: one
+    column (the last class given) for at most two classes, else one per class in the caller's order. Int32 out.
+
+    The request: addresses 0 y (float32 n), 1 classes (float32 k); ints 0 n, 1 k, 5 neg_label, 6 pos_label.
+    CARE: once per call: a sort of the k classes on the host (class metadata, never the rows) and one program; every
+    row and element is a stage's unit."""
+    var n = q[0]
+    var k = q[1]
+    var neg = q[5]
+    var pos = q[6]
+    if n <= 0:
+        raise Error("ValueError: y has 0 samples: array([], dtype=float32)")
+    if neg >= pos:
+        raise Error("ValueError: neg_label=" + String(neg) + " must be strictly less than pos_label=" + String(pos) + ".")
+    if k <= 0:
+        raise Error("ValueError: label_binarize: classes holds no class")
+    # the classes in the encoders' order (canonical words: -0.0 as +0.0, one NaN; `key`), each with its position in
+    # the caller's list: an insertion sort over the k classes (class metadata, once per call)
+    var src = _F32P(unsafe_from_address=a[1])
+    var words = List[Float32](capacity=k)
+    var place = List[Int](capacity=k)
+    for c in range(k):  # driver-loop: over the classes given (their canonical words, once per call)
+        var w = canon(ftz(src[c]))
+        var at = len(words)
+        words.append(w)
+        place.append(c)
+        while at > 0 and key(words[at - 1]) > key(w):  # small-loop(one class's place among those sorted before it)
+            words[at] = words[at - 1]
+            place[at] = place[at - 1]
+            at -= 1
+        words[at] = w
+        place[at] = c
+    var table = List[Float64](capacity=k)
+    var order = List[Float64](capacity=k)
+    for s in range(k):  # driver-loop: over the sorted classes (their words and caller positions)
+        table.append(Float64(words[s]))
+        order.append(Float64(place[s]))
+    var binary = k <= 2
+    var width = 1 if binary else k
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var yo = enc_input(prog, n, 0)
+    var u = prog.put_floats(table)
+    var count: List[Float64] = [Float64(k)]
+    var cnt = prog.put_floats(count)
+    var remap = prog.put_floats(order)
+    var nmap = prog.put_floats(count)
+    var sorted_codes = prog.work(n)
+    var codes = prog.work(n)
+    var out = prog.alloc(n * width)
+    prep_program_stage(prog.program, _OP_LOOKUP, n, yo, n, 1, u, k, cnt, sorted_codes)
+    prep_program_stage(prog.program, _OP_REMAP_CODES, n, sorted_codes, n, 1, remap, k, nmap, -1, codes)
+    # BINARY (at most two classes): one column, pos where the code is 1 (the second class given; with one class no
+    # code is 1, scikit-learn's column of neg_label)
+    prep_program_stage(prog.program, _OP_LABEL_BINARIZE, n * width, codes, n, k, 1 if binary else 0, neg, pos, width,
+                       out)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var data = List[UInt8](unsafe_uninit_length=max(n * width * 4, 8))  # every word is copied below
+    _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * width)  # int32 words, copied as their bytes
+    _ = ran^  # read above
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("Y"), MEMBER_I32, 2, n, width, data^))
+    return result_mint(-1, fields^)
+
+
+def _add_dummy_feature(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """scikit-learn's add_dummy_feature(X, value=1.0): X with a first column of `value`, float32 (n, d + 1). Two copy
+    stages of one program, no arithmetic: the constant column (`fill_unit` reading one NaN word for every row, so each
+    takes STAT, the value) and the row concat (`hcat_unit`, [column | X] row by row). The same words on every column.
+
+    The request: addresses 0 X (float32 n x d); ints 0 n, 1 d; floats 0 value.
+    CARE: once per call: one program of two element stages; nothing per row on the host."""
+    var n = q[0]
+    var d = q[1]
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var xo = enc_input(prog, n * d, 0)
+    var nan_word: List[Float64] = [Float64(canonical_nan())]
+    var nan_at = prog.put_floats(nan_word)
+    var value: List[Float64] = [f[0]]
+    var stat = prog.put_floats(value)
+    var zero: List[Float64] = [0.0]
+    var keep = prog.put_floats(zero)
+    var column = prog.work(n)
+    var out = prog.alloc(n * (d + 1))
+    if n > 0:
+        # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column
+        prep_program_stage(prog.program, _OP_FILL, n, nan_at, n, 0, stat, column, keep, 1)
+        # hcat_unit q = [A, pa, B, pb, OUT]
+        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), column, 1, xo, d, out)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var data = List[UInt8](unsafe_uninit_length=max(n * (d + 1) * 4, 8))  # every word is copied below
+    _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * (d + 1))
+    _ = ran^  # read above
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("X"), MEMBER_F32, 2, n, d + 1, data^))
+    return result_mint(-1, fields^)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1269,6 +1395,10 @@ def prep_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _rankdata(a, q)
         elif operation == PREP_FN_RANK_GENES_GROUPS:
             word = _rank_genes_groups(a, q, f)
+        elif operation == PREP_FN_LABEL_BINARIZE:
+            word = _label_binarize(a, q)  # lane w520-s5a
+        elif operation == PREP_FN_ADD_DUMMY_FEATURE:
+            word = _add_dummy_feature(a, q, f)  # lane w520-s5a
         else:
             _form(operation, a, q, f)  # lane w520-s5: the function forms (8-15), their class's fit_transform
         _IntP(unsafe_from_address=result)[] = word
