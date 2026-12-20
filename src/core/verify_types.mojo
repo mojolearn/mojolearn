@@ -596,6 +596,15 @@ struct VerifyLane(Copyable, Movable):
     var cpu_rerun_keys: List[String]
     var cpu_rerun_values: List[SchemaValue]
     var cpu_rerun_call: Int
+    # THE PACKAGED MODELS (lane w526, 2026-12-21; Andrew: MNIST-12, MobileNet V3 Small and BERT-Tiny in the public
+    # verify): `package_files[k]` a model file the package ships in its models directory (never in a compiled library:
+    # core/verify_scratch.mojo `verify_models_path` finds it at run time), `package_sha256[k]` the SHA-256 its catalog
+    # entry pins (transformer/model_catalog.json "package"). Before the lane's makes the core reads each file and
+    # refuses the lane when its SHA-256 is not the pinned one (core/verify_run.mojo `_package_check`); the lane's values
+    # name it "{models_dir}/<file>". Written by the generator from a "files" entry of the "catalog" form; empty for every
+    # other lane (one length test a lane run).
+    var package_files: List[String]
+    var package_sha256: List[String]
     # ONE FIT, SEVERAL DIGESTED CALLS (lane w520-v1, 2026-12-20; B3 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md:
     # 266 lanes in 100 groups each refitted one model to digest another method): a RIDER is a lane with its OWNER's
     # construction, makes, fixture and fit and its own digested call (an estimator lane's `call_method`; a function
@@ -688,6 +697,8 @@ struct VerifyLane(Copyable, Movable):
         self.cpu_rerun_keys = List[String]()  # lane w520-v1: no CPU route rerun (empty, no allocation)
         self.cpu_rerun_values = List[SchemaValue]()
         self.cpu_rerun_call = -1
+        self.package_files = List[String]()  # lane w526: no packaged model (empty, no allocation)
+        self.package_sha256 = List[String]()
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,
                  fit_form: Int):
