@@ -126,6 +126,7 @@ die() { echo "$*" >&2; exit 42; }
 say() { :; }
 now() { echo 0; }
 arm_mac_deadman() { mkdir -p "$D/deadman"; echo 999999999 > "$D/deadman.pid"; }
+deadman_clear() { :; }   # tools/deadman_lib.sh: the timer stopped and the box out of the list (no timer runs here)
 pkill() { :; }
 kill() { :; }
 rp_call() {

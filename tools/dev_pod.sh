@@ -123,6 +123,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 CURLRC="$TMPD/curlrc"
 . "$ROOT/tools/runpod_pod_lib.sh"
+. "$ROOT/tools/deadman_lib.sh"   # the one dead-man of every rented box: the Mac timer and the list of live rentals
 . "$ROOT/tools/box_persist_lib.sh"
 
 cmd="${1:-}"; lane="${2:-}"; lane_arg=""; VENDOR=nvidia
@@ -203,15 +204,16 @@ box_cmd() {  # the command string ssh runs: as root on every provider
 # shellcheck disable=SC2086
 bx() { with_timeout "$1" ssh $SSH_OPTS $SSH_TARGET "$(box_cmd "$2")"; }
 
-arm_mac_deadman() {  # seconds; replaces any earlier dead-man for this lane
-    if [ -s "$D/deadman.pid" ]; then
-        _p=$(cat "$D/deadman.pid"); pkill -P "$_p" 2>/dev/null || true; kill "$_p" 2>/dev/null || true
-    fi
-    write_deadman "$D/deadman" "$1" || die "the dead-man did not compose"
+arm_mac_deadman() {  # seconds from now; replaces any earlier dead-man for this lane
+    # THE ONE DEAD-MAN (tools/deadman_lib.sh): the pod's kill script (tools/runpod_pod_lib.sh write_deadman, composed
+    # with no wait of its own) is run by the shared timer when $D/mac_deadline passes, and the pod is in the list
+    # tools/deadman.sh shows, with this tool's `extend` as the command that moves both deadlines
+    write_deadman "$D/deadman" 0 || die "the dead-man did not compose"
     [ -z "${POD_ID:-}" ] || printf '%s\n' "$POD_ID" > "$D/deadman/pod_id.txt"
-    python3 "$ROOT/tools/deadman_session.py" "$D/deadman/deadman.sh" > "$D/deadman.pid" \
+    deadman_arm "$KEY" runpod "$D" "$D/deadman/deadman.sh" $(( $(now) + $1 )) \
+        "the watchdog tools/runpod_guard.sh put on the pod deletes it at its lease end" \
+        "MOJOLEARN_DEVPOD_STATE='$STATE_ROOT' bash tools/dev_pod.sh extend $KEY %MIN%" \
         || die "the Mac dead-man did not start"
-    sleep 1; kill -0 "$(cat "$D/deadman.pid")" 2>/dev/null || die "the Mac dead-man did not start"
 }
 
 ship_commit() {  # <full sha>: the Mac hands the box the commit GitHub would not
@@ -350,7 +352,7 @@ runpod_create() {  # <retry minutes> <gpus | cpu flavors> <image> <kind: 0 nvidi
             # that no pod will appear. Never create a second pod on uncertainty.
             case "$_create_code" in 4??) ;; *) die "create HTTP $_create_code unresolved; dead-man stays armed; evidence $_request_evidence" ;; esac
         fi
-        _p=$(cat "$D/deadman.pid"); pkill -P "$_p" 2>/dev/null || true; kill "$_p" 2>/dev/null || true
+        deadman_clear "$KEY" "$D"
         rm -rf "$D/deadman" "$D/deadman.pid"
         printf '%s attempt %s: nothing created: %s\n' "$(date -u +%FT%TZ)" "$attempt" "$_body" >> "$attempts_log"
         # a here-string, never `printf | grep -q` under pipefail: a SIGPIPE there read an out-of-stock body as "not
@@ -588,8 +590,7 @@ down)
     load_key || die "no RunPod key"
     delete_pod "$POD_ID"
     verify_gone "$POD_ID" || die "$POD_ID NOT CONFIRMED GONE; the Mac dead-man stays armed"
-    _p=$(cat "$D/deadman.pid" 2>/dev/null || true)
-    [ -z "$_p" ] || { pkill -P "$_p" 2>/dev/null || true; kill "$_p" 2>/dev/null || true; }
+    deadman_clear "$KEY" "$D"
     echo "$(date -u +%FT%TZ) taken down by dev_pod.sh down (archived first)" > "$D/GONE"   # tools/cpu_central.sh status / summary
     mv "$D" "$D.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "$KEY box $POD_ID down"
