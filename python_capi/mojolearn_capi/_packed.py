@@ -81,6 +81,10 @@ CHUNK = 1 << 20
 #: the PyPI project that carries each vendor's archive (the reinstall a damaged archive's refusal names)
 PROJECT_OF_VENDOR = {"cuda": "mojolearn-nvidia", "hip": "mojolearn-amd", "metal": "mojolearn"}
 _NO_WRITE = (errno.EACCES, errno.EPERM, errno.EROFS)
+#: a place that cannot even be MADE (audit w521a): no permission, or its path runs through something that is no
+#: directory or does not resolve (a service user's HOME of /dev/null, a dangling link): the next place is tried, as for
+#: one that cannot be written
+_NO_PLACE = _NO_WRITE + (errno.ENOTDIR, errno.ENOENT, errno.ELOOP)
 
 
 class PackedLibraryError(ImportError):
@@ -264,20 +268,25 @@ def ensure(libdir, archive, sets=None, environ=None, unpack_dir=None):
 
 
 def _lock(path):
-    """An open, flock-held lock file at `path` (the fd), None when the file system has no lock. Raises _NotWritable
-    when the directory cannot be written (no permission, read-only); any other failure is the caller's OSError."""
+    """An open, flock-held lock file at `path` (the fd), None when there is no lock to hold (a file system without one,
+    a platform without flock). Raises _NotWritable when the directory cannot be written (no permission, read-only); any
+    other failure is the caller's OSError."""
     try:
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     except OSError as e:
         if e.errno in _NO_WRITE:
             raise _NotWritable() from None
         raise
-    if fcntl is not None:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        except OSError:
-            os.close(fd)
-            return None
+    if fcntl is None:
+        # (audit w521a: the fd was returned as if held, so the sweep of part files and the removal of older
+        # directories, which are safe only under the lock, ran with no lock at all)
+        os.close(fd)
+        return None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+    except OSError:
+        os.close(fd)
+        return None
     return fd
 
 
@@ -292,7 +301,14 @@ def _unpack(libdir, archive, row, wanted, place, mirror, what, private=False):
             root = os.path.dirname(place)
             if private:
                 _private_dir(root)
-            os.makedirs(place, exist_ok=True)
+            try:
+                os.makedirs(place, exist_ok=True)
+            except OSError as e:
+                if e.errno in _NO_PLACE:
+                    # (audit w521a: a HOME of /dev/null gave ENOTDIR here and refused the import, the temporary
+                    # directory never tried)
+                    raise _NotWritable() from None
+                raise
             lock = os.path.join(root, "." + os.path.basename(place) + ".lock")
         else:
             lock = os.path.join(libdir, "." + archive + ".lock")

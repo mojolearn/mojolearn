@@ -526,6 +526,21 @@ def test_the_user_cache_is_none_without_a_home_directory(P, monkeypatch):
     assert os.path.isabs(real.temp_cache()) and os.path.basename(real.temp_cache()).startswith("mojolearn-")
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes a read-only directory")
+def test_planted_a_home_that_is_no_directory_gives_way_to_the_temporary_directory(tmp_path, P, monkeypatch):
+    """(audit w521a) A service user's HOME of /dev/null: making the cache directory fails with ENOTDIR, which is a place
+    that cannot be written like any other, never a refusal of the import."""
+    lib, members, _d = install(tmp_path)
+    os.chmod(lib, 0o555)
+    try:
+        (tmp_path / "nohome").write_text("a file where a home directory would be")
+        monkeypatch.setattr(P, "user_cache", lambda: str(tmp_path / "nohome" / ".cache" / "mojolearn"))
+        place = P.place_of(str(lib), "mojolearn_core_sm_80_identical", environ={})
+        assert Path(place).parent == tmp_path / "tmp-of-user" and present(place, members) == IDENTICAL
+    finally:
+        os.chmod(lib, 0o755)
+
+
 def test_planted_a_truncated_archive_is_refused_and_leaves_nothing_trusted(tmp_path, P):
     lib, members, data = install(tmp_path)
     (lib / ARCHIVE).write_bytes(data[:-200])
