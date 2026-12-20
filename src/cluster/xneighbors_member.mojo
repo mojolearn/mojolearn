@@ -2213,11 +2213,28 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("AttributeError: coef_ is only available when using a linear kernel")
         var d = slot[].features
         slot[].oc_coef = List[Float32](length=max(d, 1), fill=Float32(0.0))
-        for j in range(d):  # small-loop(the features of one weight vector, once per read)
-            var s = Float64(0.0)
-            for i in range(supports):  # small-loop(the support vectors, in index order)
-                s = s + identical_mul64(Float64(slot[].oc_dual[i]), Float64(slot[].oc_vectors[i * d + j]))
-            slot[].oc_coef[j] = Float32(s)
+        # w520-s2-audit: the features are independent sums: split across the host's cores (each feature's sum stays in
+        # index order, so the words are the same on every column and at every task count)
+        var coef_ptr = _F32P(unsafe_from_address=Int(slot[].oc_coef.unsafe_ptr()))
+        var dual_ptr = _F32P(unsafe_from_address=Int(slot[].oc_dual.unsafe_ptr()))
+        var sv_ptr = _F32P(unsafe_from_address=Int(slot[].oc_vectors.unsafe_ptr()))
+        var n_sv = supports
+        var tasks = max(host_predict_task_count_work(d, d * max(n_sv, 1)), 1)
+        var chunk = host_predict_chunk(d, tasks)
+
+        def _coef(t: Int) {imm coef_ptr, imm dual_ptr, imm sv_ptr, imm n_sv, imm d, imm chunk}:
+            var lo = t * chunk
+            var hi = min(lo + chunk, d)
+            for j in range(lo, hi):  # attribute read: this task's features
+                var s = Float64(0.0)
+                for i in range(n_sv):  # attribute read: the support vectors, in index order
+                    s = s + identical_mul64(Float64(dual_ptr.unsafe_load(i)), Float64(sv_ptr.unsafe_load(i * d + j)))
+                coef_ptr.unsafe_store(j, Float32(s))
+
+        if tasks <= 1:
+            _coef(0)
+        else:
+            host_parallelize(_coef, tasks)
         call[].dst = MemberMatrix(Int(slot[].oc_coef.unsafe_ptr()), 1, d)
     elif block == OC_BLOCK_SHAPE_FIT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # w520-s2: shape_fit_, the fit's rows and features
