@@ -1328,13 +1328,18 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
     elif _lars(kind):
         # `xl_fit_lars_unpack`: [n_nonzero_coefs, fit_intercept, lasso 0, positive], [alpha_min 0]
         algo = ALGO_LARS
-        ip = [Int(p[2]), intercept, 0, Int(p[3])]
+        # the path's capacity (x_linear/lars.mojo ip[4], lane w520-s1a: scikit-learn's alphas_ and coef_path_, which
+        # it always keeps): one step per iteration plus the start, at most max_iter + 1; Lars adds a feature each
+        # step, so at most min(max_iter, d) + 1. The kernel writes d words per step beside its O(d^2) step.
+        var cap = max(min(Int(p[2]), d), 0) + 1
+        ip = [Int(p[2]), intercept, 0, Int(p[3]), cap]
         fp = [0.0]
-        n_out = 2 * d + 4
         if kind == XL_MEMBER_LASSO_LARS:
-            # [max_iter, fit_intercept, lasso 1, positive], [alpha]
-            ip = [Int(p[2]), intercept, 1, Int(p[3])]
+            # [max_iter, fit_intercept, lasso 1, positive, capacity], [alpha]
+            cap = max(Int(p[2]), 0) + 1
+            ip = [Int(p[2]), intercept, 1, Int(p[3]), cap]
             fp = [p[4]]
+        n_out = 2 * d + 4 + 1 + cap + cap * d
         n_fw = 2 * d * d + 8 * d
         n_iw = 2 * d
     var result = List[Float32](length=n_out, fill=0.0)
@@ -1370,6 +1375,17 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         slot[].active = List[Int32](length=k, fill=0)
         for i in range(k):  # driver-loop: over the active features (model structure)
             slot[].active[i] = Int32(Int(result[d + 4 + i]))
+        # alphas_ (steps) and coef_path_ (features x steps, scikit-learn's orientation) from the path words after the
+        # active list (x_linear/lars.mojo `_lars_record`; lane w520-s1a): one O(steps x d) copy per fit
+        var base = 2 * d + 4
+        var cap = (n_out - base - 1) // (d + 1)
+        var steps = min(max(Int(result[base]), 0), cap)
+        slot[].record = List[Float32](length=steps, fill=0.0)
+        slot[].path = List[Float32](length=steps * d, fill=0.0)
+        for s in range(steps):  # driver-loop: over the path's steps (model structure)
+            slot[].record[s] = result[base + 1 + s]
+            for j in range(d):  # small-loop(the features of one step, transposed into features x steps)
+                slot[].path[j * steps + s] = result[base + 1 + cap + s * d + j]
     slot[].trained = True
     slot[].fitted = True
 

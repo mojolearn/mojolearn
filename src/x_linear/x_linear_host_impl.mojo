@@ -17,7 +17,7 @@ from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, ro
 from std.memory import bitcast
 from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
-from x_linear.dispatch import ALGO_GLM, ALGO_SGD
+from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.sgd import SGD_IP_WORDS
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
 from x_linear.bayes import BAYES_EIGH_REFUSAL, bayes_posterior_cell, ard_posterior_cell, ard_kept_count, ard_std_row, bayes_factor_std_row
@@ -91,6 +91,11 @@ def x_linear_fit_host(
         # THE WARM START's words (x_linear/sgd.mojo, lane w520-s1): a 14-word
         # request (the checks' callers) is a cold start; once per fit
         while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the three warm-start words)
+            ipl.append(Int32(0))
+    if a == ALGO_LARS:
+        # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a): a 4-word request (the checks' callers)
+        # asks for no path; once per fit
+        while len(ipl) < 5:  # small-loop(at most the one capacity word)
             ipl.append(Int32(0))
     comptime if ENETCV_FOLD_BLOCKS:
         if a == 9 and n_ip >= 4:
