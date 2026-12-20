@@ -412,7 +412,7 @@ def job(argv):
             print("release_core_columns: %s %s; record %s" % (c, CR.priors_line(priors), stored or "not stored (no bound keys)"),
                   flush=True)
         record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))
-        # the line tools/release.py reads (CORE_RECORDED_RE)
+        # the RECORDED marker line (tools/box_persist_run.sh keeps a long log's marker lines; the by-hand record prints it too)
         print("RECORDED %s rc=%d admissible=%s" % (out / c / "core-verify.json", rc, "yes" if rc == 0 else "NO"),
               flush=True)
         rc_all = rc_all or (1 if rc else 0)
