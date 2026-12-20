@@ -381,10 +381,18 @@ class Publication:
         that is there is left as it is. FAILS (infrastructure: retry the record step) when GitHub refuses."""
         tag = "v" + self.version
         log = self.rel / "logs" / "release-final.log"
-        if run(["gh", "release", "view", tag, "--repo", REPO], log, check=False) == 0:
-            return "the release %s is on GitHub" % tag
         folder = self.rel / "version-release"
         folder.mkdir(parents=True, exist_ok=True)
+        there = self.release_assets(tag)
+        if there is not None:
+            # a release made before its manifest was attached (a rerun after a refused upload) gets it now
+            if NA.MANIFEST_NAME not in there:
+                manifest = self.release_manifest(folder)
+                if run(["gh", "release", "upload", tag, str(manifest), "--repo", REPO], log, check=False):
+                    raise Failed("the release %s is on GitHub without %s, and the upload was refused. See "
+                                 "release-final.log and retry the record step" % (tag, NA.MANIFEST_NAME),
+                                 kind="infrastructure")
+            return "the release %s is on GitHub; %s" % (tag, self.manifest_published(folder))
         run(["gh", "release", "download", self.candidate_tag, "--repo", REPO, "--pattern", "*.mltbx", "--dir", folder,
              "--clobber"], self.rel / "logs" / "release-final-download.log", check=False)
         files = sorted(folder.glob("*.mltbx"))
@@ -392,15 +400,104 @@ class Publication:
             raise Failed("tags pushed; the candidate %s holds no .mltbx for the release %s (the toolbox step). See "
                          "release-final-download.log and retry the record step" % (self.candidate_tag, tag),
                          kind="infrastructure")
+        files.append(self.release_manifest(folder))
         rc = run(["gh", "release", "create", tag, "--repo", REPO, "--verify-tag", "--latest",
                   "--title", "Mojolearn %s" % self.version, "--notes",
-                  "Mojolearn %s. The MATLAB toolbox is attached here. The Python wheels, the native archives, the "
-                  "Homebrew formula and the release's evidence are the files of %s, sealed." % (
-                      self.version, self.candidate_tag), *files], log, check=False)
+                  "Mojolearn %s. The MATLAB toolbox is attached here, and %s: the manifest of this release's native "
+                  "archives (which library it is, and the sha256 of each archive), which the R package's "
+                  "install_mojolearn() reads. The Python wheels, the native archives, the Homebrew formula and the "
+                  "release's evidence are the files of %s, sealed." % (
+                      self.version, NA.MANIFEST_NAME, self.candidate_tag), *files], log, check=False)
         if rc:
             raise Failed("tags pushed, but GitHub promotion failed. See release-final.log and retry the record step",
                          kind="infrastructure")
-        return "the release %s is on GitHub with %s, the latest" % (tag, ", ".join(p.name for p in files))
+        return "the release %s is on GitHub with %s, the latest; %s" % (
+            tag, ", ".join(p.name for p in files), self.manifest_published(folder))
+
+    # ---- THE RELEASE MANIFEST (Andrew, 2026-12-19: the R package pins no library release; docs/release/R.md)
+    def release_assets(self, tag):
+        """{file name: its sha256 as GitHub computed it ("" when GitHub gives none)} of the release TAG, None when
+        there is no such release. One request (the releases API: each asset's `digest`)."""
+        got = subprocess.run(["gh", "api", "repos/%s/releases/tags/%s" % (REPO, tag)], capture_output=True, text=True)
+        if got.returncode != 0:
+            if "404" in (got.stderr or "") or "Not Found" in (got.stdout or ""):
+                return None
+            raise Failed("GitHub did not answer for the release %s: %s" % (tag, (got.stderr or "").strip()[-200:]),
+                         kind="infrastructure")
+        try:
+            assets = json.loads(got.stdout).get("assets") or []
+        except ValueError as e:
+            raise Failed("GitHub's answer for the release %s is not JSON (%s)" % (tag, e), kind="infrastructure")
+        return {a.get("name", ""): (a.get("digest") or "").replace("sha256:", "") for a in assets}
+
+    def release_manifest(self, folder):
+        """THE MANIFEST of this release (tools/ops/native_archive.py manifest), written in FOLDER: from the sealed
+        candidate's own NATIVE-SHA256SUMS (a small file of the candidate release; its archives were checked against
+        it when the candidate was sealed, and stay where they are: no archive is downloaded or uploaded here), the
+        candidate's download address, this frozen tree's C API version and schema hash, and the `earlier` lines of
+        the manifest of the release that is the latest now (none when that release has no manifest: the first
+        release with one starts the list). Returns the file."""
+        logs = self.rel / "logs"
+        sums = folder / "NATIVE-SHA256SUMS"
+        run(["gh", "release", "download", self.candidate_tag, "--repo", REPO, "--pattern", "NATIVE-SHA256SUMS",
+             "--dir", folder, "--clobber"], logs / "release-manifest-download.log", check=False)
+        want = self.state.get("native_sha256")
+        if not sums.is_file() or (want and sha256(sums) != want):
+            raise Failed("the candidate %s gave no NATIVE-SHA256SUMS, or not the sealed one (%s). See "
+                         "release-manifest-download.log and retry the record step" % (self.candidate_tag, want),
+                         kind="infrastructure")
+        earlier = folder / "earlier" / NA.MANIFEST_NAME
+        if earlier.exists():
+            earlier.unlink()
+        latest = subprocess.run(["gh", "api", "repos/%s/releases/latest" % REPO], capture_output=True, text=True)
+        if latest.returncode != 0 and "404" not in (latest.stderr or "") and "Not Found" not in (latest.stdout or ""):
+            raise Failed("GitHub did not answer for the latest release (the manifest's earlier releases come from "
+                         "it): %s" % (latest.stderr or "").strip()[-200:], kind="infrastructure")
+        before = json.loads(latest.stdout) if latest.returncode == 0 else {}
+        args = []
+        if any(a.get("name") == NA.MANIFEST_NAME for a in before.get("assets") or []):
+            run(["gh", "release", "download", before["tag_name"], "--repo", REPO, "--pattern", NA.MANIFEST_NAME,
+                 "--dir", earlier.parent, "--clobber"], logs / "release-manifest-earlier.log", check=False)
+            if not earlier.is_file():
+                raise Failed("the latest release %s lists %s but it did not download. See "
+                             "release-manifest-earlier.log and retry the record step" % (
+                                 before["tag_name"], NA.MANIFEST_NAME), kind="infrastructure")
+            args = ["--earlier", earlier]
+        out = folder / NA.MANIFEST_NAME
+        run([PY, "tools/ops/native_archive.py", "manifest", "--sums", sums, "--url-base",
+             "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag), "--out", out, *args],
+            logs / "release-manifest.log", cwd=self.repo)
+        return out
+
+    def manifest_published(self, folder):
+        """THE PUBLISHED MANIFEST AGAINST THE PUBLISHED FILES: the manifest downloaded from the release v<version>,
+        and every archive it names compared with the candidate release's own file by the sha256 GitHub computed of
+        it (the releases API's `digest`; no archive is downloaded). A file the candidate does not hold, or one whose
+        digest is another, FAILS (the R package would refuse it too). Returns one line."""
+        tag = "v" + self.version
+        got = folder / "published"
+        run(["gh", "release", "download", tag, "--repo", REPO, "--pattern", NA.MANIFEST_NAME, "--dir", got,
+             "--clobber"], self.rel / "logs" / "release-manifest-published.log", check=False)
+        path = got / NA.MANIFEST_NAME
+        if not path.is_file():
+            raise Failed("the release %s did not give back its %s. See release-manifest-published.log and retry the "
+                         "record step" % (tag, NA.MANIFEST_NAME), kind="infrastructure")
+        text = path.read_text()
+        entries = NA.manifest_entries(text)
+        if not entries or entries[0][0] != self.version:
+            raise Failed("the %s on the release %s is not this version's (%s)" % (
+                NA.MANIFEST_NAME, tag, entries[0][0] if entries else "no release line"))
+        named = [ln.split(None, 1) for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
+        held = self.release_assets(self.candidate_tag) or {}
+        bad = ["%s (%s)" % (n.strip(), "not a file of %s" % self.candidate_tag if n.strip() not in held else
+                            "GitHub's sha256 is %s" % held[n.strip()])
+               for h, n in named if n.strip() not in held or (held[n.strip()] and held[n.strip()] != h)]
+        if bad or not named:
+            raise Failed("the published manifest of %s does not match the published archives: %s" % (
+                tag, "; ".join(bad) or "it names no archive"))
+        unknown = sum(1 for _h, n in named if not held[n.strip()])
+        return "its manifest names %d archives of %s, each with the sha256 GitHub holds%s" % (
+            len(named), self.candidate_tag, " (%d without a digest from GitHub)" % unknown if unknown else "")
 
     def move_main(self):
         """MAIN MOVES HERE AND NOWHERE ELSE IN THIS TOOL (lane w505; AGENTS.md "Main moves only to a commit whose CPU

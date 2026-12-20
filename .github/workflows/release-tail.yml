@@ -12,16 +12,21 @@
 #   published   published-check.yml: the files on PyPI are the candidate's, installed and verified
 #   crates      (input crates) mojolearn-sys then mojolearn on crates.io            secret CARGO_REGISTRY_TOKEN
 #   record      the evidence commit on the freeze branch, the tags v<version> and go/mojolearn/v<version> on the
-#               records commit (the frozen commit plus the R and Julia records of the sealed archives), the GitHub
+#               records commit (the frozen commit plus Julia's record of the sealed archives), the GitHub
 #               release v<version> made, the latest, with the MATLAB toolbox attached (File Exchange lists only
-#               releases whose tag is a version), main fast-forwarded to the evidence commit
+#               releases whose tag is a version) and the release's manifest NATIVE-ARCHIVES.txt (what the R package's
+#               install_mojolearn() reads; checked against the published archives' digests), main fast-forwarded to
+#               the evidence commit
 #   homebrew    (channels: homebrew) the formula to mojolearn/homebrew-tap, tagged  secret HOMEBREW_TAP_TOKEN
 #   julia_install, julia   (channels: julia) Pkg.add from the tag and Pkg.test on Linux and macOS, then the
 #               Registrator comment on the tag's commit
-#   r_universe  (channels: r) packages.json's `branch` set to the tag in mojolearn/mojolearn.r-universe.dev
-#                                                                                   secret R_UNIVERSE_TOKEN
-#   cran        (channels: r) R CMD build and R CMD check --as-cran from the tag; the tarball and the check's log on
-#               the release cran-<version> for the CRAN form, which stays Andrew's
+#   r_package   (channels: r) has r/mojolearn changed since the last R publication (tools/ops/r_package.py)? The two
+#               jobs below run only when it has: the R package pins no library release, so an unchanged package
+#               needs no new build and no CRAN submission
+#   r_universe  (channels: r, the package changed) packages.json's `branch` set to the tag in
+#               mojolearn/mojolearn.r-universe.dev                                  secret R_UNIVERSE_TOKEN
+#   cran        (channels: r, the package changed) R CMD build and R CMD check --as-cran from the tag; the tarball
+#               and the check's log on the release cran-<version> for the CRAN form, which stays Andrew's
 #
 # NOTHING RUNS ON OTHER BYTES. Every job that publishes the sealed files starts with tools/ops/release_tail_restore.sh: the candidate release must be
 # immutable and its SHA256SUMS must have the sha256 the dispatch names; the state archive must have the sha256 the
@@ -360,10 +365,37 @@ jobs:
             echo "the registration comment is posted on $commit (the tag v$VERSION): the Registrator opens the pull request in JuliaRegistries/General"
           fi
 
-  r_universe:
-    name: R-universe (packages.json names the release's tag)
+  # THE R PACKAGE PINS NO LIBRARY RELEASE (docs/release/R.md): install_mojolearn() reads each release's manifest
+  # (NATIVE-ARCHIVES.txt on the release v<version>, attached by the record stage). So a release that leaves r/mojolearn
+  # as it was publishes no R package: R-universe keeps the tag it builds and no tarball is made for CRAN. This job
+  # decides it once for the two jobs below (tools/ops/r_package.py: the last publication is the newest tag cran-<x>
+  # below this version; only the two lines that repeat the version may differ).
+  r_package:
+    name: Is a new R package needed?
     needs: record
     if: always() && needs.record.result == 'success' && contains(format(',{0},', inputs.channels), ',r,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.decide.outputs.changed }}
+      since: ${{ steps.decide.outputs.since }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - name: r/mojolearn against the last R publication
+        id: decide
+        run: |
+          set -euo pipefail
+          python3 tools/ops/r_package.py changed --version "$VERSION" --to HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+
+  r_universe:
+    name: R-universe (packages.json names the release's tag)
+    needs: [record, r_package]
+    if: always() && needs.record.result == 'success' && needs.r_package.result == 'success' && needs.r_package.outputs.changed == 'true' && contains(format(',{0},', inputs.channels), ',r,')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -412,8 +444,8 @@ jobs:
 
   cran:
     name: The CRAN tarball, checked, kept for the CRAN form
-    needs: record
-    if: always() && needs.record.result == 'success' && contains(format(',{0},', inputs.channels), ',r,')
+    needs: [record, r_package]
+    if: always() && needs.record.result == 'success' && needs.r_package.result == 'success' && needs.r_package.outputs.changed == 'true' && contains(format(',{0},', inputs.channels), ',r,')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

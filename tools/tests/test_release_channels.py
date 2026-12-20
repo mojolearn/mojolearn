@@ -246,17 +246,18 @@ def test_the_rows_read_from_the_candidates_files_are_the_rehearsals_and_the_gate
     assert state == CH.GREEN and WHEELS[1] in words and WHEELS[2] in words
 
 
-def test_the_records_commit_is_one_ref_for_r_and_julia_and_the_tags_go_on_it(tmp_path, monkeypatch):
-    """Andrew, 2026-12-19: at 0.9.1 the R record of the archives and Julia's Artifacts.toml were written by hand after
-    the tag, so the tag did not carry them. The tool makes one commit of exactly those files right after the seal;
-    the tags go on it; the evidence commit and main stay on the verified source, without any release's addresses."""
+def test_the_records_commit_is_julias_and_the_tags_go_on_it(tmp_path, monkeypatch):
+    """Andrew, 2026-12-19: at 0.9.1 Julia's Artifacts.toml was written by hand after the tag, so the tag did not carry
+    it. The tool makes one commit of exactly the records files right after the seal; the tags go on it; the evidence
+    commit and main stay on the verified source, without any release's addresses. The R package has no file in it:
+    it pins no release (the next test)."""
     r = _release(tmp_path, monkeypatch)
     assert r.records_branch == "release/0.9.2-records-" + COMMIT[:10]
     assert r.release_ref_commit() == COMMIT                          # no records commit: the frozen commit, as before
     r.state["records"] = dict(candidate=r.candidate_tag, commit="a" * 40, branch=r.records_branch)
     assert r.release_ref_commit() == "a" * 40 and r.records_commit() == "a" * 40      # made once per candidate
-    assert CH.RECORDS_FILES == ("r/mojolearn/R/native_archives.R", "julia/Mojolearn.jl/Artifacts.toml",
-                                "julia/Mojolearn.jl/README.md")
+    assert CH.RECORDS_FILES == ("julia/Mojolearn.jl/Artifacts.toml", "julia/Mojolearn.jl/README.md")
+    assert '"native_archive.py", "r"' not in RC.source() and "records-r.log" not in RC.source()
     # the Julia README gains the install from the repository at the top of its Install section, once
     readme = (ROOT / "julia" / "Mojolearn.jl" / "README.md").read_text()
     once = CH.julia_readme(readme, "mojolearn/mojolearn")
@@ -274,6 +275,96 @@ def test_the_records_commit_is_one_ref_for_r_and_julia_and_the_tags_go_on_it(tmp
     assert 'rev = "v" * ENV["VERSION"]' in tail and "os: [ubuntu-latest, macos-15]" in tail
     assert 'gh release create "cran-$VERSION"' in tail and "R CMD check --as-cran" in tail
     assert "mojolearn/mojolearn.r-universe.dev" in tail and 'mine[0]["branch"] = tag' in tail
+
+
+def test_the_r_package_pins_no_release_and_is_published_only_when_it_changed(tmp_path, monkeypatch):
+    """Andrew, 2026-12-19 (the way the R package 'torch' does it): the R package carries no checksum of a release; each
+    release publishes a manifest the package reads. So r/mojolearn is published (R-universe, the CRAN tarball) only
+    when it changed since the last publication, and the two lines that repeat the version do not count."""
+    import r_package as RP
+    assert RP.last_published(["cran-0.9.1", "cran-0.9.2", "cran-0.10.0", "cran-0.9.3", "v0.9.2", "cran-x"], "0.9.3") \
+        == "0.9.2"
+    assert RP.last_published(["cran-0.9.3"], "0.9.3") == "" and RP.last_published([], "0.9.3") == ""
+    assert RP.last_published(["cran-0.9.2"], "0.9.3rc1") == "0.9.2"
+    version_only = (
+        "diff --git a/r/mojolearn/DESCRIPTION b/r/mojolearn/DESCRIPTION\nindex 1..2 100644\n"
+        "--- a/r/mojolearn/DESCRIPTION\n+++ b/r/mojolearn/DESCRIPTION\n@@ -3 +3 @@\n-Version: 0.9.2\n+Version: 0.9.3\n"
+        "diff --git a/r/mojolearn/R/estimators_generated.R b/r/mojolearn/R/estimators_generated.R\nindex 3..4 100644\n"
+        "--- a/r/mojolearn/R/estimators_generated.R\n+++ b/r/mojolearn/R/estimators_generated.R\n@@ -734 +734 @@\n"
+        '-.ml_package_version <- "0.9.2"\n+.ml_package_version <- "0.9.3"\n')
+    assert RP.interface_changes(version_only) == [] and RP.interface_changes("") == []
+    schema = version_only + '@@ -718 +718 @@\n-.ml_schema_hash <- "1"\n+.ml_schema_hash <- "2"\n'
+    assert RP.interface_changes(schema) == ["r/mojolearn/R/estimators_generated.R"]
+    # a version line in another file, a new file and a removed one are all changes
+    assert RP.interface_changes(
+        "diff --git a/r/mojolearn/R/model.R b/r/mojolearn/R/model.R\nindex 1..2 100644\n--- a/r/mojolearn/R/model.R\n"
+        "+++ b/r/mojolearn/R/model.R\n@@ -1 +1 @@\n-Version: 1\n+Version: 2\n"
+        "diff --git a/r/mojolearn/R/new.R b/r/mojolearn/R/new.R\nnew file mode 100644\nindex 0..1\n"
+        "diff --git a/r/mojolearn/R/old.R b/r/mojolearn/R/old.R\ndeleted file mode 100644\nindex 1..0\n") == [
+            "r/mojolearn/R/model.R", "r/mojolearn/R/new.R", "r/mojolearn/R/old.R"]
+
+    class Got:
+        def __init__(self, rc=0, out="", err=""):
+            self.returncode, self.stdout, self.stderr = rc, out, err
+
+    def fake(answers):
+        def git(root, *args):
+            return answers[args[0]] if args[0] in answers else Got()
+        return git
+    tags = Got(out="%s\trefs/tags/cran-0.9.2\n%s\trefs/tags/cran-0.9.2^{}\n" % ("a" * 40, "b" * 40))
+    monkeypatch.setattr(RP, "git", fake({"ls-remote": tags, "diff": Got(out=version_only)}))
+    assert RP.decide("0.9.3", "HEAD") == (False, "0.9.2",
+                                          "R package unchanged since the CRAN version 0.9.2: no submission needed")
+    monkeypatch.setattr(RP, "git", fake({"ls-remote": tags, "diff": Got(out=schema)}))
+    changed, since, why = RP.decide("0.9.3", "HEAD")
+    assert changed and since == "0.9.2" and why.startswith("changed since the CRAN version 0.9.2: r/mojolearn/R/")
+    # when in doubt it is changed, so the package is built and checked: no earlier publication, a remote that does
+    # not answer, a comparison git refuses
+    monkeypatch.setattr(RP, "git", fake({"ls-remote": Got(out="")}))
+    assert RP.decide("0.9.3", "HEAD")[:2] == (True, "")
+    monkeypatch.setattr(RP, "git", fake({"ls-remote": Got(rc=128, err="no network")}))
+    assert RP.decide("0.9.3", "HEAD")[:2] == (True, "")
+    monkeypatch.setattr(RP, "git", fake({"ls-remote": tags, "diff": Got(rc=128, err="bad revision")}))
+    assert RP.decide("0.9.3", "HEAD")[:2] == (True, "0.9.2")
+    # the tail runs the R jobs only when the package changed; the readiness gate says which it is
+    tail = (ROOT / ".github" / "workflows" / "release-tail.yml").read_text()
+    assert tail.count("needs.r_package.outputs.changed == 'true'") == 2
+    assert 'python3 tools/ops/r_package.py changed --version "$VERSION" --to HEAD' in tail
+    assert "RP.decide(self.version, self.commit" in RC.source()
+    # the package: no record of a release, the manifest's name, the two arguments, no version-named directory
+    library = (ROOT / "r" / "mojolearn" / "R" / "library.R").read_text()
+    assert not (ROOT / "r" / "mojolearn" / "R" / "native_archives.R").exists()
+    assert "version = NULL, sha256 = NULL, from = NULL" in library and '"NATIVE-ARCHIVES.txt"' in library
+    assert "/latest/download" in library and "file.path(.ml_user_lib_root(), .ml_package_version)" not in library
+
+
+def test_the_published_manifest_is_checked_against_the_published_archives(tmp_path, monkeypatch):
+    """The record step attaches the release's manifest to the release v<version> and then reads it back: every archive
+    it names must be a file of the sealed candidate with the sha256 GitHub itself holds for it."""
+    r = _release(tmp_path, monkeypatch)
+    folder = tmp_path / "version-release"
+    name = "mojolearn-%s-manylinux_2_34_x86_64.tar.gz" % r.version
+    text = RC.NA.manifest_text(r.version, 15, 7, "https://example.invalid/c", {"linux-x86_64": (name, "a" * 64)})
+
+    def download(cmd, *args, **kwargs):
+        cmd = [str(c) for c in cmd]
+        assert cmd[:4] == ["gh", "release", "download", "v" + r.version] and RC.NA.MANIFEST_NAME in cmd
+        dest = Path(cmd[cmd.index("--dir") + 1])
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / RC.NA.MANIFEST_NAME).write_text(text)
+        return 0
+    monkeypatch.setattr(RC, "run", download)
+    monkeypatch.setattr(RC.Release, "release_assets", lambda self, tag: {name: "a" * 64})
+    assert "names 1 archives of %s, each with the sha256 GitHub holds" % r.candidate_tag in r.manifest_published(folder)
+    monkeypatch.setattr(RC.Release, "release_assets", lambda self, tag: {name: "b" * 64})
+    with pytest.raises(RC.Failed, match="does not match the published archives: .*GitHub's sha256 is bbbb"):
+        r.manifest_published(folder)
+    monkeypatch.setattr(RC.Release, "release_assets", lambda self, tag: {})
+    with pytest.raises(RC.Failed, match="not a file of %s" % r.candidate_tag):
+        r.manifest_published(folder)
+    text = text.replace("# release %s " % r.version, "# release 0.0.1 ")
+    with pytest.raises(RC.Failed, match="is not this version's"):
+        r.manifest_published(folder)
 
 
 def test_cran_refuses_a_description_that_opens_with_the_package_name(tmp_path):

@@ -42,6 +42,8 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import capi_wheel as CW  # noqa: E402  (the shipped library names: a column's front, its units, the shared libraries)
 import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
+import native_archive as NA  # noqa: E402  (the release manifest's name and its lines: the record step, the R channel)
+import r_package as RP  # noqa: E402  (has r/mojolearn changed since the last R publication: the readiness gate's row)
 import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)

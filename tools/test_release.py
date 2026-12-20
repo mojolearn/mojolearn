@@ -1540,22 +1540,28 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     # (lane w506, 2026-12-19) THE RELEASE ON THE VERSION TAG: MATLAB's File Exchange lists only GitHub releases whose
     # tag is a version, so the record step makes the release v<version>, the latest, with the candidate's toolbox
     # attached (version_release); the sealed candidate release is left as it is
+    # (2026-12-19) and with the release's manifest (NATIVE-ARCHIVES.txt: what the R package's install_mojolearn()
+    # reads), written from the sealed candidate's sums and checked against the published files once it is up
     def gh(cmd, *args, **kwargs):
         cmd = [str(c) for c in cmd]
-        if cmd[:3] == ["gh", "release", "view"]:
-            assert cmd[3] == "v" + r.version
-            return 1                                       # not there yet
         if cmd[:3] == ["gh", "release", "download"]:
             assert cmd[3] == r.candidate_tag and "*.mltbx" in cmd
             folder = Path(cmd[cmd.index("--dir") + 1])
             (folder / ("mojolearn-%s.mltbx" % r.version)).write_bytes(b"toolbox")
             return 0
         assert cmd[:4] == ["gh", "release", "create", "v" + r.version] and "--latest" in cmd and "--verify-tag" in cmd
-        assert cmd[-1].endswith("mojolearn-%s.mltbx" % r.version)
+        assert cmd[-2].endswith("mojolearn-%s.mltbx" % r.version) and cmd[-1].endswith("NATIVE-ARCHIVES.txt")
         calls.append("promotion")
         return next(results)
 
+    def manifest(self, folder):
+        (Path(folder) / "NATIVE-ARCHIVES.txt").write_text("# release %s c_api 1 schema 1\n" % self.version)
+        return Path(folder) / "NATIVE-ARCHIVES.txt"
+
     monkeypatch.setattr(RC, "run", gh)
+    monkeypatch.setattr(RC.Release, "release_assets", lambda self, tag: None)          # not there yet
+    monkeypatch.setattr(RC.Release, "release_manifest", manifest)
+    monkeypatch.setattr(RC.Release, "manifest_published", lambda self, folder: "its manifest matches the files")
     with pytest.raises(RC.Failed, match="retry the record step"):
         r.step_record()
     resumed = RC.Release(r.args)
@@ -1563,8 +1569,8 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     # (lane w505) main is moved last, by its own method (its own test below): never a real push from a test
     resumed.move_main = lambda: calls.append("main") or "main moved"
     line = resumed.step_record()
-    assert line == "recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, the latest; main moved" % (
-        r.version, r.version)
+    assert line == ("recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, NATIVE-ARCHIVES.txt, the latest; "
+                    "its manifest matches the files; main moved" % (r.version, r.version))
     assert calls == ["tags", "promotion", "promotion", "main"]
 
 

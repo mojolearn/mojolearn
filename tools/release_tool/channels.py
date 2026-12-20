@@ -132,7 +132,11 @@ def crate_bytes(root, commit="HEAD"):
 #: a language's package where the released archives are and what they hash to. They can only be written once the
 #: archives exist, so the frozen commit cannot hold them; at 0.9.1 they were written by hand after the tag, and the tag
 #: v0.9.1 did not carry them.
-RECORDS_FILES = ("r/mojolearn/R/native_archives.R", "julia/Mojolearn.jl/Artifacts.toml", "julia/Mojolearn.jl/README.md")
+#: JULIA ONLY (Andrew, 2026-12-19). Julia's Pkg installs an artifact by the exact address and hash its Artifacts.toml
+#: names, read from the package's own commit: that file must be in the tagged commit, so the records commit stays.
+#: The R package has no such file: it pins no release and reads each release's manifest when the user installs the
+#: library (r/mojolearn/R/library.R; tools/ops/native_archive.py manifest; publication.release_manifest).
+RECORDS_FILES = ("julia/Mojolearn.jl/Artifacts.toml", "julia/Mojolearn.jl/README.md")
 JULIA_INSTALL_MARK = 'Pkg.add(url = "https://github.com/%s", subdir = "julia/Mojolearn.jl")'
 JULIA_INSTALL = '''```julia
 using Pkg
@@ -170,15 +174,15 @@ class Channels:
 
     def records_commit(self):
         """THE RECORDS COMMIT, made once, right after the candidate is sealed: ONE commit on top of the checks commit
-        that changes exactly RECORDS_FILES: the R package's record of the archives (tools/ops/native_archive.py r),
-        the Julia package's Artifacts.toml (tools/ops/julia_artifacts.jl) and the install lines of its README, each
-        written from the sealed archives of both platforms with the candidate release's download address. No shipped
+        that changes exactly RECORDS_FILES: the Julia package's Artifacts.toml (tools/ops/julia_artifacts.jl) and the
+        install lines of its README, written from the sealed archives of both platforms with the candidate release's
+        download address (the R package needs no such file: RECORDS_FILES). No shipped
         byte of the verified artifacts is in it or built from it. It is pushed to release/<version>-records, and the
         record step puts the tags v<version> and go/mojolearn/v<version> ON it (the evidence commit stays a child of
         the checks commit and is what main moves to, so the next release's source never holds this release's
-        addresses), so one ref, the tag, carries the records for every consumer: R-universe's `branch`, the Julia Registrator's
-        commit, the CRAN tarball. THE ONE REF IS THE TAG v<version> (it cannot move, and it is on this commit); the
-        tail's R-universe and Julia jobs both name it and nothing else. The branch release/<version>-records-<commit10>
+        addresses), so one ref, the tag, carries the records for every consumer: the Julia Registrator's commit, and
+        the R jobs' checkout when the R package is published. THE ONE REF IS THE TAG v<version> (it cannot move, and
+        it is on this commit); the tail's R-universe and Julia jobs both name it and nothing else. The branch release/<version>-records-<commit10>
         only holds the commit until the tag exists (for 0.9.1, made by hand, the ref was the branch
         release/0.9.1-records). Made in its own worktree (the frozen tree stays at the checks commit, with its
         evidence table). Returns the commit; a commit already made for this candidate is returned as it is."""
@@ -203,8 +207,6 @@ class Channels:
         try:
             git("-C", str(tree), "sparse-checkout", "disable", check=False)
             native_args = [a for n in natives for a in ("--native", str(n))]
-            run([PY, "tools/ops/native_archive.py", "r", *native_args, "--url-base", base + "/"],
-                logs / "records-r.log", cwd=tree)
             run(["julia", "--startup-file=no", "-t", "auto", "tools/ops/julia_artifacts.jl", *native_args,
                  "--url-base", base, "--out", "julia/Mojolearn.jl/Artifacts.toml"], logs / "records-julia.log", cwd=tree)
             readme = tree / "julia" / "Mojolearn.jl" / "README.md"
@@ -221,7 +223,7 @@ class Channels:
             if subprocess.run(["git", "-C", str(tree), "diff", "--cached", "--quiet"]).returncode != 0:
                 git("-C", str(tree), "-c", "user.name=Mojolearn release", "-c",
                     "user.email=release@mojolearn.org", "commit", "-q", "-m",
-                    "Mojolearn %s: the records of the released archives (R, Julia)" % self.version)
+                    "Mojolearn %s: the record of the released archives (Julia)" % self.version)
             commit = git("-C", str(tree), "rev-parse", "HEAD")
             try:
                 git("-C", str(tree), "push", "-q", "origin", "HEAD:refs/heads/%s" % self.records_branch)
@@ -348,8 +350,7 @@ class Channels:
         held = self.held()
         rows = []
         records = self.state.get("records") or {}
-        rows.append(("r, julia", "the records commit: the R package's archive record and the Julia package's "
-                     "Artifacts.toml, written from the sealed archives",
+        rows.append(("julia", "the records commit: the Julia package's Artifacts.toml, written from the sealed archives",
                      GREEN if records.get("candidate") == self.candidate_tag and records.get("commit") else RED,
                      "%s on %s" % (str(records.get("commit"))[:12], records.get("branch")) if records.get("commit")
                      else "not made yet (channels.records_commit: it needs julia on this machine)"))
@@ -379,6 +380,23 @@ class Channels:
         bad = cran_description_problem(self.repo)
         rows.append(("r", "CRAN's rule for the Description field's opening (r/mojolearn/DESCRIPTION)",
                      RED if bad else GREEN, bad or "it does not open with the package name"))
+        # THE R PACKAGE PINS NO LIBRARY RELEASE (2026-12-19): it is published only when r/mojolearn changed
+        # (tools/ops/r_package.py: the one rule, also the tail's R jobs'). Either answer is green: the row says which
+        changed, _since, why = RP.decide(self.version, self.commit, root=ROOT)
+        rows.append(("r", "is a new R package needed? (R-universe and the CRAN tarball only when r/mojolearn changed)",
+                     GREEN, (why + ": the tail builds and checks the tarball and moves R-universe to the tag; the "
+                             "CRAN form is Andrew's") if changed else why))
+        # THE MANIFEST the R package reads in place of a checksum of its own: the sealed NATIVE-SHA256SUMS it is
+        # written from at the record step (publication.release_manifest), and this tree's schema
+        try:
+            _v, c_api, schema = NA.library_identity(self.repo)
+            sealed = self.state.get("native_sha256")
+            rows.append(("r", "the release manifest's inputs (%s on the release v%s)" % (NA.MANIFEST_NAME, self.version),
+                         GREEN if sealed else RED,
+                         "C API %d, schema %d, the sealed NATIVE-SHA256SUMS %s" % (c_api, schema, sealed[:12])
+                         if sealed else "the candidate holds no sealed NATIVE-SHA256SUMS yet"))
+        except (OSError, KeyError, ValueError) as e:
+            rows.append(("r", "the release manifest's inputs", RED, "%s: %s" % (type(e).__name__, str(e)[:200])))
         # THE RELEASE ON THE VERSION TAG (publication.version_release): MATLAB's File Exchange lists only GitHub
         # releases whose tag is a version, so the toolbox must be a file of the release v<version>
         try:
