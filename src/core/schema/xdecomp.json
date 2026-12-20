@@ -943,6 +943,7 @@
         {"name": "dist_", "block": "FAMILY+5", "shape": "[n]", "dtype": "F32", "doc": "Squared Mahalanobis distances of the training rows."},
         {"name": "raw_support_", "block": "FAMILY+6", "as": "BOOL", "shape": "[n]", "dtype": "F32", "doc": "The rows of the raw support (a mask: True in, False out)."},
         {"name": "support_", "block": "FAMILY+7", "as": "BOOL", "shape": "[n]", "dtype": "F32", "doc": "The rows of the support (a mask: True in, False out)."},
+        {"name": "_raw_dist", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "note": "lane w520-s3a (2026-12-20): the raw estimate's squared Mahalanobis distances of the training rows (before correct_covariance), which `covariance.fast_mcd` returns as dist; the member's block 8, the fit's own words (x_decomp/mcd_run.mojo McdFit.raw_dist), saved last; a file saved before has none (AttributeError)", "doc": "Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1017,6 +1018,7 @@
         {"name": "dist_", "block": "FAMILY+5", "shape": "[n]", "dtype": "F32", "doc": "Squared Mahalanobis distances of the training rows."},
         {"name": "raw_support_", "block": "FAMILY+6", "as": "BOOL", "shape": "[n]", "dtype": "F32", "doc": "The rows of the raw support (a mask: True in, False out)."},
         {"name": "support_", "block": "FAMILY+7", "as": "BOOL", "shape": "[n]", "dtype": "F32", "doc": "The rows of the support (a mask: True in, False out)."},
+        {"name": "_raw_dist", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "note": "lane w520-s3a (2026-12-20): the raw estimate's squared Mahalanobis distances of the training rows (before correct_covariance), which `covariance.fast_mcd` returns as dist; the member's block 8, the fit's own words (x_decomp/mcd_run.mojo McdFit.raw_dist), saved last; a file saved before has none (AttributeError)", "doc": "Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_)."},
         {"name": "offset_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Threshold of the decision function."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]

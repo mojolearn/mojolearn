@@ -2454,6 +2454,9 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
         slot[].blocks.append(_kit_take(kit, fit.dist))
         slot[].blocks.append(_u8_block(fit.raw_support, n))
         slot[].blocks.append(_u8_block(fit.support, n))
+        # lane w520-s3a: block 8, the raw distances (`_raw_dist`, decomposition.fast_mcd's dist), one n-vector the
+        # fit already holds, kept once per fit
+        slot[].blocks.append(_kit_take(kit, fit.raw_dist))
         var scalars = List[Float64](capacity=3)
         scalars.append(Float64(p))
         scalars.append(Float64(n))
@@ -2609,14 +2612,20 @@ def _derived_mcd(slot: _Slot, call: _Call) raises:
 
 def _export_mcd(slot: _Slot, call: _Call) raises:
     var block = call[].block
+    # lane w520-s3a: block 8 (`_raw_dist`) is saved last when the state holds it (a fit since this lane, or a file
+    # saved from one); a file saved before holds the first eight only
+    var have_raw = len(slot[].blocks) > _MCD_BLOCKS and len(slot[].blocks[_MCD_BLOCKS]) > 0
+    var count = _MCD_BLOCKS + (1 if have_raw else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > _MCD_BLOCKS:
+        if block < 0 or block > count:
             raise Error("member ABI: an EllipticEnvelope member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     var p = slot[].features
     var k = block - XDECOMP_BLOCK_COMPONENTS
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif k == _MCD_BLOCKS and not have_raw:
+        raise Error("AttributeError: '" + _name(slot) + "' object has no attribute '_raw_dist'")
     elif k >= 0 and k < len(slot[].blocks):
         var size = len(slot[].blocks[k])
         var rows = p if (k == 1 or k == 3 or k == 4) else 1
@@ -2624,15 +2633,15 @@ def _export_mcd(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: an EllipticEnvelope member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _MCD_BLOCKS + 1
+    call[].out_cols = count + 1
 
 
 def _import_mcd(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
-    if slot[].fitted or len(slot[].blocks) != _MCD_BLOCKS:
+    if slot[].fitted or len(slot[].blocks) != _MCD_BLOCKS + 1:
         slot[].clear()
-        for _ in range(_MCD_BLOCKS):  # driver-loop: the fitted blocks
+        for _ in range(_MCD_BLOCKS + 1):  # driver-loop: the fitted blocks (lane w520-s3a: the ninth, raw distances)
             slot[].blocks.append(List[Float32]())
     var k = block - XDECOMP_BLOCK_COMPONENTS
     if block == MEMBER_BLOCK_SCALARS:
@@ -2642,7 +2651,7 @@ def _import_mcd(slot: _Slot, call: _Call) raises:
         slot[].scalars = List[Float64](length=3, fill=0.0)
         for index in range(3):  # driver-loop: three fitted scalars
             slot[].scalars[index] = source[index]
-    elif k >= 0 and k < _MCD_BLOCKS:
+    elif k >= 0 and k <= _MCD_BLOCKS:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
         if size > 0:
