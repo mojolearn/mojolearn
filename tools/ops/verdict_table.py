@@ -3385,8 +3385,9 @@ def write_set(ctx, root=RELEASE_ROOT):
                           redactions=e["redactions"],
                           against=[dict(platform=p, file=by_label[p]["file"], sha256=by_label[p]["sha256"])
                                    for p in e["against"] if p in by_label]))
+    # the writer's own sha256 (audit w520-c1a: named for the file it hashes, tools/ops/verdict_table.py since the fold)
     tools = dict(python=_platform.python_version(), system=_platform.system(), machine=_platform.machine(),
-                 release_evidence_py_sha256=sha256_file(__file__), **(ctx.tools or {}))
+                 verdict_table_py_sha256=sha256_file(__file__), **(ctx.tools or {}))
     manifest = dict(schema=SCHEMA, release=dict(version=ctx.version, source_commit=ctx.commit,
                                                 tooling_commit=ctx.tooling_commit, date=ctx.date,
                                                 written_at=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
