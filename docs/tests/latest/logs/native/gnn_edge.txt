@@ -5,20 +5,20 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
-GNN_EDGE dmpnn atom messages digest 13498823617378736263
-GNN_EDGE unit 4 seconds 0.0016546590000000002
 GNN_EDGE dmpnn batch_norm digest 3709538322801224490
-GNN_EDGE unit 9 seconds 0.00082501
+GNN_EDGE unit 9 seconds 0.000911558
+GNN_EDGE dmpnn atom messages digest 13498823617378736263
+GNN_EDGE unit 4 seconds 0.001342162
 GNN_EDGE dmpnn bond messages digest 8781089632647975437
-GNN_EDGE unit 3 seconds 0.0032660970000000004
+GNN_EDGE unit 3 seconds 0.0016607870000000002
 GNN_EDGE mesh_block digest 1310788512139560801
-GNN_EDGE unit 5 seconds 0.003478225
+GNN_EDGE unit 5 seconds 0.002768832
 PASS GNN_EDGE units 10
 
 Running 1 tests for bin/tsgen/ts_gnn_edge.mojo 
-    PASS [ 4.738 ] test_gnn_edge
+    PASS [ 3.021 ] test_gnn_edge
 --------
-Summary [ 4.738 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.021 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

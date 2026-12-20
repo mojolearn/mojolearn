@@ -1,15 +1,15 @@
 check: driver_gaps_check
 own_sha256: 2ca2df516bf0456e4fa60b8d80947afcad922ae3a47be7c0136d3b169c822a35
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_driver_gaps_check.mojo 
-    PASS [ 0.614 ] test_driver_gaps
+    PASS [ 0.533 ] test_driver_gaps
 --------
-Summary [ 0.614 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.533 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

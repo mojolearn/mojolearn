@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tslink-inc/native/parity_c_session_check.mojo 
-    PASS [ 4.559 ] test_conv
-    PASS [ 0.737 ] test_pool
-    PASS [ 0.749 ] test_resize_pad
-    PASS [ 0.471 ] test_extra
-    PASS [ 0.904 ] test_rest
-    PASS [ 0.608 ] test_flip_scatter
+    PASS [ 6.564 ] test_conv
+    PASS [ 1.483 ] test_pool
+    PASS [ 0.862 ] test_resize_pad
+    PASS [ 0.506 ] test_extra
+    PASS [ 1.125 ] test_rest
+    PASS [ 0.610 ] test_flip_scatter
 --------
-Summary [ 8.030 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 11.151 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

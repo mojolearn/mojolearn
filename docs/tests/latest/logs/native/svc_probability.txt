@@ -1,15 +1,15 @@
 check: svc_probability
 own_sha256: 41dab736fc9ca8f10a26ddb5596f9f49747df624bf4ba7fc16b82bb5f9cc7e8b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_svc_probability.mojo 
-    PASS [ 0.220 ] test_host_fixtures
+    PASS [ 0.371 ] test_host_fixtures
 --------
-Summary [ 0.220 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.371 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

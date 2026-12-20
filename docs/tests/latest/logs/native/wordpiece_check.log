@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_wordpiece_check.mojo 
-    PASS [ 4.354 ] test_wordpiece_steps
+    PASS [ 8.869 ] test_wordpiece_steps
 --------
-Summary [ 4.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.869 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: kmeans_member_scope
 own_sha256: 1274c8487453765c5374a396dc70d3bd80ad48846039216419021a96caa8f22d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kmeans_member_scope.mojo 
-    PASS [ 1.406 ] test_kmeans_member_scope
+    PASS [ 1.933 ] test_kmeans_member_scope
 --------
-Summary [ 1.406 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.933 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

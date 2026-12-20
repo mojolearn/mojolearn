@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_meta_runs_gil_free.mojo 
-    PASS [ 4.040 ] test_meta_runs_gil_free
+    PASS [ 11.573 ] test_meta_runs_gil_free
 --------
-Summary [ 4.040 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.573 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

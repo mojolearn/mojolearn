@@ -5,12 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 PASS LOSS_FOLD 2
 
 Running 1 tests for bin/tsgen/ts_loss_fold.mojo 
-    PASS [ 0.478 ] test_loss_fold
+    PASS [ 1.171 ] test_loss_fold
 --------
-Summary [ 0.478 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.171 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

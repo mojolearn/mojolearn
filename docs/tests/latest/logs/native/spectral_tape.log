@@ -4,7 +4,7 @@ SPECTRAL_TAPE unit 2 digest 5959163932431259092
 PASS SPECTRAL_TAPE units 3
 
 Running 1 tests for bin/tsgen/ts_spectral_tape.mojo 
-    PASS [ 9.475 ] test_spectral_tape
+    PASS [ 11.983 ] test_spectral_tape
 --------
-Summary [ 9.475 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.983 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

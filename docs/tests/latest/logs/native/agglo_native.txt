@@ -1,15 +1,15 @@
 check: agglo_native
 own_sha256: 76d64a96e6bd454982dc0c6948f3228ea6f516ab489cbb7a8f8afeb12deeeadf
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_agglo_native.mojo 
-    PASS [ 21.124 ] test_agglo_native
+    PASS [ 22.315 ] test_agglo_native
 --------
-Summary [ 21.124 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.315 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

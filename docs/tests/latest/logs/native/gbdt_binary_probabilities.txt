@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gbdt_binary_probabilities.mojo 
-    PASS [ 0.547 ] test_binary_probabilities_and_classes
+    PASS [ 0.546 ] test_binary_probabilities_and_classes
 --------
-Summary [ 0.547 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

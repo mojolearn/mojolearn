@@ -1,7 +1,7 @@
 PASS UNARY_KIND_KERNELS 44 formulas launched (7 tape unary, 31 import unary, 6 metric)
 
 Running 1 tests for bin/tsgen/ts_unary_kind_kernels.mojo 
-    PASS [ 0.346 ] test_unary_kind_kernels
+    PASS [ 0.641 ] test_unary_kind_kernels
 --------
-Summary [ 0.346 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.641 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

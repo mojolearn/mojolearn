@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_nearest_centroid_check.mojo 
-    PASS [ 0.202 ] test_log_proba_is_log_of_proba
+    PASS [ 0.491 ] test_log_proba_is_log_of_proba
 --------
-Summary [ 0.202 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.491 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

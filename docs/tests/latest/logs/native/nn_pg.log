@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nn_pg.mojo 
-    PASS [ 3.611 ] test_nn_pg
+    PASS [ 2.228 ] test_nn_pg
 --------
-Summary [ 3.611 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.228 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_cluster_kmeans_query.mojo 
-    PASS [ 86.805 ] test_cluster_kmeans_query
+    PASS [ 19.604 ] test_cluster_kmeans_query
 --------
-Summary [ 86.805 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.604 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

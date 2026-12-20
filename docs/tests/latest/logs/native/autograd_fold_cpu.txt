@@ -1,11 +1,11 @@
 check: autograd_fold_cpu
 own_sha256: 5155d60f3fd91d90474518f99ecb97c8fc96f717d6a3f6edc04269a276c5c1fd
 rc: 0
-seconds: 2
+seconds: 3
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 556544
+maxrss_kb: 556708
 --- first error ---
 FOLD 100000x1/cols/exact/direct extent 1 outputs 100000 worst_rel 0.0 digest 14690551578371773187
 FOLD 100000x1/cols/exact/vjp extent 1 outputs 100000 worst_rel 0.0 digest 1830799490886882051
@@ -18,7 +18,7 @@ FOLD 100000x1/cols/round/vjp extent 1 outputs 100000 worst_rel 0.0 digest 844820
 PASS fold cases 60 summary 1659107034270154872
 
 Running 1 tests for bin/tsgen/ts_autograd_fold_cpu.mojo 
-    PASS [ 1754.041 ] test_fold_cpu
+    PASS [ 2068.643 ] test_fold_cpu
 --------
-Summary [ 1754.041 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2068.643 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

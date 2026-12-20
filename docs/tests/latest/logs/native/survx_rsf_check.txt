@@ -2,6 +2,6 @@ check: survx_rsf_check
 own_sha256: 4f091c42e743a5fb570d9589ad764da47ebedc2401156d0a449d8804b3fff600
 rc: 0
 seconds: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 survx rsf checks: PASS

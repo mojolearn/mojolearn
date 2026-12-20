@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ann_ops.mojo 
-    PASS [ 0.281 ] test_ann_ops
+    PASS [ 16.895 ] test_ann_ops
 --------
-Summary [ 0.281 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 
 Running 10 tests for bin/tsgen/ts_core11_check.mojo 
     PASS [ 0.001 ] test_given_x_admits_rank_1
-    PASS [ 0.008 ] test_sizing_refusal_is_the_admissions_words
-    PASS [ 0.468 ] test_block_takes_a_described_entry_by_pointer
-    PASS [ 0.074 ] test_block_converts_a_described_int16_entry
-    PASS [ 0.007 ] test_block_refuses_a_described_rank_in_its_words
-    PASS [ 0.007 ] test_label_sets_take_described_samples
-    PASS [ 0.205 ] test_array_list_none_item_refused
-    PASS [ 0.417 ] test_digest_outputs
-    PASS [ 0.018 ] test_digest_of_a_flag_field
-    PASS [ 0.178 ] test_resample_one_item_is_itself
+    PASS [ 0.011 ] test_sizing_refusal_is_the_admissions_words
+    PASS [ 3.150 ] test_block_takes_a_described_entry_by_pointer
+    PASS [ 0.130 ] test_block_converts_a_described_int16_entry
+    PASS [ 0.011 ] test_block_refuses_a_described_rank_in_its_words
+    PASS [ 0.010 ] test_label_sets_take_described_samples
+    PASS [ 0.636 ] test_array_list_none_item_refused
+    PASS [ 14.363 ] test_digest_outputs
+    PASS [ 0.022 ] test_digest_of_a_flag_field
+    PASS [ 0.364 ] test_resample_one_item_is_itself
 --------
-Summary [ 1.388 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 18.703 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

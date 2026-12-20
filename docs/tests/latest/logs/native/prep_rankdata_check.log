@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_prep_rankdata_check.mojo 
-    PASS [ 31.694 ] test_methods
-    PASS [ 13.199 ] test_axes
-    PASS [ 3.523 ] test_nan_policies
-    PASS [ 18.442 ] test_ties_across_chunks
+    PASS [ 24.020 ] test_methods
+    PASS [ 26.435 ] test_axes
+    PASS [ 26.275 ] test_nan_policies
+    PASS [ 72.180 ] test_ties_across_chunks
 --------
-Summary [ 66.858 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 148.912 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

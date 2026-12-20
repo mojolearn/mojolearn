@@ -1,15 +1,15 @@
 check: oob_exact_sum
 own_sha256: 5814dbdf922cdf93308732f7fb948398700a1347ec48fd3613e558ff6b733a42
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oob_exact_sum.mojo 
-    PASS [ 1.497 ] test_oob_exact_sum
+    PASS [ 0.818 ] test_oob_exact_sum
 --------
-Summary [ 1.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.818 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

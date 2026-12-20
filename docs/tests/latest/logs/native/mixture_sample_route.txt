@@ -1,17 +1,17 @@
 check: mixture_sample_route
 own_sha256: 8623c399a425114bd7e093dd25862469ade78ff8886ea178a0f5d02c9a00926d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_mixture_sample_route.mojo 
-    PASS [ 3.546 ] test_bgmm_sample_each_covariance_type
-    PASS [ 0.886 ] test_bgmm_sample_seeds_and_refusals
-    PASS [ 3.180 ] test_host_rows_any_worker_count
+    PASS [ 11.797 ] test_bgmm_sample_each_covariance_type
+    PASS [ 1.141 ] test_bgmm_sample_seeds_and_refusals
+    PASS [ 0.961 ] test_host_rows_any_worker_count
 --------
-Summary [ 7.613 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 13.901 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

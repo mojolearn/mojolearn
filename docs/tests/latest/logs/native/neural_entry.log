@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_neural_entry.mojo 
-    PASS [ 4.185 ] test_unpublished_then_published_cases
+    PASS [ 0.619 ] test_unpublished_then_published_cases
 --------
-Summary [ 4.185 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.619 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

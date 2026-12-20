@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_meta_member_kind.mojo 
-    PASS [ 15.152 ] test_meta_member_kind
+    PASS [ 35.996 ] test_meta_member_kind
 --------
-Summary [ 15.152 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 35.996 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

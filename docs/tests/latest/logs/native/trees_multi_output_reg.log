@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_multi_output_reg.mojo 
-    PASS [ 24.296 ] test_trees_multi_output_reg
+    PASS [ 20.948 ] test_trees_multi_output_reg
 --------
-Summary [ 24.296 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

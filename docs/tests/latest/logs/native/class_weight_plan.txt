@@ -1,19 +1,19 @@
 check: class_weight_plan
 own_sha256: 02bf2eafbafa484e3975775e682aabfbdd8135eec97814bf2de6195e8df5d93b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_class_weight_plan.mojo 
-    PASS [ 2.612 ] test_class_weight_rows
-    PASS [ 4.494 ] test_publication
-    PASS [ 3.356 ] test_refusals
-    PASS [ 0.667 ] test_scalar_contract
-    PASS [ 3.353 ] test_text_key
+    PASS [ 1.910 ] test_class_weight_rows
+    PASS [ 3.368 ] test_publication
+    PASS [ 2.157 ] test_refusals
+    PASS [ 1.789 ] test_scalar_contract
+    PASS [ 1.912 ] test_text_key
 --------
-Summary [ 14.484 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 11.138 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

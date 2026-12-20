@@ -1,7 +1,7 @@
 check: ann_cagra_filtered
 own_sha256: 8f97b92f53cdb87a57520266ac8d63c94be408d83e08745505812ede0eb62c5f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_ann_cagra_filtered.mojo 
-    PASS [ 1.962 ] test_cagra_filtered
+    PASS [ 13.276 ] test_cagra_filtered
 --------
-Summary [ 1.962 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.276 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

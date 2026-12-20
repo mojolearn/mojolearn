@@ -1,7 +1,7 @@
 check: sequential_block_kinds
 own_sha256: 3858432efdb12beded913753d97bed8fa4867619001259d8506c304b67d495fc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequential_block_kinds.mojo 
-    PASS [ 422.117 ] test_sequential_block_kinds
+    PASS [ 168.876 ] test_sequential_block_kinds
 --------
-Summary [ 422.117 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 168.876 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

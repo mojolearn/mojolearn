@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_stats2_check_suite.mojo 
-    PASS [ 106.974 ] test_conformal_causal_mixed_models
+    PASS [ 89.636 ] test_conformal_causal_mixed_models
 --------
-Summary [ 106.974 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 89.636 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

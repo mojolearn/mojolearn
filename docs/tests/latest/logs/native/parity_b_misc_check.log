@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tslink-inc/native/parity_b_misc_check.mojo 
-    PASS [ 6.910 ] test_leave_p_out_order
-    PASS [ 0.122 ] test_kfold_too_many_splits
-    PASS [ 2.105 ] test_classical_mds_refusal
-    PASS [ 1.411 ] test_sgd_fit_loop_after
-    PASS [ 0.144 ] test_sgd_fit_loop_before
+    PASS [ 6.997 ] test_leave_p_out_order
+    PASS [ 0.118 ] test_kfold_too_many_splits
+    PASS [ 2.736 ] test_classical_mds_refusal
+    PASS [ 1.619 ] test_sgd_fit_loop_after
+    PASS [ 0.190 ] test_sgd_fit_loop_before
 --------
-Summary [ 10.694 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 11.661 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

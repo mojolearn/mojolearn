@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_scaler_options.mojo 
-    PASS [ 4.345 ] test_scaler_options
+    PASS [ 5.594 ] test_scaler_options
 --------
-Summary [ 4.345 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.594 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

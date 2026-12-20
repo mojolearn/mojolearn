@@ -5,16 +5,16 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 usermodel language: all checks passed
 bayes user model: all checks passed
 optimize user objective: all checks passed
 
 Running 3 tests for bin/tsgen/ts_usermodel_check.mojo 
-    PASS [ 0.164 ] test_usermodel_language
-    PASS [ 9.005 ] test_usermodel_bayes
-    PASS [ 0.083 ] test_usermodel_optimize
+    PASS [ 0.199 ] test_usermodel_language
+    PASS [ 16.060 ] test_usermodel_bayes
+    PASS [ 0.105 ] test_usermodel_optimize
 --------
-Summary [ 9.252 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 16.364 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

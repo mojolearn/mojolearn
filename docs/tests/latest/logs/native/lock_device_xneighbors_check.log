@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tslink-inc/native/lock_device_xneighbors_check.mojo 
-    PASS [ 4.279 ] test_polynomial_count_sketch_threads
-    PASS [ 5.542 ] test_additive_chi2_threads
-    PASS [ 1.784 ] test_skewed_chi2_threads
-    PASS [ 3.395 ] test_knn_imputer_threads
-    PASS [ 0.653 ] test_nearest_centroid_threads
-    PASS [ 4.759 ] test_local_outlier_factor_threads
-    PASS [ 1.842 ] test_phenograph_threads
+    PASS [ 1.900 ] test_polynomial_count_sketch_threads
+    PASS [ 1.841 ] test_additive_chi2_threads
+    PASS [ 0.510 ] test_skewed_chi2_threads
+    PASS [ 0.605 ] test_knn_imputer_threads
+    PASS [ 2.873 ] test_nearest_centroid_threads
+    PASS [ 3.217 ] test_local_outlier_factor_threads
+    PASS [ 6.880 ] test_phenograph_threads
 --------
-Summary [ 22.258 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 17.829 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

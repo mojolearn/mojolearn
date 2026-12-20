@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/random_stream_seeds_columns_check.mojo 
-    PASS [ 3.309 ] test_cpu_estimator_in_a_search
-    PASS [ 0.506 ] test_cpu_stream_seeds_this_column
-    PASS [ 0.240 ] test_cpu_splitter_this_stream
+    PASS [ 3.493 ] test_cpu_estimator_in_a_search
+    PASS [ 0.484 ] test_cpu_stream_seeds_this_column
+    PASS [ 0.174 ] test_cpu_splitter_this_stream
 --------
-Summary [ 4.056 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 4.153 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

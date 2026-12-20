@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_training_neural_rng_slices.mojo 
-    PASS [ 6.158 ] test_cases
+    PASS [ 0.266 ] test_cases
 --------
-Summary [ 6.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.266 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
-gbdt_public_fits host unit 22 seconds 0.129344528
-gbdt_public_fits host unit 49 seconds 0.045730547
-gbdt_public_fits host unit 47 seconds 0.051559002
-gbdt_public_fits host unit 50 seconds 0.046424309
-gbdt_public_fits host unit 53 seconds 0.0427611
-gbdt_public_fits host unit 44 seconds 0.067994127
-gbdt_public_fits host unit 29 seconds 0.124146977
-gbdt_public_fits host unit 20 seconds 0.153856963
-gbdt_public_fits host unit 23 seconds 0.289100405
+gbdt_public_fits host unit 7 seconds 0.099268823
+gbdt_public_fits host unit 19 seconds 0.088998833
+gbdt_public_fits host unit 47 seconds 0.035729876
+gbdt_public_fits host unit 34 seconds 0.063199152
+gbdt_public_fits host unit 54 seconds 0.021029065
+gbdt_public_fits host unit 53 seconds 0.033780352
+gbdt_public_fits host unit 22 seconds 0.103464256
+gbdt_public_fits host unit 29 seconds 0.091943693
+gbdt_public_fits host unit 23 seconds 0.306715088
 
 Running 1 tests for bin/tsgen/ts_gbdt_public_fits.mojo 
-    PASS [ 503.190 ] test_cases
+    PASS [ 496.522 ] test_cases
 --------
-Summary [ 503.190 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 496.522 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

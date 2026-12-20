@@ -1,7 +1,7 @@
 check: byte_lm_inference_device_check
 own_sha256: 30fefbc3a01c59a934ed66d187e064e5431f2ebea91940aa954e5953b953641b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
@@ -9,13 +9,13 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 7 tests for bin/tslink-inc/native/byte_lm_inference_device_check.mojo 
-    PASS [ 77.852 ] test_inference_logits_and_next_bytes
-    PASS [ 6.988 ] test_trainer_routes_answer_on_the_device
-    PASS [ 19.760 ] test_inference_loss
-    PASS [ 7.110 ] test_inference_loss_ignored_target
-    PASS [ 2.006 ] test_inference_loss_all_ignored_is_nan
-    PASS [ 11.696 ] test_non_finite_logit_refused_on_every_column
-    PASS [ 20.539 ] test_a_closed_model_answers_again
+    PASS [ 76.934 ] test_inference_logits_and_next_bytes
+    PASS [ 8.773 ] test_trainer_routes_answer_on_the_device
+    PASS [ 21.083 ] test_inference_loss
+    PASS [ 7.751 ] test_inference_loss_ignored_target
+    PASS [ 1.812 ] test_inference_loss_all_ignored_is_nan
+    PASS [ 8.757 ] test_non_finite_logit_refused_on_every_column
+    PASS [ 22.823 ] test_a_closed_model_answers_again
 --------
-Summary [ 145.952 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 147.936 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

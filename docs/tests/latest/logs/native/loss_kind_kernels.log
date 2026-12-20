@@ -1,7 +1,7 @@
 PASS LOSS_KIND_KERNELS 14 kinds, six forms each
 
 Running 1 tests for bin/tsgen/ts_loss_kind_kernels.mojo 
-    PASS [ 4.665 ] test_loss_kind_kernels
+    PASS [ 7.497 ] test_loss_kind_kernels
 --------
-Summary [ 4.665 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

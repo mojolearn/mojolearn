@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_causal_lm_core_check.mojo 
-    PASS [ 4.641 ] test_causal_lm_core
+    PASS [ 2.011 ] test_causal_lm_core
 --------
-Summary [ 4.641 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.011 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: parity_a_import_check_suite
 own_sha256: e44c78f297c340724714c8c9554f748dffa3ee2b14939e6ec590c8d36d36ff7c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_import_check_suite.mojo 
-    PASS [ 11.863 ] test_import_fixtures_and_sweeps
+    PASS [ 13.756 ] test_import_fixtures_and_sweeps
 --------
-Summary [ 11.863 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.756 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 27648
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_nearest_centroid_native.mojo 
-    PASS [ 0.222 ] test_fit_query
-    PASS [ 0.021 ] test_empty
+    PASS [ 2.404 ] test_fit_query
+    PASS [ 1.303 ] test_empty
 --------
-Summary [ 0.243 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.707 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

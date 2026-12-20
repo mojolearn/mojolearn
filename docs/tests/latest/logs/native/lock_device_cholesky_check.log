@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/lock_device_cholesky_check.mojo 
-    PASS [ 7.892 ] test_cholesky_threads
+    PASS [ 16.633 ] test_cholesky_threads
 --------
-Summary [ 7.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.633 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

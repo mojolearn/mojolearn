@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_cnn_pool.mojo 
-    PASS [ 5.128 ] test_case
+    PASS [ 1.920 ] test_case
 --------
-Summary [ 5.128 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.920 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

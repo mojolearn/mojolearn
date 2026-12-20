@@ -1,16 +1,16 @@
 check: autograd_program_setup_failure
 own_sha256: 46c0f9f909e6c8520ce790b48e67779686eebfb000c8b1a5d695d92664a6e3dd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 PASS program setup exception ownership 32 fault cases
 
 Running 1 tests for bin/tsgen/ts_autograd_program_setup_failure.mojo 
-    PASS [ 0.964 ] test_program_setup_failure
+    PASS [ 0.617 ] test_program_setup_failure
 --------
-Summary [ 0.964 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.617 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

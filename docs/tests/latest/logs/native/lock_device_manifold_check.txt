@@ -1,15 +1,15 @@
 check: lock_device_manifold_check
 own_sha256: 9bb94de6039e113afc7777f6a071298004508bb4dd9cc172fafd6c5cfbfbde2d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_manifold_check.mojo 
-    PASS [ 61.679 ] test_umap_threads
+    PASS [ 98.036 ] test_umap_threads
 --------
-Summary [ 61.679 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 98.036 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_core_asks_check.mojo 
-    PASS [ 0.032 ] test_a_byte_string_by_the_type
-    PASS [ 0.008 ] test_a_name_by_the_parameter
-    PASS [ 0.015 ] test_a_listed_container_by_the_type
-    PASS [ 0.005 ] test_a_dict_by_the_type
-    PASS [ 0.006 ] test_a_tuple_holding_none_by_the_type
-    PASS [ 0.009 ] test_a_function_values_by_its_params
-    PASS [ 0.005 ] test_column_names_and_label_keys
+    PASS [ 0.046 ] test_a_byte_string_by_the_type
+    PASS [ 0.012 ] test_a_name_by_the_parameter
+    PASS [ 0.021 ] test_a_listed_container_by_the_type
+    PASS [ 0.008 ] test_a_dict_by_the_type
+    PASS [ 0.009 ] test_a_tuple_holding_none_by_the_type
+    PASS [ 0.011 ] test_a_function_values_by_its_params
+    PASS [ 0.009 ] test_column_names_and_label_keys
 --------
-Summary [ 0.083 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.118 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,19 @@
 check: core_state_check
 own_sha256: 4130da51dd1b9c9284e9fe8df2d797259f356f0876357bde66c1a9b8f849b1e6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 0.945 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.276 ] test_settings_blob_round_trips_unfitted
-    PASS [ 0.638 ] test_meta_clone_is_made_from_settings
-    PASS [ 1.811 ] test_damaged_blobs_answer_or_refuse
-    PASS [ 0.399 ] test_hostile_saved_values_are_refused
+    PASS [ 6.787 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.571 ] test_settings_blob_round_trips_unfitted
+    PASS [ 1.040 ] test_meta_clone_is_made_from_settings
+    PASS [ 33.759 ] test_damaged_blobs_answer_or_refuse
+    PASS [ 1.375 ] test_hostile_saved_values_are_refused
 --------
-Summary [ 4.071 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 43.533 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

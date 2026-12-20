@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_power.mojo 
-    PASS [ 28.436 ] test_power
+    PASS [ 67.839 ] test_power
 --------
-Summary [ 28.436 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 67.839 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

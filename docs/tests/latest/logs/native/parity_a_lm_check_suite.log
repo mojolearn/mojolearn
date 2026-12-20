@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tslink-inc/native/parity_a_lm_check_suite.mojo 
-    PASS [ 312.867 ] test_language_models_and_checkpoint_files
-    PASS [ 0.031 ] test_check_codec_known_vectors
+    PASS [ 291.379 ] test_language_models_and_checkpoint_files
+    PASS [ 0.035 ] test_check_codec_known_vectors
 --------
-Summary [ 312.899 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 291.414 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

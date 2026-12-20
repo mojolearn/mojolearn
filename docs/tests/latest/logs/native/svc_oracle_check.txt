@@ -5,7 +5,7 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 PASS svr_fold_order_collisions R6.zero [IDENTICAL]
   R6.zero [IDENTICAL] sabotage reach: update_f blocks=3 (FOLD_ROTATE needs > 1), max nnz=605 (needs >= 2) -> FOLD_ROTATE REACHED | ws sort runs=yes -> WS_TIE REACHED | f-bit ties at iter 0: upper=48 lower=47 -> ARG_TIE_HIGH REACHED | kernel=linear -> STD_EXP INERT
@@ -18,7 +18,7 @@ PASS svr_signed_zero_from_ordinary_input R6.zero [IDENTICAL]
 == svm/svc_main.mojo [IDENTICAL] 35/35 gates passed ==
 
 Running 1 tests for bin/tsgen/ts_svc_oracle_check.mojo 
-    PASS [ 80.057 ] test_svc_oracle_gates
+    PASS [ 203.876 ] test_svc_oracle_gates
 --------
-Summary [ 80.057 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 203.876 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

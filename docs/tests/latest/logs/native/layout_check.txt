@@ -5,7 +5,7 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
      HalfByteFeatures  features 2  total folds 17  first column 1
      OneByteFeatures  features 2  total folds 216  first column 2
@@ -16,9 +16,9 @@ maxrss_kb: 33792
   every feature boundary and policy crossing resolves correctly
 
 Running 3 tests for bin/tsgen/ts_layout_check.mojo 
-    PASS [ 0.061 ] test_layout
-    PASS [ 0.032 ] test_feature_blocks
-    PASS [ 0.011 ] test_split_resolution
+    PASS [ 0.068 ] test_layout
+    PASS [ 0.038 ] test_feature_blocks
+    PASS [ 0.012 ] test_split_resolution
 --------
-Summary [ 0.105 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.119 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

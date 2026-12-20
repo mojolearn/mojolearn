@@ -5,17 +5,17 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 203672
+maxrss_kb: 193852
 --- first error ---
 STREAM_FITS sequential loss 0.30575228 -> 0.13925633
-STREAM_FITS sequential validation best pass 3
 STREAM_FITS recurrent loss 0.10387713 -> 0.07394892
+STREAM_FITS sequential validation best pass 3
 STREAM_FITS validation 1.1016348 -> 1.1796699
 STREAM_FITS records: early stop at 8 best pass 1.0
 PASS STREAM_FITS units 5
 
 Running 1 tests for bin/tsgen/ts_stream_fits.mojo 
-    PASS [ 113.467 ] test_stream_fits
+    PASS [ 75.942 ] test_stream_fits
 --------
-Summary [ 113.467 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 75.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

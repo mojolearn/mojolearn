@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gpr_score.mojo 
-    PASS [ 0.790 ] test_gpr_score
+    PASS [ 0.829 ] test_gpr_score
 --------
-Summary [ 0.790 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

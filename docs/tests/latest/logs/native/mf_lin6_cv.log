@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_lin6_cv.mojo 
-    PASS [ 1.131 ] test_mf_lin6_cv
+    PASS [ 7.618 ] test_mf_lin6_cv
 --------
-Summary [ 1.131 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.618 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

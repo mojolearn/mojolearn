@@ -5,17 +5,17 @@ seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_recipe_data_numpy.mojo 
-    PASS [ 0.047 ] test_raw_words
-    PASS [ 0.007 ] test_standard_normal_bits
-    PASS [ 0.005 ] test_integers
-    PASS [ 3.476 ] test_shipped_generator_data
-    PASS [ 0.040 ] test_recipe_sha256
-    PASS [ 0.020 ] test_check_refuses_fast
-    PASS [ 0.272 ] test_compare_divergent
+    PASS [ 0.235 ] test_raw_words
+    PASS [ 0.009 ] test_standard_normal_bits
+    PASS [ 0.008 ] test_integers
+    PASS [ 8.064 ] test_shipped_generator_data
+    PASS [ 0.059 ] test_recipe_sha256
+    PASS [ 0.033 ] test_check_refuses_fast
+    PASS [ 0.372 ] test_compare_divergent
 --------
-Summary [ 3.870 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 8.783 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

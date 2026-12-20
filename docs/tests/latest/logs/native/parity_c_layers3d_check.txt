@@ -5,19 +5,19 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/parity_c_layers3d_check.mojo 
-    PASS [ 2.943 ] test_conv3d_describe
-    PASS [ 0.582 ] test_conv3d_refusals
-    PASS [ 12.429 ] test_conv3d_fit
-    PASS [ 7.114 ] test_3d_norms_flip
-    PASS [ 1.446 ] test_layer_objects
-    PASS [ 2.575 ] test_layers3d_fit
-    PASS [ 1.849 ] test_unet3d
-    PASS [ 0.643 ] test_afno2d
-    PASS [ 0.871 ] test_sliding_window
+    PASS [ 2.232 ] test_conv3d_describe
+    PASS [ 0.822 ] test_conv3d_refusals
+    PASS [ 12.338 ] test_conv3d_fit
+    PASS [ 5.451 ] test_3d_norms_flip
+    PASS [ 1.517 ] test_layer_objects
+    PASS [ 3.283 ] test_layers3d_fit
+    PASS [ 2.116 ] test_unet3d
+    PASS [ 0.713 ] test_afno2d
+    PASS [ 0.933 ] test_sliding_window
 --------
-Summary [ 30.456 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 29.409 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

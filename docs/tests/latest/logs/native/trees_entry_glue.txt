@@ -1,15 +1,15 @@
 check: trees_entry_glue
 own_sha256: 7b97ad456b8832d39e41e84094720be28b5c3d77a9b20a3e0729db7245f55f20
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_entry_glue.mojo 
-    PASS [ 2.378 ] test_unpublished_then_published_operations
+    PASS [ 4.387 ] test_unpublished_then_published_operations
 --------
-Summary [ 2.378 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.387 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

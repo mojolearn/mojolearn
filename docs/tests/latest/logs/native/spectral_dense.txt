@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_spectral_dense.mojo 
-    PASS [ 6.503 ] test_coo
-    PASS [ 0.992 ] test_affinity
+    PASS [ 2.282 ] test_coo
+    PASS [ 1.113 ] test_affinity
 --------
-Summary [ 7.495 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.396 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

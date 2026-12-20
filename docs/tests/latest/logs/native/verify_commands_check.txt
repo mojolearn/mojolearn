@@ -1,7 +1,7 @@
 check: verify_commands_check
 own_sha256: 82418c4eb31ce39f184cd2340b57c3c4d790e2fc8bde1e63811bf5bb1ca09495
 rc: 0
-seconds: 0
+seconds: 1
 cases: 10
 failed_cases: 0
 skipped: 0
@@ -9,16 +9,16 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 10 tests for bin/tsgen/ts_verify_commands_check.mojo 
-    PASS [ 0.040 ] test_lcg_rule
-    PASS [ 0.040 ] test_challenge_bump
-    PASS [ 0.070 ] test_commitment
-    PASS [ 0.028 ] test_oracle
-    PASS [ 0.123 ] test_answer_values
-    PASS [ 0.032 ] test_answer_text_shape_tamper
-    PASS [ 0.028 ] test_answer_member_checks
-    PASS [ 0.025 ] test_answer_absent_and_moved_extent
-    PASS [ 0.008 ] test_answer_per_call
-    PASS [ 0.965 ] test_show_paths_record
+    PASS [ 0.025 ] test_lcg_rule
+    PASS [ 0.028 ] test_challenge_bump
+    PASS [ 0.042 ] test_commitment
+    PASS [ 0.019 ] test_oracle
+    PASS [ 0.080 ] test_answer_values
+    PASS [ 0.149 ] test_answer_text_shape_tamper
+    PASS [ 0.021 ] test_answer_member_checks
+    PASS [ 0.016 ] test_answer_absent_and_moved_extent
+    PASS [ 0.006 ] test_answer_per_call
+    PASS [ 0.505 ] test_show_paths_record
 --------
-Summary [ 1.362 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 0.896 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

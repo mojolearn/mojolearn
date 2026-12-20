@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_parity_a_nn_seq_check.mojo 
-    PASS [ 0.470 ] test_recurrent_description
-    PASS [ 0.064 ] test_projected_lengths_refused
-    PASS [ 0.477 ] test_projected_padding
-    PASS [ 0.278 ] test_scan_final_state_words
-    PASS [ 0.023 ] test_segment_negative_id
+    PASS [ 2.500 ] test_recurrent_description
+    PASS [ 1.329 ] test_projected_lengths_refused
+    PASS [ 0.378 ] test_projected_padding
+    PASS [ 0.199 ] test_scan_final_state_words
+    PASS [ 0.019 ] test_segment_negative_id
 --------
-Summary [ 1.314 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 4.427 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

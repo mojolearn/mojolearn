@@ -5,12 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 27648
 --- first error ---
 PASS NN_LOSSES3 8 kinds
 
 Running 1 tests for bin/tsgen/ts_nn_losses3.mojo 
-    PASS [ 1.751 ] test_nn_losses3_terms_and_gradients
+    PASS [ 0.542 ] test_nn_losses3_terms_and_gradients
 --------
-Summary [ 1.751 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

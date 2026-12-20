@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 2
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_bf16_linalg.mojo 
     SKIP [ 0.001 ] test_fast_cold_one_hot
     SKIP [ 0.001 ] test_fast_products
-    PASS [ 31.142 ] test_host_fixtures
+    PASS [ 40.578 ] test_host_fixtures
 --------
-Summary [ 31.142 ] 3 tests run: 1 passed , 0 failed , 2 skipped 
+Summary [ 40.578 ] 3 tests run: 1 passed , 0 failed , 2 skipped 
 

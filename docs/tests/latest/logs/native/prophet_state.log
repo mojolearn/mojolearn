@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_prophet_state.mojo 
-    PASS [ 102.043 ] test_recovers_structure
-    PASS [ 9.609 ] test_state
-    PASS [ 16.761 ] test_typed_entry_fit
+    PASS [ 175.709 ] test_recovers_structure
+    PASS [ 12.801 ] test_state
+    PASS [ 17.308 ] test_typed_entry_fit
 --------
-Summary [ 128.414 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 205.818 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

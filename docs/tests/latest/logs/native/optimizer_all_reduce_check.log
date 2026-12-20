@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_optimizer_all_reduce_check.mojo 
-    PASS [ 3.902 ] test_optimizer_all_reduce
+    PASS [ 1.321 ] test_optimizer_all_reduce
 --------
-Summary [ 3.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.321 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: parity_core_reads_check
 own_sha256: a375e07cb02760a6f6f32cea689fc61e3769663067d74fd8639a97b661a01be4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_core_reads_check.mojo 
-    PASS [ 0.181 ] test_conv2d_config_pairs
+    PASS [ 0.059 ] test_conv2d_config_pairs
     PASS [ 0.001 ] test_achi2_sparse_csr_fill
 --------
-Summary [ 0.182 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.060 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

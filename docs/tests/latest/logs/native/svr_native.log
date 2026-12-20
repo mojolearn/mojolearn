@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_svr_native.mojo 
-    PASS [ 206.539 ] test_svr_native
-    PASS [ 0.090 ] test_svr_refit
+    PASS [ 270.568 ] test_svr_native
+    PASS [ 0.063 ] test_svr_refit
 --------
-Summary [ 206.629 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 270.631 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

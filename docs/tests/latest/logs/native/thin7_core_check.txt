@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_thin7_core_check.mojo 
     PASS [ 0.001 ] test_item_rank
-    PASS [ 0.063 ] test_bool_attribute_copy
-    PASS [ 0.827 ] test_schema_words
-    PASS [ 0.009 ] test_mapping_type_rule
-    PASS [ 0.015 ] test_mapping_answer
+    PASS [ 0.114 ] test_bool_attribute_copy
+    PASS [ 1.229 ] test_schema_words
+    PASS [ 0.015 ] test_mapping_type_rule
+    PASS [ 0.023 ] test_mapping_answer
 --------
-Summary [ 0.917 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.384 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

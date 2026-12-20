@@ -1,15 +1,15 @@
 check: vdf_meta4_fold_store
 own_sha256: ff02ca9304b4e97b21d663d4dd41267bfad3250a5545511227f9e70b0369ce29
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_meta4_fold_store.mojo 
-    PASS [ 1.768 ] test_host_fixtures
+    PASS [ 3.306 ] test_host_fixtures
 --------
-Summary [ 1.768 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.306 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

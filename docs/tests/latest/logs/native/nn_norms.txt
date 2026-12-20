@@ -5,7 +5,7 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 NN_NORMS group_norm 2d G3 of C6 digest 11340955444266207021
 NN_NORMS instance-norm state: running statistics kept from the optimizer, eval predictions, checkpoint
@@ -17,8 +17,8 @@ NN_NORMS fit resnet1d-gn digest 217981853119883527
 PASS NN_NORMS fits 2
 
 Running 2 tests for bin/tsgen/ts_nn_norms.mojo 
-    PASS [ 19.017 ] test_nn_norms_ops
-    PASS [ 296.654 ] test_nn_norms_fits
+    PASS [ 3.095 ] test_nn_norms_ops
+    PASS [ 250.958 ] test_nn_norms_fits
 --------
-Summary [ 315.671 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 254.054 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

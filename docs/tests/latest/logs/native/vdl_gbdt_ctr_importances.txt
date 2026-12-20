@@ -1,11 +1,11 @@
 check: vdl_gbdt_ctr_importances
 own_sha256: 578637060e6f9818669ce34016bec4ed189b7a71be6f5b6124a7c4777ba060f1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdl_gbdt_ctr_importances.mojo 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_fitadm7_count_scorers.mojo 
-    PASS [ 1.524 ] test_mf_fitadm7_count_scorers
+    PASS [ 3.177 ] test_mf_fitadm7_count_scorers
 --------
-Summary [ 1.524 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.177 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

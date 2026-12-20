@@ -1,7 +1,7 @@
 check: checkpoint_names
 own_sha256: bd8ed9c38721605fe00af8000d9e0fa3ac41c37e4b191eed4eddc8ecab97a170
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -11,8 +11,8 @@ PASS CHECKPOINT_NAMES multihead_attention saved and loaded, 410 parameters
 PASS CHECKPOINT_NAMES 40-character name saved and loaded; version 1 refused
 
 Running 2 tests for bin/tsgen/ts_checkpoint_names.mojo 
-    PASS [ 11.415 ] test_checkpoint_saves_multihead_attention
-    PASS [ 11.676 ] test_checkpoint_forty_character_name
+    PASS [ 39.238 ] test_checkpoint_saves_multihead_attention
+    PASS [ 4.714 ] test_checkpoint_forty_character_name
 --------
-Summary [ 23.091 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 43.953 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

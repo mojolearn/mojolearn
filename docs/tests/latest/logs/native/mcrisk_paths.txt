@@ -1,17 +1,17 @@
 check: mcrisk_paths
 own_sha256: 282f670ea6bad3fe7e9b75926622732f37962ab2d192f542d3c025efae04971d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 MCRISK_PATHS digest 16654135819720712981
 PASS mcrisk paths_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_paths.mojo 
-    PASS [ 269.821 ] test_mcrisk_paths
+    PASS [ 500.023 ] test_mcrisk_paths
 --------
-Summary [ 269.821 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 500.023 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

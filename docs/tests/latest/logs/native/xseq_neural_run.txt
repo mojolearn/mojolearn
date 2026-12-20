@@ -1,17 +1,17 @@
 check: xseq_neural_run
 own_sha256: 82b825c253fedd9cbdff9a7db64437c92fa24c2a62c23e7b50f67cac84a1cbc3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_xseq_neural_run.mojo 
-    PASS [ 0.083 ] test_saved_mlp_shuffle_order_requires_every_row_once
+    PASS [ 0.139 ] test_saved_mlp_shuffle_order_requires_every_row_once
     PASS [ 0.001 ] test_saved_mlp_counters_leave_room_for_the_next_schedule_step
-    PASS [ 3.951 ] test_cases
+    PASS [ 5.259 ] test_cases
 --------
-Summary [ 4.036 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 5.399 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

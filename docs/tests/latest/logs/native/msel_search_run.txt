@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_msel_search_run.mojo 
-    PASS [ 34.553 ] test_msel_search_run
+    PASS [ 115.801 ] test_msel_search_run
 --------
-Summary [ 34.553 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 115.801 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_quantile.mojo 
-    PASS [ 9.253 ] test_quantile
+    PASS [ 33.946 ] test_quantile
 --------
-Summary [ 9.253 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 33.946 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

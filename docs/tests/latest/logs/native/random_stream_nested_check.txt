@@ -5,20 +5,20 @@ seconds: 0
 cases: 11
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 27648
 --- first error ---
 Running 11 tests for bin/tslink-inc/native/random_stream_nested_check.mojo 
-    PASS [ 10.785 ] test_ovr_each_class_its_seed
-    PASS [ 4.769 ] test_multioutput_each_output_its_seed
-    PASS [ 6.011 ] test_calibration_each_fold_its_seed
-    PASS [ 7.670 ] test_stacking_each_fit_its_seed
-    PASS [ 0.486 ] test_voting_each_member_its_seed
-    PASS [ 21.984 ] test_rfe_each_round_its_seed
-    PASS [ 77.953 ] test_search_over_a_pipeline_step
-    PASS [ 2.810 ] test_bagging_member_stream_unused
-    PASS [ 4.269 ] test_bagging_over_a_meta_base
-    PASS [ 7.862 ] test_parallel_cross_val_score_folds
-    PASS [ 18.116 ] test_parallel_cross_val_score_of_a_search
+    PASS [ 7.128 ] test_ovr_each_class_its_seed
+    PASS [ 3.927 ] test_multioutput_each_output_its_seed
+    PASS [ 7.224 ] test_calibration_each_fold_its_seed
+    PASS [ 8.566 ] test_stacking_each_fit_its_seed
+    PASS [ 5.346 ] test_voting_each_member_its_seed
+    PASS [ 19.661 ] test_rfe_each_round_its_seed
+    PASS [ 76.145 ] test_search_over_a_pipeline_step
+    PASS [ 5.086 ] test_bagging_member_stream_unused
+    PASS [ 12.625 ] test_bagging_over_a_meta_base
+    PASS [ 12.621 ] test_parallel_cross_val_score_folds
+    PASS [ 17.383 ] test_parallel_cross_val_score_of_a_search
 --------
-Summary [ 162.720 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 175.717 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

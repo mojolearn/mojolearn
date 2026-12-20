@@ -1,15 +1,15 @@
 check: xneighbors_member_rows
 own_sha256: 74f56f9a02abcb9f789bbb4d2779726e316dbee91249e16e10bba2bf30c2402a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_rows.mojo 
-    PASS [ 0.270 ] test_host_fixtures
+    PASS [ 0.445 ] test_host_fixtures
 --------
-Summary [ 0.270 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.445 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

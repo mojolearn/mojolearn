@@ -1885,7 +1885,8 @@ capi_smoke: verify coverage not executed function conformance_diff
 capi_smoke: verify coverage not executed function verify_show_paths
 capi_smoke: verify coverage 934 of 1002 rows executed by a lane
 capi_smoke: verify coverage 1002 rows: 871 with a lane (391 estimators, 480 functions), 893 with a fixture, 949 with a digest, 871 with a reference
-capi_smoke: verify scope none: no lane run (the tamper check below still runs)
+capi_smoke: verify units nnscvi: exit 0, 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable
+capi_smoke: verify units nnscvi answers: 4 correct, 0 wrong
 capi_smoke: verify tamper MinMaxScaler digest differs from this run's untampered digest; outcome differs (untampered matched)
 capi_smoke: verify tamper answer metrics.r2_score: untampered correct, expectation moved wrong, digest unchanged (ValueError: mojolearn core verify: metrics.r2_score: its answer 'score'[0] is 1.0, its case states 1.0000000000000002 (tolerance 0.0: the same float64 bits))
 capi_smoke: verify tamper answer distributed.analytic_sgd: untampered correct, expectation moved wrong, digest unchanged (ValueError: mojolearn core verify: distributed.analytic_sgd: its answer 'output'[0] is 0.5, the oracle says 0.5000000000000001 (atol 0.0))
@@ -1943,7 +1944,7 @@ capi_smoke: index_base OPTICS.ordering_ (as stored): 12 positions plus one at ba
 capi_smoke: index_base OPTICS.predecessor_ (as stored): 12 positions plus one at base 1 (1 none kept -1)
 capi_smoke: index_base OPTICS.ordering_ (I64): 12 positions plus one at base 1 (0 none kept -1)
 capi_smoke: index_base OPTICS.predecessor_ (I64): 12 positions plus one at base 1 (1 none kept -1)
-capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 502511173637, 2
+capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 395136991240, 2
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT

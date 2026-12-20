@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_int8_linalg.mojo 
-    PASS [ 24.272 ] test_host_fixtures
+    PASS [ 14.211 ] test_host_fixtures
 --------
-Summary [ 24.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.211 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

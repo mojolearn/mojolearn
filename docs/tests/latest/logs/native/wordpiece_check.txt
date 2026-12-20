@@ -1,15 +1,15 @@
 check: wordpiece_check
-own_sha256: 89493ad64e7bf2cf1aea60484470db8d45a3c7da36ebfedf92e46698883f0dd3
+own_sha256: 447d9e7a017af56e614d2f6117708004df92f4d8f034a1041f6928a6eed2d8c4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_wordpiece_check.mojo 
-    PASS [ 4.354 ] test_wordpiece_steps
+    PASS [ 8.869 ] test_wordpiece_steps
 --------
-Summary [ 4.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.869 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

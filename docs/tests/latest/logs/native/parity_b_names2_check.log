@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tslink-inc/native/parity_b_names2_check.mojo 
-    PASS [ 456.340 ] test_one_name_per_output_column
-    PASS [ 8.051 ] test_one_hot_names
-    PASS [ 3.179 ] test_target_encoder_names
-    PASS [ 1.655 ] test_voting_names
-    PASS [ 0.558 ] test_trees_embedding_names
+    PASS [ 603.055 ] test_one_name_per_output_column
+    PASS [ 7.220 ] test_one_hot_names
+    PASS [ 14.219 ] test_target_encoder_names
+    PASS [ 3.490 ] test_voting_names
+    PASS [ 0.401 ] test_trees_embedding_names
 --------
-Summary [ 469.784 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 628.386 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: optimizer_owner
 own_sha256: 66b7d155366551a0ea3342227c8e79bea52fa5f095d0fa296b719579169b3af8
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_optimizer_owner.mojo 
-    PASS [ 2.648 ] test_owner
+    PASS [ 3.573 ] test_owner
 --------
-Summary [ 2.648 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.573 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

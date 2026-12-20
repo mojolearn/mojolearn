@@ -1,13 +1,18 @@
 # Test evidence
 
-This directory shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `aa2532f54128cf8953d108eed237bd8cbf9fa868` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
-- 957 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
-- 33 verify rows
-- written for: the release of `a0bed0ba0e071268329f6e9687768ed0f4e384eb`
-- the rows were proven at 17 commits
+- 952 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
+- verification is recorded once, at the release: the release's table holds one verify row per library
+  unit, each passed against its recorded reference. Between releases this table holds the verify smoke
+  (`verify-smoke cpu`): the verify lanes of one unit (`nnscvi`: the smallest unit with a recorded reference, or with a lane when none has one), the verify command's
+  refusals and
+  the tamper check (a lane with one input value moved must differ), so the verify command is shown to
+  work and to be able to fail (unit nnscvi: 5 lanes: 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable; tamper differs (untampered matched); answers 4 correct, 0 wrong; answer tamper caught on 3 lanes)
+- written for: the merge to main of `aa2532f54128cf8953d108eed237bd8cbf9fa868`
+- the rows were proven at 16 commits
 
 ## How to read a row
 
@@ -39,7 +44,7 @@ Check out the row's commit (`ran_sha`), then:
 `verdicts-gfx942.tsv` shows that commit `a0bed0ba0e071268329f6e9687768ed0f4e384eb` passes every native check of the device column:
 
 - GPU: `AMD_Instinct_MI300X_VF`, driver `6.12.12`
-- 5 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/gfx942/`
+- 4 native checks, every one passed for the exact code of that commit, proven at 1 commit; their logs are in `logs/gfx942/`
 - a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so a row is carried, not run again, only while all of them are unchanged
 - reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` (NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`
 

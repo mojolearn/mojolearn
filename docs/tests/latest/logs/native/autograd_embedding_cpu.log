@@ -36,7 +36,7 @@ EMBTAPE refusal handles REFUSED
 PASS embedding tape cases 35 summary 14102791142353403509
 
 Running 1 tests for bin/tsgen/ts_autograd_embedding_cpu.mojo 
-    PASS [ 1.133 ] test_embedding_cpu
+    PASS [ 1.060 ] test_embedding_cpu
 --------
-Summary [ 1.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.060 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_oracle_model_selection.mojo 
-    PASS [ 2.849 ] test_model_selection_oracle
-    PASS [ 0.188 ] test_shuffled_kfold_invariants
-    PASS [ 0.246 ] test_shuffled_stratified_invariants
-    PASS [ 0.033 ] test_shuffle_split_invariants
+    PASS [ 8.977 ] test_model_selection_oracle
+    PASS [ 0.220 ] test_shuffled_kfold_invariants
+    PASS [ 0.282 ] test_shuffled_stratified_invariants
+    PASS [ 0.043 ] test_shuffle_split_invariants
 --------
-Summary [ 3.318 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 9.523 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

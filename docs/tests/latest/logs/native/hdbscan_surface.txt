@@ -1,15 +1,15 @@
 check: hdbscan_surface
 own_sha256: fa21783c740ea2ea5ca6a9901a0d047d1dc14302328e1849c95452c50279bf60
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31028
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_hdbscan_surface.mojo 
-    PASS [ 3.347 ] test_fixtures
+    PASS [ 16.586 ] test_fixtures
 --------
-Summary [ 3.347 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.586 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

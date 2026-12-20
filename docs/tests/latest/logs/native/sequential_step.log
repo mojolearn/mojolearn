@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequential_step.mojo 
-    PASS [ 2.649 ] test_sequential_step
+    PASS [ 0.519 ] test_sequential_step
 --------
-Summary [ 2.649 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.519 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

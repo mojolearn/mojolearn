@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_dbscan_member_scope.mojo 
-    PASS [ 0.393 ] test_dbscan_member_scope
+    PASS [ 0.409 ] test_dbscan_member_scope
 --------
-Summary [ 0.393 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.409 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

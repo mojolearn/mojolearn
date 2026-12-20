@@ -1,15 +1,15 @@
 check: metrics_scorer_builders
 own_sha256: f3de542f660055e438957ddd91548015f0681e78f56262e7a62f884aec70cd1f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_metrics_scorer_builders.mojo 
-    PASS [ 1.871 ] test_metrics_scorer_builders
+    PASS [ 6.089 ] test_metrics_scorer_builders
 --------
-Summary [ 1.871 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.089 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

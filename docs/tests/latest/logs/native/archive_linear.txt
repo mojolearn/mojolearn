@@ -1,7 +1,7 @@
 check: archive_linear
 own_sha256: 809959c8aef5ed1412e63c168a8fe3c25cc26493968b9c43d585f569737ca59d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
@@ -9,10 +9,10 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_archive_linear.mojo 
-    PASS [ 0.441 ] test_plan
-    PASS [ 1.118 ] test_refusal
-    PASS [ 0.659 ] test_scalar
-    PASS [ 0.383 ] test_bytes_repr
+    PASS [ 2.556 ] test_plan
+    PASS [ 3.237 ] test_refusal
+    PASS [ 1.758 ] test_scalar
+    PASS [ 0.259 ] test_bytes_repr
 --------
-Summary [ 2.602 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 7.811 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

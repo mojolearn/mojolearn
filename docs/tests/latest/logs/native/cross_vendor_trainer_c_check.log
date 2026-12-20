@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_trainer_c_check.mojo 
-    PASS [ 0.487 ] test_cross_vendor_trainer_c
+    PASS [ 13.524 ] test_cross_vendor_trainer_c
 --------
-Summary [ 0.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.524 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

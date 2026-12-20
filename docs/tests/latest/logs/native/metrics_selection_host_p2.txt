@@ -5,13 +5,13 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
 PASS metrics_selection_host_p2_cpu: precision_recall_curve counts at every threshold
 
 Running 2 tests for bin/tsgen/ts_metrics_selection_host_p2.mojo 
-    PASS [ 0.183 ] test_precision_recall_curve
-    PASS [ 2.473 ] test_binary_ranking
+    PASS [ 2.505 ] test_precision_recall_curve
+    PASS [ 3.950 ] test_binary_ranking
 --------
-Summary [ 2.657 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.455 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

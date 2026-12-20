@@ -1,7 +1,7 @@
 check: onnx_reader
 own_sha256: 453a9ea739b4499fa1fa1ddb6a791d76a6e4b8e754635592b62284363378230c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_onnx_reader.mojo 
-    PASS [ 5.985 ] test_onnx_reader_against_the_old_reader
+    PASS [ 2.706 ] test_onnx_reader_against_the_old_reader
 --------
-Summary [ 5.985 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.706 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

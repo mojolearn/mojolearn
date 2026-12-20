@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_nested_meta_words.mojo 
-    PASS [ 0.002 ] test_call_options
-    PASS [ 0.005 ] test_fit_lent
-    PASS [ 0.022 ] test_cw_codes
-    PASS [ 0.005 ] test_cw_held
-    PASS [ 0.051 ] test_cw_plan_tables
+    PASS [ 0.003 ] test_call_options
+    PASS [ 0.020 ] test_fit_lent
+    PASS [ 0.033 ] test_cw_codes
+    PASS [ 0.006 ] test_cw_held
+    PASS [ 0.067 ] test_cw_plan_tables
     PASS [ 0.001 ] test_cw_option_table
-    PASS [ 0.018 ] test_own_words_round_trip
-    PASS [ 0.239 ] test_lent_words_outlive_the_source
+    PASS [ 0.010 ] test_own_words_round_trip
+    PASS [ 3.085 ] test_lent_words_outlive_the_source
 --------
-Summary [ 0.345 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 3.229 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_fit_loop_decomp.mojo 
-    PASS [ 0.636 ] test_fit_loop_decomp
+    PASS [ 16.484 ] test_fit_loop_decomp
 --------
-Summary [ 0.636 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.484 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

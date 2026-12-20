@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_cnn.mojo 
-    PASS [ 2.361 ] test_cnn_oracle
+    PASS [ 9.998 ] test_cnn_oracle
 --------
-Summary [ 2.361 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.998 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

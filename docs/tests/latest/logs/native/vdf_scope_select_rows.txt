@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_select_rows.mojo 
-    PASS [ 6.428 ] test_vdf_scope_select_rows
+    PASS [ 99.788 ] test_vdf_scope_select_rows
 --------
-Summary [ 6.428 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 99.788 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

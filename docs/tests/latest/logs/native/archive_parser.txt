@@ -1,7 +1,7 @@
 check: archive_parser
 own_sha256: 22f5a8a496afaa6133004394dc394c4cd04acd9db892fa03ca9049c1c0b3dc7f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
@@ -9,11 +9,11 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_archive_parser.mojo 
-    PASS [ 2.102 ] test_numeric
-    PASS [ 0.394 ] test_metadata
-    PASS [ 0.849 ] test_npy_refusal
-    PASS [ 1.457 ] test_unicode
-    PASS [ 1.572 ] test_zip
+    PASS [ 2.603 ] test_numeric
+    PASS [ 6.358 ] test_metadata
+    PASS [ 4.365 ] test_npy_refusal
+    PASS [ 1.401 ] test_unicode
+    PASS [ 4.575 ] test_zip
 --------
-Summary [ 6.376 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 19.303 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,16 @@
 check: tree_apply_int64
 own_sha256: 451fd4a9135e15a9675fc664578d2b215c3b0e9859c9b1be64a0920a283f17f6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_tree_apply_int64.mojo 
-    PASS [ 1.804 ] test_tree_apply_int64
-    PASS [ 2.387 ] test_forest_apply_int64
+    PASS [ 2.140 ] test_tree_apply_int64
+    PASS [ 10.630 ] test_forest_apply_int64
 --------
-Summary [ 4.192 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 12.771 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

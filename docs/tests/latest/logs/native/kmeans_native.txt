@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29484
+maxrss_kb: 32768
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_kmeans_native.mojo 
-    PASS [ 0.183 ] test_fit_loop
-    PASS [ 5.837 ] test_fixtures
+    PASS [ 0.195 ] test_fit_loop
+    PASS [ 6.016 ] test_fixtures
 --------
-Summary [ 6.021 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.212 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

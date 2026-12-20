@@ -1,7 +1,7 @@
 check: trees_multi_output_et
 own_sha256: 0be49163d4b3c35ebb6b84c6a4b6b6710ef6710e3a289a1d44f87c8b3514090d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_multi_output_et.mojo 
-    PASS [ 2.977 ] test_trees_multi_output_et
+    PASS [ 1.751 ] test_trees_multi_output_et
 --------
-Summary [ 2.977 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.751 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

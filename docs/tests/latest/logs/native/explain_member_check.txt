@@ -9,7 +9,7 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_explain_member_check.mojo 
-    PASS [ 1.918 ] test_tree_shap_values_add_up_to_the_prediction
+    PASS [ 23.035 ] test_tree_shap_values_add_up_to_the_prediction
 --------
-Summary [ 1.918 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.035 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

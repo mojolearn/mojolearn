@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_cnn_batchnorm.mojo 
-    PASS [ 1.303 ] test_case
+    PASS [ 1.763 ] test_case
 --------
-Summary [ 1.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.763 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

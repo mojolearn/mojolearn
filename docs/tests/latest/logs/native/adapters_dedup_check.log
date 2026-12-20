@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_adapters_dedup_check.mojo 
-    PASS [ 0.031 ] test_result_form_hides_reserved_fields
-    PASS [ 0.020 ] test_digest_tree_writes_the_structure_text
+    PASS [ 0.030 ] test_result_form_hides_reserved_fields
+    PASS [ 0.024 ] test_digest_tree_writes_the_structure_text
     PASS [ 0.004 ] test_digest_tree_text_with_nul
-    PASS [ 0.005 ] test_function_tree_is_not_folds_shaped_data
-    PASS [ 0.037 ] test_folds_as_a_tree
-    PASS [ 0.017 ] test_untyped_whole_float_resolves_by_param
+    PASS [ 0.007 ] test_function_tree_is_not_folds_shaped_data
+    PASS [ 0.034 ] test_folds_as_a_tree
+    PASS [ 0.023 ] test_untyped_whole_float_resolves_by_param
     PASS [ 0.003 ] test_container_rows_width_and_items
-    PASS [ 0.076 ] test_array_contiguous_copies_any_layout
+    PASS [ 0.094 ] test_array_contiguous_copies_any_layout
 --------
-Summary [ 0.198 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.224 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

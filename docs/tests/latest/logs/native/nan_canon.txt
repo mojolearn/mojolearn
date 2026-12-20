@@ -1,18 +1,18 @@
 check: nan_canon
 own_sha256: 70600c357f29910c41b1a74c9ea06f0c4292588b047fa3751f705c7e973dcd57
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 97736
+maxrss_kb: 103900
 --- first error ---
 NANCANON host-gemm 64x64x300 arm=on cells=4096 oracle_nan=1216 oracle_inf=1480 first_nan_word=0x7fc00000
 NANCANON host-gemm 640x512x40 arm=on cells=327680 oracle_nan=95040 oracle_inf=122723 first_nan_word=0x7fc00000
 NANCANON host-gemm 2112x2048x2 arm=on cells=4325376 oracle_nan=1257696 oracle_inf=1633770 first_nan_word=0x7fc00000
 
 Running 1 tests for bin/tsgen/ts_nan_canon.mojo 
-    PASS [ 227.605 ] test_host_fixtures
+    PASS [ 117.865 ] test_host_fixtures
 --------
-Summary [ 227.605 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 117.865 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

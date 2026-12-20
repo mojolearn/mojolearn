@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/positions_base_audit_check.mojo 
-    PASS [ 1.525 ] test_positions_in_the_callers_base_audit
+    PASS [ 2.979 ] test_positions_in_the_callers_base_audit
 --------
-Summary [ 1.525 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.979 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

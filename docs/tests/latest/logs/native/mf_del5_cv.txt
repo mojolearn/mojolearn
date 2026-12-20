@@ -1,7 +1,7 @@
 check: mf_del5_cv
 own_sha256: b9df6cddf687f9fc39dba85819bf1e2269b9a64acfca44676e26a11f71237aae
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_del5_cv.mojo 
-    PASS [ 0.658 ] test_mf_del5_cv
+    PASS [ 1.650 ] test_mf_del5_cv
 --------
-Summary [ 0.658 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.650 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_forest_member_oob.mojo 
-    PASS [ 5.981 ] test_forest_member_oob_matches_the_forest_fit
+    PASS [ 11.876 ] test_forest_member_oob_matches_the_forest_fit
 --------
-Summary [ 5.981 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.876 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

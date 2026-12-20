@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_lr_schedule_check.mojo 
-    PASS [ 245.805 ] test_numerical
-    PASS [ 9.230 ] test_boundary
-    PASS [ 0.485 ] test_literal
-    PASS [ 0.016 ] test_optimizer_rate
+    PASS [ 149.971 ] test_numerical
+    PASS [ 3.363 ] test_boundary
+    PASS [ 0.486 ] test_literal
+    PASS [ 0.022 ] test_optimizer_rate
 --------
-Summary [ 255.538 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 153.844 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

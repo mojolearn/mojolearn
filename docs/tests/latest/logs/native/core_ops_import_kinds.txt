@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_ops_import_kinds.mojo 
-    PASS [ 8.169 ] test_ops_import_kinds
+    PASS [ 5.986 ] test_ops_import_kinds
 --------
-Summary [ 8.169 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.986 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

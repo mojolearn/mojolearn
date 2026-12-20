@@ -1,15 +1,15 @@
 check: oracle_signal_cross
 own_sha256: d644ebd2d355a5eaaa609e223a6a5ae11a5118ab3777453af131e9b0e5cbbc23
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_signal_cross.mojo 
-    PASS [ 22.148 ] test_signal_cross_oracle
+    PASS [ 31.194 ] test_signal_cross_oracle
 --------
-Summary [ 22.148 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 31.194 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
