@@ -104,6 +104,7 @@ from mixture.checks.estep import (
 )
 from mixture.checks.mstep import GMM_CHOL_JITTER
 from mixture.nk_order import IDN_GMM_NK_LEVELS, gmm_nk_fold_levels
+from core.lse_line import lse_line_max, lse_line_from_max
 from checks.numerics import (
     ftz,
     identical_div,
@@ -311,17 +312,14 @@ def oracle_logsumexp_row(
     sign bit of a zero row max, which is why `check_estep_vs_oracle` plants
     mixed-zero rows into both.
     """
-    var max_exp = wlp[base]
-    for k in range(1, ncomp):
-        var v = wlp[base + k]
-        if v > max_exp:
-            max_exp = v
-    if max_exp == gmm_neg_inf():
-        return (max_exp, max_exp)
-    var s = Float32(0.0)
-    for k in range(ncomp):
-        s = ftz(s + ftz(identical_exp(ftz(wlp[base + k] - max_exp))))
-    return (max_exp, ftz(identical_log(s) + max_exp))
+    # lane w530-t5 (2026-12-20): the kernel's row is core/lse_line.mojo's line, so the oracle calls the same body (the
+    # check's independent oracle for the shift is `oracle_naive_logsumexp_row` and the stored fixtures; the fold
+    # order is the body's fold32).
+    var p = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(wlp.unsafe_ptr()))
+    var max_exp = lse_line_max(p, base, 1, ncomp)
+    var value = lse_line_from_max[False](p, p, base, 1, ncomp, max_exp)[0]
+    _ = len(wlp)
+    return (max_exp, value)
 
 
 def oracle_naive_logsumexp_row(

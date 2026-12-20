@@ -342,6 +342,14 @@ def lse_line[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
     if n <= 0:
         return (lse_neg_inf(), Float32(0.0))
     var m = lse_value[WEIGHTED](x, b, base, stride, lse_line_argmax[WEIGHTED](x, b, base, stride, n))
+    return lse_line_from_max[WEIGHTED](x, b, base, stride, n, m)
+
+
+@always_inline
+def lse_line_from_max[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, m: Float32,
+) -> Tuple[Float32, Float32]:
+    """`lse_line` after its maximum: for a caller that keeps the line's maximum m (the GMM E-step stores it), n >= 1."""
     if lse_is_infinite(m):
         var first = lse_settle_nan[WEIGHTED](x, b, base, stride, n)
         var signs = 0
