@@ -111,6 +111,8 @@ SRC = REPO / "src"  # the Mojo import root (2026-12-09): every source, reference
 # capi/tests/conformance.json and function_conformance.json; the tables come out byte for byte the same)
 CASES = SRC / "capi" / "tests" / "conformance.cases"
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
+#: audit w513a: the internal estimators' manifest entries (tools/ops/gen_member_schema.py `internal_text`; `table_text`)
+INTERNAL = SRC / "capi" / "tests" / "internal_estimators.json"
 RUNTIME_FUNCTIONS = SRC / "core" / "schema" / "functions" / "runtime.json"
 DIAGNOSTICS_FUNCTIONS = SRC / "core" / "schema" / "functions" / "diagnostics.json"  # lane w513 (`function_lanes`)
 REFERENCES = SRC / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
@@ -3417,8 +3419,14 @@ def expectations_tsv_text(lanes):
                    + "".join(rows))
 
 
-def table_text(conformance, function_conformance, manifest, references):
+def table_text(conformance, function_conformance, manifest, references, internal=()):
+    """The verify table's files, lanes, coverage rows and units. `internal`: the manifest entries of the estimators the
+    schema marks internal (capi/tests/internal_estimators.json, audit w513a): the LANE side (an estimator lane's member
+    join, its schema expectations, its unit by family) reads them with the manifest's, so a lane of an internal class
+    (`_IterableCV`) keeps its class, its unit and its reference; the coverage rows stay the manifest's (public names)."""
     gen = member_schema()
+    lane_manifest = dict(manifest)
+    lane_manifest["estimators"] = list(manifest.get("estimators") or []) + list(internal)
     _FIXTURES.clear()
     _FIXTURES.update(conformance.get("fixtures", {}))
     fixture_codes = dict(gen.FIXTURES)
@@ -3428,11 +3436,11 @@ def table_text(conformance, function_conformance, manifest, references):
             raise TableError("fixture %r of tools/ops/gen_member_schema.py FIXTURES is not in %s" % (
                 name, CASES.relative_to(SRC)))
     est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
-    join_member_cases(est, conformance, manifest)  # 2026-12-15: an estimator lane's expected answer, its member cases'
+    join_member_cases(est, conformance, lane_manifest)  # 2026-12-15: an estimator lane's expected answer, its member cases'
     fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
-    fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
+    fns += verify_function_lanes(conformance, lane_manifest, references)  # lane verify-in-core
     lanes = est + fns
-    schema_expectations(lanes, conformance, manifest)  # 2026-12-15: what the schema implies for each test's own call
+    schema_expectations(lanes, conformance, lane_manifest)  # 2026-12-15: what the schema implies for each test's own call
     names = [l["name"] for l in lanes]
     if len(set(names)) != len(names):
         raise TableError("two lanes share a name: %s" % sorted({n for n in names if names.count(n) > 1}))
@@ -3448,7 +3456,7 @@ def table_text(conformance, function_conformance, manifest, references):
     if len(cover) != len(rows):
         raise TableError("the coverage of %d rows has %d entries" % (len(rows), len(cover)))
     # sub-lane split-verify: each lane's table (its unit) and its number in it, and its estimator family
-    units = verify_units(manifest, lanes)
+    units = verify_units(lane_manifest, lanes)
     files = {}
     files[TABLE] = index_text(conformance, lanes, est, rows, units, cover)
     files[COVERAGE_TSV] = coverage_tsv_text(rows, cover, lanes)
@@ -4115,14 +4123,16 @@ def main():
     try:
         conformance, function_conformance = load_conformance()
         manifest = json.loads(MANIFEST.read_text())
+        internal = json.loads(INTERNAL.read_text())
     except (OSError, ValueError) as e:
         print("gen_verify_table: %s (run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py "
               "first)" % e)
         return 1
-    hashes = {conformance.get("schema_hash"), function_conformance.get("schema_hash"), manifest.get("schema_hash")}
+    hashes = {conformance.get("schema_hash"), function_conformance.get("schema_hash"), manifest.get("schema_hash"),
+              internal.get("schema_hash")}
     if len(hashes) != 1:
         print("gen_verify_table: capi/tests/conformance.cases (its schema_hash and function_schema_hash) and "
-              "capi/mojolearn_api.json are of different schemas (%s): run the two schema generators" % sorted(
+              "capi/mojolearn_api.json (with capi/tests/internal_estimators.json) are of different schemas (%s): run the two schema generators" % sorted(
                   str(h) for h in hashes))
         return 1
     stamp, latest = {}, {}
@@ -4148,13 +4158,15 @@ def main():
             if args.record or args.check or args.new_version:
                 print("gen_verify_table: --record-gpu-only is a run of its own (no --record, --check, --new-version)")
                 return 2
-            _f, table_lanes, _r, _u = table_text(conformance, function_conformance, manifest, references)
+            _f, table_lanes, _r, _u = table_text(conformance, function_conformance, manifest, references,
+                                                  internal.get("estimators") or ())
             gpu_only_keys = {l["key"] for l in table_lanes if l.get("gpu_only")}
             references, recorded_keys, gpu_vendors = record_gpu_only(args.record_gpu_only, references,
                                                                     conformance["schema_hash"], gpu_only_keys)
             reported = set(recorded_keys)
             args.record = list(args.record_gpu_only)   # the stamps and the files written, as a record's
-        files, lanes, rows, units = table_text(conformance, function_conformance, manifest, references)
+        files, lanes, rows, units = table_text(conformance, function_conformance, manifest, references,
+                                                  internal.get("estimators") or ())
         if args.record:
             # ONE STAMP PER RECORD RUN (Andrew, 2026-12-07: the file says what its references were last recorded from),
             # written to the units this run's reports cover, and only those (lane verify-parts)
