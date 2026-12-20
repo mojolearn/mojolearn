@@ -1143,7 +1143,7 @@ def member_host_unfitted_first(record: MemberSchemaRecord, operation: Int, query
 
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
     """THE FIT'S PARAMETER CHECKS ONLY (lane audit-wire, for lane audit-par's item 12: a series fit split over devices,
-    core/parallel_classical_fn_entry.mojo `_fit_es_split`, runs each range's member FIT itself): what the plain fit of
+    parallel/parallel_devices_shard.mojo `devices_fit_es_split`, runs each range's member FIT itself): what the plain fit of
     an X-less, y-less call (`_fit_steps`, the forecaster's own data) checks of the parameters before the member's FIT,
     in its order and words: the pending refusal, then the FIT, FIT_X, FIT_XY and FIT_DATA stages of the named values
     and the nested estimators (`_stage_checks`, the plain fit's own body). No data read, no admission, no member call.
