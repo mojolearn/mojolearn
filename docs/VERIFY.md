@@ -31,8 +31,8 @@ python -m mojolearn verify --json-out doc.json # also write the evidence documen
 More options of `verify`: `--units U` (the lanes of whole units of the library), `--profile P` (one family's lanes,
 by lane-name prefix), `--repeats N` (each lane N times: a lane whose digest moves between runs is UNSTABLE),
 `--smoke` (each lane twice; a lane with no reference that repeats its bits is SMOKE, never VERIFIED), `--tamper`
-(every lane with its input moved), `--json` (print the document instead of the lines). `--all`, `--classic` and
-`--neural` are accepted and run every lane. `--coverage` lists which estimators and functions have a lane, a
+(every lane with its input moved), `--json` (print the document instead of the lines).
+`--coverage` lists which estimators and functions have a lane, a
 fixture and a reference.
 
 The library you load decides the column: on a machine with a supported GPU the package loads the GPU's `identical`
