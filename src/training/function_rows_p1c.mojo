@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; core/function_route.mojo THE ROUTE
 ROWS): the entry table `mojolearn.cross_vendor.functions.v1` (core/cross_vendor_fn_entry.mojo), which answers the
-public functions `cross_vendor.ordered_fold`, `cross_vendor.fold_pair` and `cross_vendor.state_hash`. ONE entry on every
+public functions `cross_vendor.ordered_fold` and `cross_vendor.state_hash`. ONE entry on every
 column and mode: the entry chooses the column's fold body itself (`comptime if MEMBER_ROUTE_COLUMN_HOST`), so the row
 has no companion (the form of core/function_rows_p3gbdt.mojo). The wiring lane adds the two dispatch lines to
 core/function_route.mojo `_rows_route` (WIRING of ~/mojolearn-evidence/briefs-20261207/p1c-RESULT.md). No state (a
