@@ -362,7 +362,9 @@ def test_a_fast_jobs_table_seed_is_its_fast_column():
     # a gate job gets the pass's rows too: the Mac's copy of sm_80_fast as NC_FAST_TABLE_SEED, merged in the fast mode
     gate = s[s.index('*" CAPI_FAST_CHECKS="*)'):]
     gate = gate[:gate.index("esac")]
-    assert "fsrc=$NVC_HOME/tables/sm_80_fast" in gate and 'jobenv="$jobenv NC_FAST_TABLE_SEED=$fseed/table"' in gate
+    # (lane w506: NVC_FAST_SEED names another table, the kept rows of an earlier gate; the Mac's copy otherwise)
+    assert "fsrc=${NVC_FAST_SEED:-$NVC_HOME/tables/sm_80_fast}" in gate
+    assert 'jobenv="$jobenv NC_FAST_TABLE_SEED=$fseed/table"' in gate
     device = _text("tools/ops/native_checks_gpu_job.sh")
     assert ('if [ "${NC_MODE:-identical}" = fast ] && [ -n "${NC_FAST_TABLE_SEED:-}" ]' in device
             and '--from "$NC_FAST_TABLE_SEED" --column "$COLUMN"' in device)

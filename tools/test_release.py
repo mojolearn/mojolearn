@@ -1068,7 +1068,11 @@ def test_smoke_macos_writes_the_brew_row_of_the_frozen_commit_and_the_macos_whee
         "install brew: the macOS release's artifacts are not named")
     r.release_installs("cpc1-1", _install_run(tmp_path / "again", linux))   # the languages' write keeps the brew row
     assert (RC.VT.BREW_KIND, RC.VT.BREW) in RC.VT.read_table(latest, RC.VT.INSTALL_TABLE)[1]
+    # (lane w506) the passed row of these very wheels is carried: brew is not run a second time for them
+    runs = len(seen)
+    assert "is in the evidence table" in r.release_brew() and len(seen) == runs
     red.append(1)                                                                                       # (4)
+    r.args.redo = "smoke-macos"                                   # asked for again by name: it runs, and it is red
     with pytest.raises(RC.Failed, match=r"exited 1: result: red: 1 language\(s\) \| - brew: red: rc 1: brew test failed"):
         r.release_brew()
 
@@ -1245,7 +1249,8 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     # the evidence table (linked_owed, fast_owed) and run unless it holds them for this commit
     plan = inspect.getsource(RC.Release.gate_plan)
     assert 'plan["linked"] = forced or self.linked_owed(vendor)' in plan and 'forced or self.fast_owed(vendor)' in plan
-    assert "if not (run_cols or smoke or linked or fast):" in source
+    # (lane w507) the device table of this GPU is a part of the gate too: no job only when nothing of the five is owed
+    assert "if not (run_cols or smoke or linked or fast or devices):" in source
     # (the job's words are gate_env's; a submitted job is read by read_gate, which writes the rows and the table)
     assert '"CAPI_FAST_CHECKS=" + str(self.checks)' in inspect.getsource(RC.Release.gate_env)
     read = inspect.getsource(RC.Release.read_gate)
@@ -1429,21 +1434,39 @@ def test_draft_upload_resume_and_sealed_retry(tmp_path, monkeypatch):
                 events.append("published")
         return draft
 
-    def upload(cmd, log):
-        assert cmd[:4] == ["gh", "release", "upload", tag] and "--clobber" not in cmd
-        expected = assets[len(draft["assets"]):]
-        assert cmd[6:] == expected and draft["draft"]
-        p = expected[0]
-        draft["assets"].append(dict(name=p.name, state="uploaded", digest="sha256:" + hashes[p]))
+    # (lane w506) THE UPLOAD IS ONE FILE A COMMAND, smallest first, each tried again when the network cuts it: the
+    # half-made asset of a cut try is deleted from the draft (read back from GitHub) and the file is sent again, in the
+    # same call. Here the first try of the wheel is cut.
+    cut = {"wheel.whl": 1}
+    ids = iter(range(100, 200))
+
+    def upload(cmd, log, check=True, **_kw):
+        cmd = [str(c) for c in cmd]
+        if cmd[:4] == ["gh", "api", "-X", "DELETE"]:
+            gone = int(cmd[4].rsplit("/", 1)[1])
+            assert [a for a in draft["assets"] if a["id"] == gone and a["state"] != "uploaded"]
+            draft["assets"][:] = [a for a in draft["assets"] if a["id"] != gone]
+            events.append("leftover deleted")
+            return 0
+        assert cmd[:4] == ["gh", "release", "upload", tag] and "--clobber" not in cmd and draft["draft"]
+        assert len(cmd) == 7 and check is False
+        p = Path(cmd[6])
+        if cut.get(p.name):
+            cut[p.name] -= 1
+            draft["assets"].append(dict(id=next(ids), name=p.name, state="starter", digest=None))
+            return 1
+        draft["assets"].append(dict(id=next(ids), name=p.name, state="uploaded", digest="sha256:" + hashes[p]))
         events.append(p.name)
+        return 0
 
     monkeypatch.setattr(RC, "run", upload)
+    monkeypatch.setattr(RC.time, "sleep", lambda seconds: None)
     r.github = api
-    with pytest.raises(RC.Failed, match="incomplete"):
-        r.seal_release(tag, assets, hashes, "test")
     r.seal_release(tag, assets, hashes, "test")
+    assert "upload" not in r.state                                 # the progress record is gone when it is done
+    r.seal_release(tag, assets, hashes, "test")                    # sealed: read again, nothing sent
     r.seal_release(tag, assets, hashes, "test")
-    assert events == ["created", "wheel.whl", "SHA256SUMS", "published"]
+    assert events == ["created", "leftover deleted", "wheel.whl", "SHA256SUMS", "published"]
     draft["assets"][0]["digest"] = "sha256:" + "0" * 64
     with pytest.raises(RC.Failed, match="changed asset"):
         r.seal_release(tag, assets, hashes, "test")
@@ -1523,8 +1546,13 @@ def test_publish_workflow_requires_the_dispatched_immutable_tag_before_downloadi
     directory = TOOLS.parent / ".github" / "workflows"
     wf = yaml.safe_load((directory / "release-provenance.yml").read_text())
     download = wf["jobs"]["candidate"]["steps"][1]["run"]
-    assert download.index('test "$GITHUB_REF" = "refs/tags/$TAG"') < download.index("gh release download")
+    # (lane w506: sealed artifacts, then channels) the workflow runs from the channel ref with the current tooling, so
+    # it no longer asks to be running ON the tag: what it may publish is proven by the seal, hashed right after the
+    # download of the immutable release's files
+    assert 'test "$GITHUB_REF"' not in download
     assert download.index("--jq .immutable)") < download.index("gh release download")
+    steps = [s.get("run", "") for s in wf["jobs"]["candidate"]["steps"]]
+    assert any("release_seal.py check --dir dist --seal-sha256" in s for s in steps[2:])
     matlab = yaml.safe_load((directory / "matlab-toolbox.yml").read_text())
     assert "gate-inputs-" in matlab[True]["workflow_dispatch"]["inputs"]["tag"]["description"]
 
@@ -1550,15 +1578,9 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
             (folder / ("mojolearn-%s.mltbx" % r.version)).write_bytes(b"toolbox")
             return 0
         assert cmd[:4] == ["gh", "release", "create", "v" + r.version] and "--latest" in cmd and "--verify-tag" in cmd
-        assert cmd[-3].endswith("mojolearn-%s.mltbx" % r.version) and cmd[-1].endswith("NATIVE-ARCHIVES.txt")
-        # the MATLAB text for the toolbox's File Exchange page (its "GitHub README" choice shows Python's README)
-        assert cmd[-2].endswith("FILE-EXCHANGE-DESCRIPTION.txt")
+        assert cmd[-2].endswith("mojolearn-%s.mltbx" % r.version) and cmd[-1].endswith("NATIVE-ARCHIVES.txt")
         calls.append("promotion")
         return next(results)
-
-    def exchange(self, folder):
-        (Path(folder) / "FILE-EXCHANGE-DESCRIPTION.txt").write_text("the MATLAB text\n")
-        return Path(folder) / "FILE-EXCHANGE-DESCRIPTION.txt"
 
     def manifest(self, folder):
         (Path(folder) / "NATIVE-ARCHIVES.txt").write_text("# release %s c_api 1 schema 1\n" % self.version)
@@ -1567,7 +1589,6 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     monkeypatch.setattr(RC, "run", gh)
     monkeypatch.setattr(RC.Release, "release_assets", lambda self, tag: None)          # not there yet
     monkeypatch.setattr(RC.Release, "release_manifest", manifest)
-    monkeypatch.setattr(RC.Release, "file_exchange_text", exchange)
     monkeypatch.setattr(RC.Release, "manifest_published", lambda self, folder: "its manifest matches the files")
     with pytest.raises(RC.Failed, match="retry the record step"):
         r.step_record()
@@ -1576,9 +1597,8 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     # (lane w505) main is moved last, by its own method (its own test below): never a real push from a test
     resumed.move_main = lambda: calls.append("main") or "main moved"
     line = resumed.step_record()
-    assert line == ("recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, FILE-EXCHANGE-DESCRIPTION.txt, "
-                    "NATIVE-ARCHIVES.txt, the latest; its manifest matches the files; main moved" % (
-                        r.version, r.version))
+    assert line == ("recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, NATIVE-ARCHIVES.txt, the latest; "
+                    "its manifest matches the files; main moved" % (r.version, r.version))
     assert calls == ["tags", "promotion", "promotion", "main"]
 
 
@@ -1602,7 +1622,9 @@ def test_release_sbom_is_stable_and_sealed_with_the_gated_assets(tmp_path, monke
     r.seal_release = lambda tag, paths, hashes, title: sealed.append((tag, paths, hashes))
     r.seal_candidate([])
     tag, paths, hashes = sealed[0]
-    sbom = paths[-1]
+    # (lane w506) the seal is the last file: it names every other one, the SBOM included
+    seal, sbom = paths[-1], paths[-2]
+    assert seal.name == "release-seal.json" and hashes[seal] == RC.sha256(seal)
     assert tag == r.candidate_tag and sbom.name == f"mojolearn-{VERSION}.cdx.json"
     assert hashes[sbom] == RC.sha256(sbom)
     doc = json.loads(sbom.read_text())
@@ -1734,7 +1756,9 @@ def _linux_dist(r, unit89=b"unit-89", shared=b"math", fast80=b"fast-80", nv_runt
 
 def _gate_release(tmp_path, monkeypatch, commit=COMMIT, **dist):
     """A Release of VERSION frozen at COMMIT whose Linux wheels are built and staged (stage-linux done), whose evidence
-    table holds the linked rows and the fast table of the commit (linked_owed, fast_owed: [])."""
+    table holds the linked rows, the fast table and (lane w507) the device table of the commit (linked_owed,
+    fast_owed, devices_owed: []). The device part of a gate has its own tests
+    (tools/tests/test_release_device_tables.py)."""
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
                                       plan=False, refreeze=False))
@@ -1743,6 +1767,7 @@ def _gate_release(tmp_path, monkeypatch, commit=COMMIT, **dist):
     monkeypatch.setattr(RC.Release, "linked_owed", lambda self, vendor: [])
     monkeypatch.setattr(RC.Release, "linked_carry", lambda self, vendor: [])
     monkeypatch.setattr(RC.Release, "fast_owed", lambda self, vendor: [])
+    monkeypatch.setattr(RC.Release, "devices_owed", lambda self, vendor: [])
     return r
 
 
@@ -2586,7 +2611,8 @@ def test_the_toolbox_is_dispatched_with_a_token_and_read_by_it(tmp_path, monkeyp
             put(Path(cmd[-1]) / "rc" / "mltbx", "0")
         return 0
     monkeypatch.setattr(RC, "run", run)
-    monkeypatch.setattr(RC.VT, "write_install", lambda repo, run_dir, job="laptop", unit="": written.append(
+    # (ran_at: the commit the toolbox was made at when a --retool moved the checks commit; "" here, they are one)
+    monkeypatch.setattr(RC.VT, "write_install", lambda repo, run_dir, job="laptop", unit="", ran_at="": written.append(
         (Path(run_dir).name, job, unit)) or (0, "ok"))
     with pytest.raises(RC.Owed, match="candidate's gate-inputs tag is not sealed"):
         r.step_toolbox()

@@ -71,15 +71,32 @@ def test_a_fast_only_edit_moves_no_identical_key_and_moves_every_fast_key(tmp_pa
     assert now[1] != fast[1] and now[2] != fast[2]
 
 
-@pytest.mark.parametrize("rel", ["pkg/mod.mojo", "pkg/only_fast_reaches.mojo"])
-def test_any_unmarked_file_still_moves_the_identical_keys(tmp_path, rel):
-    # the shared file with the branch, and a file only the marked one reaches (kept: in doubt the key holds it)
+def test_the_shared_file_with_the_branch_still_moves_the_identical_keys(tmp_path):
+    # an identical build compiles the shared file that holds the branch: its edit moves every identical key
     tree = write(tmp_path)
     first = keys(tree)
-    (tree / rel).write_text(FILES[rel] + "# moved\n")
+    (tree / "pkg/mod.mojo").write_text(FILES["pkg/mod.mojo"] + "# moved\n")
     now = keys(tree)
     assert now[0]["front"] != first[0]["front"] and now[0]["u"] != first[0]["u"] and now[1] != first[1]
     assert now[2] != first[2]
+
+
+def test_a_file_reached_only_through_a_marked_file_moves_no_identical_key(tmp_path):
+    # (lane w506, 2026-12-18) the walk of an identical key does not follow a marked file's imports (capi_split.closure
+    # SKIP): an identical build takes no code from the marked file, so none through it. The file moves every fast key,
+    # and it moves the identical keys again as soon as an unmarked file imports it too.
+    tree = write(tmp_path)
+    rel = "pkg/only_fast_reaches.mojo"
+    identical, fast = keys(tree), keys(tree, "fast", [])
+    (tree / rel).write_text(FILES[rel] + "# moved\n")
+    assert keys(tree) == identical
+    now = keys(tree, "fast", [])
+    assert now[0]["front"] != fast[0]["front"] and now[0]["u"] != fast[0]["u"] and now[2] != fast[2]
+    (tree / "pkg/mod.mojo").write_text("from pkg.only_fast_reaches import k\n" + FILES["pkg/mod.mojo"])
+    reached = keys(tree)
+    (tree / rel).write_text(FILES[rel] + "# moved again\n")
+    after = keys(tree)
+    assert after[0]["front"] != reached[0]["front"] and after[0]["u"] != reached[0]["u"] and after[2] != reached[2]
 
 
 def test_a_condition_that_opens_in_an_identical_build_puts_the_marked_file_back(tmp_path):

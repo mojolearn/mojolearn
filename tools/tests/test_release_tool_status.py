@@ -35,7 +35,8 @@ def _step(status, line, **more):
 
 
 def _row(lines, device, part):
-    hit = [ln for ln in lines if ln.startswith(device) and part in ln]
+    # the part is the row's second column (a step's own line, quoted in another row's detail, may name a part too)
+    hit = [ln for ln in lines if ln.startswith(device) and ln[len(device):].lstrip().startswith(part)]
     assert len(hit) == 1, (device, part, lines)
     return hit[0]
 

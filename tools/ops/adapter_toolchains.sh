@@ -28,7 +28,7 @@ at_toolchains_env() {
     # the Mac) the box's cache as before on Linux as root; anywhere else the user's own cache directory
     if [ "$(uname -s)" = Linux ] && [ "$(id -u)" = 0 ]; then
         TC=${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}
-    elif [ "$(uname -s)" = Darwin ]; then
+    elif [ -d "$HOME/Library/Caches" ]; then   # macOS: the user's cache directory, where it exists
         TC=${AT_TOOLCHAINS:-$HOME/Library/Caches/mojolearn-toolchains}
     else
         TC=${AT_TOOLCHAINS:-${XDG_CACHE_HOME:-$HOME/.cache}/mojolearn-toolchains}

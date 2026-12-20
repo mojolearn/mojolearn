@@ -44,7 +44,6 @@ import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import native_archive as NA  # noqa: E402  (the release manifest's name and its lines: the record step, the R channel)
 import r_package as RP  # noqa: E402  (has r/mojolearn changed since the last R publication: the readiness gate's row)
-import file_exchange as FX  # noqa: E402  (the MATLAB text for the toolbox's File Exchange page: the record step)
 import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)

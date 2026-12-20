@@ -484,6 +484,33 @@ def lines(release):
     return out
 
 
+def overlapped_wall(total):
+    """The wall time of the steps of TOTAL {step: seconds}, overlaps counted once. Steps of one OVERLAP group run at
+    the same time, so a group costs its longest member. A step that is in two groups (the Mac build runs beside the
+    Linux build and then beside the gates) runs across both: the groups it joins cost the longer of that step and
+    the sum of what the groups' other members cost one after the other. Every step in no group adds its own time."""
+    groups = [[s for s in group if s in total] for group in OVERLAP]
+    groups = [g for g in groups if g]
+    wall, counted = 0, set()
+    while groups:
+        # one chain of groups joined by a shared step
+        chain, rest = [groups[0]], groups[1:]
+        grew = True
+        while grew:
+            grew = False
+            for g in list(rest):
+                if set(g) & set().union(*chain):
+                    chain.append(g)
+                    rest.remove(g)
+                    grew = True
+        groups = rest
+        shared = {s for s in set().union(*chain) if sum(1 for g in chain if s in g) > 1}
+        apart = sum(max((total[s] for s in g if s not in shared), default=0) for g in chain)
+        wall += max(max((total[s] for s in shared), default=0), apart)
+        counted.update(set().union(*chain))
+    return wall + sum(v for s, v in total.items() if s not in counted)
+
+
 def cost_lines(release):
     """THE COST of what is left (for --plan): each step that is not done, the machine it runs on, about how long (this
     tool's record, else the 0.9.1 number, else "no record yet"), and what overlaps. A carried part costs nothing: the
@@ -502,14 +529,7 @@ def cost_lines(release):
         if seconds is not None:
             total[s] = seconds
     if total:
-        # steps of one OVERLAP group run at the same time: the group costs its longest member
-        grouped, wall = set(), 0
-        for group in OVERLAP:
-            members = [s for s in group if s in total and s not in grouped]
-            if members:
-                wall += max(total[s] for s in members)
-                grouped.update(members)
-        wall += sum(v for s, v in total.items() if s not in grouped)
+        wall = overlapped_wall(total)
         out.append("  wall time of the steps with a record, overlaps counted once: about %s" % span(wall))
     out.append("  overlaps: " + "; ".join(" with ".join(g) for g in OVERLAP))
     out.append("  rented while they run: the CPU box (freeze-commit, build-linux), the NVIDIA pod and the AMD droplet "

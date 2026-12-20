@@ -57,7 +57,8 @@ def tree(tmp_path, monkeypatch):
             (dest / rel).write_text(text)
         return [("front", "capi/mojolearn_core_capi.mojo")] + [(u, "capi/split/unit_%s.mojo" % u) for u in UNITS]
     monkeypatch.setattr(cs, "stage", stage)
-    monkeypatch.setattr(cs, "closure", lambda t, root, parsed=None: ([t / p for p in REACH[root]], []))
+    # (skip: the fast-only files whose imports the walk does not follow, capi_split.closure; none in this tree)
+    monkeypatch.setattr(cs, "closure", lambda t, root, parsed=None, skip=(): ([t / p for p in REACH[root]], []))
     monkeypatch.setattr(cs, "SRC", src)
     monkeypatch.setattr(cs, "REPO", tmp_path / "checkout")   # toolchain pin and build scripts: absent, "-"
     monkeypatch.setattr(cs, "_cc_identity", lambda: "cc 1.0")

@@ -137,7 +137,9 @@ class Staging:
         refs = self.github("git/matching-refs/tags/" + tag)
         targets = [r["object"]["sha"] for r in refs if r["ref"] == "refs/tags/" + tag]
         if (required or targets) and targets != [self.tag_commit(tag)]:
-            raise Failed("%s must point at %s" % (tag, self.tag_commit(tag)))
+            raise Failed("%s must point at %s, %s" % (
+                tag, self.tag_commit(tag),
+                "the checks commit" if tag == self.candidate_tag else "the frozen commit"))
 
     def seal_release(self, tag, assets, hashes, title):
         """Resume only an exact published release or a matching, possibly partial draft. A DRAFT's asset that is not

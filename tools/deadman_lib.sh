@@ -54,19 +54,25 @@ DEADMAN_POLL="${MOJOLEARN_DEADMAN_POLL:-30}"
 deadman_start() {
     python3 "$DEADMAN_LIB_DIR/deadman_session.py" "$1" > "$2" || return 1
     sleep 1
-    kill -0 "$(cat "$2" 2>/dev/null || echo 0)" 2>/dev/null
+    _dm_p=$(cat "$2" 2>/dev/null || true)
+    case "$_dm_p" in ''|*[!0-9]*|0) return 1 ;; esac   # (never `kill -0 0`: see deadman_alive)
+    kill -0 "$_dm_p" 2>/dev/null
 }
 
 # deadman_stop PIDFILE: the timer of PIDFILE and its children stopped; the pid file removed. Nothing when there is none.
 deadman_stop() {
     _dm_p=$(cat "$1" 2>/dev/null || true)
-    case "$_dm_p" in ''|*[!0-9]*) ;; *) pkill -P "$_dm_p" 2>/dev/null || true; kill "$_dm_p" 2>/dev/null || true ;; esac
+    case "$_dm_p" in ''|*[!0-9]*|0) ;; *) pkill -P "$_dm_p" 2>/dev/null || true; kill "$_dm_p" 2>/dev/null || true ;; esac
     rm -f "$1"
 }
 
 # deadman_alive STATE_DIR: 0 when the Mac timer of STATE_DIR runs.
 deadman_alive() {
-    kill -0 "$(cat "$1/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null
+    # a missing pid file is "not running": never `kill -0 0`, which signals this shell's own process group and so
+    # always answers yes (the form the tools' own tests had: `kill -0 "$(cat pid || echo 0)"`)
+    _dm_p=$(cat "$1/deadman.pid" 2>/dev/null || true)
+    case "$_dm_p" in ''|*[!0-9]*|0) return 1 ;; esac
+    kill -0 "$_dm_p" 2>/dev/null
 }
 
 # deadman_set STATE_DIR EPOCH: the Mac timer's deadline, written whole and renamed (the timer never reads half a file).

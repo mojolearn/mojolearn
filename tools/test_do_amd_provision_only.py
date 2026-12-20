@@ -8,7 +8,9 @@ import unittest
 
 SCRIPT = Path(__file__).with_name("do_amd_steward.sh").read_text()
 UP = SCRIPT.split('\nup)\n', 1)[1].split('\n    ;;\nextend)', 1)[0]
-VALIDATE = UP.split('    [ ! -f "$S/state.env" ]', 1)[0]
+# the validation ends where `up` takes its state directory and the provider's token (a recorded droplet is then asked
+# for at the provider: the lines after this one)
+VALIDATE, _STATE = UP.split('    mkdir -p "$S"; load_token\n', 1)
 TRANSITION = UP.split('    say "self-destruct active on the droplet; lease ${minutes} min"\n', 1)[1]
 
 

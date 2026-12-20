@@ -88,14 +88,8 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
    later release with a `.mltbx` attached becomes a new File Exchange version. File Exchange reads only GitHub
    releases whose tag is a version, so the record step makes the release `v<version>` with the toolbox attached.
 
-## The description on File Exchange
-
-A File Exchange entry connected to GitHub offers two descriptions. "GitHub README" shows the repository's README,
-which opens with `pip install` and a Python quick start: wrong for a MATLAB user. Use "Custom". The record step
-writes its text for each release, `FILE-EXCHANGE-DESCRIPTION.txt`, and attaches it to the GitHub release
-`v<version>` beside the toolbox (`tools/ops/file_exchange.py`): the introduction of `matlab/README.md` as it
-stands, the install line of this version's toolbox file, and the README's own MATLAB example, as plain text. Andrew
-copies it into the Custom field when the wording changed.
+   The page's description is File Exchange's "GitHub README": it shows the repository's README (Andrew,
+   2026-12-19).
 
 ## The licence
 

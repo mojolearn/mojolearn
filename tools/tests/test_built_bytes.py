@@ -578,11 +578,16 @@ def test_the_shipped_keys_carry_the_digest_of_the_shipped_bytes(tmp_path):
     per_project = {"mojolearn-core": ("core", {cw.LIBDIR + "/" + f: d for f, d in shipped.items()})}
     assert cw.write_shipped_keys(libs, tmp_path / "dist", per_project, (("mojolearn-core", "core", ("host",)),)) == 1
     doc = json.loads((tmp_path / "dist" / cw.SHIPPED_KEYS_DIR / "libmojolearn_core.unit-keys.json").read_text())
-    pack_paths = BB.build_paths(None, cw.ROOT)
-    assert doc["front_code_sha256"] == BB.code_digest(b"relocated front", pack_paths)
+    # (lane w506, 2026-12-19) a shipped file's code digest is its CONTENT IDENTITY, one rule on every platform
+    # (tools/ops/content_identity.py): these stand-ins are no library image, so each keeps every byte (`file:`)
+    import content_identity as CI
+    assert doc["front_code_sha256"] == CI.identity(b"relocated front")
+    assert doc["front_code_sha256"] == "file:" + hashlib.sha256(b"relocated front").hexdigest()
     assert doc["built_front_code_sha256"] == "v2:" + "1" * 64
-    assert doc["units"]["a"]["code_sha256"] == BB.code_digest(b"relocated unit", pack_paths)
+    assert doc["units"]["a"]["code_sha256"] == CI.identity(b"relocated unit")
     assert doc["units"]["a"]["built_code_sha256"] == "v2:" + "2" * 64
+    # a file the reader did not understand is never taken as unchanged: its word is not a usable digest
+    assert not BB.usable(doc["front_code_sha256"]) and BB.usable("c1:" + "a" * 64)
 
 
 # ---------------------------------------------------------------------------------------- the store, the ledger, the audits

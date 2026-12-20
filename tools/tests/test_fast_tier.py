@@ -240,7 +240,10 @@ def test_nvidias_fast_checks_are_of_the_sm_80_library_on_every_card():
     assert 'case "$t,$MODES" in sm_80,*fast*|gfx942,*fast*) FAST_CHECKS+=("$t") ;; esac' in build
     assert 'T_MODES=$(python3 "$TOOLS/tools/ops/capi_wheel.py" modes "$t")' in build
     assert "ftarget=$(printf '%s\\n' \"${CS[@]}\" | sed -n 's/^mojolearn_core_\\(.*\\)_fast$/\\1/p')" in gate
-    assert "CAPI_EXPECT_AUTO:-}\" | sed" not in gate
+    # (lane w507) the one place the gate reads a target out of CAPI_EXPECT_AUTO is the DEVICE checks' (`dtarget`: they
+    # run beside this GPU's identical library); the fast checks' target is never taken from it
+    from_expected = [ln.strip() for ln in gate.splitlines() if "CAPI_EXPECT_AUTO:-}\" | sed" in ln]
+    assert from_expected and all(ln.startswith("dtarget=") and "_identical$" in ln for ln in from_expected)
     import release_capi as RC
     for vendor, target in (("nvidia", "sm_80"), ("amd", "gfx942")):
         fast = [c for c in RC.GATE_COLUMNS[vendor] if c.endswith("_fast")]

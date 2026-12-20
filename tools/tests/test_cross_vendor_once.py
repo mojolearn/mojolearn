@@ -48,7 +48,7 @@ def test_it_rents_nothing_and_never_names_an_apple_machine():
 def _fake_python(tmp_path, record):
     """A `python3` that, for `tools/box_persist.py fetch ... --dest D`, writes RECORD as D/job/record.json."""
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(parents=True)   # (each case has its own directory under the test's)
     payload = tmp_path / "record.json"
     payload.write_text(json.dumps(record, indent=1))   # `"key": "value"`, as the core writes its documents
     fake = bin_dir / "python3"

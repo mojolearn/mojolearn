@@ -860,12 +860,19 @@ class TestHooks(unittest.TestCase):
             return fh.read()
 
     def test_selfdestruct_paths_flush_before_delete(self):
+        # (2026-12-19) the on-box self-destruct unit of a droplet and of a Hot Aisle VM is one template,
+        # tools/deadman_lib.sh `deadman_box_unit`: its flush is checked there, and both tools must take it from there
         for f, delete in (("runpod_guard.sh", "-X DELETE"), ("gpu_queue_box.sh", "-X DELETE"),
-                          ("do_amd_steward.sh", "-X DELETE '$DO_API/droplets/$1'")):
+                          ("deadman_lib.sh", "-X DELETE '@URL@'")):
             s = self.read(f)
             i, j = s.find("--flush-all"), s.find(delete)
             self.assertGreater(i, 0, f)
             self.assertLess(i, j, "%s: the flush comes before the delete" % f)
+        for f, call in (("do_amd_steward.sh", 'deadman_box_unit "$G" "$DO_API/droplets/$1"'),
+                        ("hotaisle_vm_lib.sh", 'deadman_box_unit "$2" "$HA_API/teams/$HA_TEAM/$HA_RES/$1/?force=true"')):
+            s = self.read(f)
+            self.assertIn(call, s, f)
+            self.assertNotIn("cat > /etc/systemd/system/mojolearn-selfkill.service", s, f)
 
     def test_entry_points_stage(self):
         for f, what in (("nvidia_central.sh", "bp_prepare \"nvc-$lane\""), ("do_amd_steward.sh", "bp_prepare \"$tag\""),
