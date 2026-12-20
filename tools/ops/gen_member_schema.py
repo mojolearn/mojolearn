@@ -10348,8 +10348,12 @@ def check_verify_lanes(estimators, functions=()):
             continue
         extra = {}
         if "same_as" in x:
-            if x["same_as"] == name or x["same_as"] not in names:
-                problem(w, "same_as %r names no other lane of %s" % (x["same_as"], path.name))
+            # lane w520-v1 (B1.10, 2026-12-20): or a schema estimator, whose OWN lane (its conformance case) is the one
+            # named: the explicit-specification lane is held to GEE's own lane instead of a twin of it written here
+            # (tools/ops/gen_verify_table.py `table_text` then checks the name is a lane of the whole table)
+            if x["same_as"] == name or (x["same_as"] not in names and x["same_as"] not in classes):
+                problem(w, "same_as %r names no other lane of the files and no schema estimator's own lane" % (
+                    x["same_as"],))
                 continue
             extra["same_as"] = x["same_as"]
         if "expect" in x:
