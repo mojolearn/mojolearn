@@ -374,6 +374,7 @@ from ensemble.meta_ttr_run import (
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
     union_fit_check, UNION_SEL_ALL,
+    union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
 )
 from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
@@ -9288,6 +9289,15 @@ def meta_state_view(state: Int) raises -> MetaStateView:
     view.pair_first = slot[].pair_first.copy()
     view.pair_count = slot[].pair_count.copy()
     return view^
+
+
+def meta_columns_output_bounds(state: Int) raises -> List[Int]:
+    """ColumnTransformer.output_indices_ of the fitted META state `state` (lane w520-s5;
+    ensemble/meta_union_run.mojo `union_output_bounds`): each entry's [start, stop) in transform's output, start then
+    stop, in entry order (the remainder last). Refused before fit in the member's words. Once per attribute read."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    _fitted(slot)
+    return union_output_bounds(slot[].plans, slot[].states, slot[].words, slot[].features)
 
 
 def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises:

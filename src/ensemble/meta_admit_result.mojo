@@ -113,6 +113,7 @@ from ensemble.ensemble_member import (
     META_STACK_REGRESSOR, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER,
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
+    meta_columns_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
@@ -447,6 +448,17 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             handles.append(_clone_unit(record, view, at, foreign))
             families.append(view.plans[at].family)
             return _handles_result(name.copy(), handles, families)
+        if name == "output_indices_" and kind == META_COLUMNS:
+            # lane w520-s5: scikit-learn's ColumnTransformer.output_indices_ (a dict of slices): one int64 field
+            # [start, stop] per entry, named as the entry (the remainder 'remainder'), in entry order
+            var bounds = meta_columns_output_bounds(entry[].state)
+            var listed = _record_value(record, String("transformers"))
+            var fields = List[ResultArray]()
+            for j in range(len(bounds) // 2):  # small-loop(the entries)
+                var entry_name = listed.keys[j].copy() if j < len(listed.keys) else String("remainder")
+                var pair: List[Int] = [bounds[2 * j], bounds[2 * j + 1]]
+                fields.append(_i64_field(entry_name^, pair))
+            return fields^
         var list_name = String("")
         if name == "named_steps" and (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR):
             list_name = String("steps")

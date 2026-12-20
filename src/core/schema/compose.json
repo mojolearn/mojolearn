@@ -96,7 +96,8 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
         {"name": "sparse_output_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B ColumnTransformer: scikit-learn's attribute; constant, as sparse_threshold's doc says)"},
         {"name": "named_transformers_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'named_transformers_'): one NEW state handle per entry in entry order (0 with family -1 for 'drop' / 'passthrough'), the fitted entries, yours to free (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers by name."},
-        {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."}
+        {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."},
+        {"name": "output_indices_", "result": true, "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B ColumnTransformer): a RESULT read with mojolearn_estimator_result(state, 'output_indices_'): one int64 field [start, stop] per entry, named as the entry (the remainder 'remainder'), in entry order (ensemble/meta_admit_result.mojo, ensemble/meta_union_run.mojo union_output_bounds)", "shape": "scalar", "dtype": "I64", "doc": "For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop)."}
       ]
     },
     {
